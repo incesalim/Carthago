@@ -233,3 +233,86 @@ def test_npl_changed_fact_upsert_preserves_timestamps_and_missing_is_not_zero():
         row.other_movement = 0
         npl.upsert(conn, 'X', '2022Q4', 'consolidated', report, unit=unit)
         assert conn.execute('SELECT extracted_at,other_movement FROM bank_audit_npl_movement').fetchone() != ('old', None)
+
+
+def _without_disclosure_captions(filing):
+    """The filing as an interim report prints it: no period caption inside the
+    movement disclosure. Captions above it, on other tables, stay."""
+    from src.audit_reports.npl_disclosure import CAPTION_RX, disclosure_lines
+
+    stripped = copy.deepcopy(filing)
+    selected = disclosure_lines({p['number']: p['lines'] for p in stripped['pages']})
+    removed = 0
+    for page in stripped['pages']:
+        for index, line in enumerate(page['lines']):
+            if ((page['number'], index + 1) in selected and CAPTION_RX.match(line)
+                    and not any(ch.isdigit() for ch in line)):
+                page['lines'][index] = 'Table'
+                page['capture_xy_lines'][index] = [[page['capture_xy_lines'][index][0][0],
+                                                    page['capture_xy_lines'][index][0][1], 'Table']]
+                removed += 1
+    assert removed
+    return stripped
+
+
+@pytest.mark.parametrize('filing', FILINGS, ids=lambda f: f['source']['kind'])
+def test_uncaptioned_movement_blocks_take_the_extractor_period_order(filing):
+    # AKBNK, ISCTR, TEB … print no caption inside the disclosure from 2026Q2.
+    # The extractor assigns block 1 to current and block 2 to prior; the capture
+    # and the check must agree with it, and a caption printed above the
+    # disclosure (the consolidated fixture has "Prior Period" at p.135 l.19, on
+    # another table) must not label the movement table.
+    captioned = source_capture(filing)
+    stripped = source_capture(_without_disclosure_captions(filing))
+    periods = lambda capture: [json.loads(r.cell_sources_json)['period_type']
+                               for r in capture.data_rows if r.cell_sources_json]
+    assert periods(stripped) == periods(captioned)
+    assert periods(stripped)[0] == 'current' and periods(stripped)[-1] == 'prior'
+    result = check_source_cells([asdict(r) for r in normalized(filing)],
+                                [asdict(r) for r in stripped.lines], 1)
+    assert (result.passed, result.failed, result.skipped) == (84, 0, 0)
+
+
+def test_movement_periods_follow_captions_then_block_order():
+    from src.audit_reports.npl_disclosure import MovementPeriods
+
+    def run(lines):
+        periods, out = MovementPeriods(), []
+        for text in lines:
+            if text.startswith('#'):
+                periods.caption(text[1:])
+            else:
+                out.append(periods.row(text))
+        return out
+
+    block = ['Prior Period End Balance 1 2 3', 'Additions (+) 1 1 1',
+             'Balances at End of Period 2 3 4', 'Provisions (-) 1 1 1', 'Net Balance on Balance Sheet 1 2 3']
+    assert set(run(block)) == {'current'}
+    assert run(block + block) == ['current'] * 5 + ['prior'] * 5
+    # A caption inside the disclosure names the block that follows it.
+    assert run(['#Prior Period'] + block) == ['prior'] * 5
+    assert run(['#Current Period'] + block + ['#Prior Period'] + block) == ['current'] * 5 + ['prior'] * 5
+    # A third block has no period and certifies nothing.
+    assert run(block * 3)[10:] == [None] * 5
+    # ODEA / ALNTF open on a bare date row: the first data row starts a block.
+    dated = ['31 Aralık 2025 1 2 3', 'Dönem İçinde İntikal (+) 1 1 1', '30 Eylül 2026 2 3 4',
+             'Karşılık (-) 1 1 1', 'Bilançodaki Net Bakiyesi 1 2 3']
+    assert run(dated + dated) == ['current'] * 5 + ['prior'] * 5
+    keys = []
+    periods = MovementPeriods()
+    for text in dated:
+        periods.row(text)
+        keys.append(periods.key)
+    assert keys == ['opening_balance', 'additions', 'closing_balance', 'provision', 'net_balance']
+
+
+def test_a_date_in_the_row_label_is_not_a_value_column():
+    from src.audit_reports.npl_source_validation import _label_date
+
+    tokens = 'Önceki Dönem Sonu Bakiyesi: 31 Aralık 2025 10.905 21.432 33.403'.split()
+    assert _label_date(tokens, tokens.index('2025'))
+    assert _label_date('Balance at 31 December 2025 1 2 3'.split(), 4)
+    # KLNMA: "Önceki Dönem Sonu Bakiyesi (31.12.2025) 547 1 25".
+    assert _label_date('Önceki Dönem Sonu Bakiyesi (31.12.2025) 547 1 25'.split(), 4)
+    # A year-like amount that does not close a date is still a column.
+    assert not _label_date('Additions (+) 2025 1 2 3'.split(), 2)

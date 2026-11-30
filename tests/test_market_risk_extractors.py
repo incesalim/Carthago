@@ -391,6 +391,53 @@ def test_fx_cross_period_matching_year_end_passes():
     assert not any(f["check"] == "fx_cross_period" for f in res.failures), res.failures
 
 
+def _aktif_2026q3_rows(prior_net_on=-10_778_000.0, prior_net_off=10_329_000.0):
+    # AKTIF 2026Q3 consolidated p.41 (Milyon TL) re-prints 31-Dec-2025 as
+    # (10,778) / 10,329; stored in thousands. Assets/liabilities are
+    # illustrative, chosen so the column foots.
+    prior = prior_net_on + prior_net_off
+    return [
+        _fxrow("TOTAL", on_bs_assets=100, on_bs_liab=60, net_on_balance=40,
+               net_off_balance=5, net_position=45),
+        _fxrow("TOTAL", "prior", on_bs_assets=20_000_000.0,
+               on_bs_liab=20_000_000.0 - prior_net_on,
+               net_on_balance=prior_net_on, net_off_balance=prior_net_off,
+               net_position=prior),
+    ]
+
+
+# AKTIF 2025Q4 consolidated p.57 (Bin TL): (10,775,263) + 10,328,996.
+_AKTIF_YE = {"net_position": -446_267.0}
+
+
+def test_fx_cross_period_unit_change_rounding_passes():
+    # Re-printed line by line in millions, the year-end total is 2.733M away
+    # from the thousand-TL original: rounding, not a divergence.
+    res = check_fx_position(_aktif_2026q3_rows(), prior_ye_totals=_AKTIF_YE,
+                            unit_scales=(1000, 1))
+    assert not any(f["check"] == "fx_cross_period" for f in res.failures), res.failures
+    # Without the units, the same pair is outside the 0.5% band.
+    res = check_fx_position(_aktif_2026q3_rows(), prior_ye_totals=_AKTIF_YE)
+    assert any(f["check"] == "fx_cross_period" for f in res.failures), res.failures
+
+
+def test_fx_cross_period_unit_change_still_catches_divergence():
+    # A 5.7M gap is beyond five printed units.
+    res = check_fx_position(_aktif_2026q3_rows(prior_net_off=10_326_000.0),
+                            prior_ye_totals=_AKTIF_YE, unit_scales=(1000, 1))
+    assert any(f["check"] == "fx_cross_period" for f in res.failures), res.failures
+
+
+def test_fx_cross_period_same_unit_allows_two_printed_units():
+    rows = _aktif_2026q3_rows()  # prior -449,000
+    ok = check_fx_position(rows, prior_ye_totals={"net_position": -447_000.0},
+                           unit_scales=(1000, 1000))
+    assert not any(f["check"] == "fx_cross_period" for f in ok.failures), ok.failures
+    bad = check_fx_position(rows, prior_ye_totals={"net_position": -446_000.0},
+                            unit_scales=(1000, 1000))
+    assert any(f["check"] == "fx_cross_period" for f in bad.failures), bad.failures
+
+
 def test_fx_cross_period_skips_when_prior_incomplete():
     # When the prior column dropped net_off, its net_position is unreliable — the
     # cross-period anchor must NOT double-flag (fx_prior_incomplete owns it).

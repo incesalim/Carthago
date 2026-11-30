@@ -51,6 +51,72 @@ def is_category_other(lines: list[str], index: int) -> bool:
     return all(abs(sums[c] + other[c] - abs(parent[c])) <= 1.5 for c in range(3))
 
 
+# "Önceki Dönem Sonu Bakiyesi:" alone on a line is the head of a wrapped
+# opening label (COLENDI, the date and cells on the next line), not a caption.
+CAPTION_RX = re.compile(
+    r'^(current|prior|cari|önceki)\s+(?:period|dönem)\b'
+    r'(?!\s+(?:sonu|end|ending)\b)', re.I)
+
+
+class MovementPeriods:
+    """The period of each movement row, decided the way the extractor decides it.
+
+    ``npl_movement._extract_from_block`` ignores captions: the first movement
+    block is the current period and the second the prior. A caption printed
+    inside the bounded disclosure before a block names that block; without
+    one, the block's order does. Interim filings print only the current table
+    and no caption at all (AKBNK, ISCTR, TEB … from 2026Q2), and a caption
+    read outside the disclosure belongs to a neighbouring table — AKBNK's
+    restructured-loans note above the movement table says "Önceki Dönem".
+
+    The capture writer and the source-cell check both read periods through
+    this class, so the label written is the label checked. A third block has
+    no period, and its rows cannot certify a stored value.
+    """
+
+    def __init__(self):
+        self._pending = None
+        self._blocks = 0
+        self._open = False
+        self._seen_additions = False
+        self.period = None
+        self.key = None
+
+    def caption(self, text: str) -> None:
+        match = CAPTION_RX.match(text)
+        if match:
+            self._pending = 'prior' if match[1].lower() in {'prior', 'önceki'} else 'current'
+
+    def row(self, text: str) -> str | None:
+        """Advance over one data row of the disclosure and return its period.
+
+        ``self.key`` is then the row's label key. ODEA and ALNTF label their
+        balances with the date alone ("31 Aralık 2025 …", "30 Eylül 2026 …");
+        as in the extractor, that row is the opening before the block's
+        additions and the closing after them.
+        """
+        from .npl_movement import _DATE_BALANCE_RX, _match_row_label
+
+        key = _match_row_label(text)
+        if key is None and _DATE_BALANCE_RX.match(text.strip()):
+            key = 'closing_balance' if self._open and self._seen_additions else 'opening_balance'
+        # A block starts at its opening row, or at the first row after the
+        # previous block's net balance (opening-less tables).
+        if not self._open or key == 'opening_balance':
+            self._blocks += 1
+            ordered = ('current', 'prior')[self._blocks - 1] if self._blocks <= 2 else None
+            self.period = self._pending or ordered
+            self._pending = None
+            self._open = True
+            self._seen_additions = False
+        if key == 'additions':
+            self._seen_additions = True
+        if key == 'net_balance':
+            self._open = False
+        self.key = key
+        return self.period
+
+
 def star_notes(pages: dict[int, list[str]]) -> list[dict]:
     """Retain printed star-note paragraphs inside the bounded disclosure."""
     selected = disclosure_lines(pages)

@@ -316,15 +316,20 @@ def _tol(expected: float, base: float, rel: float) -> float:
     return max(base, abs(expected) * rel)
 
 
-def check_row_triplets(rows: list[dict]) -> ValidationResult:
-    """V1 — every row: amount_tl + amount_fc = amount_total (±rounding)."""
+def check_row_triplets(rows: list[dict], unit_scale: int | None = None) -> ValidationResult:
+    """V1 — every row: amount_tl + amount_fc = amount_total (±rounding).
+
+    Three separately rounded printed cells can miss by one printed unit, which
+    is 1,000 stored once a filing prints millions (TAKAS 2026Q3 p.10:
+    2.972 + 100 printed against 3.073). ``unit_scale`` is thousands per
+    printed unit; without it the tolerance is the old one."""
     res = ValidationResult()
     for r in rows:
         tl, fc, tot = r.get("amount_tl"), r.get("amount_fc"), r.get("amount_total")
         if tl is None or fc is None or tot is None:
             res.add_skip()
             continue
-        if abs((tl + fc) - tot) <= _tol(tot, base=3.0, rel=1e-5):
+        if abs((tl + fc) - tot) <= max(_tol(tot, base=3.0, rel=1e-5), unit_scale or 0):
             res.add_pass()
         else:
             res.add_fail("row_triplet", f"{r.get('hierarchy', '')} {r.get('item_name', '')}".strip(),
@@ -571,17 +576,17 @@ def check_grand_total_ab(rows: list[dict]) -> ValidationResult:
     return res
 
 
-def validate_statement(rows: list[dict]) -> ValidationResult:
+def validate_statement(rows: list[dict], unit_scale: int | None = None) -> ValidationResult:
     """All single-statement checks for one BS statement's rows (V1–V3, V5)."""
     res = ValidationResult()
-    res.merge(check_row_triplets(rows))
+    res.merge(check_row_triplets(rows, unit_scale))
     res.merge(check_hierarchy_sums(rows))
     res.merge(check_statement_total(rows))
     res.merge(check_no_duplicate_hierarchy(rows))
     return res
 
 
-def validate_off_balance(rows: list[dict]) -> ValidationResult:
+def validate_off_balance(rows: list[dict], unit_scale: int | None = None) -> ValidationResult:
     """Off-balance sheet: row triplets (V1) + hierarchy sums (V2).
 
     V2 is safe here despite the skip-level numbering (a '1.1' bridging '1.' and
@@ -615,7 +620,7 @@ def validate_off_balance(rows: list[dict]) -> ValidationResult:
     that actually sees a dropped section — see check_b_block.
     """
     res = ValidationResult()
-    res.merge(check_row_triplets(rows))
+    res.merge(check_row_triplets(rows, unit_scale))
     res.merge(check_hierarchy_sums(rows))
     res.merge(check_no_duplicate_hierarchy(rows))
     res.merge(check_grand_total_ab(rows))
@@ -1835,7 +1840,8 @@ _STAGES_BS_BAND = (0.8, 1.3)
 
 
 def check_fx_position(rows: list[dict],
-                      prior_ye_totals: dict | None = None) -> ValidationResult:
+                      prior_ye_totals: dict | None = None,
+                      unit_scales: tuple[int | None, int | None] | None = None) -> ValidationResult:
     """Currency-risk (§4) footing — current period only:
       column: Σ per-currency rows = TOTAL (assets, liab, net BS, net off, net pos)
       row:    net balance position = assets − liab ; net position = net BS + net off
@@ -1845,7 +1851,9 @@ def check_fx_position(rows: list[dict],
     `prior_ye_totals` (optional) is the SAME bank's current-column TOTAL from the
     prior year-end filing — the independent read the prior column re-prints —
     supplied by revalidate_partition. When present it drives `fx_cross_period`,
-    the external anchor (see check (3))."""
+    the external anchor (see check (3)). `unit_scales` is (this filing, that
+    year-end filing) in thousands per printed unit, and widens that anchor's
+    tolerance to the printed rounding."""
     res = ValidationResult()
     cur = {r.get("currency"): r for r in rows if r.get("period_type") == "current"}
     if not cur or "TOTAL" not in cur:
@@ -1917,7 +1925,18 @@ def check_fx_position(rows: list[dict],
             and prior_ye_totals.get("net_position") is not None):
         pp = tot_pri["net_position"]
         yy = prior_ye_totals["net_position"]
-        if abs(pp - yy) > _tol(max(abs(pp), abs(yy)), base=2.0, rel=5e-3):
+        tol = _tol(max(abs(pp), abs(yy)), base=2.0, rel=5e-3)
+        if unit_scales and None not in unit_scales:
+            # The sector moved from Bin TL to Milyon TL in 2026Q2. The prior
+            # column then re-prints the year-end line by line in the coarser
+            # unit, and its total carries the rounding of ~20 separately printed
+            # cells: up to 2.733M across all 130 2026Q2/Q3 partitions (AKTIF),
+            # where 0.5% of a small position is under one printed unit. Two
+            # printed units in the same unit (Bin/Bin is the old base of 2.0);
+            # five across a unit change.
+            unit = max(unit_scales)
+            tol = max(tol, (2.0 if unit_scales[0] == unit_scales[1] else 5.0) * unit)
+        if abs(pp - yy) > tol:
             res.add_fail("fx_cross_period",
                          "prior-column net position ≠ prior year-end current net position",
                          expected=yy, actual=pp)

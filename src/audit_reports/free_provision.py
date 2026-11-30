@@ -40,12 +40,22 @@ from .units import UnitContext
 # match a footnote marker, a year, or a one/two-digit stray). Accepts "." or ","
 # as the separator (reports mix both, sometimes within one document).
 _NUM = r"\d{1,3}(?:[.,]\d{3})+"
+# From 2026Q2 the sector prints Milyon TL, so a stock under a thousand million
+# carries no thousands group ("610 Milyon TL", AKTIF). A bare amount is accepted
+# ONLY with an explicit million word right after it, never on its own.
+_BARE_M = r"(?<![\d.,])\d{1,3}(?=\s*(?:milyon|million)\b)"
+# The other-provisions NOTE row's label is unique, so its two cells may be bare
+# (AKTIF prints "Muhtemel riskler ... serbest karşılıklar 610 610").
+_CELL = r"(?<![\d.,])\d{1,3}(?:[.,]\d{3})*(?![\d.,]*\d)"
 
 # Currency token — reports write the lira as "TL", "TRY" or (rarely) "TRL", and
 # put "thousand" either before ("thousand TL 6.600.000") or after ("TRY 6,000,000
 # thousand") the amount. `_CCY_AMT` captures the amount either way.
 _CCY = r"(?:TL|TRY|TRL)"
-_CCY_AMT = r"(?:thousand\s+)?" + _CCY + r"\s*(" + _NUM + r")(?:\s+thousand)?"
+_CCY_AMT = (r"(?:thousand\s+)?" + _CCY + r"\s*(" + _NUM + r"|" + _BARE_M + r")"
+            r"(?:\s+(?:thousand|million))?")
+# TR amount + unit word: "4,000,000 TL" / "300.000 bin TL" / "1,159 Milyon TL".
+_AMT_TR = r"(" + _NUM + r"|" + _BARE_M + r")\s*(?:bin\s+|milyon\s+)?" + _CCY
 
 # "free provision" / "serbest karşılık" — the subject. `serbest kar[sş]ıl` also
 # folds the diacritic-dropped text layer some PDFs produce.
@@ -69,6 +79,22 @@ _PRIOR = re.compile(
 # allocation (a P&L flow), not the stock. Checked in a tight window around the
 # amount so a "cancelled" clause about a DIFFERENT number can't veto the stock.
 _FLOW = re.compile(r"revers|cancel|iptal|ilave|is\s+reversed|expense|gider", re.I)
+
+# The deferred-tax ASSET booked on the reserve is quoted beside it in the same
+# sentence ("... with a deferred tax asset for this free provision amounting to
+# TL 305,299", SKBNK) and in the deferred-tax note's own table row (EMLAK).
+# Checked only BEFORE the amount: the true stock is routinely FOLLOWED by its DTA.
+_DTA = re.compile(r"deferred\s+tax|ertelenmi[şs]\s+vergi", re.I)
+# Which note a table row sits in: the nearer preceding heading decides.
+_DTA_NOTE = re.compile(r"ertelenmi[şs]\s+vergi\s+varl|deferred\s+tax\s+asset", re.I)
+_PROV_NOTE = re.compile(r"di[ğg]er\s+kar[şs][ıi]l[ıi]klar|other\s+provisions", re.I)
+
+
+def _in_dta_note(text: str, start: int) -> bool:
+    back = text[max(0, start - 600): start]
+    dta = [m.end() for m in _DTA_NOTE.finditer(back)]
+    prov = [m.end() for m in _PROV_NOTE.finditer(back)]
+    return bool(dta) and (not prov or dta[-1] > prov[-1])
 
 # Signals that the matched amount is the TOTAL free provision (a bank may report
 # a total plus sub-components — "Free Provision for Possible Risks" etc.; the
@@ -100,7 +126,7 @@ _STOCK_PATTERNS = [
     # 1.620.000 1.850.000" / TR "Serbest karşılıklar … 300.000 7.300.000".
     re.compile(r"(?:Free\s+provisions?\s+allocated\s+for\s+possible\s+losses"
                r"|Muhtemel\s+riskler\s+için\s+ayr[ıi]lan\s+" + _SUBJ_TR + r"lar?)"
-               r"\S*\s+(" + _NUM + r")\s+(" + _NUM + r")", re.I),
+               r"\S*(?:\s*\(\*+\))?\s+(" + _CELL + r")\s+(" + _CELL + r")", re.I),
     # EN — "free provision … amount(s/ing) to/of (thousand) TL 300.000"
     re.compile(_SUBJ_EN + r".{0,80}?amount(?:ing|s)?\s+(?:to|of)\s+" + _CCY_AMT, re.I),
     # EN — "free provision at an amount of thousand TL 6.600.000"
@@ -110,11 +136,11 @@ _STOCK_PATTERNS = [
     # EN — amount BEFORE subject: "amounting to TL 546,889 (…) for free provision"
     re.compile(r"amount(?:ing|s)?\s+(?:to|of)\s+" + _CCY_AMT + r".{0,80}?for\s+" + _SUBJ_EN, re.I),
     # TR — "serbest karşılık tutarı 4,000,000 TL"
-    re.compile(_SUBJ_TR + r"\s+tutar[ıi]\s+(" + _NUM + r")\s*(?:bin\s+)?" + _CCY, re.I),
+    re.compile(_SUBJ_TR + r"\s+tutar[ıi]\s+" + _AMT_TR, re.I),
     # TR — "9.000.000 TL tutarında(ki) … serbest karşılık"
-    re.compile(r"(" + _NUM + r")\s*(?:bin\s+)?" + _CCY + r"\s+tutar[ıi]nda(?:ki)?.{0,60}?" + _SUBJ_TR, re.I),
+    re.compile(_AMT_TR + r"\s+tutar[ıi]nda(?:ki)?.{0,60}?" + _SUBJ_TR, re.I),
     # TR — "serbest karşılık … 9.000.000 TL … yer almaktadır"
-    re.compile(_SUBJ_TR + r".{0,60}?(" + _NUM + r")\s*(?:bin\s+)?" + _CCY + r".{0,40}?yer\s+almaktad[ıi]r", re.I),
+    re.compile(_SUBJ_TR + r".{0,60}?" + _AMT_TR + r".{0,40}?yer\s+almaktad[ıi]r", re.I),
 ]
 
 
@@ -186,6 +212,10 @@ def classify_free_provision(pages: list[str]) -> FreeProvision:
                 # subject). The +35 stays short of a "… of which Y was cancelled"
                 # sub-clause about a DIFFERENT number, so a real stock survives.
                 if _FLOW.search(text[max(0, m.start(1) - 55): m.end() + 35]):
+                    continue
+                if _DTA.search(text[max(0, m.start(1) - 60): m.start(1)]):
+                    continue
+                if m.re.groups >= 2 and _in_dta_note(text, m.start()):
                     continue
                 # The note table row carries the prior in its second column —
                 # authoritative, unlike the parenthetical grab (which on a

@@ -2156,3 +2156,15 @@ def test_partition_revalidation_wires_opinion_to_free_provision_recall():
     result = revalidate_partition(
         conn, "BURGAN", "2024Q1", "consolidated")["free_provision"]
     assert any(f["check"] == "freeprov_recall_gap" for f in result.failures)
+
+
+def test_row_triplet_allows_one_printed_unit_in_a_million_tl_filing():
+    # TAKAS 2026Q3 unconsolidated p.10 prints 2.972 + 100 against a total of
+    # 3.073: three separately rounded million-TL cells, 1,000 apart stored.
+    row = [{"hierarchy": "2.4.1", "item_name": "Devlet Borçlanma Senetleri",
+            "amount_tl": 2_972_000.0, "amount_fc": 100_000.0, "amount_total": 3_073_000.0}]
+    assert v.check_row_triplets(row).failed == 1
+    assert v.check_row_triplets(row, unit_scale=1000).failed == 0
+    # Two printed units is not rounding.
+    row[0]["amount_total"] = 3_074_000.0
+    assert v.check_row_triplets(row, unit_scale=1000).failed == 1

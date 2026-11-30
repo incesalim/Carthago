@@ -164,3 +164,33 @@ def test_reference_tokens_do_not_end_continuation_collection_early():
     assert _count_values("1.2 Loans (5.II.b) -- -- -- -- -- --") == 6
     text = "1.2 Loans (5.II.b) 200 100 300\n100 100 200"
     assert _parse_bs_with_checks(text)[0][1] == [200, 100, 300, 100, 100, 200]
+
+
+def test_grand_total_current_triplet_printed_above_its_label():
+    # ATBANK 2026Q3 consolidated p.11: "7,859 30,324 38,183" sits alone above
+    # "YÜKÜMLÜLÜKLER TOPLAMI 6,993 23,154 30,147", so the prior total was read
+    # as the current one.
+    text = "\n".join([
+        "I. MEVDUAT 6,000 20,000 26,000 5,000 15,000 20,000",
+        "II. ALINAN KREDİLER 1,859 10,324 12,183 1,993 8,154 10,147",
+        "7,859 30,324 38,183",
+        "YÜKÜMLÜLÜKLER TOPLAMI 6,993 23,154 30,147",
+    ])
+    repaired = _parse_bs_with_checks(text)
+    assert _by_hierarchy(repaired)[""][1] == [7859, 30324, 38183, 6993, 23154, 30147]
+    assert _validate(repaired).failed == 0
+
+
+def test_marker_alone_below_its_label_and_cells():
+    # AKBNK 2026Q3 consolidated p.7 prints "2.5" on its own line under the row
+    # "Beklenen Zarar Karşılıkları (-) 82.517 3.617 86.134 …".
+    text = "\n".join([
+        "I. FINANSAL VARLIKLAR 900 100 1,000 400 100 500",
+        "1.1 Nakit 200 100 300 100 100 200",
+        "Krediler 700 0 700 300 0 300",
+        "1.2",
+        "TOPLAM AKTİFLER 900 100 1,000 400 100 500",
+    ])
+    rows = _by_hierarchy(_parse_bs_with_checks(text))
+    assert rows["1.2"] == ("Krediler", [700, 0, 700, 300, 0, 300])
+    assert rows[""][1] == [900, 100, 1000, 400, 100, 500]

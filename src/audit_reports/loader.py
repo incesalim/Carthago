@@ -397,7 +397,7 @@ def load_pdf(
     # Resolve BEFORE opening the DB: an unreadable unit must abort before any
     # DELETE, INSERT or commit. Here pdf_path IS the real local file.
     unit = UnitContext.for_partition(period, str(pdf_path))
-    rep = extract(str(pdf_path))
+    rep = extract(str(pdf_path), unit_scale=unit.factor)
     with sqlite3.connect(str(db_path)) as conn:
         return upsert_report(conn, bank_ticker, period, kind, rep, str(pdf_path),
                              unit=unit, source_pdf_path=pdf_path)

@@ -634,8 +634,15 @@ def _worker_extract(args):
     if not ok:
         return (ticker, period, kind, key, False, 0, 0, 0, 0, 0,
                 time.time() - t0, f"not-a-report:{why}", None, str(dest))
+    # The P&L candidate gate checks identities at stored scale. An unreadable
+    # unit still extracts at printed scale here; the parent refuses the
+    # partition on the same read before anything is written.
     try:
-        rep = extract(str(dest))
+        unit_scale = UnitContext.for_partition(period, str(dest)).factor
+    except ValueError:
+        unit_scale = 1
+    try:
+        rep = extract(str(dest), unit_scale=unit_scale)
     except Exception as e:
         return (ticker, period, kind, key, False, 0, 0, 0, 0, 0,
                 time.time() - t0, f"extract:{type(e).__name__}:{str(e)[:80]}",

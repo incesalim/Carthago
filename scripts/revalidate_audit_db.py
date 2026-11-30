@@ -320,6 +320,11 @@ _FX_XPERIOD_SKIP = frozenset({
     ("TOMK", "2024Q3", "unconsolidated"),
     ("TOMK", "2024Q4", "unconsolidated"),
     ("ALNTF", "2023Q1", "unconsolidated"),
+    # TOMK 2026Q3 unco: a sign correction by the filer. TOMK holds derivative
+    #   PAYABLES only; its 2025Q4 (p.47), 2026Q1 and 2026Q2 (p.36) filings print
+    #   the net off-balance position positive (2.763.548 / 2.763), and the 2026Q3
+    #   filing (p.36) re-prints 31-Dec-2025 as (2.763). Both sides stored as printed.
+    ("TOMK", "2026Q3", "unconsolidated"),
 })
 
 # (Resolved 2026-07-18) Two WRONG-PDF partitions the cross-period anchor EXPOSED —
@@ -614,6 +619,17 @@ def _fx_position_rows(conn, bank, period, kind):
                 (bank, period, kind))]
 
 
+def _partition_unit_scale(conn, bank, period, kind) -> int | None:
+    """Thousands per printed unit of this filing, as the extraction recorded it."""
+    from src.audit_reports.units import UNIT_SCALE, within_sweep
+
+    row = conn.execute(
+        "SELECT source_unit FROM bank_audit_extractions "
+        "WHERE bank_ticker=? AND period=? AND kind=?", (bank, period, kind)).fetchone()
+    scale = UNIT_SCALE.get(row[0] if row else None)
+    return 1 if scale is None and within_sweep(period) else scale
+
+
 def _fx_prior_ye_totals(conn, bank, period, kind) -> dict | None:
     """This bank's current-column TOTAL FX net position from the PREVIOUS
     year-end filing — the independent read the prior column re-prints.
@@ -689,8 +705,6 @@ def _merge_source_capture(
         ledger_data_row_count=ledger_data_row_count,
     ))
     if lane in {"loans_by_sector", "npl_movement"} and ledger_line_count:
-        from src.audit_reports.units import UNIT_SCALE, within_sweep
-
         has_cells = any(r[1] == 'cell_sources_json' for r in conn.execute(
             'PRAGMA table_info(bank_audit_source_lines)'))
         cell_column = 'cell_sources_json' if has_cells else 'NULL AS cell_sources_json'
@@ -698,12 +712,7 @@ def _merge_source_capture(
             f"SELECT source_page,line_order,line_text,is_data_row,{cell_column} FROM bank_audit_source_lines "
             "WHERE bank_ticker=? AND period=? AND kind=? AND statement_type=? "
             "ORDER BY source_page,line_order", (bank, period, kind, lane))]
-        unit_row = conn.execute(
-            "SELECT source_unit FROM bank_audit_extractions "
-            "WHERE bank_ticker=? AND period=? AND kind=?", (bank, period, kind)).fetchone()
-        scale = UNIT_SCALE.get(unit_row[0] if unit_row else None)
-        if scale is None and within_sweep(period):
-            scale = 1
+        scale = _partition_unit_scale(conn, bank, period, kind)
         if lane == 'loans_by_sector':
             result.merge(v.check_sector_source_cells(
                 _loans_sector_rows(conn, bank, period, kind), source_lines, scale))
@@ -732,12 +741,13 @@ def revalidate_partition(conn, bank: str, period: str, kind: str) -> dict[str, "
                      pl, None if (bank, period, kind) in _PL_BOTTOMLINE_SKIP else liab))
     cf_result = (_skip_result() if (bank, period, kind) in _CF_SKIP
                  else v.check_cash_flow(cf))
+    unit_scale = _partition_unit_scale(conn, bank, period, kind)
     results: dict[str, v.ValidationResult] = {
-        "assets":      v.validate_statement(assets),
-        "liabilities": v.validate_statement(liab),
+        "assets":      v.validate_statement(assets, unit_scale=unit_scale),
+        "liabilities": v.validate_statement(liab, unit_scale=unit_scale),
         "cross":       v.check_cross_statement(assets, liab),
         "profit_loss": pl_result,
-        "off_balance": v.validate_off_balance(off_bs),
+        "off_balance": v.validate_off_balance(off_bs, unit_scale=unit_scale),
         "oci":         (_skip_result() if (bank, period, kind) in _OCI_SKIP
                         else v.check_oci(oci, pl)),
         "cash_flow":   cf_result,
@@ -790,11 +800,15 @@ def revalidate_partition(conn, bank: str, period: str, kind: str) -> dict[str, "
     # and completeness still run.
     _fx_ye = (None if (bank, period, kind) in _FX_XPERIOD_SKIP
               else _fx_prior_ye_totals(conn, bank, period, kind))
+    _fx_scales = None
+    if _fx_ye is not None:
+        _fx_scales = (_partition_unit_scale(conn, bank, period, kind),
+                      _partition_unit_scale(conn, bank, f"{int(period[:4]) - 1}Q4", kind))
     fx_rows = _fx_position_rows(conn, bank, period, kind)
     results["fx_position"] = (
         _skip_result() if (bank, period, kind) in _FX_SKIP
         else v.check_fx_position(fx_rows,
-                                 prior_ye_totals=_fx_ye))
+                                 prior_ye_totals=_fx_ye, unit_scales=_fx_scales))
     repricing_rows = _repricing_rows(conn, bank, period, kind)
     results["repricing"]      = (
         _skip_result() if (bank, period, kind) in _RP_SKIP

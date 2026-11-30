@@ -604,10 +604,15 @@ def _capture_lane(
     sector_lines = (_sector_disclosure_lines(retained_lines)
                     if lane == "loans_by_sector" else None)
     npl_notes = []
+    npl_disclosure, npl_periods = None, None
     if lane == 'npl_movement':
-        from .npl_disclosure import row_note_links, star_notes
+        from .npl_disclosure import MovementPeriods, disclosure_lines, row_note_links, star_notes
 
         npl_notes = star_notes(retained_lines)
+        # Periods are read inside the bounded disclosure only, across its pages,
+        # exactly as npl_source_validation.check_source_cells reads them.
+        npl_disclosure = disclosure_lines(retained_lines)
+        npl_periods = MovementPeriods()
     for page_number in pages:
         page_lines = retained_lines[page_number]
         context_mappings = (_credit_quality_context_mappings(page_lines)
@@ -620,7 +625,6 @@ def _capture_lane(
             npl_corrected, nil_fragments = recover_nil_fragments(retained_tokens[page_number])
             npl_rows, context_mappings = _npl_table_rows([
                 " ".join(t for _, _, t in row) for row in npl_corrected])
-        npl_period = None
         equity_page = lane != "equity_change" or _equity_table_page(page_lines)
         for order, text in enumerate(page_lines, 1):
             clean = _SPACE_RX.sub(" ", text).strip()
@@ -644,12 +648,14 @@ def _capture_lane(
                            and len(_numeric_tail(clean)) >= cfg.min_value_tokens
                            and equity_page
                            and (lane != "npl_movement" or order in npl_rows))
+            npl_period = None
             if lane == "npl_movement":
                 is_data = order in npl_rows and len(_numeric_tail(table_text)) >= cfg.min_value_tokens
-                if not is_data:
-                    caption = re.match(r"^(current|prior|cari|önceki)\s+(?:period|dönem)\b", clean, re.I)
-                    if caption:
-                        npl_period = "prior" if caption[1].lower() in {"prior", "önceki"} else "current"
+                if npl_disclosure is not None and (page_number, order) in npl_disclosure:
+                    if is_data:
+                        npl_period = npl_periods.row(clean)
+                    else:
+                        npl_periods.caption(clean)
             if lane == "loans_by_sector":
                 if sector_lines is not None and (page_number, order) not in sector_lines:
                     is_data = False
@@ -686,7 +692,6 @@ def _capture_lane(
             cell_sources = None
             if lane == "npl_movement" and is_data and npl_period is not None:
                 from .extractor import parse_amount
-                from .npl_movement import _match_row_label
 
                 row = npl_corrected[order - 1]
                 cells = []
@@ -698,7 +703,7 @@ def _capture_lane(
                                   "fragments": refs[c] if refs else [{
                                       "line_order": order, "token_order": len(row) - 3 + c,
                                       "text": token, "x0": x0, "x1": x1}]})
-                key = _match_row_label(table_text)
+                key = npl_periods.key  # the label key the source check derives
                 if key == "other_movement" and mapped != key:
                     key = None  # reconciled category, not an independent flow
                 cell_sources = json.dumps({"period_type": npl_period, "row_key": key,

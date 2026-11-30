@@ -109,6 +109,15 @@ _SECTION_REF_RX = re.compile(
 # 3-digit groups — so a TR-format number like "37.239.656" (EXIM's label-less
 # total line) is NOT mistaken for a marker and turned into a bogus row.
 _BARE_MARKER_RX = re.compile(r'(?:[IVX]+\.?|[A-Z]\.|\d{1,2}(?:\.\d{1,2})*\.?)')
+# A wrapped row's marker alone on its own line BELOW its label-and-cells line
+# (AKBNK 2026Q3 "Beklenen Zarar Karşılıkları (-) 82.517 …" then "2.5"). At
+# least one dot, so a bare page number or "1" never qualifies.
+_STANDALONE_MARKER_RX = re.compile(r'^(?P<h>[IVX]+\.|\d{1,2}(?:\.\d{1,2})+\.?)$')
+# Bare dotted note references. Two or more dots with 1-2 digit groups is a
+# note, never an amount (GARAN "X. OTHER PROVISIONS (-) 5.4.6 1,854 …").
+_MULTI_DOT_REF_RX = re.compile(r'(?<=\s)\d{1,2}(?:\.\d{1,2}){2,3}(?=\s|$)')
+# One dot (YKBNK "2.2 Kiralama İşlemlerinden Alacaklar 1.12 - - - - - -").
+_LEADING_DOTTED_REF_RX = re.compile(r'\d{1,2}\.\d{1,2}')
 # Duplicated-digit render artifact: a thousands group of 3 digits "XYZ" comes
 # out as the 5-digit "XYZYZ" — the final two digits repeated (ANADOLU:
 # "21,817,92727" for 21,817,927; "16,370,25252" for 16,370,252). A real group
@@ -458,6 +467,12 @@ def _parse_rows(text: str, n_cols: int, *,
         line = _DUP_DIGIT_RX.sub(r'\1\2\3', line)
         # Find all numeric tokens (positions included, marker excluded)
         nums_m = _value_matches(line)
+        if keep_small_negatives:
+            # Candidate parses only; the statement gate decides. NUM_PAT splits
+            # GARAN's "5.4.6" into "5.4" and "6", and the surplus strip then
+            # dropped the real "(2)" and kept "6" as Other Provisions.
+            refs = [m.span() for m in _MULTI_DOT_REF_RX.finditer(line)]
+            nums_m = [m for m in nums_m if not any(a <= m.start() < b for a, b in refs)]
         # A parenthesized 1-2 digit token IMMEDIATELY after the label is a
         # dipnot ref even when the line carries no surplus (SKBNK prints
         # "INVESTMENT PROPERTY (Net) (14) - - - - -", which used to store -14
@@ -506,6 +521,13 @@ def _parse_rows(text: str, n_cols: int, *,
                 kept = [m for m in nums_m if not _FOOTNOTE_RX.fullmatch(m.group())]
                 if len(kept) >= n_cols:
                     nums_m = kept
+        # YKBNK "… 1.12 - - - - - -": one surplus token, a dotted note ref, ahead
+        # of six cells that foot. The digit-join recovery below read it as TL
+        # 1.12 inside its 3-unit slack — 1,120 once the filing prints millions.
+        if (n_cols == 6 and len(nums_m) == n_cols + 1
+                and _LEADING_DOTTED_REF_RX.fullmatch(nums_m[0].group())
+                and _triplets_foot([parse_num(m.group()) for m in nums_m[1:]], n_cols)):
+            nums_m = nums_m[1:]
         recovered_vals: list[float | None] | None = None
         if n_cols == 6 and n_cols < len(nums_m) <= n_cols + 2:
             joined = _try_split_digit_joins(line, nums_m)
@@ -1068,11 +1090,25 @@ def _parse_bs_with_checks(text: str) -> list[tuple[str, list[float | None]]]:
     renamed: dict[str, str] = {}
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     for i in range(1, len(lines)):
-        match = HIERARCHY_PAT.match(lines[i])
+        # ATBANK 2026Q3 consolidated prints the grand total's current triplet
+        # alone on the line above "YÜKÜMLÜLÜKLER TOPLAMI <prior triplet>", so
+        # the prior total was stored as current. Rejoin them in column order.
+        if (TOTAL_PAT.search(lines[i]) and not HIERARCHY_PAT.match(lines[i])
+                and _count_values(lines[i]) == 3 and _count_values(lines[i - 1]) == 3
+                and not re.search(r'[A-Za-zÇĞİÖŞÜçğıöşü]', lines[i - 1])):
+            values = _value_matches(lines[i])
+            lines[i] = (f"{lines[i][:values[0].start()].rstrip()} {lines[i - 1]} "
+                        f"{lines[i][values[0].start():]}")
+            lines[i - 1] = ""
+            replaced.add("")
+            continue
+        match = HIERARCHY_PAT.match(lines[i]) or _STANDALONE_MARKER_RX.match(lines[i])
         if not match:
             continue
-        # EXIM wraps the hierarchy below its label and all three period triplets.
-        if (_count_values(lines[i]) == 0 and _count_values(lines[i - 1]) >= 6
+        bare = match.re is _STANDALONE_MARKER_RX
+        # EXIM wraps the hierarchy below its label and all three period triplets;
+        # AKBNK prints the marker alone ("2.5", "X. (II-h)").
+        if ((bare or _count_values(lines[i]) == 0) and _count_values(lines[i - 1]) >= 6
                 and not HIERARCHY_PAT.match(lines[i - 1])
                 and not (i >= 2 and HIERARCHY_PAT.match(lines[i - 2])
                          and _count_values(lines[i - 2]) < 6)):
@@ -1081,7 +1117,8 @@ def _parse_bs_with_checks(text: str) -> list[tuple[str, list[float | None]]]:
             start = values[0].start() if values else len(previous)
             label, cells = previous[:start], previous[start:]
             replaced.add(match.group('h').rstrip('.'))
-            lines[i] = f"{match.group('h')} {label} {match.group('rest')} {cells}"
+            rest = '' if bare else match.group('rest')
+            lines[i] = f"{match.group('h')} {label} {rest} {cells}"
             lines[i - 1] = ""
         # EMLAK's wrapped label has a stray three-dash fragment above a complete
         # six-cell row. Never select a later triplet on a normal multiperiod row.
@@ -1141,8 +1178,16 @@ def _parse_bs_with_checks(text: str) -> list[tuple[str, list[float | None]]]:
         return validate_statement(adapted), _statement_total(adapted)
 
     (before, _), (after, (total, romans)) = validate(original), validate(candidate)
-    if (before.failed > 0 and after.failed == 0 and after.passed > 0
-            and total is not None and romans is not None
+    # Clearing a failure needs the statement total's proof; a partial statement
+    # that merely reconciles cannot authorize it. Where the original fails
+    # nothing, a candidate that proves strictly more identities stands on that
+    # proof: AKBNK 2026Q3 prints its liabilities total with no label in the text
+    # layer and roman X's marker alone ("X. (II-h)"), so X was dropped without a
+    # within-statement failure, and the rejoined row adds X = Σ 10.x.
+    proven_by_total = before.failed > 0 and total is not None and romans is not None
+    proves_more = before.failed == 0 and after.passed > before.passed
+    if (after.failed == 0 and after.passed > 0
+            and (proven_by_total or proves_more)
             and len(candidate) >= len(original)):
         return candidate
     return original
@@ -1196,13 +1241,19 @@ def _pl_candidate_lines(text: str, n_cols: int) -> list[str]:
     return lines
 
 
-def _parse_with_chain(text: str, n_cols: int, lane: str) -> list[tuple[str, list[float | None]]]:
+def _parse_with_chain(text: str, n_cols: int, lane: str,
+                      scale: int = 1) -> list[tuple[str, list[float | None]]]:
     """Resolve small parenthesized amounts only when the statement proves them.
 
     A million-TL cash-flow `(58)` can be a real negative amount or a note
     reference. Keeping it globally would corrupt sparse old P&Ls. Compare the
     complete candidate with the conservative parse and require all relevant
     identities to pass before accepting that reading.
+
+    ``scale`` is thousands per printed unit. The identities are checked at
+    stored scale: their absolute tolerances are in thousands, and at printed
+    millions ODEA's net profit of 23 (the EPS 0,023 merged in) passed against
+    the true 20.
     """
     from .validator import check_cash_flow, check_oci, check_profit_loss
     validators = {"cash_flow": check_cash_flow, "oci": check_oci,
@@ -1263,7 +1314,7 @@ def _parse_with_chain(text: str, n_cols: int, lane: str) -> list[tuple[str, list
         for label, values in parsed:
             hierarchy, name, _ = _split_label(label)
             adapted.append({"hierarchy": hierarchy, "item_name": name,
-                            "amount": values[0]})
+                            "amount": None if values[0] is None else values[0] * scale})
         return validate(adapted)
 
     before, after = result(original), result(candidate)
@@ -1495,7 +1546,8 @@ def _verified_pl_override(pdf_path: str) -> dict | None:
         return None
 
 
-def extract(pdf_path: str | Path, only: set[str] | None = None) -> BankReport:
+def extract(pdf_path: str | Path, only: set[str] | None = None, *,
+            unit_scale: int = 1) -> BankReport:
     """Parse one BRSA-format audit report. Returns a BankReport with rows populated.
 
     `only` restricts work to a subset of statement types — used by the targeted
@@ -1505,7 +1557,11 @@ def extract(pdf_path: str | Path, only: set[str] | None = None) -> BankReport:
     audit_opinion, free_provision, loans_by_sector, npl_movement, capital, liquidity. The page-location chain a
     requested statement depends on is always run (e.g. only={'cash_flow'} still
     locates P&L/OCI/equity to find the cash-flow page). `only=None` is unchanged —
-    a full extract, identical to before."""
+    a full extract, identical to before.
+
+    `unit_scale` is the filing's thousands per printed unit
+    (`UnitContext.factor`). It reaches only the P&L candidate gate, which checks
+    the statement's identities at stored scale; extracted values stay as printed."""
     def _want(name: str) -> bool:
         return only is None or name in only
 
@@ -1670,7 +1726,7 @@ def extract(pdf_path: str | Path, only: set[str] | None = None) -> BankReport:
         elif _want('profit_loss'):
             pl_n = _detect_pl_ncols(pdf_path, loc['pl'])
             pl_text = _fitz_page_text(pdf_path, loc['pl'] - 1)
-            for order, (label, vals) in enumerate(_parse_with_chain(pl_text, pl_n, 'profit_loss'), 1):
+            for order, (label, vals) in enumerate(_parse_with_chain(pl_text, pl_n, 'profit_loss', unit_scale), 1):
                 h, name, fn = _split_label(label)
                 rep.profit_loss.append(StatementRow(
                     order=order, hierarchy=h, name=name, footnote=fn,

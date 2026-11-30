@@ -2998,6 +2998,137 @@ Dated entries, newest first. Each records what changed, what it was measured
 against, and what it left open. Titles are unchanged from when these sat at
 the top of the file.
 
+### The 2026Q3 validation flags: checks, parsers and one classifier (2026-11-30)
+
+The quarter's flags below ("What the quarter's validation says") were read
+against the filings, lane by lane. **In NPL movement and FX position, 51 of
+the 56 failures were the check, not the data. All 12 free-provision failures
+and six of the seven core-statement filings were extraction defects**, every
+one in the new Milyon-TL filings or a bank's new layout. Code, tests and the measurements below are done. **D1 changes only when
+the repairs at the end of this entry are dispatched**; until then the live
+validation rows are the old ones.
+
+**NPL movement, 45 partitions — mostly the source check, not the data.** The
+source-cell check read a table's period from a "Cari/Önceki Dönem" caption.
+Interim filings print one movement table with no caption, so the capture wrote
+no cell evidence (`npl_source_cells_missing`, 21) or took a caption from the
+table above it (`npl_source_cell_reference` on every row, 13 — AKBNK's
+restructured-loans note says "Önceki Dönem"). It never passed on an interim
+filing: all 45 2026Q2 failures are the same family. The extractor never used
+captions (first movement block current, second prior), and
+`npl_disclosure.MovementPeriods` now applies that rule for the capture writer
+and the check alike, with a caption inside the disclosure still naming its
+block. Four label shapes the check also misread: a bare-date balance row
+(ODEA, ALNTF), a date inside the opening label (AKBNK "…: 31 Aralık 2025",
+KLNMA "(31.12.2025)"), an opening label wrapped onto its own line that looked
+like a caption (COLENDI), and parenthesised category amounts under an outflow
+(ING, TFKB). Recaptured with the new code, 36 of the 45 pass.
+
+Two were real: YKBNK's 2026Q3 tables close on "Cari Dönem Sonu Bakiyesi" and
+carry "Yabancı para değerleme farkları", neither in the label taxonomy, so
+`closing_balance` was NULL with every flow present
+(`npl_movement_balance_missing`). Re-extracted locally, both partitions tie
+(roll-forward 6/6) and their source cells pass 42/42 and 39/39.
+
+Seven stay red, deliberately: ISCTR prints nil cells as blanks, so its
+sparse rows never become three-cell data rows (2); HAYATK's prior "Satılan"
+row carries a stray "1" before its cells (2); ALBRK consolidated has an
+unlabelled dash row (1); and ING prints group V write-offs as +25 where the
+other groups are in parentheses, and its printed closing ties only with that
+sign, which the stored outflow convention cannot hold (2).
+
+Q2 is not repaired by this. A fresh capture of 2026Q2 shows rows extracted
+before `other_movement` existed (NULL where "-" is printed) and provisions in
+the old signed convention (KLNMA, PASHA); a Q2 re-extract would align them.
+
+**FX position, 11 — the check.** `fx_cross_period` compared the prior column
+with the year-end in thousands at 0.5% or 2 thousand TL. From 2026Q2 the prior
+column re-prints the year-end line by line in millions, so its total carries
+~20 roundings: up to 2.733M across all 130 2026Q2/Q3 partitions (AKTIF). The
+tolerance is now two printed units in one unit, five across a unit change
+(`unit_scales`). Revalidated over all 1,212 partitions from 2020: 18 clear,
+none turns red. TOMK unconsolidated is a sign correction by the filer — its
+2025Q4 to 2026Q2 filings print the net off-balance position positive, the
+2026Q3 filing re-prints 31 December 2025 as (2.763) — and joins
+`_FX_XPERIOD_SKIP`. Its stored net off-balance for 2025Q4–2026Q2 is therefore
+wrong-signed as printed; no check compares net off-balance with receivables
+less payables, and none was added.
+
+**Free provision, 12 — the classifier, and all 12 were real.** In millions a
+stock under a thousand has no thousands group ("610 Milyon TL", AKTIF), Turkish
+amounts carry "Milyon" where the patterns allowed only "bin", and ALBRK and
+VAKIFK print the note row with a spaced "(*)". EMLAK's two rows held the
+deferred-tax asset (3.900 / 2.955), read from the deferred-tax note's copy of
+the label; the stock is 13.000 / 9.850. `free_provision.py` accepts a bare
+amount only with "milyon" after it, rejects a candidate with "deferred tax" /
+"ertelenmiş vergi" just before it or inside the deferred-tax note, and leaves
+the subject pattern alone. Eight partitions now classify correctly; five
+overrides cover the rest (FIBA ×2 1,167 / 1,092 and SKBNK unconsolidated
+1,000 / 1,000, printed as "karşılığı"; QNBFB ×2 3,500 / 4,000, a reversal
+beside the amount), each read in its own filing. All 12 pass on a copy of the
+snapshot. Run old against new over every local filing, 2022Q1–2026Q2 (1,109),
+no classification moves away from its filing: SKBNK's change to its stock
+(below), EMLAK's and AKTIF 2026Q2's to their existing overrides.
+
+The same reading of older filings found **SKBNK 2023Q2–2025Q4 (22
+partitions) storing the deferred-tax asset or a period flow as the stock** —
+2024Q4 consolidated 424,219 against a stock of 1,414,064 — and VAKIFK 2026Q2
+unconsolidated storing 0 from a nil *expense* where the stock is 2,100. They
+pass validation today and are not in this repair.
+
+**Core statements, 7 filings (not 5; AKBNK and GARAN came from the 10-31
+batch) — six parser defects and one check.**
+
+- AKBNK consolidated prints markers alone under their rows ("2.5", "X.
+  (II-h)"), which dropped amortised-cost provisions (assets II off by
+  195,287) and roman X (liabilities). `_parse_bs_with_checks` rejoins a lone
+  marker, and accepts a candidate that fails nothing and proves strictly more
+  when the original fails nothing — the liabilities total has no label in the
+  text layer. A failing original still needs the statement total.
+- ATBANK consolidated prints the liabilities total's current triplet on the
+  line above the label; the prior total was stored as current.
+- GARAN unconsolidated: "5.4.6" split into "5.4" and "6", and 6 replaced
+  Other Provisions of 1,854. Two-dot note references are dropped in the P&L
+  candidate.
+- ODEA unconsolidated: net profit read as 23 (the EPS line's 0,023) against a
+  true 20. The P&L candidate gate checked identities in printed millions,
+  where 3 is inside a tolerance meant for thousands. `extract(unit_scale=)`
+  now gives it stored scale, from the loader, the targeted re-extract and the
+  sync worker.
+- TAKAS unconsolidated: "Toplam Ağırlıklı Tutarlar" lost "Risk", so
+  `total_rwa` was dropped; its two row-triplet flags are the filing's own
+  rounding (2.972 + 100 printed against 3.073) and `check_row_triplets` now
+  allows one printed unit.
+- YKBNK: a dotted note reference on an all-dash row ("1.12 - - - - - -") was
+  read as TL 1.12, 1,120 in millions. Current code did this on **every**
+  YKBNK filing back to 2022; stored history holds 0, so it bit only the newest
+  extraction.
+
+Measured by extracting 562 filings (all 68 of 2026Q3, every
+2025Q4–2026Q2 filing, every filing of the six banks, a fifth of the rest)
+with the committed and the changed code: the only differences are the seven
+targeted filings and YKBNK's note-reference rows. Off-balance, OCI and cash
+flow are identical.
+
+**Repairs, to dispatch in this order** (`reextract-statement.yml`, a
+`dry_run=true` first, `only_failing=true` unless partitions are named):
+
+1. `npl_movement`, periods `2026Q3`, `require_passing=true` — re-extracts and
+   recaptures; YKBNK's rows change, the others' facts roll back and only
+   their capture and validation are kept.
+2. `free_provision`, periods `2026Q3`, `require_passing=true`.
+3. `profit_loss` for `GARAN:2026Q3:unconsolidated,ODEA:2026Q3:unconsolidated`;
+   `capital` for `TAKAS:2026Q3:unconsolidated`; `bs_liabilities` for
+   `ATBANK:2026Q3:consolidated`; `bs_assets` for `YKBNK:2026Q3:consolidated`
+   — each `require_passing=true`.
+4. AKBNK consolidated and YKBNK unconsolidated fail both sides of the balance
+   sheet, and each side's gate includes the other: `bs_liabilities` with
+   `require_passing=false` first (inspect the dry-run candidate), then
+   `bs_assets` with `require_passing=true`.
+
+FX and TAKAS's row triplets change no figure; they clear on the next
+revalidation pass.
+
 ### The regulation primary record is a lane (2026-11-27)
 
 Two tables now hold what the rule-makers published, dated, from the primary
@@ -3235,7 +3366,8 @@ Found by probing document IDs above the linked slots; recorded in the bank's
 
 **What the quarter's validation says, none of it caused by the source.** The
 banks loaded today carry the same kinds of flags as the 14 that arrived in
-October.
+October. *(Diagnosed 2026-11-30, except `loans_currency`: see "The 2026Q3
+validation flags" above.)*
 
 - `loans_currency` fails `capture_rows_missed` on 67 of 68 partitions — for 1
   to 202 rows each, typically tens (GARAN consolidated: 202) — while its

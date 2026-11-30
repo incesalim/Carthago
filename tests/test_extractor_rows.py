@@ -433,3 +433,19 @@ def test_duplicated_tax_roman_requires_source_role_and_full_chain():
     assert next(v for label, v in rows if label.startswith("XVIII.")) == [30, 30]
     broken = _parse_with_chain(text.replace("215 215", "500 500"), 2, "profit_loss")
     assert not any(label.startswith("XVIII.") for label, _ in broken)
+
+
+def test_dotted_note_ref_on_an_all_dash_row_is_not_a_value():
+    # YKBNK prints "2.2 Kiralama İşlemlerinden Alacaklar 1.12 - - - - - -":
+    # 1.12 is its note. Read as TL it became 1,120 once the filing printed millions.
+    from src.audit_reports.extractor import _parse_rows
+    [(label, values)] = _parse_rows("2.2 Kiralama İşlemlerinden Alacaklar 1.12 - - - - - -", 6)
+    assert values == [0, 0, 0, 0, 0, 0]
+
+
+def test_two_dot_note_ref_is_not_split_into_a_value_in_the_pl_candidate():
+    # GARAN 2026Q3 unconsolidated p.14: "X. OTHER PROVISIONS (-) 5.4.6 1,854 231 310 (2)".
+    from src.audit_reports.extractor import _parse_rows
+    [(_, values)] = _parse_rows("X. OTHER PROVISIONS (-) 5.4.6 1,854 231 310 (2)", 4,
+                                keep_small_negatives=True)
+    assert values == [1854, 231, 310, -2]

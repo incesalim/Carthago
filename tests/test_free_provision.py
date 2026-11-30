@@ -147,3 +147,38 @@ def test_no_disclosure_is_empty():
     r = classify_free_provision(["Balance sheet and notes with no such reserve."] * 5)
     assert r.is_empty()
     assert r.free_provision is None
+
+
+# --- Milyon TL filings (2026Q2 on) ---------------------------------------------
+
+def test_bare_million_amount_needs_the_million_word():
+    # SKBNK 2026Q3 cons p.2: "serbest karşılık tutarı 1,159 Milyon TL".
+    r = classify_free_provision(_pages(
+        "", "toplam serbest karşılık tutarı 1,159 Milyon TL olarak yer almaktadır."))
+    assert r.free_provision == 1159
+    # A bare 1-3 digit number without "milyon" is still never an amount.
+    assert classify_free_provision(_pages(
+        "", "serbest karşılık tutarı 610 TL")).free_provision is None
+
+
+def test_note_row_with_spaced_star_and_bare_cells():
+    # ALBRK 2026Q3 cons p.80 / AKTIF p.71 print the note row in millions,
+    # with no thousands group and a spaced "(*)".
+    r = classify_free_provision(_pages(
+        "Muhtemel riskler için ayrılan serbest karşılıklar (*) 1.040 1.850"))
+    assert (r.free_provision, r.free_provision_prior) == (1040, 1850)
+    r = classify_free_provision(_pages(
+        "Muhtemel riskler için ayrılan serbest karşılıklar 610 610"))
+    assert (r.free_provision, r.free_provision_prior) == (610, 610)
+
+
+def test_deferred_tax_note_row_is_not_the_stock():
+    # EMLAK 2026Q3: the deferred-tax-asset note repeats the label with the
+    # DTA figures (p.71); the stock is in "Diğer karşılıklar" (p.78).
+    dta_note = ("Ertelenmiş vergi varlığına ilişkin bilgiler "
+                "Muhtemel riskler için ayrılan serbest karşılıklar(*) 3.900 2.955")
+    provisions = ("c) Diğer karşılıklar "
+                  "Muhtemel riskler için ayrılan serbest karşılıklar(*) 13.000 9.850")
+    pages = [""] * 8 + [dta_note, provisions]
+    r = classify_free_provision(pages)
+    assert (r.free_provision, r.free_provision_prior) == (13000, 9850)

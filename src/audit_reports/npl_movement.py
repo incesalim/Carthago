@@ -110,6 +110,10 @@ _ROW_LABELS: list[tuple[str, str]] = [
     ("balance at the end of period", "closing_balance"),
     ("balances at end of period", "closing_balance"),
     ("end of period balance", "closing_balance"),
+    # YKBNK's 2026Q3 reports close on "Cari Dönem Sonu Bakiyesi" (p.62 cons).
+    # Matching is startswith(), so "dönem sonu bakiyesi" cannot reach it, and
+    # closing_balance was NULL with every flow captured.
+    ("cari dönem sonu bakiyesi", "closing_balance"),
     ("dönem sonu bakiyesi", "closing_balance"),
     ("closing balance", "closing_balance"),
     ("period end balance", "closing_balance"),
@@ -168,6 +172,9 @@ _ROW_LABELS: list[tuple[str, str]] = [
     ("exchange rate differences", "fx_diff"),
     ("effect of changes in exchange rates", "fx_diff"),
     ("yabancı para çevrim farkları", "fx_diff"),
+    # YKBNK 2026Q3, between collections and write-offs; the roll-forward
+    # ties to the printed closing only with it.
+    ("yabancı para değerleme farkları", "fx_diff"),
     ("kur değişiminin etkisi", "fx_diff"),
     ("kur değişimi etkisi", "fx_diff"),
     ("kura göre yapılan düzeltmelerden farklar", "fx_diff"),

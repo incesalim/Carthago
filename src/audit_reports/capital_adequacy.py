@@ -94,6 +94,9 @@ _FIELDS: list[tuple[str, bool, list[str]]] = [
         # TOMK 2026Q2 abbreviates the same mandatory denominator to
         # "Risk ağırlıklı Tutarlar" (without "Toplam").
         r"^(?:Toplam\s*)?Risk\s*A[ğg]ırlıklı\s*(?:Tutar|Varlık)",
+        # TAKAS 2026Q3 drops "Risk": "Toplam Ağırlıklı Tutarlar 115.920 73.586"
+        # (27,514 / 115,920 = its printed 23.74% total capital ratio).
+        r"^Toplam\s*A[ğg]ırlıklı\s*Tutar",
     ]),
     # Ratio labels use \s* between words: pdfplumber sometimes drops the space
     # between words in these rows (EXIM: "Capital AdequacyRatio (%)").

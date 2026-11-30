@@ -3,8 +3,24 @@ import json
 import re
 
 from .extractor import parse_amount
-from .npl_disclosure import disclosure_lines
-from .npl_movement import _OUTFLOW_KEYS, _match_row_label
+from .npl_disclosure import MovementPeriods, disclosure_lines
+from .npl_movement import _EN_MONTHS, _OUTFLOW_KEYS, _TR_MONTHS, _tr_lower
+
+_MONTH_RX = re.compile(rf'(?:{_TR_MONTHS}|{_EN_MONTHS}),?')
+
+
+def _label_date(tokens: list[str], index: int) -> bool:
+    """A date in the row label, not a value column.
+
+    AKBNK labels its opening row "Önceki Dönem Sonu Bakiyesi: 31 Aralık 2025"
+    and KLNMA "Önceki Dönem Sonu Bakiyesi (31.12.2025)"; both dates parse as
+    an amount immediately left of the three cells.
+    """
+    token = tokens[index]
+    if re.fullmatch(r'\(?\d{1,2}[./]\d{1,2}[./](?:19|20)\d{2}\)?', token):
+        return True
+    return (index > 0 and re.fullmatch(r'(?:19|20)\d{2}', token) is not None
+            and _MONTH_RX.fullmatch(_tr_lower(tokens[index - 1])) is not None)
 
 
 def _require(condition):
@@ -34,17 +50,16 @@ def check_source_cells(rows, source_lines, scale):
     original_text = {(line['source_page'], line['line_order']): line['line_text'] for line in source_lines}
     stored = {(row['period_type'], row['group_code']): row for row in rows}
     printed, categories = {}, {}
-    period_type = None
+    periods = MovementPeriods()
     for line in source_lines:
         page, order = line['source_page'], line['line_order']
         if (page, order) not in selected:
             continue
         text = line['line_text']
         if not line.get('is_data_row'):
-            caption = re.match(r'^(current|prior|cari|önceki)\s+(?:period|dönem)\b', text, re.I)
-            if caption:
-                period_type = 'prior' if caption[1].lower() in {'prior', 'önceki'} else 'current'
+            periods.caption(text)
             continue
+        period_type = periods.row(text)
         node = f'{period_type} p.{page} line {order}'
         try:
             data = json.loads(line.get('cell_sources_json') or 'null')
@@ -52,7 +67,7 @@ def check_source_cells(rows, source_lines, scale):
             _require(data['period_type'] == period_type and period_type in {'current', 'prior'})
             _require([c['group_code'] for c in cells] == ['III', 'IV', 'V'])
             key, parent = data['row_key'], data['parent_key']
-            _require(key == _match_row_label(text) or key is None and parent)
+            _require(key == periods.key or key is None and parent)
             _require(key is not None or parent is not None)
             used = set()
             for cell in cells:
@@ -70,6 +85,8 @@ def check_source_cells(rows, source_lines, scale):
             tokens = originals[page, order]
             for token_order in range(len(tokens) - 1, -1, -1):
                 if parse_amount(tokens[token_order]) is None:
+                    break
+                if (order, token_order) not in used and _label_date(tokens, token_order):
                     break
                 _require((order, token_order) in used)
             for link in data.get('note_links', []):
@@ -103,6 +120,10 @@ def check_source_cells(rows, source_lines, scale):
     for (period, group, parent), amounts in categories.items():
         expected = printed.get((period, group), {}).get(parent)
         actual = sum(amounts)
+        # An outflow's categories print in parentheses where it does (ING, ALNTF:
+        # "Satılan (-) (228)" over (125) (95) (8)); its canonical value is a magnitude.
+        if parent in _OUTFLOW_KEYS or parent == 'provision':
+            actual = abs(actual)
         if expected is None or abs(abs(expected) - actual) > 1.5:
             res.add_fail('npl_source_categories', f'{period}/{group}/{parent}', expected or 0, actual)
         else:

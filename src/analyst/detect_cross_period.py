@@ -44,6 +44,7 @@ KNOWN_RESTATEMENTS: frozenset[tuple[str, str, str]] = frozenset({
     ("TOMK", "2024Q3", "unconsolidated"),
     ("TOMK", "2024Q4", "unconsolidated"),
     ("ALNTF", "2023Q1", "unconsolidated"),
+    ("TOMK", "2026Q3", "unconsolidated"),
     ("ICBCT", "2024Q1", "unconsolidated"),
     ("TSKB", "2022Q1", "unconsolidated"),
     ("ANADOLU", "2026Q1", "consolidated"),

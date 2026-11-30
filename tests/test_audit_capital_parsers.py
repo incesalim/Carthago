@@ -163,3 +163,21 @@ def test_labels_match_tskb_squished_and_core_variants():
                        "Core Equity Tier 1 Capital Before Deductions 46.114.215")
     assert not matches("cet1_capital",
                        "Core EquityTier1CapitalBeforeDeductions 23.718.003")
+
+
+def test_takas_total_weighted_amounts_without_risk_is_the_rwa():
+    """TAKAS 2026Q3 unconsolidated p.33 drops "Risk" from the denominator label.
+
+    27,514 / 115,920 = 23.74%, the printed total capital ratio.
+    """
+    lines = [
+        "Çekirdek Sermaye Toplamı 27,215 21,036",
+        "Ana Sermaye Toplamı 27,215 21,036",
+        "Toplam Özkaynak (Ana sermaye ve katkı sermaye toplamı) 27,514 21,036",
+        "Toplam Ağırlıklı Tutarlar 115,920 73,586",
+        "Çekirdek Sermaye Yeterliliği Oranı (%) 23.48 28.59",
+        "Ana Sermaye Yeterliliği Oranı (%) 23.48 28.59",
+        "Sermaye Yeterliliği Oranı (%) 23.74 28.59",
+    ]
+    current, prior, _ = _parse_section(lambda _page: lines, 0, 1)
+    assert (current["total_rwa"], prior["total_rwa"]) == (115920, 73586)

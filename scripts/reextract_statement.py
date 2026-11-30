@@ -224,7 +224,7 @@ def _worker(args):
         return (ticker, period, kind, False, 0, time.time() - t0,
                 f"unit:{e}", None, str(dest), None)
     try:
-        rep = extract(str(dest), only={statement})
+        rep = extract(str(dest), only={statement}, unit_scale=unit.factor)
     except Exception as e:  # noqa: BLE001
         return (ticker, period, kind, False, 0, time.time() - t0,
                 f"extract:{type(e).__name__}:{str(e)[:60]}", None, str(dest), None)
