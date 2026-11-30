@@ -3129,6 +3129,22 @@ flow are identical.
 FX and TAKAS's row triplets change no figure; they clear on the next
 revalidation pass.
 
+**Found by the dry runs: a targeted re-extract wrote hierarchy codes the UI
+cannot match.** The loader canonicalises the key of displayed statements on
+write ("1.1." → "1.1", "XI" → "XI.") because the bank page and the heatmap
+match the exact code, and its comment says these cannot recur "because BS/PL
+are frozen (never re-extracted)". `reextract_statement.py` re-extracts them
+and wrote the raw code. YKBNK 2026Q3 prints "1.1.4." and "2.4.", so the repair
+above would have written them. It now applies the loader's `_canon_hier`
+(pinned in `tests/test_reextract_statement.py`). Earlier targeted runs left the
+same defect in D1, read 2026-11-30: KUVEYT 2026Q1 consolidated (61 balance-sheet
+and 39 P&L rows), HAYATK 2026Q2 P&L (76 rows, both bases), EXIM 2026Q2
+unconsolidated assets (17), and one liabilities row each in EMLAK and ZIRAATK
+2026Q2 consolidated. HSBC's one "X" row per P&L is the documented post-merger
+collision and is not this. Repair: `force=true` on the named partitions per
+statement (`bs_assets`, `bs_liabilities`, `profit_loss`), dry run first, to
+confirm only the codes change.
+
 ### The regulation primary record is a lane (2026-11-27)
 
 Two tables now hold what the rule-makers published, dated, from the primary

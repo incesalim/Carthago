@@ -58,6 +58,7 @@ from src.audit_reports.risk_profile import (  # noqa: E402
 from src.audit_reports.bank_profile import upsert_profile as _upsert_bp  # noqa: E402
 from src.audit_reports.audit_opinion import upsert_opinion as _upsert_op  # noqa: E402
 from src.audit_reports.free_provision import upsert_free_provision as _upsert_fp  # noqa: E402
+from src.audit_reports.loader import _canon_hier  # noqa: E402
 from src.audit_reports.credit_quality import (  # noqa: E402
     CreditQualityReport, upsert as _upsert_cq,
 )
@@ -394,8 +395,10 @@ def _upsert(conn, statement, bank, period, kind, rep, *, unit) -> int:
                     "bank_audit_balance_sheet",
                     ["bank_ticker", "period", "kind", "statement", "item_order", "hierarchy",
                      "item_name", "footnote", "amount_tl", "amount_fc", "amount_total"],
-                    [(bank, period, kind, stmt_name, r.order, r.hierarchy, r.name, r.footnote,
-                      r.cur_tl, r.cur_fc, r.cur_total) for r in rows]))
+                    # The loader's key canonicalisation ("1.1." -> "1.1", "XI" -> "XI.");
+                    # without it a re-extract writes codes the UI cannot match.
+                    [(bank, period, kind, stmt_name, r.order, _canon_hier(stmt_name, r.hierarchy),
+                      r.name, r.footnote, r.cur_tl, r.cur_fc, r.cur_total) for r in rows]))
         return len(rows)
     if statement == "profit_loss":
         rows = getattr(rep, "profit_loss", []) or []
@@ -410,7 +413,8 @@ def _upsert(conn, statement, bank, period, kind, rep, *, unit) -> int:
                     "bank_audit_profit_loss",
                     ["bank_ticker", "period", "kind", "item_order", "hierarchy",
                      "item_name", "footnote", "amount"],
-                    [(bank, period, kind, r.order, r.hierarchy, r.name, r.footnote, r.cur_amount)
+                    [(bank, period, kind, r.order, _canon_hier("profit_loss", r.hierarchy),
+                      r.name, r.footnote, r.cur_amount)
                      for r in rows]))
         _validator.upsert_pl_roles(conn, bank, period, kind)
         return len(rows)

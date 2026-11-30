@@ -215,3 +215,29 @@ def test_role_only_repair_leaves_the_source_facts_and_role_timestamp_unchanged()
             report, unit=UnitContext.canonical())
     assert conn.execute("SELECT derived_at FROM bank_audit_pl_roles").fetchone() == (
         "2026-01-01 00:00:00",)
+
+
+def test_targeted_bs_and_pl_reextract_canonicalise_hierarchy_like_the_loader():
+    """YKBNK 2026Q3 prints "1.1.4." and "2.4."; the loader stores "1.1.4" and
+    "2.4", and the UI keys on the exact code. A targeted re-extract must too."""
+    conn = sqlite3.connect(":memory:")
+    init_schema(conn)
+    row = lambda order, h: StatementRow(order=order, hierarchy=h, name="x", footnote=None,
+                                        cur_tl=1.0, cur_fc=0.0, cur_total=1.0)
+    _upsert(conn, "bs_assets", "TEST", "2026Q3", "consolidated",
+            SimpleNamespace(bs_assets=[row(1, "1.1.4."), row(2, "I"), row(3, "2.4")]),
+            unit=UnitContext.canonical())
+    assert [h for (h,) in conn.execute(
+        "SELECT hierarchy FROM bank_audit_balance_sheet ORDER BY item_order")] == [
+        "1.1.4", "I.", "2.4"]
+    _upsert(conn, "profit_loss", "TEST", "2026Q3", "consolidated",
+            SimpleNamespace(profit_loss=[StatementRow(
+                order=1, hierarchy="XI", name="PERSONEL GİDERLERİ", footnote=None,
+                cur_amount=5.0)]),
+            unit=UnitContext.canonical())
+    assert conn.execute("SELECT hierarchy FROM bank_audit_profit_loss").fetchone() == ("XI.",)
+    # off_balance keeps its dotted convention, as in the loader.
+    _upsert(conn, "off_balance", "TEST", "2026Q3", "consolidated",
+            SimpleNamespace(off_balance=[row(1, "1.1.")]), unit=UnitContext.canonical())
+    assert conn.execute("SELECT hierarchy FROM bank_audit_balance_sheet "
+                        "WHERE statement='off_balance'").fetchone() == ("1.1.",)
