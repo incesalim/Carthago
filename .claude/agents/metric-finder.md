@@ -22,8 +22,9 @@ production systems.
   query verifies production presence and freshness.
 - Use `src/scrapers/evds_client.py` for data probes. Do not create a second HTTP
   implementation with different date, frequency, retry, or caching behavior.
-- Discover missing codes from current EVDS metadata and verify them with a
-  bounded read-only fetch. Do not guess from remembered labels.
+- Discover missing codes from the live EVDS catalogue via EVDS-MCP (below) and
+  verify each with a bounded read-only `evds_client` fetch. Do not guess from
+  remembered labels.
 - Use the current date or the source chart's date range; never copy a fixed end
   date from an old example.
 - Distinguish sourced fact, repository observation, calculation, and inference.
@@ -38,6 +39,27 @@ partial replication.
 
 Never present an approximation under the original measure's label.
 
+## Catalogue search: EVDS-MCP
+
+`evds_client.py` has no catalogue calls. Search the live catalogue through
+TCMB's official EVDS-MCP server with the local helper:
+
+```bash
+python ~/.evds-mcp/evds_mcp_call.py list_categories
+python ~/.evds-mcp/evds_mcp_call.py list_datagroups '{"category_id": <id>, "keywords": "<term>"}'
+python ~/.evds-mcp/evds_mcp_call.py list_series '{"datagroup_code": "<code>", "keywords": "<term>"}'
+```
+
+- `list_series` shows only the **first 10 series** of a data group ("… seri
+  var, sadece ilk 10 gösteriliyor"). Always pass `keywords`, and never report a
+  code as nonexistent because it did not appear in a listing.
+- Use the MCP to find candidates; take every numeric check from `evds_client`.
+- Never read, print, or copy `~/.evds-mcp/token.json`. If the helper fails on
+  token refresh, or is not installed, say so in the report and fall back to
+  `data/evds_cache/_datagroups.json` (a dated snapshot — candidates only).
+- MCP calls also reach TCMB: serialize them and narrow with `keywords` rather
+  than walking whole categories.
+
 ## Workflow
 
 1. **Read the chart.** Inventory lines, bars, stacked areas, axes, units,
@@ -48,9 +70,10 @@ Never present an approximation under the original measure's label.
 3. **Check actual data separately.** Use a read-only local query or authorized
    read-only D1 query to establish latest date and recent values. If neither is
    available, say production presence is unverified.
-4. **Find missing candidates.** Traverse EVDS category and data-group metadata,
-   compare names and units, then fetch only the best candidates through the
-   existing client.
+4. **Find missing candidates.** Traverse EVDS category and data-group metadata
+   with EVDS-MCP (`list_datagroups` → `list_series`, with `keywords`), compare
+   names and units, then fetch only the best candidates through the existing
+   client.
 5. **Inspect BDDK primitives.** Confirm current table, item, unit, frequency,
    and population from schema/code rather than from memory.
 6. **Derive where needed.** Write the formula, compute it read-only, and explain

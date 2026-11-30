@@ -20,6 +20,35 @@ Inspect these before changing anything:
 
 Do not rely on a remembered code, label, schedule, or upstream availability.
 
+## Find codes with EVDS-MCP
+
+`evds_client.py` fetches data but has no catalogue calls. To search the live
+catalogue, use TCMB's official EVDS-MCP server (`https://mcp.tcmb.gov.tr`)
+through the local helper, walking category → data group → series:
+
+```bash
+python ~/.evds-mcp/evds_mcp_call.py list_categories
+python ~/.evds-mcp/evds_mcp_call.py list_datagroups '{"category_id": <id>, "keywords": "<term>"}'
+python ~/.evds-mcp/evds_mcp_call.py list_series '{"datagroup_code": "<code>", "keywords": "<term>"}'
+python ~/.evds-mcp/evds_mcp_call.py get_series_data '{"series_code": "<code>", "start_date": "YYYY-MM-DD", "end_date": "YYYY-MM-DD", "full_data": true}'
+```
+
+- `list_series` shows only the **first 10 series** of a data group and says so
+  in Turkish ("… seri var, sadece ilk 10 gösteriliyor"). Always pass
+  `keywords`. A code that does not appear in the listing has not been shown
+  to be missing.
+- The MCP is for discovery. Confirm existence, frequency, and values with a
+  bounded `evds_client.fetch_series` call — that is the path production uses,
+  so its date and frequency semantics are the ones that count.
+- Auth is OAuth; credentials live in `~/.evds-mcp/token.json`. Never read,
+  print, or copy that file. The helper refreshes expired access tokens itself;
+  if it exits with a token-refresh failure, stop and tell the user —
+  re-authorizing is their step.
+- The helper exists only on the maintainer's machine. Where it is absent (CI,
+  a cloud session), use `data/evds_cache/_datagroups.json` if present — a
+  gitignored, dated snapshot that yields candidates only — and verify every
+  candidate with `evds_client`.
+
 ## Add or replace a series
 
 `SERIES` entries use `Series(code, label, category, freq)`. Confirm from current
@@ -33,7 +62,8 @@ EVDS metadata and a real read-only fetch:
 
 Use the frequency constants from `evds_client.py`; a wrong requested frequency
 may return plausible resampled values instead of an error. Discover codes from
-the current EVDS metadata hierarchy rather than guessing from UI labels.
+the current EVDS metadata hierarchy (EVDS-MCP, above) rather than guessing from
+UI labels.
 
 Preserve the D1 cost invariant. The natural key is `(code, period_date)`, but
 `INSERT OR REPLACE` alone is not sufficient idempotence: it still bills a write.
@@ -57,7 +87,10 @@ layer separately:
 When a series stops at a clean date boundary, investigate an upstream revision,
 rebase, rename, or publication lag before changing the chart. Verify current
 source terms and availability instead of preserving a historical assumption in
-this skill.
+this skill. A quick split: if EVDS-MCP `get_series_data` returns observations
+newer than the staging table's `MAX(period_date)`, the break is in our ingest;
+if the source stops at the same date, it is upstream — then search the data
+group with `list_series` for a successor code.
 
 ## Derivations
 
