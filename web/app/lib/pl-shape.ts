@@ -42,6 +42,7 @@ import {
   type LineIndex,
   type PlRole,
   type PlRoleMap,
+  fmtTl,
 } from "./pl-sankey";
 
 // ---------------------------------------------------------------------------
@@ -264,8 +265,8 @@ export function buildWaterfall(rows: PlRow[], roles?: PlRoleMap): Waterfall {
   return { steps, domain, renderable: true, notes, lead };
 }
 
-const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
-const fmtCompact = (v: number) => COMPACT.format(v);
+export { fmtTl };
+const fmtCompact = fmtTl;
 
 // ---------------------------------------------------------------------------
 // The interest flow (the Sankey)
@@ -358,7 +359,7 @@ export function buildInterestFlow(rows: PlRow[]): InterestFlow {
   const roundFloor = Math.abs(income) * 1e-4;
   const closeNote = (side: string, residual: number) =>
     notes.push(
-      `The filed ${side} sub-items close to within ${fmtCompact(residual)} of the filed total — thousand-level rounding, left unallocated.`,
+      `The ${side} breakdown in the filing differs from its total by ${fmtCompact(residual)}, a rounding difference too small to draw.`,
     );
 
   // ── Sources — Σ must close to the filed I. ───────────────────────────────
@@ -378,7 +379,7 @@ export function buildInterestFlow(rows: PlRow[]): InterestFlow {
       value: income,
       share: 100,
     });
-    notes.push("This filing does not break interest income into sub-items 1.1–1.5, so the left fan is a single node.");
+    notes.push("This filing does not break interest income down by source, so it is shown as a single block.");
     srcSum = income;
   } else {
     const residual = income - srcSum;
@@ -392,10 +393,10 @@ export function buildInterestFlow(rows: PlRow[]): InterestFlow {
       });
       srcSum += residual;
       notes.push(
-        `Sub-items 1.1–1.5 account for ${fmtCompact(income - residual)} of the ${fmtCompact(income)} interest income; the ${fmtCompact(residual)} remainder is drawn as an explicit “Other” node rather than dropped.`,
+        `${fmtCompact(residual)} of the ${fmtCompact(income)} interest income is not broken out by source in the filing; it is shown as “Other interest income”.`,
       );
     } else if (residual > 0) {
-      closeNote("interest-income", residual);
+      closeNote("interest income", residual);
     } else if (residual < -noise) {
       return EMPTY_FLOW(
         `The filed interest sub-items sum to ${fmtCompact(srcSum)}, MORE than the filed interest income of ${fmtCompact(income)} — an extraction gap. The fan is suppressed rather than drawn with numbers that don't add up.`,
@@ -425,7 +426,7 @@ export function buildInterestFlow(rows: PlRow[]): InterestFlow {
         value: expense,
         share: (expense / income) * 100,
       });
-      notes.push("This filing does not break interest expense into sub-items 2.1–2.5, so the right fan is a single node.");
+      notes.push("This filing does not break interest expense down by type, so it is shown as a single block.");
       dstSum = expense;
     } else {
       const residual = expense - dstSum;
@@ -439,10 +440,10 @@ export function buildInterestFlow(rows: PlRow[]): InterestFlow {
         });
         dstSum += residual;
         notes.push(
-          `Sub-items 2.1–2.5 account for ${fmtCompact(expense - residual)} of the ${fmtCompact(expense)} interest expense; the ${fmtCompact(residual)} remainder is drawn as an explicit “Other” node rather than dropped.`,
+          `${fmtCompact(residual)} of the ${fmtCompact(expense)} interest expense is not broken out by type in the filing; it is shown as “Other interest expense”.`,
         );
       } else if (residual > 0) {
-        closeNote("interest-expense", residual);
+        closeNote("interest expense", residual);
       } else if (residual < -noise) {
         return EMPTY_FLOW(
           `The filed interest-expense sub-items sum to ${fmtCompact(dstSum)}, MORE than the filed interest expense of ${fmtCompact(expense)} — an extraction gap. The fan is suppressed rather than drawn with numbers that don't add up.`,

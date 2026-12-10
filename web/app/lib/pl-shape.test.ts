@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildInterestFlow, buildWaterfall, layoutInterestFlow } from "./pl-shape";
+import { buildInterestFlow, buildWaterfall, fmtTl, layoutInterestFlow } from "./pl-shape";
 import type { PlRow } from "./audit";
 
 /**
@@ -121,6 +121,25 @@ describe("buildInterestFlow", () => {
     expect(f.sources.find((n) => n.id === "src_other")?.value).toBe(455_432);
     // 2.6 "Diğer" — 42,922, BELOW the 0.1% noise floor but still a filed line.
     expect(f.dests.find((n) => n.id === "dst_other")?.value).toBe(42_922);
+  });
+
+  it("writes the Other notes in the same TL units the chart labels use", () => {
+    const f = buildInterestFlow(AKBNK_2026Q1);
+    // Rows are TL thousands: 455,432 is ₺455mn, never "455.4K".
+    const src = f.notes.find((n) => n.includes("Other interest income"));
+    expect(src).toContain("₺455mn of the ₺");
+    expect(src).toContain(`${fmtTl(f.income)} interest income`);
+    expect(f.notes.join(" ")).not.toMatch(/\d(\.\d)?[KMB]\b(?!.*₺)/);
+    expect(f.notes.join(" ")).not.toMatch(/sub-items|node|dropped/i);
+  });
+
+  it("formats TL thousands as bn / mn / K", () => {
+    expect(fmtTl(891_500_000)).toBe("₺892bn");
+    expect(fmtTl(5_200_000)).toBe("₺5.2bn");
+    expect(fmtTl(571_000)).toBe("₺571mn");
+    expect(fmtTl(42_922)).toBe("₺43mn");
+    expect(fmtTl(571)).toBe("₺571K");
+    expect(fmtTl(-1_400_000)).toBe("−₺1.4bn");
   });
 
   it("makes net interest income the hero of the right-hand fan", () => {

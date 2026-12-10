@@ -33,16 +33,9 @@ import {
   layoutInterestFlow,
   type Waterfall,
   type InterestFlow,
+  fmtTl,
 } from "@/app/lib/pl-shape";
 
-/** TL thousands → "₺124bn" / "₺4.2bn" / "₺380mn". */
-function fmtTl(v: number): string {
-  const bn = Math.abs(v) / 1e6;
-  const sign = v < 0 ? "−" : "";
-  if (bn >= 10) return `${sign}₺${bn.toFixed(0)}bn`;
-  if (bn >= 1) return `${sign}₺${bn.toFixed(1)}bn`;
-  return `${sign}₺${(Math.abs(v) / 1e3).toFixed(0)}mn`;
-}
 
 const periodLabel = (p: string) => p.replace(/^(\d{4})Q([1-4])$/, "$1 Q$2");
 
@@ -345,7 +338,7 @@ export default function IncomeShape({
       <p className="mt-2 font-mono text-[9px] uppercase leading-relaxed tracking-[0.04em] text-faint">
         {tx(tab === "waterfall"
           ? "every step reconciled against the filed BRSA subtotal (III / VIII / XIII / XVII / XXV) — a bridge that does not close is suppressed, not drawn"
-          : "Σ sources = filed I. · Σ destinations + net interest income = filed I. — any residual is drawn as an explicit “Other” node, never dropped")}
+          : "Both sides add up to the interest income in the filing; any part the filing does not break out is shown as “Other”")}
       </p>
     </section>
   );
