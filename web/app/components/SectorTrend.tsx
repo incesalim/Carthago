@@ -18,10 +18,13 @@ import {
 } from "@/app/lib/sector-trend";
 import { useChartFormat } from "@/i18n/use-chart-format";
 import { useText } from "@/i18n/use-text";
+import { metric as metricDef, metricCaption, type MetricId } from "@/app/lib/metric-registry";
 import styles from "./sector-trend.module.css";
 
 export interface SectorTrendProps {
   data: SectorTrendPoint[];
+  /** A registered figure: sets the format and precision, and prints its built caption as the source line unless `source` is given. */
+  metric?: MetricId;
   seriesLabels?: Record<string, string>;
   title?: ReactNode;
   description?: ReactNode;
@@ -60,12 +63,16 @@ function EndPoint({ cx, cy, index, value, lastIndex, color, background, opacity 
 
 /** Sector charts pair readable histories with a current, precisely labelled comparison. */
 export default function SectorTrend({
-  data, seriesLabels = NO_LABELS, title, description, source,
-  yFormat = "raw", decimals = 1, zeroLine = false, height, hero,
+  data, metric, seriesLabels = NO_LABELS, title, description, source: sourceProp,
+  yFormat: yFormatProp, decimals: decimalsProp, zeroLine = false, height, hero,
   references = NO_REFERENCES, deltaPeriods, deltaLabel, deltaBasis = "periods", deltaFromFullHistory = false, mode = "trend", plain = true,
   annotations, referencePeriod, referenceLabel,
 }: SectorTrendProps) {
   const tx = useText();
+  const def = metric ? metricDef(metric) : null;
+  const yFormat = yFormatProp ?? def?.format ?? "raw";
+  const decimals = decimalsProp ?? def?.decimals ?? 1;
+  const source = sourceProp ?? (metric ? metricCaption(metric, tx) : undefined);
   const theme = useChartTheme();
   const formatters = useChartFormat();
   const formatValue = (value: number) => formatters[yFormat](value, decimals);

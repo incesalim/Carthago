@@ -6,6 +6,19 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Redesign phase 2b: metric registry and chart-kit gate (2026-12-10)
+
+`web/app/lib/metric-registry.ts` defines each shared figure once (format,
+precision, cadence, window, basis, source) and builds its caption;
+`SectorTrend` takes `metric=` and prints it. `/profitability` is the pilot:
+its ROE, ROA, NIM, cost-to-assets, fee-share and cost/income charts now carry
+the built caption instead of six hand-typed basis lines, and the `ChartFoot`
+strips that repeated the chart's own "Latest values" rail are gone. A test
+fails when a registered string has no Turkish entry. New CI gate
+`check_chart_kit.py`: recharts only inside `web/app/components/` (five older
+route-local charts grandfathered on a shrink-only list) and no smoothed
+curves.
+
 ### Redesign phase 2a: the Front Page foundation (2026-12-10)
 
 The foundation half of draft PR 109 (built 2026-11-30) is merged; its home

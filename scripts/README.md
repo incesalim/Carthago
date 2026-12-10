@@ -60,6 +60,7 @@ Four more gates live in the lane tables (`check_pipeline_graph_sync`,
 | `check_no_pdfplumber.py` | PDF extraction stays fitz-only. | `ci.yml` | gate |
 | `check_prose_claims.py` | A dashboard sentence asserting a direction/level/ranking is computed, not typed. | `ci.yml` | gate |
 | `check_contrast.py` | Every text token clears WCAG AA 4.5:1 on every surface it sits on, both themes. | `ci.yml` | gate |
+| `check_chart_kit.py` | Charts come from the shared kit: recharts only under `web/app/components/` plus a shrink-only list, no smoothed curves. | `ci.yml` | gate |
 | `check_calendar_fresh.py` | The hand-typed MPC calendar fallback keeps ≥ 90 days of runway. | `ci.yml` | gate |
 | `check_workflow_state.py` | `data/workflow_state.json` ↔ which workflows are actually enabled on GitHub. | `ci.yml` | gate |
 | `check_agents_registry.py` | `/admin/agents` dispatch forms ↔ each workflow's declared inputs. | `ci.yml` | gate |

@@ -189,6 +189,22 @@ Four-series facets get a full-width card rather than a tall half-width card
 beside a single plot. Categorical rows, waterfalls and sparklines retain the
 space their marks need; the history-height rule does not apply to them.
 
+## The chart kit and the metric registry (2026-12-10)
+
+Charts are drawn by the shared components in `app/components/`, led by
+`SectorTrend`; `scripts/check_chart_kit.py` fails a new route-local recharts
+import and any smoothed curve (`type="monotone"` draws values that were never
+published). Route-local charts that predate the kit sit on a shrink-only list.
+
+A figure shown in more than one place is defined once in
+`app/lib/metric-registry.ts`: label, format, precision, cadence, calculation
+window, basis and source. Pass `metric="roe"` to `SectorTrend` and it takes the
+format from there and prints the built caption ("%, monthly, YTD annualized,
+resets each January · net profit / average equity · BDDK monthly bulletin,
+Table 15") as its source line. Don't type a basis into a chart description
+when the registry has it, and don't add a `ChartFoot` under a `SectorTrend`
+whose rail already shows the latest values and their change.
+
 ## Choosing the mark (read this BEFORE adding a chart)
 
 **The mark answers the question the title asks.** A finding the mark cannot draw

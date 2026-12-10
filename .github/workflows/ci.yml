@@ -100,6 +100,12 @@ jobs:
         # 8-10px type across 210 call sites; contrast is arithmetic nobody re-runs
         # after nudging a hex by eye. Stdlib-only.
         run: python scripts/check_contrast.py
+      - name: Chart kit
+        # Charts come from the shared kit (web/app/components/): recharts only
+        # there plus a shrink-only list of older route-local charts, and no
+        # smoothed curves (type="monotone" draws values never published).
+        # Stdlib-only.
+        run: python scripts/check_chart_kit.py
       - name: Prose claims
         # A sentence asserting a direction, a level or a ranking must be computed
         # from the series it sits next to — or it lies the moment the data turns.
