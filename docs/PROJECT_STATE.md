@@ -1389,6 +1389,24 @@ plan (live overview with a "Data as of" period, then chapters); the draft home
 in PR 109 was not merged. Contract: [web/DESIGN.md](../web/DESIGN.md).
 The mobile app takes the new colours; its type is unchanged.
 
+**Live overview home with "Data as of" (2026-12-10).** `/` is a one-month
+overview: `?asof=YYYY-MM` reads the sector as it stood that month and
+`?cmp=prev` compares with the month before instead of a year ago
+(`web/app/lib/as-of.ts`, bar in `components/DataAsOf.tsx`). Every series is cut
+at the end of the month on the server before any figure or sentence is
+computed. Six tiles (CAR, NPL, NIM, ROE with Fisher-real, loan/deposit, weekly
+loan growth with real), a computed "What changed" list (`lib/overview.ts`:
+NPL runs, 13-month loan/deposit extremes, real-ROE sign, CAR runs), four trend
+charts with registry captions, then balance-sheet structure and the operating
+network (latest month only; those queries are not as-of aware yet). Removed
+from the home page: the bank-type scorecard and its `?type=` filter
+(`/sector/ratios` now redirects to `/`; `BankTypeFilter` deleted), the period
+changes table, standings, the macro transmission panel and the Read. **The
+weekly generator still writes an `overview` row to `read_headlines` that the
+home page no longer shows**; the app API still serves the deterministic pulse.
+Retire `overview` from `reads.ts` or bring the Read back. Sector pages do not
+take `?asof` yet.
+
 **Bilingual public UI (2026-08-31).**
 English/Turkish display copy, financial labels, deterministic reads, chart labels,
 accessible chart summaries and metadata use a request-scoped locale. The desktop

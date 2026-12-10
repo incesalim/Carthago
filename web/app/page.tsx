@@ -1,4 +1,4 @@
-import { SectorReport, SectorHeader, SectorContents, SectorMetrics, SectorOpening, SectorGrid, SectorPanel, SectorSection, SectorDirectory, SectorFooter } from "@/app/components/sector-report";
+import { SectorReport, SectorHeader, SectorContents, SectorOpening, SectorMetrics, SectorGrid, SectorSection, SectorDirectory, SectorFooter } from "@/app/components/sector-report";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import Link from "next/link";
@@ -7,64 +7,27 @@ import {
   ratioLdr,
   ratioNim,
   ratioNpl,
-  ratioRoa,
   ratioRoe,
   totalAssets,
-  totalAssetsYoY,
-  totalLoansYoY,
-  totalDepositsYoY,
-  weeklySeries,
   weeklyGrowth,
   evdsSeries,
   BANK_TYPES,
-  PRIMARY_BANK_TYPES,
   WEEKLY_BANK_TYPES,
-  BANK_TYPE_LABELS,
+  type TimeSeriesRow,
 } from "@/app/lib/metrics";
-import { perBankCapital } from "@/app/lib/audit-ratios";
 import { bankSummaries } from "@/app/lib/audit";
-import { BANK_COUNT, BANK_NAMES } from "@/app/lib/bank_names";
-import {
-  cpiFromIndex,
-  groupSpread,
-  lastVal,
-  monthLabel,
-  signedPct,
-  signedPp,
-  streak,
-  valAgo,
-  windowExtremes,
-} from "@/app/lib/desk";
-import { LDR_PUBLISHED } from "@/app/lib/ldr";
-import { realRate, cpiYoYByMonth } from "@/app/lib/real-terms";
-import { creditBridge, fxAdjustedGrowth } from "@/app/lib/credit";
-import { stageLadder } from "@/app/lib/credit-risk";
-import {
-  ChartFoot,
-  Levels,
-  Movers,
-  PeerBar,
-  SecHead,
-  Standings,
-  Transmission,
-  Vital,
-  Vitals,
-  type MoverRow,
-  type StandingsGroup,
-  type TransmissionItem,
-} from "@/app/components/desk";
+import { BANK_COUNT } from "@/app/lib/bank_names";
+import { cpiFromIndex, monthLabel } from "@/app/lib/desk";
+import { realRate } from "@/app/lib/real-terms";
+import { Vital } from "@/app/components/desk";
 import SectorTrend from "@/app/components/SectorTrend";
 import SectorBreakdown from "@/app/components/SectorBreakdown";
-import { sectorBalanceSheetStructure, sectorOperatingNetwork, operatingNetworkViews } from "@/app/lib/sector-overview";
-import BankTypeFilter from "@/app/components/BankTypeFilter";
+import { DataAsOf } from "@/app/components/DataAsOf";
 import { GlobalRangeSelector } from "@/app/components/range-context";
-import Takeaway from "@/app/components/Takeaway";
-import { overviewInsights } from "@/app/lib/insights";
-import { seriesFinding } from "@/app/lib/chart-findings";
-import { withLlmHeadline } from "@/app/lib/read-headlines";
-import type { TimeSeriesRow } from "@/app/lib/metrics";
+import { sectorBalanceSheetStructure, sectorOperatingNetwork, operatingNetworkViews } from "@/app/lib/sector-overview";
+import { availableMonths, compareMonth, cutAt, parseAsOf, parseCompare, valueAt } from "@/app/lib/as-of";
+import { deltaNote, pct, signedPt, tile, whatChanged, type Tile } from "@/app/lib/overview";
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
 
 export const dynamic = "force-dynamic";
 
@@ -128,564 +91,182 @@ const datasetJsonLd = {
   creator: { "@type": "Organization", name: "Carthago", url: "https://carthago.app" },
 };
 
-const fmtPct = (v: number | null | undefined, d = 2) =>
-  v == null ? "—" : `${v.toFixed(d)}%`;
-const fmtTrn = (v: number | null | undefined) =>
-  v == null ? "—" : `₺${(v / 1_000_000).toFixed(2)} trn`;
-
-// Weekly bulletin codes — the constant-FX credit bridge is built on them, the
-// same series /credit uses, so the landing page cannot print a different real
-// loan-growth figure from the Credit tab.
+// Weekly bulletin codes: total loans, the series /credit uses.
 const KREDI = "krediler";
 const TOTAL_LOANS = "1.0.1";
-const CARDS = "1.0.8";
-const GPL = "1.0.6";
-const SME = "1.0.11";
 
-/** Route link styled for use inside a computed note. */
-const Go = ({ href, children }: { href: string; children: ReactNode }) => (
-  <Link href={href} className="font-semibold text-primary">
-    {children}
-  </Link>
-);
 
-/** '2026Q1' (audit-lane format) or '2026-03…' → 'Q1 2026'. */
-function quarterLabel(p: string | null): string {
-  if (!p) return "latest quarter";
-  const q = /^(\d{4})Q([1-4])$/.exec(p);
-  if (q) return `Q${q[2]} ${q[1]}`;
-  const m = /^(\d{4})-(\d{2})/.exec(p);
-  return m ? `Q${Math.ceil(Number(m[2]) / 3)} ${m[1]}` : p;
-}
-
+/**
+ * The live overview (redesign phase 3, 2026-12-10).
+ *
+ * One month at a time: `?asof=YYYY-MM` reads the sector as it stood then,
+ * `?cmp=prev` compares with the month before instead of a year ago. Every
+ * series is cut at the month on the server BEFORE a figure or sentence is
+ * computed, so the tiles, "What changed" and the chart titles describe exactly
+ * what the charts draw. Interpretation lives nowhere: sentences are computed
+ * (lib/overview.ts), and the chapters carry the depth.
+ */
 export default async function OverviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string }>;
+  searchParams: Promise<{ asof?: string; cmp?: string }>;
 }) {
   const tx = await getText();
+  const params = await searchParams;
+  const cmp = parseCompare(params.cmp);
   const sector = [BANK_TYPES.SECTOR];
 
-  // Bank-type filter for the in-depth scorecard (BANK_TYPE_LABELS keys are
-  // exactly the six tabs BankTypeFilter offers). Defaults to Sector.
-  const params = await searchParams;
-  const bankType =
-    params.type && params.type in BANK_TYPE_LABELS ? params.type : BANK_TYPES.SECTOR;
-  const bt = [bankType];
-
-  const [
-    balanceStructure, operatingNetwork,
-    // Sector vitals for the brief.
-    sCar, sNpl, sNim, sLdr, sRoe, sRoa, sAssetsYoY, sLoansYoY, sDepositsYoY,
-    // By-group series: the four in-depth charts, and the league spread each
-    // scorecard cell's peer bar is scaled against.
-    loansYoYGroups, nplAllGroups, carGroups, roeGroups, nimGroups, ldrGroups, roaGroups,
-    // Standings + backdrop.
-    league, usdRaw, cpiRaw, fundingRaw,
-    // In-depth scorecard for the selected bank type.
-    assets, assetsYoY, loansYoY, depositsYoY, npl, car, nim, ldr, roa, roe,
-    // Weekly credit bridge (constant FX) + the Stage-2 watchlist for the brief.
-    weeklyLoansYoY, tlWeekly, fxWeekly, cardsYoY, gplYoY, smeYoY, usdTryRaw, cpiYoYMap, ladder,
-  ] = await Promise.all([
-    sectorBalanceSheetStructure(), sectorOperatingNetwork(),
+  const [carAll, nplAll, nimAll, ldrAll, roeAll, assetsAll, loanGrowthAll, cpiRaw, bankCount, balanceStructure, operatingNetwork] = await Promise.all([
     ratioCar(sector),
     ratioNpl(sector),
     ratioNim(sector),
     ratioLdr(sector),
     ratioRoe(sector),
-    ratioRoa(sector),
-    totalAssetsYoY(sector),
-    totalLoansYoY(sector),
-    totalDepositsYoY(sector),
-
-    totalLoansYoY(PRIMARY_BANK_TYPES),
-    ratioNpl(PRIMARY_BANK_TYPES),
-    ratioCar(PRIMARY_BANK_TYPES),
-    ratioRoe(PRIMARY_BANK_TYPES),
-    ratioNim(PRIMARY_BANK_TYPES),
-    ratioLdr(PRIMARY_BANK_TYPES),
-    ratioRoa(PRIMARY_BANK_TYPES),
-
-    perBankCapital(),
-    // USD/TRY from TCMB, not the market tape: the Yahoo feed this page used to
-    // read was removed 2026-08-01 (its terms forbid redistribution outright).
-    // EVDS carries the same quantity and permits republication with attribution.
-    evdsSeries("TP.DK.USD.A", 1),
-    evdsSeries("TP.TUKFIY2025.GENEL", 10),
-    evdsSeries("TP.APIFON4", 1),
-
-    totalAssets(bt),
-    totalAssetsYoY(bt),
-    totalLoansYoY(bt),
-    totalDepositsYoY(bt),
-    ratioNpl(bt),
-    ratioCar(bt),
-    ratioNim(bt),
-    ratioLdr(bt),
-    ratioRoa(bt),
-    ratioRoe(bt),
-
-    weeklyGrowth(KREDI, TOTAL_LOANS, "TOTAL", 52, [WEEKLY_BANK_TYPES.SECTOR], 104),
-    weeklySeries(KREDI, TOTAL_LOANS, "TL", [WEEKLY_BANK_TYPES.SECTOR], 156),
-    weeklySeries(KREDI, TOTAL_LOANS, "FX", [WEEKLY_BANK_TYPES.SECTOR], 156),
-    weeklyGrowth(KREDI, CARDS, "TOTAL", 52, [WEEKLY_BANK_TYPES.SECTOR], 104),
-    weeklyGrowth(KREDI, GPL, "TOTAL", 52, [WEEKLY_BANK_TYPES.SECTOR], 104),
-    weeklyGrowth(KREDI, SME, "TOTAL", 52, [WEEKLY_BANK_TYPES.SECTOR], 104),
-    evdsSeries("TP.DK.USD.A", 4),
-    cpiYoYByMonth(),
-    stageLadder(),
+    totalAssets(sector),
+    weeklyGrowth(KREDI, TOTAL_LOANS, "TOTAL", 52, [WEEKLY_BANK_TYPES.SECTOR], 520),
+    evdsSeries("TP.TUKFIY2025.GENEL", 12),
+    auditedBankCount(),
+    sectorBalanceSheetStructure(),
+    sectorOperatingNetwork(),
   ]);
 
-  // ---- the computed backdrop -----------------------------------------------
+  // The month: the reader's, if we hold it, else the newest Table 15 month.
+  const months = availableMonths(nplAll);
+  const latest = months.at(-1) ?? null;
+  const requested = parseAsOf(params.asof);
+  const month = requested && months.includes(requested) ? requested : latest;
+  if (!month || !latest) {
+    return <SectorReport><SectorHeader sector="overview" /><p className="py-10 text-muted-foreground">{tx("No published observations in the selected period.")}</p></SectorReport>;
+  }
+  const compare = compareMonth(month, cmp);
+  const isLatest = month === latest;
+
+  const cut = (rows: TimeSeriesRow[]) => cutAt(rows, month, (r) => r.period);
+  const car = cut(carAll), npl = cut(nplAll), nim = cut(nimAll), ldr = cut(ldrAll), roe = cut(roeAll), assets = cut(assetsAll);
+  const loanGrowth = cut(loanGrowthAll);
   const cpi = cpiFromIndex(
-    (cpiRaw as { period_date: string; value: number | null }[]).filter(
-      (r): r is { period_date: string; value: number } => r.value != null,
-    ),
+    (cpiRaw as { period_date: string; value: number | null }[])
+      .filter((r): r is { period_date: string; value: number } => r.value != null),
   );
-  const cpiAvgNow = lastVal(cpi.avg12);
-  const cpiYoYNow = lastVal(cpi.yoy);
-  const funding = (fundingRaw as { period_date: string; value: number | null }[])
-    .filter((r) => r.value != null)
-    .at(-1)?.value as number | null;
+  const cpiAvg = cutAt(cpi.avg12, month, (r) => r.period);
+  const cpiYoY = cutAt(cpi.yoy, month, (r) => r.period);
 
-  // ---- vitals ---------------------------------------------------------------
-  const carNow = lastVal(sCar);
-  const nplNow = lastVal(sNpl);
-  const nimNow = lastVal(sNim);
-  const ldrNow = lastVal(sLdr);
-  const roeNow = lastVal(sRoe);
-  const roaNow = lastVal(sRoa);
-  const assetsYoYNow = lastVal(sAssetsYoY);
+  // ---- tiles -----------------------------------------------------------------
+  const tCar = tile(car, month, compare);
+  const tNpl = tile(npl, month, compare);
+  const tNim = tile(nim, month, compare);
+  const tRoe = tile(roe, month, compare);
+  const tLdr = tile(ldr, month, compare);
+  const tLoans = tile(loanGrowth, month, compare);
+  const roeReal = realRate(tRoe.value, valueAt(cpiAvg, month)?.value);
+  const loansReal = realRate(tLoans.value, tLoans.period ? valueAt(cpiYoY, tLoans.period.slice(0, 7))?.value : null);
+  const assetsNow = valueAt(assets, month);
 
-  const assetsRealNow = realRate(assetsYoYNow, cpiYoYNow);
-  const buffer = carNow != null ? carNow - 12 : null;
-  const nplStreak = streak(sNpl, "up");
-  const nimRange = windowExtremes(sNim, 24);
-  const nimLow = nimRange?.min ?? null;
-  const nimLowPeriod = nimRange?.minPeriod ?? null;
-  // One NIM story for the page: the KPI note and the period-changes row read the
-  // same trough-to-now sentence, so the two surfaces cannot drift. A period-
-  // changes row is only meaningful beside a current reading: with no NIM at all
-  // the sentence would print over a row of em-dashes, so the row is omitted.
-  const nimStory =
-    nimLow != null && nimLowPeriod != null && nimNow != null && nimNow - nimLow > 0.5
-      ? tx("recovered from the {0}% trough in {1}", { 0: nimLow.toFixed(1), 1: monthLabel(nimLowPeriod, false) })
-      : tx("within its 24-month range");
-  // Fisher, not roe − cpi: at a ~32% CPI the shortcut is ~1.8pp adrift. The base
-  // is the 12m AVERAGE because ROE is earned across the year, not at a point —
-  // and the surfaces below print which base they used. (series.ts / real-terms.ts)
-  const roeReal = realRate(roeNow, cpiAvgNow);
+  const changes = whatChanged({ npl, car, ldr, roe, cpiAvg, month, compare }, tx);
 
-  const recMonth = monthLabel(sNpl.at(-1)?.period);
-  const vsMonth = monthLabel(sNpl.at(-2)?.period, false);
-
-  const spark = (s: TimeSeriesRow[]) => s.slice(-13);
-
-  // ---- movers ---------------------------------------------------------------
-  const roePeak = windowExtremes(sRoe, 13);
-  const carSlip = streak(sCar, "down");
-  const moverRows: MoverRow[] = [
-    {
-      label: "ROE, ann.",
-      note:
-        roePeak && roeNow != null && roePeak.max - roeNow > 1
-          ? tx("cooling from {0}% {1} peak", {0: roePeak.max.toFixed(1), 1: monthLabel(roePeak.maxPeriod, false)})
-          : undefined,
-      prev: sRoe.at(-2)?.value ?? null,
-      curr: roeNow,
-      fmt: (v) => `${v.toFixed(1)}%`,
-      deltaDecimals: 1,
-      good: "up",
-    },
-    {
-      label: "Capital adequacy",
-      note: carSlip >= 3 ? tx("{0} straight monthly slips", {0: carSlip}) : undefined,
-      prev: sCar.at(-2)?.value ?? null,
-      curr: carNow,
-      fmt: (v) => `${v.toFixed(1)}%`,
-      deltaDecimals: 1,
-      good: "up",
-    },
-    {
-      label: "NPL ratio",
-      note: nplStreak >= 2 ? tx("{0} consecutive rises", {0: nplStreak}) : undefined,
-      prev: sNpl.at(-2)?.value ?? null,
-      curr: nplNow,
-      good: "down",
-    },
-    // Trough-to-now NIM, or no row: a NIM row with a null current value would
-    // render as "— / — / —" with a note about a level it does not show.
-    ...(nimNow != null
-      ? [{
-          label: "Net interest margin",
-          note: nimStory,
-          prev: sNim.at(-2)?.value ?? null,
-          curr: nimNow,
-          good: "up" as const,
-        }]
-      : []),
-    {
-      label: LDR_PUBLISHED.label,
-      prev: sLdr.at(-2)?.value ?? null,
-      curr: ldrNow,
-      fmt: (v) => `${v.toFixed(1)}%`,
-      deltaDecimals: 1,
-      good: "neutral",
-    },
-    {
-      label: "Assets, y/y",
-      note:
-        assetsRealNow != null && Math.abs(assetsRealNow) < 5
-          ? "≈ flat in real terms"
-          : undefined,
-      prev: sAssetsYoY.at(-2)?.value ?? null,
-      curr: assetsYoYNow,
-      fmt: (v) => `${v.toFixed(1)}%`,
-      deltaDecimals: 1,
-      good: "neutral",
-    },
+  // ---- chart titles: computed from the same cut rows the charts draw ----------
+  // "Net interest margin: 3.07%, +0.57 pt against Oct 2025" — the tile's own
+  // figures, so a chart title can never disagree with the tile above it.
+  const heading = (label: string, t: Tile, decimals: number) =>
+    t.value == null ? tx(label)
+      : t.delta == null || t.comparePeriod == null ? tx("{0}: {1}", { 0: tx(label), 1: pct(t.value, decimals) })
+        : tx("{0}: {1}, {2} against {3}", { 0: tx(label), 1: pct(t.value, decimals), 2: signedPt(t.delta, decimals), 3: monthLabel(t.comparePeriod) });
+  const roeWithCpi: TimeSeriesRow[] = [
+    ...roe,
+    ...cpiAvg.filter((r) => r.value != null).map((r) => ({ period: r.period, bank_type_code: "CPI", value: r.value as number })),
   ];
-
-  // ---- transmission ---------------------------------------------------------
-  const usdtryNow = (usdRaw ?? []).at(-1)?.value ?? null;
-
-  // THE real credit number: strip the FX revaluation and CPI, exactly as
-  // /credit does. A CPI-only deflation is a different quantity and is never
-  // called bare "real" — where it appears it carries the CPI-only chip.
-  const usdTryRows = (usdTryRaw as { period_date: string; value: number | null }[])
-    .filter((r): r is { period_date: string; value: number } => r.value != null);
-  const fxAdjSeries = fxAdjustedGrowth(
-    tlWeekly.map((r) => ({ period: r.period, value: r.value })),
-    fxWeekly.map((r) => ({ period: r.period, value: r.value })),
-    usdTryRows,
-  );
-  const bridge = creditBridge(weeklyLoansYoY, fxAdjSeries, cpiYoYMap);
-  const creditRealFx = bridge.realFxAdj;
-  const creditNominalAtReal = bridge.nominalAtReal ?? bridge.nominal;
-
-  const transmission: TransmissionItem[] = [];
-  if (cpiAvgNow != null) {
-    transmission.push({
-      k: "CPI, 12m-avg",
-      v: `≈${cpiAvgNow.toFixed(1)}`,
-      unit: "%",
-      effect: (
-        <>{tx("ROE ")}{tx(fmtPct(roeNow, 1))} ≈{" "}
-          <b>{tx(roeReal != null ? signedPct(roeReal, 1) : "—")}{tx(" in real terms")}</b>{tx(" (deflated by 12m-avg CPI) —")}{" "}
-          {tx(roeReal != null && roeReal < 0
-            ? "the sector still compounds a real loss."
-            : "the sector clears its inflation hurdle.")}{" "}
-          <Go href="/profitability">{tx("Profitability")}</Go>
-        </>
-      ),
-    });
-  }
-  if (funding != null) {
-    transmission.push({
-      k: "TCMB funding cost",
-      v: funding.toFixed(1),
-      unit: "%",
-      effect: (
-        <>{tx("Deposits reprice first; each policy move feeds the margin with a lag.")}{" "}
-          <Go href="/profitability">{tx("Profitability")}</Go>
-        </>
-      ),
-    });
-  }
-  if (creditRealFx != null) {
-    transmission.push({
-      k: "Credit — real, constant FX",
-      v: signedPct(creditRealFx, 1).replace("%", ""),
-      unit: "%",
-      effect: (
-        <>{tx("Loan growth {0} y/y nominal, FX included; after removing currency and price effects the book {1} {2} in real, constant-FX terms.", {
-          0: fmtPct(creditNominalAtReal, 1),
-          1: creditRealFx < 0 ? "shrank" : "grew",
-          2: fmtPct(Math.abs(creditRealFx), 1),
-        })}{" "}
-          <Go href="/credit">{tx("Credit")}</Go>
-        </>
-      ),
-    });
-  }
-  if (usdtryNow != null) {
-    transmission.push({
-      k: "USD/TRY",
-      v: `₺${usdtryNow.toFixed(2)}`,
-      effect: (
-        <>{tx("The lira’s path sets the ")}<b>{tx("dollarization incentive")}</b>{tx(" — the FX share of deposits is the tell. ")}<Go href="/deposits">{tx("Deposits")}</Go>
-        </>
-      ),
-    });
-  }
-
-  // ---- standings ------------------------------------------------------------
-  const ranked = league.rows.filter((r) => r.car != null);
-  const standings: StandingsGroup[] = [
-    {
-      heading: tx("Best capitalised — {0}", {0: quarterLabel(league.period)}),
-      rows: ranked.slice(0, 3).map((r, i) => ({
-        rank: i + 1,
-        name: BANK_NAMES[r.bank_ticker] ?? r.bank_ticker,
-        value: fmtPct(r.car, 1),
-        tone: "up" as const,
-      })),
-    },
-    {
-      heading: "Thinnest buffer",
-      rows: ranked
-        .slice(-3)
-        .reverse()
-        .map((r, i) => ({
-          rank: i + 1,
-          name: BANK_NAMES[r.bank_ticker] ?? r.bank_ticker,
-          value: fmtPct(r.car, 1),
-          tone: "dn" as const,
-        })),
-    },
-  ];
-
-  // ---- the deterministic pulse + gated LLM lead (unchanged feature) ---------
-  const pulse = overviewInsights({
-    assetsYoY: sAssetsYoY, loansYoY: sLoansYoY, depositsYoY: sDepositsYoY,
-    npl: sNpl, car: sCar, ldr: sLdr, roe: sRoe,
-    cardsYoY, gplYoY, smeYoY,
-  }, tx.locale);
-  const read = await withLlmHeadline("overview", pulse, tx.locale);
   const network = operatingNetworkViews(operatingNetwork);
-
-  // ---- the scorecard = the brief's band, for the selected group ------------
-  // Same six vitals, same cell, same sparkline — only the group changes. Each
-  // cell's peer bar is scaled to the observed spread across ownership groups,
-  // with the sector marked, so a group reads against its league.
-  const isSector = bankType === BANK_TYPES.SECTOR;
-  const groupLabel = BANK_TYPE_LABELS[bankType] ?? "Sector";
-  const change12 = (s: TimeSeriesRow[]): string | null => {
-    const now = lastVal(s);
-    const ago = valAgo(s, 12);
-    return now != null && ago != null ? signedPp(now - ago, 1) : null;
-  };
-  const scorecard: {
-    label: string;
-    series: TimeSeriesRow[];
-    groups: TimeSeriesRow[];
-    sector: number | null;
-    decimals: number;
-  }[] = [
-    { label: "Capital adequacy", series: car, groups: carGroups, sector: carNow, decimals: 1 },
-    { label: "NPL ratio", series: npl, groups: nplAllGroups, sector: nplNow, decimals: 2 },
-    { label: "Net int. margin", series: nim, groups: nimGroups, sector: nimNow, decimals: 2 },
-    { label: LDR_PUBLISHED.label, series: ldr, groups: ldrGroups, sector: ldrNow, decimals: 1 },
-    { label: "ROE, ann.", series: roe, groups: roeGroups, sector: roeNow, decimals: 1 },
-    { label: "ROA, ann.", series: roa, groups: roaGroups, sector: roaNow, decimals: 2 },
-  ];
 
   return (
     <SectorReport>
-<SectorHeader sector="overview" record={<>{tx("Record ")}<b className="font-normal text-foreground">{tx(recMonth)}</b>{tx(" · vs ")}{tx(vsMonth)}
-          </>} observations={[
-          {
-            cadence: "monthly",
-            role: "current",
-            asOf: sNpl.at(-1)?.period,
-            window: "13m context",
-            basis: "BDDK published sector aggregate",
-          },
-          {
-            cadence: "quarterly",
-            role: "audited",
-            asOf: league.period,
-            basis: "bank-level standings only",
-          },
-        ]} />
-<SectorContents sections={[{id: "overview", label: "Key indicators"}, {id: "balance-sheet", label: "Balance sheet structure"}, {id: "developments", label: "Sector developments"}, {id: "by-type", label: "Bank groups"}, {id: "operating-network", label: "Operating network"}]} controls={<GlobalRangeSelector compact />} />
-<script
+      <SectorHeader sector="overview" record={<>
+        {tx("{0} banks", { 0: bankCount })}
+        {assetsNow?.value != null && <>{" · "}{tx("₺{0} trn assets", { 0: (assetsNow.value / 1_000_000).toFixed(1) })}</>}
+        {" · "}{tx("BDDK monthly, weekly and audited data")}
+      </>} />
+      <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify({ ...datasetJsonLd, name: tx(datasetJsonLd.name), description: tx(datasetJsonLd.description), inLanguage: tx.locale }) }}
       />
-<SectorOpening><SectorMetrics><Vital
-          label={tx("Capital adequacy")}
-          value={carNow != null ? carNow.toFixed(1) : "—"}
-          unit="%"
-          series={spark(sCar)}
-          decimals={1}
-          noteTitle={buffer != null ? `${tx("buffer")} +${buffer.toFixed(1)}pp · /capital` : tx("Capital adequacy")}
-        />
-<Vital
-          label={tx("NPL ratio")}
-          value={nplNow != null ? nplNow.toFixed(2) : "—"}
-          unit="%"
-          series={spark(sNpl)}
-          noteTitle={
-            (nplStreak >= 1
-              ? tx("{0} straight monthly rises", { 0: nplStreak })
-              : tx("rising"))
-            + (ladder ? ` · ${tx("Stage 2 watchlist / not in the NPL ratio ({0})", { 0: ladder.stage2Share.toFixed(2) })}` : "")
-            + " · /asset-quality"
-          }
-        />
-<Vital
-          label={tx("Net int. margin")}
-          value={nimNow != null ? nimNow.toFixed(2) : "—"}
-          unit="%"
-          series={spark(sNim)}
-          noteTitle={`${tx(nimStory)} · /profitability`}
-        />
-<Vital
-          label={tx(LDR_PUBLISHED.label)}
-          value={ldrNow != null ? ldrNow.toFixed(1) : "—"}
-          unit="%"
-          series={spark(sLdr)}
-          decimals={1}
-          noteTitle={
-            tx(ldrNow != null && ldrNow < LDR_PUBLISHED.line
-              ? "below the {0}% line"
-              : "above the {0}% line", { 0: LDR_PUBLISHED.line })
-            + " — " + tx("— published, monthly, BDDK Table 15, ex development & investment")
-            + " · /deposits"
-          }
-        />
-<Vital
-          label={tx("ROE, ann.")}
-          value={roeNow != null ? roeNow.toFixed(1) : "—"}
-          unit="%"
-          series={spark(sRoe)}
-          decimals={1}
-          noteTitle={`${tx("nominal")} · ${tx("Fisher real")} ${tx(roeReal != null ? signedPct(roeReal, 1) : "—")} · /profitability`}
-        />
-<Vital
-          label={tx("ROA, ann.")}
-          value={roaNow != null ? roaNow.toFixed(2) : "—"}
-          unit="%"
-          series={spark(sRoa)}
-          noteTitle={tx("the leverage-free read")}
-        /></SectorMetrics>
-</SectorOpening>
-<SectorSection id="balance-sheet" title={tx("Balance sheet structure")} description={tx("How the sector's assets and funding are distributed.")}>
-  <SectorGrid>
-    <SectorBreakdown title={tx("Asset composition")} data={balanceStructure.assets} series={[{key:"amount",label:"Amount"}]}
-      mode="ranking" format="trn" maxValue={balanceStructure.total ?? undefined} asOf={balanceStructure.period}
-      source={tx("BDDK monthly balance sheet. Loans include non-performing balances and exclude expected loss allowances. Both charts use the same scale.")} />
-    <SectorBreakdown title={tx("Funding composition")} data={balanceStructure.funding} series={[{key:"amount",label:"Amount"}]}
-      mode="ranking" format="trn" maxValue={balanceStructure.total ?? undefined} asOf={balanceStructure.period}
-      source={tx("BDDK monthly balance sheet. Each side reconciles to its published total; the charts do not assign funding sources to individual assets.")} />
-  </SectorGrid>
-  <SectorTrend data={[...sLoansYoY.map(row => ({...row,bank_type_code:"loans"})), ...sDepositsYoY.map(row => ({...row,bank_type_code:"deposits"}))]}
-    seriesLabels={{loans:"Loans",deposits:"Deposits"}} title={tx("Loan and deposit growth")}
-    description={tx("Annual growth, nominal and FX-included, on the same monthly reporting basis")}
-    source={tx("BDDK monthly bulletin · nominal annual growth, including currency effects.")}
-    yFormat="pct" height={260} zeroLine />
-</SectorSection>
-<SectorSection id="developments" title={tx("Sector developments")} description={tx("Credit growth, asset quality, capital adequacy and profitability by bank group.")}>
-<SectorGrid>
-  <SectorPanel title={tx("Period changes")} description={tx(`${vsMonth} → ${monthLabel(sNpl.at(-1)?.period, false)}`)}>
-    <Movers from={vsMonth.toUpperCase()} to={monthLabel(sNpl.at(-1)?.period, false).toUpperCase()} rows={moverRows} />
-  </SectorPanel>
-  <SectorPanel title={tx("Macroeconomic context")} description={tx("Policy rates, inflation and funding")}>
-    <Transmission items={transmission} />
-  </SectorPanel>
-</SectorGrid>
-<SectorGrid>
-  <SectorTrend data={carGroups} seriesLabels={BANK_TYPE_LABELS}
-    title={tx("Capital adequacy")}
-    description={tx(seriesFinding(sCar, { noun: "Capital adequacy", decimals: 1 }, tx.locale))}
-    references={[{ value:12, label:"BDDK target ratio" }]}
-    source={<><p>{tx("capital adequacy, %, monthly · target ratio 12% · BDDK")}</p><ChartFoot data={carGroups} labels={BANK_TYPE_LABELS} decimals={1} /></>}
-    yFormat="pct" decimals={1} height={310} />
-  <SectorTrend data={loansYoYGroups} seriesLabels={BANK_TYPE_LABELS}
-    title={tx("Loan growth y/y — nominal, FX included")}
-    description={tx(seriesFinding(sLoansYoY, { noun: "Loan growth", decimals: 1 }, tx.locale))}
-    source={<><p>{tx("loan growth y/y, %, monthly, nominal and FX-included · BDDK monthly bulletin")}</p><ChartFoot data={loansYoYGroups} labels={BANK_TYPE_LABELS} decimals={1} /></>}
-    yFormat="pct" decimals={1} deltaPeriods={12} deltaLabel="12m" zeroLine height={310} />
-  <SectorTrend deltaPeriods={12} deltaLabel="12m" data={nplAllGroups} seriesLabels={BANK_TYPE_LABELS}
-    title={tx("NPL ratio")}
-    description={tx(seriesFinding(sNpl, { noun: "NPL ratio", decimals: 2 }, tx.locale))}
-    source={<><p>{tx("npl ratio, %, monthly · BDDK monthly bulletin")}</p><ChartFoot data={nplAllGroups} labels={BANK_TYPE_LABELS} decimals={2} /></>}
-    yFormat="pct" decimals={2} height={310} />
-  <SectorTrend deltaPeriods={12} deltaLabel="12m" data={roeGroups} seriesLabels={BANK_TYPE_LABELS}
-    title={tx("ROE, ann.")}
-    description={tx(seriesFinding(sRoe, { noun: "ROE", decimals: 1 }, tx.locale))}
-    source={<><p>{tx("roe annualized, %, monthly · BDDK monthly bulletin")}</p><ChartFoot data={roeGroups} labels={BANK_TYPE_LABELS} decimals={1} /></>}
-    yFormat="pct" decimals={1} zeroLine height={310} />
-</SectorGrid>
-<Takeaway data={read} variant="report" />
+      <DataAsOf path="/" month={month} latest={latest} months={months} cmp={cmp} />
+      <SectorContents sections={[{ id: "overview", label: "Key indicators" }, { id: "changes", label: "What changed" }, { id: "trends", label: "Trends" }, ...(isLatest ? [{ id: "balance-sheet", label: "Balance sheet structure" }, { id: "operating-network", label: "Operating network" }] : [])]} controls={<GlobalRangeSelector compact />} />
 
-</SectorSection>
-<SectorSection id="by-type" title={tx("Bank groups")}>
-<SectorPanel><SecHead
-            title={tx("Group indicators")}
-            action={<BankTypeFilter active={bankType} />}
-            meta={tx("BDDK monthly bulletin · {0}", { 0: groupLabel.toLowerCase() })}
-            className="mb-2.5"
-          />
-<Levels
-            items={[
-              { k: "Total assets", v: fmtTrn(assets.at(-1)?.value) },
-              { k: "Assets y/y", v: fmtPct(assetsYoY.at(-1)?.value, 1) },
-              { k: "Loan growth y/y — nominal, FX incl.", v: fmtPct(loansYoY.at(-1)?.value, 1) },
-              { k: "Deposit growth y/y", v: fmtPct(depositsYoY.at(-1)?.value, 1) },
-            ]}
-          />
-<Vitals rule="hair">
-            {scorecard.map((v) => {
-              const now = lastVal(v.series);
-              const spread = groupSpread(v.groups);
-              const chg = change12(v.series);
-              return (
-                <Vital
-                  key={v.label}
-                  label={tx(v.label)}
-                  value={now != null ? now.toFixed(v.decimals) : "—"}
-                  unit="%"
-                  series={spark(v.series)}
-                  decimals={v.decimals}
-                  peer={
-                    !isSector && now != null && v.sector != null && spread ? (
-                      <PeerBar
-                        value={now}
-                        sector={v.sector}
-                        lo={spread.lo}
-                        hi={spread.hi}
-                        decimals={v.decimals}
-                      />
-                    ) : undefined
-                  }
-                  noteTitle={chg ? `12m ${chg}` : undefined}
-                />
-              );
-            })}
-          </Vitals>
-<p className="mt-2 font-mono text-[8.5px] uppercase tracking-[0.07em] text-faint">
-            {tx(isSector
-              ? "the sector aggregate — switch the group to read it against the league"
-              : "bar = this group across the league of ownership groups · grey tick = the sector")}
-          </p></SectorPanel><SectorPanel>
-          <SecHead
-            title={tx("Bank comparisons")}
-            meta={tx("car · {0}", { 0: quarterLabel(league.period) })}
-            href="/capital"
-            hrefLabel={tx("full league →")}
-            className="mb-2.5"
-          />
-          <Standings groups={standings} />
-        </SectorPanel>
-</SectorSection>
+      <SectorOpening><SectorMetrics>
+        <Vital label={tx("Capital adequacy")} value={tCar.value != null ? tCar.value.toFixed(1) : "—"} unit="%" decimals={1}
+          series={tCar.spark} note={deltaNote(tCar, 1, tx) ?? undefined} />
+        <Vital label={tx("NPL ratio")} value={tNpl.value != null ? tNpl.value.toFixed(2) : "—"} unit="%"
+          series={tNpl.spark} note={deltaNote(tNpl, 2, tx) ?? undefined} />
+        <Vital label={tx("Net interest margin")} value={tNim.value != null ? tNim.value.toFixed(2) : "—"} unit="%"
+          series={tNim.spark} note={deltaNote(tNim, 2, tx) ?? undefined} />
+        <Vital label={tx("Return on equity")} value={tRoe.value != null ? tRoe.value.toFixed(1) : "—"} unit="%" decimals={1}
+          series={tRoe.spark}
+          note={[deltaNote(tRoe, 1, tx), roeReal != null ? tx("real {0}", { 0: pct(roeReal, 1) }) : null].filter(Boolean).join(" · ") || undefined} />
+        <Vital label={tx("Loan / deposit")} value={tLdr.value != null ? tLdr.value.toFixed(1) : "—"} unit="%" decimals={1}
+          series={tLdr.spark} note={deltaNote(tLdr, 1, tx) ?? undefined} />
+        <Vital label={tx("Loan growth, y/y")} value={tLoans.value != null ? tLoans.value.toFixed(1) : "—"} unit="%" decimals={1}
+          series={tLoans.spark}
+          note={[tLoans.period ? tx("weekly, {0}", { 0: tLoans.period }) : null, loansReal != null ? tx("real {0}", { 0: pct(loansReal, 1) }) : null].filter(Boolean).join(" · ") || undefined} />
+      </SectorMetrics></SectorOpening>
 
-<SectorSection id="operating-network" title={tx("Operating network")} description={tx("Domestic distribution and the share of overseas branches within bank groups.")}>
-  <SectorGrid>
-    <SectorTrend data={network.history} seriesLabels={{"2":"Domestic branches","5":"ATMs","6":"Domestic employees"}}
-      title={tx("Branches, ATMs and employees")}
-      description={tx("Common starting period: {0} = 100",{0:network.basePeriod ?? "—"})}
-      source={tx("BDDK monthly bulletin · counts indexed to a common starting month. Changes do not establish a causal link with digital banking.")}
-      yFormat="raw" height={290} references={[{value:100,label:"Starting period"}]} />
-    <SectorBreakdown title={tx("Overseas branches within bank groups")} data={network.overseas}
-      series={[{key:"1",label:"Loan share"},{key:"2",label:"Asset share"},{key:"3",label:"Deposit share"}]}
-      mode="paired" format="pct" asOf={network.overseasPeriod}
-      source={tx("BDDK published ratios. Each share uses its own bank group's corresponding total. Overseas subsidiaries are outside this branch measure.")} />
-  </SectorGrid>
-</SectorSection>
-<SectorDirectory />
-<SectorFooter />
-</SectorReport>
+      <SectorSection id="changes" title={tx("What changed")} description={tx("Computed from the published series for {0}.", { 0: monthLabel(month) })}>
+        {changes.length === 0
+          ? <p className="text-[14px] text-muted-foreground">{tx("No published observations in the selected period.")}</p>
+          : <ul className="divide-y divide-hair border-y border-hair">
+              {changes.map((c) => <li key={c.label} className="py-2.5 text-[15px] leading-relaxed text-foreground">
+                <strong className="font-semibold">{c.label}</strong>{" "}{c.text}
+              </li>)}
+            </ul>}
+      </SectorSection>
+
+      <SectorSection id="trends" title={tx("Trends")} description={tx("The sector's headline ratios up to {0}. Each chapter carries the detail.", { 0: monthLabel(month) })}>
+        <SectorGrid columns={2} ratio="balanced">
+          <SectorTrend data={npl} metric="npl_ratio" seriesLabels={{ [BANK_TYPES.SECTOR]: "Sector" }}
+            title={heading("NPL ratio", tNpl, 2)} deltaPeriods={12} deltaLabel="12m" height={260} />
+          <SectorTrend data={roeWithCpi} metric="roe" hero={BANK_TYPES.SECTOR}
+            seriesLabels={{ [BANK_TYPES.SECTOR]: "Sector ROE", CPI: "CPI 12m avg" }}
+            title={tx(roeReal == null ? "Return on equity and inflation" : roeReal < 0 ? "Return on equity is below average inflation" : "Return on equity is above average inflation")}
+            deltaPeriods={12} deltaLabel="12m" height={260} />
+          <SectorTrend data={nim} metric="nim" seriesLabels={{ [BANK_TYPES.SECTOR]: "Sector" }}
+            title={heading("Net interest margin", tNim, 2)} deltaPeriods={12} deltaLabel="12m" height={260} />
+          <SectorTrend data={ldr} metric="ldr" seriesLabels={{ [BANK_TYPES.SECTOR]: "Sector" }}
+            title={heading("Loan / deposit", tLdr, 1)} deltaPeriods={12} deltaLabel="12m" height={260}
+            references={[{ value: 100, label: "100% reference" }]} />
+        </SectorGrid>
+      </SectorSection>
+
+      {isLatest ? <>
+        <SectorSection id="balance-sheet" title={tx("Balance sheet structure")} description={tx("How the sector's assets and funding are distributed.")}>
+          <SectorGrid>
+            <SectorBreakdown title={tx("Asset composition")} data={balanceStructure.assets} series={[{ key: "amount", label: "Amount" }]}
+              mode="ranking" format="trn" maxValue={balanceStructure.total ?? undefined} asOf={balanceStructure.period}
+              source={tx("BDDK monthly balance sheet. Loans include non-performing balances and exclude expected loss allowances. Both charts use the same scale.")} />
+            <SectorBreakdown title={tx("Funding composition")} data={balanceStructure.funding} series={[{ key: "amount", label: "Amount" }]}
+              mode="ranking" format="trn" maxValue={balanceStructure.total ?? undefined} asOf={balanceStructure.period}
+              source={tx("BDDK monthly balance sheet. Each side reconciles to its published total; the charts do not assign funding sources to individual assets.")} />
+          </SectorGrid>
+        </SectorSection>
+        <SectorSection id="operating-network" title={tx("Operating network")} description={tx("Domestic distribution and the share of overseas branches within bank groups.")}>
+          <SectorGrid>
+            <SectorTrend data={network.history} seriesLabels={{ "2": "Domestic branches", "5": "ATMs", "6": "Domestic employees" }}
+              title={tx("Branches, ATMs and employees")}
+              description={tx("Common starting period: {0} = 100", { 0: network.basePeriod ?? "—" })}
+              source={tx("BDDK monthly bulletin · counts indexed to a common starting month. Changes do not establish a causal link with digital banking.")}
+              yFormat="raw" height={290} references={[{ value: 100, label: "Starting period" }]} />
+            <SectorBreakdown title={tx("Overseas branches within bank groups")} data={network.overseas}
+              series={[{ key: "1", label: "Loan share" }, { key: "2", label: "Asset share" }, { key: "3", label: "Deposit share" }]}
+              mode="paired" format="pct" asOf={network.overseasPeriod}
+              source={tx("BDDK published ratios. Each share uses its own bank group's corresponding total. Overseas subsidiaries are outside this branch measure.")} />
+          </SectorGrid>
+        </SectorSection>
+      </> : (
+        <p className="mt-6 text-[13px] text-faint">
+          {tx("Balance sheet structure and the operating network are shown for the latest month only.")}{" "}
+          <Link href="/" className="font-medium text-primary">{tx("Back to latest")}</Link>
+        </p>
+      )}
+
+      <SectorDirectory />
+      <SectorFooter />
+    </SectorReport>
   );
 }
