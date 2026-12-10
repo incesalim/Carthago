@@ -11,6 +11,7 @@ the Albaraka GDP + inflation reports (see reference_tuik_data_access memory).
 """
 from __future__ import annotations
 
+import re
 from typing import NamedTuple
 
 import pandas as pd
@@ -29,11 +30,28 @@ _MONTHS_TR = {
 }
 
 
+# TÜİK marks revised years in the year cell itself: "2026(r)", with a footnote
+# "(r) Figures were revised for the quarters." A plain int() rejected that cell,
+# so the newest year silently dropped out of the parse every time it carried
+# the marker, and the stored rows froze at an older vintage.
+_YEAR_RE = re.compile(r"^\s*(\d{4})\s*(?:\([a-z]\))?\s*$", re.I)
+
+
+def _year(x) -> int | None:
+    """The year in a TÜİK year cell (2026, 2026.0, "2026", "2026(r)"), else None."""
+    if isinstance(x, bool):
+        return None
+    if isinstance(x, (int, float)) and pd.notna(x) and float(x).is_integer():
+        y = int(x)
+    elif isinstance(x, str) and (m := _YEAR_RE.match(x)):
+        y = int(m.group(1))
+    else:
+        return None
+    return y if 1990 <= y <= 2035 else None
+
+
 def _is_year(x) -> bool:
-    try:
-        return 1990 <= int(x) <= 2035
-    except (ValueError, TypeError):
-        return False
+    return _year(x) is not None
 
 
 def _num(x) -> float | None:
@@ -70,7 +88,7 @@ def parse_na_index(df: pd.DataFrame, components: dict[str, tuple[str, str]]) -> 
         ypos = 1 if _is_year(r[1]) else (0 if _is_year(r[0]) else None)
         if cur is None or ypos is None:
             continue
-        year = int(r[ypos])
+        year = _year(r[ypos])
         for d, col in zip(_quarter_dates(year), range(ypos + 1, ypos + 5)):
             v = _num(r[col]) if col < len(r) else None
             if v is not None:
@@ -111,7 +129,7 @@ def parse_ppi_mig(df: pd.DataFrame) -> list[Row]:
     for i in range(len(df)):
         r = df.iloc[i]
         if _is_year(r[0]):
-            last_year = int(r[0])
+            last_year = _year(r[0])
         m = _MONTHS_TR.get(str(r[1]).strip().lower()) if len(r) > 1 else None
         if not m or last_year is None:
             continue

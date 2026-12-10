@@ -8,3 +8,5 @@ PPI MIG), stored under `TUIK.*` codes.
 **Entry point:** `scripts/update_tuik.py` (via `scripts/refresh.py`).
 
 **Writes:** `evds_series` (as `TUIK.*`).
+Revised years arrive as `2026(r)` in the year cell; `parser._year` reads them
+(a bare `int()` used to drop the whole year).
