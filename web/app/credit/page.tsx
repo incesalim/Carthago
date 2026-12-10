@@ -519,10 +519,7 @@ export default async function CreditPage() {
                   tx(seriesFinding(yoySector, { noun: "Loan growth", decimals: 1 }, tx.locale) ??
                     "Loan Growth YoY (%) by group")
                 }
-                description={tx("Loan growth YoY, %, weekly · by ownership group")}
-                source={tx("Source: BDDK weekly bulletin")}
-                yFormat="pct"
-                decimals={1}
+                metric="loan_growth_52w"
                 deltaPeriods={13}
                 deltaLabel="13w"
                 height={160}

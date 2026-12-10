@@ -59,7 +59,6 @@ import {
   reserveBuffer,
 } from "@/app/lib/reserves";
 import {
-  ChartFoot,
   ChartRow,
   Compare,
   Levels,
@@ -877,16 +876,8 @@ export default async function LiquidityPage() {
           <SectorTrend
             data={liqRatios.filter((row) => row.bank_type_code !== "LEV")}
             seriesLabels={{ LCR: AUDIT_LIQUIDITY_LABELS.LCR, NSFR: AUDIT_LIQUIDITY_LABELS.NSFR }}
-            source={
-              <ChartFoot
-                data={liqRatios}
-                labels={AUDIT_LIQUIDITY_LABELS}
-                heroCode="LCR"
-                decimals={0}
-                deltaPeriods={4}
-                deltaLabel="4q"
-              />
-            }
+            deltaPeriods={4}
+            deltaLabel="4q"
             yFormat="pct"
             decimals={0}
             title={tx("Liquidity coverage and stable funding")}
@@ -1052,16 +1043,8 @@ export default async function LiquidityPage() {
           <SectorTrend
             data={tlDepGrowth}
             seriesLabels={{ YOY: "52w", W13: "13w ann." }}
-            source={
-              <ChartFoot
-                data={tlDepGrowth}
-                labels={{ YOY: "52w", W13: "13w ann." }}
-                heroCode="W13"
-                decimals={1}
-                deltaPeriods={52}
-                deltaLabel="52w"
-              />
-            }
+            deltaPeriods={52}
+            deltaLabel="52w"
             yFormat="pct"
             decimals={0}
             hero="W13"
@@ -1090,16 +1073,6 @@ export default async function LiquidityPage() {
           <SectorTrend
             data={toTrend(tlGrowthOwn)}
             seriesLabels={LIQ_OWNERSHIP_LABELS}
-            source={
-              <ChartFoot
-                data={toTrend(tlGrowthOwn)}
-                labels={LIQ_OWNERSHIP_LABELS}
-                heroCode="PRIVATE"
-                decimals={1}
-                deltaPeriods={52}
-                deltaLabel="52w"
-              />
-            }
             yFormat="pct"
             decimals={0}
             deltaPeriods={13}
@@ -1146,16 +1119,8 @@ export default async function LiquidityPage() {
           <SectorTrend
             data={toTrend(fcLtd)}
             seriesLabels={LIQ_OWNERSHIP_LABELS}
-            source={
-              <ChartFoot
-                data={toTrend(fcLtd)}
-                labels={LIQ_OWNERSHIP_LABELS}
-                heroCode="PUBLIC"
-                decimals={1}
-                deltaPeriods={52}
-                deltaLabel="52w"
-              />
-            }
+            deltaPeriods={52}
+            deltaLabel="52w"
             yFormat="pct"
             decimals={0}
             hero="PUBLIC"
@@ -1178,16 +1143,8 @@ export default async function LiquidityPage() {
           <SectorTrend
             data={toTrend(dollarization)}
             seriesLabels={LIQ_DOLLARIZATION_LABELS}
-            source={
-              <ChartFoot
-                data={toTrend(dollarization)}
-                labels={LIQ_DOLLARIZATION_LABELS}
-                heroCode="SECTOR"
-                decimals={1}
-                deltaPeriods={52}
-                deltaLabel="52w"
-              />
-            }
+            deltaPeriods={52}
+            deltaLabel="52w"
             yFormat="pct"
             decimals={1}
             hero="SECTOR"

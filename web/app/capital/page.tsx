@@ -35,7 +35,6 @@ import { seriesFinding } from "@/app/lib/chart-findings";
 import { withLlmHeadline } from "@/app/lib/read-headlines";
 import {
   CadenceBand,
-  ChartFoot,
   Levels,
   Movers,
   SecHead,
@@ -429,12 +428,8 @@ export default async function CapitalPage() {
               ],
             ) ??
               seriesFinding(carSector, { noun: "Capital adequacy", decimals: 1 }, tx.locale) ??
-              "Capital adequacy — by group")}</span><span className="mt-1 block">{tx("capital adequacy (syr), %, monthly · by group · target ratio 12%")}</span></>}
-          source={
-            <ChartFoot data={carAll} labels={BANK_TYPE_LABELS} decimals={1} deltaPeriods={12} />
-          }
-          yFormat="pct"
-          decimals={1}
+              "Capital adequacy — by group")}</span></>}
+          metric="car"
           deltaPeriods={12}
           deltaLabel="12m"
           height={320}
@@ -645,9 +640,6 @@ export default async function CapitalPage() {
                     tx("Risk density {0} {1} through the step — the risk mix moved with it", { 0: rwaStepMove, 1: signedPp(rwaStepDelta ?? 0, 1) }),
                   ],
                 ) ?? "RWA net / gross — by group")}</span><span className="mt-1 block">{tx("rwa net ÷ gross, %, monthly · lower = more low-weight exposure")}</span></>}
-              source={
-                <ChartFoot data={rwa} labels={BANK_TYPE_LABELS} decimals={1} deltaPeriods={12} />
-              }
               yFormat="pct"
               decimals={1}
               height={320}
@@ -663,14 +655,6 @@ export default async function CapitalPage() {
                   derivTopLabel != null,
                   tx("The derivative book is concentrated in the {0} banks", { 0: derivTopLabel }),
                 ) ?? "Off-balance-sheet derivatives ÷ assets — by group")}</span><span className="mt-1 block">{tx("off-balance-sheet derivatives ÷ total assets, %, monthly · by group")}</span></>}
-              source={
-                <ChartFoot
-                  data={offBsDeriv}
-                  labels={BANK_TYPE_LABELS}
-                  decimals={1}
-                  deltaPeriods={12}
-                />
-              }
               yFormat="pct"
               decimals={1}
               height={320}
@@ -688,14 +672,7 @@ export default async function CapitalPage() {
                   : genGap >= 0
                     ? "Equity compounds faster than the balance sheet — generation is not the constraint"
                     : "The balance sheet is outgrowing its equity")}</span><span className="mt-1 block">{tx("equity growth y/y, %, monthly · sector")}</span></>}
-              source={
-                <ChartFoot
-                  data={equityYoYSec}
-                  labels={{ [BANK_TYPES.SECTOR]: "Equity y/y" }}
-                  decimals={1}
-                  deltaPeriods={12}
-                />
-              }
+              deltaPeriods={12}
               yFormat="pct"
               decimals={1}
               height={320}
@@ -730,9 +707,6 @@ export default async function CapitalPage() {
                     tx("Gearing is flat — the {0} banks lean hardest", { 0: levTopLabel }),
                   ],
                 ) ?? "Liabilities ÷ equity — by group")}</span><span className="mt-1 block">{tx("liabilities ÷ equity, %, monthly · by ownership group")}</span></>}
-              source={
-                <ChartFoot data={lev} labels={BANK_TYPE_LABELS} decimals={0} deltaPeriods={12} />
-              }
               yFormat="pct"
               decimals={0}
               height={320}

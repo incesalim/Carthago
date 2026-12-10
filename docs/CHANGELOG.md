@@ -6,6 +6,18 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Redesign phase 2c: registry captions on the sector pages, no repeated value strips (2026-12-10)
+
+Fourteen `ChartFoot` strips under `SectorTrend` charts on Capital, Liquidity
+and Deposits printed the same latest values and changes as the chart's own
+"Latest values" rail; they are removed, and where only the strip carried the
+comparison window, the chart now takes it (`deltaPeriods`). NPL ratio, NPL
+coverage, capital adequacy, loan/deposit, and weekly loan and deposit growth
+by group now print the registry caption instead of hand-typed basis lines.
+Deposit growth's registry basis no longer claims development & investment
+banks are excluded: the sector line includes them; only the group panels
+leave them out. The home page keeps its strips until it is rebuilt.
+
 ### Redesign phase 2b: metric registry and chart-kit gate (2026-12-10)
 
 `web/app/lib/metric-registry.ts` defines each shared figure once (format,

@@ -1022,9 +1022,7 @@ export default async function AssetQualityPage() {
         <SectorTrend
           data={nplAll}
           seriesLabels={BANK_TYPE_LABELS}
-          source={tx("Source: BDDK monthly bulletin")}
-          yFormat="pct"
-          decimals={2}
+          metric="npl_ratio"
           deltaPeriods={12}
           deltaLabel="12m"
           title={tx("NPL Ratio (%) — by group")}
@@ -1032,8 +1030,7 @@ export default async function AssetQualityPage() {
           mode="groups"
           description={
             <>
-              {tx("Gross NPL / total loans, %, monthly · by ownership group")}
-              <p className="mt-2 text-[14px] leading-relaxed">
+              <p className="text-[14px] leading-relaxed">
                 {tx(
                   seriesFinding(
                     nplSector,
@@ -1048,8 +1045,7 @@ export default async function AssetQualityPage() {
         <SectorTrend deltaPeriods={12} deltaLabel="12m"
           data={coverageAll}
           seriesLabels={BANK_TYPE_LABELS}
-          yFormat="pct"
-          decimals={1}
+          metric="npl_coverage"
           title={tx("Provisions / Gross NPL (%) — by group")}
           height={190}
           mode="groups"
