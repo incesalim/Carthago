@@ -59,25 +59,26 @@ function slugify(s: string): string {
 // hook (which fires AFTER the computed styles are inlined).
 //
 // Two sources of "dark": the chart ink (the ChartTheme DARK object) and the card
-// chrome (the CSS tokens). The one value they share — #7FA3D8 is both the dark
-// hero line and dark `--primary` — must land on navy in the plot but link-blue in
-// the text, so SVG nodes resolve the chart palette first and HTML nodes the
-// tokens first.
+// chrome (the CSS tokens). They share one value — #8D9BFF is both the dark hero
+// line and dark `--primary` — and both land on the same light ultramarine, so
+// the overlap is harmless. SVG nodes still resolve the chart palette first and
+// HTML nodes the tokens first, in case a future pair diverges.
 
 /** Dark UI token → light token. LOCKSTEP with app/globals.css (`:root` vs `.dark`):
  *  a token colour that changes there changes here. */
 const TOKEN_PAIRS: ReadonlyArray<readonly [string, string]> = [
-  ["#171B21", "#FFFFFF"], // --card (the sheet)
-  ["#101318", "#F7F8F6"], // --background
-  ["#E6E9E6", "#12161B"], // --foreground (titles, values)
-  ["#9AA3AD", "#68707A"], // --muted-foreground
-  ["#6B747E", "#A0A7AE"], // --faint (metas, axis labels)
-  ["#262C34", "#E1E3DD"], // --border
-  ["#1F252C", "#ECEDE8"], // --hair
-  ["#7FA3D8", "#2757A8"], // --primary (links inside a card)
+  ["#12151F", "#FFFFFF"], // --card (the page)
+  ["#0B0E16", "#F6F7F9"], // --background
+  ["#1B1F2B", "#EDEFF3"], // --muted (subtotal rows)
+  ["#E8EAF0", "#10131A"], // --foreground (titles, values)
+  ["#A9B0BE", "#4E5562"], // --muted-foreground
+  ["#878FA0", "#61687A"], // --faint (metas, axis labels)
+  ["#2A3040", "#DCDFE5"], // --border
+  ["#1E2331", "#ECEEF2"], // --hair
+  ["#8D9BFF", "#2236D4"], // --primary (links inside a card)
 ];
 
-/** The light sheet the export always sits on (light `--card`). */
+/** The light page the export always sits on (light `--card`). */
 const LIGHT_CARD = "#FFFFFF";
 
 type Lookups = {
@@ -191,7 +192,7 @@ async function captureBlob(card: HTMLElement): Promise<Blob> {
   const { domToBlob } = await import("modern-screenshot");
   const blob = await domToBlob(card, {
     scale: 2,
-    backgroundColor: LIGHT_CARD, // the export is always the light sheet
+    backgroundColor: LIGHT_CARD, // the export is always the light page
     // Drop the export controls (and anything else opted out) from the image.
     filter: (node: Node) =>
       !(node instanceof HTMLElement && node.dataset.chartNoExport === ""),

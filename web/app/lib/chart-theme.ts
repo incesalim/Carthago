@@ -35,7 +35,7 @@ export interface ChartTheme {
   /** Context lines at rest — thin grey; clears the grid, sits behind the hero. */
   context: string;
   /** A context line when its end-label is hovered/pinned — darkened ink, NOT
-   *  the hero navy, so an isolated context line can't impersonate the hero. */
+   *  the hero ultramarine, so an isolated context line can't impersonate the hero. */
   contextActive: string;
   /** Muted text ink for direct end-labels (between axis tone and full ink). */
   inkMuted: string;
@@ -46,46 +46,49 @@ export interface ChartTheme {
   warning: string;
 }
 
-// "The Desk" chart chrome — navy hero + grey context (mirror --chart-1..6),
-// whisper hairline grid, faint mono axis ticks, white-sheet tooltip.
+// "Front Page" chart chrome — ultramarine hero + grey context (mirror
+// --chart-1..6), whisper hairline grid, faint axis ticks, white-page tooltip.
 // Exported so the PNG export (chart-export.tsx) can remap a dark capture back to
 // these light values — Recharts bakes theme colours into SVG attributes at render
 // time, so the exporter can't re-theme React; it substitutes DARK → LIGHT instead.
 export const LIGHT: ChartTheme = {
   mode: "light",
-  palette: ["#2B4E7E", "#4E79B8", "#397C85", "#B98514", "#7A5C8A", "#707D8B"],
-  grid: "#ECEDE8",
-  axis: "#6A6E73",       // = --faint: these are tick LABELS, i.e. text
-  cursor: "rgba(43,78,126,0.06)",
-  crosshair: "#C9CDC5",
-  reference: "#A0A7AE",
+  palette: ["#2236D4", "#3A81D7", "#37A585", "#BD8040", "#8E4771", "#556E1C"],
+  grid: "#ECEEF2",       // = --hair
+  axis: "#61687A",       // = --faint: these are tick LABELS, i.e. text
+  cursor: "rgba(34,54,212,0.06)",
+  crosshair: "#C5CAD3",
+  reference: "#9AA1AD",
   tooltipBg: "#FFFFFF",
-  tooltipBorder: "#E1E3DD",
-  tooltipText: "#12161B",
-  hero: "#2B4E7E",
-  context: "#C0C8D1",
-  contextActive: "#454D57",
-  inkMuted: "#50565E",   // = --muted-foreground
+  tooltipBorder: "#DCDFE5",
+  tooltipText: "#10131A",
+  hero: "#2236D4",
+  context: "#A9B0BC",
+  contextActive: "#3F4654",
+  inkMuted: "#4E5562",   // = --muted-foreground
   negative: "#A93F3E",
   positive: "#16714D",
   warning: "#825D0E",
 };
 
+// Dark: the categorical marks are re-stepped for the dark page, and the hero is
+// the lifted, text-safe ultramarine (= --data), so a lone hero line reads as
+// clearly as a KPI figure. In categorical mode the sector mark is palette[0].
 export const DARK: ChartTheme = {
   mode: "dark",
-  palette: ["#7FA3D8", "#9BB4D8", "#82BFC4", "#D9A83F", "#B092C0", "#A4AFBD"],
-  grid: "#1F252C",
-  axis: "#838A93",       // = --faint (dark)
-  cursor: "rgba(127,163,216,0.10)",
-  crosshair: "#39424C",
-  reference: "#6B747E",
-  tooltipBg: "#171B21",
-  tooltipBorder: "#262C34",
-  tooltipText: "#E6E9E6",
-  hero: "#7FA3D8",
-  context: "#4A525C",
-  contextActive: "#C9D2DC",
-  inkMuted: "#9AA3AD",
+  palette: ["#5063D9", "#7099DC", "#42AE8E", "#C68956", "#9A587F", "#637C2D"],
+  grid: "#1E2331",       // = --hair (dark)
+  axis: "#878FA0",       // = --faint (dark)
+  cursor: "rgba(141,155,255,0.10)",
+  crosshair: "#39404F",
+  reference: "#646C7C",
+  tooltipBg: "#12151F",
+  tooltipBorder: "#2A3040",
+  tooltipText: "#E8EAF0",
+  hero: "#8D9BFF",
+  context: "#4B5263",
+  contextActive: "#C9CFDB",
+  inkMuted: "#A9B0BE",
   negative: "#E0716B",
   positive: "#4FB98A",
   warning: "#D9A83F",
@@ -114,7 +117,7 @@ export function seriesColor(
  * The hover crosshair: a vertical hairline at the hovered date, on every chart
  * with a time axis. Recharts draws one by default but hard-codes `stroke:#ccc`,
  * which is invisible against the dark sheet and too heavy against the light one
- * — pass this to `<Tooltip cursor>` so the line is a Desk hairline in both.
+ * — pass this to `<Tooltip cursor>` so the line is a hairline in both.
  * Bar charts keep the band highlight (`t.cursor`) instead: a line down the
  * middle of a bar reads as a gridline, a band reads as "this column".
  */

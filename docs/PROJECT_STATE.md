@@ -1369,13 +1369,33 @@ what's applied.
 
 ## Dashboard
 
+**"Front Page" foundation (built 2026-11-30, merged 2026-12-10).** The site moved from
+"The Desk" to the Front Page direction chosen from three real-data mockups
+(design register: `docs/design/MOCKUPS.md`, local). Phase 1 is the foundation:
+new tokens in `globals.css` (white page, cool `#F6F7F9` ground, ultramarine
+`#2236D4` as brand + links + chart hero, re-stepped dark theme) mirrored in
+`chart-theme.ts`, the chart PNG export's dark→light map and
+`mobile/src/theme/tokens.ts`; Familjen Grotesk replaces Instrument Sans and IBM
+Plex Mono (`font-mono` now means the same face with tabular figures); and a top
+bar with section panels plus a current-section page row replaces the left rail
+and the floating sheet. Font choice was gated on the lira sign: Instrument Sans
+has no U+20BA (every ₺ on the site was a fallback glyph) and Schibsted Grotesk,
+the mockup's first face, draws it as a barred "£". Entity colours: sector
+ultramarine, state blue, domestic teal, foreign amber, participation plum,
+development olive — slot 6 also carries previous/prior, gross-reserve and
+on-balance-sheet FX lines, which change from slate to olive. Page layouts are
+unchanged. The home and sector page structures follow the 2026-12-10 redesign
+plan (live overview with a "Data as of" period, then chapters); the draft home
+in PR 109 was not merged. Contract: [web/DESIGN.md](../web/DESIGN.md).
+The mobile app takes the new colours; its type is unchanged.
+
 **Bilingual public UI (2026-08-31).**
 English/Turkish display copy, financial labels, deterministic reads, chart labels,
 accessible chart summaries and metadata use a request-scoped locale. The desktop
 and mobile TR/EN switcher remembers the choice in a one-year preference cookie;
 otherwise Turkish is the default, regardless of browser language.
-The switcher stays at the top of the desktop sidebar/mobile header, clear of the
-analytics consent banner, so choosing a language never requires analytics consent.
+The switcher sits in the top bar (the desktop sidebar until 2026-11-30), clear of
+the analytics consent banner, so choosing a language never requires analytics consent.
 URLs and filters are preserved. Source documents/news/transcripts and stored
 research prose keep their original language; the operator-only admin tools remain
 English. English generated headlines keep their existing gates; Turkish uses the
@@ -2407,8 +2427,13 @@ reader at `/banks/[ticker]/calls/[period]`.
   must be obtained before pushing. Flagging a side effect after the fact does
   not substitute for asking first.
 
-- **The categorical chart ramp fails colorblind separation — worst in dark mode
-  (found 2026-07-30 while porting the palette to `mobile/`, NOT acted on).**
+- **RESOLVED 2026-11-30 — the categorical chart ramp failed colorblind
+  separation.** The Front Page palette (phase 1, see Dashboard) re-chose all six
+  `--chart-*` tokens by search against the dataviz validator; they now pass for
+  EVERY pair, not just neighbours — light CVD ΔE 9.3 / normal-vision 17.2, dark
+  8.1 / 15.2, every mark ≥ 3:1 on its page. The original finding is kept below.
+
+  **Original finding (2026-07-30, while porting the palette to `mobile/`):**
   Running the six `--chart-*` tokens through a CVD validator against their own
   surfaces:
 
