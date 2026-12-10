@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { aggregateCapital, type CapRow } from "./audit-ratios";
+import { aggregateCapital, aggregateLiquidity, weightedMedian, type CapRow, type LiqRow } from "./audit-ratios";
 
 // The quorum tests below drive the two SQL-backed exports, so D1 is stubbed:
 // `cachedAll` answers from a fixture fleet instead of the database.
@@ -147,5 +147,35 @@ describe("auditRatioLatestPeriod quorum", () => {
     const { period, rows } = await perBankCapital();
     expect(period).toBe("2026Q1");
     expect(rows.length).toBe(38); // the fleet — not TEB on its own
+  });
+});
+
+describe("aggregateLiquidity", () => {
+  const w = (entries: [string, number][]) => new Map(entries);
+  const liq = (bank_ticker: string, lcr: number | null, extra: Partial<LiqRow> = {}): LiqRow => ({
+    bank_ticker, period: "2025Q2", lcr_total: lcr, nsfr: 130, leverage_ratio: 8, ...extra,
+  });
+
+  it("a tiny bank with a 2,316,303% LCR cannot move the sector line (COLENDI 2025Q2)", () => {
+    const rows = [liq("BIG1", 150), liq("BIG2", 140), liq("BIG3", 190), liq("COLENDI", 2_316_303)];
+    const weights = w([["BIG1|2025Q2", 1000], ["BIG2|2025Q2", 900], ["BIG3|2025Q2", 800], ["COLENDI|2025Q2", 1]]);
+    const lcr = aggregateLiquidity(rows, weights).find((p) => p.bank_type_code === "LCR")!.value;
+    expect(lcr).toBe(150);
+  });
+
+  it("uses Σ HQLA ÷ Σ net outflows when components cover the weight", () => {
+    const rows = [
+      liq("A", 200, { lcr_hqla_total: 200, lcr_net_cash_outflows_total: 100 }),
+      liq("B", 100, { lcr_hqla_total: 300, lcr_net_cash_outflows_total: 300 }),
+      liq("C", 99_999, { lcr_hqla_total: 5, lcr_net_cash_outflows_total: 0.005 }),
+    ];
+    const weights = w([["A|2025Q2", 500], ["B|2025Q2", 500], ["C|2025Q2", 1]]);
+    const lcr = aggregateLiquidity(rows, weights).find((p) => p.bank_type_code === "LCR")!.value;
+    expect(lcr).toBeCloseTo((505 / 400.005) * 100, 6);
+  });
+
+  it("weightedMedian splits the weight", () => {
+    expect(weightedMedian([{ v: 1, w: 1 }, { v: 2, w: 1 }, { v: 3, w: 5 }])).toBe(3);
+    expect(weightedMedian([])).toBeNull();
   });
 });

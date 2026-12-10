@@ -61,6 +61,7 @@ import argparse
 import json
 import re
 import sqlite3
+import statistics
 import subprocess
 import sys
 from pathlib import Path
@@ -91,6 +92,18 @@ MIN_PL_ROWS = 15
 # (ATBANK/ICBCT sit at ~0% legitimately).
 NPL_COLLAPSE_PRIOR_MIN = 0.01   # prior-quarter NPL ratio >= 1%
 NPL_COLLAPSE_CUR_MAX = 0.001    # current-quarter NPL ratio < 0.1%
+# Stage-3 coverage that halves AND loses 25pp in one quarter. On the Dec 2026
+# snapshot this flags the V-shaped misreads (QNBFB 2025Q3 74%→6%, ISCTR 2025Q2
+# 71%→9%, FIBA 2025Q4 cons 69%→0.5%, GARAN 2023Q4 70%→0%) plus two real-looking
+# drops (HAYATK 2024Q4, PASHA 2024Q2) — alert-only, a human reads each.
+COVERAGE_DROP_PP = 0.25
+COVERAGE_DROP_FACTOR = 0.5
+# Σ stage ECL / |BS 2.5| moving more than this from the bank's own median.
+# The ratio is structural per bank (≈1.0 for most, PASHA ~0.7, ICBCT ~0.9), so a
+# quarter off its own median is the signal the validator's fixed band cannot
+# see in 0.5–0.8 (ISCTR 2025Q2 0.56 / 2025Q3 0.70 against a 0.997 median).
+ECL_DRIFT_MAX = 0.15
+ECL_DRIFT_MIN_PERIODS = 4
 # Off-balance vertical consistency: total/Σromans. The per-partition validator
 # deliberately skips TOTAL=Σromans for off-balance (some banks carry a STABLE
 # structural gap — derivative notionals outside the I/II/III romans — so a flat
@@ -205,6 +218,55 @@ def _npl_collapse(conn: sqlite3.Connection) -> list[str]:
                     f"npl_drop  {bank} {p1} unconsolidated: NPL {n1*100:.3f}% "
                     f"collapsed from {n0*100:.2f}% at {p0} — Stage-3 likely an "
                     f"FC-only/fragment table, not the total NPL classification")
+    return out
+
+
+def _stage3_coverage_drop(conn: sqlite3.Connection) -> list[str]:
+    """Stage-3 coverage halving in one quarter: the signature of the S3
+    provision being read from a fragment table (the NPL interest-accrual note,
+    a single borrower category) while the gross stays right."""
+    if not _has_table(conn, "bank_audit_stages"):
+        return []
+    out = []
+    prev: dict[tuple[str, str], tuple[str, float | None]] = {}
+    for bank, kind, period, cov in conn.execute(
+            "SELECT bank_ticker, kind, period, stage3_coverage FROM bank_audit_stages "
+            "WHERE period_type='current' ORDER BY bank_ticker, kind, period"):
+        p0 = prev.get((bank, kind))
+        if (p0 and p0[1] is not None and cov is not None
+                and p0[1] - cov > COVERAGE_DROP_PP and cov < p0[1] * COVERAGE_DROP_FACTOR):
+            out.append(f"cov_drop  {bank} {period} {kind}: Stage-3 coverage {cov*100:.1f}% "
+                       f"from {p0[1]*100:.1f}% at {p0[0]} — S3 provision likely read "
+                       f"from a fragment table")
+        prev[(bank, kind)] = (period, cov)
+    return out
+
+
+def _stage_ecl_drift(conn: sqlite3.Connection) -> list[str]:
+    """Σ stage ECL / |BS 2.5| off the bank's own median ratio."""
+    if not _has_table(conn, "bank_audit_stages"):
+        return []
+    bs = {(b, p, k): v for b, p, k, v in conn.execute(
+        "SELECT bank_ticker, period, kind, amount_total FROM bank_audit_balance_sheet "
+        "WHERE statement='assets' AND hierarchy='2.5' AND amount_total IS NOT NULL")}
+    ratios: dict[tuple[str, str], dict[str, float]] = {}
+    for bank, period, kind, e1, e2, e3 in conn.execute(
+            "SELECT bank_ticker, period, kind, stage1_ecl, stage2_ecl, stage3_ecl "
+            "FROM bank_audit_stages WHERE period_type='current'"):
+        v = bs.get((bank, period, kind))
+        if None in (e1, e2, e3) or not v:
+            continue
+        ratios.setdefault((bank, kind), {})[period] = (abs(e1) + abs(e2) + abs(e3)) / abs(v)
+    out = []
+    for (bank, kind), by_period in sorted(ratios.items()):
+        if len(by_period) < ECL_DRIFT_MIN_PERIODS:
+            continue
+        med = statistics.median(by_period.values())
+        for period, r in sorted(by_period.items()):
+            if abs(r - med) > ECL_DRIFT_MAX:
+                out.append(f"ecl_bs    {bank} {period} {kind}: Σ stage ECL is {r:.2f}× "
+                           f"BS expected credit losses (2.5); this bank's median is "
+                           f"{med:.2f}× — a stage provision is likely misread")
     return out
 
 
@@ -684,7 +746,8 @@ def check(db: Path, *, reviewed: list[str] | None = None) -> list[str]:
     conn = sqlite3.connect(str(db))
     try:
         return (_stale_periods(conn) + _balance(conn) + _coverage(conn)
-                + _npl_collapse(conn) + _capital_consistency(conn)
+                + _npl_collapse(conn) + _stage3_coverage_drop(conn) + _stage_ecl_drift(conn)
+                + _capital_consistency(conn)
                 + _liquidity_bands(conn, reviewed=reviewed) + _liquidity_outliers(conn, reviewed=reviewed)
                 + _off_balance_consistency(conn)
                 + _structure(conn) + _ecl_sanity(conn, reviewed=reviewed)

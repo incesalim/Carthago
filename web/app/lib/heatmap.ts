@@ -22,6 +22,7 @@
  * D1 throws a circular-reference 500.
  */
 import { cachedAll } from "./db";
+import { failingPartitions } from "./validation-gate";
 import { BS_ASSET_ROMAN_HIERARCHIES } from "./standard_lines";
 import { isPeerExcluded } from "./bank_names";
 import type { Direction } from "./heatmap-normalize";
@@ -238,7 +239,7 @@ export async function heatmapPanel(
   const romanPlaceholders = BS_ASSET_ROMAN_HIERARCHIES.map(() => "?").join(",");
 
   const [assets, stages, pl, equity, loanRows, depositRows,
-         capRows, fxRows, rpRows, liqRows, fpRows] = await Promise.all([
+         capRows, fxRows, rpRows, liqRows, fpRows, failing] = await Promise.all([
     // A — total assets (Σ BS asset romans I.–X. = bankSummaries) AND the
     // interest-EARNING subset (I. + II.). NIM belongs on the earning base: a
     // margin struck on total assets is diluted by every non-earning item a bank
@@ -407,6 +408,8 @@ export async function heatmapPanel(
         WHERE kind = ?`,
       [kind],
     ),
+    // O — partitions failing their own validation (applyValidationGate below).
+    failingPartitions(kind, ["stages", "liquidity", "capital", "profit_loss"]),
   ]);
 
   const map = new Map<string, BankMetricRow>();
@@ -778,5 +781,29 @@ export async function heatmapPanel(
     if (rpaV != null && rpaV > 0 && rpgV != null) row.repricing_gap_1y = (Math.abs(rpgV) / rpaV) * 100;
   }
 
+  applyValidationGate([...map.values()], failing);
   return [...map.values()];
+}
+
+/** Which scorecard metrics each validated statement feeds. A partition failing
+ *  that statement loses those cells (validation-gate.ts) — the panel feeds every
+ *  rank, colour scale and peer percentile, so this is the one place to do it.
+ *  P&L ratios are TTM; only the CURRENT quarter's P&L validation is consulted. */
+const GATED_METRICS: Record<"stages" | "liquidity" | "capital" | "profit_loss",
+                            (keyof BankMetricRow)[]> = {
+  stages: ["npl_ratio", "stage2_share", "npl_coverage", "provision_intensity"],
+  liquidity: ["lcr"],
+  capital: ["cet1", "car", "fx_nop"],
+  profit_loss: ["roe", "roeAdjusted", "roa", "nim", "trading_share", "ppop_ratio",
+                "loan_yield", "deposit_cost", "spread", "cost_income", "cost_of_risk"],
+};
+
+export function applyValidationGate(rows: BankMetricRow[], failing: ReadonlySet<string>): void {
+  if (failing.size === 0) return;
+  for (const row of rows) {
+    for (const [statement, metrics] of Object.entries(GATED_METRICS)) {
+      if (!failing.has(`${row.bank_ticker}|${row.period}|${statement}`)) continue;
+      for (const m of metrics) (row as unknown as Record<string, unknown>)[m] = null;
+    }
+  }
 }

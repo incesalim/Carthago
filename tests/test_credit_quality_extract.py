@@ -276,3 +276,205 @@ def test_document_stage_admission_uses_printed_reporting_unit(tmp_path, unit, ex
         doc.save(path)
     stages = [r for r in extract(path).rows if r.section == "loans_by_stage"]
     assert (stages[0].total if stages else None) == expected
+
+
+# --- Dec 2026 integrity fixes ------------------------------------------------
+# Four Stage-3 / ECL misreads traced to their filings (unconsolidated): QNBFB
+# 2025Q3, ISCTR 2025Q2 + 2025Q3, ATBANK every quarter, ODEA every quarter. Each
+# fixture below is the extractor's own y-clustered text of the real page, cut
+# to the rows that matter.
+
+from src.audit_reports.credit_quality import (  # noqa: E402
+    _classify_section,
+    _extract_stage12_ecl_from_page,
+)
+
+
+def _current(rows, section):
+    return next(r for r in rows if r.section == section and r.period_type == "current")
+
+
+# QNBFB 2025Q3 p74: an FC note saying "None" sits right above the real table,
+# whose categories use dashes; then the interest-accrual note.
+_QNBFB_NPL_PAGE = "\n".join([
+    "6.10.3 Information on foreign currency non-performing loans and other receivables",
+    "None (December 31, 2024 – None).",
+    "6.10.4 Breakdown of non-performing loans according to their gross and net values",
+    "III. Group IV. Group V. Group",
+    "Current Period (Net) 2,153,639 3,813,572 3,671,610",
+    "Loans to Natural Persons and Legal Entities (Gross) 7,875,160 14,259,226 14,156,115",
+    "Provision (-) 5,721,521 10,445,654 10,484,505",
+    "Loans to Natural Persons and Legal Entities (Net) 2,153,639 3,813,572 3,671,610",
+    "Banks (Gross) - - -",
+    "Provision (-) - - -",
+    "Banks (Net) - - -",
+    "Other Loans and Receivables (Gross) - - 1,083,588",
+    "Provision (-) - - 1,083,588",
+    "Other Loans and Receivables (Net) - - -",
+    "Prior Period (Net) 1,700,099 1,906,779 1,963,463",
+    "Loans to Natural Persons and Legal Entities (Gross) 6,268,100 8,746,428 8,920,626",
+    "Specific provision (-) 4,568,001 6,839,649 6,957,163",
+    "Loans to Natural Persons and Legal Entities (Net) 1,700,099 1,906,779 1,963,463",
+    "Banks (Gross) - - -",
+    "Specific provision (-) - - -",
+    "Banks (Net) - - -",
+    "Other Loans and Receivables (Gross) - - 688,818",
+    "Specific provision (-) - - 688,818",
+    "Other Loans and Receivables (Net) - - -",
+    "6.10.5 Information on interest accruals, discounts, and valuation differences calculated for non-",
+    "performing receivables, along with their provisions",
+    "III. Group IV. Group V. Group",
+    "Current Period (Net)",
+    "Interest Accruals and Valuation Differences 1,184,525 2,373,281 2,498,569",
+    "Provision (-) 356,999 835,173 1,120,714",
+])
+
+
+def test_numbered_heading_ends_fc_note_and_categories_are_summed():
+    rows = _extract_npl_brsa_from_page(74, _QNBFB_NPL_PAGE)
+    prov = _current(rows, "npl_brsa_provision")
+    gross = _current(rows, "npl_brsa_gross")
+    assert prov.total == 27_735_268          # incl. 1,083,588 "Other" in Group V
+    assert gross.total == 37_374_089
+    assert _current(rows, "npl_brsa_net").total == 9_638_821
+    prior = next(r for r in rows if r.section == "npl_brsa_provision"
+                 and r.period_type == "prior")
+    assert prior.total == 4_568_001 + 6_839_649 + 6_957_163 + 688_818
+
+
+def test_interest_accrual_note_is_never_the_npl_book():
+    accrual_only = "\n".join(_QNBFB_NPL_PAGE.split("\n")[-6:])
+    assert _extract_npl_brsa_from_page(74, accrual_only) == []
+
+
+# ISCTR 2025Q2 p70: blank cells print nothing — "Other Loans (Gross) 99,202" is
+# a Group V amount; the f.8.3 FC note above uses lettered-numbered headings.
+_ISCTR_NPL_PAGE = "\n".join([
+    "f.8.3. Information on foreign currency non-performing loans:",
+    "Group III Group IV Group V",
+    "Current Period",
+    "Balance at the End of the Period 862,236 2,848,429 8,270,411",
+    "Provisions (-) 498,133 1,701,274 7,454,197",
+    "Net Balance on Balance Sheet (*) 364,103 1,147,155 816,214",
+    "f.8.4. Information on gross and net non-performing loans as per customer categories:",
+    "Group III Group IV Group V",
+    "Current Period (Net) 6,100,502 7,278,395 4,119,688",
+    "Loans to Individuals and Corporate (Gross) 12,579,750 17,284,805 21,110,218",
+    "Provisions (-) 6,479,248 10,006,410 16,990,643",
+    "Loans to Individuals and Corporate (Net) 6,100,502 7,278,395 4,119,575",
+    "Banks (Gross)",
+    "Provisions (-)",
+    "Banks (Net)",
+    "Other Loans (Gross) 99,202",
+    "Provisions (-) 99,089",
+    "Other Loans (Net) 113",
+])
+
+
+def test_blank_category_cells_right_align_and_foot():
+    rows = _extract_npl_brsa_from_page(70, _ISCTR_NPL_PAGE)
+    prov = _current(rows, "npl_brsa_provision")
+    assert prov.total == 33_575_390              # f.7 prints the same total
+    assert prov.stage3 == 16_990_643 + 99_089
+    assert _current(rows, "npl_brsa_gross").total == 51_073_975
+
+
+def test_category_block_that_does_not_foot_is_not_summed():
+    broken = _ISCTR_NPL_PAGE.replace("Other Loans (Net) 113", "Other Loans (Net) 5,113")
+    rows = _extract_npl_brsa_from_page(70, broken)
+    # Falls back to the first-category read, never a sum that fails its identity.
+    assert _current(rows, "npl_brsa_provision").total == 6_479_248 + 10_006_410 + 16_990_643
+
+
+# ISCTR 2025Q3: the §7.2 stock table wraps its values onto the next line, and
+# the P&L expense note uses Roman "(Stage I)" that the "(Stage 1)" guard missed.
+_ISCTR_ECL_STOCK = "\n".join([
+    "Current Period Prior Period",
+    "Standard Loans Standard Loans Close",
+    "12 Month Expected Credit Losses",
+    "10,996,489 6,562,546",
+    "(Stage I)",
+    "Significant Increase in Credit Risk",
+    "26,727,323 19,505,068",
+    "(Stage II)",
+])
+_ISCTR_ECL_EXPENSE = "\n".join([
+    "e. Information on expected credit loss and other provision expense:",
+    "Current Period Prior Period",
+    "Expected Credit Loss 39,360,821 16,436,073",
+    "12 Month Expected Credit Loss (Stage I) 6,638,115 1,964,988",
+    "Significant Increase in Credit Risk (Stage II) 8,380,634 4,458,844",
+    "Non-performing Loans (Stage III) 24,342,072 10,012,241",
+])
+
+
+def test_stage12_ecl_reads_values_wrapped_below_the_label():
+    (row,) = _extract_stage12_ecl_from_page(52, _ISCTR_ECL_STOCK)
+    assert (row.stage1, row.stage2) == (10_996_489, 26_727_323)
+
+
+def test_stage12_ecl_rejects_the_expense_note():
+    assert _extract_stage12_ecl_from_page(75, _ISCTR_ECL_EXPENSE) == []
+    odea_expense = "\n".join([
+        "a) Beklenen zarar karşılıkları:",
+        "Beklenen Kredi Zararı Karşılıkları 669.663 1.249.998",
+        "12 Aylık Beklenen Zarar Karşılığı (Birinci Aşama) 140.600 295.820",
+        "Kredi Riskinde Önemli Artış (İkinci Aşama) 311.263 516.735",
+        "Temerrüt (Üçüncü Aşama) 217.800 437.443",
+    ])
+    assert _extract_stage12_ecl_from_page(123, odea_expense) == []
+
+
+def test_stage12_ecl_plural_label_wrapped_onto_value_line():
+    """ODEA §7.2: "12 Aylık Beklenen Zarar" / "Karşılıkları 210.041 - …"."""
+    page = "\n".join([
+        "12 Aylık Beklenen Zarar",
+        "Karşılıkları 210.041 - 397.697 -",
+        "Kredi Riskinde Önemli Artış - 1.726.153 - 1.249.080",
+    ])
+    (row,) = _extract_stage12_ecl_from_page(100, page)
+    assert (row.stage1, row.stage2) == (210_041, 1_726_153)
+
+
+def test_stage12_ecl_never_borrows_a_page_number():
+    page = "\n".join([
+        "12 Aylık Beklenen Zarar Karşılığı 451 -",
+        "Kredi Riskinde Önemli Artış - 4",
+        "64",
+    ])
+    rows = _extract_stage12_ecl_from_page(69, page)
+    assert all(r.stage2 != 64 for r in rows)
+
+
+def test_generic_ecl_heading_under_banks_note_is_not_loans_ecl():
+    """ATBANK: due-from-banks ECL table read as the loan ECL (S3 = 0)."""
+    banks = "\n".join([
+        "4. Bankalara ilişkin bilgiler",
+        "Cari Dönem Önceki Dönem",
+        "Yurtiçi 2,607 4,376,125 31,979 2,380,763",
+        "Toplam 880,687 346,294 - -",
+        "Beklenen zarar karşılıklarına ilişkin açıklamalar",
+    ])
+    assert _classify_section(banks)[0] == "other_ecl"
+    loans = banks.replace("4. Bankalara ilişkin bilgiler", "5. Kredilere ilişkin bilgiler")
+    assert _classify_section(loans)[0] == "loans_ecl"
+
+
+def test_stage12_ecl_closing_word_wrapped_below_the_values():
+    """ODEA 2023Q4: "12 Aylık Beklenen Zarar 414.312 - 159.316 -" / "Karşılıkları"."""
+    page = "\n".join([
+        "12 Aylık Beklenen Zarar 414.312 - 159.316 -",
+        "Karşılıkları",
+        "Kredi Riskinde Önemli Artış - 1.540.632 - 1.162.265",
+    ])
+    (row,) = _extract_stage12_ecl_from_page(93, page)
+    assert (row.stage1, row.stage2) == (414_312, 1_540_632)
+
+
+def test_banks_ecl_table_at_top_of_page_uses_carried_heading():
+    """ATBANK 2022Q4: the banks-ECL table opens the page after its note heading."""
+    top = "I. AKTİF KALEMLERE İLİŞKİN AÇIKLAMA VE DİPNOTLAR (Devamı)\n" \
+          "Beklenen zarar karşılıklarına ilişkin açıklamalar"
+    assert _classify_section(top, "4. Bankalara ilişkin bilgiler")[0] == "other_ecl"
+    assert _classify_section(top, "5. Kredilere ilişkin açıklamalar")[0] == "loans_ecl"
+    assert _classify_section(top)[0] == "loans_ecl"
