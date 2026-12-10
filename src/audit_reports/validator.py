@@ -1844,15 +1844,18 @@ _STAGES_BS_BAND = (0.8, 1.3)
 # never exceed it: median 0.998, p95 0.9999, max clean 1.0088 over 708 complete
 # partitions (local snapshot, Dec 2026). The low side is where the structure
 # lives: PASHA unco 0.61–0.92 and ICBCT 0.60–0.91 hold real non-loan ECL in 2.5.
-# Everything under 0.5 was a defect when traced to the filing:
+# Defects traced to the filing sat at:
 #   ATBANK all 34 partitions 0.02–0.17 (due-from-banks ECL read as loans ECL)
+#   FIBA 2025Q4 cons 0.286, and above the band FIBA 2024Q1 cons 1.646
 #   ODEA unco 2022–2026 0.40–0.48 (P&L expense read as the S1/S2 stock)
 #   QNBFB 2025Q3 unco 0.496 (NPL interest-accrual note read as the S3 book)
-#   FIBA 2025Q4 cons 0.286, and above the band FIBA 2024Q1 cons 1.646.
-# The 0.5–0.8 range mixes defects (ISCTR 2025Q2 0.56, 2025Q3 0.70) with
-# structure, so it stays an alert-only per-bank drift scan in
-# scripts/check_audit_quality.py rather than a fail here.
-_STAGES_BS_ECL_BAND = (0.5, 1.05)
+# but the CORRECTED ATBANK consolidated reads 0.385 (2023Q2) and 0.49 (2023Q1):
+# a small bank whose 2.5 is mostly non-loan ECL. A first cut at 0.5 rejected
+# those true values in the production repair run, so the floor is 0.3 — below
+# every faithful partition, above ATBANK's and FIBA's misreads. 0.3–0.8 mixes
+# defects (ODEA, QNBFB, ISCTR 2025Q2 0.56 / 2025Q3 0.70) with structure, so it
+# is the alert-only per-bank drift scan in scripts/check_audit_quality.py.
+_STAGES_BS_ECL_BAND = (0.3, 1.05)
 
 
 def _bs_ecl_total(bs_rows: list[dict]) -> float | None:

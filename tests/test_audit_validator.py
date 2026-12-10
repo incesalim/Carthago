@@ -1180,10 +1180,10 @@ def test_stages_bs_ecl_negative_bs_sign_is_not_data():
 
 
 def test_stages_bs_ecl_fragment_provision_fails():
-    """QNBFB 2025Q3: S3 read from the NPL interest-accrual note (2.3bn of 27.7bn)
-    — every stage identity foots, only BS 2.5 contradicts it."""
-    res = v.check_stages([_ecl_stage_row(8_084, 14_639, 2_313)],
-                         bs_loans=_assets_with_ecl(60_000))
+    """ATBANK: the due-from-banks ECL read as the loan ECL (S3 = 0) — every
+    stage identity foots, only BS 2.5 contradicts it."""
+    res = v.check_stages([_ecl_stage_row(4_756, 0, 0)],
+                         bs_loans=_assets_with_ecl(100_970))
     assert any(f["check"] == "stages_bs_ecl" for f in res.failures), res.failures
 
 
@@ -1198,6 +1198,13 @@ def test_stages_bs_ecl_structural_non_loan_ecl_passes():
     res = v.check_stages([_ecl_stage_row(6_000, 1_000, 9_000)],
                          bs_loans=_assets_with_ecl(26_000))
     assert res.failed == 0, res.failures
+
+
+def test_stages_bs_ecl_small_bank_mostly_non_loan_ecl_passes():
+    """Corrected ATBANK 2023Q2 consolidated: 6,480 of 16,831 (0.385) is real."""
+    res = v.check_stages([_ecl_stage_row(3_467, 0, 3_013)],
+                         bs_loans=_assets_with_ecl(16_831))
+    assert not any(f["check"] == "stages_bs_ecl" for f in res.failures), res.failures
 
 
 def test_stages_bs_ecl_partial_row_skips():
