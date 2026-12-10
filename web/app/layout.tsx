@@ -3,7 +3,7 @@ import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
-import { Instrument_Sans, IBM_Plex_Mono } from "next/font/google";
+import { Familjen_Grotesk } from "next/font/google";
 import "./globals.css";
 import Nav from "./components/Nav";
 import Beacon from "./components/Beacon";
@@ -12,21 +12,15 @@ import { RangeProvider } from "./components/range-context";
 import { ThemeProvider } from "./components/ui/theme-provider";
 import { Toaster } from "./components/ui/toaster";
 
-// "The Desk" typography: Instrument Sans (variable) carries both body and
-// display — hierarchy comes from weight/size, not a second family. Plex Mono
-// = labels + every figure. The CSS variable names stay
-// `--font-geist-sans`/`--font-geist-mono` so globals.css keeps mapping
-// `--font-sans`/`--font-mono` without churn; `--font-serif` now resolves to
-// the sans stack (the Desk has no serif register).
-const geistSans = Instrument_Sans({
-  variable: "--font-geist-sans",
+// "Front Page" typography: Familjen Grotesk (variable, 400–700) is the only
+// family — display, prose, labels and figures. globals.css maps --font-sans,
+// --font-serif and --font-mono all to it; `font-mono` call sites keep their
+// tabular figures. Chosen partly because it draws the lira sign: Instrument
+// Sans has no U+20BA at all, and Schibsted Grotesk draws it as a barred "£".
+// `latin-ext` carries ₺ and the Turkish letters.
+const familjen = Familjen_Grotesk({
+  variable: "--font-familjen",
   subsets: ["latin", "latin-ext"],
-});
-
-const geistMono = IBM_Plex_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600"],
 });
 
 const pageMetadata: Metadata = {
@@ -95,9 +89,11 @@ export default async function RootLayout({
     <html
       lang={locale}
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full`}
+      className={`${familjen.variable} h-full`}
     >
-      <body className="min-h-full bg-background font-sans text-foreground antialiased">
+      {/* The page is white (`--card`); `--background` is the cool ground that
+          analytical workspaces (the sector report) paint for themselves. */}
+      <body className="min-h-full bg-card font-sans text-foreground antialiased">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify({ ...orgJsonLd, description: tx(orgJsonLd.description) }) }}
@@ -114,30 +110,25 @@ export default async function RootLayout({
           disableTransitionOnChange
         >
           <RangeProvider>
-            {/* WCAG 2.4.1 Bypass Blocks. <Nav/> is a ~35-link rail, and it comes
-                before the content in DOM order — without this, a keyboard or
-                screen-reader user tabs the entire site index on every page
-                before reaching the page. Visually hidden until focused. */}
+            {/* WCAG 2.4.1 Bypass Blocks. <Nav/> is the top bar plus the
+                current section's page row, and it comes before the content in
+                DOM order — without this, a keyboard or screen-reader user tabs
+                through it on every page before reaching the page. Visually
+                hidden until focused. */}
             <a
               href="#main"
               className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:border focus:border-border focus:bg-card focus:px-3 focus:py-2 focus:text-[13px] focus:font-medium focus:text-foreground focus:shadow-sheet"
             >{tx("Skip to content")}</a>
-            <div className="flex min-h-full flex-col lg:flex-row">
+            <div className="flex min-h-full flex-col">
               <Nav />
-              {/* The document sheet: page content renders on a white sheet
-                  floating on the workspace ground (desktop); below lg the
-                  sheet goes full-bleed. */}
-              <div className="min-w-0 flex-1 lg:py-5 lg:pl-2 lg:pr-6">
-                {/* NOT a <main> — every page renders its own, and nesting two
-                    is invalid. This is just the skip target, focusable so the
-                    jump moves the caret and not merely the scroll position. */}
-                <div
-                  id="main"
-                  tabIndex={-1}
-                  className="min-h-full bg-card focus:outline-none lg:rounded-[10px] lg:border lg:border-border lg:shadow-sheet"
-                >
-                  {children}
-                </div>
+              {/* Full-width page: no sheet, no rail. Each page sets its own
+                  measure (`max-w-*` on its <main>), and a page that wants a
+                  full-bleed band simply doesn't constrain that band.
+                  NOT a <main> — every page renders its own, and nesting two
+                  is invalid. This is just the skip target, focusable so the
+                  jump moves the caret and not merely the scroll position. */}
+              <div id="main" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
+                {children}
               </div>
             </div>
           </RangeProvider>

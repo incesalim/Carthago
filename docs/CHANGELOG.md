@@ -6,6 +6,21 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Redesign phase 2a: the Front Page foundation (2026-12-10)
+
+The foundation half of draft PR 109 (built 2026-11-30) is merged; its home
+page is not. Every page now sits on the Front Page tokens: a white page and
+cool ground instead of a sheet on a desk, ultramarine as brand, links and chart
+hero, a re-stepped dark theme, and six entity colours that pass the colorblind
+validator for every pair in both themes (closing the 2026-07-30 known issue).
+Familjen Grotesk replaces Instrument Sans and IBM Plex Mono; it draws the lira
+sign, which Instrument Sans did not (every ₺ was a fallback glyph). A top bar
+with section panels and a current-section row replaces the left rail. The
+mobile app takes the new colours. Page layouts are unchanged; the home page's
+opening block and chapters stay on the PR 109 branch as reference for the
+live overview in the 2026-12-10 redesign plan, so `/sector/ratios` keeps its
+`?type=` redirect.
+
 ### Redesign phase 1b/1c: Turkish number formats, trailing-year cost/income (2026-12-10)
 
 Turkish pages printed figures with English separators ("34.6%", "1,234.5",

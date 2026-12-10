@@ -259,7 +259,7 @@ export default async function MarketRiskPage() {
   source={tx("Source: BRSA quarterly filings (§4)")}>
   <BopFlowChart appearance="sector"
     data={nii.scenarios.map(s => ({ x: tx("{0}{1} bps", { 0: s.bps > 0 ? "+" : "", 1: s.bps }), nii: s.niiBn }))}
-    bars={[{ key: "nii", label: "Change in net interest income", fill: { light: "#2B4E7E", dark: "#7FA3D8" } }]}
+    bars={[{ key: "nii", label: "Change in net interest income", fill: { light: "#2236D4", dark: "#8D9BFF" } }]}
     unit=" ₺bn" decimals={0} height={260}
   />
 </ChartCard>
