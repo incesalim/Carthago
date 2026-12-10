@@ -39,10 +39,10 @@ export const METRICS = {
   npl_coverage: { label: "NPL coverage", format: "pct", decimals: 1, cadence: "monthly", basis: "specific provisions / non-performing loans", source: T15, better: "up" },
   car: { label: "Capital adequacy", format: "pct", decimals: 1, cadence: "monthly", basis: "regulatory capital / risk-weighted assets", source: T15, better: "up" },
   ldr: { label: "Loan / deposit", format: "pct", decimals: 1, cadence: "monthly", basis: "TL+FC, development & investment banks excluded", source: T15, better: null },
-  roe: { label: "ROE", format: "pct", decimals: 1, cadence: "monthly", window: "YTD annualized, resets each January", basis: "net profit / average equity", source: T15, better: "up" },
-  roa: { label: "ROA", format: "pct", decimals: 2, cadence: "monthly", window: "YTD annualized, resets each January", basis: "net profit / average assets", source: T15, better: "up" },
-  nim: { label: "Net interest margin", format: "pct", decimals: 2, cadence: "monthly", window: "YTD annualized, resets each January", basis: "net interest income / average assets", source: T15, better: "up" },
-  opex_assets: { label: "Operating costs / assets", format: "pct", decimals: 2, cadence: "monthly", window: "YTD annualized, resets each January", basis: "non-interest expense / average assets", source: T15, better: "down" },
+  roe: { label: "ROE", format: "pct", decimals: 1, cadence: "monthly", window: "trailing 12 months, from the published YTD ratio", basis: "net profit / average equity", source: T15, better: "up" },
+  roa: { label: "ROA", format: "pct", decimals: 2, cadence: "monthly", window: "trailing 12 months, from the published YTD ratio", basis: "net profit / average assets", source: T15, better: "up" },
+  nim: { label: "Net interest margin", format: "pct", decimals: 2, cadence: "monthly", window: "trailing 12 months, from the published YTD ratio", basis: "net interest income / average assets", source: T15, better: "up" },
+  opex_assets: { label: "Operating costs / assets", format: "pct", decimals: 2, cadence: "monthly", window: "trailing 12 months, from the published YTD ratio", basis: "non-interest expense / average assets", source: T15, better: "down" },
   fees_revenue: { label: "Fees / revenue", format: "pct", decimals: 1, cadence: "monthly", window: "year to date", basis: "fees and commissions / total revenue", source: T15, better: "up" },
   cost_income: { label: "Cost / income", format: "pct", decimals: 1, cadence: "monthly", window: "trailing 12 months", basis: "non-interest expense / (net interest + non-interest income), sector", source: BDDK_IS, better: "down" },
   loan_growth_52w: { label: "Loan growth", format: "pct", decimals: 1, cadence: "weekly", window: "52-week change", basis: "nominal, TL+FC, FX moves included", source: BDDK_WEEKLY, better: null },
@@ -71,7 +71,7 @@ const identity: Translate = (text) => text;
 
 /**
  * The caption every surface prints under a registered figure:
- * "%, monthly, YTD annualized, resets each January · net profit / average
+ * "%, monthly, trailing 12 months, from the published YTD ratio · net profit / average
  * equity · BDDK monthly bulletin, Table 15". Parts are translated one by one
  * so the Turkish catalogue never has to hold a combined sentence.
  */

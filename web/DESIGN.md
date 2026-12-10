@@ -201,8 +201,8 @@ published). Route-local charts that predate the kit sit on a shrink-only list.
 A figure shown in more than one place is defined once in
 `app/lib/metric-registry.ts`: label, format, precision, cadence, calculation
 window, basis and source. Pass `metric="roe"` to `SectorTrend` and it takes the
-format from there and prints the built caption ("%, monthly, YTD annualized,
-resets each January · net profit / average equity · BDDK monthly bulletin,
+format from there and prints the built caption ("%, monthly, trailing 12 months,
+from the published YTD ratio · net profit / average equity · BDDK monthly bulletin,
 Table 15") as its source line. Don't type a basis into a chart description
 when the registry has it, and don't add a `ChartFoot` under a `SectorTrend`
 whose rail already shows the latest values and their change.

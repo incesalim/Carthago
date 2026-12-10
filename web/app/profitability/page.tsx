@@ -45,7 +45,7 @@ import {
 import { monthLabel, signedPct, signedPp, streak, valAgo, windowExtremes } from "@/app/lib/desk";
 import { firstClaim } from "@/app/lib/prose";
 import { realRate } from "@/app/lib/real-terms";
-import { bridge, costIncomeTtm, engine } from "@/app/lib/profitability";
+import { bridge, costIncomeTtm, engine, ttmFromYtdAnnualized } from "@/app/lib/profitability";
 import { GlobalRangeSelector } from "@/app/components/range-context";
 
 export const dynamic = "force-dynamic";
@@ -76,10 +76,12 @@ export default async function ProfitabilityPage() {
     cpiRaw, nimRows,
     pnl, depMix, feeCoverage,
   ] = await Promise.all([
-    ratioRoe(PRIMARY_BANK_TYPES),
-    ratioRoa(PRIMARY_BANK_TYPES),
-    ratioNim(PRIMARY_BANK_TYPES),
-    ratioOpex(PRIMARY_BANK_TYPES),
+    // Table 15 publishes these YTD-annualized; trailing twelve months removes
+    // the January restart before any chart, tile or m/m change is formed.
+    ratioRoe(PRIMARY_BANK_TYPES).then(ttmFromYtdAnnualized),
+    ratioRoa(PRIMARY_BANK_TYPES).then(ttmFromYtdAnnualized),
+    ratioNim(PRIMARY_BANK_TYPES).then(ttmFromYtdAnnualized),
+    ratioOpex(PRIMARY_BANK_TYPES).then(ttmFromYtdAnnualized),
     ratioFeesToRevenue(PRIMARY_BANK_TYPES),
     leverage([BANK_TYPES.SECTOR]),
     // CPI 2025=100 — TP.FG.J0 (2003=100) died at the Jan-2026 TUIK rebase
@@ -232,8 +234,8 @@ export default async function ProfitabilityPage() {
     curr: s.at(-1)?.value ?? null,
   });
   const moverRows: MoverRow[] = [
-    { label: "ROE, ann.", ...mv(sectorRows.roe), fmt: (v) => `${v.toFixed(1)}%`, deltaDecimals: 1, good: "up" },
-    { label: "ROA, ann.", ...mv(sectorRows.roa), good: "up" },
+    { label: "ROE, TTM", ...mv(sectorRows.roe), fmt: (v) => `${v.toFixed(1)}%`, deltaDecimals: 1, good: "up" },
+    { label: "ROA, TTM", ...mv(sectorRows.roa), good: "up" },
     { label: "Net int. margin", ...mv(sectorRows.nim), good: "up" },
     { label: "OPEX / avg assets", note: "cost intensity", ...mv(sectorRows.opex), good: "down" },
     { label: "Fees / revenue", ...mv(sectorRows.fees), fmt: (v) => `${v.toFixed(1)}%`, deltaDecimals: 1, good: "up" },
@@ -284,8 +286,8 @@ export default async function ProfitabilityPage() {
       unit: "%",
       effect: (
         <>{tx(roeReal != null && roeReal < 0
-          ? "Published ROE is {0}; deflated by {1} 12m-average CPI, it is {2} in real terms. The sector remains below the inflation hurdle."
-          : "Published ROE is {0}; deflated by {1} 12m-average CPI, it is {2} in real terms. The sector clears the inflation hurdle.",
+          ? "Trailing 12-month ROE is {0}; deflated by {1} 12m-average CPI, it is {2} in real terms. The sector remains below the inflation hurdle."
+          : "Trailing 12-month ROE is {0}; deflated by {1} 12m-average CPI, it is {2} in real terms. The sector clears the inflation hurdle.",
         {0: fmtPct(roeNow), 1: fmtPct(cpiAvgNow), 2: roeReal != null ? signedPct(roeReal, 1) : "—"})}{" "}
           <Go href="/economy/inflation">{tx("Inflation")}</Go>
         </>
@@ -352,7 +354,7 @@ export default async function ProfitabilityPage() {
             cadence: "monthly",
             role: "current",
             asOf: sectorRows.roe.at(-1)?.period,
-            window: "YTD ratios, annualized",
+            window: "trailing 12 months, from published YTD ratios",
             basis: "BDDK published sector ratios",
           },
           {
@@ -366,7 +368,7 @@ export default async function ProfitabilityPage() {
 <SectorContents sections={[{id: "overview", label: "Key indicators"}, {id: "returns", label: "Returns"}, {id: "income", label: "Income statement"}, {id: "margins", label: "Margins and costs"}, ...(E ? [{id: "funding-cost", label: "Funding cost"}] : [])]} controls={<GlobalRangeSelector compact />} />
 <SectorOpening>
 <SectorMetrics><Vital
-          label={tx("ROE, ann.")}
+          label={tx("ROE, TTM")}
           value={roeNow != null ? roeNow.toFixed(1) : "—"}
           unit="%"
           series={spark(sectorRows.roe)}
@@ -385,7 +387,7 @@ export default async function ProfitabilityPage() {
           }
         />
 <Vital
-          label={tx("ROA, ann.")}
+          label={tx("ROA, TTM")}
           value={roaNow != null ? roaNow.toFixed(2) : "—"}
           unit="%"
           series={spark(sectorRows.roa)}
@@ -492,7 +494,7 @@ export default async function ProfitabilityPage() {
           description={<><span className="block">{tx(seriesFinding(roe.filter((r) => r.bank_type_code === BANK_TYPES.SECTOR), {
               noun: "ROE",
               decimals: 1,
-            }, tx.locale) ?? "ROE — annualized, by group")}</span></>}
+            }, tx.locale) ?? "ROE — trailing 12 months, by group")}</span></>}
           metric="roe"
           deltaPeriods={12}
           deltaLabel="12m"
@@ -513,7 +515,7 @@ export default async function ProfitabilityPage() {
 <div>
           <SecHead
             title={tx("Bank comparisons")}
-            meta={tx("roe, ann. · {0}", { 0: recMonth })}
+            meta={tx("roe, TTM · {0}", { 0: recMonth })}
             href="/banks"
             hrefLabel={tx("by bank →")}
             className="mb-2.5"

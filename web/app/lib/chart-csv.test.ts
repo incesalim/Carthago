@@ -71,7 +71,7 @@ describe("chartSummary", () => {
   it("names the span, and each series' start, end and band", () => {
     const s = chartSummary(T);
     expect(s).toContain("3 rows");
-    expect(s).toContain("Period from 2025-01 to 2025-03");
+    expect(s).toContain("Period from Jan 2025 to Mar 2025");
     expect(s).toContain("Sector: 16.5 at the start, 16.1 at the end, ranging 16.1 to 16.9");
     expect(s).toContain("Private: 14.2 at the start, 14.9 at the end");
   });

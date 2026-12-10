@@ -6,6 +6,26 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Redesign phase 3b: fixes from a hands-on read of the live site (2026-12-11)
+
+- **Trailing twelve months for ROE, ROA, NIM and opex/assets** on the home,
+  /profitability and their Reads. Table 15 publishes these YTD-annualized, so
+  every January printed one month annualized and the charts dipped with no
+  event behind them. `ttmFromYtdAnnualized` (lib/profitability.ts) forms
+  `ytd(m) + ytd(prior Dec) − ytd(prior year, m)` from the de-annualized ratios
+  and leaves out any month whose inputs are missing. Sector signals and the
+  app API still read the published ratio and say so.
+- **Descriptive Reads.** Verdict clauses ("comfortable", "the book is genuinely
+  deteriorating", "inflation passes through wages with a lag", "margins
+  widening as funding reprices down") are gone from the chapter assessments;
+  the figures and their m/m or y/y changes stay.
+- **One date style.** `tx()` now shows a bare ISO month or day as "Oct 2026" /
+  "Oct 30, 2026" in English too (Turkish already did), so chart axes and
+  "Latest values" stop reading "2026-10" beside "Oct 2026".
+- **Home:** chart titles no longer repeat the tile figure; deltas say "pp".
+- **Bank page:** the owner line skipped only an exact "Toplam" row, so a KAP
+  form labelled "Toplam (total)" showed as the owner at 100%.
+
 ### Redesign phase 3a: the live overview home with "Data as of" (2026-12-10)
 
 The home page is now one month of the sector at a time. `?asof=YYYY-MM` reads

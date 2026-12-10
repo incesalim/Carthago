@@ -40,7 +40,9 @@ describe("display translation", () => {
     const data = { bank_ticker: "AKBNK", amount_fc: null, amount_tl: 0 };
     expect(tx("Overview")).toBe("Genel Bakış");
     expect(en("Overview")).toBe("Overview");
-    expect(en("2026-04")).toBe("2026-04");
+    expect(en("2026-04")).toBe("Apr 2026");
+    expect(en("2026-10-30")).toBe("Oct 30, 2026");
+    expect(en("2026Q3")).toBe("2026Q3");
     expect(tx("An original source quotation, 1,234.56")).toBe("An original source quotation, 1,234.56");
     expect(tx("__proto__")).toBe("__proto__");
     expect(tx("toString")).toBe("toString");

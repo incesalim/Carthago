@@ -45,7 +45,7 @@ describe("credit assessment framing", () => {
     const read = creditInsights({ ...base, bridge: {nominal:36, nominalAtReal:39,
       asOfReal:"2026-06-26", realFxAdj:-2, currencyPp:10, inflationPp:31} });
     expect(read.headline).toContain("36.0%");
-    expect(read.items.at(-1)?.text).toContain("2026-06-26");
+    expect(read.items.at(-1)?.text).toContain("Jun 26, 2026");
     expect(read.items.at(-1)?.text).toContain("39.0%");
     expect(read.items.at(-1)?.text).not.toContain("36.0%");
   });

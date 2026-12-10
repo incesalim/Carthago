@@ -1,3 +1,4 @@
+import { ttmFromYtdAnnualized } from "@/app/lib/profitability";
 import { SectorReport, SectorHeader, SectorContents, SectorOpening, SectorMetrics, SectorGrid, SectorSection, SectorDirectory, SectorFooter } from "@/app/components/sector-report";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
@@ -26,7 +27,7 @@ import { DataAsOf } from "@/app/components/DataAsOf";
 import { GlobalRangeSelector } from "@/app/components/range-context";
 import { sectorBalanceSheetStructure, sectorOperatingNetwork, operatingNetworkViews } from "@/app/lib/sector-overview";
 import { availableMonths, compareMonth, cutAt, parseAsOf, parseCompare, valueAt } from "@/app/lib/as-of";
-import { deltaNote, pct, signedPt, tile, whatChanged, type Tile } from "@/app/lib/overview";
+import { deltaNote, pct, tile, whatChanged } from "@/app/lib/overview";
 import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
@@ -119,9 +120,9 @@ export default async function OverviewPage({
   const [carAll, nplAll, nimAll, ldrAll, roeAll, assetsAll, loanGrowthAll, cpiRaw, bankCount, balanceStructure, operatingNetwork] = await Promise.all([
     ratioCar(sector),
     ratioNpl(sector),
-    ratioNim(sector),
+    ratioNim(sector).then(ttmFromYtdAnnualized),
     ratioLdr(sector),
-    ratioRoe(sector),
+    ratioRoe(sector).then(ttmFromYtdAnnualized),
     totalAssets(sector),
     weeklyGrowth(KREDI, TOTAL_LOANS, "TOTAL", 52, [WEEKLY_BANK_TYPES.SECTOR], 520),
     evdsSeries("TP.TUKFIY2025.GENEL", 12),
@@ -164,13 +165,6 @@ export default async function OverviewPage({
 
   const changes = whatChanged({ npl, car, ldr, roe, cpiAvg, month, compare }, tx);
 
-  // ---- chart titles: computed from the same cut rows the charts draw ----------
-  // "Net interest margin: 3.07%, +0.57 pt against Oct 2025" — the tile's own
-  // figures, so a chart title can never disagree with the tile above it.
-  const heading = (label: string, t: Tile, decimals: number) =>
-    t.value == null ? tx(label)
-      : t.delta == null || t.comparePeriod == null ? tx("{0}: {1}", { 0: tx(label), 1: pct(t.value, decimals) })
-        : tx("{0}: {1}, {2} against {3}", { 0: tx(label), 1: pct(t.value, decimals), 2: signedPt(t.delta, decimals), 3: monthLabel(t.comparePeriod) });
   const roeWithCpi: TimeSeriesRow[] = [
     ...roe,
     ...cpiAvg.filter((r) => r.value != null).map((r) => ({ period: r.period, bank_type_code: "CPI", value: r.value as number })),
@@ -221,15 +215,15 @@ export default async function OverviewPage({
       <SectorSection id="trends" title={tx("Trends")} description={tx("The sector's headline ratios up to {0}. Each chapter carries the detail.", { 0: monthLabel(month) })}>
         <SectorGrid columns={2} ratio="balanced">
           <SectorTrend data={npl} metric="npl_ratio" seriesLabels={{ [BANK_TYPES.SECTOR]: "Sector" }}
-            title={heading("NPL ratio", tNpl, 2)} deltaPeriods={12} deltaLabel="12m" height={260} />
+            title={tx("NPL ratio")} deltaPeriods={12} deltaLabel="12m" height={260} />
           <SectorTrend data={roeWithCpi} metric="roe" hero={BANK_TYPES.SECTOR}
             seriesLabels={{ [BANK_TYPES.SECTOR]: "Sector ROE", CPI: "CPI 12m avg" }}
             title={tx(roeReal == null ? "Return on equity and inflation" : roeReal < 0 ? "Return on equity is below average inflation" : "Return on equity is above average inflation")}
             deltaPeriods={12} deltaLabel="12m" height={260} />
           <SectorTrend data={nim} metric="nim" seriesLabels={{ [BANK_TYPES.SECTOR]: "Sector" }}
-            title={heading("Net interest margin", tNim, 2)} deltaPeriods={12} deltaLabel="12m" height={260} />
+            title={tx("Net interest margin")} deltaPeriods={12} deltaLabel="12m" height={260} />
           <SectorTrend data={ldr} metric="ldr" seriesLabels={{ [BANK_TYPES.SECTOR]: "Sector" }}
-            title={heading("Loan / deposit", tLdr, 1)} deltaPeriods={12} deltaLabel="12m" height={260}
+            title={tx("Loan / deposit")} deltaPeriods={12} deltaLabel="12m" height={260}
             references={[{ value: 100, label: "100% reference" }]} />
         </SectorGrid>
       </SectorSection>

@@ -15,7 +15,7 @@ describe("overview tiles", () => {
     const t = tile(s, "2026-01", "2025-01");
     expect(t.value).toBe(22);
     expect(t.delta).toBe(12);
-    expect(deltaNote(t, 1, en)).toBe("+12.0 pt vs Jan 2025");
+    expect(deltaNote(t, 1, en)).toBe("+12.0 pp vs Jan 2025");
     expect(tile(s, "2026-01", "2024-12").delta).toBeNull();
     expect(tile(s, "2024-06", "2023-06").value).toBeNull();
   });
