@@ -2352,6 +2352,13 @@ reader at `/banks/[ticker]/calls/[period]`.
 
 ## Known issues / pending work
 
+- **TÜİK's domestic PPI Main Industrial Groupings table is missing (found
+  2026-12-10).** The "(2003=100)" table `update_tuik.py` reads is no longer in
+  TÜİK's theme tree; only the archive and the non-domestic index remain. The
+  ingest skips it and exits non-zero, so the `TUIK.PPI.MIG_*` series stop at
+  their last stored month until the table's new name (likely a rebased index)
+  is found and the pattern in `scripts/update_tuik.py` updated.
+
 - **✅ An invalid R2 object no longer freezes a partition (2026-08-06).**
   `exists(key)` was read as "acquired". TSKB's 2026Q2 KAP notification — 14
   pages of cover sheet — sat under the key, so every acquisition run skipped the

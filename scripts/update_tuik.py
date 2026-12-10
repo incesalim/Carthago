@@ -40,15 +40,25 @@ TABLES = [
 ]
 
 
-def collect() -> list[P.Row]:
+def collect() -> tuple[list, list[str]]:
+    """Each table on its own: one TÜİK table that moves or disappears must not
+    block the others. On 2026-12-10 the D-PPI MIG table (2003=100) vanished
+    from TÜİK's theme tree, the LookupError aborted the whole ingest, and the
+    revised GDP-detail rows parsed in the same run were never written."""
     client = get_client()
-    all_rows: list[P.Row] = []
+    all_rows: list = []
+    missing: list[str] = []
     for pattern, exclude, parse, _cat in TABLES:
-        df = client.download_table(pattern, exclude)
+        try:
+            df = client.download_table(pattern, exclude)
+        except LookupError as e:
+            print(f"  [{pattern[:42]:42}] MISSING — {e}", flush=True)
+            missing.append(pattern)
+            continue
         rows = parse(df)
         print(f"  [{pattern[:42]:42}] {len(rows):5} rows", flush=True)
         all_rows.append((rows, _cat))
-    return all_rows
+    return all_rows, missing
 
 
 def write_db(blocks) -> int:
@@ -88,7 +98,7 @@ def main() -> int:
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
 
-    blocks = collect()
+    blocks, missing = collect()
     flat = [r for rows, _ in blocks for r in rows]
     if not flat:
         print("no rows parsed — abort", file=sys.stderr)
@@ -108,6 +118,11 @@ def main() -> int:
 
     written = write_db(blocks)
     print(f"\nTÜİK ingest: {written} rows across {len({r.code for r in flat})} codes → {DB.name}")
+    if missing:
+        # The tables that were found are written; still exit non-zero so the
+        # refresh log shows the missing table instead of a quiet success.
+        print(f"TÜİK tables not found: {missing}", file=sys.stderr)
+        return 1
     return 0
 
 

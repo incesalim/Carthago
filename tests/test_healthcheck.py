@@ -332,12 +332,42 @@ def test_spine_check_alerts_when_the_sync_predates_a_new_lane():
 def test_spine_check_alerts_when_frozen():
     msg = healthcheck.audit_spine_problem(
         rows=_spine_row(checked_ago_h=(healthcheck.SPINE_STALE_DAYS + 2) * 24, declared=20, in_d1=20),
-        registry_lanes=20)
+        registry_lanes=20, quiet_days=0)
     assert msg is not None and "last sync" in msg and "d ago" in msg
 
 
+def test_spine_check_allows_the_quiet_season_gap():
+    # Last sync Nov 30, checked Dec 10: refresh-audit has had no scheduled day
+    # since Nov 30, so a 10-day-old marker is not frozen.
+    assert healthcheck.audit_spine_problem(
+        rows=_spine_row(checked_ago_h=10.2 * 24, declared=20, in_d1=20),
+        registry_lanes=20, quiet_days=10) is None
+    msg = healthcheck.audit_spine_problem(
+        rows=_spine_row(checked_ago_h=21 * 24, declared=20, in_d1=20),
+        registry_lanes=20, quiet_days=10)
+    assert msg is not None and "limit 20d" in msg
+
+
+def test_days_since_last_scheduled_audit_reads_the_crons():
+    from datetime import date
+    crons = '''
+    - cron: "0 4 20-31 1,4,7,10 *"
+    - cron: "0 4 1-29 2 *"
+    - cron: "0 4 1-31 5,8,11 *"
+    - cron: "0 4 1-15 3 *"
+    '''
+    f = healthcheck.days_since_last_scheduled_audit
+    assert f(date(2026, 11, 15), crons) == 0
+    assert f(date(2026, 12, 10), crons) == 10      # last scheduled: Nov 30
+    assert f(date(2027, 1, 19), crons) == 50
+    assert f(date(2027, 1, 20), crons) == 0
+    assert f(date(2027, 4, 1), crons) == 17        # Mar 15 → Apr 1
+    # The real workflow file parses and gives a sane answer.
+    assert 0 <= f() < 120
+
+
 def test_spine_check_is_quiet_when_healthy():
-    assert healthcheck.audit_spine_problem(rows=_spine_row(checked_ago_h=3, declared=20, in_d1=20),
+    assert healthcheck.audit_spine_problem(rows=_spine_row(checked_ago_h=3, declared=20, in_d1=20), quiet_days=0,
                                            registry_lanes=20) is None
 
 
