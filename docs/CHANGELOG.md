@@ -20,6 +20,38 @@ Balance-sheet structure and the operating network stay, at the latest month
 only. Checked by rendering against a seeded local D1 at the latest month and
 at `?asof=2025-06&cmp=prev`.
 
+### Audit quality: `ecl_bs` stops flagging lasting shifts; credit_quality repair run (2026-12-10)
+
+The production repair (`reextract-statement.yml`, credit_quality, QNBFB/ISCTR/ATBANK/ODEA,
+force + require_passing) replaced 98 partitions with 0 rejected and 133/133 passing.
+Its quality scan raised 25 `ecl_bs` flags, 13 of them ATBANK quarters after the
+bank's ratio rose from ~0.7 to ~0.9 in 2025 — a real shift the whole-history median
+read as drift. `_stage_ecl_drift` now also requires the quarter to sit off the median
+of its two neighbours either side, so a spike still alerts and a lasting shift does
+not (tests in `test_audit_quality_checks.py`). Reading the other flags against their filings:
+
+- GARAN 2023Q4 uncons: "5.1.1.4 Nakit ve nakit benzerleri beklenen zarar
+  karşılıklarına ilişkin bilgiler" (cash ECL) was classified `loans_ecl` and
+  replaced the loan provisions (S1 1.9m, S2/S3 0). `_classify_section` now sends a
+  loans-ECL heading that itself names a non-loan asset to `other_ecl`; S1/S2/S3
+  become 4.78m / 26.62m / 14.65m (S3 coverage 67.6%, neighbours 69.6% / 65.2%).
+- FIBA 2025Q4 cons: the FC-only NPL note's banner reads "abancı para olarak
+  kullandırılan" (sic), so `_NPL_FC_ONLY_HEADING` missed it and its 25.8m stood in
+  for the 3.74bn book. The pattern takes `y?`; the existing gross override was
+  already correct, and the provision now follows (2.49bn, coverage 66.6%).
+- ANADOLU 2022Q1 cons: a defect in the filing. The movement table's Group V
+  provision and net are transposed (376,921 / 681,435); the by-borrower table on
+  the next page gives 676,241 + 4,700. Left as filed.
+- FIBA 2024Q1 cons: stage ECL is in line with its neighbours; the suspect figure is
+  the stored balance-sheet 2.5 row (the ratio implies ~0.77m against 1.16m / 1.30m
+  either side). Not changed here.
+- HAYATK 2024Q4, PASHA 2024Q2, ICBCT 2023Q3–2024Q1 read correctly (Group III NPL
+  inflows with low provisions; ICBCT's BS 2.5 rose while loan ECL did not).
+
+Fleet check: the two extractor changes, run over 221 unconsolidated filings plus
+122 staged filings of every period and kind, change only GARAN 2023Q4 uncons and
+FIBA 2025Q4 cons.
+
 ### Redesign phase 2c: registry captions on the sector pages, no repeated value strips (2026-12-10)
 
 Fourteen `ChartFoot` strips under `SectorTrend` charts on Capital, Liquidity

@@ -102,8 +102,14 @@ COVERAGE_DROP_FACTOR = 0.5
 # The ratio is structural per bank (≈1.0 for most, PASHA ~0.7, ICBCT ~0.9), so a
 # quarter off its own median is the signal the validator's fixed band cannot
 # see in 0.5–0.8 (ISCTR 2025Q2 0.56 / 2025Q3 0.70 against a 0.997 median).
+# A quarter is flagged only when it is off BOTH the bank's whole-history median
+# AND the median of its own neighbours (two quarters either side). A misread is
+# a spike its neighbours disagree with; a real shift in the ratio (ATBANK's rose
+# from ~0.7 to ~0.9 in 2025 as its non-loan ECL shrank) is shared by them, and
+# the whole-history test alone flagged every quarter after it.
 ECL_DRIFT_MAX = 0.15
 ECL_DRIFT_MIN_PERIODS = 4
+ECL_DRIFT_NEIGHBOURS = 2
 # Off-balance vertical consistency: total/Σromans. The per-partition validator
 # deliberately skips TOTAL=Σromans for off-balance (some banks carry a STABLE
 # structural gap — derivative notionals outside the I/II/III romans — so a flat
@@ -262,11 +268,16 @@ def _stage_ecl_drift(conn: sqlite3.Connection) -> list[str]:
         if len(by_period) < ECL_DRIFT_MIN_PERIODS:
             continue
         med = statistics.median(by_period.values())
-        for period, r in sorted(by_period.items()):
-            if abs(r - med) > ECL_DRIFT_MAX:
+        series = sorted(by_period.items())
+        for i, (period, r) in enumerate(series):
+            lo = max(0, i - ECL_DRIFT_NEIGHBOURS)
+            near = [v for _, v in series[lo:i] + series[i + 1:i + 1 + ECL_DRIFT_NEIGHBOURS]]
+            near_med = statistics.median(near)
+            if abs(r - med) > ECL_DRIFT_MAX and abs(r - near_med) > ECL_DRIFT_MAX:
                 out.append(f"ecl_bs    {bank} {period} {kind}: Σ stage ECL is {r:.2f}× "
                            f"BS expected credit losses (2.5); this bank's median is "
-                           f"{med:.2f}× — a stage provision is likely misread")
+                           f"{med:.2f}×, its neighbouring quarters' {near_med:.2f}× — "
+                           f"a stage provision is likely misread")
     return out
 
 

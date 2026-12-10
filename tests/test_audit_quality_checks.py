@@ -448,3 +448,32 @@ def test_freeprov_precision_value_under_clean_opinion():
     _ins_freeprov(c, "AKBNK", "2024Q4", fp=1_400)      # a value the auditor didn't qualify over
     assert any("under a\nCLEAN opinion".replace("\n", " ") in i.replace("\n", " ")
                for i in q._free_provision(c))
+
+
+def _ecl_quarter(c, bank, period, stage_sum, bs_ecl, kind="unconsolidated"):
+    c.execute("INSERT INTO bank_audit_stages (bank_ticker, period, kind, period_type, "
+              "stage1_ecl, stage2_ecl, stage3_ecl) VALUES (?,?,?,'current',?,0,0)",
+              (bank, period, kind, stage_sum))
+    c.execute("INSERT INTO bank_audit_balance_sheet (bank_ticker, period, kind, statement, "
+              "item_order, item_name, hierarchy, amount_total) "
+              "VALUES (?,?,?,'assets',1,'Expected credit losses (-)','2.5',?)",
+              (bank, period, kind, -bs_ecl))
+
+
+_QUARTERS = [f"{y}Q{q}" for y in (2023, 2024, 2025) for q in (1, 2, 3, 4)]
+
+
+def test_ecl_drift_flags_a_spike_its_neighbours_disagree_with():
+    c = _conn()
+    for p in _QUARTERS:
+        _ecl_quarter(c, "XBANK", p, 56 if p == "2024Q2" else 99, 100)
+    out = q._stage_ecl_drift(c)
+    assert len(out) == 1 and "XBANK 2024Q2" in out[0]
+
+
+def test_ecl_drift_ignores_a_shift_its_neighbours_share():
+    # ATBANK-shaped: the ratio steps from ~0.70 to ~0.89 and stays there.
+    c = _conn()
+    for p in _QUARTERS:
+        _ecl_quarter(c, "XBANK", p, 89 if p >= "2024Q1" else 70, 100)
+    assert q._stage_ecl_drift(c) == []
