@@ -90,7 +90,7 @@ export default function Sparkline({
             separator=""
           />
           <Area
-            type="monotone"
+            type="linear"
             dataKey="value"
             stroke={stroke}
             strokeWidth={2}

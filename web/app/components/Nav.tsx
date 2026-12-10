@@ -85,8 +85,6 @@ const SECTIONS: NavSection[] = [
           { href: "/news/google", label: "Google News" },
         ],
       },
-      { href: "/pipeline", label: "Pipeline" },
-      { href: "/admin", label: "Admin" },
     ],
   },
 ];

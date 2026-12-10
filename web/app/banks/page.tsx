@@ -228,7 +228,7 @@ export default async function BanksPage() {
         </p>
       )}
 
-      <Depth meta={tx("the directory, as a register")}>
+      <Depth>
         <Register rows={rows} groups={groups} latest={through} maxPeriods={maxPeriods} />
 
         <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-hair pt-3">

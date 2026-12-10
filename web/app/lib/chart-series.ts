@@ -22,6 +22,10 @@ const IDENTITIES: Record<string, number> = {
   bracket_10k: 0, bracket_50k: 1, bracket_250k: 2, bracket_1m: 3, bracket_over_1m: 4,
   prior: 5, previous: 5, current: 0,
   digital: 0, branch: 1, remote_rep: 0, remote_courier: 3, bulk: 4,
+  // Fund categories: hedge used to fall back to slot 3, the same ochre as
+  // precious metals, so the two largest bands read as one.
+  money_market: 0, "money market": 0, debt: 1, equity: 2,
+  hedge: 4, "hedge (serbest)": 4, precious_metals: 3, rest: 5,
 };
 
 const MONTHLY_GROUPS: Record<string, number> = {

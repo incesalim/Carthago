@@ -909,6 +909,7 @@ export function ChartFoot({
   decimals = 1,
   deltaPeriods = 12,
   deltaLabel = "12m",
+  rankGroups = false,
 }: {
   data: SeriesRow[];
   labels?: Record<string, string>;
@@ -916,6 +917,8 @@ export function ChartFoot({
   decimals?: number;
   deltaPeriods?: number;
   deltaLabel?: string;
+  /** Show High/Low: only for one measure compared across bank groups. */
+  rankGroups?: boolean;
 }) {
   const tx = useText();
   const byKey = new Map<string, { period: string; value: number }[]>();
@@ -945,8 +948,11 @@ export function ChartFoot({
   if (heroNow != null) items.push({ k: labels[heroCode] ?? "Sector", v: f(heroNow) });
   if (delta != null)
     items.push({ k: `Δ ${deltaLabel}`, v: `${delta >= 0 ? "+" : "−"}${f(Math.abs(delta))}` });
-  if (top) items.push({ k: "High", v: `${tx(labels[top.code] ?? top.code)} ${f(top.value)}` });
-  if (bottom && bottom !== top)
+  // High/Low only when the caller says the series are one measure across
+  // groups. Ranking LCR against NSFR and the leverage ratio, or ranking a
+  // group with no deposits at −100%, told the reader something false.
+  if (rankGroups && top) items.push({ k: "High", v: `${tx(labels[top.code] ?? top.code)} ${f(top.value)}` });
+  if (rankGroups && bottom && bottom !== top)
     items.push({ k: "Low", v: `${tx(labels[bottom.code] ?? bottom.code)} ${f(bottom.value)}` });
 
   return (
@@ -965,10 +971,10 @@ export function ChartFoot({
 // Depth divider + colophon
 // ---------------------------------------------------------------------------
 
-/** "In depth" — the evidence layer below the brief. */
+/** The reference layer below the brief: full history and detailed cuts. */
 export function Depth({
   id,
-  meta = "carried over from the current page — restyled, not removed",
+  meta,
   action,
   children,
 }: {
@@ -980,20 +986,21 @@ export function Depth({
   const tx = useText();
   return (
     <section id={id} data-depth className="mt-12 border-t-2 border-foreground pt-3">
-      <div className="grid gap-x-4 gap-y-2 sm:grid-cols-[2.25rem_minmax(0,1fr)_auto] sm:items-start">
-        <span className="font-mono text-[10px] font-semibold tracking-[0.12em] text-faint">03</span>
+      <div className="grid gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-[20px] font-bold tracking-tight text-foreground">{tx("Evidence")}</h2>
+            <h2 className="text-[20px] font-bold tracking-tight text-foreground">{tx("All series")}</h2>
             {action && <span className="max-w-full">{action}</span>}
           </div>
           <p className="mt-0.5 max-w-[80ch] text-[11px] leading-relaxed text-muted-foreground">
-            {tx("Full historical series, group comparisons and specialist cuts remain visible below.")}
+            {tx("Full history, bank-group comparisons and detailed breakdowns.")}
           </p>
         </div>
-        <span className="font-mono text-[8.5px] uppercase tracking-[0.07em] text-faint sm:text-right">
-          {tx(meta)}
-        </span>
+        {meta && (
+          <span className="text-[12px] text-faint sm:text-right">
+            {tx(meta)}
+          </span>
+        )}
       </div>
       <div className="mt-7 space-y-10">{children}</div>
     </section>

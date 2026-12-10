@@ -175,6 +175,9 @@ export default async function FundsPage() {
   const aumYoY = aumNow != null && aumAgo != null && aumAgo > 0 ? (aumNow / aumAgo - 1) * 100 : null;
 
   const realIdx = aumIndex.filter((r) => r.bank_type_code === "real");
+  // The index is based on the first month held, not on the first month of the
+  // chosen range, so the title names that month instead of "start".
+  const aumIndexBase = monthLabel(aumIndex[0]?.period);
   const realNow = lastVal(realIdx);
   const realAgo = valAgo(realIdx, 12);
   const realYoY = realNow != null && realAgo != null && realAgo > 0 ? (realNow / realAgo - 1) * 100 : null;
@@ -328,7 +331,7 @@ export default async function FundsPage() {
             <TrendChart
               data={aumIndex}
               seriesLabels={AUM_INDEX_LABELS}
-              title={tx("Total AUM, nominal vs CPI-deflated (index = 100 at start)")}
+              title={tx("Total AUM, nominal vs CPI-deflated (index, {0} = 100)", { 0: aumIndexBase })}
               yFormat="raw"
               decimals={0}
             />

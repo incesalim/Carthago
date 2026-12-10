@@ -378,8 +378,7 @@ export default async function RegulationPage() {
             className="mt-7 mb-2.5"
           />
 
-          <div className="border-t-2 border-b border-foreground border-b-hair py-1.5 text-[11.5px] text-muted-foreground">{tx("Written from the instruments by")}{" "}
-            <b className="font-semibold text-foreground">{tx(briefing?.model)}</b>{tx(" · every claim carries its source ·")}{" "}
+          <div className="border-t-2 border-b border-foreground border-b-hair py-1.5 text-[11.5px] text-muted-foreground">{tx("Summarised from the instruments by an AI model · every claim carries its source ·")}{" "}
             <span className="mx-0.5 inline-block border border-positive px-1 font-mono text-[8.5px] font-semibold text-positive">
               ✓ {tx(nAgree)}
             </span>{" "}{tx("match the parameter parsed from the instrument ·")}{" "}
@@ -626,7 +625,7 @@ export default async function RegulationPage() {
         </div>
       </div>
 
-      <Depth meta={tx("the archive")}>
+      <Depth>
         <p className="mb-3 max-w-[80ch] text-[12px] leading-relaxed text-muted-foreground">
           {tx(heldTotal.toLocaleString())}{tx(" releases, dated by the day the decision was taken. BDDK publishes its board decisions a mean of")}{" "}
           <b className="font-semibold text-foreground">{tx(meanLag)}{tx(" days")}</b>{tx(" after taking them, in irregular batches — a decision surfacing this month may be over a year old. Open any row to read the regulator's own words.")}</p>
@@ -635,7 +634,7 @@ export default async function RegulationPage() {
 
       <Colophon>{tx("The state band and the loan growth caps are parsed from the instruments' own text; the policy rate is reconciled against EVDS TP.PY.P02.1H")}{briefing && (
           <>
-            {" "}{tx("· the changelog is written from those instruments by ")}{tx(briefing.model)}{tx(" over")}{" "}
+            {" "}{tx("· the changelog is summarised from those instruments by an AI model over")}{" "}
             {tx(briefing.item_count)}{tx(" releases, every claim source-linked and cross-checked against the parsed parameter where one exists (")}{tx(nAgree)}{tx(" match, ")}{tx(nConflict)}{tx(" conflicts)")}</>
         )}{" "}{tx("· capital-adequacy and credit-card rules are published in BDDK Tebliğ / Resmî Gazete, which this site does not ingest, and are left empty · reserves ÷ deposits from the weekly BDDK bulletin · decision dates parsed from BDDK titles")}</Colophon>
     </main>

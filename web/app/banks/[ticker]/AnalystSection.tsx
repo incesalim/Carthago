@@ -184,14 +184,17 @@ export default async function AnalystSection({
     ? latest.basis_text.slice(0, 600).replace(/\s+/g, " ").trim()
     : null;
   const category = classifyBasisLead(lead);
-  const unit = latest.period <= SWEEP_HORIZON ? "thousand TL" : "unit pending";
+  // Before the sweep horizon every filing is confirmed in thousand TL; after it
+  // the unit is not yet confirmed, so the badge says nothing rather than
+  // printing "unit pending" to visitors.
+  const unit = latest.period <= SWEEP_HORIZON ? "thousand TL" : null;
 
   const badge = [
     latest.period,
     ASSURANCE[latest.report_kind ?? ""] ?? latest.report_kind ?? "assurance n/a",
     kind,
     "BRSA basis",
-    unit,
+    ...(unit ? [unit] : []),
     latest.opinion_type === "qualified"
       ? tx("Qualified{0}{1}{2}", {0: category === "free_provision" ? " — free provision" : "", 1: latest.auditor ? ` (${latest.auditor})` : "", 2: streak > 1 ? tx(" · {0} quarters running", {0: streak}) : ""})
       : `${latest.opinion_type ?? "opinion n/a"}${latest.auditor ? ` (${latest.auditor})` : ""}`,
@@ -212,9 +215,18 @@ export default async function AnalystSection({
       ? tx("{0} · all {1} statement checks pass", { 0: latest.period, 1: checks.length })
       : tx("{0} · checks fail for {1}", { 0: latest.period, 1: failing.join(", ") });
 
+  // Only a memo that passed its fact check earns the "analyst's read" heading.
+  // Without one the section is just the auditor's opinion — no placeholder,
+  // no workflow names, nothing that reads as unfinished to a visitor.
+  const hasMemo = !!note && note.fact_check_passed === 1;
+
   return (
     <section className="mt-8">
-      <SecHead title={tx("The analyst's read")} meta={checksMeta} className="mb-2" />
+      <SecHead
+        title={tx(hasMemo ? "The analyst's read" : "Audit opinion")}
+        meta={checksMeta}
+        className="mb-2"
+      />
       <p className="mb-3 font-mono text-[9.5px] uppercase tracking-[0.06em] text-faint">{badge}</p>
 
       {latest.opinion_type === "qualified" && lead && (
@@ -224,7 +236,7 @@ export default async function AnalystSection({
         </details>
       )}
 
-      {signals.length > 0 && (
+      {hasMemo && signals.length > 0 && (
         <p className="mb-3 text-[11px] text-muted-foreground">
           {tx(signals.length)}{tx(" comparability signal")}{tx(signals.length === 1 ? "" : "s")}{tx(" this quarter:")}{" "}
           <span className="font-mono text-[10px]">
@@ -233,16 +245,14 @@ export default async function AnalystSection({
         </p>
       )}
 
-      {note && note.fact_check_passed === 1 ? (
+      {hasMemo && note ? (
         <>
           <h3 className="mb-2 text-[13.5px] font-bold leading-snug text-foreground">{tx(note.title)}</h3>
           <MemoBody body={note.body} />
           <p className="mt-2.5 font-mono text-[8.5px] uppercase tracking-[0.07em] text-faint">
-            {tx(note.period)} · {tx(note.kind)} · {tx(note.model ?? "model n/a")}{tx(" · generated ")}{tx(note.generated_at.slice(0, 10))}{tx(" · automated checks passed — figures matched to stored rows; wording is the model's")}</p>
+            {tx(note.period)} · {tx(note.kind)} · {tx("AI-written · generated ")}{tx(note.generated_at.slice(0, 10))}{tx(" · automated checks passed — figures matched to stored rows; wording is the model's")}</p>
         </>
-      ) : (
-        <p className="text-[11.5px] text-muted-foreground">{tx("Analysis pending — no memo has been generated for this bank and quarter yet. Memos come from the dispatch-run analyst workflow (")}<span className="font-mono text-[10.5px]">{tx("analyst-daily.yml")}</span>{tx(") and appear here once generated and pushed. The badge above is live data.")}</p>
-      )}
+      ) : null}
     </section>
   );
 }

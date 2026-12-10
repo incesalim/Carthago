@@ -399,7 +399,7 @@ export default async function ActionsPage({ searchParams }: Props) {
         />
       </Vitals>
 
-      <Depth meta={tx("classified from the KAP filing stream — deterministic, no model")}>
+      <Depth meta={tx("Classified from KAP filings")}>
         {/* Wholesale funding */}
         <section>
           <SecHead

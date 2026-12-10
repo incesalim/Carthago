@@ -280,7 +280,7 @@ export default function TimeSeriesChart({
             {labels.map((label, i) => (
               <Line
                 key={label}
-                type="monotone"
+                type="linear"
                 dataKey={label}
                 name={tx(label)}
                 stroke={lineColor(label, i)}

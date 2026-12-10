@@ -4571,5 +4571,13 @@
   "{0} · no validation results stored": "{0} · doğrulama sonucu kayıtlı değil",
   "{0} · all {1} statement checks pass": "{0} · {1} tablonun tüm kontrolleri geçti",
   "{0} · checks fail for {1}": "{0} · kontrolleri geçmeyen tablolar: {1}",
-  "audited §4 · {0} · asset-weighted median across reporting banks": "Denetlenmiş finansal raporlar (Bölüm 4) · {0} · raporlayan bankaların aktif ağırlıklı medyanı"
+  "audited §4 · {0} · asset-weighted median across reporting banks": "Denetlenmiş finansal raporlar (Bölüm 4) · {0} · raporlayan bankaların aktif ağırlıklı medyanı",
+  "All series": "Tüm seriler",
+  "Full history, bank-group comparisons and detailed breakdowns.": "Tüm geçmiş, banka grubu karşılaştırmaları ve ayrıntılı kırılımlar.",
+  "Classified from KAP filings": "KAP bildirimlerinden sınıflandırılmıştır",
+  "Summarised from the instruments by an AI model · every claim carries its source ·": "Düzenlemelerden bir yapay zekâ modeli tarafından özetlenmiştir · her iddia kaynağını taşır ·",
+  "· the changelog is summarised from those instruments by an AI model over": "· değişiklik günlüğü bu düzenlemelerden bir yapay zekâ modeli tarafından özetlenmiştir; kapsam:",
+  "Audit opinion": "Denetim görüşü",
+  "AI-written · generated ": "Yapay zekâ ile yazıldı · oluşturma: ",
+  "Total AUM, nominal vs CPI-deflated (index, {0} = 100)": "Toplam fon büyüklüğü, nominal ve TÜFE'den arındırılmış (endeks, {0} = 100)"
 }
