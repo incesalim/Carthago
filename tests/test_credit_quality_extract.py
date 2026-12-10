@@ -478,3 +478,39 @@ def test_banks_ecl_table_at_top_of_page_uses_carried_heading():
     assert _classify_section(top, "4. Bankalara ilişkin bilgiler")[0] == "other_ecl"
     assert _classify_section(top, "5. Kredilere ilişkin açıklamalar")[0] == "loans_ecl"
     assert _classify_section(top)[0] == "loans_ecl"
+
+
+def test_cash_ecl_heading_naming_its_asset_is_not_loans_ecl():
+    """GARAN 2023Q4 p123: the cash-equivalents ECL table (Stage 2/3 nil) was
+    read as the loan ECL and replaced the real Stage-1/2/3 provisions."""
+    page = "\n".join([
+        "(Para birimi: Bin Türk Lirası olarak ifade edilmiştir.)",
+        "5.1.1.4 Nakit ve nakit benzerleri beklenen zarar karşılıklarına ilişkin bilgiler",
+        "Cari Dönem",
+    ])
+    assert _classify_section(page)[0] == "other_ecl"
+    loans = page.replace("Nakit ve nakit benzerleri", "Krediler için ayrılan")
+    assert _classify_section(loans)[0] == "loans_ecl"
+
+
+# FIBA 2025Q4 cons p90 (y-clustered): the FC-only NPL note's banner drops the
+# "y" of "yabancı"; the real book (3.7bn) is the movement table on p89.
+_FIBA_FC_PAGE = "\n".join([
+    "5. Kredilere ilişkin açıklamalar (devamı)",
+    "5.9.3 Krediler için ayrılan beklenen zarar karşılıklarına ilişkin bilgiler",
+    "5.9.4 Kullandırılan kredilerden kaynaklanan abancı para olarak kullandırılan kredilerden kaynaklanan donuk",
+    "alacaklara ilişkin bilgiler",
+    "III. Grup IV. Grup V. Grup",
+    "Tahsil İmkanı Tahsili Şüpheli Zarar Niteliğindeki",
+    "Sınırlı Krediler ve Krediler ve Diğer Krediler ve Diğer",
+    "Diğer Alacaklar Alacaklar Alacaklar",
+    "Cari Dönem",
+    "Dönem Sonu Bakiyesi 16.191 1.773 7.884",
+    "Karşılık Tutarı (-) 9.901 1.084 6.924",
+    "Bilançodaki Net Bakiyesi 6.290 689 960",
+])
+
+
+def test_fc_only_banner_without_its_y_is_still_fc_only():
+    rows = _extract_npl_brsa_from_page(90, _FIBA_FC_PAGE)
+    assert not any(r.section == "npl_brsa_gross" and r.total == 25_848 for r in rows)

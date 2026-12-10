@@ -359,6 +359,13 @@ def _classify_section(preceding_text: str, carry_heading: str = "") -> tuple[str
         line = window[pos]
         for sect, pat in _SECTION_PATTERNS:
             if pat.search(line):
+                if (sect == "loans_ecl" and _NON_LOAN_NOTE.search(line)
+                        and not _LOAN_NOTE.search(line)):
+                    # The heading itself names another asset: GARAN 2023Q4
+                    # "5.1.1.4 Nakit ve nakit benzerleri beklenen zarar
+                    # karşılıklarına ilişkin bilgiler" (cash ECL, read as the
+                    # loan ECL with Stage 2 and 3 nil).
+                    return "other_ecl", line[:120]
                 if sect == "loans_ecl" and _GENERIC_LOANS_ECL.search(line):
                     # Walk up to the governing numbered note heading.
                     above = chunks[: len(chunks) - len(window) + pos]
@@ -783,7 +790,9 @@ _NPL_DATE_BALANCE_ROW = re.compile(
 _NPL_FC_ONLY_HEADING = re.compile(
     r"(?:in\s+foreign\s+currenc(?:y|ies)|"
     r"foreign[-\s]?currency\s+(?:loans?|receivables?|non[-\s]?performing)|"
-    r"yabancı\s+para\s+olarak\s+kullandırılan|"
+    # "y?" — FIBA 2025Q4 cons prints "abancı para olarak kullandırılan" (sic);
+    # missing it let the 25.8m FC-only table stand in for the 3.7bn NPL book.
+    r"y?abancı\s+para\s+olarak\s+kullandırılan|"
     r"yabancı\s+paraya\s+endeksli|"
     r"yp\s+olarak\s+kullandırılan)",
     re.IGNORECASE,
