@@ -1363,13 +1363,61 @@ what's applied.
 
 ## Dashboard
 
+**"Front Page" redesign — phase 1 of 4 (2026-11-30).** The site moved from
+"The Desk" to the Front Page direction chosen from three real-data mockups
+(design register: `docs/design/MOCKUPS.md`, local). Phase 1 is the foundation:
+new tokens in `globals.css` (white page, cool `#F6F7F9` ground, ultramarine
+`#2236D4` as brand + links + chart hero, re-stepped dark theme) mirrored in
+`chart-theme.ts`, the chart PNG export's dark→light map and
+`mobile/src/theme/tokens.ts`; Familjen Grotesk replaces Instrument Sans and IBM
+Plex Mono (`font-mono` now means the same face with tabular figures); and a top
+bar with section panels plus a current-section page row replaces the left rail
+and the floating sheet. Font choice was gated on the lira sign: Instrument Sans
+has no U+20BA (every ₺ on the site was a fallback glyph) and Schibsted Grotesk,
+the mockup's first face, draws it as a barred "£". Entity colours: sector
+ultramarine, state blue, domestic teal, foreign amber, participation plum,
+development olive — slot 6 also carries previous/prior, gross-reserve and
+on-balance-sheet FX lines, which change from slate to olive. Page layouts are
+unchanged: the home opening block (phase 2), sector chapters (phase 3) and the
+remaining routes (phase 4) follow. Contract: [web/DESIGN.md](../web/DESIGN.md).
+The mobile app takes the new colours; its type is unchanged.
+
+**Front Page — phase 2, the home page (2026-11-30).** `/` is rebuilt to the
+mockup's structure rather than repainted: an ultramarine opening block (dated
+line, a two-claim headline computed from weekly loan growth and the NPL run,
+the weekly total-loans chart, four dated figures), then eight chapters beside a
+contents list — credit, asset quality, capital, profitability, balance sheet,
+banks, bank groups, branches and staff. Each chapter's heading is a finding
+computed by a builder in `web/app/lib/front-page.ts` (fail-closed to the topic,
+whole-sentence templates per branch, Turkish catalogue entries for every
+branch; tests in `front-page.test.ts`), with its figure drawn by the new
+`components/front-page/TrendFigure.tsx` (SVG, crosshair + keyboard tooltip) or
+a table. New tokens `--block` / `--block-foreground` / `--block-muted`, gated
+by `check_contrast.py`. What moved or went: the six-tile vitals band → the
+opening figures and chapter ledes; the bank-type filter scorecard (and its
+`?type=` param) → one "Bank groups" table showing every group at once
+(`/sector/ratios` now redirects to `/#groups`); the "Bank comparisons"
+standings → a largest-banks table plus the capital-adequacy range sentence;
+the macro "transmission" panel → the real-ROE, funding-cost and constant-FX
+credit sentences in the credit and profitability chapters (the USD/TRY line
+is dropped from the home page; it remains on `/economy`); the m/m "Period
+changes" table → dropped in favour of year-on-year changes in every chapter;
+loan and deposit growth chart → a lede sentence; the sector directory and the
+range selector → the top bar and chapter links. **"The Read" is no longer
+rendered on the home page** — its headline and bullets duplicated the new
+opening and chapter headings. The weekly generator still writes an `overview`
+row to `read_headlines` (one model call a week) that nothing now displays — the
+app API serves the deterministic pulse, not the rewrite; retire `overview` from
+`reads.ts` or bring the Read back. Sector-page and bank-page structures are mocked up on the
+same canvas (asset quality, Ziraat) and await review before phase 3.
+
 **Bilingual public UI (2026-08-31).**
 English/Turkish display copy, financial labels, deterministic reads, chart labels,
 accessible chart summaries and metadata use a request-scoped locale. The desktop
 and mobile TR/EN switcher remembers the choice in a one-year preference cookie;
 otherwise Turkish is the default, regardless of browser language.
-The switcher stays at the top of the desktop sidebar/mobile header, clear of the
-analytics consent banner, so choosing a language never requires analytics consent.
+The switcher sits in the top bar (the desktop sidebar until 2026-11-30), clear of
+the analytics consent banner, so choosing a language never requires analytics consent.
 URLs and filters are preserved. Source documents/news/transcripts and stored
 research prose keep their original language; the operator-only admin tools remain
 English. English generated headlines keep their existing gates; Turkish uses the
@@ -2394,8 +2442,13 @@ reader at `/banks/[ticker]/calls/[period]`.
   must be obtained before pushing. Flagging a side effect after the fact does
   not substitute for asking first.
 
-- **The categorical chart ramp fails colorblind separation — worst in dark mode
-  (found 2026-07-30 while porting the palette to `mobile/`, NOT acted on).**
+- **RESOLVED 2026-11-30 — the categorical chart ramp failed colorblind
+  separation.** The Front Page palette (phase 1, see Dashboard) re-chose all six
+  `--chart-*` tokens by search against the dataviz validator; they now pass for
+  EVERY pair, not just neighbours — light CVD ΔE 9.3 / normal-vision 17.2, dark
+  8.1 / 15.2, every mark ≥ 3:1 on its page. The original finding is kept below.
+
+  **Original finding (2026-07-30, while porting the palette to `mobile/`):**
   Running the six `--chart-*` tokens through a CVD validator against their own
   surfaces:
 

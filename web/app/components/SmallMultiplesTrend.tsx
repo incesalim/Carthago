@@ -174,7 +174,7 @@ export default function SmallMultiplesTrend({
                       interval="preserveStartEnd"
                       minTickGap={55}
                       tickFormatter={(value) => tx(String(value).slice(0, 7))}
-                      tick={{ fontSize: 12, fill: t.axis, fontFamily: "var(--font-geist-sans), sans-serif" }}
+                      tick={{ fontSize: 12, fill: t.axis, fontFamily: "var(--font-familjen), sans-serif" }}
                       tickMargin={5}
                       axisLine={false}
                       tickLine={false}
@@ -184,7 +184,7 @@ export default function SmallMultiplesTrend({
                       width={Y_AXIS_WIDTH}
                       tickCount={3}
                       tickFormatter={(value) => fmt(Number(value), 0)}
-                      tick={{ fontSize: 12, fill: t.axis, fontFamily: "var(--font-geist-sans), sans-serif" }}
+                      tick={{ fontSize: 12, fill: t.axis, fontFamily: "var(--font-familjen), sans-serif" }}
                       axisLine={false}
                       tickLine={false}
                     />

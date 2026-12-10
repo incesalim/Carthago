@@ -1,5 +1,7 @@
 /**
- * "The Desk" — the palette, ported from web/app/globals.css.
+ * "Front Page" — the palette, ported from web/app/globals.css (2026-11-30).
+ * The website moved to Familjen Grotesk at the same time; this app keeps its
+ * own type families (below) until it is redesigned in its own right.
  *
  * These hexes are COPIES, and copies drift. The rule that keeps them honest is
  * the same one web/DESIGN.md sets for chart-theme.ts: the token names here match
@@ -11,11 +13,9 @@
  *
  * One deliberate DIVERGENCE from the website, not a porting mistake:
  *
- *   The Desk's figure-ground is a white sheet floating on cool paper. That
- *   metaphor needs margins to read, which a 390pt viewport does not have — and
- *   the website already knows it, dropping the sheet to full-bleed below `lg`
- *   (see the layout's `lg:rounded-[10px] lg:border`). So on the phone `card` IS
- *   the screen, and `background` demotes to what separates grouped sections.
+ *   On the website `card` is the white page and `background` is the cool ground
+ *   that analytical workspaces and bands sit on. On the phone `card` IS the
+ *   screen, and `background` demotes to what separates grouped sections.
  *   Inverting them would give a phone-shaped app a permanent grey border.
  */
 
@@ -32,58 +32,58 @@ export interface Palette {
   border: string;
   /** Inner row hairlines — one step quieter than `border`. */
   hair: string;
-  /** Functional blue. Links and routes ONLY — never decoration, never a chart. */
+  /** Ultramarine. In this app: links and routes ONLY (see mobile/AGENTS.md). */
   primary: string;
   primaryForeground: string;
-  /** Chart hero navy: lines, KPI figures, sparklines. */
+  /** Chart hero ultramarine: lines, KPI figures, sparklines. */
   data: string;
   /** The non-hero mark — context lines, peer ticks, coverage meters. */
   context: string;
   positive: string;
   negative: string;
   warning: string;
-  /** Categorical chart ramp, navy-led. Not used by this app's charts — see the
+  /** Categorical chart ramp, ultramarine-led. Not used by this app's charts — see the
    *  colorblind note in src/components/charts.tsx — but kept in lockstep so the
    *  drift gate covers the whole system rather than a subset of it. */
   chart: readonly string[];
 }
 
 export const light: Palette = {
-  background: "#F7F8F6",
+  background: "#F6F7F9",
   card: "#FFFFFF",
-  foreground: "#12161B",
-  mutedForeground: "#50565E",
-  faint: "#6A6E73",
-  muted: "#F1F2EE",
-  border: "#E1E3DD",
-  hair: "#ECEDE8",
-  primary: "#2757A8",
+  foreground: "#10131A",
+  mutedForeground: "#4E5562",
+  faint: "#61687A",
+  muted: "#EDEFF3",
+  border: "#DCDFE5",
+  hair: "#ECEEF2",
+  primary: "#2236D4",
   primaryForeground: "#FFFFFF",
-  data: "#2B4E7E",
-  context: "#C0C8D1",
+  data: "#2236D4",
+  context: "#A9B0BC",
   positive: "#16714D",
   negative: "#A93F3E",
   warning: "#825D0E",
-  chart: ["#2B4E7E", "#4E79B8", "#397C85", "#B98514", "#7A5C8A", "#707D8B"],
+  chart: ["#2236D4", "#3A81D7", "#37A585", "#BD8040", "#8E4771", "#556E1C"],
 };
 
 export const dark: Palette = {
-  background: "#101318",
-  card: "#171B21",
-  foreground: "#E6E9E6",
-  mutedForeground: "#9AA3AD",
-  faint: "#838A93",
-  muted: "#1E232A",
-  border: "#262C34",
-  hair: "#1F252C",
-  primary: "#7FA3D8",
-  primaryForeground: "#101318",
-  data: "#7FA3D8",
-  context: "#4A525C",
+  background: "#0B0E16",
+  card: "#12151F",
+  foreground: "#E8EAF0",
+  mutedForeground: "#A9B0BE",
+  faint: "#878FA0",
+  muted: "#1B1F2B",
+  border: "#2A3040",
+  hair: "#1E2331",
+  primary: "#8D9BFF",
+  primaryForeground: "#0B0E16",
+  data: "#8D9BFF",
+  context: "#4B5263",
   positive: "#4FB98A",
   negative: "#E0716B",
   warning: "#D9A83F",
-  chart: ["#7FA3D8", "#9BB4D8", "#82BFC4", "#D9A83F", "#B092C0", "#A4AFBD"],
+  chart: ["#5063D9", "#7099DC", "#42AE8E", "#C68956", "#9A587F", "#637C2D"],
 };
 
 /**

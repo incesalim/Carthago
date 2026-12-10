@@ -5,6 +5,33 @@ current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Last verified: 2026-08-21.
 
+2026-11-30 — **Front Page, phase 2: the home page gets the new structure.**
+Phase 1 changed colour, type and navigation and nothing else, so on its own it
+read as a reskin. The home page now opens on an ultramarine block whose
+headline is two computed findings, then reads as eight chapters — each led by
+a finding the data decides ("Every bank group's NPL ratio is higher than a
+year ago"), a computed lede, one figure as the evidence, and a link to the
+full analysis. Group comparisons are small multiples on a shared scale; the
+bank-type filter became a table showing every group at once. The sector and
+bank pages were mocked up on real data before any of them is rebuilt.
+
+2026-11-30 — **Front Page, phase 1: the site's foundation changes.** Three
+directions were mocked up on real D1 rows and the editorial one chosen. This
+phase swaps the foundation under every page without touching page layouts:
+white page and cool ground instead of a sheet on a desk, ultramarine as the
+brand, the links and the chart hero, a dark theme re-stepped to match, and a
+top bar with section panels and a current-section row instead of the left rail.
+
+The typeface was chosen by the lira sign. Instrument Sans has no U+20BA, so
+every ₺ on the live site was drawn by a fallback font; Schibsted Grotesk, the
+mockup's first face, draws it as a barred "£" and widens `.` `,` `%` under
+tabular figures. Familjen Grotesk passes both checks and covers Turkish.
+
+The six entity colours were re-chosen by search against the colorblind
+validator and now pass for every pair in both themes, closing the 2026-07-30
+known issue. Slot 6 is olive, not slate, so previous-period and gross-reserve
+lines change colour with it.
+
 2026-08-22 — **The column borrow only looked backwards.** A Section-4
 block whose own header is unreadable takes the columns of the nearest block
 of the same family — but the search ran backwards only, so the block that
