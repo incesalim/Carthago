@@ -6,6 +6,18 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Audit quality: `ecl_bs` stops flagging lasting shifts; credit_quality repair run (2026-12-10)
+
+The production repair (`reextract-statement.yml`, credit_quality, QNBFB/ISCTR/ATBANK/ODEA,
+force + require_passing) replaced 98 partitions with 0 rejected and 133/133 passing.
+Its quality scan raised 25 `ecl_bs` flags, 13 of them ATBANK quarters after the
+bank's ratio rose from ~0.7 to ~0.9 in 2025 — a real shift the whole-history median
+read as drift. `_stage_ecl_drift` now also requires the quarter to sit off the median
+of its two neighbours either side, so a spike still alerts and a lasting shift does
+not (tests in `test_audit_quality_checks.py`). The remaining FIBA, GARAN, ICBCT,
+ANADOLU, HAYATK and PASHA flags are not changed by the current extractor (dry run
+48664270843) and need a read against the source PDFs.
+
 ### Redesign phase 2c: registry captions on the sector pages, no repeated value strips (2026-12-10)
 
 Fourteen `ChartFoot` strips under `SectorTrend` charts on Capital, Liquidity
