@@ -6,6 +6,17 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### One missing TÜİK table no longer blocks the rest (2026-12-10)
+
+The manual refresh after the certificate fix reached the TÜİK step and stopped
+there: the domestic PPI Main Industrial Groupings table (2003=100) is gone
+from TÜİK's theme tree (only the archive and the non-domestic index remain),
+`find_url` raised, and the GDP-detail rows parsed in the same run were never
+written. `update_tuik.py` now collects each table on its own, writes what it
+found, and still exits non-zero naming the missing table. The PPI MIG series
+(`TUIK.PPI.MIG_*`) stop at their last stored month until the table's new home
+is found; the `economy.inflation_ppi_mig` anchor (2026-05) still verifies.
+
 ### BDDK's renewed certificate is trusted again (2026-12-10)
 
 BDDK replaced its site certificate (the old leaf expired 2026-11-15) with one
