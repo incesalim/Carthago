@@ -89,10 +89,10 @@ unconsolidated 2025Q1–2026Q2, plus every ATBANK/ISCTR/ODEA/QNBFB filing from
 Stage-1 ECL that was also the expense note.
 
 Validator: `check_stages` adds `stages_bs_ecl` — Σ stage ECL ÷ |BS 2.5| must sit in
-[0.5, 1.05] when all three stage ECLs exist (`_STAGES_BS_ECL_BAND`, calibration
-in its comment: every partition under 0.5 on the snapshot was a defect).
+[0.3, 1.05] when all three stage ECLs exist (`_STAGES_BS_ECL_BAND`, calibration
+in its comment; a first cut at 0.5 rejected the corrected ATBANK consolidated 2023Q1/Q2, 0.49 and 0.385, in the repair dry run).
 `check_audit_quality.py` adds alert-only `cov_drop` and `ecl_bs` scans for the
-0.5–0.8 range the band cannot separate from structure (PASHA, ICBCT).
+0.3–0.8 range the band cannot separate from structure (PASHA, ICBCT).
 
 Web: the scorecard (`heatmapPanel`) and the sector stage, capital and liquidity
 aggregates drop a partition's metrics when its own validation for that statement
