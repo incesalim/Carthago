@@ -4,10 +4,12 @@ Status: **ACTIVE — "Front Page", adopted 2026-11-30.** Rollout is phased:
 
 1. **Foundation** (done): tokens, Familjen Grotesk, the top-bar shell, entity
    colours, light and dark.
-2. **Home page** (designed, not built): the opening block and chapters were
-   built in draft PR 109 but not merged. The 2026-12-10 redesign plan replaces
-   them with a live overview (a global "Data as of" period, computed sentences
-   only); *The opening block* and *Chapters* below are the reference for it.
+2. **Home page** (built 2026-12-10 as a live overview): a "Data as of" bar
+   (`components/DataAsOf.tsx`: month, year chips, compare with previous month
+   or a year ago, all plain links), six tiles, a computed "What changed" list
+   and four registry-captioned trends. PR 109's opening block and chapters
+   were not merged; *The opening block* and *Chapters* below remain the
+   reference for the chapter pages.
 3. **Sector pages**: the eight sector routes move from the 2026-09-13
    workspace to chapters. Mocked up on real data before any build (asset
    quality first), because the canvas only designed the home page.
