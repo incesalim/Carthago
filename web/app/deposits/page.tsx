@@ -43,7 +43,6 @@ import {
 } from "@/app/lib/metrics";
 import {
   CadenceBand,
-  ChartFoot,
   ChartRow,
   Levels,
   Movers,
@@ -762,16 +761,8 @@ export default async function DepositsPage() {
           <SectorTrend
             data={realVsNominal}
             seriesLabels={REAL_TERMS_LABELS}
-            source={
-              <ChartFoot
-                data={realVsNominal}
-                labels={REAL_TERMS_LABELS}
-                heroCode="NOMINAL"
-                decimals={1}
-                deltaPeriods={52}
-                deltaLabel="52w"
-              />
-            }
+            deltaPeriods={52}
+            deltaLabel="52w"
             yFormat="pct"
             decimals={1}
             zeroLine
@@ -797,16 +788,8 @@ export default async function DepositsPage() {
             description={tx(
               "deposit growth, 4 weeks annualized, %, weekly · sector",
             )}
-            source={
-              <ChartFoot
-                data={mom4Sector}
-                labels={{ [WEEKLY_BANK_TYPES.SECTOR]: "4w ann." }}
-                heroCode={WEEKLY_BANK_TYPES.SECTOR}
-                decimals={1}
-                deltaPeriods={52}
-                deltaLabel="52w"
-              />
-            }
+            deltaPeriods={52}
+            deltaLabel="52w"
             yFormat="pct"
             decimals={1}
             zeroLine
@@ -860,18 +843,7 @@ export default async function DepositsPage() {
         <SectorTrend
           data={yoyAll}
           seriesLabels={WEEKLY_BANK_TYPE_LABELS}
-          source={
-            <ChartFoot
-              data={yoyAll}
-              labels={WEEKLY_BANK_TYPE_LABELS}
-              heroCode={WEEKLY_BANK_TYPES.SECTOR}
-              decimals={1}
-              deltaPeriods={52}
-              deltaLabel="52w"
-            />
-          }
-          yFormat="pct"
-          decimals={1}
+          metric="deposit_growth_52w"
           deltaPeriods={13}
           deltaLabel="13w"
           zeroLine
@@ -881,8 +853,7 @@ export default async function DepositsPage() {
           mode="groups"
           description={
             <>
-              {tx("deposit growth 52w, %, weekly · by ownership group")}
-              <p className="mt-2 text-[14px] leading-relaxed">
+              <p className="text-[14px] leading-relaxed">
                 {tx(
                   seriesFinding(
                     yoySector,
@@ -1091,16 +1062,8 @@ export default async function DepositsPage() {
           <SectorTrend
             data={dShare}
             seriesLabels={{ [WEEKLY_BANK_TYPES.SECTOR]: "Demand" }}
-            source={
-              <ChartFoot
-                data={dShare}
-                labels={{ [WEEKLY_BANK_TYPES.SECTOR]: "Demand" }}
-                heroCode={WEEKLY_BANK_TYPES.SECTOR}
-                decimals={1}
-                deltaPeriods={52}
-                deltaLabel="52w"
-              />
-            }
+            deltaPeriods={52}
+            deltaLabel="52w"
             yFormat="pct"
             decimals={1}
             title={tx("Demand share of total deposits")}
@@ -1290,7 +1253,7 @@ export default async function DepositsPage() {
         <SectorTrend
           data={ldrDisplayed}
           seriesLabels={BANK_TYPE_LABELS}
-          yFormat="pct"
+          metric="ldr"
           decimals={0}
           title={tx("Loan-to-deposit ratio by bank group")}
           height={180}
@@ -1298,10 +1261,7 @@ export default async function DepositsPage() {
           references={[{ value: 100, label: tx("100% reference") }]}
           description={
             <>
-              {tx(
-                "published all-currency loans ÷ deposits (ex development & investment), %, monthly · by ownership group",
-              )}
-              <p className="mt-2 text-[14px] leading-relaxed">
+              <p className="text-[14px] leading-relaxed">
                 {tx(
                   firstClaim(
                     [
