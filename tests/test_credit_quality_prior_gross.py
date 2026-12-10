@@ -57,13 +57,15 @@ def test_incomplete_or_inconsistent_borrower_note_keeps_gross_missing(change):
 
 def test_one_nonzero_borrower_category_is_not_promoted_to_bank_total():
     # The independently printed total is 11 net, while the existing regex's
-    # first category represents only 5 net. Do not attach 29 gross to that total.
+    # first category represents only 5 net. Never attach that category's 29
+    # gross to the total: the book is the sum over categories, 29 + 8 = 37
+    # (the ISCTR 2025Q2 / QNBFB 2025Q3 shape, Dec 2026).
     block = _block().replace("Dönem (Net) - - 5", "Dönem (Net) - - 11")
     block = block.replace(
         "Bankalar (Brüt) - - -\nÖzel Karşılık Tutarı (-) - - -\nBankalar (Net) - - -",
         "Bankalar (Brüt) - - 8\nÖzel Karşılık Tutarı (-) - - 2\nBankalar (Net) - - 6",
     )
-    assert _gross(block) == {}
+    assert _gross(block)["prior"].total == 37
 
 
 def test_complete_explicit_nil_borrower_note_is_zero_not_missing():

@@ -82,7 +82,7 @@ balance-sheet page — but one unreadable note-page shouldn't discard a good BS+
 extraction, so none of them gates `success`. Grouping the matrix on `is_core` is what
 labelled those four "Footnotes & §4" until 2026-07-17 (`section` was added to fix it).
 
-All 19 registry types have `has_validator=True` and write a
+All 21 registry types have `has_validator=True` and write a
 `bank_audit_validation` row keyed by their `validation_statement`. A lane may require
 additional results before it is trustworthy: `registry.validation_gate()` is the single
 relationship graph consumed by coverage, loader overwrite protection, targeted-repair
@@ -126,12 +126,12 @@ only evidence/validation, never re-extracting or overwriting analytical facts.
 | Statement of changes in equity | `bank_audit_equity_change` | §2 | — | row-sum (total_equity≈Σ13 cols); col chain III=I+II, closing=III+IV+…+XI; OCI cross (IV.total==OCI.III); BS equity cross (0.5% tol); opening==prior-closing Q4 only (`equity_change`) |
 | Cash flow statement | `bank_audit_cash_flow` | §2 | — | hierarchy subtree sums; roman chain **V=I+II+III+IV**, **VII=V+VI** (`cash_flow`) |
 | Credit quality / IFRS-9 | `bank_audit_credit_quality` | §5 | — | per-section total=S1+S2+S3; coverage∈[0,1]; cross-section reconciliations; enforced with derived `stages` — note: gross−prov=net check removed (BRSA provision rows include collective reserves) |
-| IFRS-9 stages (derived) | `bank_audit_stages` | §5 | — | total_ecl=ΣSx_ecl; coverage∈[0,1]; **stage3==total fingerprint**; BS-loans cross; enforced with source `credit_quality` |
+| IFRS-9 stages (derived) | `bank_audit_stages` | §5 | — | total_ecl=ΣSx_ecl; coverage∈[0,1]; **stage3==total fingerprint**; BS-loans cross (2.1); **BS-ECL cross: Σ stage ECL ÷ \|BS 2.5\| ∈ [0.5, 1.05]** (added 2026-12-10, `_STAGES_BS_ECL_BAND`); enforced with source `credit_quality`. Alert-only companions in `check_audit_quality.py`: `cov_drop` (Stage-3 coverage halving in a quarter) and `ecl_bs` (ratio off the bank's own median) |
 | Loans by sector | `bank_audit_loans_by_sector` | §5 | — | Σ top-level sectors ≈ total row; falls back to sub-sector sums when group aggregate (agri_total/mfg_total/svc_total) is absent (`loans_by_sector`) |
 | NPL movement | `bank_audit_npl_movement` | §5 | — | opening±flows=closing (0.2% + 100 tol); row skipped when write_offs/sold/transfers_out is NULL (column not extracted) (`npl_movement`) |
 | Free provision (serbest karşılık) | `bank_audit_free_provision` | §5 | — | conditional validator: range; prior stated stock = prior-year Q4 current; positive parser-read stock under a clean opinion; modified opinion names reserve but no row = recall failure (`free_provision`). Only an uncontradicted absence becomes N/A; the alert layer reuses the same subject matcher |
 | Capital adequacy (§4) | `bank_audit_capital` | §4 | — | CET1≤Tier1≤Total; CAR=capital/RWA ±2pp; band [5,80] (`capital`) |
-| Liquidity (§4) | `bank_audit_liquidity` | §4 | — | leverage∈(0,30); LCR/NSFR∈(0,2000); LCR≥50 (`liquidity`) |
+| Liquidity (§4) | `bank_audit_liquidity` | §4 | — | leverage∈(0,100); LCR has no upper bound (near-zero-outflow banks print up to millions of %); low-ratio floor (`liquidity`) |
 | FX net open position (§4) | `bank_audit_fx_position` | §4 | — | current period only: Σ per-currency rows = TOTAL (assets, liab, net BS, net off, net position); net BS = assets−liab; net position = net BS + net off (`fx_position`) |
 | Interest-rate repricing gap (§4) | `bank_audit_repricing` | §4 | — | Σ per-bucket rows = total (RSA, RSL, gap); **total RSA = total RSL** (the schedule foots to the BS); skips for participation banks that don't disclose it (`repricing`) |
 | Bank profile (branches/personnel) | `bank_audit_profile` | §1 | — | no footing exists in a table of counts, so the checks are cross-kind/cross-field: **cons ≥ unco** on branches+personnel (a group contains its parent — arithmetic, not heuristic), branches-split vs the counterpart, personnel≠branches column-slip, row non-empty (`profile`) |
@@ -193,6 +193,6 @@ Reports the bank publishes as scans with no text layer (or that don't foot in th
 are tracked in [`docs/MISSING_AUDIT_DATA.md`](MISSING_AUDIT_DATA.md). The no-OCR rule binds
 the **automated extractors** — they stay deterministic and never guess. Such reports are
 filled out-of-band by manual transcription (step 5) into `data/manual_statements.json`, which
-*may* use OCR as an authoring aid (`scripts/archive/ocr_statement.py`) because a human
+*may* use OCR as an authoring aid (the one-off OCR script was deleted in PR 113 once its pass was done) because a human
 validates every figure before it lands; or they are left flagged. Cells the bank genuinely
 doesn't disclose belong in `data/audit_not_disclosed.json` (rendered N/A), not here.

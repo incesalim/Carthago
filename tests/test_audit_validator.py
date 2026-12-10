@@ -1151,6 +1151,62 @@ def test_stages_bs_loans_trailing_dot_hierarchy_resolves():
     assert any(f["check"] == "stages_bs_loans" for f in res.failures), res.failures
 
 
+# --- stages ⋈ balance-sheet ECL (2.5) --------------------------------------
+
+def _assets_with_ecl(ecl: float) -> list[dict]:
+    return [_row("2.1", "Loans", 130, 80, 210),
+            {"hierarchy": "2.5", "item_name": "Expected Credit Losses (-)",
+             "amount_tl": None, "amount_fc": None, "amount_total": ecl}]
+
+
+def _ecl_stage_row(e1, e2, e3):
+    return _stage_row(stage1_amount=160_000, stage2_amount=30_000, stage3_amount=20_000,
+                      total_amount=210_000, stage1_ecl=e1, stage2_ecl=e2, stage3_ecl=e3,
+                      total_ecl=None if None in (e1, e2, e3) else e1 + e2 + e3,
+                      stage1_coverage=None, stage2_coverage=None, stage3_coverage=None)
+
+
+def test_stages_bs_ecl_reconciles_passes():
+    res = v.check_stages([_ecl_stage_row(1_000, 2_000, 16_000)],
+                         bs_loans=_assets_with_ecl(19_500))
+    assert res.failed == 0, res.failures
+
+
+def test_stages_bs_ecl_negative_bs_sign_is_not_data():
+    """ING/KLNMA/PASHA print 2.5 in parentheses — a negative stored value."""
+    res = v.check_stages([_ecl_stage_row(1_000, 2_000, 16_000)],
+                         bs_loans=_assets_with_ecl(-19_500))
+    assert res.failed == 0, res.failures
+
+
+def test_stages_bs_ecl_fragment_provision_fails():
+    """QNBFB 2025Q3: S3 read from the NPL interest-accrual note (2.3bn of 27.7bn)
+    — every stage identity foots, only BS 2.5 contradicts it."""
+    res = v.check_stages([_ecl_stage_row(8_084, 14_639, 2_313)],
+                         bs_loans=_assets_with_ecl(60_000))
+    assert any(f["check"] == "stages_bs_ecl" for f in res.failures), res.failures
+
+
+def test_stages_bs_ecl_above_balance_sheet_fails():
+    res = v.check_stages([_ecl_stage_row(10_000, 10_000, 13_000)],
+                         bs_loans=_assets_with_ecl(20_000))
+    assert any(f["check"] == "stages_bs_ecl" for f in res.failures), res.failures
+
+
+def test_stages_bs_ecl_structural_non_loan_ecl_passes():
+    """PASHA/ICBCT hold real securities ECL in 2.5: 0.6–0.9 is structure."""
+    res = v.check_stages([_ecl_stage_row(6_000, 1_000, 9_000)],
+                         bs_loans=_assets_with_ecl(26_000))
+    assert res.failed == 0, res.failures
+
+
+def test_stages_bs_ecl_partial_row_skips():
+    """EXIM/YKBNK disclose no S1/S2 stock: a partial sum is short by construction."""
+    res = v.check_stages([_ecl_stage_row(None, None, 1_000)],
+                         bs_loans=_assets_with_ecl(20_000))
+    assert not any(f["check"] == "stages_bs_ecl" for f in res.failures), res.failures
+
+
 def test_stages_without_bs_loans_is_unchanged():
     """The arg is optional — omitting it must not add a check either way, so the
     fragment row above is invisible without the anchor."""

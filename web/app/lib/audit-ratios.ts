@@ -15,6 +15,7 @@
  * period_type = 'current'; quarterly `YYYYQN`.
  */
 import { cachedAll } from "./db";
+import { passesValidationSql } from "./validation-gate";
 import { peerExclusionSql, peersOnly } from "./bank_names";
 import { BS_ASSET_ROMAN_HIERARCHIES } from "./standard_lines";
 import type { TrendPoint } from "@/app/components/TrendChart";
@@ -27,9 +28,10 @@ export interface CapRow {
   tier1_capital: number | null;
   total_capital: number | null; total_rwa: number | null;
 }
-interface LiqRow {
+export interface LiqRow {
   bank_ticker: string; period: string;
   lcr_total: number | null; nsfr: number | null; leverage_ratio: number | null;
+  lcr_hqla_total?: number | null; lcr_net_cash_outflows_total?: number | null;
 }
 interface AssetRow { bank_ticker: string; period: string; ta: number | null }
 
@@ -105,7 +107,8 @@ export async function sectorCapitalRatios(kind: string = DEFAULT_KIND): Promise<
   const rows = await cachedAll<CapRow>(
     `SELECT bank_ticker, period, cet1_capital, additional_tier1_capital, tier1_capital,
             total_capital, total_rwa
-       FROM bank_audit_capital WHERE kind = ? AND period_type = 'current'`,
+       FROM bank_audit_capital c
+      WHERE c.kind = ? AND c.period_type = 'current'${passesValidationSql("c", "capital")}`,
     [kind],
   );
   return aggregateCapital(rows);
@@ -152,8 +155,8 @@ export async function perBankCapital(
   const rows = await cachedAll<CapRow>(
     `SELECT bank_ticker, period, cet1_capital, additional_tier1_capital, tier1_capital,
             total_capital, total_rwa
-       FROM bank_audit_capital
-      WHERE kind = ? AND period_type = 'current' AND period = ?`,
+       FROM bank_audit_capital c
+      WHERE c.kind = ? AND c.period_type = 'current' AND c.period = ?${passesValidationSql("c", "capital")}`,
     [kind, period],
   );
   if (rows.length === 0) return { period: null, rows: [] };
@@ -174,22 +177,85 @@ export async function perBankCapital(
   return { period, rows: out };
 }
 
+/** Share of a period's asset weight that must carry LCR components before the
+ *  sector LCR is struck as Σ HQLA ÷ Σ net cash outflows. */
+export const LCR_COMPONENT_MIN_COVERAGE = 0.8;
+
+/** Asset-weighted median: the value at which half the weight lies on each side. */
+export function weightedMedian(points: readonly { v: number; w: number }[]): number | null {
+  const pts = points.filter((p) => Number.isFinite(p.v) && p.w > 0).sort((a, b) => a.v - b.v);
+  const total = pts.reduce((s, p) => s + p.w, 0);
+  if (total <= 0) return null;
+  let acc = 0;
+  for (const p of pts) {
+    acc += p.w;
+    if (acc >= total / 2) return p.v;
+  }
+  return pts.at(-1)!.v;
+}
+
 /**
- * Sector LCR / NSFR / leverage (%), per quarter — asset-weighted average across
- * reporting banks (LCR/NSFR are ratios with no stored numerator, so a Σ/Σ isn't
- * possible; asset-weighting reflects the system better than a simple mean).
+ * Sector LCR / NSFR / leverage (%), per quarter, over reporting peer banks.
  *
- * Peers only. A CCP's funding ratios answer a different question than a
- * deposit-funded bank's: Takasbank prints NSFR of 46–93% across recent quarters,
- * which is not a bank in breach — it has no deposits to be stable about — and
- * averaging it into the sector line reads as one.
+ * LCR and NSFR have NO upper bound: a bank with near-zero net outflows prints
+ * thousands to millions of percent (COLENDI 2025Q2 2,316,303%, ENPARA 34,221%,
+ * verified against the filings). The old asset-weighted MEAN let one such
+ * digital bank set the sector line: 2025Q2 read 403% (189% without COLENDI),
+ * 2025Q3 323% (176% without ENPARA). So:
+ *
+ *  - LCR = Σ HQLA ÷ Σ net cash outflows — the regulator's own aggregation —
+ *    whenever banks carrying ≥ LCR_COMPONENT_MIN_COVERAGE of the period's asset
+ *    weight disclose the components; otherwise the asset-WEIGHTED MEDIAN of the
+ *    printed ratios, which a tiny outlier cannot move.
+ *  - NSFR = asset-weighted median (no components are stored).
+ *  - Leverage = asset-weighted mean (bounded at 100%, no outlier problem).
+ *
+ * `weights` maps `bank|period` → total assets. Peers only: a CCP's funding ratios
+ * answer a different question (Takasbank's NSFR of 46–93% is not a breach).
  */
+export function aggregateLiquidity(
+  rows: readonly LiqRow[],
+  weights: ReadonlyMap<string, number>,
+): TrendPoint[] {
+  type P = { lcr: { v: number; w: number }[]; nsfr: { v: number; w: number }[];
+             lev: { sum: number; w: number }; hqla: number; nco: number; compW: number; lcrW: number };
+  const agg = new Map<string, P>();
+  for (const r of peersOnly(rows)) {
+    const w = weights.get(`${r.bank_ticker}|${r.period}`) ?? 0;
+    if (w <= 0) continue;
+    const a = agg.get(r.period) ?? { lcr: [], nsfr: [], lev: { sum: 0, w: 0 }, hqla: 0, nco: 0, compW: 0, lcrW: 0 };
+    if (r.lcr_total != null) {
+      a.lcr.push({ v: r.lcr_total, w });
+      a.lcrW += w;
+      const h = r.lcr_hqla_total, n = r.lcr_net_cash_outflows_total;
+      if (h != null && n != null && n > 0) { a.hqla += h; a.nco += n; a.compW += w; }
+    }
+    if (r.nsfr != null) a.nsfr.push({ v: r.nsfr, w });
+    if (r.leverage_ratio != null) { a.lev.sum += r.leverage_ratio * w; a.lev.w += w; }
+    agg.set(r.period, a);
+  }
+  const out: TrendPoint[] = [];
+  for (const period of [...agg.keys()].sort()) {
+    const a = agg.get(period)!;
+    const lcr = a.lcrW > 0 && a.compW / a.lcrW >= LCR_COMPONENT_MIN_COVERAGE && a.nco > 0
+      ? (a.hqla / a.nco) * 100
+      : weightedMedian(a.lcr);
+    if (lcr != null) out.push({ period, bank_type_code: "LCR", value: lcr });
+    const nsfr = weightedMedian(a.nsfr);
+    if (nsfr != null) out.push({ period, bank_type_code: "NSFR", value: nsfr });
+    if (a.lev.w > 0) out.push({ period, bank_type_code: "LEV", value: a.lev.sum / a.lev.w });
+  }
+  return out;
+}
+
 export async function sectorLiquidityRatios(kind: string = DEFAULT_KIND): Promise<TrendPoint[]> {
   const romanPlaceholders = BS_ASSET_ROMAN_HIERARCHIES.map(() => "?").join(",");
   const [liq, assets] = await Promise.all([
     cachedAll<LiqRow>(
-      `SELECT bank_ticker, period, lcr_total, nsfr, leverage_ratio
-         FROM bank_audit_liquidity WHERE kind = ? AND period_type = 'current'`,
+      `SELECT l.bank_ticker, l.period, l.lcr_total, l.nsfr, l.leverage_ratio,
+              l.lcr_hqla_total, l.lcr_net_cash_outflows_total
+         FROM bank_audit_liquidity l
+        WHERE l.kind = ? AND l.period_type = 'current'${passesValidationSql("l", "liquidity")}`,
       [kind],
     ),
     cachedAll<AssetRow>(
@@ -202,30 +268,7 @@ export async function sectorLiquidityRatios(kind: string = DEFAULT_KIND): Promis
   ]);
   const wByKey = new Map<string, number>();
   for (const a of assets) if (a.ta && a.ta > 0) wByKey.set(`${a.bank_ticker}|${a.period}`, a.ta);
-
-  // period → per-metric {weightedSum, weight}
-  type Acc = { sum: number; w: number };
-  const agg = new Map<string, { lcr: Acc; nsfr: Acc; lev: Acc }>();
-  const add = (acc: Acc, val: number | null, w: number) => {
-    if (val != null && w > 0) { acc.sum += val * w; acc.w += w; }
-  };
-  for (const r of peersOnly(liq)) {
-    const w = wByKey.get(`${r.bank_ticker}|${r.period}`) ?? 0;
-    if (w <= 0) continue;
-    const a = agg.get(r.period) ?? { lcr: { sum: 0, w: 0 }, nsfr: { sum: 0, w: 0 }, lev: { sum: 0, w: 0 } };
-    add(a.lcr, r.lcr_total, w);
-    add(a.nsfr, r.nsfr, w);
-    add(a.lev, r.leverage_ratio, w);
-    agg.set(r.period, a);
-  }
-  const out: TrendPoint[] = [];
-  for (const period of [...agg.keys()].sort()) {
-    const a = agg.get(period)!;
-    if (a.lcr.w > 0) out.push({ period, bank_type_code: "LCR", value: a.lcr.sum / a.lcr.w });
-    if (a.nsfr.w > 0) out.push({ period, bank_type_code: "NSFR", value: a.nsfr.sum / a.nsfr.w });
-    if (a.lev.w > 0) out.push({ period, bank_type_code: "LEV", value: a.lev.sum / a.lev.w });
-  }
-  return out;
+  return aggregateLiquidity(liq, wByKey);
 }
 
 /**

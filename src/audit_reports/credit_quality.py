@@ -311,16 +311,62 @@ _SECTION_PATTERNS: list[tuple[str, re.Pattern]] = [
 ]
 
 
-def _classify_section(preceding_text: str) -> tuple[str, str]:
+# The two loans_ecl patterns that do not themselves say "loans". BRSA notes
+# reuse the same wording under every asset note, so the table's owner is the
+# numbered note heading above it: ATBANK prints "Beklenen zarar karşılıklarına
+# ilişkin açıklamalar" under "4. Bankalara ilişkin bilgiler" (due-from-banks
+# ECL, Stage-3 nil) and that table used to be read as the loan ECL, overriding
+# the real Stage-3 provision with 0 in every quarter.
+_GENERIC_LOANS_ECL = re.compile(
+    r"(?:Information\s+regarding\s+expected\s+credit\s+loss"
+    r"|^\s*beklenen\s+zarar\s+karşılıklarına\s+ilişkin)",
+    re.IGNORECASE,
+)
+# "4. Bankalara…", "6.10.4 Breakdown…", "f.8.4. Information…". A single-level
+# number needs its "." or ")" so a date line ("31 ARALIK 2025 …") is no heading.
+_NOTE_HEADING = re.compile(
+    r"^\s*(?:[a-zçğıöşü]\.)?(?:\d{1,2}(?:\.\d{1,2}){1,3}\.?|\d{1,2}[.)])"
+    r"\s+[A-ZÇĞİÖŞÜa-zçğıöşü]")
+_NON_LOAN_NOTE = re.compile(
+    r"(?:Bankalar|\bBanks?\b|Nakit|\bCash\b|Merkez\s+Bankası|Central\s+Bank"
+    r"|Menkul\s+De[ğg]er|Securities|Para\s+Piyasa|Money\s+Market"
+    r"|İtfa\s+Edilmiş|Amorti[sz]ed\s+Cost|Finansal\s+Varlık|Financial\s+Assets)",
+    re.IGNORECASE,
+)
+_LOAN_NOTE = re.compile(r"(?:Kredi|\bLoans?\b)", re.IGNORECASE)
+
+
+def last_note_heading(page_text: str) -> str:
+    """The last numbered note heading on a page — carried to the next page so a
+    table printed at the top of a page still knows which note it belongs to."""
+    return next((ln.strip() for ln in reversed(page_text.split("\n"))
+                 if _NOTE_HEADING.match(ln)), "")
+
+
+def _classify_section(preceding_text: str, carry_heading: str = "") -> tuple[str, str]:
     """Pick a section label for a stage-table based on the heading above it.
+
+    `carry_heading` is the previous page's last note heading, used only when
+    the table sits at the top of its page (ATBANK 2022Q4 / 2025Q4 cons print the
+    banks-ECL table first on the page after "4. Bankalara ilişkin bilgiler").
 
     Returns (section_id, matched_snippet). Falls back to ('other_ecl', '')
     when nothing matched."""
     # Search bottom-up: the closest heading wins.
     chunks = [c.strip() for c in preceding_text.split("\n") if c.strip()]
-    for line in reversed(chunks[-15:]):  # only look at last ~15 lines
+    window = chunks[-15:]  # only look at last ~15 lines
+    for pos in range(len(window) - 1, -1, -1):
+        line = window[pos]
         for sect, pat in _SECTION_PATTERNS:
             if pat.search(line):
+                if sect == "loans_ecl" and _GENERIC_LOANS_ECL.search(line):
+                    # Walk up to the governing numbered note heading.
+                    above = chunks[: len(chunks) - len(window) + pos]
+                    owner = next((h for h in reversed(above) if _NOTE_HEADING.match(h)),
+                                 carry_heading)
+                    if (owner and _NON_LOAN_NOTE.search(owner)
+                            and not _LOAN_NOTE.search(owner)):
+                        return "other_ecl", line[:120]
                 return sect, line[:120]
     return "other_ecl", ""
 
@@ -391,8 +437,10 @@ class CreditQualityReport:
 # Extraction
 # ---------------------------------------------------------------------------
 
-def _extract_from_page(page_num: int, page_text: str) -> list[StageRow]:
-    """Find every Stage 1/2/3 table on a single page; pull its end-of-period row."""
+def _extract_from_page(page_num: int, page_text: str,
+                       carry_heading: str = "") -> list[StageRow]:
+    """Find every Stage 1/2/3 table on a single page; pull its end-of-period row.
+    `carry_heading`: the previous page's last note heading (see _classify_section)."""
     if not page_text:
         return []
 
@@ -420,7 +468,8 @@ def _extract_from_page(page_num: int, page_text: str) -> list[StageRow]:
         end = header_idxs[k + 1][0] if k + 1 < len(header_idxs) else len(lines)
         # Section label: the closest meaningful heading in the preceding ~15 lines.
         preceding = "\n".join(lines[max(0, hidx - 20): hidx])
-        section, heading = _classify_section(preceding)
+        section, heading = _classify_section(
+            preceding, carry_heading if hidx <= 20 else "")
 
         # Period type: scan from the header line BACK up to 4 lines for a
         # "Current Period" / "Prior Period" marker. Most templates put it on
@@ -755,9 +804,42 @@ _NPL_SUBSECTION_HEADING = re.compile(
     r"^\s*(?:"
     r"[a-zçğıiöşü]{1,2}(?:\.\d+)?\)\s"                          # h.2)  ğ)  j.3)
     r"|\(\s*(?:[ivxlcdm]{1,4}|[a-zçğıiöşü]{1,2}|\d{1,2})\s*\)"  # (iii) (iv) (a) (1)
+    # Numbered: "6.10.4 Breakdown…" (QNBFB), "f.8.4. Information…" (ISCTR).
+    # Each part is 1-2 digits and a word must follow, so a Turkish-formatted
+    # amount at the start of a line ("1.234.567 …", 3-digit groups) never
+    # matches. Without this style the FC banner of "6.10.3 / f.8.3 Information
+    # on foreign currency non-performing loans" leaked into the next note and
+    # rejected the bank's real NPL table (QNBFB 2025Q3, ISCTR 2025Q2).
+    r"|(?:[a-zçğıöşü]\.)?\d{1,2}(?:\.\d{1,2}){1,3}\.?\s+[A-Za-zÇĞİÖŞÜçğıöşü]"
     r")",
     re.IGNORECASE,
 )
+
+# NPL interest-accrual note ("6.10.5 / f.8.5 Information on interest accruals,
+# valuation differences … calculated for non-performing loans"). It has the same
+# III/IV/V header and a "Provision (-)" row, but its figures are the accrued
+# interest on NPLs, not the NPL book — reading it as the Stage-3 balance stored
+# 4.7bn instead of 33.6bn for ISCTR 2025Q2 and 2.3bn instead of 27.7bn for QNBFB.
+# "Reeskont" alone is deliberately absent: movement tables carry a "Donuk Alacak
+# Reeskontları" row and footnotes say "reeskont hariç" (TFKB).
+_NPL_ACCRUAL_NOTE = re.compile(
+    r"(?:interest\s+accruals?|valuation\s+differences|faiz\s+tahakkuk"
+    r"|değerleme\s+fark)",
+    re.IGNORECASE,
+)
+
+
+def _in_accrual_note(lines: list[str], header_idxs: list[int], idx: int) -> bool:
+    """True when line `idx` belongs to the NPL interest-accrual note: the note
+    heading (up to 4 lines above the governing III/IV/V header, footnotes
+    excluded) or the row directly above `idx` names interest accruals /
+    valuation differences."""
+    hdr = max((h for h in header_idxs if h <= idx), default=None)
+    near = [idx - 1] if idx > 0 else []
+    if hdr is not None:
+        near += [j for j in range(max(0, hdr - 4), hdr + 1)
+                 if not lines[j].lstrip().startswith("(*")]
+    return any(_NPL_ACCRUAL_NOTE.search(lines[j]) for j in near)
 
 
 def _is_fc_only_block(lines: list[str], header_idxs: list[int], anchor_idx: int) -> bool:
@@ -842,6 +924,8 @@ def _extract_npl_brsa_via_template(
         # the regex path, which scopes the total table correctly.
         if _is_fc_only_block(lines, header_idxs, i):
             continue
+        if _in_accrual_note(lines, header_idxs, i):
+            continue
         # Bound the forward walk by the next III/IV/V header (or EOF).
         next_hdr = min((h for h in header_idxs if h > i), default=len(lines))
         prov_idx: int | None = None
@@ -894,90 +978,121 @@ def _extract_npl_brsa_via_template(
     return out
 
 
-def _category_gross_fallback(page_num: int, lines: list[str],
-                             existing: list[StageRow]) -> list[StageRow]:
-    """Fill a missing gross from a complete, independently-footing borrower note.
+_CATEGORY_PERIOD = re.compile(
+    r"^\s*(?P<period>Current\s+Period|Prior\s+Period|Previous\s+Period"
+    r"|Cari\s+Dönem|Önceki\s+Dönem|Geçmiş\s+Dönem)\s*\(\s*Net\s*\)\s*:?(?P<rest>.*)$",
+    re.IGNORECASE,
+)
+_CATEGORY_ROW = re.compile(
+    r"^\s*(?P<label>\S.*?)\s*\(\s*(?P<kind>Brüt|Gross|Net)\s*\)\s*(?P<values>[^A-Za-zÇĞİÖŞÜçğıöşü]*)$",
+    re.IGNORECASE,
+)
 
-    Small '(Brüt)' rows cannot simply bypass the magnitude filter: one borrower
-    category is not the bank total. Require all three BRSA categories, each
-    gross/provision/net identity, their printed net parent, and agreement with
-    the existing provision/net output before summing the printed gross cells.
+
+def _category_cells(text: str, *, magnitude: bool = False) -> list[float] | None:
+    """Three Group III/IV/V cells from a category row's value tail.
+
+    Blank cells print nothing, so a row with fewer than three tokens is right-
+    aligned (ISCTR "Other Loans (Gross) 99,202" is a Group V amount) and an
+    empty row is three zeros. `_category_table_rows` only trusts the result
+    after every gross − provision = net identity holds column by column."""
+    tokens = _NUM.findall(text)
+    if len(tokens) > 3:
+        return None
+    values = [parse_num(t) for t in tokens]
+    if any(v is None for v in values):
+        return None
+    values = [0.0] * (3 - len(values)) + values
+    return [abs(v) for v in values] if magnitude else values
+
+
+def _category_table_rows(page_num: int, lines: list[str],
+                         header_idxs: list[int]
+                         ) -> list[tuple[str, list[StageRow], list[list[float]]]]:
+    """Read the BRSA "NPLs by borrower category" note as the NPL book.
+
+    The note prints, per period, a "(Net)" parent row followed by one
+    gross / provision / net triple per borrower category ("Loans to Real Persons
+    and Legal Entities", "Banks", "Other Loans", participation banks add
+    "Financial lease receivables"). The Stage-3 book is the SUM over categories;
+    the provision-anchored row walk only ever sees the first category. ISCTR
+    2025Q2 keeps 99m of Group V in "Other Loans" (f.7 confirms the 33.58bn total
+    includes it), QNBFB 2025Q3 1.08bn.
+
+    A period is emitted only when the block is complete and foots: at least two
+    categories, each with exactly one gross, provision and net row, every
+    gross − provision = net cell identity holding exactly, and — when the parent
+    row prints values — the category nets summing to it column by column.
+
+    Returns (period_type, rows, per-category provision vectors) per period; the
+    caller uses the vectors to tell a first-category read (replace it) from an
+    independent closing balance (keep it).
     """
-    category_rx = re.compile(
-        r"^\s*(?:(?P<people>Gerçek\s+ve\s+Tüzel\s+Kişilere\s+Kullandırılan\s+Krediler)"
-        r"|(?P<banks>Bankalar)|(?P<other>Diğer\s+Kredi\s+ve\s+Alacaklar))"
-        r"\s*\((?P<kind>Brüt|Net)\)\s*(?P<values>.*)$", re.I)
-    periods = [i for i, line in enumerate(lines)
-               if _detect_period_type(line.strip()) is not None
-               and re.search(r"\(\s*Net\s*\)", line, re.I)]
-    headers = [i for i, line in enumerate(lines) if _NPL_HEADER_LINE.match(line.strip())]
-    by_key = {}
-    for row in existing:
-        by_key.setdefault((row.section, row.period_type), row)
-
-    def cells(text: str, *, magnitude: bool = False) -> list[float] | None:
-        tokens = _NUM.findall(text)
-        if len(tokens) != 3:
-            return None
-        values = [parse_num(token) for token in tokens]
-        if any(value is None for value in values):
-            return None
-        return [abs(value) if magnitude else value for value in values]
-
-    out = []
-    for start in periods:
-        period_type = _detect_period_type(lines[start].strip())
-        if ("npl_brsa_gross", period_type) in by_key:
+    periods = [i for i, ln in enumerate(lines) if _CATEGORY_PERIOD.match(ln)]
+    out: list[tuple[str, list[StageRow], list[list[float]]]] = []
+    for k, start in enumerate(periods):
+        m = _CATEGORY_PERIOD.match(lines[start])
+        period_type = "prior" if re.match(r"(?:Prior|Previous|Önceki|Geçmiş)",
+                                          m["period"], re.I) else "current"
+        if _is_fc_only_block(lines, header_idxs, start) or _in_accrual_note(
+                lines, header_idxs, start):
             continue
-        parent_match = re.search(r"\(\s*Net\s*\)", lines[start], re.I)
-        parent = cells(lines[start][parent_match.end():])
-        if parent is None:
-            continue
-        stop = min((i for i in periods + headers if i > start), default=len(lines))
+        parent_tokens = _NUM.findall(m["rest"])
+        parent = None
+        if len(parent_tokens) >= 3:
+            parent = [parse_num(t) for t in parent_tokens[-3:]]
+            if any(v is None for v in parent):
+                continue
+        stop = min([p for p in periods if p > start]
+                   + [h for h in header_idxs if h > start] + [len(lines)])
         categories: dict[str, dict[str, list[float]]] = {}
-        active = None
+        order: list[str] = []
+        active: str | None = None
         valid = True
         for line in lines[start + 1:stop]:
-            match = category_rx.match(line)
-            provision = _NPL_PROVISION_ROW.match(line.strip())
-            if match:
-                active = next(key for key in ("people", "banks", "other") if match[key])
-                kind = "gross" if match["kind"].casefold() == "brüt" else "net"
-                values = cells(match["values"])
+            stripped = line.strip()
+            row = _CATEGORY_ROW.match(stripped)
+            provision = _NPL_PROVISION_ROW.match(stripped)
+            if row and not provision:
+                kind = "net" if row["kind"].casefold() == "net" else "gross"
+                label = _norm(row["label"])
+                if kind == "gross":
+                    active = label
+                elif label != active:
+                    valid = False
+                    break
+                values = _category_cells(row["values"])
             elif provision and active is not None:
                 kind = "provision"
-                values = cells(line.strip()[provision.end():], magnitude=True)
+                values = _category_cells(stripped[provision.end():], magnitude=True)
             else:
                 continue
             entry = categories.setdefault(active, {})
+            if active not in order:
+                order.append(active)
             if values is None or kind in entry:
                 valid = False
                 break
             entry[kind] = values
-        if (not valid or set(categories) != {"people", "banks", "other"}
-                or any(set(row) != {"gross", "provision", "net"}
-                       for row in categories.values())):
+        if (not valid or len(categories) < 2
+                or any(set(e) != {"gross", "provision", "net"}
+                       for e in categories.values())):
             continue
-        if any(row["gross"][col] - row["provision"][col] != row["net"][col]
-               for row in categories.values() for col in range(3)):
+        if any(abs(e["gross"][c] - e["provision"][c] - e["net"][c]) > 0.5
+               for e in categories.values() for c in range(3)):
             continue
-        totals = {kind: [sum(row[kind][col] for row in categories.values())
-                         for col in range(3)] for kind in ("gross", "provision", "net")}
-        if totals["net"] != parent:
+        totals = {kind: [sum(e[kind][c] for e in categories.values()) for c in range(3)]
+                  for kind in ("gross", "provision", "net")}
+        if parent is not None and any(abs(totals["net"][c] - parent[c]) > 0.5
+                                      for c in range(3)):
             continue
-        anchors_match = True
-        for kind in ("provision", "net"):
-            anchor = by_key.get((f"npl_brsa_{kind}", period_type))
-            if anchor is None or [anchor.stage1, anchor.stage2, anchor.stage3] != totals[kind]:
-                anchors_match = False
-        if not anchors_match:
-            continue
-        gross = totals["gross"]
-        out.append(StageRow(
-            section="npl_brsa_gross", period_type=period_type, page=page_num,
-            stage1=gross[0], stage2=gross[1], stage3=gross[2], total=sum(gross),
-            heading="III/IV/V groups (complete borrower categories)",
-        ))
+        heading = "III/IV/V groups (sum of borrower categories)"
+        rows = [StageRow(
+            section=f"npl_brsa_{kind}", period_type=period_type, page=page_num,
+            stage1=totals[kind][0], stage2=totals[kind][1], stage3=totals[kind][2],
+            total=sum(totals[kind]), heading=heading if kind == "gross" else "",
+        ) for kind in ("gross", "provision", "net")]
+        out.append((period_type, rows, [e["provision"] for e in categories.values()]))
     return out
 
 
@@ -1039,6 +1154,8 @@ def _extract_npl_brsa_from_page(
         # silently displace the real total via dedup. (Shared helper, also
         # used by the template path.)
         if _is_fc_only_block(lines, header_idxs, i):
+            continue
+        if _in_accrual_note(lines, header_idxs, i):
             continue
         current_period = _period_for_provision(i)
         nums = _NUM.findall(stripped)
@@ -1171,7 +1288,27 @@ def _extract_npl_brsa_from_page(
                 stage1=net[0], stage2=net[1], stage3=net[2],
                 total=_sum_or_none(net), heading="",
             ))
-    out.extend(_category_gross_fallback(page_num, lines, out))
+    # A complete, footing borrower-category note is the whole NPL book. When
+    # the provision-anchored walk above read only one of its categories (its
+    # provision equals a category's), replace that read with the sum. When it
+    # read an independent closing balance instead (a movement table on the same
+    # page), keep it and only fill sections it lacks, and only if its provision
+    # and net agree with the category totals.
+    for period_type, cat_rows, cat_provisions in _category_table_rows(
+            page_num, lines, header_idxs):
+        have: dict[str, StageRow] = {}
+        for r in out:
+            if r.period_type == period_type:
+                have.setdefault(r.section, r)
+        prov = have.get("npl_brsa_provision")
+        if prov is None or [prov.stage1, prov.stage2, prov.stage3] in cat_provisions:
+            out = [r for r in out if r.period_type != period_type] + cat_rows
+            continue
+        by_section = {r.section: r for r in cat_rows}
+        if all([have[sec].stage1, have[sec].stage2, have[sec].stage3]
+               == [by_section[sec].stage1, by_section[sec].stage2, by_section[sec].stage3]
+               for sec in ("npl_brsa_provision", "npl_brsa_net") if sec in have):
+            out.extend(r for r in cat_rows if r.section not in have)
     return out
 
 
@@ -1542,13 +1679,21 @@ _ECL_S1_ROW_PAT = re.compile(
     # narrative prose like "12 Aylık beklenen zarar değerleri" (sentence about
     # 12-month expected loss values) which appears in the IFRS 9 policy
     # description that almost every Turkish bank includes before the data table.
-    r"(?:12\s*Aylık\s*Beklenen\s*(?:Zarar|Kredi\s*Zarar(?:ı|ları))\s*Karşılığı"
+    # ODEA prints the plural "Karşılıkları" (and wraps it onto the value line).
+    r"(?:12\s*Aylık\s*Beklenen\s*(?:Zarar|Kredi\s*Zarar(?:ı|ları))\s*Karşılı(?:ğı|kları)"
     r"|12\s*Months?\s*Expected\s*(?:Credit\s*)?Loss\s*(?:Provision)?)",
     re.IGNORECASE,
 )
 _ECL_S2_ROW_PAT = re.compile(
     r"(?:Kredi\s+Riskinde\s+Önemli\s+Artış"
     r"|Significant\s+Increase\s+in\s+Credit\s+Risk)",
+    re.IGNORECASE,
+)
+
+
+_ECL_S3_EXPENSE_ROW = re.compile(
+    r"(?:\(\s*Stage\s*(?:3|III)\s*\)|\(\s*(?:3\.|Üçüncü)\s*Aşama\s*\)"
+    r"|^\s*(?:Non[-\s]*performing\s+Loans|Takipteki\s+Krediler)\b.*\d)",
     re.IGNORECASE,
 )
 
@@ -1576,8 +1721,16 @@ def _extract_stage12_ecl_from_page(page_num: int, page_text: str) -> list[StageR
     # Re-join the wrap so the row parser sees the data row intact. (Unconsolidated
     # prints it on one line, so this is a no-op there.)
     page_text = re.sub(
-        r"(Beklenen\s+(?:Kredi\s+)?Zarar(?:ı|ları)?)[ \t]*\n[ \t]*(Karşılığı\b)",
+        r"(Beklenen\s+(?:Kredi\s+)?Zarar(?:ı|ları)?)[ \t]*\n[ \t]*(Karşılı(?:ğı|kları)\b)",
         r"\1 \2", page_text, flags=re.IGNORECASE,
+    )
+    # ODEA 2022Q3–2024Q3 wraps the other way: the values stay on the first line
+    # and the closing word drops alone to the next ("12 Aylık Beklenen Zarar
+    # 414.312 - 159.316 -" / "Karşılıkları"). Move the word back onto the label.
+    page_text = re.sub(
+        r"(12\s*Aylık\s*Beklenen\s*(?:Kredi\s+)?Zarar(?:ı|ları)?)([ \t]+[^\n]*?\d[^\n]*)"
+        r"\n[ \t]*(Karşılı(?:ğı|kları))[ \t]*(?=\n|$)",
+        r"\1 \3\2", page_text, flags=re.IGNORECASE,
     )
 
     # Both rows must be present on the same page (= same sub-table block).
@@ -1591,11 +1744,41 @@ def _extract_stage12_ecl_from_page(page_num: int, page_text: str) -> list[StageR
         return []
 
     lines = page_text.split("\n")
+
+    # The ECL *expense* note words its rows like the §7.2 stock table —
+    # ISCTR "12 Month Expected Credit Loss (Stage I) 6,638,115" under "e.
+    # Information on expected credit loss and other provision expense" — and
+    # Roman "(Stage I)" slips past the "(Stage 1)" guard above. The stock table
+    # has no Stage-3 row; the expense note always follows Stage II with one. A
+    # candidate with a Stage-3 row within four lines below it is the expense note.
+    def _in_expense_note(idx: int) -> bool:
+        for j in range(idx + 1, min(len(lines), idx + 5)):
+            if _ECL_S3_EXPENSE_ROW.search(lines[j]):
+                return True
+        return False
+
+    def _with_wrapped_values(idx: int, label_pat: re.Pattern) -> str:
+        # ISCTR 2025Q3 prints the label on one line and its values on the next
+        # ("12 Month Expected Credit Losses" / "10,996,489 6,562,546" / "(Stage
+        # I)"); without this the page yields nothing and the expense note wins.
+        # Only a label line with no cells of its own borrows, and only from a
+        # line of two or more bare amounts — never a lone page number.
+        line = lines[idx]
+        m = label_pat.search(line)
+        if _NUM.findall(line[m.end():] if m else line) or idx + 1 >= len(lines):
+            return line
+        nxt = lines[idx + 1].strip()
+        if not re.search(r"[A-Za-zÇĞİÖŞÜçğıöşü]", nxt) and len(_NUM.findall(nxt)) >= 2:
+            return f"{line} {nxt}"
+        return line
+
     # Collect ALL candidate lines (the policy section often repeats the row
     # label as a heading before the actual data table appears). Try each and
     # pick the first one that yields data-like numbers.
-    s1_candidates = [ln for ln in lines if _ECL_S1_ROW_PAT.search(ln)]
-    s2_candidates = [ln for ln in lines if _ECL_S2_ROW_PAT.search(ln)]
+    s1_candidates = [_with_wrapped_values(i, _ECL_S1_ROW_PAT) for i, ln in enumerate(lines)
+                     if _ECL_S1_ROW_PAT.search(ln) and not _in_expense_note(i)]
+    s2_candidates = [_with_wrapped_values(i, _ECL_S2_ROW_PAT) for i, ln in enumerate(lines)
+                     if _ECL_S2_ROW_PAT.search(ln) and not _in_expense_note(i)]
     if not (s1_candidates and s2_candidates):
         return []
 
@@ -1703,13 +1886,15 @@ def extract_from_pdf(
         ])
         unit_scale = UNIT_SCALE.get(unit, 1)
         min_stage1 = 1_000_000 / unit_scale
+        carry_heading = ""
         for i, page in enumerate(doc, 1):
             text = "\n".join(_fitz_clustered_lines(page))
             page_texts.append((i, text))
             # Stock tables (movement-table end-row) — primary signal.
             if (_STAGE_HEADER_EN.search(text) or _STAGE_HEADER_TR.search(text)
                     or _STAGE_HEADER_TR_3COL.search(text)):
-                rep.rows.extend(_extract_from_page(i, text))
+                rep.rows.extend(_extract_from_page(i, text, carry_heading))
+            carry_heading = last_note_heading(text) or carry_heading
             # P&L expense decomposition — fallback signal for banks that omit
             # the stock table. Cheap to check — just look for the row-pattern.
             rep.rows.extend(_extract_pl_expense_from_page(i, text))

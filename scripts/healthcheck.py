@@ -217,12 +217,57 @@ def write_freshness(source: str, f: dict) -> None:
 # omitted it), and a refresh-audit lane that has stopped running so the spine is
 # quietly frozen. The panel shows the marker; this check ALERTS on it.
 
-SPINE_STALE_DAYS = 10  # refresh-audit runs most days in filing windows; quiet
-                       # season gaps are weeks, so alert only well past that.
+SPINE_STALE_DAYS = 10  # refresh-audit runs most days in filing windows.
+
+# Between filing windows refresh-audit has no schedule at all (after Nov 30 the
+# next run is Jan 20), so a bare 10-day limit fired every day of the quiet
+# season from 2026-12-10. The limit now runs from the workflow's last
+# SCHEDULED day, read from its own cron lines, not from today.
+REFRESH_AUDIT_WORKFLOW = ROOT / ".github" / "workflows" / "refresh-audit.yml"
+
+
+def _cron_field(field: str, lo: int, hi: int) -> set[int]:
+    out: set[int] = set()
+    for part in field.split(","):
+        if part == "*":
+            out.update(range(lo, hi + 1))
+        elif "-" in part:
+            a, b = part.split("-", 1)
+            out.update(range(int(a), int(b) + 1))
+        else:
+            out.add(int(part))
+    return out
+
+
+def days_since_last_scheduled_audit(today: date | None = None,
+                                    workflow_text: str | None = None) -> int:
+    """Whole days from refresh-audit's most recent scheduled day to `today`
+    (0 inside a filing window). Day-of-month + month fields only, which is all
+    that workflow's crons use; anything unparsable counts as 0 (strict)."""
+    import re
+    from datetime import timedelta
+    today = today or datetime.now(timezone.utc).date()
+    try:
+        text = workflow_text if workflow_text is not None else REFRESH_AUDIT_WORKFLOW.read_text(encoding="utf-8")
+        specs = []
+        for m in re.finditer(r'cron:\s*"([^"]+)"', text):
+            f = m.group(1).split()
+            if len(f) == 5 and not text[max(0, m.start() - 40):m.start()].rstrip().endswith("#"):
+                specs.append((_cron_field(f[2], 1, 31), _cron_field(f[3], 1, 12)))
+        if not specs:
+            return 0
+        for back in range(0, 400):
+            d = today - timedelta(days=back)
+            if any(d.day in dom and d.month in mon for dom, mon in specs):
+                return back
+    except Exception:  # noqa: BLE001 — fall back to the strict limit
+        pass
+    return 0
 
 
 def audit_spine_problem(rows: list[dict] | None = None,
-                        registry_lanes: int | None = None) -> str | None:
+                        registry_lanes: int | None = None,
+                        quiet_days: int | None = None) -> str | None:
     """The alert line (None = healthy) for the coverage spine marker.
 
     `rows`/`registry_lanes` are injectable for tests; the default path reads
@@ -246,8 +291,11 @@ def audit_spine_problem(rows: list[dict] | None = None,
             return (f"Coverage spine: registry declares {registry_lanes} lanes, "
                     f"D1 holds {d1} (last sync shipped {declared}) — spine sync pending")
         age = hours_since(m.get("checked_at"))
-        if age is not None and age > SPINE_STALE_DAYS * 24:
-            return f"Coverage spine: last sync {age / 24:.1f}d ago (limit {SPINE_STALE_DAYS}d)"
+        if quiet_days is None:
+            quiet_days = days_since_last_scheduled_audit()
+        limit = SPINE_STALE_DAYS + quiet_days
+        if age is not None and age > limit * 24:
+            return f"Coverage spine: last sync {age / 24:.1f}d ago (limit {limit}d)"
     except Exception as exc:  # noqa: BLE001 — additive monitoring never blocks the rest
         print(f"spine check skipped: {exc}", file=sys.stderr)
     return None

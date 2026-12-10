@@ -13,6 +13,7 @@
  */
 import { peerExclusionSql } from "./bank_names";
 import { cachedAll } from "./db";
+import { passesValidationSql } from "./validation-gate";
 
 const DEFAULT_KIND = "unconsolidated";
 const TH_TO_BN = 1_000_000;
@@ -45,7 +46,10 @@ async function stageAgg(kind: string): Promise<StageAggRow[]> {
   // beside the aggregate, nor out of SUM(total_ecl), the ECL stock the migration
   // scenario is expressed against. Excluding it here fixes both, and stops a
   // future Stage-2 row from entering the shares silently.
-  const peers = peerExclusionSql();
+  //
+  // A partition failing its own stages validation sits out (validation-gate.ts):
+  // QNBFB 2025Q3's misread 2.3bn Stage-3 provision was in this sum.
+  const peers = peerExclusionSql("s.bank_ticker");
   return cachedAll<StageAggRow>(
     `SELECT period,
             SUM(CASE WHEN stage2_amount IS NOT NULL AND total_amount IS NOT NULL THEN stage2_amount END) AS s2,
@@ -55,8 +59,8 @@ async function stageAgg(kind: string): Promise<StageAggRow[]> {
             SUM(CASE WHEN stage3_ecl IS NOT NULL AND stage3_amount IS NOT NULL THEN stage3_ecl END)      AS ecl3,
             SUM(total_ecl) AS ecl_total,
             COUNT(DISTINCT bank_ticker) AS n
-       FROM bank_audit_stages
-      WHERE kind = ? AND period_type = 'current'${peers.clause}
+       FROM bank_audit_stages s
+      WHERE s.kind = ? AND s.period_type = 'current'${peers.clause}${passesValidationSql("s", "stages")}
       GROUP BY period
       ORDER BY period`,
     [kind, ...peers.params],

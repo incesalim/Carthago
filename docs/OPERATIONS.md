@@ -1746,7 +1746,9 @@ the column genuinely holds a ratio.
   stamps `source_freshness ('audit_spine', latest_period = lane count)` on
   every push that ships the spine tables — that stamp is the strip's data
   source, and `healthcheck.py` (`audit_spine_problem`) alerts on a missing
-  marker, a lane-parity gap, or a >10-day-frozen spine.
+  marker, a lane-parity gap, or a spine frozen >10 days past `refresh-audit.yml`'s
+  last scheduled day (read from its crons, so the quiet season between filing
+  windows does not alert).
 - **Audit data-quality alerts** — each audit run ends with
   `check_audit_quality.py --alert`. Beyond the per-partition validators it runs
   **within-bank outlier** checks for the reconciliation-free tables:

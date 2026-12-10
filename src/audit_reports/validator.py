@@ -1838,6 +1838,31 @@ def _bs_loans_total(bs_rows: list[dict] | None) -> float | None:
 # sees them. SKBNK 2025Q4 publishes a 39.51% NPL against a truth of ~1.33%.
 _STAGES_BS_BAND = (0.8, 1.3)
 
+# Σ stage ECL / |BS 2.5|. Row 2.5 "Expected credit losses (-)" covers every
+# amortised-cost asset — loans, lease and factoring receivables, amortised-cost
+# securities — so a clean loan-ECL extraction sits AT or just under 1.0 and can
+# never exceed it: median 0.998, p95 0.9999, max clean 1.0088 over 708 complete
+# partitions (local snapshot, Dec 2026). The low side is where the structure
+# lives: PASHA unco 0.61–0.92 and ICBCT 0.60–0.91 hold real non-loan ECL in 2.5.
+# Everything under 0.5 was a defect when traced to the filing:
+#   ATBANK all 34 partitions 0.02–0.17 (due-from-banks ECL read as loans ECL)
+#   ODEA unco 2022–2026 0.40–0.48 (P&L expense read as the S1/S2 stock)
+#   QNBFB 2025Q3 unco 0.496 (NPL interest-accrual note read as the S3 book)
+#   FIBA 2025Q4 cons 0.286, and above the band FIBA 2024Q1 cons 1.646.
+# The 0.5–0.8 range mixes defects (ISCTR 2025Q2 0.56, 2025Q3 0.70) with
+# structure, so it stays an alert-only per-bank drift scan in
+# scripts/check_audit_quality.py rather than a fail here.
+_STAGES_BS_ECL_BAND = (0.5, 1.05)
+
+
+def _bs_ecl_total(bs_rows: list[dict]) -> float | None:
+    """|BS assets row 2.5| (expected credit losses on amortised-cost assets).
+    Some banks print the deduction in parentheses, so the sign is not data."""
+    v = next((r.get("amount_total") for r in bs_rows
+              if _path(r.get("hierarchy")) == (2, 5)
+              and r.get("amount_total") is not None), None)
+    return abs(v) if v is not None else None
+
 
 def check_fx_position(rows: list[dict],
                       prior_ye_totals: dict | None = None,
@@ -2155,7 +2180,8 @@ def check_credit_quality(rows: list[dict],
 def check_stages(rows: list[dict], bs_loans: list[dict] | None = None) -> ValidationResult:
     """Stages: total sums (amounts + ECL), coverage ∈ [0,1], no NPL=100%
     fingerprint, and — when the BS assets rows are supplied — the loan book
-    reconciled against balance-sheet row 2.1.
+    reconciled against balance-sheet row 2.1 and the stage provisions against
+    row 2.5 (see _STAGES_BS_ECL_BAND).
 
     That last one is the only check here that is not internal. It matters because
     `total = S1+S2+S3` is ONE equation in FOUR unknowns: it cannot see any error
@@ -2262,6 +2288,21 @@ def check_stages(rows: list[dict], bs_loans: list[dict] | None = None) -> Valida
                     res.add_fail("stages_bs_loans",
                                  "stages total_amount vs BS loans (2.1)",
                                  expected=bs, actual=tot)
+            # The same anchor for the provisions: Σ stage ECL vs BS 2.5. Only a
+            # complete E1/E2/E3 row is compared — a partial sum (EXIM/YKBNK
+            # disclose no S1/S2 stock) is short by construction, not wrong.
+            bs_ecl = _bs_ecl_total(bs_loans)
+            if None in (e1, e2, e3) or not bs_ecl:
+                res.add_skip()
+            else:
+                lo, hi = _STAGES_BS_ECL_BAND
+                ratio = (abs(e1) + abs(e2) + abs(e3)) / bs_ecl
+                if lo <= ratio <= hi:
+                    res.add_pass()
+                else:
+                    res.add_fail("stages_bs_ecl",
+                                 "Σ stage ECL vs BS expected credit losses (2.5)",
+                                 expected=bs_ecl, actual=abs(e1) + abs(e2) + abs(e3))
     return res
 
 
