@@ -78,8 +78,8 @@ or a future per-filing layout pass (the wrap ones).
 > alongside it: statements are hand-transcribed (screenshot → `scripts/load_partition.py`)
 > into `data/manual_statements.json` — **56 statement overlays** today — with each
 > balance sheet validated to 0 and each P&L cross-checked to BS equity. Every partition
-> in the table below has its **financials filled by that route**; `scripts/archive/ocr_statement.py`
-> records the one-off OCR pass. What remained open was the IFRS-9 NPL / Stage footnote
+> in the table below has its **financials filled by that route**; the one-off OCR pass
+> (its script was deleted in PR 113). What remained open was the IFRS-9 NPL / Stage footnote
 > for these partitions (often image-only too) — and that has since closed as well: the
 > `stages` lane is **967 pass / 0 fail** and `npl_movement` **641 / 0**.
 >

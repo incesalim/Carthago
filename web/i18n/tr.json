@@ -740,7 +740,6 @@
   "audited": "denetimli",
   "audited · n=": "denetlenmiş · n=",
   "audited {0}": "denetlenmiş {0}",
-  "audited §4 · {0} · asset-weighted across reporting banks": "Denetlenmiş finansal raporlar (Bölüm 4) · {0} · raporlayan bankalar arasında aktif ağırlıklı",
   "audited §4 · Σ component ÷ Σ RWA · {0}": "denetlenmiş §4 · Σ bileşen ÷ Σ RAV · {0}",
   "Audited §4 capital ratios · {0} · buffer vs the 12% regulatory minimum (incl. buffers). Ranks are among banks reporting the quarter.": "Denetlenmiş §4 sermaye oranları · {0} · tampon, %12 düzenleyici hedefe göre. Sıralamalar o çeyreği raporlayan bankalar arasındadır.",
   "Audited BRSA financials for {0} ({1}): balance sheet, income statement, cash flow, capital, asset quality and profitability — quarterly, from official Turkish banking-sector reports.": "{0} ({1}) denetlenmiş BDDK finansalları: bilanço, gelir tablosu, nakit akışı, sermaye, aktif kalitesi ve kârlılık — çeyreklik resmî raporlardan.",
@@ -1710,7 +1709,6 @@
   "Gross value added by activity, y/y %. Figures use the unadjusted chain-volume index (see table note).": "Faaliyet koluna göre gayrisafi katma değer, yıllık %. Mevsimsellikten arındırılmamış zincirlenmiş hacim endeksi kullanılır (tablo notuna bakınız).",
   "grounded": "kaynaklı",
   "Grounded answer": "Kaynağa dayalı yanıt",
-  "grounded on stored rows · automated checks passed": "kayıtlı verilere dayalı · otomatik kontrollerden geçti",
   "grounding": "kaynağa dayandırma",
   "Group rules carry each type’s asset subtotal, its share of the reporting total, and its": "Grup satırları toplam aktifleri, raporlayan bankalar içindeki payı ve",
   "Group subsidiaries": "Grup iştirakleri",
@@ -4541,7 +4539,6 @@
   "Loan growth {0} y/y nominal, FX included; after removing currency and price effects the book {1} {2} in real, constant-FX terms.": "Kredi büyümesi yıllık {0}, nominal ve kur dahil; kur ve fiyat etkileri arındırıldığında portföy reel, sabit kurla {2} {1}.",
   "Deposits reprice first; each policy move feeds the margin with a lag.": "Mevduat önce yeniden fiyatlanır; her politika hamlesi marja gecikmeli yansır.",
   "{0} straight monthly rises": "{0} aydır aralıksız artış",
-  "rising": "yükseliyor",
   "Stage 2 watchlist / not in the NPL ratio ({0})": "2. aşama yakın izleme / NPL'ye girmez (%{0})",
   "recovered from the {0}% trough in {1}": "{1} dönemindeki %{0} dip seviyesinden toparlandı",
   "within its 24-month range": "24 aylık aralığı içinde",
@@ -4570,5 +4567,9 @@
   "BDDK monthly financial-ratios table (Table 15), sector total — development & investment banks excluded, TL+FC": "BDDK aylık finansal rasyolar tablosu (Tablo 15), sektör toplamı — kalkınma ve yatırım bankaları hariç, TL+YP",
   "Loan / deposit — TL+FC, ex Dev & Inv": "Kredi / mevduat — TL+YP, kalkınma ve yatırım hariç",
   "Loan / deposit — TL+FC, all banks": "Kredi / mevduat — TL+YP, tüm bankalar",
-  "the same Table 15 row including development & investment banks, whose project-finance lending has no deposit counterpart.": "aynı Tablo 15 satırı; kalkınma ve yatırım bankaları dahil — bu bankaların proje finansmanı kredilerinin mevduat karşılığı yoktur."
+  "the same Table 15 row including development & investment banks, whose project-finance lending has no deposit counterpart.": "aynı Tablo 15 satırı; kalkınma ve yatırım bankaları dahil — bu bankaların proje finansmanı kredilerinin mevduat karşılığı yoktur.",
+  "{0} · no validation results stored": "{0} · doğrulama sonucu kayıtlı değil",
+  "{0} · all {1} statement checks pass": "{0} · {1} tablonun tüm kontrolleri geçti",
+  "{0} · checks fail for {1}": "{0} · kontrolleri geçmeyen tablolar: {1}",
+  "audited §4 · {0} · asset-weighted median across reporting banks": "Denetlenmiş finansal raporlar (Bölüm 4) · {0} · raporlayan bankaların aktif ağırlıklı medyanı"
 }

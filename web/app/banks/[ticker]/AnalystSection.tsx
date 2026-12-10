@@ -143,6 +143,22 @@ function MemoBody({ body }: { body: string }) {
   );
 }
 
+async function validationFor(
+  ticker: string,
+  period: string,
+  kind: string,
+): Promise<{ statement: string; checks_failed: number }[]> {
+  try {
+    return await cachedAll<{ statement: string; checks_failed: number }>(
+      "SELECT statement, checks_failed FROM bank_audit_validation " +
+        "WHERE bank_ticker = ? AND period = ? AND kind = ? ORDER BY statement",
+      [ticker, period, kind],
+    );
+  } catch {
+    return [];
+  }
+}
+
 export default async function AnalystSection({
   ticker,
   kind,
@@ -181,14 +197,24 @@ export default async function AnalystSection({
       : `${latest.opinion_type ?? "opinion n/a"}${latest.auditor ? ` (${latest.auditor})` : ""}`,
   ].join(" · ");
 
-  const [note, signals] = await Promise.all([
+  const [note, signals, checks] = await Promise.all([
     latestNote(ticker, kind),
     signalsFor(ticker, latest.period, kind),
+    validationFor(ticker, latest.period, kind),
   ]);
+  // The header states what the validator actually found for this quarter. It
+  // used to read "automated checks passed" for every bank, whatever the
+  // bank_audit_validation rows said.
+  const failing = checks.filter((c) => c.checks_failed > 0).map((c) => c.statement);
+  const checksMeta = checks.length === 0
+    ? tx("{0} · no validation results stored", { 0: latest.period })
+    : failing.length === 0
+      ? tx("{0} · all {1} statement checks pass", { 0: latest.period, 1: checks.length })
+      : tx("{0} · checks fail for {1}", { 0: latest.period, 1: failing.join(", ") });
 
   return (
     <section className="mt-8">
-      <SecHead title={tx("The analyst's read")} meta={tx("grounded on stored rows · automated checks passed")} className="mb-2" />
+      <SecHead title={tx("The analyst's read")} meta={checksMeta} className="mb-2" />
       <p className="mb-3 font-mono text-[9.5px] uppercase tracking-[0.06em] text-faint">{badge}</p>
 
       {latest.opinion_type === "qualified" && lead && (

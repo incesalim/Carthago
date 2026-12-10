@@ -18,7 +18,7 @@ const known = (v: number | null | undefined): v is number => v != null && Number
 const fact = (key: string, en: string, tr: string, value: number | null, asOf: string | null, unit: SignalFact["unit"] = "percent"): SignalFact => ({ key, label: t(en, tr), value, asOf, unit });
 const missing = t("The observations needed to evaluate this condition are unavailable.", "Bu koşulu değerlendirmek için gereken gözlemler mevcut değil.");
 const reserveSource = t("TCMB EVDS: weekly gross reserves TP.AB.TOPLAM; net reserves derived from (TP.BL054 − TP.BL122)/USD-TRY. Monthly forward/swap short position TP.DOVVARNC.K15 is carried from the nearest earlier published date, without interpolation.", "TCMB EVDS: haftalık brüt rezervler TP.AB.TOPLAM; net rezervler (TP.BL054 − TP.BL122)/USD-TL ile hesaplanır. Aylık vadeli döviz/swap kısa pozisyonu TP.DOVVARNC.K15, aradeğer üretmeden en yakın önceki yayımlanmış tarihten taşınır.");
-const auditSource = t("BRSA unconsolidated audit reports, §4 liquidity disclosures, asset-weighted aggregate of reporting peer banks. Quarterly audited observations; not a live weekly sector ratio.", "BDDK konsolide olmayan denetim raporları, §4 likidite açıklamaları, veri yayımlayan emsal bankaların aktif ağırlıklı toplamı. Üç aylık denetlenmiş gözlemlerdir; güncel haftalık sektör oranı değildir.");
+const auditSource = t("BRSA unconsolidated audit reports, §4 liquidity disclosures, asset-weighted median of reporting peer banks (LCR as Σ HQLA ÷ Σ net outflows where the components are disclosed). Quarterly audited observations; not a live weekly sector ratio.", "BDDK konsolide olmayan denetim raporları, §4 likidite açıklamaları, veri yayımlayan emsal bankaların aktif ağırlıklı medyanı (bileşenler açıklandığında LKO, Σ YKLV ÷ Σ net nakit çıkışı). Üç aylık denetlenmiş gözlemlerdir; güncel haftalık sektör oranı değildir.");
 
 /** Preserve the date-based, on-or-before 364-day comparator of the original liquidity page. */
 function yearAgo(rows: Pt[]): Pt | undefined {
@@ -109,21 +109,21 @@ export function buildLiquiditySignals(input: LiquiditySignalInput): SectorSignal
       id: "liquidity:lcr-floor", sector: "liquidity", state: lcrState,
       title: t("Liquidity coverage ratio", "Likidite karşılama oranı"),
       summary: lcrState === "unavailable" ? missing : lcrState === "active"
-        ? t("The asset-weighted LCR of reporting banks is below the 100% regulatory benchmark at the latest audited quarter. This aggregate does not establish each bank's compliance.", "Veri yayımlayan bankaların aktif ağırlıklı LKO'su son denetlenmiş çeyrekte %100 düzenleyici referansın altında. Bu toplulaştırılmış oran her bankanın mevzuata uyumunu göstermez.")
-        : t("The asset-weighted LCR of reporting banks is at least 100% at the latest available audited quarter.", "Veri yayımlayan bankaların aktif ağırlıklı LKO'su son mevcut denetlenmiş çeyrekte en az %100."),
-      criterion: t("The quarterly asset-weighted liquidity coverage ratio of reporting banks is below 100%. Observations come from audited §4 disclosures and must not be treated as a current weekly sector measure.", "Veri yayımlayan bankaların üç aylık aktif ağırlıklı likidite karşılama oranının %100'ün altında olması. Gözlemler denetlenmiş §4 açıklamalarından gelir; güncel haftalık sektör ölçütü olarak yorumlanmamalıdır."),
+        ? t("The asset-weighted median LCR of reporting banks is below the 100% regulatory benchmark at the latest audited quarter. This aggregate does not establish each bank's compliance.", "Veri yayımlayan bankaların aktif ağırlıklı medyan LKO'su son denetlenmiş çeyrekte %100 düzenleyici referansın altında. Bu toplulaştırılmış oran her bankanın mevzuata uyumunu göstermez.")
+        : t("The asset-weighted median LCR of reporting banks is at least 100% at the latest available audited quarter.", "Veri yayımlayan bankaların aktif ağırlıklı medyan LKO'su son mevcut denetlenmiş çeyrekte en az %100."),
+      criterion: t("The quarterly asset-weighted median liquidity coverage ratio of reporting banks is below 100%. Observations come from audited §4 disclosures and must not be treated as a current weekly sector measure.", "Veri yayımlayan bankaların üç aylık aktif ağırlıklı medyan likidite karşılama oranının %100'ün altında olması. Gözlemler denetlenmiş §4 açıklamalarından gelir; güncel haftalık sektör ölçütü olarak yorumlanmamalıdır."),
       rule: "lcr < 100%", asOf: date(lcr), cadence: "quarterly", source: auditSource, href: "/liquidity#liquidity-ratios",
-      facts: [fact("lcr", "Asset-weighted LCR", "Aktif ağırlıklı LKO", lcrNow, date(lcr))],
+      facts: [fact("lcr", "Asset-weighted median LCR", "Aktif ağırlıklı medyan LKO", lcrNow, date(lcr))],
     },
     {
       id: "liquidity:nsfr-floor", sector: "liquidity", state: nsfrState,
       title: t("Net stable funding ratio", "Net istikrarlı fonlama oranı"),
       summary: nsfrState === "unavailable" ? missing : nsfrState === "active"
-        ? t("The asset-weighted NSFR of reporting banks is below the 100% regulatory benchmark at the latest audited quarter. This aggregate does not establish each bank's compliance.", "Veri yayımlayan bankaların aktif ağırlıklı NİFO'su son denetlenmiş çeyrekte %100 düzenleyici referansın altında. Bu toplulaştırılmış oran her bankanın mevzuata uyumunu göstermez.")
-        : t("The asset-weighted NSFR of reporting banks is at least 100% at the latest available audited quarter.", "Veri yayımlayan bankaların aktif ağırlıklı NİFO'su son mevcut denetlenmiş çeyrekte en az %100."),
-      criterion: t("The quarterly asset-weighted net stable funding ratio of reporting banks is below 100%. Observations come from audited §4 disclosures and must not be treated as a current weekly sector measure.", "Veri yayımlayan bankaların üç aylık aktif ağırlıklı net istikrarlı fonlama oranının %100'ün altında olması. Gözlemler denetlenmiş §4 açıklamalarından gelir; güncel haftalık sektör ölçütü olarak yorumlanmamalıdır."),
+        ? t("The asset-weighted median NSFR of reporting banks is below the 100% regulatory benchmark at the latest audited quarter. This aggregate does not establish each bank's compliance.", "Veri yayımlayan bankaların aktif ağırlıklı medyan NİFO'su son denetlenmiş çeyrekte %100 düzenleyici referansın altında. Bu toplulaştırılmış oran her bankanın mevzuata uyumunu göstermez.")
+        : t("The asset-weighted median NSFR of reporting banks is at least 100% at the latest available audited quarter.", "Veri yayımlayan bankaların aktif ağırlıklı medyan NİFO'su son mevcut denetlenmiş çeyrekte en az %100."),
+      criterion: t("The quarterly asset-weighted median net stable funding ratio of reporting banks is below 100%. Observations come from audited §4 disclosures and must not be treated as a current weekly sector measure.", "Veri yayımlayan bankaların üç aylık aktif ağırlıklı medyan net istikrarlı fonlama oranının %100'ün altında olması. Gözlemler denetlenmiş §4 açıklamalarından gelir; güncel haftalık sektör ölçütü olarak yorumlanmamalıdır."),
       rule: "nsfr < 100%", asOf: date(nsfr), cadence: "quarterly", source: auditSource, href: "/liquidity#liquidity-ratios",
-      facts: [fact("nsfr", "Asset-weighted NSFR", "Aktif ağırlıklı NİFO", nsfrNow, date(nsfr))],
+      facts: [fact("nsfr", "Asset-weighted median NSFR", "Aktif ağırlıklı medyan NİFO", nsfrNow, date(nsfr))],
     },
     {
       id: "liquidity:re-dollarization", sector: "liquidity", state: dollarState,

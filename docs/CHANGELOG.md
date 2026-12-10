@@ -25,6 +25,52 @@ found, and still exits non-zero naming the missing table. The PPI MIG series
 (`TUIK.PPI.MIG_*`) stop at their last stored month until the table's new home
 is found; the `economy.inflation_ppi_mig` anchor (2026-05) still verifies.
 
+### Stage-3 / ECL misreads fixed, provisions now checked against the balance sheet (2026-12-10)
+
+An integrity review traced four published figures to the wrong table in the
+filing (all unconsolidated unless noted):
+
+- **QNBFB 2025Q3** S3 provision 2.31bn → **27.74bn** (coverage 6.2% → 74.2%). The
+  FC note "6.10.3 … None" leaked its FC-only scope past the numbered heading
+  "6.10.4", rejecting the real table; the "6.10.5 interest accruals" note won.
+- **ISCTR 2025Q2** S3 provision 4.66bn → **33.58bn**, gross 7.23bn → **51.07bn**
+  (same two causes, "f.8.3 / f.8.4 / f.8.5"). f.7 prints the 33.58bn total.
+- **ISCTR 2025Q3** S1/S2 ECL 6.64 / 8.38bn → **11.00 / 26.73bn**: the §7.2 stock
+  table wraps its values below the label, so the P&L *expense* note ("(Stage I)",
+  Roman) won.
+- **ATBANK, every quarter 2022–2026, both kinds**: the due-from-banks ECL table
+  under "4. Bankalara ilişkin bilgiler" was read as the loan ECL, so S3 ECL was 0.
+- Found by the new check: **ODEA unconsolidated, every quarter 2022–2026** stored
+  the P&L expense note as its S1/S2 ECL stock (ratio to BS 2.5 was 0.40–0.48).
+
+Extractor (`credit_quality.py`): numbered headings bound the FC-note scope; the
+NPL interest-accrual note is excluded; the borrower-category NPL note is summed
+across categories when every gross − provision = net identity and the printed
+parent foot (it replaces a first-category read, never an independent closing
+balance); §7.2 values wrapped onto the next line (either direction) are read and
+expense-note candidates (a Stage-3 row right below) are refused; a generic ECL
+heading under a banks/cash/securities note — including one carried from the
+previous page — is not the loan ECL. Measured on 321 filings (all 221
+unconsolidated 2025Q1–2026Q2, plus every ATBANK/ISCTR/ODEA/QNBFB filing from
+2022): only the partitions above changed, apart from COLENDI 2026Q2 losing a
+Stage-1 ECL that was also the expense note.
+
+Validator: `check_stages` adds `stages_bs_ecl` — Σ stage ECL ÷ |BS 2.5| must sit in
+[0.5, 1.05] when all three stage ECLs exist (`_STAGES_BS_ECL_BAND`, calibration
+in its comment: every partition under 0.5 on the snapshot was a defect).
+`check_audit_quality.py` adds alert-only `cov_drop` and `ecl_bs` scans for the
+0.5–0.8 range the band cannot separate from structure (PASHA, ICBCT).
+
+Web: the scorecard (`heatmapPanel`) and the sector stage, capital and liquidity
+aggregates drop a partition's metrics when its own validation for that statement
+fails (`validation-gate.ts`). Sector LCR is Σ HQLA ÷ Σ net outflows when ≥80% of
+the asset weight discloses components, else the asset-weighted median; NSFR is
+the asset-weighted median. The mean let COLENDI (2,316,303%) lift 2025Q2 to 403%.
+The bank page's "automated checks passed" header now states the stored result.
+
+Production: targeted `reextract-statement.yml` runs on `credit_quality` for the
+affected banks; see the run links in the PR thread.
+
 ### BDDK's renewed certificate is trusted again (2026-12-10)
 
 BDDK replaced its site certificate (the old leaf expired 2026-11-15) with one

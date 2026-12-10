@@ -814,7 +814,7 @@ export default async function LiquidityPage() {
         id="liquidity-ratios"
         title={tx("Liquidity ratios")}
         description={tx(
-          "audited §4 · {0} · asset-weighted across reporting banks",
+          "audited §4 · {0} · asset-weighted median across reporting banks",
           { 0: auditQ },
         )}
       >
