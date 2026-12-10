@@ -4,7 +4,7 @@ BRSA statements are self-validating: every 6-column row carries TL + FC =
 Total, every hierarchy parent equals the sum of its direct children (rows
 labelled "(-)" are contra lines and subtract), the grand-total row equals the
 sum of the roman sections, and total assets equal total liabilities + equity.
-The 2026-06 ECL incident (see docs/AUDIT_REWORK_PLAN.md) corrupted 17 banks
+The 2026-06 ECL incident (see docs/archive/AUDIT_REWORK_PLAN.md) corrupted 17 banks
 for four years of quarters while violating *all* of these identities — this
 module makes them a permanent extraction-time gate instead of post-incident
 fingerprint checks.

@@ -12,7 +12,7 @@ Metric definitions live in [METRICS.md](METRICS.md).
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | End-to-end cloud stack: data flow, the two-lane workflow model, R2 snapshots, KV caching, the spine-table guard. |
 | [PROJECT_STATE.md](PROJECT_STATE.md) | Snapshot of what's in the system **right now** — data coverage in D1, bank taxonomy, storage map, known issues. |
-| [CHANGELOG.md](CHANGELOG.md) | Dated history of pipeline / dashboard changes (split out of PROJECT_STATE). |
+| [CHANGELOG.md](CHANGELOG.md) | Dated history of pipeline / dashboard changes, newest first, from 2026-09. Older entries: [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md). |
 | [OPERATIONS.md](OPERATIONS.md) | How to run & maintain: the workflow schedule, manual recipes per lane, troubleshooting, disaster recovery. |
 | [METRICS.md](METRICS.md) | Authoritative metric reference — sources (BDDK/EVDS/TBB/TEFAS/BIST/KAP), bank-type taxonomy, currency conventions, dashboard placements. |
 | [BANKING_METRICS.md](BANKING_METRICS.md) | The 162-metric registry: what each metric means, how it's computed, and where it surfaces. |
@@ -67,6 +67,6 @@ their description; commands are typed.
 |---|---|
 | [REPRODUCING_CHARTS.md](REPRODUCING_CHARTS.md) | The chart-spec creation + verification loop (catalog, schema, `verify_chart_spec.py`). |
 | [regulation_followups.md](regulation_followups.md) | Tracking file for regulatory changes that need code updates. |
-| [AUDIT_REWORK_PLAN.md](AUDIT_REWORK_PLAN.md) | **Historical** — the completed 6-phase audit-quality rework. |
-| [RESUME_AUDIT_FIX.md](RESUME_AUDIT_FIX.md) | **Historical** — closure record of the 2026-06-12 balance-sheet ECL corruption fix. |
+| [AUDIT_REWORK_PLAN.md](archive/AUDIT_REWORK_PLAN.md) | **Historical** — the completed 6-phase audit-quality rework. |
+| [RESUME_AUDIT_FIX.md](archive/RESUME_AUDIT_FIX.md) | **Historical** — closure record of the 2026-06-12 balance-sheet ECL corruption fix. |
 | `knowledge/` | **Internal — gitignored (2026-08-04), on-disk only.** Dated, status-marked working notes: strategic + architecture reviews, build plans, evaluations, external-report distillations. Not a data source for any page, and not part of the public repo. |
