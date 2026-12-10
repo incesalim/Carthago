@@ -32,7 +32,6 @@ import { profitabilityInsights } from "@/app/lib/insights";
 import { seriesFinding } from "@/app/lib/chart-findings";
 import { withLlmHeadline } from "@/app/lib/read-headlines";
 import {
-  ChartFoot,
   Levels,
   Movers,
   SecHead,
@@ -442,9 +441,8 @@ export default async function ProfitabilityPage() {
                     CPI: "CPI 12m avg",
                   }}
                   title={tx("Return on equity and inflation")}
-                  description={tx("ROE, year-to-date annualized (BDDK; resets each January) vs the 12-month rolling average of CPI y/y, %, monthly")}
-                  yFormat="pct"
-                  decimals={1}
+                  description={tx("Sector, private and state ROE against the 12-month average of CPI y/y, the real-return hurdle.")}
+                  metric="roe"
                   height={320}
                   hero={BANK_TYPES.SECTOR}
                 />)}
@@ -494,10 +492,8 @@ export default async function ProfitabilityPage() {
           description={<><span className="block">{tx(seriesFinding(roe.filter((r) => r.bank_type_code === BANK_TYPES.SECTOR), {
               noun: "ROE",
               decimals: 1,
-            }, tx.locale) ?? "ROE — annualized, by group")}</span><span className="mt-1 block">{tx("return on equity, %, annualized (ytd × 12/month) · by ownership group")}</span></>}
-          source={<ChartFoot data={roe} labels={BANK_TYPE_LABELS} decimals={1} deltaPeriods={12} />}
-          yFormat="pct"
-          decimals={1}
+            }, tx.locale) ?? "ROE — annualized, by group")}</span></>}
+          metric="roe"
           deltaPeriods={12}
           deltaLabel="12m"
           height={320}
@@ -509,10 +505,7 @@ export default async function ProfitabilityPage() {
               data={roa}
               seriesLabels={BANK_TYPE_LABELS}
               title={tx("Return on assets by bank group")}
-              description={tx("return on assets, %, annualized · by ownership group")}
-              source={<ChartFoot data={roa} labels={BANK_TYPE_LABELS} decimals={2} deltaPeriods={12} />}
-              yFormat="pct"
-              decimals={2}
+              metric="roa"
               height={320}
               zeroLine
                />
@@ -668,23 +661,10 @@ export default async function ProfitabilityPage() {
                     ciNow != null && ci12 != null,
                     tx("Costs take {0} of income — {1} over 12 months", { 0: fmtPct(ciNow), 1: signedPp((ciNow ?? 0) - (ci12 ?? 0), 1) }),
                   ],
-                ) ?? "Cost / income")}</span><span className="mt-1 block">{tx("operating costs ÷ (net interest + non-interest income), %, trailing 12 months · sector")}</span></>}
-              source={
-                <div className="flex flex-wrap gap-x-4 gap-y-1">
-                  <span>{tx("LATEST ")}<b className="font-semibold text-foreground">{tx(fmtPct(ciNow))}</b>
-                  </span>
-                  <span>{tx("A YEAR AGO ")}<b className="font-semibold text-foreground">{tx(fmtPct(ci12))}</b>
-                  </span>
-                  <span>
-                    Δ 12M{" "}
-                    <b className="font-semibold text-foreground">
-                      {tx(ciNow != null && ci12 != null ? signedPp(ciNow - ci12, 1) : "—")}
-                    </b>
-                  </span>
-                </div>
-              }
-              yFormat="pct"
-              decimals={1}
+                ) ?? "Cost / income")}</span></>}
+              metric="cost_income"
+              deltaPeriods={12}
+              deltaLabel="12m"
               height={320}
               hero="CI"
             />
@@ -717,10 +697,8 @@ export default async function ProfitabilityPage() {
                     nimD != null,
                     tx("Net interest margin {0} over 12 months", { 0: signedPp(nimD ?? 0, 2) }),
                   ],
-                ) ?? "Net interest margin — by group")}</span><span className="mt-1 block">{tx("net interest margin, annualized %, monthly · by ownership group")}</span></>}
-              source={<ChartFoot data={nim} labels={BANK_TYPE_LABELS} decimals={2} deltaPeriods={12} />}
-              yFormat="pct"
-              decimals={2}
+                ) ?? "Net interest margin — by group")}</span></>}
+              metric="nim"
               height={320}
                />
 <SectorTrend deltaPeriods={12} deltaLabel="12m" mode="groups"
@@ -728,10 +706,7 @@ export default async function ProfitabilityPage() {
               data={opex}
               seriesLabels={BANK_TYPE_LABELS}
               title={tx("Operating costs relative to average assets")}
-              description={tx("opex ÷ avg assets, annualized %, monthly · by ownership group")}
-              source={<ChartFoot data={opex} labels={BANK_TYPE_LABELS} decimals={2} deltaPeriods={12} />}
-              yFormat="pct"
-              decimals={2}
+              metric="opex_assets"
               height={320}
                />
 <SectorTrend deltaPeriods={12} deltaLabel="12m" mode="groups"
@@ -739,10 +714,7 @@ export default async function ProfitabilityPage() {
               data={fees}
               seriesLabels={BANK_TYPE_LABELS}
               title={tx("Fee and commission share of revenue")}
-              description={tx("fees & commissions ÷ total revenue, %, monthly · by ownership group")}
-              source={<ChartFoot data={fees} labels={BANK_TYPE_LABELS} decimals={1} deltaPeriods={12} />}
-              yFormat="pct"
-              decimals={1}
+              metric="fees_revenue"
               height={320}
                />
 </SectorSection>
