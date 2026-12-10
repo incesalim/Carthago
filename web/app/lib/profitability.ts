@@ -227,3 +227,29 @@ export function costIncome(pnl: readonly PnlRow[]): { period: string; value: num
     })
     .filter((p): p is { period: string; value: number } => p != null);
 }
+
+/**
+ * Trailing twelve months from a published YTD-annualized ratio (Table 15 ROE,
+ * ROA, NIM, opex/assets). The published ratio restarts every January — one
+ * month of profit, annualized — so a chart of it dips each year without any
+ * event behind it. De-annualize to the year-to-date share, then
+ *   ttm(m) = ytd(m) + ytd(prior Dec) − ytd(prior year, month m),
+ * each piece on its own published average base. December is the year itself.
+ * A month whose prior December or prior same month is missing is left out,
+ * never estimated.
+ */
+export function ttmFromYtdAnnualized<T extends { period: string; bank_type_code: string; value: number }>(rows: readonly T[]): T[] {
+  const by = new Map(rows.map((r) => [`${r.bank_type_code}|${r.period.slice(0, 7)}`, r.value]));
+  const out: T[] = [];
+  for (const r of rows) {
+    const year = Number(r.period.slice(0, 4));
+    const month = Number(r.period.slice(5, 7));
+    if (!Number.isFinite(year) || !(month >= 1 && month <= 12)) continue;
+    if (month === 12) { out.push(r); continue; }
+    const dec = by.get(`${r.bank_type_code}|${year - 1}-12`);
+    const prior = by.get(`${r.bank_type_code}|${year - 1}-${String(month).padStart(2, "0")}`);
+    if (dec == null || prior == null) continue;
+    out.push({ ...r, value: dec + ((r.value - prior) * month) / 12 });
+  }
+  return out;
+}

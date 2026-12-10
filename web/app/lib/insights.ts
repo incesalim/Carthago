@@ -143,7 +143,7 @@ export function overviewInsights(d: {
     // TL+FC, because that is what the published ratio measures. The link goes to
     // /liquidity, where the TL-only book is read — a different, hotter number, so
     // the sentence has to say which one it is quoting. See lib/ldr.ts.
-    text: tx("Loan-to-deposit (TL+FC, Table 15) {0} — funding {1}.", {0: pct(ldr), 1: ldr != null && ldr > 110 ? "stretched" : "comfortable"}),
+    text: tx("Loan-to-deposit (TL+FC, Table 15) {0}.", {0: pct(ldr)}),
     tone: ldr != null && ldr > 120 ? "warn" : "neutral",
     href: "/liquidity",
   });
@@ -156,7 +156,7 @@ export function overviewInsights(d: {
   if (cards != null && gpl != null && sme != null && nplD != null && nplD > 0.03) {
     items.push({
       label: tx("Growth vs credit quality"),
-      text: tx("Cards {0}, general-purpose {1} and SME loans {2} y/y are still outgrowing the book while NPLs rise — volume is running ahead of credit quality.", {0: pct(cards), 1: pct(gpl), 2: pct(sme)}),
+      text: tx("Cards {0}, general-purpose {1} and SME loans {2} y/y, while the NPL ratio rises.", {0: pct(cards), 1: pct(gpl), 2: pct(sme)}),
       tone: "warn",
       href: "/asset-quality",
     });
@@ -168,7 +168,7 @@ export function overviewInsights(d: {
   const grow = ay != null && ay >= 0 ? "growing" : "shrinking";
   const headline =
     tx("As of {0}: the sector is {1} (assets {2} y/y); ROE is {3} nominal, ", {0: period ?? "—", 1: grow, 2: pct(ay), 3: pct(roe)}) +
-    tx("with NPL at {0} and capital {1} the minimum at {2}.", {0: pct(npl, 2), 1: buffer != null && buffer >= 4 ? "comfortably above" : "above", 2: pct(car)});
+    tx("with NPL at {0} and capital adequacy at {1}.", {0: pct(npl, 2), 1: pct(car)});
 
   return { asOf: period, headline, items };
 }
@@ -253,7 +253,7 @@ export function creditInsights(d: {
   if (st != null && pr != null) {
     items.push({
       label: tx("Bank groups"),
-      text: tx("{0} banks lead the lending cycle — {1} vs {2} y/y ({3} gap).", {0: st >= pr ? "State" : "Private", 1: pct(Math.max(st, pr)), 2: pct(Math.min(st, pr)), 3: ppStr(Math.abs(st - pr))}),
+      text: tx("{0} banks grow faster: {1} vs {2} y/y ({3} gap).", {0: st >= pr ? "State" : "Private", 1: pct(Math.max(st, pr)), 2: pct(Math.min(st, pr)), 3: ppStr(Math.abs(st - pr))}),
       tone: "neutral",
     });
   }
@@ -342,7 +342,7 @@ export function depositsInsights(d: {
   if (l != null) {
     items.push({
       label: tx("Loan-to-deposit ratio"),
-      text: tx("Loan-to-deposit (TL+FC, published) at {0} — {1}.", {0: pct(l), 1: l > 110 ? "stretched; growth leans on non-deposit funding" : l > 95 ? "fully lent" : "comfortable"}),
+      text: tx("Loan-to-deposit (TL+FC, published) at {0}.", {0: pct(l)}),
       tone: l > 110 ? "warn" : "neutral",
       href: "/liquidity",
     });
@@ -401,7 +401,7 @@ export function assetQualityInsights(d: {
       label: tx("Stage 2 coverage"),
       text:
         tx("The Stage-2 watchlist is {0} of loans at {1} cover, against ", {0: pct(L.stage2Share), 1: pct(L.cov2)}) +
-        tx("Stage 3 at {0} — lower cover is expected on a book that is not impaired, but it is where the next NPLs come from.", {0: pct(L.cov3)}),
+        tx("Stage 3 at {0}.", {0: pct(L.cov3)}),
       tone: L.cov2 < L.cov3 / 5 ? "warn" : "neutral",
     });
   }
@@ -414,8 +414,7 @@ export function assetQualityInsights(d: {
       label: tx("NPL formation and recoveries"),
       text:
         tx("NPL formation ran {0}× the prior year in {1} ", {0: d.formationMultiple.toFixed(1), 1: r.year}) +
-        tx("(net +₺{0}bn), and exits are {1}% collections — ", {0: Math.round(r.net), 1: r.collectionShare.toFixed(0)}) +
-        tx("not write-offs or sales. The book is genuinely deteriorating; the ratio is not being managed down."),
+        tx("(net +₺{0}bn), and exits are {1}% collections, not write-offs or sales.", {0: Math.round(r.net), 1: r.collectionShare.toFixed(0)}),
       tone: r.net > 0 && d.formationMultiple >= 1.5 ? "warn" : "neutral",
     });
   }
@@ -426,7 +425,7 @@ export function assetQualityInsights(d: {
     const gw = direction(g, VERBS.size, { flat: 1, sharp: Number.POSITIVE_INFINITY });
     items.push({
       label: tx("Non-performing loan stock"),
-      text: tx("{0} — the ratio is a slow summary of a fast-moving stock.", {0: gw === VERBS.size.flat
+      text: tx("{0}.", {0: gw === VERBS.size.flat
           ? "The NPL stock is flat y/y"
           : tx("The NPL stock {0} {1} y/y", {0: gw, 1: pct(Math.abs(g))})}),
       tone: g > 60 ? "warn" : "neutral",
@@ -450,7 +449,7 @@ export function assetQualityInsights(d: {
   if (c != null) {
     items.push({
       label: tx("Provision coverage"),
-      text: tx("Provision coverage {0} of gross NPL{1}{2}.", {0: pct(c), 1: cD != null ? tx(" ({0} m/m)", {0: ppStr(cD)}) : "", 2: cD != null && cD < -0.3 ? " — slipping as the book seasons" : ""}),
+      text: tx("Provision coverage {0} of gross NPL{1}{2}.", {0: pct(c), 1: cD != null ? tx(" ({0} m/m)", {0: ppStr(cD)}) : "", 2: ""}),
       tone: cD != null && cD < -0.3 ? "warn" : "neutral",
     });
   }
@@ -464,7 +463,7 @@ export function assetQualityInsights(d: {
         : { name: "SME", v: sme as number };
     items.push({
       label: tx("Credit segments"),
-      text: tx("Stress is concentrated in {0} ({1} NPL){2}.", {0: worst.name, 1: pct(worst.v, 2), 2: cards != null && sme != null ? tx(" — vs {0} for {1}", {0: pct(Math.min(cards, sme), 2), 1: cards >= sme ? "SME" : "retail cards"}) : ""}),
+      text: tx("The highest segment NPL ratio is {0} ({1}){2}.", {0: worst.name, 1: pct(worst.v, 2), 2: cards != null && sme != null ? tx(" — vs {0} for {1}", {0: pct(Math.min(cards, sme), 2), 1: cards >= sme ? "SME" : "retail cards"}) : ""}),
       tone: n != null && worst.v > 2 * n ? "warn" : "neutral",
       href: "/credit",
     });
@@ -480,7 +479,7 @@ export function assetQualityInsights(d: {
         ? tx(" — with formation running {0}× and exits that are collections, not write-offs.", {0: d.formationMultiple.toFixed(1)})
         : ".")
     : tx("Headline NPLs at {0} with coverage at {1}{2}; ", {0: pct(n, 2), 1: pct(c), 2: cD != null && cD < -0.3 ? " and slipping" : ""}) +
-      tx("the audited staging ladder — where the next NPLs come from — is not yet available.");
+      tx("the audited staging ladder is not yet available.");
 
   return { asOf: period, headline, items };
 }
@@ -530,8 +529,8 @@ export function capitalInsights(d: {
       label: tx("Equity growth"),
       text:
         bs == null
-          ? tx("Equity is compounding {0} y/y — the generation side of the ratio.", {0: pct(eq)})
-          : tx("Equity is compounding {0} y/y — capital generation {1} the {2} nominal balance-sheet cycle.", {0: pct(eq), 1: eq >= bs ? "keeps pace with" : "trails", 2: pct(bs)}),
+          ? tx("Equity {0} y/y.", {0: pct(eq)})
+          : tx("Equity {0} y/y, against assets {1} y/y.", {0: pct(eq), 1: pct(bs)}),
       tone: bs != null && eq < bs ? "warn" : "neutral",
       href: "/profitability",
     });
@@ -549,7 +548,7 @@ export function capitalInsights(d: {
 
   const headline =
     tx("The sector holds a {0}pp buffer over the {1}% target ratio (CAR {2}", {0: buffer != null ? buffer.toFixed(1) : "—", 1: CAR_TARGET, 2: pct(car)}) +
-    tx("{0}); the question is whether {1} equity growth keeps funding the balance sheet.", {0: cet1 != null ? tx(", CET1 {0}", {0: pct(cet1)}) : "", 1: pct(eq)});
+    tx("{0}); equity {1} y/y.", {0: cet1 != null ? tx(", CET1 {0}", {0: pct(cet1)}) : "", 1: pct(eq)});
 
   return { asOf: period, headline, items };
 }
@@ -572,7 +571,7 @@ export function profitabilityInsights(d: {
   if (roe != null) {
     items.push({
       label: tx("Return on equity"),
-      text: tx("ROE {0} nominal{1}.", {0: pct(roe), 1: real != null ? tx(" — Fisher-deflated by 12m-avg CPI: {0}{1}% real, so {2}", {0: real >= 0 ? "+" : "", 1: real.toFixed(1), 2: real > 5 ? "solidly positive" : real > 0 ? "barely positive" : "negative"}) : ""}),
+      text: tx("ROE {0} nominal{1}.", {0: pct(roe), 1: real != null ? tx(" — Fisher-deflated by 12m-avg CPI: {0}{1}% real", {0: real >= 0 ? "+" : "", 1: real.toFixed(1)}) : ""}),
       tone: real != null && real < 0 ? "warn" : real != null && real > 5 ? "positive" : "neutral",
     });
   }
@@ -582,7 +581,7 @@ export function profitabilityInsights(d: {
   if (nim != null) {
     items.push({
       label: tx("Net interest margin"),
-      text: tx("NIM {0}{1}.", {0: pct(nim, 2), 1: nimD != null ? tx(" ({0} m/m — margins {1})", {0: ppStr(nimD), 1: nimD > 0.05 ? "widening as funding reprices down" : nimD < -0.05 ? "compressing" : "flat"}) : ""}),
+      text: tx("NIM {0}{1}.", {0: pct(nim, 2), 1: nimD != null ? tx(" ({0} m/m)", {0: ppStr(nimD)}) : ""}),
       tone: nimD != null && nimD > 0.05 ? "positive" : nimD != null && nimD < -0.05 ? "warn" : "neutral",
       href: "/rates",
     });
@@ -590,7 +589,7 @@ export function profitabilityInsights(d: {
 
   const roa = last(d.roa);
   if (roa != null) {
-    items.push({ label: tx("Return on assets"), text: tx("ROA {0} — the leverage-free read on the same earnings.", {0: pct(roa, 2)}), tone: "neutral" });
+    items.push({ label: tx("Return on assets"), text: tx("ROA {0}.", {0: pct(roa, 2)}), tone: "neutral" });
   }
 
   const opex = last(d.opex);
@@ -598,15 +597,15 @@ export function profitabilityInsights(d: {
   if (opex != null) {
     items.push({
       label: tx("Operating costs"),
-      text: tx("Operating cost {0} of assets{1} — inflation passes through wages with a lag.", {0: pct(opex, 2), 1: opexD != null ? tx(" ({0} {1} m/m)", {0: opexD <= 0 ? "improving" : "deteriorating", 1: ppStr(opexD)}) : ""}),
+      text: tx("Operating cost {0} of assets{1}.", {0: pct(opex, 2), 1: opexD != null ? tx(" ({0} m/m)", {0: ppStr(opexD)}) : ""}),
       tone: opexD != null && opexD > 0.05 ? "warn" : "neutral",
     });
   }
 
   const headline =
-    tx("The sector earns {0} on equity — {1} inflation", {0: pct(roe), 1: real != null ? (real > 5 ? "comfortably above" : real > 0 ? "roughly at" : "below") : "vs"}) +
+    tx("The sector earns {0} on equity", {0: pct(roe)}) +
     `${real != null ? tx(" ({0}{1}% real)", {0: real >= 0 ? "+" : "", 1: real.toFixed(1)}) : ""} — ` +
-    tx("with NIM at {0}{1}.", {0: pct(nim, 2), 1: nimD != null && nimD > 0.05 ? " and widening" : nimD != null && nimD < -0.05 ? " and compressing" : ""});
+    tx("with NIM at {0}.", {0: pct(nim, 2)});
 
   return { asOf: period, headline, items };
 }

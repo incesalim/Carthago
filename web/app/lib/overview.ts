@@ -16,7 +16,7 @@ import { realRate } from "./real-terms";
 type Translate = (text: string, slots?: Record<string | number, unknown>) => string;
 
 export const pct = (v: number | null | undefined, d: number) => (v == null ? "—" : `${v.toFixed(d)}%`);
-export const signedPt = (v: number, d: number) => `${v < 0 ? "−" : "+"}${Math.abs(v).toFixed(d)} pt`;
+export const signedPt = (v: number, d: number) => `${v < 0 ? "−" : "+"}${Math.abs(v).toFixed(d)} pp`;
 
 export interface Tile {
   value: number | null;
@@ -45,7 +45,7 @@ export function tile(rows: readonly Point[], month: string, compare: string): Ti
   };
 }
 
-/** "−2.1 pt vs Oct 2025", or null. */
+/** "−2.1 pp vs Oct 2025", or null. */
 export function deltaNote(t: Tile, decimals: number, tx: Translate): string | null {
   if (t.delta == null || t.comparePeriod == null) return null;
   return tx("{0} vs {1}", { 0: signedPt(t.delta, decimals), 1: monthLabel(t.comparePeriod) });

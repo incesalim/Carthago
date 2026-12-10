@@ -10,6 +10,7 @@
  * the pages, but a mismatch can only under-deliver, never mislead. Adding/removing
  * a tab = edit READ_COMPUTERS + wrap (or unwrap) its page's <Takeaway>.
  */
+import { ttmFromYtdAnnualized } from "./profitability";
 import {
   assetQualityInsights,
   capitalInsights,
@@ -126,7 +127,7 @@ async function overviewRead(): Promise<TabTakeaway> {
   const s = [BANK_TYPES.SECTOR];
   const [assetsYoY, loansYoY, depositsYoY, npl, car, ldr, roe] = await Promise.all([
     totalAssetsYoY(s), totalLoansYoY(s), totalDepositsYoY(s),
-    ratioNpl(s), ratioCar(s), ratioLdr(s), ratioRoe(s),
+    ratioNpl(s), ratioCar(s), ratioLdr(s), ratioRoe(s).then(ttmFromYtdAnnualized),
   ]);
   return overviewInsights({ assetsYoY, loansYoY, depositsYoY, npl, car, ldr, roe });
 }
@@ -222,7 +223,8 @@ async function capitalRead(): Promise<TabTakeaway> {
 async function profitabilityRead(): Promise<TabTakeaway> {
   const s = [BANK_TYPES.SECTOR];
   const [roe, roa, nim, opex, cpiRaw] = await Promise.all([
-    ratioRoe(s), ratioRoa(s), ratioNim(s), ratioOpex(s),
+    ratioRoe(s).then(ttmFromYtdAnnualized), ratioRoa(s).then(ttmFromYtdAnnualized),
+    ratioNim(s).then(ttmFromYtdAnnualized), ratioOpex(s).then(ttmFromYtdAnnualized),
     evdsSeries("TP.TUKFIY2025.GENEL", 10),
   ]);
   // CPI 12m-rolling-average YoY from monthly CPI levels (mirrors the page).

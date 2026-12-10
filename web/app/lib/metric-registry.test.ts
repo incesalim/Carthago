@@ -6,7 +6,7 @@ import { METRICS, metricCaption, type MetricDef } from "./metric-registry";
 describe("metric registry", () => {
   it("builds one caption from the definition", () => {
     expect(metricCaption("roe")).toBe(
-      "%, monthly, YTD annualized, resets each January · net profit / average equity · BDDK monthly bulletin, Table 15",
+      "%, monthly, trailing 12 months, from the published YTD ratio · net profit / average equity · BDDK monthly bulletin, Table 15",
     );
     expect(metricCaption("npl_ratio")).toBe("%, monthly · non-performing / total cash loans, gross · BDDK monthly bulletin, Table 15");
   });

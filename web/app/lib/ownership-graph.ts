@@ -141,7 +141,8 @@ const ENTITY_TO_TICKER: Record<string, string> = {
   "ARAP-TÜRK BANKASI A.Ş": "ATBANK",
 };
 
-const isToplam = (h: string | null) => /^toplam$/i.test((h ?? "").trim());
+// "Toplam", and the labelled form "Toplam (total)" some KAP forms carry.
+const isToplam = (h: string | null) => /^(toplam|total)\b/i.test((h ?? "").trim());
 const isDiger = (h: string | null) =>
   (h ?? "").trim().toLocaleUpperCase("tr-TR") === "DİĞER";
 

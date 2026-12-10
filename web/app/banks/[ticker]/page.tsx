@@ -938,7 +938,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   // dispersed-ownership bank, and picking by size alone crowned Akbank's owner
   // as "DİĞER 59.3%" while Sabancı Holding sat one tab away at 40.8%.
   const holderRows = ownership.filter(
-    (r) => r.item === "shareholder" && !/^toplam$/i.test((r.holder ?? "").trim()),
+    (r) => r.item === "shareholder" && !/^(toplam|total)\b/i.test((r.holder ?? "").trim()),
   );
   const topHolder = holderRows
     .filter((r) => !isFreeFloatHolder(r.holder))

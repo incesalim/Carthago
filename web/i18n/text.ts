@@ -30,6 +30,10 @@ export interface Text {
  * English is the source catalogue; unknown/source-provided text is preserved.
  * Never infer or modify a numerical value while translating a label.
  */
+/** A bare ISO month or day ("2026-10", "2026-10-30"): shown as "Oct 2026" / "Oct 30, 2026"
+ * in English too, so a date never reads in two styles on one page. */
+const ISO_DATE = /^\d{4}-\d{2}(?:-\d{2})?$/;
+
 export function createText(locale: string): Text {
   const translate = <T>(value: T, values?: Readonly<Record<string, unknown>>): T => {
     if (typeof value !== "string") return value;
@@ -38,7 +42,7 @@ export function createText(locale: string): Text {
     const start = value.match(/^\s*/)?.[0] ?? "";
     const end = value.match(/\s*$/)?.[0] ?? "";
     const template = translated === undefined
-      ? locale === "tr" ? formatDateLabel(formatUnitLabel(value, locale), locale) : value
+      ? locale === "tr" ? formatDateLabel(formatUnitLabel(value, locale), locale) : ISO_DATE.test(key) ? formatDateLabel(key, locale) : value
       : start + translated + end;
     if (!values) return template as T;
     // Explicit slots preserve signs, units and missing data. Never parse or

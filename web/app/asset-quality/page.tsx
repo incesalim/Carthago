@@ -958,12 +958,7 @@ export default async function AssetQualityPage() {
                   {tx(rollNow.collectionShare.toFixed(0))}
                   {tx("% collections")}
                 </b>{" "}
-                {tx("— not write-offs or sales.")}{" "}
-                <em>
-                  {tx(
-                    "The ratio is not being managed down; the book is genuinely deteriorating.",
-                  )}
-                </em>
+                {tx("— not write-offs or sales.")}
               </p>
             )}
           </SectorPanel>

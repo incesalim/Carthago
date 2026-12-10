@@ -149,3 +149,27 @@ describe("avgStock / costIncome", () => {
     expect(costIncomeTtm([{ ...rows[2], opex: null }, rows[1], rows[0]]).map((r) => r.period)).toEqual(["2025-12"]);
   });
 });
+
+describe("ttmFromYtdAnnualized", () => {
+  const row = (period: string, value: number) => ({ period, bank_type_code: "10001", value });
+  it("removes the January restart and keeps December as the year", async () => {
+    const { ttmFromYtdAnnualized } = await import("./profitability");
+    // A flat 24%/yr earner published YTD-annualized prints 24 every month;
+    // TTM must also read 24, including January.
+    const flat = ["2024-01", "2024-06", "2024-12", "2025-01", "2025-06", "2025-12"].map((p) => row(p, 24));
+    expect(ttmFromYtdAnnualized(flat).map((r) => [r.period, r.value])).toEqual([
+      ["2024-12", 24], ["2025-01", 24], ["2025-06", 24], ["2025-12", 24],
+    ]);
+  });
+  it("weights the new months by their share of the year", async () => {
+    const { ttmFromYtdAnnualized } = await import("./profitability");
+    // 2024: 24 all year. Jan 2025 prints 12 annualized (1% that month).
+    const rows = [row("2024-01", 24), row("2024-12", 24), row("2025-01", 12)];
+    const jan = ttmFromYtdAnnualized(rows).find((r) => r.period === "2025-01");
+    expect(jan?.value).toBeCloseTo(24 + (12 - 24) / 12, 10); // 23
+  });
+  it("leaves out a month whose prior inputs are missing", async () => {
+    const { ttmFromYtdAnnualized } = await import("./profitability");
+    expect(ttmFromYtdAnnualized([row("2025-03", 20), row("2024-12", 22)]).map((r) => r.period)).toEqual(["2024-12"]);
+  });
+});
