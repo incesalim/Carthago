@@ -10,7 +10,7 @@ belongs to, and its **class**:
 - **operational** — run by hand or `/admin` for an ongoing purpose (backfills, repairs).
 - **diagnostic** — inspection / profiling only; in `scripts/diagnostics/` (plus a
   few by-hand tools listed in the lane tables).
-- **archived** — one-off campaign / migration that's done; in `scripts/archive/` for reference.
+- **archived** — one-off campaign / migration that is done: delete it and leave a line under "Archived" below; git history keeps the code.
 
 This index is itself CI-gated: `check_scripts_index.py` fails the build when a
 script exists with no row here, or a row names a script that is gone.
@@ -204,19 +204,8 @@ locally → **one** D1 push → snapshot; it stops after discovery when nothing 
 | `backfill_npl_history.py` | Re-extract NPL Stage-3 movement history (chunked by period). | operational backfill |
 
 
-## Archived (`scripts/archive/`) — done, kept for reference
-`extract_all_audit_reports.py`, `scrape_all_banks.py` (local-PDF flow, replaced by R2-based
-`sync_audit_reports`), `migrate_pdfs_to_r2.py` (one-time R2 migration), `reextract_all.py`
-(superseded by `backfill_extraction --banks ALL`), `validate_pl_fix.py` / `audit_extraction.py`
-(fix-verification), `generate_d1_migrations.py` (one-time D1 seed), the historical data
-backfills `backfill_2020_2023.py` / `backfill_weekly_2020_2023.py` / `backfill_weekly_2y.py` /
-`update_db_2026.py`, and the 2026-06 audit-repair one-offs: `_eq_failreport.py`
-(equity-change failure listing), `ocr_statement.py` (easyocr experiment for image-only
-statements — superseded by the manual-overlay path), `normalize_hierarchy_keys.py` (one-time
-trailing-dot hierarchy-key migration; the loader now normalises on write), and
-`load_partitions_batch.py` (batch variant of `load_partition` for the manual-transcription
-campaign). Archived 2026-08-16, the frozen-lane cleanup trio:
-`dedup_hierarchy_rows.py` (one-time removal of duplicate/junk hierarchy rows from the
-frozen BS/P&L tables), its OCI sibling `clean_oci_header_rows.py` (page-artefact rows
-in `bank_audit_oci`), and `normalize_roman_hierarchy.py` (one-time roman-hierarchy
-normalization, companion to `loader._canon_hier`).
+## Archived — removed 2026-12-10
+The 18 finished one-shots that lived in `scripts/archive/` (the local-PDF and R2
+migration flow, the 2020–2023 history backfills, the 2026-06 audit-repair one-offs
+and the 2026-08-16 frozen-lane cleanup trio) were deleted. Nothing imported or ran
+them. They remain in git history: `git show db36ea6:scripts/archive/<name>.py`.
