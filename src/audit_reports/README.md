@@ -41,10 +41,9 @@ Cloudflare D1 (bddk-data)  ←  ←  ←  ←  ←  ←  ←  ←  ←  ←  ←
 In production this runs inside `.github/workflows/refresh-audit.yml`, daily
 during the quarterly filing windows, on its own lane (`data/bank_audit.db`,
 R2 `state/bank_audit.db.gz`, concurrency group `bddk-audit`). The
-`sync_audit_reports.py` orchestrator is the single entry point (the old local
-one-offs `scrape_all_banks.py` / `extract_all_audit_reports.py` were deleted 2026-12-10).
-
-
+`sync_audit_reports.py` orchestrator is the single entry point;
+`scripts/archive/scrape_all_banks.py` and `extract_all_audit_reports.py` are
+retired local one-offs.
 
 ## What's stored
 

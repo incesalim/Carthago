@@ -127,7 +127,7 @@ buckets:
 | **Publish** | Local SQLite → D1 / R2 | `push_to_d1.py` (the one D1 writer), `push_from_scratch.py`, `build_api_catalog.py`, `sync_audit_expected.py --push`, `seed_audit_db.py` |
 | **Repair** | Targeted correction of stored rows | `reextract_statement.py`, `purge_partition.py`, `repair_missing_audit_rows.py`, `repair_audit_roles.py`, `repair_loans_zeros.py`, `audit_correct.py`, `apply_overrides.py`, `load_partition.py`, `revalidate_audit_db.py` |
 | **Diagnose** | Read-only inspection; writes nothing | `check_*.py` gates, `healthcheck.py`, `audit_narrow_vs_wide.py`, `triage_partitions.py`, `watch_cross_period.py`, `scripts/diagnostics/*` |
-| **One-off / archive** | Finished campaigns and by-hand generators | `generate_presentation.py`, `make_brand_assets.py`, `fetch_bank_logos.py`, `compute_bank_metrics.py` |
+| **One-off / archive** | Finished campaigns and by-hand generators | `scripts/archive/*`, `generate_presentation.py`, `make_brand_assets.py`, `fetch_bank_logos.py`, `compute_bank_metrics.py` |
 
 **The gates are part of the code, not an afterthought.** `check_*.py` scripts fail
 CI when their guarded inventory drifts — the scripts index, the docsworkflows

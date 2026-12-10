@@ -31,6 +31,7 @@ scripts/
 │   ── detect.py, score_reports.py, prepare_filing_text.py, …
 │
 ├── scratch/                  completed one-off benches/probes (read-only)
+├── archive/                  retired one-shots, kept for the record
 ├── brand/                    brand asset binaries
 │
 └── *.py                      everything else — the load-bearing core
@@ -59,7 +60,7 @@ The same six stages as `docs/SYSTEM_MAP.md` §4, with representative scripts.
 | **Publish** | Local SQLite → D1 / R2. | `push_to_d1.py` (the only D1 writer), `push_from_scratch.py`, `build_api_catalog.py`, `sync_audit_expected.py`, `seed_audit_db.py` |
 | **Repair** | Targeted correction of stored rows. | `purge_partition.py`, `repair_missing_audit_rows.py`, `repair_audit_roles.py`, `repair_loans_zeros.py`, `audit_correct.py`, `apply_overrides.py`, `load_partition.py`, `revalidate_audit_db.py` |
 | **Diagnose** | Read-only; writes nothing. | `check_*.py`, `healthcheck.py`, `audit_narrow_vs_wide.py`, `triage_partitions.py`, `watch_cross_period.py`, `diagnostics/*`, `scratch/*` |
-| **One-off** | Finished campaign or by-hand generator. | `generate_presentation.py`, `make_brand_assets.py`, `fetch_bank_logos.py`, `fetch_bddk_english_labels.py`, `compute_bank_metrics.py` |
+| **One-off** | Finished campaign or by-hand generator. | `archive/*`, `generate_presentation.py`, `make_brand_assets.py`, `fetch_bank_logos.py`, `fetch_bddk_english_labels.py`, `compute_bank_metrics.py` |
 
 ## The gates
 
