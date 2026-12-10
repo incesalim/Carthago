@@ -1,7 +1,7 @@
 # AUDIT BALANCE-SHEET FIX — COMPLETE (2026-06-12)
 
 > **Historical — closed incident.** Kept as the closure record and a reference for
-> similar repairs. For the live audit process see [AUDIT_PIPELINE.md](AUDIT_PIPELINE.md).
+> similar repairs. For the live audit process see [AUDIT_PIPELINE.md](../AUDIT_PIPELINE.md).
 
 Production D1: **balance-sheet validation failures = 0 fleet-wide** (was 68),
 `-6` ECL corruption = 0, **validation covers all 975 partitions**. The final
@@ -134,7 +134,7 @@ FIBA 2025Q4 + 2026Q1 (XII deferred tax), ATBANK 2022Q2 (16.7 minority interest).
 >
 > The one item it lists as unwritten code — loader override support — **shipped**
 > (`data/audit_overrides.json` + `apply_overrides.py`; after applying overrides you
-> must run `sync_audit_expected.py --push`, see [OPERATIONS.md](OPERATIONS.md)).
+> must run `sync_audit_expected.py --push`, see [OPERATIONS.md](../OPERATIONS.md)).
 > Its "Still open" follow-up (make validation push always-full, the coverage-erosion
 > bug) was root-caused and fixed — the coverage spine now self-revalidates.
 

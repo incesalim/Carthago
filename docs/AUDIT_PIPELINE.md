@@ -150,7 +150,7 @@ Capital validation is **skipped** (not red) for these entries.
 Use this when the cron extraction is wrong or a statement page is unreadable. Every path
 **validates the partition to 0 before pushing** and clears the D1 partition before re-push.
 A worked example of the manual-transcription path at scale is the 2026-06-12 balance-sheet
-ECL fix, recorded in [RESUME_AUDIT_FIX.md](RESUME_AUDIT_FIX.md).
+ECL fix, recorded in [RESUME_AUDIT_FIX.md](archive/RESUME_AUDIT_FIX.md).
 
 The quickest entry for a single bad cell is the **/admin coverage matrix**: click the cell
 → **Force re-extract this cell** dispatches `reextract-statement.yml` for just that
