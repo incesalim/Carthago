@@ -13,6 +13,22 @@ marker's 10-day limit started paging daily on 2026-12-10 ("last sync 10.2d ago")
 and would have until late January. The limit now counts from the workflow's
 last scheduled day, read from its own cron lines, so a spine that stops
 updating inside a filing window still alerts after 10 days.
+### Redesign phase 1a: no scaffolding, fewer misleading charts (2026-12-10)
+
+First step of the redesign plan (site review of 2026-12-10). Visitors no longer
+see redesign notes: the reference divider reads "All series" with no "03" or
+"carried over… restyled, not removed" label; a bank with no fact-checked memo
+shows its audit opinion instead of an "Analysis pending … analyst-daily.yml"
+placeholder; Regulation says "an AI model" instead of naming it; Admin and
+Pipeline leave the public sidebar (the routes still work). Charts: lines are
+drawn straight instead of monotone-smoothed; `ChartFoot` drops High/Low unless
+a caller opts in with `rankGroups` (it was ranking LCR against leverage);
+deposit GROWTH excludes development and investment banks, whose near-zero
+deposits printed −100% and stretched every shared axis (levels still include
+them); group growth is no longer coloured red for being below the sector; fund
+hedge and precious-metal categories get distinct colours; the AUM index names
+its base month. Open: TTM ratios, Turkish number formats, the data checks from
+the review (LCR 2025 Q2 is with the audit-integrity work).
 
 ### One missing TÜİK table no longer blocks the rest (2026-12-10)
 

@@ -209,7 +209,7 @@ export default function SmallMultiplesTrend({
                       formatter={(value) => [fmt(Number(value), decimals), tx(seriesLabels[group.code])]}
                     />
                     <Line
-                      type="monotone"
+                      type="linear"
                       dataKey="value"
                       name={tx(seriesLabels[group.code])}
                       stroke={color}

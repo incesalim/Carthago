@@ -176,7 +176,7 @@ export default function ReserveBuffer({
             {KEYS.map((k) => (
               <Line
                 key={k}
-                type="monotone"
+                type="linear"
                 dataKey={k}
                 name={tx(LABELS[k])}
                 stroke={ink[k]}

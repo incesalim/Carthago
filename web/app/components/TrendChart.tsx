@@ -342,7 +342,7 @@ export default function TrendChart({
                         </linearGradient>
                       </defs>
                       <Area
-                        type="monotone"
+                        type="linear"
                         dataKey={code}
                         name={tx(seriesLabels[code])}
                         stroke={color}
@@ -371,7 +371,7 @@ export default function TrendChart({
                   return (
                     <Line
                       key={code}
-                      type="monotone"
+                      type="linear"
                       dataKey={code}
                       name={tx(seriesLabels[code])}
                       stroke={color}

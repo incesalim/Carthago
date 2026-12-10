@@ -203,6 +203,11 @@ export default async function DepositsPage() {
   const all = Object.values(WEEKLY_BANK_TYPES);
   const sector = [WEEKLY_BANK_TYPES.SECTOR];
   const groups = all.filter((c) => c !== WEEKLY_BANK_TYPES.SECTOR);
+  // Development & investment banks take almost no deposits, so their deposit
+  // GROWTH swings to −100% and stretches every shared growth axis. They stay in
+  // the deposit LEVELS (the groups must sum to the sector) but not in growth.
+  const growthCodes = all.filter((c) => c !== WEEKLY_BANK_TYPES.DEV_INV);
+  const growthGroups = groups.filter((c) => c !== WEEKLY_BANK_TYPES.DEV_INV);
 
   const [
     depSector,
@@ -222,9 +227,9 @@ export default async function DepositsPage() {
   ] = await Promise.all([
     weeklySeries(MEVDUAT, TOTAL, "TOTAL", sector, 156),
     weeklySeries(MEVDUAT, TOTAL, "TOTAL", groups, 156),
-    weeklyGrowth(MEVDUAT, TOTAL, "TOTAL", 52, all, 104),
+    weeklyGrowth(MEVDUAT, TOTAL, "TOTAL", 52, growthCodes, 104),
     weeklyGrowth(MEVDUAT, TOTAL, "TOTAL", 4, sector, 104),
-    latestPerBank(weeklyTotalDepositsYoY, groups),
+    latestPerBank(weeklyTotalDepositsYoY, growthGroups),
     Promise.all(
       DEMAND_PARTS.map((id) => weeklySeries(MEVDUAT, id, "TOTAL", sector, 156)),
     ),
@@ -593,10 +598,8 @@ export default async function DepositsPage() {
         rank: i + 1,
         name: WEEKLY_BANK_TYPE_LABELS[r.bank_type_code] ?? r.bank_type_code,
         value: fmtPct(r.value),
-        tone:
-          depYoYNow != null && (r.value as number) >= depYoYNow
-            ? ("up" as const)
-            : ("dn" as const),
+        // No tone: growing slower than the sector is not "bad", and red on a
+        // 25% growth rate implied a judgement the data doesn't make.
       })),
     },
     {

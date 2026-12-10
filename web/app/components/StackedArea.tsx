@@ -212,7 +212,7 @@ export default function StackedArea({
             {shown.map((s, i) => (
               <Area
                 key={s.key}
-                type="monotone"
+                type="linear"
                 dataKey={s.key}
                 name={tx(s.label)}
                 stackId="1"
