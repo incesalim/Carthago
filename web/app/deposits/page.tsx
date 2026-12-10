@@ -21,6 +21,7 @@ import {
  * (real-persons 4.0.3 + commercial 4.0.6 + official 4.0.9). Growth: monthly YoY → weekly
  * 52w; the old monthly MoM chart → weekly 4w annualized.
  */
+import { readAsOf } from "@/app/lib/as-of-server";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
@@ -197,7 +198,9 @@ function pivotByCode(
   );
 }
 
-export default async function DepositsPage() {
+export default async function DepositsPage({ searchParams }: { searchParams: Promise<{ asof?: string }> }) {
+  // "Data as of": set the month for this request before anything is read.
+  const asOf = await readAsOf(searchParams);
   const tx = await getText();
   const all = Object.values(WEEKLY_BANK_TYPES);
   const sector = [WEEKLY_BANK_TYPES.SECTOR];
@@ -614,7 +617,7 @@ export default async function DepositsPage() {
 
   return (
     <SectorReport>
-      <SectorHeader
+      <SectorHeader asOf={asOf}
         sector="deposits"
         record={
           <>
@@ -1300,7 +1303,7 @@ export default async function DepositsPage() {
           }
         />
       </SectorSection>
-      <SectorDirectory sector="deposits" />
+      <SectorDirectory sector="deposits" asOf={asOf} />
       <SectorFooter />
     </SectorReport>
   );

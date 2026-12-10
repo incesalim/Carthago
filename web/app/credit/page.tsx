@@ -5,6 +5,7 @@ import { SectorReport, SectorHeader, SectorContents, SectorMetrics, SectorOpenin
  * Real purchasing power and the exchange-rate/inflation bridge remain a
  * separate analysis; research conditions stay in the admin workspace.
  */
+import { readAsOf } from "@/app/lib/as-of-server";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
@@ -132,7 +133,9 @@ function combineWeekly(parts: { code: string; rows: Pt[] }[]): TimeSeriesRow[] {
   );
 }
 
-export default async function CreditPage() {
+export default async function CreditPage({ searchParams }: { searchParams: Promise<{ asof?: string }> }) {
+  // "Data as of": set the month for this request before anything is read.
+  const asOf = await readAsOf(searchParams);
   const tx = await getText();
   const all = Object.values(WEEKLY_BANK_TYPES);
   const sector = [WEEKLY_BANK_TYPES.SECTOR];
@@ -380,7 +383,7 @@ export default async function CreditPage() {
 
   return (
     <SectorReport>
-<SectorHeader sector="credit" record={<>{tx("Record ")}<b className="font-normal text-foreground">{tx("week ending {0}", { 0: recWeek })}</b>{tx(" · vs ")}{tx(vsWeek)}
+<SectorHeader asOf={asOf} sector="credit" record={<>{tx("Record ")}<b className="font-normal text-foreground">{tx("week ending {0}", { 0: recWeek })}</b>{tx(" · vs ")}{tx(vsWeek)}
           </>} observations={[
           {
             cadence: "weekly",
@@ -849,7 +852,7 @@ export default async function CreditPage() {
             />
 </SectorGrid>
 </SectorSection>
-<SectorDirectory sector="credit" />
+<SectorDirectory sector="credit" asOf={asOf} />
 <SectorFooter />
 </SectorReport>
   );

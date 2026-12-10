@@ -6,6 +6,20 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Redesign phase 3c: every sector chapter follows "Data as of" (2026-12-11)
+
+The seven chapters (credit, deposits, liquidity, asset quality, capital,
+profitability, market risk) take `?asof=YYYY-MM` like the overview and show the
+same bar (without the compare choice). The cut is one choke point:
+`readAsOf()` (lib/as-of-server.ts) resolves the month against the Table 15
+calendar and sets it for the request; `cachedAll` then drops every row dated
+after that month (lib/request-as-of.ts: `period`, `period_date`, `date`, or
+`year`+`month`/`quarter`). Rows are cut after the KV-cached read, so cache keys
+and cached rows are unchanged, and with no `asof` nothing is cut. The section
+row, the breadcrumb and the "Related sector analysis" links carry the month.
+Left open: rows a query returns without any date (a "latest snapshot" with no
+period column) are not cut; client-side fetches are not cut.
+
 ### Redesign phase 3b: fixes from a hands-on read of the live site (2026-12-11)
 
 - **Trailing twelve months for ROE, ROA, NIM and opex/assets** on the home,

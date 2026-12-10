@@ -4,7 +4,7 @@ import { useText } from "@/i18n/use-text";
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronDown, Menu, X } from "lucide-react";
 import { cn } from "@/app/lib/cn";
 import { ThemeToggle } from "./ui/theme-toggle";
@@ -257,6 +257,41 @@ function DrawerLinks({ pathname, onNavigate }: { pathname: string; onNavigate: (
   );
 }
 
+/** Sector chapters read at a past month carry it between each other. */
+const SECTOR_HREFS = new Set(["/", "/credit", "/deposits", "/liquidity", "/asset-quality", "/capital", "/profitability", "/market-risk"]);
+
+type SectionItem = { href: string; label: string };
+
+function SectionLinks({ items, rowActive, pathname, asof }: { items: readonly SectionItem[]; rowActive: string | null; pathname: string; asof: string | null }) {
+  const tx = useText();
+  return <>
+            {items.map((item) => {
+              const active = rowActive === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={SECTOR_HREFS.has(item.href) && asof ? `${item.href}?asof=${asof}` : item.href}
+                  aria-current={active && pathname === item.href ? "page" : undefined}
+                  className={cn(
+                    "shrink-0 whitespace-nowrap border-b-[3px] pb-2.5 pt-3 text-[14px] transition-colors",
+                    active
+                      ? "border-primary font-semibold text-foreground"
+                      : "border-transparent font-medium text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {tx(item.label)}
+                </Link>
+              );
+            })}
+  </>;
+}
+
+/** useSearchParams needs a Suspense boundary; the fallback is the same row without the month. */
+function SectionLinksAsOf(props: { items: readonly SectionItem[]; rowActive: string | null; pathname: string }) {
+  const asof = useSearchParams()?.get("asof") ?? null;
+  return <SectionLinks {...props} asof={asof && /^\d{4}-\d{2}$/.test(asof) ? asof : null} />;
+}
+
 export default function Nav() {
   const tx = useText();
   const pathname = usePathname() ?? "/";
@@ -390,24 +425,9 @@ export default function Nav() {
       {here && (
         <nav aria-label={tx(here.section.label)} className="border-b border-border bg-card">
           <div className="mx-auto flex w-full max-w-[1440px] gap-6 overflow-x-auto px-4 sm:px-6 lg:px-9">
-            {here.section.items.map((item) => {
-              const active = rowActive === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active && pathname === item.href ? "page" : undefined}
-                  className={cn(
-                    "shrink-0 whitespace-nowrap border-b-[3px] pb-2.5 pt-3 text-[14px] transition-colors",
-                    active
-                      ? "border-primary font-semibold text-foreground"
-                      : "border-transparent font-medium text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {tx(item.label)}
-                </Link>
-              );
-            })}
+            <React.Suspense fallback={<SectionLinks items={here.section.items} rowActive={rowActive} pathname={pathname} asof={null} />}>
+              <SectionLinksAsOf items={here.section.items} rowActive={rowActive} pathname={pathname} />
+            </React.Suspense>
           </div>
           {here.item.children && (
             <div className="border-t border-hair bg-background">

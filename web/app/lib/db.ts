@@ -6,6 +6,7 @@
  */
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { unstable_cache } from "next/cache";
+import { cutRowsAt, requestAsOf } from "./request-as-of";
 
 export async function getDB() {
   const { env } = await getCloudflareContext({ async: true });
@@ -37,7 +38,10 @@ export async function cachedAll<T>(
   binds: unknown[] = [],
   revalidate: number = DATA_REVALIDATE_SECONDS,
 ): Promise<T[]> {
-  return unstable_cache(
+  // "Data as of": cut AFTER the cached read, so the cache key and cached rows
+  // are the same for every month (lib/request-as-of.ts).
+  const month = requestAsOf();
+  const rows = await unstable_cache(
     async () => {
       const db = await getDB();
       const { results } = await db
@@ -49,6 +53,7 @@ export async function cachedAll<T>(
     ["d1all", sql, JSON.stringify(binds)],
     { revalidate },
   )();
+  return cutRowsAt(rows, month);
 }
 
 /**

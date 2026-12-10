@@ -3,6 +3,9 @@ import Link from "next/link";
 import { useText } from "@/i18n/use-text";
 import { cadenceLabel, type ObservationMeta } from "@/app/lib/cadence";
 import { RELATED_SECTORS, SECTOR_PAGES, type SectorKey } from "@/app/lib/sector-pages";
+import { DataAsOf } from "./DataAsOf";
+import { asOfQuery } from "@/app/lib/as-of";
+import type { AsOfView } from "@/app/lib/as-of-server";
 import styles from "./sector-report.module.css";
 
 export { SectorContents } from "./sector-contents";
@@ -11,10 +14,12 @@ export function SectorReport({ children }: { children: ReactNode }) {
   return <main data-sector-page data-sector-report className={styles.report}>{children}</main>;
 }
 
-export function SectorHeader({ sector, record, observations }: {
+export function SectorHeader({ sector, record, observations, asOf }: {
   sector: SectorKey;
   record?: ReactNode;
   observations?: ObservationMeta[];
+  /** "Data as of" on a chapter: the bar, and the month carried back to the overview. */
+  asOf?: AsOfView | null;
 }) {
   const tx = useText();
   const page = SECTOR_PAGES[sector];
@@ -22,11 +27,12 @@ export function SectorHeader({ sector, record, observations }: {
     other.cadence === item.cadence && other.asOf === item.asOf && other.source === item.source) === i);
   return <header className={styles.header}>
     <div className={styles.breadcrumb}>
-      {sector === "overview" ? <span>{tx("Banking sector")}</span> : <Link href="/">{tx("Banking sector")}</Link>}
+      {sector === "overview" ? <span>{tx("Banking sector")}</span> : <Link href={`/${asOf ? asOfQuery(asOf.month === asOf.latest ? null : asOf.month, "yoy") : ""}`}>{tx("Banking sector")}</Link>}
       {sector !== "overview" && <><span aria-hidden="true">/</span><span>{tx(page.title)}</span></>}
     </div>
     <h1>{tx(page.title)}</h1>
     <p className={styles.description}>{tx(page.description)}</p>
+    {asOf && <DataAsOf path={page.href} month={asOf.month} latest={asOf.latest} months={asOf.months} cmp="yoy" compare={false} />}
     {record && <div className={styles.record}>{tx(record)}</div>}
     {dates && <div className={styles.observations}>
       {dates.map((item, i) => <div key={i}>
@@ -98,14 +104,15 @@ export function SectorSection({ id, title, description, children }: {
   </section>;
 }
 
-export function SectorDirectory({ sector = "overview" }: { sector?: SectorKey }) {
+export function SectorDirectory({ sector = "overview", asOf }: { sector?: SectorKey; asOf?: AsOfView | null }) {
+  const q = asOf && asOf.month !== asOf.latest ? `?asof=${asOf.month}` : "";
   const tx = useText();
   const keys = sector === "overview"
     ? (Object.keys(SECTOR_PAGES) as SectorKey[]).filter(key => key !== "overview")
     : RELATED_SECTORS[sector];
   return <nav className={styles.directory} aria-label={tx(sector === "overview" ? "Explore the banking sector" : "Related sector analysis")}>
     <h2>{tx(sector === "overview" ? "Explore the banking sector" : "Related sector analysis")}</h2>
-    <div>{keys.map(key => <Link key={key} href={SECTOR_PAGES[key].href}>
+    <div>{keys.map(key => <Link key={key} href={`${SECTOR_PAGES[key].href}${q}`}>
       <span className={styles.directoryTitle}>{tx(SECTOR_PAGES[key].title)}<span aria-hidden="true">↗</span></span>
       <span>{tx(SECTOR_PAGES[key].description)}</span>
     </Link>)}</div>
