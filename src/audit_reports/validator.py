@@ -1603,18 +1603,18 @@ def _check_lcr_components(res: ValidationResult, row: dict, suffix: str) -> None
     from .units import UNIT_SCALE
 
     raw = row.get("lcr_components_source_json")
-    if raw is None and all(row.get(field) is None for field in FIELDS):
+    if raw is None and all(row.get(fname) is None for fname in FIELDS):
         return  # historical or unsupported layout, not a source completeness pass
     try:
         evidence = json.loads(raw)
         if set(evidence) != set(FIELDS):
             raise ValueError("missing component evidence")
         scales = set()
-        for field in FIELDS:
-            item = evidence[field]
+        for fname in FIELDS:
+            item = evidence[fname]
             if item.get("status") != "read" or not item.get("sources"):
-                raise ValueError(f"{field}: missing, ambiguous or conflicting source")
-            role, currency = field.removeprefix("lcr_").rsplit("_", 1)
+                raise ValueError(f"{fname}: missing, ambiguous or conflicting source")
+            role, currency = fname.removeprefix("lcr_").rsplit("_", 1)
             for source in item["sources"]:
                 scale = source.get("unit_scale")
                 page = source.get("source_page")
@@ -1629,7 +1629,7 @@ def _check_lcr_components(res: ValidationResult, row: dict, suffix: str) -> None
                         or not source.get("column_heading") or not source.get("raw_snippet")
                         or type(scale) is not int or UNIT_SCALE.get(source.get("source_unit")) != scale
                         or source.get("stored_unit") != "bin"):
-                    raise ValueError(f"{field}: invalid source assignment or units")
+                    raise ValueError(f"{fname}: invalid source assignment or units")
                 scales.add(scale)
                 literal, bbox = source.get("raw_value"), source.get("bbox")
                 if literal is not None:
@@ -1637,14 +1637,14 @@ def _check_lcr_components(res: ValidationResult, row: dict, suffix: str) -> None
                     if (literal not in source["raw_snippet"].split() or len(bbox) != 4
                             or len(edges) != 4 or not 0 < tolerance < min(b - a for a, b in zip(edges, edges[1:])) / 2
                             or abs(bbox[2] - edges[column]) > tolerance):
-                        raise ValueError(f"{field}: literal outside assigned column")
+                        raise ValueError(f"{fname}: literal outside assigned column")
                 elif bbox is not None:
-                    raise ValueError(f"{field}: blank cell has a numeric box")
+                    raise ValueError(f"{fname}: blank cell has a numeric box")
                 expected = amount_value(literal)
                 expected = None if expected is None else expected * scale
-                actual = row.get(field)
+                actual = row.get(fname)
                 if actual != expected or (actual is not None and actual < 0):
-                    res.add_fail("liq_component_value", f"{field}: stored amount differs from source or is negative" + suffix,
+                    res.add_fail("liq_component_value", f"{fname}: stored amount differs from source or is negative" + suffix,
                                  expected=0, actual=1)
                 else:
                     res.add_pass()
@@ -1677,35 +1677,35 @@ def _check_lcr_source(res: ValidationResult, row: dict, suffix: str) -> None:
         evidence = json.loads(row["lcr_source_json"])
         if not isinstance(evidence, dict) or not evidence:
             raise ValueError("empty or non-object evidence")
-        for field in ("lcr_total", "lcr_fc"):
-            item = evidence.get(field)
-            if item is None and row.get(field) is None:
+        for fname in ("lcr_total", "lcr_fc"):
+            item = evidence.get(fname)
+            if item is None and row.get(fname) is None:
                 continue
             if not isinstance(item, dict) or item.get("status") != "read":
-                raise ValueError(f"{field}: missing evidence or conflicting source rows")
+                raise ValueError(f"{fname}: missing evidence or conflicting source rows")
             sources = item.get("sources")
             if not isinstance(sources, list) or not sources:
-                raise ValueError(f"{field}: empty sources")
+                raise ValueError(f"{fname}: empty sources")
             for source in sources:
                 page = source.get("source_page")
                 if (type(page) is not int or page < 1
                         or source.get("period_type") != row.get("period_type")
                         or not source.get("raw_snippet")):
-                    raise ValueError(f"{field}: invalid page/period/source text")
+                    raise ValueError(f"{fname}: invalid page/period/source text")
                 if row.get("period_type") == "prior" and (
                         source.get("period_assignment") != "heading"
                         or not source.get("period_heading")
                         or type(source.get("period_heading_page")) is not int
                         or not 0 < source["period_heading_page"] <= page):
-                    raise ValueError(f"{field}: prior ratio lacks its printed heading")
+                    raise ValueError(f"{fname}: prior ratio lacks its printed heading")
                 if source.get("period_assignment") == "heading" and heading_period(
                         source.get("period_heading", "")) != row.get("period_type"):
-                    raise ValueError(f"{field}: printed heading disagrees with stored period")
+                    raise ValueError(f"{fname}: printed heading disagrees with stored period")
                 expected = ratio_value(source["raw_value"], source.get("hqla", ""),
                                        source.get("outflows", ""))
-                actual = row.get(field)
+                actual = row.get(fname)
                 if actual != expected:
-                    res.add_fail("liq_source_value", f"{field}: stored {actual!r} != source {expected!r}" + suffix,
+                    res.add_fail("liq_source_value", f"{fname}: stored {actual!r} != source {expected!r}" + suffix,
                                  expected=0, actual=1)
                 else:
                     res.add_pass()
@@ -1714,7 +1714,7 @@ def _check_lcr_source(res: ValidationResult, row: dict, suffix: str) -> None:
                     if (reported_range.get("period_type") != row.get("period_type")
                             or type(reported_range.get("source_page")) is not int
                             or reported_range["source_page"] < 1 or not reported_range.get("raw_snippet")):
-                        raise ValueError(f"{field}: invalid reported range source")
+                        raise ValueError(f"{fname}: invalid reported range source")
                     if any(re.fullmatch(r"\d{1,3}[,.]\d{3}", reported_range[k].strip("%"))
                            for k in ("minimum", "maximum")):
                         # The dated range has no independent component totals
@@ -1723,9 +1723,9 @@ def _check_lcr_source(res: ValidationResult, row: dict, suffix: str) -> None:
                         continue
                     low, high = (ratio_value(reported_range[k]) for k in ("minimum", "maximum"))
                     if low is None or high is None or low > high:
-                        raise ValueError(f"{field}: invalid reported range")
+                        raise ValueError(f"{fname}: invalid reported range")
                     if expected is not None and not low - 0.01 <= expected <= high + 0.01:
-                        res.add_fail("liq_source_range", f"{field}: printed ratio outside printed minimum/maximum" + suffix,
+                        res.add_fail("liq_source_range", f"{fname}: printed ratio outside printed minimum/maximum" + suffix,
                                      expected=high if expected > high else low, actual=expected)
     except (ValueError, TypeError, KeyError, AttributeError):
         res.add_fail("liq_source_evidence", "invalid or conflicting LCR source evidence" + suffix,
