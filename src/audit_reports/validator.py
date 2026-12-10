@@ -31,8 +31,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
-from dataclasses import field as dc_field
+from dataclasses import dataclass, field
 
 # Contra lines: "Expected Credit Losses (-)", "Beklenen Zarar Karşılıkları ( - )"
 _CONTRA_RX = re.compile(r"\(\s*-\s*\)")
@@ -92,7 +91,7 @@ class ValidationResult:
     passed: int = 0
     failed: int = 0
     skipped: int = 0
-    failures: list[dict] = dc_field(default_factory=list)
+    failures: list[dict] = field(default_factory=list)
 
     def add_pass(self) -> None:
         self.checked += 1
