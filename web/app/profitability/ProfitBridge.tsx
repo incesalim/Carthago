@@ -134,7 +134,8 @@ export default function ProfitBridge({
                   fill: "var(--foreground)",
                   fontSize: 14,
                   fontWeight: 600,
-                  fontFamily: "var(--font-geist-mono), monospace",
+                  fontFamily: "var(--font-familjen), sans-serif",
+                  fontVariantNumeric: "lining-nums tabular-nums",
                 }}
               />
             </Bar>

@@ -37,11 +37,16 @@ database the Python pipeline writes. Repo-wide rules: [../AGENTS.md](../AGENTS.m
   don't re-declare a local `nf`.
 
 ## Design
-All UI work follows **[DESIGN.md](DESIGN.md)**. The eight sector routes use the
-2026-09-13 analytics workspace: neutral ground, readable analytical panels,
-financial-topic sections and responsive chart comparisons. Other routes retain
-the document-sheet conventions. Shared colours and typography preserve the site identity. Chart colours live in
-`app/lib/chart-theme.ts` in LOCKSTEP with `app/globals.css` tokens.
+All UI work follows **[DESIGN.md](DESIGN.md)** — the "Front Page" system
+(2026-11-30), rolling out in four phases. Phase 1 (tokens, Familjen Grotesk, the
+top-bar shell) and phase 2 (the home page: opening block + chapters, built from
+`app/components/front-page/` and the claim builders in `app/lib/front-page.ts`)
+are in; until a route's own phase lands it keeps its layout on the new tokens —
+the eight sector routes the 2026-09-13 analytics workspace, other routes the
+open-document conventions. Chart colours live in
+`app/lib/chart-theme.ts` in LOCKSTEP with `app/globals.css` tokens, as do
+`TOKEN_PAIRS` in `app/components/ui/chart-export.tsx` and the mobile app's
+`src/theme/tokens.ts`. A replacement font must draw the lira sign (U+20BA).
 
 ## Local dev & deploy
 - `npm run dev` — local dev (seed a local D1 first; see [the local-dev notes](../docs/OPERATIONS.md)).

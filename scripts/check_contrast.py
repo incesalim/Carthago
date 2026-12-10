@@ -90,6 +90,10 @@ PAIRS: dict[str, tuple[str, ...]] = {
     # Inverted chips: the text sits ON a solid fill, not on a sheet.
     "primary-foreground": ("primary",),
     "background": ("foreground",),
+    # The home page's opening block: headline, figures and captions sit on the
+    # ultramarine field, never on a sheet (DESIGN.md "The opening block").
+    "block-foreground": ("block",),
+    "block-muted": ("block",),
 }
 
 # Tailwind text utilities that are not colour tokens (size, weight, alignment,

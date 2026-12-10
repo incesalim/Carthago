@@ -1,33 +1,64 @@
 # Carthago design system
 
-Status: **ACTIVE**. Shared identity and tokens date from 2026-07-11. The sector
-workspace was redesigned on 2026-09-13; its contract below takes precedence over
-the legacy document-sheet rules for all eight sector routes. The previous
-"Editorial" (cream + serif + terracotta) system is retired.
+Status: **ACTIVE — "Front Page", adopted 2026-11-30.** Rollout is phased:
+
+1. **Foundation** (done): tokens, Familjen Grotesk, the top-bar shell, entity
+   colours, light and dark.
+2. **Home page** (done): the opening block and chapters (see *The opening
+   block* and *Chapters*).
+3. **Sector pages**: the eight sector routes move from the 2026-09-13
+   workspace to chapters. Mocked up on real data before any build (asset
+   quality first), because the canvas only designed the home page.
+4. **Everything else**: banks, compare, economy and the remaining routes —
+   the bank page is mocked up alongside phase 3 for the same reason.
+
+A phase is a change of STRUCTURE — what the page says first, how it is ordered,
+which mark carries which comparison — not a repaint. Phase 1 alone looked like
+a reskin for exactly that reason.
+
+Until a route's phase lands it keeps its current layout on the new tokens: the
+sector workspace contract below still governs the eight sector routes, and
+other routes keep the open-document conventions. "The Desk" (2026-07-11) and
+"Editorial" (cream + serif + terracotta) are retired.
 
 ## Identity in one sentence
 
-A **document sheet on a desk**: one white sheet of analysis floating on a cool
-paper workspace, read top-to-bottom like a briefing — typography and hairlines
-do all the work; nothing is decorated.
+**A front page for the banking sector**: a white page with one ultramarine
+opening that states the finding, then chapters — each a computed headline, one
+chart that draws it, and the figures behind it. Type and rules do the work;
+colour is spent once, on the brand and the measure.
 
-## Shared identity and legacy document rules
+## Identity rules
 
-1. **Legacy document routes use an open sheet.** Sector routes instead use the
-   analytical panels defined below. On legacy routes, Hierarchy comes from hairlines (`border-hair`),
-   two-pixel ink rules (`border-t-2 border-foreground`) and type weight — not
-   from nested cards. (Legacy `Card`/`Stat` surfaces are tolerated in evidence
-   layers until converted.)
-2. **Blue is a verb.** `--primary` (#2757A8) means "this navigates" — links and
-   route affordances only. Never decorative, never an eyebrow.
-3. **Green/red state data direction only** (`--positive` #187A53 / `--negative`
-   #C24847). Amber (`--warning` #B98514) marks thresholds and
+1. **A white page, a cool ground.** Documents and chapters sit directly on the
+   white page (`--card`); analytical workspaces that group many panels paint
+   the cool ground (`--background`) and use white panels. Panels group related
+   analysis — never boxes inside boxes. Hierarchy comes from the type scale,
+   2px ink rules over figure captions, and hairlines (`border-hair`).
+2. **Ultramarine is the brand and the measure.** `--primary` (#2236D4) marks
+   what navigates — links, routes, focus — and the opening block; the same hue
+   (`--data`) is the hero mark in charts. It is never decoration: no
+   ultramarine eyebrows, borders or fills that are not one of those jobs. In
+   running prose a link carries an underline, so a link and a highlighted
+   figure can never look alike.
+3. **Green/red state data direction only** (`--positive` #16714D / `--negative`
+   #A93F3E). Amber (`--warning` #825D0E) marks thresholds and
    representative-data flags.
-4. **Figures use tabular numerals.** Legacy document tables use `font-mono`;
-   sector headline figures use the sans face for a consistent reading rhythm. Reader-facing labels and notes use the sans face at 11–14px; reserve mono
-   for figures and compact numerical comparisons. Do not shrink prose to fit.
-5. **No serif anywhere.** Instrument Sans carries body and display; `--font-serif`
-   deliberately resolves to the sans stack so legacy `font-serif` degrades.
+4. **Aligned figures are tabular; the rest are not.** Tables, readout rails,
+   stacked end-labels and any column of numbers take tabular figures
+   (`tabular-nums`, or the legacy `font-mono` class, which now means exactly
+   that). Headline figures and prose keep the face's natural figures.
+   Reader-facing labels and notes are 11–14px; do not shrink prose to fit.
+5. **One family: Familjen Grotesk.** No serif, no monospace — `--font-serif`
+   and `--font-mono` resolve to the same face so legacy classes degrade. A
+   replacement face must pass three checks, because the site prints the lira
+   sign on almost every figure: it draws **U+20BA ₺** as the lira sign; it
+   covers ı İ ş Ş ğ Ğ ç Ç ö Ö ü Ü â; and its `tnum` feature does not widen
+   `.` `,` `%`. Measured 2026-11-30: Instrument Sans (the previous face) has no
+   ₺ at all, so the live site drew every lira sign in a fallback font;
+   Schibsted Grotesk draws ₺ as a barred "£" and widens punctuation under
+   `tnum`; Onest also widens punctuation. Glyph sheet:
+   `docs/design/mockups/2026-11-30-redesign/lira-glyph-check.png` (local).
 6. **Explain the data in the reader's language.** Sources, reporting dates,
    definitions and scenario assumptions stay available. Implementation plans,
    database names, code identifiers and release commentary do not become page
@@ -45,6 +76,8 @@ do all the work; nothing is decorated.
    builder sign-inverted fixtures and fails if a falling word survives a rising
    series) and `scripts/check_prose_claims.py` (CI). See
    [docs/knowledge/prose-claims-audit.md](../docs/knowledge/prose-claims-audit.md).
+   Front Page leans on this harder than any earlier system: its headlines ARE
+   claims, so every chapter headline is built, never typed.
 8. **Visual emphasis follows analytical importance.** The main measure, primary
    chart and supporting comparisons must be distinguishable. Do not force every
    chart into the same dimensions or make every heading a long computed claim.
@@ -53,58 +86,84 @@ do all the work; nothing is decorated.
 
 | Role | Light | Dark |
 | --- | --- | --- |
-| `--background` (workspace) | `#F7F8F6` | `#101318` |
-| `--card` (the sheet) | `#FFFFFF` | `#171B21` |
-| `--foreground` (ink) | `#12161B` | `#E6E9E6` |
-| `--muted-foreground` | `#50565E` | `#9AA3AD` |
-| `--faint` (captions/axes) | `#6A6E73` | `#838A93` |
-| `--border` (sheet edge) | `#E1E3DD` | `#262C34` |
-| `--hair` (row hairlines) | `#ECEDE8` | `#1F252C` |
-| `--primary` (links only) | `#2757A8` | `#7FA3D8` |
-| `--data` / chart hero | `#2B4E7E` | `#7FA3D8` |
-| `--context` (the non-hero mark) | `#C0C8D1` | `#4A525C` |
+| `--card` (the page) | `#FFFFFF` | `#12151F` |
+| `--background` (cool ground) | `#F6F7F9` | `#0B0E16` |
+| `--muted` (subtotal rows; darkest light surface) | `#EDEFF3` | `#1B1F2B` |
+| `--foreground` (ink) | `#10131A` | `#E8EAF0` |
+| `--muted-foreground` | `#4E5562` | `#A9B0BE` |
+| `--faint` (captions/axes) | `#61687A` | `#878FA0` |
+| `--border` (panel edges, rules) | `#DCDFE5` | `#2A3040` |
+| `--hair` (row hairlines) | `#ECEEF2` | `#1E2331` |
+| `--primary` (brand, links, focus) | `#2236D4` | `#8D9BFF` |
+| `--data` (chart hero, KPI figures) | `#2236D4` | `#8D9BFF` |
+| `--context` (the non-hero mark) | `#A9B0BC` | `#4B5263` |
 | `--positive` / `--negative` | `#16714D` / `#A93F3E` | `#4FB98A` / `#E0716B` |
 | `--warning` (thresholds) | `#825D0E` | `#D9A83F` |
+| `--block` (the opening block's field) | `#2236D4` | `#1D2DB0` |
+| `--block-foreground` / `--block-muted` (text on it) | `#FFFFFF` / `#D3D8FF` | `#FFFFFF` / `#D3D8FF` |
 
-**LOCKSTEP RULE:** `app/lib/chart-theme.ts` mirrors these values in JS (Recharts
-can't read CSS vars). Any token change lands in both files in the same commit.
-`scripts/check_contrast.py` now enforces the half that matters most — `axis` and
-`inkMuted` render TEXT (tick labels, series names), so they must EQUAL `--faint`
-and `--muted-foreground`, not merely resemble them.
+**LOCKSTEP RULE:** three files copy these values because they cannot read CSS
+variables, and all of them change in the same commit as `globals.css`:
+`app/lib/chart-theme.ts` (Recharts bakes colours into SVG attributes),
+`TOKEN_PAIRS` in `app/components/ui/chart-export.tsx` (the PNG export swaps a
+dark capture back to light), and `mobile/src/theme/tokens.ts` (`npm run
+check:tokens` diffs it). `scripts/check_contrast.py` enforces the half that
+matters most — `axis` and `inkMuted` render TEXT (tick labels, series names),
+so they must EQUAL `--faint` and `--muted-foreground`, not merely resemble them.
 
 **A TEXT COLOUR CLEARS 4.5:1, ON EVERY SURFACE IT SITS ON, IN BOTH THEMES.** Not
 a taste question and not checked by eye — `check_contrast.py` computes it in CI
-for every `text-*` token, against the sheet, the ground AND the muted row fill
-(the darkest surface, and the pairing that fails first). `--faint` shipped at
-**2.43:1** under 8–10px type on 210 call sites; the 2026-07-12 evaluation scored
-accessibility 6.5/10 on the back of it. Two consequences the ramp had to absorb:
-raising `faint` to AA squeezed it against `muted-foreground`, so that moved
-darker too — the ordering `ink > secondary > quiet`, with a real gap between the
-last two, is asserted in `tests/test_contrast.py`. And a colour used as text
-needs a declared background, so a **chart series colour can no longer be a label
-colour**: the amber chip at 3.27:1 keeps its coloured border and takes ink for
-the word. Marks answer to a different rule (3:1, WCAG 1.4.11) and are left
-alone.
+for every `text-*` token, against the page, the ground AND the muted row fill
+(the darkest surface, and the pairing that fails first). `--faint` once shipped
+at **2.43:1** under 8–10px type on 210 call sites; the 2026-07-12 evaluation
+scored accessibility 6.5/10 on the back of it. The ordering
+`ink > secondary > quiet`, with a real gap between the last two, is asserted in
+`tests/test_contrast.py`. A colour used as text needs a declared background, so
+a **chart series colour can never be a label colour**: series names use text
+ink with a coloured mark beside them. Marks answer to a different rule (3:1,
+WCAG 1.4.11) and are left alone. Tinted chips are checked against the
+composite: the ground is `#F6F7F9`, not the `#F4F5F8` first tried, because
+`text-warning` on `bg-warning/15` over it fell to 4.45:1.
 
-Charts use stable entity colours from `chart-series.ts`, resolved through
-`seriesColor()` in `chart-theme.ts`. Sector/navy, public/blue, domestic-private/teal,
-foreign/amber, participation/plum and development-investment/slate retain their
-identity across weekly/monthly sources, chart types and viewport widths. A hero
-changes line weight, not entity colour. Reserve levels have their own hierarchy:
-gross/slate dashed, net/blue, net excluding swaps/navy; pale fills describe the
-gaps, never replace a measurable outline. Stage 2/watchlist uses warning, and
-Stage 3/NPL uses negative. Series names use neutral text ink with coloured marks.
-The six categorical tokens also mirror `mobile/src/theme/tokens.ts`.
+**Entity colours** come from `chart-series.ts`, resolved through
+`seriesColor()` in `chart-theme.ts`, and keep their identity across
+weekly/monthly sources, chart types and viewport widths:
+
+| Entity | Light | Dark |
+| --- | --- | --- |
+| Sector | ultramarine `#2236D4` | `#5063D9` |
+| State / public | blue `#3A81D7` | `#7099DC` |
+| Domestic private | teal `#37A585` | `#42AE8E` |
+| Foreign | amber `#BD8040` | `#C68956` |
+| Participation | plum `#8E4771` | `#9A587F` |
+| Development & investment | olive `#556E1C` | `#637C2D` |
+
+They were chosen by search against the dataviz skill's `validate_palette.js`,
+and pass it for **every pair, not just neighbours**: light CVD ΔE 9.3 and
+normal-vision ΔE 17.2; dark ΔE 8.1 and 15.2. Re-run it before changing any of
+them. In dark, the categorical sector mark (`#5063D9`) is deeper than the hero
+line and KPI figures (`--data` `#8D9BFF`): the lighter step is needed for text
+contrast but falls outside the categorical lightness band. A hero changes line
+weight, not entity colour. Slot 6 is no longer a neutral: the old slate
+failed the validator against plum and state blue, so the series that shared it
+— previous/prior periods, gross reserves, on-balance-sheet FX, the longest
+maturity bucket — now draw in olive. A series that should recede belongs on
+`t.context`, not on a palette slot. Reserve levels keep their own hierarchy:
+gross dashed in context ink (`t.contextActive`), net in state blue, net
+excluding swaps in the hero ultramarine; pale fills describe the gaps, never
+replace a measurable outline. Stage
+2/watchlist uses warning, and Stage 3/NPL uses negative. The six categorical
+tokens also mirror `mobile/src/theme/tokens.ts`.
 
 **Every chart with a time axis drops a hover crosshair** — one vertical hairline
 at the hovered date (`crosshairCursor(t)` from `chart-theme.ts`), so the reader
 can carry the tooltip's value back to the axis. Recharts draws one by default but
-hard-codes `#ccc`, which is off-palette on the light sheet and glaring on the
+hard-codes `#ccc`, which is off-palette on the light page and glaring on the
 dark one; pass the helper to `<Tooltip cursor>` instead of taking the default.
 Categorical bar charts (`BarByBank`) keep the band highlight (`t.cursor`): a line
 down the middle of a bar reads as a gridline, a band reads as "this column".
 
-**The plot starts where the heading starts.** A chart on the sheet has no card to
+**The plot starts where the heading starts.** A chart on the page has no card to
 indent it, so a fat left gutter parks the mark to the right of its own title and
 the page loses its left edge. Recharts invites exactly that: a `<YAxis>` has a
 DEFAULT width of 60px, and that width sits ON TOP OF `margin.left` — the two
@@ -163,8 +222,8 @@ take on trust. Pick the form from the question, then check it against these.
   that occludes the bands it describes and takes its numbers away on blur.
   Identity is direct-labelled at the band/line end; a legend chip is never the
   only key to a colour.
-- **Bands are separated by the sheet, not by a border** — a 2px gap in the sheet
-  colour between stacked fills; no outlines.
+- **Bands are separated by the surface, not by a border** — a 2px gap in the
+  surface colour between stacked fills; no outlines.
 
 Worked example, on real rows, with the arithmetic:
 `2026-07-12-composition-chart.html`, in the local design archive
@@ -186,8 +245,9 @@ Worked example, on real rows, with the arithmetic:
 
 The eight routes (`/`, `/credit`, `/deposits`, `/liquidity`, `/asset-quality`,
 `/capital`, `/profitability`, `/market-risk`) share a financial analytics workspace
-inside the existing navigation shell. This replaces the old no-boxes sector
-brief. Use cool neutral ground, white analytical panels, fine full borders and
+inside the navigation shell. This contract holds until phase 3 moves them to
+chapters. This replaces the old no-boxes sector
+brief. Use the cool ground (`--background`), white analytical panels, fine full borders and
 8–10px corners. Panels identify related analysis; avoid boxes inside boxes.
 
 `sector-report.tsx` owns the report shell, `SectorOpening`, `SectorMetrics`,
@@ -218,8 +278,8 @@ positions, repricing and scenarios. Use the financial terms themselves, never
 internal Now/Drivers/Evidence labels. Cross-links belong after the analysis.
 
 Use 32–36px page titles, 22–24px chapter headings, 17–18px chart titles, 13–15px
-explanatory copy and 12px source notes. Instrument Sans carries prose and headline
-figures; reserve mono for compact data comparisons. Normal chart axes use 14px,
+explanatory copy and 12px source notes. Familjen Grotesk carries prose and headline
+figures; compact data comparisons take tabular figures. Normal chart axes use 14px,
 constrained facets 12px. Full series names and exact values belong in HTML outside
 the plot. Do not shrink or truncate them to make a chart fit. Use 20–24px panel
 padding and a regular 16–20px gap; choose panel proportions from the actual content.
@@ -333,10 +393,82 @@ cannot attribute a break, it says so.
 
 ## Shell (do not re-implement per page)
 
-`app/layout.tsx` renders the workspace: quiet rail (`Nav.tsx` — plain text,
-mono-caps group labels, ink active bar, no fills) + the sheet wrapper
-(`bg-card rounded-[10px] border shadow-sheet`). Pages start directly with
-`<main>` as above.
+`app/layout.tsx` renders a white page with `Nav.tsx` on top and nothing beside
+it — no rail, no sheet. Pages start directly with `<main>` and set their own
+measure (`max-w-*`); a page that wants a full-bleed band simply leaves that band
+unconstrained.
+
+`Nav.tsx` is two pieces:
+
+- **The top bar**: the brand, four section buttons (Sector, By Bank,
+  Markets & Macro, More) and the language and theme controls. A section button
+  opens a panel listing that section's pages; the current section carries a
+  3px ultramarine underline. The panel closes on Escape (focus returns to its
+  trigger), on an outside click and on navigation. The bar scrolls away on
+  desktop, because pages pin their own headers and toolbars to `top: 0` there;
+  on phones it stays pinned, and a menu button opens a drawer with every page.
+- **The page row**: the current section's pages as a horizontal row under the
+  bar, with a second row for an item that has sub-pages (Economy, Non-Bank,
+  News). It replaces the rail's open group, so the reader always sees where
+  they are. Routes outside the nav show no row.
+
+The section list lives once, in `SECTIONS`. The most specific matching href
+wins, so `/non-bank/share-of-banking` marks "Share of Banking", not also the
+`/non-bank` overview beside it.
+
+## The opening block (built 2026-11-30)
+
+The home page opens on a full-bleed, square-cornered ultramarine block: a
+dated line, a headline that states the finding, the hero chart drawn in white
+with its first and last values labelled, and a row of headline figures, each
+with its own date. `<Opening>` in `app/components/front-page/FrontPage.tsx`.
+Rules:
+
+- The headline is two computed claims (rule 7), never typed —
+  `openingClaims()` in `app/lib/front-page.ts`: the year's nominal loan growth
+  (weekly) and the run of the NPL ratio (monthly). When the data does not
+  support a finding, the block falls back to the topic.
+- Every figure in the row names its cadence and date — weekly, monthly and
+  audited figures sit side by side and must not read as one snapshot.
+- Colours are the `--block` tokens: `--block` `#2236D4` light / `#1D2DB0`
+  dark (deeper, so it doesn't glare on the night page), `--block-foreground`
+  white (8.25:1 / 10.2:1), `--block-muted` `#D3D8FF` for captions (5.9:1 /
+  7.3:1). `check_contrast.py` gates both pairs. Nothing else on the site sits
+  on a coloured field.
+
+## Chapters (built 2026-11-30 on the home page; phases 3–4 reuse them)
+
+Below the opening, a page is a column of chapters beside a contents list
+(above it below `lg`). Each chapter, `<Chapter>` in
+`app/components/front-page/FrontPage.tsx`, is in this order:
+
+1. **The finding as the heading** — "Every bank group's NPL ratio is higher
+   than a year ago", not "NPL ratio". Computed by a builder in
+   `app/lib/front-page.ts` from the same rows the figure draws. A builder
+   returns the chapter's topic instead when the rows don't support a finding,
+   and every branch is a whole sentence template, so the Turkish catalogue can
+   phrase each case without slotting a direction word into it.
+2. **A computed lede** — two to four sentences with the operands: dates,
+   levels, the group that moved most. A sentence whose operands are missing is
+   left out, never printed with a dash.
+3. **The evidence** — one figure: a `TrendFigure` line, small multiples
+   (`<Panels>`/`<Panel>`, one shared domain when the panels compare the same
+   ratio, own scales when they don't — and the caption says which), share bars
+   (`<ShareBars>`) or a table (`<DataTable>`) where a reader compares banks.
+4. **A caption and the way on** — source, basis, what a break or a grey line
+   means, then the link to the full analysis page.
+
+`TrendFigure` is hand-drawn SVG, not Recharts, because this grammar wants tick
+labels on their gridlines, the heading's operands marked on the line, named
+reference lines and a shared domain across panels. One axis, recessive grid,
+no legend box (context series are grey and named in the tooltip), a break at
+any null or a gap over 1.6 cadence steps, and a crosshair tooltip on hover and
+on arrow keys.
+
+Measure: the page uses the top bar's own width and gutters (`WRAP`, 1440px with
+16/24/36px gutters), so the content lines up with the bar; ledes cap at 68ch.
+
+Reference: direction C in the 2026-11-30 canvas (see *Process*).
 
 ## The brand mark
 
@@ -345,7 +477,10 @@ hub, two orbital dots that read as an "i", and a lower swoosh. Navigation for th
 Turkish banking sector, inside the initial.
 
 Brand palette — used by the mark and the social card **only**. It is not a UI
-palette: the Desk's blue-is-links rule still holds everywhere else.
+palette: the UI's blue is ultramarine (`--primary`). The mark predates Front
+Page and has not been redrawn; its navy and mid blue sit comfortably beside
+ultramarine. `scripts/make_brand_assets.py` still grounds the social card on
+the retired paper colour (`#F7F8F6`) until the mark is revisited.
 
 | | | |
 |---|---|---|
@@ -364,10 +499,10 @@ re-run the script — never hand-edit a generated asset. `favicon.ico` must stay
 the Next build rejects it.
 
 Everything is transparent so the mark blends with whatever is behind it — the browser
-tab bar, the paper ground, the graphite nav — rather than sitting in a box. The compass
-still has navy elements (ring, hub, needle) that sink into the dark sheet, so the nav
+tab bar, the white page, the dark page — rather than sitting in a box. The compass
+still has navy elements (ring, hub, needle) that sink into the dark page, so the nav
 swaps to **`public/logo-dark.png`** in dark mode: the same mark tonally lifted (each
-pixel's lightness raised toward white, hue and chroma preserved) so it reads on graphite.
+pixel's lightness raised toward white, hue and chroma preserved) so it reads on the dark page.
 Both variants come out of the generator; the swap is a `dark:hidden` / `hidden dark:block`
 pair in `Nav.tsx`. `apple-icon.png` is the one exception to transparency (opaque white
 square): iOS renders transparency as black.
@@ -375,16 +510,18 @@ square): iOS renders transparency as black.
 ## Process
 
 Design work starts from a named direction and this file — not inline tweaks.
-For a new direction, produce divergent prototypes on real data first (the
-mockup that chose this system: [The Desk, full sector
-suite](https://claude.ai/code/artifact/28b72bb4-fade-433b-a2dc-aff39e31860e)).
-Iterate by naming the defect, verify by screenshot against this file.
+For a new direction, produce divergent prototypes on real data first. The
+canvas that chose this system shows three directions on real D1 rows, with C,
+"Front Page", picked:
+<https://claude.ai/artifact/Dt2ABBVLBH3Ax3kM6qijW2>. Iterate by naming the
+defect, verify by screenshot against this file.
 
 **File the artefact.** Every mockup goes in `docs/design/mockups/` as
-`YYYY-MM-DD-<slug>.html` plus desktop/mobile screenshots, and gets a row in
-`docs/design/MOCKUPS.md` — the register of what was designed and whether it
-shipped — **in the same change**. That whole archive is **local only**
-(gitignored): it ran to ~16MB of superseded iterations and serves no reader of
-the public code. Filing the artefact still matters — design work is expensive to
-redo and cheap to forget — it just lives on your disk, not in the repo. Never put a mockup in
-`web/public/`: that directory is served, so it deploys to carthago.app.
+`YYYY-MM-DD-<slug>.html` (or a dated folder) plus desktop/mobile screenshots,
+and gets a row in `docs/design/MOCKUPS.md` — the register of what was designed
+and whether it shipped — **in the same change**. That whole archive is **local
+only** (gitignored): it ran to ~16MB of superseded iterations and serves no
+reader of the public code. Filing the artefact still matters — design work is
+expensive to redo and cheap to forget — it just lives on your disk, not in the
+repo. Never put a mockup in `web/public/`: that directory is served, so it
+deploys to carthago.app.

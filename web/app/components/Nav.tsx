@@ -5,14 +5,14 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, ChevronRight, Menu, X } from "lucide-react";
+import { ChevronDown, Menu, X } from "lucide-react";
 import { cn } from "@/app/lib/cn";
 import { ThemeToggle } from "./ui/theme-toggle";
 import LanguageSwitcher from "./LanguageSwitcher";
 
 type NavChild = { href: string; label: string };
 type NavItem = { href: string; label: string; children?: NavChild[] };
-type NavSection = { id: string; label?: string; items: NavItem[] };
+type NavSection = { id: string; label: string; items: NavItem[] };
 
 const SECTIONS: NavSection[] = [
   {
@@ -63,6 +63,7 @@ const SECTIONS: NavSection[] = [
         href: "/economy",
         label: "Economy",
         children: [
+          { href: "/economy", label: "Overview" },
           { href: "/economy/economic-growth", label: "Economic Growth" },
           { href: "/economy/balance-of-payments", label: "Balance of Payments" },
           { href: "/economy/budget", label: "Budget" },
@@ -91,14 +92,36 @@ const SECTIONS: NavSection[] = [
   },
 ];
 
-function isActive(pathname: string, href: string) {
+/** Does `pathname` sit at or beneath `href`? The root only matches itself. */
+function covers(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-// True when the current route is the section root or any page beneath it.
-function inSection(pathname: string, href: string) {
-  return pathname === href || pathname.startsWith(`${href}/`);
+/** The most specific href that covers the path — so /non-bank/share-of-banking
+ *  marks "Share of Banking", not also the /non-bank "Overview" beside it. */
+function bestMatch(pathname: string, hrefs: string[]): string | null {
+  let best: string | null = null;
+  for (const href of hrefs) {
+    if (covers(pathname, href) && (best === null || href.length > best.length)) best = href;
+  }
+  return best;
+}
+
+const hrefsOf = (item: NavItem) => [item.href, ...(item.children ?? []).map((c) => c.href)];
+
+/** The section the current route belongs to, with its active item and child. */
+function locate(pathname: string) {
+  let found: { section: NavSection; item: NavItem; child: string | null; len: number } | null = null;
+  for (const section of SECTIONS) {
+    for (const item of section.items) {
+      const match = bestMatch(pathname, hrefsOf(item));
+      if (match && (!found || match.length > found.len)) {
+        found = { section, item, child: item.children ? match : null, len: match.length };
+      }
+    }
+  }
+  return found;
 }
 
 function Brand() {
@@ -107,240 +130,338 @@ function Brand() {
     <Link
       href="/"
       aria-label={tx("Carthago — home")}
-      className="flex shrink-0 items-center gap-2 text-foreground"
+      className="flex shrink-0 items-center gap-2.5 text-foreground"
     >
-      {/* The compass has navy elements that sink into the dark sheet, so dark
+      {/* The compass has navy elements that sink into the dark page, so dark
           mode swaps to a tonally-lifted variant of the same mark. Both are
           transparent — no box on either ground. */}
       <Image
         src="/logo.png"
         alt=""
-        width={28}
-        height={28}
+        width={30}
+        height={30}
         priority
         unoptimized
-        className="size-7 shrink-0 object-contain dark:hidden"
+        className="size-[30px] shrink-0 object-contain dark:hidden"
       />
       <Image
         src="/logo-dark.png"
         alt=""
-        width={28}
-        height={28}
+        width={30}
+        height={30}
         priority
         unoptimized
-        className="hidden size-7 shrink-0 object-contain dark:block"
+        className="hidden size-[30px] shrink-0 object-contain dark:block"
       />
       <span className="flex flex-col leading-none">
-        <span className="text-lg font-bold tracking-tight">{tx("Carthago")}</span>
-        <span className="mt-0.5 text-[10px] font-medium text-faint">{tx("Turkish banking data")}</span>
+        <span className="text-[21px] font-bold tracking-[-0.02em]">{tx("Carthago")}</span>
+        <span className="mt-1 hidden text-[11px] font-medium text-faint sm:block">{tx("Turkish banking data")}</span>
       </span>
     </Link>
   );
 }
 
-function NavLinks({
+/** One section's pages, laid out as columns in the open desktop panel. */
+function SectionPanel({
+  section,
   pathname,
   onNavigate,
 }: {
+  section: NavSection;
   pathname: string;
-  onNavigate?: () => void;
+  onNavigate: () => void;
 }) {
   const tx = useText();
-  // Explicit per-group expand overrides; absent groups fall back to "open when
-  // the current route is inside the section".
-  const [openGroups, setOpenGroups] = React.useState<Record<string, boolean>>({});
-
-  const toggleGroup = (href: string) =>
-    setOpenGroups((prev) => ({
-      ...prev,
-      [href]: !(prev[href] ?? inSection(pathname, href)),
-    }));
-
-  const renderItem = (t: NavItem) => {
-    if (!t.children) {
-      const active = isActive(pathname, t.href);
-      return (
-        <Link
-          key={t.href}
-          href={t.href}
-          aria-current={active ? "page" : undefined}
-          onClick={onNavigate}
-          className={cn(
-            // Quiet rail: plain text, no hover fill; the active route gets an
-            // ink bar on the left and full ink — nothing else competes.
-            "border-l-2 px-3 py-1 text-[13px] transition-colors",
-            active
-              ? "border-foreground font-semibold text-foreground"
-              : "border-transparent font-normal text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {tx(t.label)}
-        </Link>
-      );
-    }
-
-    const sectionActive = inSection(pathname, t.href);
-    const parentActive = pathname === t.href;
-    const isOpen = openGroups[t.href] ?? sectionActive;
-
-    return (
-      <div key={t.href}>
-        <div className="flex items-center gap-1">
-          <Link
-            href={t.href}
-            aria-current={parentActive ? "page" : undefined}
-            onClick={onNavigate}
-            className={cn(
-              "flex-1 border-l-2 px-3 py-1 text-[13px] transition-colors",
-              parentActive
-                ? "border-foreground font-semibold text-foreground"
-                : sectionActive
-                  ? "border-transparent text-foreground"
-                  : "border-transparent font-normal text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {tx(t.label)}
-          </Link>
-          <button
-            type="button"
-            aria-label={`${tx(isOpen ? "Collapse" : "Expand")}: ${tx(t.label)}`}
-            aria-expanded={isOpen}
-            onClick={() => toggleGroup(t.href)}
-            className="inline-flex size-6 shrink-0 items-center justify-center text-faint transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {isOpen ? (
-              <ChevronDown className="size-4" />
-            ) : (
-              <ChevronRight className="size-4" />
-            )}
-          </button>
-        </div>
-
-        {isOpen && (
-          <div className="mt-0.5 ml-4 flex flex-col gap-0.5">
-            {t.children.map((c) => {
-              const childActive = isActive(pathname, c.href);
-              return (
-                <Link
-                  key={c.href}
-                  href={c.href}
-                  aria-current={childActive ? "page" : undefined}
-                  onClick={onNavigate}
-                  className={cn(
-                    "border-l-2 px-3 py-0.5 text-[12px] transition-colors",
-                    childActive
-                      ? "border-foreground font-semibold text-foreground"
-                      : "border-transparent font-normal text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {tx(c.label)}
-                </Link>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    );
-  };
-
+  const active = bestMatch(pathname, section.items.flatMap(hrefsOf));
   return (
-    <nav
-      aria-label={tx("Primary")}
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2"
-    >
-      {SECTIONS.map((section, i) => (
-        <div
-          key={section.id}
-          className={cn("flex flex-col gap-0.5", i > 0 && "mt-2")}
-        >
-          {section.label && (
-            // Mono-caps group label — the rail's only ornament.
-            <div className="px-3 pb-1.5 font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-faint">
-              {tx(section.label)}
-            </div>
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-x-8 gap-y-1">
+      {section.items.map((item) => (
+        <li key={item.href} className="flex flex-col">
+          {item.children ? (
+            <>
+              <span className="px-3 pb-1 pt-2 text-[15px] font-semibold text-foreground">{tx(item.label)}</span>
+              <ul className="flex flex-col">
+                {item.children.map((c) => (
+                  <li key={c.href}>
+                    <Link
+                      href={c.href}
+                      aria-current={active === c.href ? "page" : undefined}
+                      onClick={onNavigate}
+                      className={cn(
+                        "block rounded-md px-3 py-1.5 text-[14px] transition-colors hover:bg-accent",
+                        active === c.href ? "font-semibold text-primary" : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {tx(c.label)}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <Link
+              href={item.href}
+              aria-current={active === item.href ? "page" : undefined}
+              onClick={onNavigate}
+              className={cn(
+                "block rounded-md px-3 py-2 text-[15px] font-semibold transition-colors hover:bg-accent",
+                active === item.href ? "text-primary" : "text-foreground",
+              )}
+            >
+              {tx(item.label)}
+            </Link>
           )}
-          {tx(section.items.map(renderItem))}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Every section, stacked — the phone menu. */
+function DrawerLinks({ pathname, onNavigate }: { pathname: string; onNavigate: () => void }) {
+  const tx = useText();
+  const active = bestMatch(pathname, SECTIONS.flatMap((s) => s.items.flatMap(hrefsOf)));
+  const link = (href: string, label: string, child = false) => (
+    <Link
+      key={href + label}
+      href={href}
+      aria-current={active === href ? "page" : undefined}
+      onClick={onNavigate}
+      className={cn(
+        "block border-l-[3px] py-2 transition-colors",
+        child ? "pl-7 text-[14px]" : "pl-4 text-[16px]",
+        active === href
+          ? "border-primary font-semibold text-foreground"
+          : "border-transparent text-muted-foreground hover:text-foreground",
+      )}
+    >
+      {tx(label)}
+    </Link>
+  );
+  return (
+    <div className="flex flex-col gap-5 overflow-y-auto px-2 py-4">
+      {SECTIONS.map((section) => (
+        <div key={section.id} className="flex flex-col">
+          <span className="px-4 pb-1 text-[13px] font-semibold text-faint">{tx(section.label)}</span>
+          {section.items.map((item) =>
+            item.children ? (
+              <div key={item.href} className="flex flex-col">
+                <span className="py-2 pl-4 text-[16px] text-foreground">{tx(item.label)}</span>
+                {item.children.map((c) => link(c.href, c.label, true))}
+              </div>
+            ) : (
+              link(item.href, item.label)
+            ),
+          )}
         </div>
       ))}
-    </nav>
+    </div>
   );
 }
 
 export default function Nav() {
   const tx = useText();
   const pathname = usePathname() ?? "/";
-  const [open, setOpen] = React.useState(false);
+  const here = locate(pathname);
+  const [menu, setMenu] = React.useState<string | null>(null);
+  const [drawer, setDrawer] = React.useState(false);
+  const headerRef = React.useRef<HTMLElement>(null);
+  const closeRef = React.useRef<HTMLButtonElement>(null);
 
-  // Close the mobile drawer whenever the route changes.
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  React.useEffect(() => setOpen(false), [pathname]);
-
-  // Lock background scroll while the mobile drawer is open.
+  // Close the panel and the drawer whenever the route changes (links, back/forward).
   React.useEffect(() => {
-    if (!open) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMenu(null);
+    setDrawer(false);
+  }, [pathname]);
+
+  // An open panel closes on Escape (focus returns to its trigger) or on a
+  // click anywhere outside the header.
+  React.useEffect(() => {
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      document.getElementById(`nav-trigger-${menu}`)?.focus();
+      setMenu(null);
+    };
+    const onPointer = (e: PointerEvent) => {
+      if (!headerRef.current?.contains(e.target as Node)) setMenu(null);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+    };
+  }, [menu]);
+
+  // Lock background scroll while the phone drawer is open; Escape closes it.
+  React.useEffect(() => {
+    if (!drawer) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawer(false);
+    };
+    document.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = previous;
+      document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [drawer]);
+
+  const open = SECTIONS.find((s) => s.id === menu) ?? null;
+  const rowActive = here ? bestMatch(pathname, here.section.items.map((i) => i.href)) : null;
 
   return (
     <>
-      {/* Desktop rail — sits directly on the workspace ground; the sheet's own
-          edge provides the separation, so the rail carries no border or fill. */}
-      <aside className="sticky top-0 z-30 hidden h-screen w-52 shrink-0 flex-col bg-background lg:flex">
-        <div className="px-6 pb-2 pt-5">
+      {/* The bar scrolls away on desktop — pages pin their own headers and
+          toolbars to top:0 there. On phones it stays, as the rail's mobile bar
+          did, so the menu button is always in reach. */}
+      <header ref={headerRef} className="relative z-30 border-b border-border bg-card max-lg:sticky max-lg:top-0">
+        <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center gap-4 px-4 sm:px-6 lg:gap-8 lg:px-9">
           <Brand />
-          <div className="mt-2">
+          <nav aria-label={tx("Primary")} className="hidden h-full items-stretch gap-1 lg:flex">
+            {SECTIONS.map((s) => {
+              const current = here?.section.id === s.id;
+              const expanded = menu === s.id;
+              return (
+                <button
+                  key={s.id}
+                  id={`nav-trigger-${s.id}`}
+                  type="button"
+                  aria-expanded={expanded}
+                  aria-controls={`nav-panel-${s.id}`}
+                  onClick={() => setMenu(expanded ? null : s.id)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 border-b-[3px] px-3 pt-[3px] text-[15px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    current ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+                    expanded && "text-foreground",
+                  )}
+                >
+                  {tx(s.label)}
+                  <ChevronDown aria-hidden className={cn("size-4 transition-transform", expanded && "rotate-180")} />
+                </button>
+              );
+            })}
+          </nav>
+          <div className="ml-auto flex items-center gap-1">
             <LanguageSwitcher />
+            <ThemeToggle />
+            <button
+              type="button"
+              aria-label={tx("Open navigation menu")}
+              aria-expanded={drawer}
+              onClick={() => setDrawer(true)}
+              className="inline-flex size-10 items-center justify-center rounded-md text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+            >
+              <Menu className="size-5" />
+            </button>
           </div>
         </div>
-        <NavLinks pathname={pathname} />
-        <div className="mx-6 border-t border-border px-0 py-3">
-          <ThemeToggle />
-        </div>
-      </aside>
 
-      {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-border bg-background px-4 py-2.5 lg:hidden">
-        <Brand />
-        <div className="flex items-center gap-1">
-          <LanguageSwitcher />
-          <ThemeToggle />
-          <button
-            type="button"
-            aria-label={tx("Open navigation menu")}
-            aria-expanded={open}
-            onClick={() => setOpen(true)}
-            className="inline-flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        {open && (
+          // Dims the page under the open panel: on the dark theme panel and
+          // page are the same surface, and a shadow alone doesn't part them.
+          // Inside the header, so the outside-click handler doesn't see it —
+          // it closes the panel itself.
+          <div
+            aria-hidden
+            onClick={() => setMenu(null)}
+            className="absolute inset-x-0 top-full hidden h-screen bg-foreground/10 lg:block dark:bg-black/50"
+          />
+        )}
+        {open && (
+          <div
+            id={`nav-panel-${open.id}`}
+            role="region"
+            aria-labelledby={`nav-trigger-${open.id}`}
+            className="absolute inset-x-0 top-full hidden border-b border-border bg-card shadow-sheet lg:block"
           >
-            <Menu className="size-5" />
-          </button>
-        </div>
+            <div className="mx-auto w-full max-w-[1440px] px-6 py-6">
+              <SectionPanel section={open} pathname={pathname} onNavigate={() => setMenu(null)} />
+            </div>
+          </div>
+        )}
       </header>
 
-      {/* Mobile drawer */}
-      {open && (
+      {/* Where you are: the current section's pages, always visible. Replaces
+          the rail's expanded group. Routes outside the nav (about, methodology,
+          privacy, a bank's own page tabs) show no row. */}
+      {here && (
+        <nav aria-label={tx(here.section.label)} className="border-b border-border bg-card">
+          <div className="mx-auto flex w-full max-w-[1440px] gap-6 overflow-x-auto px-4 sm:px-6 lg:px-9">
+            {here.section.items.map((item) => {
+              const active = rowActive === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active && pathname === item.href ? "page" : undefined}
+                  className={cn(
+                    "shrink-0 whitespace-nowrap border-b-[3px] pb-2.5 pt-3 text-[14px] transition-colors",
+                    active
+                      ? "border-primary font-semibold text-foreground"
+                      : "border-transparent font-medium text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {tx(item.label)}
+                </Link>
+              );
+            })}
+          </div>
+          {here.item.children && (
+            <div className="border-t border-hair bg-background">
+              <div className="mx-auto flex w-full max-w-[1440px] gap-5 overflow-x-auto px-4 sm:px-6 lg:px-9">
+                {here.item.children.map((c) => (
+                  <Link
+                    key={c.href}
+                    href={c.href}
+                    aria-current={here.child === c.href ? "page" : undefined}
+                    className={cn(
+                      "shrink-0 whitespace-nowrap py-2 text-[13px] transition-colors",
+                      here.child === c.href
+                        ? "font-semibold text-primary"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {tx(c.label)}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+        </nav>
+      )}
+
+      {/* Phone drawer */}
+      {drawer && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div
             className="absolute inset-0 bg-foreground/20 backdrop-blur-sm"
-            onClick={() => setOpen(false)}
+            onClick={() => setDrawer(false)}
             aria-hidden
           />
-          <aside className="absolute inset-y-0 left-0 flex w-64 max-w-[80%] flex-col border-r border-border bg-background shadow-xl">
-            <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label={tx("Primary")}
+            className="absolute inset-y-0 right-0 flex w-80 max-w-[88%] flex-col border-l border-border bg-card shadow-xl"
+          >
+            <div className="flex h-16 items-center justify-between gap-2 border-b border-border px-4">
               <Brand />
               <button
+                ref={closeRef}
                 type="button"
                 aria-label={tx("Close navigation menu")}
-                onClick={() => setOpen(false)}
-                className="inline-flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={() => setDrawer(false)}
+                className="inline-flex size-10 items-center justify-center rounded-md text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="size-5" />
               </button>
             </div>
-            <NavLinks pathname={pathname} onNavigate={() => setOpen(false)} />
+            <DrawerLinks pathname={pathname} onNavigate={() => setDrawer(false)} />
           </aside>
         </div>
       )}

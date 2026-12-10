@@ -80,6 +80,35 @@ only the 2018 one, so every BDDK request failed TLS verification. The
 manual `refresh-data.yml` run 48636455668 stopped at the weekly step before
 any D1 or R2 write. The new intermediate is added beside the old; a request
 that failed with `SSLError` against the old bundle now completes.
+### Front Page, phase 2: the home page gets the new structure (2026-11-30)
+
+Phase 1 changed colour, type and navigation and nothing else, so on its own it
+read as a reskin. The home page now opens on an ultramarine block whose
+headline is two computed findings, then reads as eight chapters — each led by
+a finding the data decides ("Every bank group's NPL ratio is higher than a
+year ago"), a computed lede, one figure as the evidence, and a link to the
+full analysis. Group comparisons are small multiples on a shared scale; the
+bank-type filter became a table showing every group at once. The sector and
+bank pages were mocked up on real data before any of them is rebuilt.
+
+### Front Page, phase 1: the site's foundation changes (2026-11-30)
+
+Three directions were mocked up on real D1 rows and the editorial one chosen.
+This phase swaps the foundation under every page without touching page
+layouts: white page and cool ground instead of a sheet on a desk, ultramarine
+as the brand, the links and the chart hero, a dark theme re-stepped to match,
+and a top bar with section panels and a current-section row instead of the
+left rail.
+
+The typeface was chosen by the lira sign. Instrument Sans has no U+20BA, so
+every ₺ on the live site was drawn by a fallback font; Schibsted Grotesk, the
+mockup's first face, draws it as a barred "£" and widens `.` `,` `%` under
+tabular figures. Familjen Grotesk passes both checks and covers Turkish.
+
+The six entity colours were re-chosen by search against the colorblind
+validator and now pass for every pair in both themes, closing the 2026-07-30
+known issue. Slot 6 is olive, not slate, so previous-period and gross-reserve
+lines change colour with it.
 
 ### The 2026Q3 validation flags: checks, parsers and one classifier (2026-11-30)
 

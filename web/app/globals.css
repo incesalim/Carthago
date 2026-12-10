@@ -10,131 +10,152 @@
  * — it uses utilities like `bg-card`, `text-muted-foreground`, `border-border`,
  * `text-positive`, `bg-chart-1`, so light/dark stay consistent app-wide.
  *
- * Palette: "The Desk" system — a white document sheet (`--card`) on a cool
- * paper workspace (`--background`), hairline rules instead of boxes, one
- * functional blue (`--primary`) reserved for links/routes, navy (`--data`)
- * as the chart hero, green/red strictly for data direction and amber for
- * thresholds/representative flags. Type: Instrument Sans everywhere, IBM
- * Plex Mono for labels + every figure. See web/DESIGN.md.
+ * Palette: "Front Page" (2026-11-30) — a white page (`--card`) with a cool
+ * light ground (`--background`) for workspaces and bands; one ultramarine
+ * (`--primary` / `--data`) that is both the brand and the measure — links,
+ * the hero mark in charts, the opening block; green/red strictly for data
+ * direction and amber for thresholds/representative flags. Type: Familjen
+ * Grotesk everywhere — no second family, no monospace; aligned columns take
+ * tabular figures. See web/DESIGN.md.
  */
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 0.5rem;              /* 8px — document, not app-chrome */
+  --radius: 0.5rem;              /* 8px — panels; the opening block is square */
 
-  --background: #F7F8F6;         /* app ground — cool paper workspace */
-  --foreground: #12161B;         /* ink */
+  --background: #F6F7F9;         /* cool ground — workspaces, bands, inputs */
+  --foreground: #10131A;         /* ink */
 
-  --card: #FFFFFF;               /* the sheet — content lives on white */
+  --card: #FFFFFF;               /* the page — content lives on white */
   --card-foreground: var(--foreground);
 
   --popover: #FFFFFF;
   --popover-foreground: var(--foreground);
 
-  --muted: #F1F2EE;              /* quiet fill: subtotal rows / inner dividers */
-  --muted-foreground: #50565E;   /* secondary text — 7.4:1 on the sheet */
+  --muted: #EDEFF3;              /* quiet fill: subtotal rows — the darkest light surface */
+  --muted-foreground: #4E5562;   /* secondary text — 7.5:1 on the page */
 
-  --accent: #F0F2EE;             /* hover bg (kept subtle — Desk prefers text-only hover) */
+  --accent: #EEF0F5;             /* hover bg */
   --accent-foreground: var(--foreground);
 
-  --secondary: #F0F2EE;
+  --secondary: #EEF0F5;
   --secondary-foreground: var(--foreground);
 
-  --border: #E1E3DD;             /* sheet edge + card hairlines */
-  --hair: #ECEDE8;               /* inner row hairlines — one step quieter */
-  --input: #E1E3DD;
-  --ring: #2757A8;               /* focus ring = link blue */
+  --border: #DCDFE5;             /* panel edges + rules */
+  --hair: #ECEEF2;               /* inner row hairlines — one step quieter */
+  --input: #DCDFE5;
+  --ring: #2236D4;               /* focus ring = ultramarine */
 
-  /* Functional blue — links, routes, "go deeper" affordances ONLY. */
-  --primary: #2757A8;
+  /* Ultramarine — the brand and the measure: links, routes, the opening block. */
+  --primary: #2236D4;
   --primary-foreground: #FFFFFF;
 
-  /* Data accent — chart hero navy (lines, KPI values, sparklines). */
-  --data: #2B4E7E;
+  /* Data accent — the chart hero (lines, KPI values, sparklines). Same hue as
+   * --primary in light; in dark it is the text-safe step (--chart-1 is the mark). */
+  --data: #2236D4;
 
   /* Context grey — the non-hero mark: chart context lines, the peer ticks on
    * the /cross-bank scorecard strips, coverage meters. Mirrors `context` in
    * app/lib/chart-theme.ts (LOCKSTEP). */
-  --context: #C0C8D1;
+  --context: #A9B0BC;
 
   /* Caption / axis tone. */
-  --faint: #6A6E73;
+  --faint: #61687A;
 
   /* Data-semantic tones (used as text + as /10–/15 tinted backgrounds).
      Darkened ~8% on 2026-08-01: at the stated /15 these cleared only 4.24–4.34:1
      against their OWN tint, because check_contrast only ever measured them on
      solid surfaces. The gate now composites the tint (rule 4), and /15 is a hard
-     ceiling — at /25 no usable ink clears AA. Dark-theme values needed no change.
+     ceiling — at /25 no usable ink clears AA. The ground is #F6F7F9, not the
+     #F4F5F8 first tried, because warning/15 over it fell to 4.45:1.
      Mirrored in mobile/src/theme/tokens.ts (check:tokens diffs them) and in
      chart-theme.ts, which bakes its own hexes for Recharts. */
   --positive: #16714D;
   --negative: #A93F3E;
   --warning: #825D0E;             /* thresholds, representative-data flags */
-  --info: #2B4E7E;
+  --info: #2236D4;
+
+  /* The opening block — the home page's one coloured band (DESIGN.md). White
+     on it is 8.25:1, captions in --block-muted 5.9:1. Nothing else on the site
+     sits on a coloured field. */
+  --block: #2236D4;
+  --block-foreground: #FFFFFF;
+  --block-muted: #D3D8FF;
 
   /* Cross-bank heatmap ramp. */
   --heat-pos: #187A53;
   --heat-neg: #C24847;
   --heat-neutral: #A0A7AE;
 
-  /* Categorical identities — navy, blue, teal, amber, plum and slate. */
-  --chart-1: #2B4E7E;   /* navy — sector / hero */
-  --chart-2: #4E79B8;
-  --chart-3: #397C85;
-  --chart-4: #B98514;   /* amber */
-  --chart-5: #7A5C8A;   /* muted plum */
-  --chart-6: #707D8B;   /* slate — visible line contrast */
+  /* Categorical identities — sector ultramarine, state blue, domestic teal,
+     foreign amber, participation plum, development olive. Chosen by search
+     against validate_palette.js: every pair (not just neighbours) clears
+     CVD dE 9.3 and normal-vision dE 17.2 on the white page. */
+  --chart-1: #2236D4;   /* ultramarine — sector / hero */
+  --chart-2: #3A81D7;   /* blue — state */
+  --chart-3: #37A585;   /* teal — domestic private */
+  --chart-4: #BD8040;   /* amber — foreign */
+  --chart-5: #8E4771;   /* plum — participation */
+  --chart-6: #556E1C;   /* olive — development & investment */
 }
 
 .dark {
-  /* Dark desk — cool graphite workspace, lifted sheet, same hierarchy. */
-  --background: #101318;        /* graphite ground */
-  --foreground: #E6E9E6;        /* paper ink */
+  /* Night edition — ink-blue ground, lifted page, same hierarchy. */
+  --background: #0B0E16;        /* ground */
+  --foreground: #E8EAF0;        /* paper ink */
 
-  --card: #171B21;               /* lifted sheet — same figure-ground step as light */
+  --card: #12151F;               /* lifted page */
   --card-foreground: var(--foreground);
 
-  --popover: #171B21;
+  --popover: #12151F;
   --popover-foreground: var(--foreground);
 
-  --muted: #1E232A;
-  --muted-foreground: #9AA3AD;
+  --muted: #1B1F2B;
+  --muted-foreground: #A9B0BE;
 
-  --accent: #1E232A;
+  --accent: #1B1F2B;
   --accent-foreground: var(--foreground);
 
-  --secondary: #1E232A;
+  --secondary: #1B1F2B;
   --secondary-foreground: var(--foreground);
 
-  --border: #262C34;
-  --hair: #1F252C;
-  --input: #262C34;
-  --ring: #7FA3D8;
+  --border: #2A3040;
+  --hair: #1E2331;
+  --input: #2A3040;
+  --ring: #8D9BFF;
 
-  --primary: #7FA3D8;           /* brightened link blue */
-  --primary-foreground: #101318;
+  --primary: #8D9BFF;           /* lifted ultramarine — links */
+  --primary-foreground: #0B0E16;
 
-  --data: #7FA3D8;              /* brightened hero navy for dark charts */
-  --context: #4A525C;           /* context grey on the dark sheet (chart-theme) */
+  --data: #8D9BFF;              /* text-safe hero; the dark --chart-1 mark is deeper */
+  --context: #4B5263;           /* context grey on the dark page (chart-theme) */
 
-  --faint: #838A93;
+  --faint: #878FA0;
 
   --positive: #4FB98A;
   --negative: #E0716B;
   --warning: #D9A83F;
-  --info: #7FA3D8;
+  --info: #8D9BFF;
+
+  /* Deeper so the band doesn't glare on the night page: white 10.2:1,
+     --block-muted 7.3:1, and the field still clears the ground at 1.9:1. */
+  --block: #1D2DB0;
+  --block-foreground: #FFFFFF;
+  --block-muted: #D3D8FF;
 
   --heat-pos: #4FB98A;
   --heat-neg: #E0716B;
   --heat-neutral: #8B939C;
 
-  --chart-1: #7FA3D8;   /* navy hero (lightened) */
-  --chart-2: #9BB4D8;
-  --chart-3: #82BFC4;
-  --chart-4: #D9A83F;
-  --chart-5: #B092C0;
-  --chart-6: #A4AFBD;
+  /* Same six hues, re-stepped for the dark page (all pairs: CVD dE 8.1,
+     normal-vision dE 15.2). */
+  --chart-1: #5063D9;   /* ultramarine — sector */
+  --chart-2: #7099DC;   /* blue — state */
+  --chart-3: #42AE8E;   /* teal — domestic private */
+  --chart-4: #C68956;   /* amber — foreign */
+  --chart-5: #9A587F;   /* plum — participation */
+  --chart-6: #637C2D;   /* olive — development & investment */
 }
 
 @theme inline {
@@ -163,6 +184,9 @@
   --color-negative: var(--negative);
   --color-warning: var(--warning);
   --color-info: var(--info);
+  --color-block: var(--block);
+  --color-block-foreground: var(--block-foreground);
+  --color-block-muted: var(--block-muted);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -175,11 +199,12 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  /* The Desk has no serif register — legacy `font-serif` headings resolve to
-     the sans display face so every page converges without per-file churn. */
-  --font-serif: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-sans: var(--font-familjen), ui-sans-serif, system-ui, sans-serif;
+  /* One family. Legacy `font-serif` and `font-mono` call sites resolve to the
+     same face so every page converges without per-file churn; `font-mono`
+     additionally takes tabular figures (below), which is what it was for. */
+  --font-serif: var(--font-familjen), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-familjen), ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
@@ -223,12 +248,17 @@
   }
 }
 
-/* Numeric tables read better with lining, tabular figures. */
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
+/* Numeric tables read better with lining, tabular figures. Familjen's `tnum`
+   leaves `.` `,` `%` at their natural width (Schibsted Grotesk widened them to
+   figure width, one reason it was not used), so tabular figures are safe in
+   any aligned column. `font-mono` was the old "every figure" face; it now
+   means exactly that: the same family, tabular. */
+.tabular-nums,
+.font-mono {
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
-/* The document sheet — whisper elevation, used once in the root layout. */
+/* Whisper elevation — the open nav panel and the focused skip link. */
 .shadow-sheet {
   box-shadow:
     0 1px 2px rgba(18, 24, 32, 0.04),

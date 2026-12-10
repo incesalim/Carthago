@@ -456,15 +456,14 @@ them. A new number goes into `web/app/lib` first.
 - **Four tabs, not ~30 routes.** Overview / Banks / Economy / News. The depth
   routes (`/capital`, `/liquidity`, `/cross-bank`, `/regulation`, `/pipeline`)
   stay on the web, and each screen links out.
-- **The sheet is the screen.** The Desk's white-sheet-on-paper figure-ground
-  needs margins the phone doesn't have, so `card` becomes the screen fill —
-  which is what the website itself already does below the `lg` breakpoint.
-- **Single-series charts only.** Partly because a multi-series line chart is
-  unreadable at 390pt, and partly because the categorical ramp fails the
-  colorblind check in dark mode (`--chart-2` vs `--chart-1` scores ΔE 6.1 for
-  *normal* vision, below the 15 floor). The website gets away with it via
-  direct-labelled chart feet; a phone chart has no room for one. See
-  PROJECT_STATE.md § Known issues.
+- **The page is the screen.** On the website `card` is the white page and
+  `background` the cool ground that workspaces sit on; on the phone `card` is
+  the screen fill and `background` only separates grouped sections.
+- **Single-series charts only.** A multi-series line chart is unreadable at
+  390pt, and the website's relief — direct-labelled chart feet — has no room on
+  a phone. (The other original reason, a categorical ramp that failed the
+  colorblind check, was fixed by the 2026-11-30 palette; see PROJECT_STATE.md
+  § Known issues.)
 - **Payloads are trimmed server-side.** Sparklines ship 13 points, metric trends
   8 quarters, macro series 48 months. Full history stays on the web.
 

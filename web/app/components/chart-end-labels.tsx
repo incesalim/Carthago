@@ -31,8 +31,11 @@ const LABEL_PITCH = 15;
 /** Names longer than this are truncated with an ellipsis (full name in <title>). */
 const NAME_MAX = 16;
 
-const SANS = "var(--font-geist-sans), ui-sans-serif, sans-serif";
-const MONO = "var(--font-geist-mono), ui-monospace, monospace";
+// One family (DESIGN.md): values use the same face as names, with tabular
+// figures so stacked end-labels align digit for digit.
+const SANS = "var(--font-familjen), ui-sans-serif, sans-serif";
+const MONO = SANS;
+const TABULAR = { fontVariantNumeric: "lining-nums tabular-nums" } as const;
 
 /** Per-series LAST NON-NULL point (series may end at different periods). */
 export function lastPoint(
@@ -202,7 +205,7 @@ export function EndLabelLayer({
                   {tx(name)}{" "}
                 </tspan>
               )}
-              <tspan fill={t.tooltipText} fontFamily={MONO} fontWeight={600}>
+              <tspan fill={t.tooltipText} fontFamily={MONO} fontWeight={600} style={TABULAR}>
                 {tx(formatValue(it.value))}
               </tspan>
             </text>
