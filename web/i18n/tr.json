@@ -4579,5 +4579,19 @@
   "· the changelog is summarised from those instruments by an AI model over": "· değişiklik günlüğü bu düzenlemelerden bir yapay zekâ modeli tarafından özetlenmiştir; kapsam:",
   "Audit opinion": "Denetim görüşü",
   "AI-written · generated ": "Yapay zekâ ile yazıldı · oluşturma: ",
-  "Total AUM, nominal vs CPI-deflated (index, {0} = 100)": "Toplam fon büyüklüğü, nominal ve TÜFE'den arındırılmış (endeks, {0} = 100)"
+  "Total AUM, nominal vs CPI-deflated (index, {0} = 100)": "Toplam fon büyüklüğü, nominal ve TÜFE'den arındırılmış (endeks, {0} = 100)",
+  "Rank": "Sıra",
+  "Branches": "Şube",
+  "Staff": "Personel",
+  "cost / income": "maliyet / gelir",
+  "CAR, §4": "SYR, Bölüm 4",
+  "MED ": "MEDYAN ",
+  " q/q · stage-3 / gross loans": " çeyreklik · üçüncü aşama / brüt krediler",
+  " · {0} q/q": " · çeyreklik {0}",
+  "{0} q/q · ": "çeyreklik {0} · ",
+  "{0} — {1}{2}.": "{0} — {1}{2}.",
+  " and {0}pp {1} inflation.": " ve enflasyonun {0} yüzde puan {1}.",
+  "operating costs ÷ (net interest + non-interest income), %, trailing 12 months · sector": "faaliyet giderleri ÷ (net faiz geliri + faiz dışı gelirler), %, son 12 ay · sektör",
+  "ROE, year-to-date annualized (BDDK; resets each January) vs the 12-month rolling average of CPI y/y, %, monthly": "Özkaynak kârlılığı, yılbaşından bu yana yıllıklandırılmış (BDDK; her ocakta sıfırlanır) ve yıllık TÜFE'nin 12 aylık ortalaması, %, aylık",
+  "trailing 12 months": "son 12 ay"
 }

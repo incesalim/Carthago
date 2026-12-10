@@ -4,6 +4,7 @@ import {
   avgStock,
   bridge,
   costIncome,
+  costIncomeTtm,
   deCumulate,
   engine,
   type BsRow,
@@ -129,5 +130,22 @@ describe("avgStock / costIncome", () => {
     const rows = [pnl({ year: 2026, month: 6, nii: 0.6 * T, fees: 0.4 * T, opex: 0.5 * T })];
     // annualization cancels in the ratio: 0.5 ÷ (0.6 + 0.4) = 50%
     expect(costIncome(rows)[0].value).toBeCloseTo(50, 6);
+  });
+
+  it("puts cost ÷ income on a trailing-twelve-month basis and skips months it can't form", () => {
+    const rows = [
+      pnl({ year: 2025, month: 1, nii: 0.1 * T, fees: 0.1 * T, opex: 0.1 * T }),
+      pnl({ year: 2025, month: 12, nii: 1.2 * T, fees: 0.8 * T, opex: 1.0 * T }),
+      // January alone: 0.2 / (0.1 + 0.1) = 100% on a YTD basis
+      pnl({ year: 2026, month: 1, nii: 0.1 * T, fees: 0.1 * T, opex: 0.2 * T }),
+      pnl({ year: 2026, month: 2, nii: 0.2 * T, fees: 0.2 * T, opex: 0.3 * T }),
+    ];
+    const ttm = costIncomeTtm(rows);
+    // 2025-01 has no prior year; 2026-02 has no 2025-02 → both left out
+    expect(ttm.map((r) => r.period)).toEqual(["2025-12", "2026-01"]);
+    expect(ttm[0].value).toBeCloseTo(50, 6);
+    // (0.2 + 1.0 − 0.1) ÷ ((0.1 + 1.2 − 0.1) + (0.1 + 0.8 − 0.1)) = 1.1 ÷ 2.0
+    expect(ttm[1].value).toBeCloseTo(55, 6);
+    expect(costIncomeTtm([{ ...rows[2], opex: null }, rows[1], rows[0]]).map((r) => r.period)).toEqual(["2025-12"]);
   });
 });

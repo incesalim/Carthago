@@ -197,12 +197,13 @@ describe("asset-quality reporting bases", () => {
         cov2: 9.3, cov3: 35.3, multipleOfPrinted: 15.2 / 5.7,
       },
     }, locale);
-    expect(result.headline).toContain("5.7%");
-    expect(result.headline).toContain("15.2%");
-    expect(result.headline).toContain("2.7");
+    const tr = locale === "tr";
+    expect(result.headline).toContain(tr ? "%5,7" : "5.7%");
+    expect(result.headline).toContain(tr ? "%15,2" : "15.2%");
+    expect(result.headline).toContain(tr ? "2,7" : "2.7");
     expect(result.headline).toContain("37");
-    expect(result.headline).not.toContain("2.77%");
-    expect(result.items.some((item) => item.text.includes("2.77%"))).toBe(true);
+    expect(result.headline).not.toContain(tr ? "%2,77" : "2.77%");
+    expect(result.items.some((item) => item.text.includes(tr ? "%2,77" : "2.77%"))).toBe(true);
     expect(result.headline).toContain(locale === "tr" ? "2026 2.Ç" : "2026Q2");
   });
 });

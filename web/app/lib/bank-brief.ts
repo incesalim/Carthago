@@ -440,7 +440,7 @@ export function peerRead(
       const b = ctx.buffer;
       if (b != null && b < 4) return tx("{0}. One of the field's thinnest buffers — {1}pp over the {2}% target ratio.", {0: place, 1: b.toFixed(1), 2: CAR_TARGET});
       if (b != null && b > 20) return tx("{0}. {1}pp of headroom — capital raised well ahead of the book.", {0: place, 1: b.toFixed(1)});
-      return `${place} — ${bandOf(s.rank, s.n)}${b != null ? tx(", {0}pp over the target", {0: b.toFixed(1)}) : ""}.`;
+      return tx("{0} — {1}{2}.", {0: place, 1: bandOf(s.rank, s.n), 2: b != null ? tx(", {0}pp over the target", {0: b.toFixed(1)}) : ""});
     }
     case "npl_ratio":
       return s.value < s.median

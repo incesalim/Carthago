@@ -1,12 +1,39 @@
 import { intlLocale } from "./config";
 
-/** Localize a standalone display unit, retaining every character of its number. */
+/**
+ * Swap English digit separators for Turkish ones in a bare number:
+ * "1,234.5" → "1.234,5". Only the separators change; every digit, the sign
+ * and the precision stay exactly as computed.
+ */
+function trDigits(num: string): string {
+  if (!/^\d{1,3}(?:,\d{3})*(?:\.\d+)?$|^\d+(?:\.\d+)?$/.test(num)) return num;
+  return num.replace(/[.,]/g, (c) => (c === "," ? "." : ","));
+}
+
+/**
+ * Localize a STANDALONE figure label (the whole string is one figure), so a
+ * Turkish page never shows "16.7%" beside "%34,6". Prose is never touched:
+ * the pattern is anchored to the full string.
+ *   "34.6%" → "%34,6" · "−2.1%" → "−%2,1" · "1,234.5" → "1.234,5" · "8.9×" → "8,9×"
+ */
+export function formatNumberLabel(value: string, locale: string): string {
+  if (locale !== "tr") return value;
+  const m = /^([+−-]?)([₺$]?)([+−-]?)(\d[\d.,]*)(%|×)?$/.exec(value);
+  if (!m) return value;
+  const [, sign1, cur, sign2, num, suffix] = m;
+  const digits = trDigits(num);
+  if (digits === num && !suffix && !/[.,]/.test(num)) return value; // plain integer: unchanged
+  if (suffix === "%") return `${sign1}${sign2}%${digits}`;
+  return `${sign1}${cur}${sign2}${digits}${suffix ?? ""}`;
+}
+
+/** Localize a standalone display unit; the number keeps its digits, with Turkish separators. */
 export function formatUnitLabel(value: string, locale: string): string {
   if (locale !== "tr") return value;
-  const match = /^([+−-]?[₺$]?[+−-]?[\d.,]+)\s*(trn|tn|bn|mn|pp)(\/yr\.?)?$/.exec(value);
-  if (!match) return value;
-  const units: Record<string, string> = { trn: "trilyon", tn: "trilyon", bn: "milyar", mn: "milyon", pp: "yüzde puan" };
-  return `${match[1]} ${units[match[2]]}${match[3] ? "/yıl" : ""}`;
+  const match = /^([+−-]?[₺$]?[+−-]?)([\d.,]+)\s*(trn|tn|bn|mn|pp|pt)(\/yr\.?)?$/.exec(value);
+  if (!match) return formatNumberLabel(value, locale);
+  const units: Record<string, string> = { trn: "trilyon", tn: "trilyon", bn: "milyar", mn: "milyon", pp: "yüzde puan", pt: "puan" };
+  return `${match[1]}${trDigits(match[2])} ${units[match[3]]}${match[4] ? "/yıl" : ""}`;
 }
 
 /** Format dates for display without changing the ISO keys used by queries/charts. */

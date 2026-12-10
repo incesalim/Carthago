@@ -6,6 +6,23 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Redesign phase 1b/1c: Turkish number formats, trailing-year cost/income (2026-12-10)
+
+Turkish pages printed figures with English separators ("34.6%", "1,234.5",
+"+0.3pp"). `formatUnitLabel` now also converts standalone figures and slot
+values: `%34,6`, `1.234,5`, `+0,3 puan`, `8,9×`; years and quarter labels are
+left alone, English is unchanged. Bank-page leftovers (Rank, Branches, Staff,
+"upper half", "cost / income", the q/q notes) now go through `tx()`.
+
+Cost / income on `/profitability` and in the `profitability:cost-income`
+signal is now trailing twelve months (`costIncomeTtm`: YTD + prior December −
+prior same month). The YTD ratio it replaced reset every January to one
+month of costs against one month of income. A month whose prior-year inputs
+are missing is left out, not zeroed, and the year-earlier comparison is the
+same calendar month rather than "13 observations back". ROE and ROA stay
+BDDK's published YTD-annualized ratios (one ROE per page); the chart now says
+so and that they reset each January.
+
 ### The coverage-spine alert no longer fires through the quiet season (2026-12-10)
 
 `refresh-audit.yml` has no schedule between Nov 30 and Jan 20, so the spine
