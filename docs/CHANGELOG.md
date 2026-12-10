@@ -6,6 +6,15 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### BDDK's renewed certificate is trusted again (2026-12-10)
+
+BDDK replaced its site certificate (the old leaf expired 2026-11-15) with one
+issued by `GlobalSign GCC R46 OV TLS CA 2025`. The server still omits the
+intermediate, and the bundled `src/scrapers/_ca/bddk_intermediates.pem` held
+only the 2018 one, so every BDDK request failed TLS verification. The
+manual `refresh-data.yml` run 48636455668 stopped at the weekly step before
+any D1 or R2 write. The new intermediate is added beside the old; a request
+that failed with `SSLError` against the old bundle now completes.
 ### Front Page, phase 2: the home page gets the new structure (2026-11-30)
 
 Phase 1 changed colour, type and navigation and nothing else, so on its own it

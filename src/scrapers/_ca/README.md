@@ -13,6 +13,13 @@ and used as `requests.verify=` for any BDDK call.
   AIA URL embedded in the leaf cert:
   http://secure.globalsign.com/cacert/gsrsaovsslca2018.crt
 
+- `GlobalSign GCC R46 OV TLS CA 2025` — intermediate for the current leaf
+  (`*.bddk.gov.tr`, SAN includes `www.bddk.org.tr`; issued 2026-10-19,
+  expires 2027-05-06), chaining to `GlobalSign Root R46` in certifi. From
+  http://secure.globalsign.com/cacert/gsgccr46ovtlsca2025.crt, added
+  2026-12-10 after every BDDK call failed with `CERTIFICATE_VERIFY_FAILED`.
+  The 2018 intermediate above is kept in case BDDK rolls back.
+
 ## When to refresh
 - If BDDK rotates to a leaf issued by a different intermediate, add the
   new intermediate here (concatenated PEM is fine; `ssl` accepts
