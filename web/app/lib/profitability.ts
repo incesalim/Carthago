@@ -189,6 +189,33 @@ export function bridge(pnl: readonly PnlRow[], period?: string): Bridge | null {
 }
 
 /** Cost ÷ income — the efficiency ratio the page never printed. */
+/**
+ * Cost ÷ income over the trailing twelve months, out of the YTD statement:
+ * ttm(m) = ytd(m) + ytd(Dec, y−1) − ytd(m, y−1). A YTD ratio resets every
+ * January (one month of costs against one month of income); the trailing year
+ * does not. A month whose prior-year inputs are missing is left out — a gap is
+ * not a zero.
+ */
+export function costIncomeTtm(pnl: readonly PnlRow[]): { period: string; value: number }[] {
+  const by = new Map(pnl.map((r) => [key(r), r]));
+  const ttm = (r: PnlRow, f: "nii" | "fees" | "opex"): number | null => {
+    const cur = r[f];
+    if (cur == null) return null;
+    if (r.month === 12) return cur;
+    const dec = by.get(`${r.year - 1}-12`)?.[f];
+    const ly = by.get(key({ year: r.year - 1, month: r.month }))?.[f];
+    return dec == null || ly == null ? null : cur + dec - ly;
+  };
+  const out: { period: string; value: number }[] = [];
+  for (const r of [...pnl].sort((a, b) => key(a).localeCompare(key(b)))) {
+    const nii = ttm(r, "nii"), fees = ttm(r, "fees"), opex = ttm(r, "opex");
+    if (nii == null || fees == null || opex == null) continue;
+    const income = nii + fees;
+    if (income > 0) out.push({ period: key(r), value: (opex / income) * 100 });
+  }
+  return out;
+}
+
 export function costIncome(pnl: readonly PnlRow[]): { period: string; value: number }[] {
   return [...pnl]
     .sort((a, b) => key(a).localeCompare(key(b)))

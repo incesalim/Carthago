@@ -46,7 +46,7 @@ import {
 import { monthLabel, signedPct, signedPp, streak, valAgo, windowExtremes } from "@/app/lib/desk";
 import { firstClaim } from "@/app/lib/prose";
 import { realRate } from "@/app/lib/real-terms";
-import { bridge, costIncome, engine } from "@/app/lib/profitability";
+import { bridge, costIncomeTtm, engine } from "@/app/lib/profitability";
 import { GlobalRangeSelector } from "@/app/components/range-context";
 
 export const dynamic = "force-dynamic";
@@ -191,9 +191,12 @@ export default async function ProfitabilityPage() {
   // ---- the engine: what the deposits the sector doesn't pay for are worth ---
   const eng = engine(pnl, depMix);
   const E = eng.at(-1) ?? null;
-  const ci = costIncome(pnl);
-  const ciNow = ci.at(-1)?.value ?? null;
-  const ci12 = ci.at(-13)?.value ?? null;
+  // Trailing twelve months: the YTD ratio resets every January.
+  const ci = costIncomeTtm(pnl);
+  const ciLast = ci.at(-1);
+  const ciNow = ciLast?.value ?? null;
+  const ciYearAgo = ciLast ? `${Number(ciLast.period.slice(0, 4)) - 1}${ciLast.period.slice(4)}` : null;
+  const ci12 = ci.find((c) => c.period === ciYearAgo)?.value ?? null;
 
   // Three chart titles asserted things the series beside them already settle.
   //
@@ -237,7 +240,7 @@ export default async function ProfitabilityPage() {
     { label: "Fees / revenue", ...mv(sectorRows.fees), fmt: (v) => `${v.toFixed(1)}%`, deltaDecimals: 1, good: "up" },
     {
       label: "Cost / income",
-      note: "the efficiency ratio the page never printed",
+      note: "trailing 12 months",
       ...mv(ci), fmt: (v) => `${v.toFixed(1)}%`, deltaDecimals: 1, good: "down",
     },
   ];
@@ -439,7 +442,7 @@ export default async function ProfitabilityPage() {
                     CPI: "CPI 12m avg",
                   }}
                   title={tx("Return on equity and inflation")}
-                  description={tx("roe annualized vs the 12-month rolling average of CPI y/y, %, monthly")}
+                  description={tx("ROE, year-to-date annualized (BDDK; resets each January) vs the 12-month rolling average of CPI y/y, %, monthly")}
                   yFormat="pct"
                   decimals={1}
                   height={320}
@@ -665,7 +668,7 @@ export default async function ProfitabilityPage() {
                     ciNow != null && ci12 != null,
                     tx("Costs take {0} of income — {1} over 12 months", { 0: fmtPct(ciNow), 1: signedPp((ciNow ?? 0) - (ci12 ?? 0), 1) }),
                   ],
-                ) ?? "Cost / income")}</span><span className="mt-1 block">{tx("operating costs ÷ (nii + fees & other), %, monthly · sector")}</span></>}
+                ) ?? "Cost / income")}</span><span className="mt-1 block">{tx("operating costs ÷ (net interest + non-interest income), %, trailing 12 months · sector")}</span></>}
               source={
                 <div className="flex flex-wrap gap-x-4 gap-y-1">
                   <span>{tx("LATEST ")}<b className="font-semibold text-foreground">{tx(fmtPct(ciNow))}</b>

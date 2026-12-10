@@ -1,4 +1,4 @@
-import { bridge, costIncome, engine, key, RECONCILE_TOLERANCE, type BsRow, type PnlRow } from "../profitability";
+import { bridge, costIncomeTtm, engine, key, RECONCILE_TOLERANCE, type BsRow, type PnlRow } from "../profitability";
 import { realRate } from "../real-terms";
 import type { Pt } from "../capital";
 import { signalState, signalText as text, type SectorSignal, type SignalFact } from "./types";
@@ -68,12 +68,13 @@ export function evaluateProfitabilitySignals(input: ProfitabilitySignalInputs): 
   const fundingComparisonDate = pnlDate && cpiDate ? [pnlDate, cpiDate].sort()[0] : pnlDate ?? cpiDate;
   const fundingComparison = fundingRows.find(row => row.period === fundingComparisonDate);
   const fundingCpi = fundingComparisonDate ? availableCpi.get(fundingComparisonDate) ?? null : null;
-  const ciRows = costIncome(pnl);
-  const ciComplete = latestPnl != null && [latestPnl.nii, latestPnl.fees, latestPnl.opex].every(finite);
-  const ci = ciComplete ? ciRows.find(row => row.period === pnlDate) ?? null : null;
-  const ciPrior = ciRows.at(-13) ?? null;
-  const ciPriorPnl = ciPrior ? pnl.find(row => key(row) === ciPrior.period) : null;
-  const ciPriorValue = ciPriorPnl && [ciPriorPnl.nii, ciPriorPnl.fees, ciPriorPnl.opex].every(finite) ? ciPrior!.value : null;
+  // Trailing twelve months, as /profitability charts it: a YTD ratio resets
+  // every January. costIncomeTtm leaves out any month it cannot form.
+  const ciRows = costIncomeTtm(pnl);
+  const ci = pnlDate ? ciRows.find(row => row.period === pnlDate) ?? null : null;
+  const ciPriorDate = pnlDate ? `${Number(pnlDate.slice(0, 4)) - 1}${pnlDate.slice(4)}` : null;
+  const ciPrior = ciPriorDate ? ciRows.find(row => row.period === ciPriorDate) ?? null : null;
+  const ciPriorValue = ciPrior?.value ?? null;
   const priorPnl = latestPnl?.month === 1 ? latestPnl : pnl.find(row => latestPnl && row.year === latestPnl.year && row.month === latestPnl.month - 1);
   const bridgeFields = ["nii", "prov", "fees", "opex", "other", "tax", "net"] as const;
   const bridgeComplete = latestPnl != null && priorPnl != null && bridgeFields.every(field => finite(latestPnl[field]) && finite(priorPnl[field]));
@@ -124,8 +125,8 @@ export function evaluateProfitabilitySignals(input: ProfitabilitySignalInputs): 
         ? text("Operating expenses consume more than half of income. The prior-year comparison is shown separately; the threshold alone does not establish a rising trend.", "Faaliyet giderleri gelirin yarısından fazlasını tüketiyor. Önceki yıl karşılaştırması ayrıca gösterilir; tek başına bu eşik yükseliş eğilimi kanıtlamaz.")
         : text("Operating expenses consume at most half of income.", "Faaliyet giderleri gelirin en fazla yarısını tüketiyor."),
       criterion: text("Non-interest expenses / (net interest income + non-interest income) > 50%.", "Faiz dışı giderler / (net faiz geliri + faiz dışı gelirler) > %50."),
-      rule: "cost_income > 50%", asOf: pnlDate, cadence: "monthly", source: text("BDDK monthly cumulative-YTD sector income statement. The current and 12-observation-prior ratios use the same costIncome calculation.", "BDDK aylık, yılbaşından itibaren birikimli sektör gelir tablosu. Güncel oran ve 12 gözlem önceki oran aynı gider/gelir hesabını kullanır."), href: "/profitability#margins",
-      facts: [fact("cost-income", "Current cost / income", "Güncel gider / gelir", ci?.value, "percent", pnlDate), fact("cost-income-prior", "Cost / income, 12 observations earlier", "12 gözlem önce gider / gelir", ciPriorValue, "percent", ciPrior?.period ?? null), fact("threshold", "Comparison threshold", "Karşılaştırma eşiği", 50, "percent", pnlDate)],
+      rule: "cost_income > 50%", asOf: pnlDate, cadence: "monthly", source: text("BDDK monthly cumulative-YTD sector income statement, put on a trailing-twelve-month basis (YTD + prior December − prior same month). The current and year-earlier ratios use the same calculation.", "BDDK aylık, yılbaşından itibaren birikimli sektör gelir tablosu; son 12 ay esasına çevrilmiştir (YBB + önceki aralık − önceki yılın aynı ayı). Güncel oran ve bir yıl önceki oran aynı hesabı kullanır."), href: "/profitability#margins",
+      facts: [fact("cost-income", "Current cost / income", "Güncel gider / gelir", ci?.value, "percent", pnlDate), fact("cost-income-prior", "Cost / income, a year earlier", "Bir yıl önce gider / gelir", ciPriorValue, "percent", ciPriorDate), fact("threshold", "Comparison threshold", "Karşılaştırma eşiği", 50, "percent", pnlDate)],
     },
     {
       id: "profitability:savers-below-cpi", sector: "profitability", state: signalState(fundingGap != null, fundingGap != null && fundingGap < 0),

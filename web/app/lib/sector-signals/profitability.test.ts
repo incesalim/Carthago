@@ -45,16 +45,19 @@ describe("profitability research signals", () => {
   });
 
   it("keeps current cost/income separate from missing comparison history", () => {
-    expect(read("cost-income").state).toBe("active");
-    expect(read("cost-income", { pnl: [may, { ...june, opex: 2 * T }] }).state).toBe("clear");
-    expect(read("cost-income", { pnl: [may, { ...june, opex: null }] }).state).toBe("unavailable");
-    const history = Array.from({ length: 13 }, (_, i) => {
-      const date = new Date(Date.UTC(2025, 5 + i, 1));
-      return { ...june, year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, opex: i === 0 ? null : june.opex };
-    });
-    const signal = read("cost-income", { pnl: history });
-    expect(signal.state).toBe("active");
+    // Trailing twelve months: June 2026 needs December 2025 and June 2025.
+    const at = (year: number, month: number, f = 1): PnlRow => ({ ...june, year, month, nii: june.nii! * f, fees: june.fees! * f, opex: june.opex! * f });
+    const base = [at(2025, 6), at(2025, 12, 2), may, june];
+    expect(read("cost-income", { pnl: base }).state).toBe("active");
+    expect(read("cost-income", { pnl: [at(2025, 6), at(2025, 12, 2), may, { ...june, opex: 0.5 * T }] }).state).toBe("clear");
+    expect(read("cost-income", { pnl: [at(2025, 6), at(2025, 12, 2), may, { ...june, opex: null }] }).state).toBe("unavailable");
+    // Without the prior year the trailing ratio cannot be formed: unavailable, not zero.
+    expect(read("cost-income", { pnl: [may, june] }).state).toBe("unavailable");
+    const signal = read("cost-income", { pnl: base });
+    expect(signal.facts.find(f => f.key === "cost-income")?.value).toBeCloseTo(75);
     expect(signal.facts.find(f => f.key === "cost-income-prior")?.value).toBeNull();
+    const withPrior = read("cost-income", { pnl: [at(2024, 6), at(2024, 12, 2), ...base] });
+    expect(withPrior.facts.find(f => f.key === "cost-income-prior")?.value).toBeCloseTo(75);
   });
 
   it("separates a nominal funding gap from the real-return rule", () => {

@@ -637,7 +637,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
           ) : (
             <>
               {tx(carBuffer != null && tx("{0}pp over the 12% minimum", {0: carBuffer.toFixed(1)}))}
-              {tx(carQoq != null && ` · ${signedPp(carQoq, 1)} q/q`)}
+              {carQoq != null && tx(" · {0} q/q", {0: signedPp(carQoq, 1)})}
             </>
           )
         }
@@ -672,7 +672,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
               {tx(signedPp(nplQoq))}{tx(" q/q · stage-3 / gross loans")}</em>
           ) : (
             <>
-              {tx(nplQoq != null && `${signedPp(nplQoq)} q/q · `)}{tx("stage-3 / gross loans")}</>
+              {nplQoq != null && tx("{0} q/q · ", {0: signedPp(nplQoq)})}{tx("stage-3 / gross loans")}</>
           )
         }
       />
