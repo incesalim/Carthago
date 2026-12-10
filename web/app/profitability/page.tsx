@@ -1,5 +1,6 @@
 import { SectorReport, SectorHeader, SectorContents, SectorMetrics, SectorSection, SectorDirectory, SectorFooter, SectorOpening, SectorGrid, SectorPanel } from "@/app/components/sector-report";
 /** Returns, margin components, monthly income and the cost of deposit funding. */
+import { readAsOf } from "@/app/lib/as-of-server";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
@@ -67,7 +68,9 @@ const Go = ({ href, children }: { href: string; children: ReactNode }) => (
   </Link>
 );
 
-export default async function ProfitabilityPage() {
+export default async function ProfitabilityPage({ searchParams }: { searchParams: Promise<{ asof?: string }> }) {
+  // "Data as of": set the month for this request before anything is read.
+  const asOf = await readAsOf(searchParams);
   const tx = await getText();
 
   const [
@@ -348,7 +351,7 @@ export default async function ProfitabilityPage() {
 
   return (
     <SectorReport>
-<SectorHeader sector="profitability" record={<>{tx("Record ")}<b className="font-normal text-foreground">{tx(recMonth)}</b>{tx(" · vs ")}{tx(vsMonth)}
+<SectorHeader asOf={asOf} sector="profitability" record={<>{tx("Record ")}<b className="font-normal text-foreground">{tx(recMonth)}</b>{tx(" · vs ")}{tx(vsMonth)}
           </>} observations={[
           {
             cadence: "monthly",
@@ -815,7 +818,7 @@ export default async function ProfitabilityPage() {
 </SectorPanel>
 </SectorSection>)}
 
-<SectorDirectory sector="profitability" />
+<SectorDirectory sector="profitability" asOf={asOf} />
 <SectorFooter />
     </SectorReport>
   );

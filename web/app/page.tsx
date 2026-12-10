@@ -259,7 +259,7 @@ export default async function OverviewPage({
         </p>
       )}
 
-      <SectorDirectory />
+      <SectorDirectory asOf={{ month, latest, months }} />
       <SectorFooter />
     </SectorReport>
   );

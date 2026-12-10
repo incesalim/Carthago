@@ -9,7 +9,7 @@ import { cn } from "@/app/lib/cn";
  * compared with. Plain links, so a view is a URL a reader can share and the
  * server computes every figure for it; no client state.
  */
-export function DataAsOf({ path, month, latest, months, cmp }: {
+export function DataAsOf({ path, month, latest, months, cmp, compare = true }: {
   path: string;
   /** The month shown. */
   month: string;
@@ -18,6 +18,8 @@ export function DataAsOf({ path, month, latest, months, cmp }: {
   /** Every month a reader can choose, oldest first. */
   months: string[];
   cmp: Compare;
+  /** Show the "Compare with" choice (the overview's tiles use it; chapters do not). */
+  compare?: boolean;
 }) {
   const tx = useText();
   const href = (m: string | null, c: Compare = cmp) => `${path}${asOfQuery(m === latest ? null : m, c)}`;
@@ -49,7 +51,7 @@ export function DataAsOf({ path, month, latest, months, cmp }: {
             className={cn(chip, active ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}>{tx(y)}</Link>;
         })}
       </div>
-      <div className="flex items-center gap-1">
+      {compare && <div className="flex items-center gap-1">
         <span className="mr-1 text-faint">{tx("Compare with")}</span>
         {(["prev", "yoy"] as const).map((c) => (
           <Link key={c} href={href(month, c)} aria-current={cmp === c ? "true" : undefined}
@@ -57,7 +59,7 @@ export function DataAsOf({ path, month, latest, months, cmp }: {
             {tx(c === "prev" ? "Previous month" : "Year ago")}
           </Link>
         ))}
-      </div>
+      </div>}
     </nav>
   );
 }

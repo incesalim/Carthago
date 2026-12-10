@@ -1,5 +1,6 @@
 import { SectorReport, SectorHeader, SectorContents, SectorMetrics, SectorSection, SectorDirectory, SectorFooter, SectorOpening, SectorGrid, SectorPanel } from "@/app/components/sector-report";
 /** Capital adequacy, audited composition, bank comparisons and balance-sheet risk. */
+import { readAsOf } from "@/app/lib/as-of-server";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
@@ -84,7 +85,9 @@ function quarterLabel(p: string | null | undefined): string {
   return m ? `Q${m[2]} ${m[1]}` : p ?? "—";
 }
 
-export default async function CapitalPage() {
+export default async function CapitalPage({ searchParams }: { searchParams: Promise<{ asof?: string }> }) {
+  // "Data as of": set the month for this request before anything is read.
+  const asOf = await readAsOf(searchParams);
   const tx = await getText();
   const sector = [BANK_TYPES.SECTOR];
   const groups = PRIMARY_BANK_TYPES.filter((c) => c !== BANK_TYPES.SECTOR);
@@ -339,7 +342,7 @@ export default async function CapitalPage() {
 
   return (
     <SectorReport>
-<SectorHeader sector="capital" record={<>{tx("Record ")}<b className="font-normal text-foreground">{tx(recMonth)}</b>{tx(" · vs ")}{tx(vsMonth)}
+<SectorHeader asOf={asOf} sector="capital" record={<>{tx("Record ")}<b className="font-normal text-foreground">{tx(recMonth)}</b>{tx(" · vs ")}{tx(vsMonth)}
           </>} observations={[
           {
             cadence: "monthly",
@@ -725,7 +728,7 @@ export default async function CapitalPage() {
 </SectorSection>
 
 
-<SectorDirectory sector="capital" />
+<SectorDirectory sector="capital" asOf={asOf} />
 <SectorFooter />
     </SectorReport>
   );

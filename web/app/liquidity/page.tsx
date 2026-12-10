@@ -31,6 +31,7 @@ import {
  * and weekly reserve-flow attribution (BBVA-proprietary estimates), and the FCI
  * composite (Bloomberg inputs).
  */
+import { readAsOf } from "@/app/lib/as-of-server";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
@@ -186,7 +187,9 @@ function lastYearWindow<T extends { period: string }>(s: T[]): T[] {
   return s.filter((r) => r.period >= cut);
 }
 
-export default async function LiquidityPage() {
+export default async function LiquidityPage({ searchParams }: { searchParams: Promise<{ asof?: string }> }) {
+  // "Data as of": set the month for this request before anything is read.
+  const asOf = await readAsOf(searchParams);
   const tx = await getText();
 
   const LOANS = { category: "krediler", item_id: "1.0.1" };
@@ -644,7 +647,7 @@ export default async function LiquidityPage() {
 
   return (
     <SectorReport>
-      <SectorHeader
+      <SectorHeader asOf={asOf}
         sector="liquidity"
         record={
           <>
@@ -1442,7 +1445,7 @@ export default async function LiquidityPage() {
           />
         </SectorGrid>
       </SectorSection>
-      <SectorDirectory sector="liquidity" />
+      <SectorDirectory sector="liquidity" asOf={asOf} />
       <SectorFooter />
     </SectorReport>
   );

@@ -26,6 +26,7 @@ import {
  * and the test that pins it. Loan-growth dilution is real but worth ~0.1pp, so it
  * is a footnote at its honest size, not a headline.
  */
+import { readAsOf } from "@/app/lib/as-of-server";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
@@ -169,7 +170,9 @@ function weekLabel(p: string | null | undefined): string {
 const fmtBn = (v: number) => `₺${Math.round(v).toLocaleString("en-US")}bn`;
 const fmtTrnFromBn = (bn: number) => `₺${(bn / 1000).toFixed(2)}trn`;
 
-export default async function AssetQualityPage() {
+export default async function AssetQualityPage({ searchParams }: { searchParams: Promise<{ asof?: string }> }) {
+  // "Data as of": set the month for this request before anything is read.
+  const asOfView = await readAsOf(searchParams);
   const tx = await getText();
   const sector = [WEEKLY_BANK_TYPES.SECTOR];
   const groups = PRIMARY_BANK_TYPES.filter((c) => c !== SECTOR);
@@ -380,7 +383,7 @@ export default async function AssetQualityPage() {
 
   return (
     <SectorReport>
-      <SectorHeader
+      <SectorHeader asOf={asOfView}
         sector="asset-quality"
         record={
           <>
@@ -1095,7 +1098,7 @@ export default async function AssetQualityPage() {
         </SectorGrid>
       </SectorSection>
 
-      <SectorDirectory sector="asset-quality" />
+      <SectorDirectory sector="asset-quality" asOf={asOfView} />
       <SectorFooter />
     </SectorReport>
   );

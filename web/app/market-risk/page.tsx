@@ -1,4 +1,5 @@
 import { GlobalRangeSelector } from "@/app/components/range-context";
+import { readAsOf } from "@/app/lib/as-of-server";
 import { SectorReport, SectorHeader, SectorContents, SectorMetrics, SectorSection, SectorDirectory, SectorFooter, SectorOpening, SectorGrid, SectorPanel } from "@/app/components/sector-report";
 /**
  * Market Risk tab — CAMELS "S" (Sensitivity to market risk). Homes spine S8
@@ -55,7 +56,9 @@ const SECTOR = { SECTOR: "Sector (reporting banks)" };
 // (market-risk.ts BUCKET_LABEL) — used to derive the ₺bn short-gap vital.
 const LE_1Y_LABELS = new Set(["≤1 month", "1–3 months", "3–12 months"]);
 
-export default async function MarketRiskPage() {
+export default async function MarketRiskPage({ searchParams }: { searchParams: Promise<{ asof?: string }> }) {
+  // "Data as of": set the month for this request before anything is read.
+  const asOf = await readAsOf(searchParams);
   const tx = await getText();
   const [nop, byCcy, gap1y, ladder, latest, nii, bulletin] = await Promise.all([
     fxNopToCapital(),
@@ -109,7 +112,7 @@ export default async function MarketRiskPage() {
 
   return (
     <SectorReport>
-<SectorHeader sector="market-risk" record={<>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(latest))}</b>{tx(" · quarterly BRSA §4 · Σ of reporting banks")}</>} />
+<SectorHeader asOf={asOf} sector="market-risk" record={<>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(latest))}</b>{tx(" · quarterly BRSA §4 · Σ of reporting banks")}</>} />
 <SectorContents sections={[{id: "overview", label: "Key indicators"}, {id: "fx-position", label: "FX position"}, {id: "securities", label: "Securities portfolio"}, {id: "repricing", label: "Repricing gap"}, ...(nii.scenarios.length > 0 ? [{id: "scenarios", label: "Rate scenarios"}] : []), {id: "commitments", label: "Off-balance-sheet commitments"}]} controls={<GlobalRangeSelector compact />} />
 <SectorOpening>
 <SectorMetrics><Vital
@@ -280,7 +283,7 @@ export default async function MarketRiskPage() {
     description={tx("Shares use the published non-derivative commitment total. Recorded nominal amounts are neither drawn loans nor expected losses or certain future payments.")}
     source={tx("Source: BDDK monthly bulletin · Table 14")} asOf={bulletin.commitments.period} />
 </SectorSection>
-<SectorDirectory sector="market-risk" />
+<SectorDirectory sector="market-risk" asOf={asOf} />
 <SectorFooter />
     </SectorReport>
   );
