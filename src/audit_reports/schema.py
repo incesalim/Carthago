@@ -682,7 +682,7 @@ CREATE INDEX IF NOT EXISTS idx_bank_capture_manifest_status
 
 
 -- Structural-validation results per extracted statement (see
--- src/audit_reports/validator.py and docs/AUDIT_REWORK_PLAN.md). One row per
+-- src/audit_reports/validator.py and docs/archive/AUDIT_REWORK_PLAN.md). One row per
 -- (bank, period, kind, statement); statement is 'assets' | 'liabilities' |
 -- 'cross' (assets vs liabilities+equity). failed_detail is a JSON list of
 -- {check, node, expected, actual, diff} for the failing identities.

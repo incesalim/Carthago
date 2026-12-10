@@ -32,8 +32,8 @@ the wider pipeline, then:
 
 | Doc | Superseded by |
 |---|---|
-| [`AUDIT_REWORK_PLAN.md`](../AUDIT_REWORK_PLAN.md) | The completed 6-phase audit-quality rework. |
-| [`RESUME_AUDIT_FIX.md`](../RESUME_AUDIT_FIX.md) | Closure record of the 2026-06-12 balance-sheet ECL corruption fix. |
+| [`AUDIT_REWORK_PLAN.md`](../archive/AUDIT_REWORK_PLAN.md) | The completed 6-phase audit-quality rework. |
+| [`RESUME_AUDIT_FIX.md`](../archive/RESUME_AUDIT_FIX.md) | Closure record of the 2026-06-12 balance-sheet ECL corruption fix. |
 
 ## Where the code lives
 

@@ -132,6 +132,13 @@ anchor agree with the pipeline by construction. Re-base it from upstream:
    transcribed from the report, and the next reader has to be able to tell.
 4. **Re-verify** with `python scripts/verify_chart_spec.py --only <id>`.
 
+TÜİK revises too, and its tables flag it in the year cell (`2026(r)`). Until
+2026-12-10 the parser read that cell with `int()`, so a flagged year dropped out
+of the parse and its stored rows froze at the old vintage while the year before
+was updated. `economy.growth_tuik_detail` then compared a stale 2026 Q1 with a
+revised 2025 Q1 and alerted daily from 2026-12-05. Step 1 here would have shown
+it: the stored value disagreed with TÜİK's own published y/y column.
+
 Re-base every anchor in an affected spec, not only the ones past tolerance:
 the rest are from the same vintage and will drift over the line on the next
 revision.

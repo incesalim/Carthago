@@ -91,7 +91,7 @@ carthago/
 │   ├── README.md                   ← doc index + reading order
 │   ├── ARCHITECTURE.md
 │   ├── PROJECT_STATE.md            ← current state (dated history → CHANGELOG.md)
-│   ├── CHANGELOG.md
+│   ├── CHANGELOG.md                ← dated history from 2026-09 (older: changelog/, closed plans: archive/)
 │   ├── METRICS.md
 │   ├── OPERATIONS.md
 │   └── ADMIN.md                    ← /admin control-panel setup

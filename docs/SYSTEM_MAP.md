@@ -127,7 +127,7 @@ buckets:
 | **Publish** | Local SQLite → D1 / R2 | `push_to_d1.py` (the one D1 writer), `push_from_scratch.py`, `build_api_catalog.py`, `sync_audit_expected.py --push`, `seed_audit_db.py` |
 | **Repair** | Targeted correction of stored rows | `reextract_statement.py`, `purge_partition.py`, `repair_missing_audit_rows.py`, `repair_audit_roles.py`, `repair_loans_zeros.py`, `audit_correct.py`, `apply_overrides.py`, `load_partition.py`, `revalidate_audit_db.py` |
 | **Diagnose** | Read-only inspection; writes nothing | `check_*.py` gates, `healthcheck.py`, `audit_narrow_vs_wide.py`, `triage_partitions.py`, `watch_cross_period.py`, `scripts/diagnostics/*` |
-| **One-off / archive** | Finished campaigns and by-hand generators | `scripts/archive/*`, `generate_presentation.py`, `make_brand_assets.py`, `fetch_bank_logos.py`, `compute_bank_metrics.py` |
+| **One-off / archive** | Finished campaigns and by-hand generators | `generate_presentation.py`, `make_brand_assets.py`, `fetch_bank_logos.py`, `compute_bank_metrics.py` |
 
 **The gates are part of the code, not an afterthought.** `check_*.py` scripts fail
 CI when their guarded inventory drifts — the scripts index, the docsworkflows
@@ -165,7 +165,7 @@ Grouped by purpose:
 | **Active — reference** | `METRICS.md`, `BANKING_METRICS.md`, `SCHEMA_CONVENTIONS.md`, `API.md`, `API_MANUAL.md`, `ADMIN.md`, `TELEGRAM_BOT.md`, `ANALYST.md`, `ANALYST_V2.md`, `REPRODUCING_CHARTS.md` |
 | **Active — audit lane** | `AUDIT_DOCUMENT_PLAN.md` (**the single active audit plan**), `AUDIT_PIPELINE.md`, `AUDIT_EXTRACTION_GUIDE.md`, `AUDIT_BANK_CATALOG.md` (generated), `MISSING_AUDIT_DATA.md` — indexed in [`docs/audit/README.md`](audit/README.md) |
 | **Dated history** | `CHANGELOG.md` (appended per change) |
-| **Historical — do not follow** | `AUDIT_REWORK_PLAN.md` (completed rework), `RESUME_AUDIT_FIX.md` (closed 2026-06 ECL fix) |
+| **Historical — do not follow** (in `docs/archive/`) | `AUDIT_REWORK_PLAN.md` (completed rework), `RESUME_AUDIT_FIX.md` (closed 2026-06 ECL fix) |
 | **Internal, gitignored** | `docs/knowledge/` — dated investigation notes; on-disk only, never shipped |
 | **Design archive** | `docs/design/MOCKUPS.md` + `mockups/` — concepts and what shipped |
 

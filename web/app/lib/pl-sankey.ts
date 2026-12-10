@@ -143,8 +143,24 @@ export function indexRows(rows: PlRow[]): LineIndex {
   };
 }
 
-const fmtM = (v: number) =>
-  new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(v);
+/**
+ * TL thousands → "₺124bn" / "₺4.2bn" / "₺380mn" / "₺571K".
+ *
+ * BRSA P&L rows are stored in THOUSANDS of TL, so a generic compact formatter
+ * would print ₺891bn as "891.5M". Every figure the P&L charts write into a note,
+ * and every label the chart draws, goes through this one function so the prose
+ * and the picture always use the same unit.
+ */
+export function fmtTl(v: number): string {
+  const sign = v < 0 ? "−" : "";
+  const k = Math.abs(v);
+  const bn = k / 1e6;
+  if (bn >= 10) return `${sign}₺${bn.toFixed(0)}bn`;
+  if (bn >= 1) return `${sign}₺${bn.toFixed(1)}bn`;
+  if (k >= 1e3) return `${sign}₺${(k / 1e3).toFixed(0)}mn`;
+  return `${sign}₺${k.toFixed(0)}K`;
+}
+const fmtM = fmtTl;
 
 /** The roles `validator.pl_roles()` resolves against each filer's OWN numbering. */
 export type PlRole =

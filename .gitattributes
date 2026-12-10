@@ -1,0 +1,25 @@
+# Store text with LF line endings, whatever the editor's platform.
+# Without this, a Windows checkout with core.autocrlf unset rewrites every
+# line it touches to CRLF and a 10-line edit shows as a whole-file diff.
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary: never normalise or diff as text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.gz binary
+*.zip binary
+*.db binary
+*.sqlite binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
