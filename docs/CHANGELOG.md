@@ -6,6 +6,14 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### The coverage-spine alert no longer fires through the quiet season (2026-12-10)
+
+`refresh-audit.yml` has no schedule between Nov 30 and Jan 20, so the spine
+marker's 10-day limit started paging daily on 2026-12-10 ("last sync 10.2d ago")
+and would have until late January. The limit now counts from the workflow's
+last scheduled day, read from its own cron lines, so a spine that stops
+updating inside a filing window still alerts after 10 days.
+
 ### One missing TÜİK table no longer blocks the rest (2026-12-10)
 
 The manual refresh after the certificate fix reached the TÜİK step and stopped
