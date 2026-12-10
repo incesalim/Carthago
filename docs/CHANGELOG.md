@@ -6,6 +6,20 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Redesign phase 3a: the live overview home with "Data as of" (2026-12-10)
+
+The home page is now one month of the sector at a time. `?asof=YYYY-MM` reads
+any month we hold, `?cmp=prev` compares with the month before (default: a year
+ago), and the bar that sets both is plain links, so every view is a shareable
+URL. Series are cut at the end of the month on the server before anything is
+computed, so tiles, "What changed" and chart titles describe exactly what the
+charts draw; a comparison is a calendar month, never "n observations back".
+The page drops the bank-type scorecard, period-changes table, standings,
+transmission panel and the Read (group comparisons live in the chapters).
+Balance-sheet structure and the operating network stay, at the latest month
+only. Checked by rendering against a seeded local D1 at the latest month and
+at `?asof=2025-06&cmp=prev`.
+
 ### Redesign phase 2c: registry captions on the sector pages, no repeated value strips (2026-12-10)
 
 Fourteen `ChartFoot` strips under `SectorTrend` charts on Capital, Liquidity
