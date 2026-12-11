@@ -159,12 +159,12 @@ export default async function NonBankPage() {
   return (
     <SectorReport>
       <ReportHeader
-        crumbs={[{ label: "Markets & Macro" }, { label: "Non-bank" }]}
+        crumbs={[{ label: "Markets and macro" }, { label: "Non-bank" }]}
         title={tx("Non-bank lenders")}
         description={tx("The BDDK-supervised companies that lend alongside banks: financial leasing, factoring and financing companies. How big they are, how fast they grow, and how much of the credit market they hold.")}
         record={
           d.hasData ? (
-            <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(d.asOfPeriod))}</b>{tx(" · BDDK monthly bulletin")}</>
+            <>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(monthLabel(d.asOfPeriod))}</b>{tx(" · BDDK monthly bulletin")}</>
           ) : undefined
         }
       />

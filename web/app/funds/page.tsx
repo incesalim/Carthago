@@ -213,11 +213,11 @@ export default async function FundsPage() {
   return (
     <SectorReport>
       <ReportHeader
-        crumbs={[{"label": "Markets & Macro"}, {"label": "Funds"}]}
+        crumbs={[{"label": "Markets and macro"}, {"label": "Funds"}]}
         title={tx("Funds")}
         description={tx("Assets in Türkiye's mutual and pension funds from TEFAS daily data, sampled at month end: how much they hold, in what, and how that compares with bank deposits. Real figures use TÜİK's CPI.")}
         record={
-          <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(aumTotals.at(-1)?.period))}</b>{tx(" · vs")}{" "}
+          <>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(monthLabel(aumTotals.at(-1)?.period))}</b>{tx(" · vs")}{" "}
             {tx(monthLabel(aumTotals.at(-2)?.period, false))}{tx(" · TEFAS daily, month-end sampled")}</>
         }
       />

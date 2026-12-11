@@ -88,12 +88,12 @@ export default async function ShareOfBankingPage() {
   return (
     <SectorReport>
       <ReportHeader
-        crumbs={[{ label: "Markets & Macro" }, { label: "Non-bank", href: "/non-bank" }, { label: "Share of banking" }]}
+        crumbs={[{ label: "Markets and macro" }, { label: "Non-bank", href: "/non-bank" }, { label: "Share of banking" }]}
         title={tx("Share of banking")}
         description={tx("How much of the banks' business the leasing, factoring and financing companies hold, by assets, by credit and segment by segment. Both sides come from BDDK bulletins in the same unit.")}
         record={
           d.hasData ? (
-            <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(d.asOfPeriod))}</b>{tx(" · BDDK monthly bulletins")}</>
+            <>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(monthLabel(d.asOfPeriod))}</b>{tx(" · BDDK monthly bulletins")}</>
           ) : undefined
         }
       />

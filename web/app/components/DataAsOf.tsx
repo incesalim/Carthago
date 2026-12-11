@@ -30,20 +30,21 @@ export function DataAsOf({ path, month, latest, months, cmp, compare = true }: {
   const years = [...new Set(months.map((m) => m.slice(0, 4)))].slice(-7);
   const yearMonth = (y: string) => months.filter((m) => m.startsWith(y)).at(-1)!;
   const isLatest = month === latest;
-  const chip = "rounded px-2 py-1 text-[12.5px] font-medium tabular-nums";
+  const chip = "rounded px-2 py-1 text-[12px] font-medium tabular-nums";
 
   return (
-    <nav aria-label={tx("Data as of")} className="flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-border py-2.5 text-[13px]">
+    <nav aria-label={tx("Data as of")} className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
       <div className="flex items-center gap-2">
-        <span className="text-faint">{tx("Data as of")}</span>
+        <span className="text-muted-foreground">{tx("Data as of")}</span>
         {prev ? <Link href={href(prev)} aria-label={tx("Previous month")} className="px-1 text-primary">‹</Link> : <span className="px-1 text-faint" aria-hidden="true">‹</span>}
         <strong className="min-w-[72px] text-center font-semibold text-foreground">{tx(monthLabel(month))}</strong>
         {next ? <Link href={href(next)} aria-label={tx("Next month")} className="px-1 text-primary">›</Link> : <span className="px-1 text-faint" aria-hidden="true">›</span>}
         {isLatest
-          ? <span className="text-[12px] text-faint">● {tx("latest")}</span>
+          ? <span className="text-[12px] text-muted-foreground">{tx("latest")}</span>
           : <Link href={href(null)} className="text-[12px] font-medium text-primary">{tx("Back to latest")}</Link>}
       </div>
-      <div className="flex flex-wrap items-center gap-1">
+      {/* Year shortcuts on wider screens; a phone steps month by month. */}
+      <div className="hidden flex-wrap items-center gap-1 sm:flex">
         {years.map((y) => {
           const m = yearMonth(y);
           const active = month.startsWith(y);

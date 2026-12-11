@@ -135,7 +135,7 @@ export default async function RegionsPage({ searchParams }: { searchParams: Prom
         description="Loans, deposits, bad loans and branches for each of Türkiye's 81 provinces, by bank group."
         record={
           <>
-            {tx("Record ")}
+            {tx("Latest data: ")}
             <b className="font-normal text-foreground">{quarterLabel}</b>
             {" · "}
             {tx("BDDK FinTürk, quarterly since 2007")}

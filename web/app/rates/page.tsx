@@ -216,10 +216,10 @@ export default async function RatesPage() {
   return (
     <SectorReport>
       <ReportHeader
-        crumbs={[{ label: "Markets & Macro" }, { label: "Rates" }]}
+        crumbs={[{ label: "Markets and macro" }, { label: "Rates" }]}
         title={tx("Rates")}
         description={tx("The policy rate and the central bank's funding, how bank deposit and loan pricing follows them, the margin between the two, and the lira. Daily central bank series and the weekly bank rate survey.")}
-        record={<>{tx("Record ")}<b className="font-normal text-foreground">{tx(recMonth)}</b>{tx(" · TCMB daily series and weekly rate survey")}</>}
+        record={<>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(recMonth)}</b>{tx(" · TCMB daily series and weekly rate survey")}</>}
       />
       <SectorContents
         sections={[

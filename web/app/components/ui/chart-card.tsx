@@ -42,13 +42,13 @@ export function ChartCard({
             {title && (
               <div
                 data-chart-title=""
-                className="text-[14px] font-semibold leading-snug tracking-[-0.01em] text-foreground"
+                className="text-[17px] font-semibold leading-snug tracking-[-0.02em] text-foreground"
               >
                 {tx(title)}
               </div>
             )}
             {description && (
-              <div className="mt-1 max-w-[90ch] text-[12px] leading-relaxed text-faint">
+              <div className="mt-1.5 max-w-[90ch] text-[13px] leading-relaxed text-muted-foreground">
                 {tx(description)}
               </div>
             )}
@@ -60,7 +60,7 @@ export function ChartCard({
         </div>
         <div data-chart-body="" className={bodyClassName ?? "max-w-[52rem]"}>{children}</div>
         {source && (
-          <div data-chart-source className="mt-2 border-t border-hair pt-1.5 font-mono text-[11.5px] text-faint">
+          <div data-chart-source className="mt-4 border-t border-hair pt-3 text-[12px] leading-relaxed text-muted-foreground">
             {tx(source)}
           </div>
         )}
@@ -77,13 +77,13 @@ export function ChartCard({
           {title && (
             <div
               data-chart-title=""
-              className="font-serif text-[15px] font-semibold leading-tight text-foreground"
+              className="text-[17px] font-semibold leading-snug tracking-[-0.02em] text-foreground"
             >
               {tx(title)}
             </div>
           )}
           {description && (
-            <div className="text-xs text-muted-foreground">{tx(description)}</div>
+            <div className="text-[13px] leading-relaxed text-muted-foreground">{tx(description)}</div>
           )}
         </div>
         {/* Existing header action (toggle/filter…) sits beside the export pills. */}
@@ -94,7 +94,7 @@ export function ChartCard({
       </div>
       <div data-chart-body className={bodyClassName}>{children}</div>
       {source && (
-        <div data-chart-source className="mt-3 border-t border-border pt-2.5 font-mono text-[11.5px] text-faint">
+        <div data-chart-source className="mt-4 border-t border-border pt-3 text-[12px] leading-relaxed text-muted-foreground">
           {tx(source)}
         </div>
       )}

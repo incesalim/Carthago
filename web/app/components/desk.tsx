@@ -357,8 +357,13 @@ export function Vital({
     >
       <div data-vital-label className="text-[12.5px] font-medium text-muted-foreground">{tx(label)}</div>
       <div data-vital-value className="mt-0.5 font-mono text-[24px] font-semibold tracking-tight text-foreground">
-        {tx(value)}
-        {unit && <small className="ml-0.5 text-[12px] font-normal text-faint">{tx(unit)}</small>}
+        {/* Turkish writes the percent sign first ("%16,8"), as the charts do. */}
+        {unit === "%" && tx.locale === "tr" ? <>
+          <small className="text-[12px] font-normal text-faint" style={{ marginLeft: 0, marginRight: 2 }}>%</small>{tx(value)}
+        </> : <>
+          {tx(value)}
+          {unit && <small className="ml-0.5 text-[12px] font-normal text-faint">{tx(unit)}</small>}
+        </>}
       </div>
       {series && series.length > 0 && (
         // A sparkline is a compact trend glyph, not a full-width chart. Capping

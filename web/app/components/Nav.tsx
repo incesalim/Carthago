@@ -27,7 +27,7 @@ const SECTIONS: NavSection[] = [
       // Funding and liquidity merges Deposits, Liquidity and Market Risk's
       // repricing gap; the three old pages are its detail (reference) layer.
       { href: "/funding", label: "Funding and liquidity", blurb: "Deposits, loan/deposit and liquidity buffers" },
-      { href: "/asset-quality", label: "Asset Quality", blurb: "Problem loans, Stage 2 and coverage" },
+      { href: "/asset-quality", label: "Asset quality", blurb: "Problem loans, Stage 2 and coverage" },
       { href: "/capital", label: "Capital", blurb: "Capital adequacy, CET1 and leverage" },
       { href: "/profitability", label: "Profitability", blurb: "Returns, margins and costs" },
       // Cross-cut, not a CAMELS chapter: where the sector's balance sheet sits.
@@ -36,7 +36,7 @@ const SECTIONS: NavSection[] = [
   },
   {
     id: "banks",
-    label: "By Bank",
+    label: "By bank",
     items: [
       { href: "/banks", label: "Banks", blurb: "Every bank’s audited filings" },
       { href: "/cross-bank", label: "Compare", blurb: "Banks side by side, metric by metric" },
@@ -48,29 +48,31 @@ const SECTIONS: NavSection[] = [
   },
   {
     id: "markets",
-    label: "Markets & Macro",
+    label: "Markets and macro",
     items: [
       { href: "/rates", label: "Rates", blurb: "Policy, loan and deposit rates" },
       { href: "/funds", label: "Funds", blurb: "Mutual and pension funds" },
       { href: "/digital", label: "Digital", blurb: "Digital and mobile banking" },
       {
         href: "/non-bank",
-        label: "Non-Bank",
+        label: "Non-bank",
+        blurb: "Leasing, factoring and financing companies",
         children: [
           { href: "/non-bank", label: "Overview" },
-          { href: "/non-bank/share-of-banking", label: "Share of Banking" },
+          { href: "/non-bank/share-of-banking", label: "Share of banking" },
         ],
       },
       {
         href: "/economy",
         label: "Economy",
+        blurb: "Growth, inflation, the budget and the external balance",
         children: [
           { href: "/economy", label: "Overview" },
-          { href: "/economy/economic-growth", label: "Economic Growth" },
-          { href: "/economy/balance-of-payments", label: "Balance of Payments" },
+          { href: "/economy/economic-growth", label: "Economic growth" },
+          { href: "/economy/balance-of-payments", label: "Balance of payments" },
           { href: "/economy/budget", label: "Budget" },
           { href: "/economy/inflation", label: "Inflation" },
-          { href: "/economy/foreign-trade", label: "Foreign Trade" },
+          { href: "/economy/foreign-trade", label: "Foreign trade" },
         ],
       },
     ],
@@ -85,8 +87,9 @@ const SECTIONS: NavSection[] = [
       {
         href: "/news",
         label: "News",
+        blurb: "Sector coverage from the press",
         children: [
-          { href: "/news", label: "Sector Press" },
+          { href: "/news", label: "Sector press" },
           { href: "/news/google", label: "Google News" },
         ],
       },
@@ -160,77 +163,63 @@ function Brand() {
         className="hidden size-[30px] shrink-0 object-contain dark:block"
       />
       <span className="flex flex-col leading-none">
-        <span className="text-[21px] font-bold tracking-[-0.02em]">{tx("Carthago")}</span>
-        <span className="mt-1 hidden text-[11px] font-medium text-faint sm:block">{tx("Turkish banking data")}</span>
+        <span className="text-[20px] font-bold tracking-[-0.02em]">{tx("Carthago")}</span>
+        <span className="mt-1 hidden text-[12px] font-medium text-muted-foreground sm:block">{tx("Turkish banking data")}</span>
       </span>
     </Link>
   );
 }
 
 /**
- * One section's pages, as the card that drops from its button. Plain pages
- * form the first column, each with a line on what it holds; a page with
- * sub-pages (Economy, Non-Bank, News) becomes a titled group in a second
- * column, so the card stays a compact list rather than a full-width sheet.
+ * One section's pages, as the card that drops from its button: one column,
+ * every page a name and a line on what it holds. A page with sub-pages
+ * (Economy, Non-Bank) links its overview from its name and lists the rest
+ * beneath, so no "Overview" appears twice and the card has one layout.
  */
 function MenuCard({ section, pathname, onNavigate }: { section: NavSection; pathname: string; onNavigate: () => void }) {
   const tx = useText();
   const active = bestMatch(pathname, section.items.flatMap(hrefsOf));
-  const pages = section.items.filter((i) => !i.children);
-  const groups = section.items.filter((i) => i.children);
   return (
-    <div className={cn("grid gap-x-2 p-2", groups.length ? "w-[36rem] grid-cols-[1fr_13rem]" : "w-[22rem]")}>
-      <ul className="flex flex-col">
-        {pages.map((item) => {
-          const on = active === item.href;
-          return (
-            <li key={item.href}>
-              <Link
-                href={item.href}
-                aria-current={on ? "page" : undefined}
-                onClick={onNavigate}
-                className="group/item flex flex-col gap-0.5 rounded-md px-3 py-2.5 outline-none transition-colors duration-100 hover:bg-accent focus-visible:bg-accent"
-              >
-                <span className={cn("flex items-center gap-2 text-[14px] font-semibold leading-tight", on ? "text-primary" : "text-foreground")}>
-                  {tx(item.label)}
-                  {on && <span aria-hidden className="size-1.5 rounded-full bg-primary" />}
-                </span>
-                {item.blurb && <span className="text-[12.5px] leading-snug text-muted-foreground">{tx(item.blurb)}</span>}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-      {groups.length > 0 && (
-        <div className="flex flex-col gap-3 border-l border-hair py-1 pl-2">
-          {groups.map((g) => (
-            <div key={g.href} className="flex flex-col">
-              <span className="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">{tx(g.label)}</span>
-              <ul className="flex flex-col">
-                {g.children!.map((c) => {
-                  const on = active === c.href;
-                  return (
-                    <li key={c.href}>
-                      <Link
-                        href={c.href}
-                        aria-current={on ? "page" : undefined}
-                        onClick={onNavigate}
-                        className={cn(
-                          "block rounded-md px-3 py-1.5 text-[13.5px] outline-none transition-colors duration-100 hover:bg-accent focus-visible:bg-accent",
-                          on ? "font-semibold text-primary" : "text-foreground",
-                        )}
-                      >
-                        {tx(c.label)}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+    <ul className="flex w-[22rem] flex-col p-2">
+      {section.items.map((item) => {
+        const on = active === item.href;
+        const subs = (item.children ?? []).filter((c) => c.href !== item.href);
+        return (
+          <li key={item.href} className="rounded-md transition-colors duration-100 hover:bg-accent">
+            <Link
+              href={item.href}
+              aria-current={on ? "page" : undefined}
+              onClick={onNavigate}
+              className="flex flex-col gap-0.5 rounded-md px-3 py-2.5 outline-none focus-visible:bg-accent"
+            >
+              <span className={cn("flex items-center gap-2 text-[14px] font-semibold leading-tight", on ? "text-primary" : "text-foreground")}>
+                {tx(item.label)}
+                {on && <span aria-hidden className="size-1.5 rounded-full bg-primary" />}
+              </span>
+              {item.blurb && <span className="text-[13px] leading-snug text-muted-foreground">{tx(item.blurb)}</span>}
+            </Link>
+            {subs.length > 0 && (
+              <div className="-mt-1 flex flex-wrap gap-x-3 gap-y-1 px-3 pb-2.5">
+                {subs.map((c) => (
+                  <Link
+                    key={c.href}
+                    href={c.href}
+                    aria-current={active === c.href ? "page" : undefined}
+                    onClick={onNavigate}
+                    className={cn(
+                      "rounded-sm text-[13px] underline-offset-4 outline-none hover:underline focus-visible:underline",
+                      active === c.href ? "font-semibold text-primary" : "text-foreground",
+                    )}
+                  >
+                    {tx(c.label)}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -413,12 +402,12 @@ export default function Nav() {
 
   return (
     <>
-      {/* One piece, pinned on every page and every screen: the bar and the
-          current section's row never scroll away and never change shape
-          between pages. Pages dock their own toolbars under it (--nav-h). */}
+      {/* Only the bar is pinned. The section row below scrolls with the page,
+          so at most two bars stay on screen: this one and the page's own
+          contents bar, which docks under it (--nav-h). */}
       <div ref={chromeRef} className="sticky top-0 z-30">
         <header className="border-b border-border bg-card">
-          <div className="mx-auto flex h-14 w-full max-w-[1440px] items-center gap-4 px-4 sm:px-6 lg:gap-8 lg:px-9">
+          <div className="page-shell flex h-14 items-center gap-4 lg:gap-8">
             <Brand />
             <nav aria-label={tx("Primary")} className="hidden h-full items-stretch gap-0.5 lg:flex">
               {SECTIONS.map((s) => {
@@ -450,7 +439,7 @@ export default function Nav() {
                         show(expanded ? null : s.id);
                       }}
                       className={cn(
-                        "relative inline-flex items-center gap-1 px-3 text-[14.5px] font-semibold outline-none transition-colors duration-150",
+                        "relative inline-flex items-center gap-1 px-3 text-[14px] font-semibold outline-none transition-colors duration-150",
                         "after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-sm after:transition-colors after:duration-150",
                         current ? "text-foreground after:bg-primary" : "text-muted-foreground after:bg-transparent hover:text-foreground",
                         expanded && "text-foreground",
@@ -497,18 +486,19 @@ export default function Nav() {
             </div>
           </div>
         </header>
+      </div>
 
-        {/* Where you are: the current section's pages, always visible. */}
+        {/* Where you are: the current section's pages. */}
         {here && (
           <nav aria-label={tx(here.section.label)} className="border-b border-border bg-card">
-            <div className="mx-auto flex h-11 w-full max-w-[1440px] items-stretch gap-6 overflow-x-auto px-4 [scrollbar-width:none] sm:px-6 lg:px-9">
+            <div className="page-shell flex h-11 items-stretch gap-6 overflow-x-auto [scrollbar-width:none]">
               <React.Suspense fallback={<SectionLinks items={here.section.items} rowActive={rowActive} pathname={pathname} asof={null} />}>
                 <SectionLinksAsOf items={here.section.items} rowActive={rowActive} pathname={pathname} />
               </React.Suspense>
             </div>
             {here.item.children && (
               <div className="border-t border-hair bg-background">
-                <div className="mx-auto flex h-9 w-full max-w-[1440px] items-center gap-5 overflow-x-auto px-4 [scrollbar-width:none] sm:px-6 lg:px-9">
+                <div className="page-shell flex h-9 items-center gap-5 overflow-x-auto [scrollbar-width:none]">
                   {here.item.children.map((c) => (
                     <Link
                       key={c.href}
@@ -527,7 +517,6 @@ export default function Nav() {
             )}
           </nav>
         )}
-      </div>
 
       {/* Phone drawer */}
       {drawer && (

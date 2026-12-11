@@ -213,7 +213,7 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
         sector="funding"
         record={
           <>
-            {tx("Record ")}
+            {tx("Latest data: ")}
             <b className="font-normal text-foreground">{tx("week ending {0}", { 0: recWeek })}</b>
             {" · "}
             {tx(auditQ)}
@@ -413,7 +413,7 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
             description={tx("TL loans / TL deposits, %, weekly · public and private banks")}
             height={320}
             mode="trend"
-            references={[{ value: 100, label: tx("100% reference") }]}
+            references={[{ value: 100, label: tx("Loans equal deposits") }]}
           />
           <SectorTrend
             data={fcLtd}
@@ -427,7 +427,7 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
             description={tx("fc loans ÷ fc deposits, %, weekly · public vs private")}
             height={320}
             mode="trend"
-            references={[{ value: 100, label: tx("100% reference") }]}
+            references={[{ value: 100, label: tx("Loans equal deposits") }]}
           />
         </SectorGrid>
       </SectorSection>

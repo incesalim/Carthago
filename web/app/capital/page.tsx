@@ -319,7 +319,7 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
 
   return (
     <SectorReport>
-<SectorHeader asOf={asOf} sector="capital" record={<>{tx("Record ")}<b className="font-normal text-foreground">{tx(recMonth)}</b>{tx(" · vs ")}{tx(vsMonth)}
+<SectorHeader asOf={asOf} sector="capital" record={<>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(recMonth)}</b>{tx(" · vs ")}{tx(vsMonth)}
           </>} observations={[
           {
             cadence: "monthly",

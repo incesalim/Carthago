@@ -267,11 +267,11 @@ export default async function InflationPage() {
   return (
     <SectorReport>
       <ReportHeader
-        crumbs={[{ label: "Markets & Macro" }, { label: "Economy", href: "/economy" }, { label: "Inflation" }]}
+        crumbs={[{ label: "Markets and macro" }, { label: "Economy", href: "/economy" }, { label: "Inflation" }]}
         title={tx("Inflation")}
         description={tx("Consumer and producer prices from TÜİK: headline and core rates, the main groups, monthly momentum and producer prices, all derived from the index levels.")}
         record={
-          <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(d.latestPeriod))}</b>{tx(" · monthly TÜİK CPI & Yİ-ÜFE via EVDS · y/y, m/m and cores derived from the index")}</>
+          <>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(monthLabel(d.latestPeriod))}</b>{tx(" · monthly TÜİK CPI & Yİ-ÜFE via EVDS · y/y, m/m and cores derived from the index")}</>
         }
       />
       <SectorContents sections={[{"id": "overview", "label": "Overview"}, {"id": "record", "label": "Record"}, {"id": "flags", "label": "Monitoring"}, {"id": "breadth", "label": "Breadth"}, {"id": "headline-and-core-inflation", "label": "Headline and core inflation"}, {"id": "consumer-prices-by-group", "label": "Consumer prices by group"}, {"id": "producer-prices-yi-fe", "label": "Producer prices (Yİ-ÜFE)"}, {"id": "monthly-history", "label": "Monthly history"}]} controls={<GlobalRangeSelector compact />} />
