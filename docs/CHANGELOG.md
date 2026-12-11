@@ -6,6 +6,16 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Redesign phase 4d: Credit on the chapter template (2026-12-11)
+
+What changed (52-week loan growth, FX-adjusted 13-week momentum, real
+constant-FX growth, FX share, each against the same month a year earlier),
+then momentum, growth contributions, bank groups, retail, SME and real growth.
+The 4-week pace, bank-group currency detail, credit by activity and maturity,
+card and overdraft detail, SME level and structure, and non-cash lending move
+to "More from the bulletin". Period assessment and the period-changes table
+are removed; group, retail and SME notes are reworded to state figures only.
+
 ### Redesign phase 4c: Profitability on the chapter template (2026-12-11)
 
 What changed (ROE TTM, NIM, cost/income, CPI 12-month average), then returns

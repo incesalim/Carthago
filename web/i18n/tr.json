@@ -4826,5 +4826,12 @@
   "Demand deposits are {0}% of the book; the blended cost is below inflation": "Vadesiz mevduat portföyün %{0} kadarı; ortalama maliyet enflasyonun altında",
   "Demand deposits are {0}% of the book; the blended cost is {1} against inflation": "Vadesiz mevduat portföyün %{0} kadarı; ortalama maliyet enflasyona göre {1}",
   "Demand deposits priced at the paid rate, against net profit": "Ödenen faiz oranıyla fiyatlanan vadesiz mevduat ve net kâr",
-  "The rest of this chapter's series: ROA, operating costs and fee share by group, CPI, the profit components, and the demand-deposit sizing.": "Bu bölümün diğer serileri: gruplara göre aktif kârlılığı, faaliyet giderleri ve ücret payı, TÜFE, kâr bileşenleri ve vadesiz mevduat hesabı."
+  "The rest of this chapter's series: ROA, operating costs and fee share by group, CPI, the profit components, and the demand-deposit sizing.": "Bu bölümün diğer serileri: gruplara göre aktif kârlılığı, faaliyet giderleri ve ücret payı, TÜFE, kâr bileşenleri ve vadesiz mevduat hesabı.",
+  "Computed from the weekly bulletin for {0}.": "{0} haftalık bülteninden hesaplanmıştır.",
+  "Loan growth, 52w": "Kredi büyümesi, 52 hafta",
+  "State-bank growth is {0}, versus {1} for private banks.": "Kamu bankalarında büyüme {0}, özel bankalarda {1}.",
+  "{0} and {1} are the two largest parts of the consumer book.": "Tüketici kredilerinin en büyük iki kalemi {0} ve {1}.",
+  "SME loans contribute {0} to the headline. They are part of the commercial book, so the two lines below do not add up.": "KOBİ kredileri toplam büyümeye {0} katkı yapıyor. Ticari kredilerin bir parçası olduklarından aşağıdaki iki çizgi toplanmaz.",
+  "SME loans are part of the commercial book, so the two lines below do not add up.": "KOBİ kredileri ticari kredilerin bir parçasıdır; aşağıdaki iki çizgi toplanmaz.",
+  "The rest of this chapter's series: the 4-week pace, group detail, credit by activity and maturity, retail card and overdraft detail, SME detail, and non-cash lending.": "Bu bölümün diğer serileri: 4 haftalık hız, grup ayrıntısı, faaliyet kolu ve vadeye göre krediler, bireysel kart ve kredili mevduat hesabı ayrıntısı, KOBİ ayrıntısı ve gayrinakdi krediler."
 }
