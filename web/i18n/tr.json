@@ -5331,5 +5331,16 @@
   "Deposit (TL)": "Mevduat (TL)",
   "1-3m": "1-3 ay",
   "3-6m": "3-6 ay",
-  "6-12m": "6-12 ay"
+  "6-12m": "6-12 ay",
+  "This bank": "Bu banka",
+  "Middle half of {0}": "Orta yarı: {0}",
+  "Middle half of peers": "Benzer bankaların orta yarısı",
+  "Peer median": "Benzer bankaların medyanı",
+  "Peers, middle half": "Benzer bankalar, orta yarı",
+  "Audited quarterly filings. The grey band is the middle half of {0} each quarter; each panel has its own scale.": "Denetimli çeyreklik raporlar. Gri bant her çeyrekte {0} grubunun orta yarısını gösterir; her panelin kendi ölçeği vardır.",
+  "deposit banks": "mevduat bankaları",
+  "development & investment banks": "kalkınma ve yatırım bankaları",
+  "Peers, 25th percentile": "Benzer bankalar, 25. yüzdelik",
+  "Peers, median": "Benzer bankalar, medyan",
+  "Peers, 75th percentile": "Benzer bankalar, 75. yüzdelik"
 }

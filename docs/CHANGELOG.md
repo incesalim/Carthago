@@ -16,6 +16,15 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
 - `/non-bank` and `/non-bank/share-of-banking` move onto SectorReport (header, contents, key indicators, sections in panels, Related, footer). The duplicate Stat row inside Depth is gone; vitals carry plain-sentence notes; a null segment share no longer draws as a zero bar.
 - `/products` (still unlisted) moves onto the frame. Findings are computed from the matrix only (hand-typed counts and dated narrative removed); internal attribute codes and the source-file path are no longer shown to readers; the method notes are rewritten in plain sentences. Matrix drawer labels lose their mono caps.
 
+### Peer bands on the bank page's trends (2026-12-11)
+
+The six trend panels on a bank page now show the bank against its peers over
+time, not only today: a grey band for the middle half of its licence class
+each quarter and a dashed median, from the fleet panel the page already loads
+(no new query). `SmallMultiplesTrend` takes optional `bands`; the CSV export
+adds the three peer columns. Tested in `bank-brief.test.ts`; rendered in light
+and dark on a preview page. Open: check on the live site after deploy.
+
 ### Regions page: banking by province (2026-12-11)
 
 `/regions` puts the FinTürk lane on the site: four key indicators, a province

@@ -157,6 +157,57 @@ export function peerStat(
   };
 }
 
+/** One quarter of a peer band: the middle half of the peers and their median. */
+export interface PeerBandRow {
+  period: string;
+  lo: number | null;
+  mid: number | null;
+  hi: number | null;
+  n: number;
+}
+
+const quantileOf = (sorted: number[], q: number): number => {
+  const p = (sorted.length - 1) * q;
+  const lo = Math.floor(p);
+  const hi = Math.ceil(p);
+  return lo === hi ? sorted[lo] : sorted[lo] + (sorted[hi] - sorted[lo]) * (p - lo);
+};
+
+/**
+ * The bank's peers, quarter by quarter, as a band: 25th–75th percentile and
+ * the median, for the trend panels. Same peer boundary as `peerStat` (licence
+ * class, falling back to all banks when the class is too thin), decided once
+ * at the bank's latest quarter so the band does not change universe midway.
+ * The bank itself is left out of its own band. A quarter with fewer than
+ * `minField` peers reporting gets a null band, never a band of three banks.
+ */
+export function peerBands(
+  panel: BankMetricRow[],
+  ticker: string,
+  key: MetricKey,
+  scale: number,
+  minField = 8,
+): { universe: string; rows: PeerBandRow[] } | null {
+  const own = panel.filter((r) => r.bank_ticker === ticker).sort((a, b) => a.period.localeCompare(b.period));
+  if (!own.length) return null;
+  const peersAt = (period: string, inClass: boolean) =>
+    panel
+      .filter((r) => r.period === period && r.bank_ticker !== ticker && r[key] != null)
+      .filter((r) => !inClass || peerClassOf(r.bank_ticker) === cls)
+      .map((r) => (r[key] as number) * scale);
+  const cls = peerClassOf(ticker);
+  const latest = own[own.length - 1].period;
+  const useClass = cls != null && peersAt(latest, true).length >= minField;
+  const rows = own.map(({ period }) => {
+    const v = peersAt(period, useClass).sort((a, b) => a - b);
+    return v.length < minField
+      ? { period, lo: null, mid: null, hi: null, n: v.length }
+      : { period, lo: quantileOf(v, 0.25), mid: quantileOf(v, 0.5), hi: quantileOf(v, 0.75), n: v.length };
+  });
+  if (!rows.some((r) => r.mid != null)) return null;
+  return { universe: useClass ? PEER_CLASS_LABEL[cls!] : "all banks", rows };
+}
+
 /** A rank becomes a phrase — this is the whole "prose engine". */
 export function bandOf(rank: number, n: number): string {
   const p = rank / n;
