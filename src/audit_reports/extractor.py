@@ -1099,6 +1099,12 @@ def _fitz_merge_rows(text: str, n_cols: int, *, keep_small_negatives: bool = Fal
                 m_h = HIERARCHY_PAT.match(lines[j])
                 if m_h and re.search(r'[A-Za-zÇĞİÖŞÜçğıöşü]', m_h.group('rest')[:30]):
                     break
+                # Nor swallow the statement's labelled total: KLNMA 2025Q3 cons
+                # "16.7. Azınlık Payları - - -" took "YÜKÜMLÜLÜKLER TOPLAMI <6>"
+                # as its prior triplet, losing the grand total.
+                if (TOTAL_PAT.search(lines[j]) and not HIERARCHY_PAT.match(lines[j])
+                        and value_count(accumulated) + value_count(lines[j]) > n_cols):
+                    break
                 accumulated += ' ' + lines[j]
                 j += 1
             out.append(accumulated)
@@ -1174,7 +1180,8 @@ def _parse_bs_with_checks(text: str) -> list[tuple[str, list[float | None]]]:
         # six-cell row. Never select a later triplet on a normal multiperiod row.
         elif (i + 1 < len(lines) and _count_values(lines[i]) == 3
               and re.search(r"(?:\s[-–—]){3}$", lines[i])
-              and not HIERARCHY_PAT.match(lines[i + 1])):
+              and not HIERARCHY_PAT.match(lines[i + 1])
+              and not TOTAL_PAT.search(lines[i + 1])):
             cleaned = _SECTION_REF_RX.sub("", lines[i + 1])
             values = [parse_num(m.group()) for m in _value_matches(cleaned)
                       if not _FOOTNOTE_RX.fullmatch(m.group())]
@@ -1182,6 +1189,24 @@ def _parse_bs_with_checks(text: str) -> list[tuple[str, list[float | None]]]:
                 replaced.add(match.group('h').rstrip('.'))
                 lines[i] = re.sub(r"(?:\s[-–—]){3}$", "", lines[i]) + " " + lines[i + 1]
                 lines[i + 1] = ""
+        # KLNMA 2025Q3 consolidated 16.3: the current FC dash sits on the
+        # wrapped label's second line with the prior triplet ("…Gelirler veya
+        # 2.565 2.565" / "Giderler - 2.483 - 2.483"), so TL/FC/Total read
+        # 2,565 / 2,565 / 0. Put the dash back between the pair, only when all
+        # six cells then foot as two TL + FC = Total triplets.
+        elif (i + 1 < len(lines) and _count_values(lines[i]) == 2
+              and not HIERARCHY_PAT.match(lines[i + 1])
+              and _count_values(lines[i + 1]) == 4):
+            pair, tail = _value_matches(lines[i]), _value_matches(lines[i + 1])
+            if re.fullmatch(r"[-–—]", tail[0].group()):
+                cells = [pair[0].group(), tail[0].group(), pair[1].group(),
+                         *(m.group() for m in tail[1:])]
+                if _triplets_foot([parse_num(c) for c in cells], 6):
+                    replaced.add(match.group('h').rstrip('.'))
+                    wrapped = lines[i + 1][:tail[0].start()].strip()
+                    lines[i] = (f"{lines[i][:pair[0].start()].rstrip()} {wrapped} "
+                                f"{' '.join(cells)}")
+                    lines[i + 1] = ""
     candidate = _parse_rows(_fitz_merge_rows("\n".join(lines), 6), 6)
     for i in range(1, len(candidate) - 1):
         label, values = candidate[i]
@@ -1666,6 +1691,41 @@ def _verified_pl_override(pdf_path: str) -> dict | None:
         return None
 
 
+def _repair_child_before_parent(rows: list["StatementRow"]) -> None:
+    """Renumber a child row printed under the wrong parent code.
+
+    VAKBN 2022Q1/Q3 consolidated print "3.2.2.2. Vadeli Döviz Satım İşlemleri"
+    between 3.2.1.1 and the 3.2.2 heading: a child cannot precede its own
+    parent, and 3.2.1 = 3.2.1.1 + that row to the lira in both periods. Rename
+    it to the open parent's next child only when that identity then holds
+    exactly in both periods and the new code is not already taken.
+    """
+    codes = [(r.hierarchy or "").rstrip(".") for r in rows]
+    taken = set(codes)
+    for i in range(1, len(rows) - 1):
+        parts = codes[i].split(".")
+        prev = codes[i - 1].split(".")
+        if len(parts) < 3 or len(prev) != len(parts) or not all(x.isdigit() for x in parts + prev):
+            continue
+        claimed, open_parent = ".".join(parts[:-1]), ".".join(prev[:-1])
+        if claimed == open_parent or claimed not in codes[i + 1:]:
+            continue
+        candidate = f"{open_parent}.{int(prev[-1]) + 1}"
+        if candidate in taken or open_parent not in codes[:i]:
+            continue
+        parent = rows[codes.index(open_parent)]
+        kids = [r for j, r in enumerate(rows)
+                if (j == i or (codes[j].startswith(open_parent + ".")
+                               and codes[j].count(".") == open_parent.count(".") + 1))]
+        if all(getattr(parent, f) is not None
+               and sum((getattr(k, f) or 0) for k in kids) == getattr(parent, f)
+               for f in ("cur_total", "pri_total")):
+            trail = "." if (rows[i].hierarchy or "").endswith(".") else ""
+            rows[i].hierarchy = candidate + trail
+            taken.add(candidate)
+            codes[i] = candidate
+
+
 def extract(pdf_path: str | Path, only: set[str] | None = None, *,
             unit_scale: int = 1) -> BankReport:
     """Parse one BRSA-format audit report. Returns a BankReport with rows populated.
@@ -1834,6 +1894,7 @@ def extract(pdf_path: str | Path, only: set[str] | None = None, *,
                 cur_tl=vals[0], cur_fc=vals[1], cur_total=cur_tot,
                 pri_tl=vals[3], pri_fc=vals[4], pri_total=vals[5],
             ))
+        _repair_child_before_parent(rep.off_balance)
     if 'pl' in loc:
         # Interim income statements can carry 4 columns (cumulative + 3-month
         # for current/prior). Detect the structure and take the cumulative
