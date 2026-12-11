@@ -18,7 +18,7 @@ import {
  * on the three detail pages, which are this chapter's reference layer.
  */
 import { readAsOf } from "@/app/lib/as-of-server";
-import { groupShares, shareMove, withoutEmptyGroups } from "@/app/lib/group-share";
+import { groupShares, shareMove } from "@/app/lib/group-share";
 import { signed } from "@/app/lib/prose";
 import { shiftMonth } from "@/app/lib/as-of";
 import { metricChange, pct } from "@/app/lib/overview";
@@ -151,11 +151,11 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
 
   // Each bank group's share of sector deposits; the finding names the group
   // whose share moved most over 52 published weeks.
-  // Development and investment banks take no deposits, so their share is
-  // dropped rather than drawn as a flat zero line.
-  const depShares = withoutEmptyGroups(groupShares(depLevelsAll, WEEKLY_BANK_TYPES.SECTOR));
-  const depHeld = new Set(depShares.map((r) => r.bank_type_code));
-  const depGroups = all.filter((c) => c !== WEEKLY_BANK_TYPES.SECTOR && depHeld.has(c));
+  // Development and investment banks take no deposits: the bulletin prints a
+  // residual line for them that rounds to 0.0% every week, so they are left
+  // out rather than drawn as a flat line at zero.
+  const depGroups = all.filter((c) => c !== WEEKLY_BANK_TYPES.SECTOR && c !== WEEKLY_BANK_TYPES.DEV_INV);
+  const depShares = groupShares(depLevelsAll, WEEKLY_BANK_TYPES.SECTOR).filter((r) => r.bank_type_code !== WEEKLY_BANK_TYPES.DEV_INV);
   const depShareLabels = Object.fromEntries(depGroups.map((c) => [c, WEEKLY_BANK_TYPE_LABELS[c]]));
   const depShareMover = depGroups
     .map((c) => ({ c, m: shareMove(depShares, c, 52) }))
@@ -492,7 +492,7 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
       <SectorSection
         id="bank-groups"
         title={tx("Bank groups")}
-        description={tx("Who holds the sector's deposits: each ownership group's share, weekly since the bulletin began.")}
+        description={tx("Who holds the sector's deposits: each ownership group's share, weekly since the bulletin began. Development and investment banks take no deposits and are left out.")}
       >
         <SectorGrid columns={1}>
           <SectorTrend

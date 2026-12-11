@@ -5388,6 +5388,7 @@
   "Each group's loans as a share of the sector, weekly.": "Her grubun kredilerinin sektördeki payı, haftalık.",
   "Each group's deposits as a share of the sector, weekly.": "Her grubun mevduatının sektördeki payı, haftalık.",
   "Who holds the sector's deposits: each ownership group's share, weekly since the bulletin began.": "Sektör mevduatını kim tutuyor: her sahiplik grubunun payı, bülten başladığından beri haftalık.",
+  "Who holds the sector's deposits: each ownership group's share, weekly since the bulletin began. Development and investment banks take no deposits and are left out.": "Sektör mevduatını kim tutuyor: her sahiplik grubunun payı, bülten başladığından beri haftalık. Kalkınma ve yatırım bankaları mevduat toplamadığı için dışarıda bırakıldı.",
   "How much of the easing has reached bank rates": "Gevşemenin ne kadarı banka faizlerine yansıdı",
   "How much of the tightening has reached bank rates": "Sıkılaşmanın ne kadarı banka faizlerine yansıdı",
   "The policy rate is {0} since {1}, over {2} moves. Each bar is a bank rate's change over the same span as a share of that move.": "Politika faizi {1} tarihinden bu yana {2} adımda {0} değişti. Her çubuk, bir banka faizinin aynı dönemdeki değişiminin bu hareketteki payıdır.",

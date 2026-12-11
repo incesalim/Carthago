@@ -37,16 +37,3 @@ export function shareMove(
   return last && prior ? { now: last.value!, then: prior.value!, period: last.period } : null;
 }
 
-/**
- * Drop groups that hold next to none of the total in every period
- * (development and investment banks take no deposits; the bulletin prints a
- * few residual million TL, under 0.05% of the sector, so the chart drew a flat
- * "0.0%" line and row that say nothing). A group that ever reaches `floor`
- * stays, and so does a group whose rows are all null — that is missing data,
- * not an empty book, and the chart shows it as a gap.
- */
-export function withoutEmptyGroups(shares: LevelRow[], floor = 0.05): LevelRow[] {
-  const held = new Set(shares.filter((s) => s.value != null && Math.abs(s.value) >= floor).map((s) => s.bank_type_code));
-  const printed = new Set(shares.filter((s) => s.value != null).map((s) => s.bank_type_code));
-  return shares.filter((s) => held.has(s.bank_type_code) || !printed.has(s.bank_type_code));
-}
