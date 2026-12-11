@@ -560,7 +560,7 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
           metric="npl_ratio"
           deltaPeriods={12}
           deltaLabel="12m"
-          title={tx("NPL Ratio (%) — by group")}
+          title={tx("NPL ratio by bank group")}
           height={190}
           mode="groups"
           description={
@@ -571,7 +571,7 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
                     nplSector,
                     { noun: "The NPL ratio", decimals: 2 },
                     tx.locale,
-                  ) ?? "NPL Ratio (%) — by group",
+                  ) ?? "NPL ratio by bank group",
                 )}
               </p>
             </>
@@ -581,7 +581,7 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
           data={coverageAll}
           seriesLabels={BANK_TYPE_LABELS}
           metric="npl_coverage"
-          title={tx("Provisions / Gross NPL (%) — by group")}
+          title={tx("Provision coverage by bank group")}
           height={190}
           mode="groups"
         />
@@ -601,7 +601,7 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
               GPL: "Gen. Purpose",
               CARDS: "Retail Cards",
             }}
-            title={tx("Consumer NPL Ratio by Product (%)")}
+            title={tx("Consumer NPL ratio by product")}
             yFormat="pct"
             decimals={2}
             plain
@@ -673,17 +673,17 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
           description={tx(
             smeShareOfCommNpl != null && smeShareOfCommLoans != null
               ? tx(
-                  "SME is a SUBSET of commercial — {0}% of its bad loans on {1}% of its lending. The lines are not additive.",
+                  "SME loans are part of the commercial book: {0}% of its bad loans on {1}% of its lending. The lines do not add up.",
                   {
                     0: smeShareOfCommNpl.toFixed(0),
                     1: smeShareOfCommLoans.toFixed(0),
                   },
                 )
-              : "SME is a subset of commercial — the lines are not additive.",
+              : "SME loans are part of the commercial book, so the lines do not add up.",
           )}
           yFormat="pct"
           decimals={2}
-          title={tx("Commercial NPL Ratio (%) — sector")}
+          title={tx("Commercial and SME NPL ratio")}
           height={320}
           mode="trend"
           source={

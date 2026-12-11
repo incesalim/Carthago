@@ -33,6 +33,13 @@ export interface Text {
 /** A bare ISO month or day ("2026-10", "2026-10-30"): shown as "Oct 2026" / "Oct 30, 2026"
  * in English too, so a date never reads in two styles on one page. */
 const ISO_DATE = /^\d{4}-\d{2}(?:-\d{2})?$/;
+/** A bare quarter ("2026Q3"): "Q3 2026" in English, as the Turkish formatter already does. */
+const ISO_QUARTER = /^(\d{4})-?Q([1-4])$/;
+const englishDate = (key: string, value: string, locale: string) => {
+  if (ISO_DATE.test(key)) return formatDateLabel(key, locale);
+  const q = ISO_QUARTER.exec(key);
+  return q ? `Q${q[2]} ${q[1]}` : value;
+};
 
 export function createText(locale: string): Text {
   const translate = <T>(value: T, values?: Readonly<Record<string, unknown>>): T => {
@@ -42,7 +49,7 @@ export function createText(locale: string): Text {
     const start = value.match(/^\s*/)?.[0] ?? "";
     const end = value.match(/\s*$/)?.[0] ?? "";
     const template = translated === undefined
-      ? locale === "tr" ? formatDateLabel(formatUnitLabel(value, locale), locale) : ISO_DATE.test(key) ? formatDateLabel(key, locale) : value
+      ? locale === "tr" ? formatDateLabel(formatUnitLabel(value, locale), locale) : englishDate(key, value, locale)
       : start + translated + end;
     if (!values) return template as T;
     // Explicit slots preserve signs, units and missing data. Never parse or

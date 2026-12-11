@@ -97,14 +97,38 @@ export interface EnginePt {
   blended: number;      // what the sector pays across the whole base
   free: number;         // paidOnTime − blended, in pp
   worth: number;        // the demand book priced at paidOnTime, ₺ trn/yr
-  profit: number;       // sector net profit, annualized, ₺ trn
+  profit: number;       // sector net profit, trailing 12 months, ₺ trn
   ratio: number;        // worth ÷ profit
   equity: number;       // average equity, ₺ trn
   roeCost: number;      // what paying for the demand book would cost, in pp of ROE
 }
 
+/**
+ * A YTD flow over the trailing twelve months, in ₺ trn: YTD + last December −
+ * the same month last year. Null when either prior print is missing, so the
+ * month is skipped rather than put on another basis.
+ */
+export function ttmFlow(
+  by: ReadonlyMap<string, PnlRow>,
+  r: PnlRow,
+  field: keyof Omit<PnlRow, "year" | "month">,
+): number | null {
+  const cur = r[field];
+  if (cur == null) return null;
+  if (r.month === 12) return cur / TRN;
+  const dec = by.get(`${r.year - 1}-12`)?.[field];
+  const ly = by.get(key({ year: r.year - 1, month: r.month }))?.[field];
+  return dec == null || ly == null ? null : (cur + dec - ly) / TRN;
+}
+
+/**
+ * Flows are trailing twelve months, over twelve-month average stocks, so the
+ * series has no January reset and sits on the same basis as the CPI 12-month
+ * average it is drawn against (it was YTD-annualized before 2026-12-11).
+ */
 export function engine(pnl: readonly PnlRow[], bs: readonly BsRow[]): EnginePt[] {
   const out: EnginePt[] = [];
+  const by = new Map(pnl.map((r) => [key(r), r]));
   for (const r of [...pnl].sort((a, b) => key(a).localeCompare(key(b)))) {
     const k = key(r);
     const dem = avgStock(bs, k, "demand");
@@ -113,9 +137,9 @@ export function engine(pnl: readonly PnlRow[], bs: readonly BsRow[]): EnginePt[]
     const eq = avgStock(bs, k, "equity");
     if (!dem || !tim || !tot || !eq) continue;
 
-    const depInt = annualize(r, "dep_int");
-    const profit = annualize(r, "net");
-    if (!(profit > 0)) continue;
+    const depInt = ttmFlow(by, r, "dep_int");
+    const profit = ttmFlow(by, r, "net");
+    if (depInt == null || profit == null || !(profit > 0)) continue;
 
     const paidOnTime = (depInt / tim) * 100;
     const blended = (depInt / tot) * 100;

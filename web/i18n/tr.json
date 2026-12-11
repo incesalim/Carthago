@@ -4864,5 +4864,20 @@
   "{0} in real terms": "reel olarak {0}",
   "{0} of rate-sensitive assets in the latest filing": "son dönem tablolarında faize duyarlı varlıkların {0} kadarı",
   "TL loan / deposit, private banks": "TL kredi / mevduat, özel bankalar",
-  "How Türkiye's banks fund themselves: deposit growth, dollarisation, loan-to-deposit, LCR and NSFR, CBRT funding and the repricing gap.": "Türkiye bankalarının fonlaması: mevduat büyümesi, dolarizasyon, kredi/mevduat, LKO ve NİFO, TCMB fonlaması ve yeniden fiyatlama açığı."
+  "How Türkiye's banks fund themselves: deposit growth, dollarisation, loan-to-deposit, LCR and NSFR, CBRT funding and the repricing gap.": "Türkiye bankalarının fonlaması: mevduat büyümesi, dolarizasyon, kredi/mevduat, LKO ve NİFO, TCMB fonlaması ve yeniden fiyatlama açığı.",
+  "liabilities ÷ equity, ×, monthly · by ownership group": "yükümlülükler ÷ özkaynak, kat, aylık · ortaklık grubuna göre",
+  "₺ trn, trailing 12 months, monthly · the demand book priced at the paid rate, vs net profit": "trilyon ₺, son 12 ay, aylık · vadesiz portföy vadeli faizle fiyatlanmış, net kâra karşı",
+  "ROE, TTM · {0}": "Özkaynak kârlılığı, son 12 ay · {0}",
+  "NPL ratio by bank group": "Banka gruplarına göre takipteki kredi oranı",
+  "Provision coverage by bank group": "Banka gruplarına göre karşılık oranı",
+  "Consumer NPL ratio by product": "Ürüne göre tüketici kredisi takip oranı",
+  "Commercial and SME NPL ratio": "Ticari ve KOBİ kredisi takip oranı",
+  "SME loans are part of the commercial book: {0}% of its bad loans on {1}% of its lending. The lines do not add up.": "KOBİ kredileri ticari kredilerin bir parçasıdır: sorunlu kredilerin %{0} kadarı, kredilerin %{1} kadarı. Çizgiler toplanmaz.",
+  "SME loans are part of the commercial book, so the lines do not add up.": "KOBİ kredileri ticari kredilerin bir parçasıdır; çizgiler toplanmaz.",
+  "Consumer loan growth by product": "Ürüne göre tüketici kredisi büyümesi",
+  "Consumer loan mix": "Tüketici kredisi dağılımı",
+  "SME and commercial loan growth": "KOBİ ve ticari kredi büyümesi",
+  "Loan growth, nominal and CPI-deflated": "Kredi büyümesi, nominal ve TÜFE ile reelleştirilmiş",
+  "Cards and general-purpose loans total ₺{0}trn.": "Kart ve ihtiyaç kredileri toplamı {0} trilyon ₺.",
+  "The rest of this chapter's series: the 4-week pace, the CPI-only real growth line, group detail, credit by activity and maturity, retail card and overdraft detail, SME detail, and non-cash lending.": "Bu bölümün diğer serileri: 4 haftalık hız, yalnızca TÜFE ile reelleştirilmiş büyüme, grup ayrıntısı, faaliyet kolu ve vadeye göre krediler, bireysel kart ve kredili mevduat hesabı ayrıntısı, KOBİ ayrıntısı ve gayrinakdi krediler."
 }

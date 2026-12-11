@@ -6,6 +6,22 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Redesign: fixes from reading the chapters live (2026-12-11)
+
+- Deposit cost, the free-funding sizing and its research signal use trailing
+  12-month flows (YTD + last December − the same month last year) instead of
+  YTD × 12/month, so the series no longer jumps every January and sits on the
+  same basis as the CPI 12-month average it is drawn against.
+- Credit and Funding "What changed" follow the last weekly print at the latest
+  view (it ran on the monthly calendar's month, two months behind the tiles).
+- Quarters read "Q3 2025" in English everywhere a bare quarter is shown.
+- Capital's leverage chart is a multiple (×), matching its tile. Profitability
+  drops the ROA × leverage note (it printed a second ROE that disagreed with
+  the first), stops the CPI line at the last ROE month, and dates the NIM low.
+- Chart titles on Asset quality and Credit lose the old title case and "(%)"
+  suffixes; SME notes and the cards note read as plain figures; the CPI-only
+  real loan growth chart moves to Credit's reference block.
+
 ### Redesign phase 5a: Funding and liquidity chapter (2026-12-11)
 
 New `/funding` chapter replaces Deposits, Liquidity and Market Risk in the

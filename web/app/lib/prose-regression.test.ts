@@ -204,6 +204,6 @@ describe("asset-quality reporting bases", () => {
     expect(result.headline).toContain("37");
     expect(result.headline).not.toContain(tr ? "%2,77" : "2.77%");
     expect(result.items.some((item) => item.text.includes(tr ? "%2,77" : "2.77%"))).toBe(true);
-    expect(result.headline).toContain(locale === "tr" ? "2026 2.Ç" : "2026Q2");
+    expect(result.headline).toContain(locale === "tr" ? "2026 2.Ç" : "Q2 2026");
   });
 });

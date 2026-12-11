@@ -42,7 +42,7 @@ describe("display translation", () => {
     expect(en("Overview")).toBe("Overview");
     expect(en("2026-04")).toBe("Apr 2026");
     expect(en("2026-10-30")).toBe("Oct 30, 2026");
-    expect(en("2026Q3")).toBe("2026Q3");
+    expect(en("2026Q3")).toBe("Q3 2026");
     expect(tx("An original source quotation, 1,234.56")).toBe("An original source quotation, 1,234.56");
     expect(tx("__proto__")).toBe("__proto__");
     expect(tx("toString")).toBe("toString");

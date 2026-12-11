@@ -116,7 +116,7 @@ describe("engineGate", () => {
     expect(g.filings).toBe(4);
     expect(g.firstPeriod).toBe("2025Q2");
     expect(g.reason).toContain("has filed 4 quarters");
-    expect(g.reason).toContain("2025Q2");
+    expect(g.reason).toContain("Q2 2025");
   });
 
   // A development/investment bank (TSKB, KLNMA) takes no deposits, so it has no

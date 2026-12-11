@@ -178,7 +178,9 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
   // ---- what changed — computed lines at the chapter's month ----------------
   // Weekly and quarterly series: no "months in a row" runs, each line is the
   // change against the same month a year earlier.
-  const chapterMonth = asOf?.month ?? depSector.at(-1)?.period.slice(0, 7) ?? "";
+  // At the latest view the weekly bulletin runs past the monthly calendar that
+  // sets asOf.month, so the chapter month is the last weekly print's month.
+  const chapterMonth = (asOf && asOf.month !== asOf.latest ? asOf.month : null) ?? depSector.at(-1)?.period.slice(0, 7) ?? "";
   const compare12 = shiftMonth(chapterMonth, -12);
   const changes = chapterMonth
     ? [

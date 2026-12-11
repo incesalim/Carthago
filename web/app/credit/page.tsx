@@ -342,7 +342,9 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
   // ---- what changed — computed lines at the chapter's month ----------------
   // Weekly series, so no "months in a row" runs: each line is the change
   // against the last week of the same month a year earlier.
-  const chapterMonth = asOf?.month ?? loansSector.at(-1)?.period.slice(0, 7) ?? "";
+  // At the latest view the weekly bulletin runs past the monthly calendar that
+  // sets asOf.month, so the chapter month is the last weekly print's month.
+  const chapterMonth = (asOf && asOf.month !== asOf.latest ? asOf.month : null) ?? loansSector.at(-1)?.period.slice(0, 7) ?? "";
   const compare12 = shiftMonth(chapterMonth, -12);
   const changes = chapterMonth
     ? [
@@ -411,7 +413,7 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
               {tx(fxShareDelta != null
                 ? tx("{0} over 52w", { 0: signedPp(fxShareDelta, 1) })
                 : "share of the total book")}{" "}
-              <Link href="/deposits" className="font-semibold text-primary">{tx("Deposits")}</Link>
+              <Link href="/funding" className="font-semibold text-primary">{tx("Funding and liquidity")}</Link>
             </>
           }
         /></SectorMetrics>
@@ -504,8 +506,10 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
           decimals={1}
           note={
             unsecLevel != null ? (
-              <>{tx("Cards and general-purpose loans total ₺{0}trn and have jointly outgrown the sector for {1} weeks.",
-                { 0: (unsecLevel / 1_000_000).toFixed(2), 1: unsecuredHotRun })}</>
+              <>{unsecuredHotRun > 0
+                ? tx("Cards and general-purpose loans total ₺{0}trn and have jointly outgrown the sector for {1} weeks.",
+                  { 0: (unsecLevel / 1_000_000).toFixed(2), 1: unsecuredHotRun })
+                : tx("Cards and general-purpose loans total ₺{0}trn.", { 0: (unsecLevel / 1_000_000).toFixed(2) })}</>
             ) : undefined
           }
         />
@@ -519,7 +523,7 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
                 GPL: "Gen. Purpose",
                 CARDS: "Retail Cards",
               }}
-              title={tx("Consumer Segment YoY Growth (%)")}
+              title={tx("Consumer loan growth by product")}
               yFormat="pct"
               decimals={1}
               zeroLine
@@ -528,7 +532,7 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
 <StackedArea
               data={consMix}
               series={consMixSeries}
-              title={tx("Consumer Credit Mix — Share (%)")}
+              title={tx("Consumer loan mix")}
               percentStack
               plain
             />
@@ -554,7 +558,7 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
             <SectorTrend height={280}
               data={smeVsCommercial}
               seriesLabels={{ SME: "SME", COMMERCIAL: "Commercial (incl. corp.)" }}
-              title={tx("SME vs Commercial — YoY Growth (%)")}
+              title={tx("SME and commercial loan growth")}
               description={tx("SME is a cut of commercial — not additive.")}
               yFormat="pct"
               decimals={1}
@@ -623,22 +627,11 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
 </SectorGrid>
 
 
-<SectorGrid>
-
-<SectorTrend height={280}
-              data={realVsNominal}
-              seriesLabels={REAL_TERMS_LABELS}
-              title={tx("Loan Growth YoY — nominal vs CPI-deflated (sector, %)")}
-              description={tx("The CPI-deflated twin alone — it does not remove the currency effect.")}
-              yFormat="pct"
-              decimals={1}
-              zeroLine
-              plain
-            />
+<SectorGrid columns={1}>
 <SectorTrend height={280}
               data={fxShare}
               seriesLabels={{ [WEEKLY_BANK_TYPES.SECTOR]: "FX share" }}
-              title={tx("FX Share of Total Loans (%)")}
+              title={tx("FX share of loans")}
               description={tx("How much of the book the currency adjustment is acting on.")}
               yFormat="pct"
               decimals={1}
@@ -647,7 +640,7 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
 </SectorGrid>
 </SectorSection>
 <SectorSection id="reference" title={tx("More from the bulletin")}
-        description={tx("The rest of this chapter's series: the 4-week pace, group detail, credit by activity and maturity, retail card and overdraft detail, SME detail, and non-cash lending.")}>
+        description={tx("The rest of this chapter's series: the 4-week pace, the CPI-only real growth line, group detail, credit by activity and maturity, retail card and overdraft detail, SME detail, and non-cash lending.")}>
         <details className="group">
           <summary className="cursor-pointer text-[14px] font-semibold text-primary">{tx("Show the reference series")}</summary>
           <div className="mt-5 flex flex-col gap-6">
@@ -655,6 +648,16 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
               data={mom4Sector}
               seriesLabels={{ [WEEKLY_BANK_TYPES.SECTOR]: "Sector" }}
               title={tx("Loan Growth 4w (annualized %) — sector")}
+              yFormat="pct"
+              decimals={1}
+              zeroLine
+              plain
+            />
+<SectorTrend height={280}
+              data={realVsNominal}
+              seriesLabels={REAL_TERMS_LABELS}
+              title={tx("Loan growth, nominal and CPI-deflated")}
+              description={tx("The CPI-deflated twin alone — it does not remove the currency effect.")}
               yFormat="pct"
               decimals={1}
               zeroLine

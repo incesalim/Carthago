@@ -83,8 +83,8 @@ export function evaluateProfitabilitySignals(input: ProfitabilitySignalInputs): 
 
   const missing = text("Required observations are unavailable; the criterion cannot be evaluated.", "Gerekli gözlemler mevcut değil; ölçüt değerlendirilemiyor.");
   const fundingSource = text(
-    "BDDK monthly sector income statement and deposit balance sheet. YTD amounts are annualized by 12/month; deposit and equity balances use the existing average of up to 13 observations. Pricing demand deposits is an illustrative cost calculation, excluding servicing costs and behavioral responses, not a forecast.",
-    "BDDK aylık sektör gelir tablosu ve mevduat bilançosu. Yılbaşından itibaren biriken tutarlar 12/ay ile yıllıklandırılır; mevduat ve özkaynak bakiyelerinde mevcut en fazla 13 gözlemin ortalaması kullanılır. Vadesiz mevduata faiz ödenmesi; hizmet maliyetlerini ve davranışsal tepkileri içermeyen örnek bir maliyet hesabıdır, tahmin değildir.",
+    "BDDK monthly sector income statement and deposit balance sheet. YTD amounts are put on a trailing 12-month basis (YTD + last December − the same month a year earlier); deposit and equity balances use the existing average of up to 13 observations. Pricing demand deposits is an illustrative cost calculation, excluding servicing costs and behavioral responses, not a forecast.",
+    "BDDK aylık sektör gelir tablosu ve mevduat bilançosu. Yılbaşından itibaren biriken tutarlar son 12 aya çevrilir (YBİ + geçen aralık − geçen yılın aynı ayı); mevduat ve özkaynak bakiyelerinde mevcut en fazla 13 gözlemin ortalaması kullanılır. Vadesiz mevduata faiz ödenmesi; hizmet maliyetlerini ve davranışsal tepkileri içermeyen örnek bir maliyet hesabıdır, tahmin değildir.",
   );
   const cpiSource = text(
     "BDDK published annualized sector ROE and TCMB EVDS/TÜİK CPI (TP.TUKFIY2025.GENEL). Inflation is the arithmetic mean of 12 monthly year-on-year CPI rates; Fisher deflation is (1 + ROE)/(1 + CPI) − 1. The comparison uses the latest common observation month. Separately dated latest readings are retained as context.",
@@ -96,9 +96,9 @@ export function evaluateProfitabilitySignals(input: ProfitabilitySignalInputs): 
       id: "profitability:free-funding", sector: "profitability", state: signalState(funding != null, funding != null && funding.ratio > 1),
       title: text("Dependence on demand-deposit funding", "Vadesiz mevduat fonlamasına bağımlılık"),
       summary: !funding ? missing : funding.ratio > 1
-        ? text("Pricing demand deposits at the sector's paid-deposit rate would cost more than annualized sector net profit. Returns are sensitive to the funding mix under this illustrative assumption.", "Vadesiz mevduata sektörün faiz ödenen mevduat oranı uygulanması, yıllıklandırılmış sektör net kârından yüksek bir maliyet doğuruyor. Bu örnek varsayım altında getiri, fonlama bileşimine duyarlı.")
-        : text("The illustrative annual cost of pricing demand deposits does not exceed annualized sector net profit.", "Vadesiz mevduata faiz ödenmesinin örnek yıllık maliyeti, yıllıklandırılmış sektör net kârını aşmıyor."),
-      criterion: text("Demand deposits priced at the paid-deposit rate / annualized net profit > 1.", "Faiz ödenen mevduat oranıyla fiyatlanan vadesiz mevduat maliyeti / yıllıklandırılmış net kâr > 1."),
+        ? text("Pricing demand deposits at the sector's paid-deposit rate would cost more than sector net profit over the last 12 months. Returns are sensitive to the funding mix under this illustrative assumption.", "Vadesiz mevduata sektörün faiz ödenen mevduat oranı uygulanması, son 12 aylık sektör net kârından yüksek bir maliyet doğuruyor. Bu örnek varsayım altında getiri, fonlama bileşimine duyarlı.")
+        : text("The illustrative annual cost of pricing demand deposits does not exceed sector net profit over the last 12 months.", "Vadesiz mevduata faiz ödenmesinin örnek yıllık maliyeti, son 12 aylık sektör net kârını aşmıyor."),
+      criterion: text("Demand deposits priced at the paid-deposit rate / net profit over the last 12 months > 1.", "Faiz ödenen mevduat oranıyla fiyatlanan vadesiz mevduat maliyeti / son 12 aylık net kâr > 1."),
       rule: "demand_book_at_paid_rate / net_profit > 1", asOf: pnlDate, cadence: "monthly", source: fundingSource, href: "/profitability#funding-cost",
       facts: [
         fact("paid-rate", "Rate paid on interest-bearing deposits", "Faiz ödenen mevduata uygulanan oran", funding?.paidOnTime, "percent", pnlDate),
