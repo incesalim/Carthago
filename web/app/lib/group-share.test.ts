@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupShares, shareMove, withoutEmptyGroups } from "./group-share";
+import { groupShares, shareMove } from "./group-share";
 
 const r = (period: string, bank_type_code: string, value: number | null) => ({ period, bank_type_code, value });
 
@@ -24,16 +24,5 @@ describe("shareMove", () => {
     const shares = [r("a", "10004", 40), r("b", "10004", null), r("c", "10004", 38), r("d", "10004", 37)];
     expect(shareMove(shares, "10004", 2)).toEqual({ now: 37, then: 40, period: "d" });
     expect(shareMove(shares, "10004", 5)).toBeNull();
-  });
-});
-
-describe("withoutEmptyGroups", () => {
-  it("drops a group that stays under 0.05% every week but keeps all-null and held groups", () => {
-    const shares = [
-      r("a", "10007", 0), r("b", "10007", null), r("c", "10007", 0.004),
-      r("a", "10004", 40), r("b", "10004", 0),
-      r("a", "10006", null), r("b", "10006", null),
-    ];
-    expect(withoutEmptyGroups(shares).map((s) => s.bank_type_code)).toEqual(["10004", "10004", "10006", "10006"]);
   });
 });

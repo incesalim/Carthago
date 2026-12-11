@@ -58,7 +58,7 @@ liabilities.
 
 ### 2026-12-11 — Fixes from a live read of the new panels
 
-- Funding, "Share of sector deposits by bank group": development and investment banks take no deposits, so their flat 0.0% line and row are dropped (`withoutEmptyGroups`, tested: a group under 0.05% of the sector every week goes, an all-null group stays as a gap). The bulletin prints a residual few million TL for them, not an exact zero, so the first cut (exact zero only) missed it on the live page.
+- Funding, "Share of sector deposits by bank group": development and investment banks take no deposits, so their flat 0.0% line and row are dropped (the section says so). Two earlier data-driven filters (exact zero, then under 0.05% in every week) both missed it live (the weekly history since 2019 fits neither rule, though every week in view rounds to 0.0%), so the group is now excluded by name.
 - Rates, Transmission: the pass-through bars and the "Change since" chart each take the full width (bars in two columns), instead of a short bar card beside a tall chart with empty space under it.
 
 ### 2026-12-11 — Every line chart on the same interaction
