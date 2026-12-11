@@ -17,6 +17,7 @@ overview's bulletin total. The register is a panel: a segmented By group / By
 size control, a real search field, sentence-case sortable headers, readable
 rows, quarters as "Q3 2026", and a "New" tag on banks with under three years
 of filings, whose ratios can be extreme.
+
 ### FinTürk lane: banking by province (2026-12-11)
 
 New lane `src/finturk/` → `bddk_province_stats` (migration 0057), from BDDK's
