@@ -2760,16 +2760,18 @@ def check_npl_movement(
         accrual     = r.get("accrual_movement") or 0.0
         other       = r.get("other_movement") or 0.0
         # The always-outflow columns are magnitudes the roll-forward SUBTRACTS.
-        # Most banks print them positive ("Tahsilat (-) 829.970"); some print the
-        # value itself in parentheses ("Tahsilat (-) (8.115)") which the extractor
-        # stores as a negative — and `- (-8.115)` would then ADD it (PASHA's
-        # roll-forward wouldn't tie). Take the magnitude so both conventions
-        # subtract correctly; positive values are unchanged, so banks that already
-        # tie are unaffected.
-        t_out, collections, writeoffs, sold = (
-            abs(t_out), abs(collections), abs(writeoffs), abs(sold))
-        implied = op + additions + t_in - t_out - collections - writeoffs - sold + fx + accrual + other
+        # The extractor stores them positive whether printed unsigned or in
+        # parentheses, and a negative only for a printed reversal
+        # (npl_movement.outflow_cells: ING 2026Q3 "Kayıttan düşülen (-) - (9)
+        # 25" adds 25 back). Rows extracted before that convention kept the
+        # parenthesised sign (PASHA, TFKB, ING 2022-2026Q1), so their
+        # magnitude reading is the other admissible one.
+        inflows = op + additions + t_in + fx + accrual + other
+        implied = inflows - t_out - collections - writeoffs - sold
+        legacy = inflows - abs(t_out) - abs(collections) - abs(writeoffs) - abs(sold)
         tol = _tol(abs(cl), base=100.0, rel=0.002)
+        if abs(legacy - cl) <= tol:
+            implied = legacy
         if abs(implied - cl) <= tol:
             res.add_pass()
         elif (r.get("write_offs") is None or r.get("sold") is None

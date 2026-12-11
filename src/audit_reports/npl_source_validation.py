@@ -3,8 +3,8 @@ import json
 import re
 
 from .extractor import parse_amount
-from .npl_disclosure import MovementPeriods, disclosure_lines
-from .npl_movement import _EN_MONTHS, _OUTFLOW_KEYS, _TR_MONTHS, _tr_lower
+from .npl_disclosure import MovementPeriods, disclosure_lines, row_text
+from .npl_movement import _EN_MONTHS, _OUTFLOW_KEYS, _TR_MONTHS, _tr_lower, outflow_cells
 
 _MONTH_RX = re.compile(rf'(?:{_TR_MONTHS}|{_EN_MONTHS}),?')
 
@@ -48,6 +48,12 @@ def check_source_cells(rows, source_lines, scale):
     originals = {(line['source_page'], line['line_order']): line['line_text'].split()
                  for line in source_lines}
     original_text = {(line['source_page'], line['line_order']): line['line_text'] for line in source_lines}
+    # Footnote markers printed as a bare digit between label and cells
+    # (HAYATK "Satılan (-) 1 - - (65)" with the note "1 65 TL tutarındaki ...").
+    note_digits = {m[1] for line in source_lines
+                   if not line.get('is_data_row')
+                   and (line['source_page'], line['line_order']) in selected
+                   and (m := re.match(r'^\s*([1-9])\s+\S.*[^\W\d_]{3,}', line['line_text']))}
     stored = {(row['period_type'], row['group_code']): row for row in rows}
     printed, categories = {}, {}
     periods = MovementPeriods()
@@ -59,7 +65,8 @@ def check_source_cells(rows, source_lines, scale):
         if not line.get('is_data_row'):
             periods.caption(text)
             continue
-        period_type = periods.row(text)
+        following = original_text.get((page, order + 1))
+        period_type = periods.row(row_text(text, following))
         node = f'{period_type} p.{page} line {order}'
         try:
             data = json.loads(line.get('cell_sources_json') or 'null')
@@ -86,7 +93,10 @@ def check_source_cells(rows, source_lines, scale):
             for token_order in range(len(tokens) - 1, -1, -1):
                 if parse_amount(tokens[token_order]) is None:
                     break
-                if (order, token_order) not in used and _label_date(tokens, token_order):
+                if (order, token_order) not in used and (
+                        _label_date(tokens, token_order)
+                        or (tokens[token_order] in note_digits and token_order > 0
+                            and parse_amount(tokens[token_order - 1]) is None)):
                     break
                 _require((order, token_order) in used)
             for link in data.get('note_links', []):
@@ -97,13 +107,17 @@ def check_source_cells(rows, source_lines, scale):
         except (KeyError, TypeError, IndexError, ValueError):
             res.add_fail('npl_source_cell_reference', node, 1, 0)
             continue
+        outflows = (dict(zip((c['group_code'] for c in cells),
+                             outflow_cells([parse_amount(c['text']) for c in cells])))
+                    if key in _OUTFLOW_KEYS else {})
         for cell in cells:
             group = cell['group_code']
             amount = parse_amount(cell['text'])
             if key is None:
                 categories.setdefault((period_type, group, parent), []).append(amount)
                 continue
-            canonical = abs(amount) if key in _OUTFLOW_KEYS or key == 'provision' else amount
+            canonical = (outflows[group] if key in _OUTFLOW_KEYS
+                         else abs(amount) if key == 'provision' else amount)
             facts = printed.setdefault((period_type, group), {})
             if key in facts:
                 res.add_fail('npl_source_duplicate', f'{node}/{group}/{key}', 1, 2)
@@ -136,7 +150,7 @@ def check_source_cells(rows, source_lines, scale):
                          sum(k in facts for k in ('opening_balance', 'closing_balance')))
             continue
         implied = facts['opening_balance'] + sum(
-            -abs(facts.get(k, 0)) if k in _OUTFLOW_KEYS else facts.get(k, 0) for k in flows)
+            -facts.get(k, 0) if k in _OUTFLOW_KEYS else facts.get(k, 0) for k in flows)
         if abs(implied - facts['closing_balance']) > 5:
             res.add_fail('npl_source_movement', f'{period}/{group}', facts['closing_balance'], implied)
         else:
