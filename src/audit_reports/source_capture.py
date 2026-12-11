@@ -383,6 +383,16 @@ def _mapped_key(
         # Prefix semantics matter: "Collections in the current period" is a
         # collection, not the bare "current period" closing-balance fallback.
         return _match_row_label(line_text)
+    if lane == "loans_currency":
+        # A captured currency row is a sector-labelled row by construction
+        # (_currency_sector_rows); its key is the shared BRSA sector taxonomy.
+        from .loans_by_sector import _LABEL_RX, _SECTOR_LABELS
+
+        match = _LABEL_RX.match(_ROW_NUMBER_PREFIX_RX.sub("", line_text).strip())
+        if match is None:
+            return None
+        keys = {_fold(label): key for label, key in _SECTOR_LABELS}
+        return keys.get(_fold(match["label"]), "unknown")
     label = _fold(_VALUE_RX.sub(" ", line_text))
     compact = label.replace(" ", "")
     static_mappings = _STATIC_MAPPINGS.get(lane, ())
@@ -544,6 +554,44 @@ def _npl_table_rows(lines: list[str]) -> tuple[set[int], dict[int, str]]:
     return rows, context
 
 
+_CURRENCY_HEADER_RX = re.compile(
+    r"(?<![\w])(?:TP|TL|TRL|TRY)(?![\w]).*(?<![\w])(?:YP|FC|FX)(?![\w])", re.IGNORECASE)
+_ROW_NUMBER_PREFIX_RX = re.compile(r"^\s*(?:\d+(?:\.\d+)*\.?|[a-zA-Z]\)|[IVX]+\.)\s+")
+
+
+def _currency_sector_rows(page_text: str, lines: list[str]) -> set[int]:
+    """Line orders of a cash-loan sector table split by currency, else empty.
+
+    The lane's anchors match almost every notes page ("TL" rides in every
+    preamble, "kredi" and "sektör" in most prose), and with no row stored the
+    completeness check called segment tables and the OCI statement missed
+    currency rows. A currency split is a TL-side and an FC-side column printed
+    on one header line, at least three distinct named BRSA sectors carrying
+    two to eight cells (the risk profile's 15+ exposure columns are another
+    lane), and no non-cash wording (the non-cash concentration note is excluded
+    by the lane's definition).
+    """
+    from .loans_by_sector import _LABEL_RX, _NONCASH_HINTS, _SECTOR_LABELS
+
+    if _NONCASH_HINTS.search(page_text):
+        return set()
+    if not any(_CURRENCY_HEADER_RX.search(line) for line in lines):
+        return set()
+    keys = {_fold(label): key for label, key in _SECTOR_LABELS}
+    rows: set[int] = set()
+    named: set[str] = set()
+    for order, line in enumerate(lines, 1):
+        match = _LABEL_RX.match(_ROW_NUMBER_PREFIX_RX.sub("", line).strip())
+        if match and 2 <= len(_numeric_tail(line)) <= 8:
+            rows.add(order)
+            key = keys.get(_fold(match["label"]))
+            if key not in (None, "other", "total"):
+                named.add(key)
+    # "Toplam" / "Diğer" head rows of every table; only named sectors make
+    # a sector table.
+    return rows if len(named) >= 3 else set()
+
+
 def _equity_table_page(lines: list[str]) -> bool:
     """Recognize the wide equity matrix, not a TOC or an audit-opinion mention."""
     text = _fold(" ".join(lines))
@@ -603,6 +651,8 @@ def _capture_lane(
                       for page, tokens in retained_tokens.items()}
     sector_lines = (_sector_disclosure_lines(retained_lines)
                     if lane == "loans_by_sector" else None)
+    currency_rows = ({page: _currency_sector_rows(texts[page - 1], retained_lines[page])
+                      for page in pages} if lane == "loans_currency" else None)
     npl_notes = []
     npl_disclosure, npl_periods = None, None
     if lane == 'npl_movement':
@@ -656,6 +706,8 @@ def _capture_lane(
                         npl_period = npl_periods.row(clean)
                     else:
                         npl_periods.caption(clean)
+            if currency_rows is not None and order not in currency_rows[page_number]:
+                is_data = False
             if lane == "loans_by_sector":
                 if sector_lines is not None and (page_number, order) not in sector_lines:
                     is_data = False

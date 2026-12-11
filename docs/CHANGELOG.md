@@ -18,6 +18,11 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
 - Chart numbers use the typographic minus (−1.7%, not -1.7%), and a value that rounds to zero carries no sign.
 - Bank Ownership: KAP's "Diğer (Other)" row is read as free float and its "Toplam (Total)" row no longer draws a 100% bar; holder names in title case (T.C. and T.A.O kept). News and filings: sentence-case section names; the transcript QA count ("unresolved speaker markers") is no longer shown to readers.
 - Phone and Turkish: the Banks list keeps the bank column pinned while the figures scroll, hides the share bar and group-row gloss on a phone, and needs 600px instead of 820px; the earnings ladder puts label and value on one line with the bar under it, prints "%24,31" and "1,6 puan" in Turkish, and its notes and the stage rows are translated. Assets read "₺6.24 trn" as on the Banks list.
+### Audit loans by currency: completeness check, extractor and validator (2026-12-11)
+
+- **Completeness check.** 93 partitions (67 of them 2026Q3) failed `capture_rows_missed` on `loans_currency`: the lane's anchors match almost every notes page ("TL" is in every preamble, "kredi" and "sektör" in most prose), so the capture called segment tables, the OCI statement and liquidity tables "currency rows the extractor missed". A captured row now has to sit on a page with a TL-side and FC-side header on one line, carry a BRSA sector label and 2–8 cells, the page has to name three distinct sectors, and non-cash pages are out (`source_capture._currency_sector_rows`). Measured on 195 filings (the 107 staged ones, the 60 failing 2026Q3 filings and the 25 other failing ones from BDDK): old capture flagged 192, new capture flags 1, which is real.
+- **Extractor.** That one is ATBANK: "Sektörlere göre nakdi kredi dağılımı", TP (%) YP (%) for both periods, printed under the provision-movement table. The extractor missed it (the title matches no sector heading, and the header sits below the first eight rows). It now reads it with the current and prior period from the side-by-side columns, ignores rows above the header and stops at the table's total, so the impaired-loans-by-sector table below cannot overwrite it. All eight ATBANK year-ends 2022Q4–2025Q4: 40 rows, 96 checks, 0 failures. No other filing of the 195 changes.
+- **Validator.** `check_loans_currency` checked only the current period's footing at ±0.5%. It now checks both periods, each group total against its items, and each printed share against amount / total, at the rounding of the printed unit. A 100-lira misread of one prior-period item, which used to pass, now fails.
 
 ### 2026-12-11 — Banks list and bank page on the chapter frame
 
@@ -71,7 +76,7 @@ liabilities.
 
 ### 2026-12-11 — Fixes from a live read of the new panels
 
-- Funding, "Share of sector deposits by bank group": development and investment banks take no deposits, so their flat 0.0% line and row are dropped (`withoutEmptyGroups`, tested: a group that is only zero goes, an all-null group stays as a gap).
+- Funding, "Share of sector deposits by bank group": development and investment banks take no deposits, so their flat 0.0% line and row are dropped (the section says so). Two earlier data-driven filters (exact zero, then under 0.05% in every week) both missed it live (the weekly history since 2019 fits neither rule, though every week in view rounds to 0.0%), so the group is now excluded by name.
 - Rates, Transmission: the pass-through bars and the "Change since" chart each take the full width (bars in two columns), instead of a short bar card beside a tall chart with empty space under it.
 
 ### 2026-12-11 — Every line chart on the same interaction
