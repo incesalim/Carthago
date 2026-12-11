@@ -114,6 +114,13 @@ _CF_SKIP = frozenset({
     # doesn't foot; no single-cell fix reconciles both identities. (Earlier left flagged
     # because the IR host was unreachable; the PDF is now read and confirms the typo.)
     ("TSKB", "2022Q1", "consolidated"),
+    # ATBANK 2026Q2 unconsolidated: verified 2026-12-11 against the BDDK PDF
+    # (p16). Every cell matches the print, but the current column's romans are
+    # misplaced in the source: it prints I 1,587 / II 2,561 / III (100) / IV 591 /
+    # V 3,325. 1.1 + 1.2 = 551 + 2,010 = 2,561 (that is I), and Σ2.x = 273 (that
+    # is II); with those, I+II+III+IV = 3,325 = the printed V. The prior column
+    # foots as printed. A source typo; storing derived values would invent cells.
+    ("ATBANK", "2026Q2", "unconsolidated"),
 })
 
 # OCI partitions whose roman chain III=I+II doesn't foot because the PUBLISHED
@@ -739,6 +746,10 @@ _XF_RESTATED: frozenset[tuple[str, str, str, str, str]] = frozenset({
     # DUNYAK 2024Q1 p.31 prints its 2023 year-end RWA as 572.014 (the total
     # capital figure, repeated); its own p.42 and every other filing print 216.881.
     ("capital", "DUNYAK", "2023Q4", "unconsolidated", "total_rwa"),
+    # ICBCT 2023Q4 p.80 opens group IV at 15 ("Önceki Dönem Sonu Bakiyesi 2 15
+    # 41,615", repeated in its gross-loans line); 2022Q4 closes it at 181 and
+    # the 2023Q1-Q3 filings open at 181. The year-end filing restated it.
+    ("npl_movement", "ICBCT", "2022Q4", "unconsolidated", "IV"),
 })
 
 

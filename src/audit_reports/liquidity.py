@@ -126,7 +126,24 @@ def _fitz_lines(pdf_path: str, page_idx: int, ytol: float = 4.0) -> list[str]:
     return [" ".join(t for _, t in sorted(c)) for c in lines]
 
 
-def _scan(get_lines, scan_start: int, scan_end: int, *, lcr_records=None) -> tuple[list, list, list]:
+_ROW_NUMBER_VALUE_RX = re.compile(r"^\d{1,2}\s+(%?\s?\d+[.,]\d+)\s*$")
+
+
+def _word_x(pdf_path: str, page_idx: int, token: str) -> float | None:
+    """Left x of the first word on the page whose text is `token`."""
+    import fitz
+    try:
+        doc = fitz.open(pdf_path)
+        words = doc[page_idx].get_text("words")
+        doc.close()
+    except Exception:
+        return None
+    hits = [w[0] for w in words if w[4] == token]
+    return hits[0] if len(hits) == 1 else None
+
+
+def _scan(get_lines, scan_start: int, scan_end: int, *, lcr_records=None,
+          pdf_path: str | None = None) -> tuple[list, list, list]:
     """Read the bounded liquidity section, including comparative tables."""
     pages = [(i + 1, get_lines(i)) for i in range(scan_start, scan_end)]
     observations = scan_lcr(pages)
@@ -138,13 +155,27 @@ def _scan(get_lines, scan_start: int, scan_end: int, *, lcr_records=None) -> tup
            for o in observations if any(v is not None for v in o["values"])]
     nsfr, lev = [], []
     for page, lines in pages:
+        prev_raw = ""
         for raw in lines:
             ln = _repair_split_digits(raw.strip().translate(_TR_LOWER).lower())
             target = nsfr if _match(_NSFR_RX, ln) else lev if _match(_LEV_RX, ln) else None
             if target is not None:
                 tokens = _trailing_two_tokens(ln)
+                # ATBANK 2024Q4 sets the leverage row over two lines: "15 %7.16"
+                # (row number, current) above "Kaldıraç oranı %7.08" (prior),
+                # and the prior figure was stored as current. Pair the two only
+                # when the page geometry says which column each sits in.
+                m = _ROW_NUMBER_VALUE_RX.match(prev_raw.strip())
+                if (pdf_path and target is lev and tokens and len(tokens) == 1 and m):
+                    other = m.group(1).replace(" ", "")
+                    raw_tok = raw.strip().split()[-1]
+                    xa = _word_x(pdf_path, page - 1, other)
+                    xb = _word_x(pdf_path, page - 1, raw_tok)
+                    if xa is not None and xb is not None and abs(xa - xb) > 20:
+                        tokens = [other, tokens[0]] if xa < xb else [tokens[0], other]
                 if tokens and not all(c in "-—– " for c in tokens[0]):
                     target.append(tokens)
+            prev_raw = raw
         # Preserve the established NSFR/leverage stop. LCR observations were
         # read separately across the bounded section, including later priors.
         if nsfr and lev and any(o["source_page"] <= page and any(v is not None for v in o["values"])
@@ -185,7 +216,8 @@ def extract_from_pdf(pdf_path: str = "") -> LiquidityReport:
     # drops but the clusterer rebuilds onto one line.
     observations: list[dict] = []
     lcr, nsfr, lev = _scan(lambda i: _fitz_page_text(pdf_path, i).splitlines(),
-                          scan_start, scan_end, lcr_records=observations)
+                          scan_start, scan_end, lcr_records=observations,
+                          pdf_path=pdf_path)
     periods_read = {o["period_type"] for o in observations}
     if not (lcr and nsfr and lev) or not {"current", "prior"} <= periods_read:
         fallback_observations: list[dict] = []

@@ -12,6 +12,50 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
 - **Bank page.** On the chapter frame: breadcrumb, title (the name once, no logo beside it), record line, and the bank's views as the chapter's pinned strip with the chart period at its right end. Tabs read Overview, Financials, Risk and capital, Ownership, News and filings; they stay on phones as one scrolling row.
 - **Readable on the page.** Text floors at 12px across the bank page and the desk components; the peer strips are HTML that fill their column (no fixed-width SVG with 8px labels and a scrollbar on phones) with a neutral track; flags print their rule in plain words, not pseudo-code; reconciliation reads "n of m statements reconcile; not yet: …"; ranks name their field ("15th of 37 reporting banks", "8th of 23 deposit banks") and are locale-aware; "(§4)" and the duplicate assets rank are gone. Tested in `bank-brief.test.ts` and `Register.test.tsx`.
 
+### Audit extractor: layout repairs for the newest filings (2026-12-11)
+
+Partitions that failed their own validators on the 2026Q2/Q3 filings, fixed at
+the reader rather than hidden:
+
+- **Split rows.** When one period's figures sit a pixel or two off the label's
+  baseline, the 3px line bucketing split one printed row in two and the parser
+  stored the prior period as current (AKBNK 2026Q3 consolidated off-balance:
+  12 failures). `_rejoin_split_value_rows` folds a values-only line back into
+  the row above when its values sit within 6px and fill columns the row above
+  leaves empty.
+- **Small losses that look like footnotes.** Since filings print in millions,
+  "(1)", "(7)", "(40)" are real cells: PASHA OCI, EMLAK/ZIRAATK equity, and the
+  ODEA/KLNMA/COLENDI repricing position row lost them. Each lane now reads the
+  bracket as a value only when that makes the row foot.
+- **Detached minus signs** ("- 12.770", TSKB 2026Q2 cash flow) and **glued
+  markers** ("1.1.1Alınan", AKBNK 2026Q3 cash flow/OCI page location), and a
+  stray glyph before a marker ("c3.2.", EMLAK off-balance).
+- ATBANK 2026Q2 unconsolidated cash flow is a typo in the filing (romans I and
+  II misplaced, verified on p16); recorded in `_CF_SKIP` with the arithmetic.
+- **Capital, prior period from the wrong column.** SKBNK and ZIRAAT (through
+  2025) print "Current Period | Amounts related to treatment before 1/1/2014";
+  the second column was stored as the prior period, so prior CET1, Tier 1 and
+  RWA were 0 in 21 partitions (found by the cross-filing check). The prior is
+  now read from the filing's own prior-period table. The same layout gives
+  AKBNK 2022 and EXIM a prior row they never had; every new prior row's CET1 ÷
+  RWA equals its printed CET1 ratio.
+- **Liquidity, leverage current/prior swapped** where the row is set over two
+  lines (ATBANK 2024Q4: "15 %7.16" above "Kaldıraç oranı %7.08"); page
+  geometry now decides the column.
+- ICBCT 2023Q4 restates its group IV NPL opening (15, printed twice; every
+  other filing has 181): recorded in `_XF_RESTATED`.
+
+Measured old code vs new code over 107 filings (2022Q3 and 2026Q2 for every
+bank, plus the 2026Q3 failures): no lane's validation got worse anywhere. The
+rows that changed were all recoveries, each checked against its sub-total;
+this also restored OCI rows that had been silently missing at GARAN, ING,
+BURGAN and EMLAK 2026Q2 and three KUVEYT 2022Q4 cash-flow rows. Capital and
+liquidity were compared the same way over the same filings: only the cases
+above changed. Tests:
+`tests/test_extractor_layout_repairs.py`. Open: AKBNK 2026Q3 equity
+(production copy passes; the fresh read does not) and COLENDI 2026Q3
+liabilities.
+
 ### 2026-12-11 — Fixes from a live read of the new panels
 
 - Funding, "Share of sector deposits by bank group": development and investment banks take no deposits, so their flat 0.0% line and row are dropped (`withoutEmptyGroups`, tested: a group that is only zero goes, an all-null group stays as a gap).
