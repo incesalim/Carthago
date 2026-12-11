@@ -1,6 +1,8 @@
 import { SectorReport, SectorHeader, SectorContents, SectorMetrics, SectorSection, SectorDirectory, SectorFooter, SectorOpening, SectorGrid, SectorPanel } from "@/app/components/sector-report";
 /** Capital adequacy, audited composition, bank comparisons and balance-sheet risk. */
 import { readAsOf } from "@/app/lib/as-of-server";
+import { shiftMonth } from "@/app/lib/as-of";
+import { metricChange } from "@/app/lib/overview";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
@@ -30,20 +32,15 @@ import SectorBreakdown from "@/app/components/SectorBreakdown";
 import { capitalBulletinDetail } from "@/app/lib/sector-bddk-detail";
 import SectorTrend from "@/app/components/SectorTrend";
 import StackedArea from "@/app/components/StackedArea";
-import Takeaway from "@/app/components/Takeaway";
-import { capitalInsights } from "@/app/lib/insights";
 import { seriesFinding } from "@/app/lib/chart-findings";
-import { withLlmHeadline } from "@/app/lib/read-headlines";
 import {
   CadenceBand,
   Levels,
-  Movers,
   SecHead,
   Standings,
   Transmission,
   Vital,
   Vitals,
-  type MoverRow,
   type StandingsGroup,
   type TransmissionItem,
 } from "@/app/components/desk";
@@ -176,15 +173,6 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
   const vsMonth = monthLabel(carSector.at(-2)?.period, false);
   const auditQ = quarterLabel(cet1Series.at(-1)?.period);
 
-  // "The Read" — deterministic, computed from the same series the charts show.
-  const read = capitalInsights({
-    car: carSector,
-    cet1: cet1Series,
-    equityYoY: equityYoYSec,
-    leverage: levSector,
-    assetsYoY: assetsYoYSec,
-  }, tx.locale);
-
   // ---- what the buffer is made of -----------------------------------------
   // All three components are positive and sum to total capital by construction,
   // so this one legitimately draws as a stack (unlike /liquidity's reserves).
@@ -199,27 +187,6 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
 
   const fmtPct = (v: number | null | undefined, d = 1) =>
     v == null ? "—" : `${v.toFixed(d)}%`;
-
-  // ---- movers: the MONTHLY record (the stack is audited quarterly) ---------
-  const mv = (s: { value: number | null }[]) => ({
-    prev: s.at(-2)?.value ?? null,
-    curr: s.at(-1)?.value ?? null,
-  });
-  const moverRows: MoverRow[] = [
-    { label: "Capital adequacy", ...mv(carSector), fmt: (v) => `${v.toFixed(2)}%`, good: "up" },
-    {
-      label: "Risk-weighted asset density", note: "rwa net ÷ gross",
-      ...mv(rwaSector), fmt: (v) => `${v.toFixed(1)}%`, deltaDecimals: 1, good: "neutral",
-    },
-    {
-      label: "Liabilities / equity", note: "gearing",
-      ...mv(levSector), fmt: (v) => `${v.toFixed(0)}%`, deltaDecimals: 0, good: "down",
-    },
-    {
-      label: "Equity growth, y/y", note: "the generation side",
-      ...mv(equityYoYSec), fmt: (v) => `${v.toFixed(1)}%`, deltaDecimals: 1, good: "up",
-    },
-  ];
 
   // ---- the step → the ratio ------------------------------------------------
   //
@@ -323,7 +290,7 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
         })),
     },
     {
-      heading: "Most of the ratio bought — CAR − CET1",
+      heading: "Largest CAR − CET1 gap",
       rows: [...withCet1]
         .sort(
           (a, b) =>
@@ -338,7 +305,17 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
     },
   ];
 
-  const sectorAssessment = await withLlmHeadline("capital", read, tx.locale);
+  // ---- what changed — computed lines at the chapter's month ----------------
+  const chapterMonth = asOf?.month ?? carSector.at(-1)?.period.slice(0, 7) ?? "";
+  const compare12 = shiftMonth(chapterMonth, -12);
+  const changes = chapterMonth
+    ? [
+        metricChange("Capital adequacy", carSector, chapterMonth, compare12, 1, tx),
+        metricChange("CET1 (audited)", cet1Series, chapterMonth, compare12, 1, tx, false),
+        metricChange("Risk-weighted asset density", rwaSector, chapterMonth, compare12, 1, tx),
+        metricChange("Equity growth, y/y", equityYoYSec, chapterMonth, compare12, 1, tx),
+      ].filter((c): c is NonNullable<typeof c> => c != null)
+    : [];
 
   return (
     <SectorReport>
@@ -358,7 +335,7 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
             basis: "sum of reporting banks' BRSA filings",
           },
         ]} />
-<SectorContents sections={[{id: "overview", label: "Key indicators"}, {id: "adequacy", label: "Capital adequacy"}, {id: "composition", label: "Capital composition"}, {id: "risk-weights", label: "Risk-weighted assets"}, {id: "leverage", label: "Equity and leverage"}, {id: "banks", label: "Capital by bank"}]} controls={<GlobalRangeSelector compact />} />
+<SectorContents sections={[{id: "overview", label: "Key indicators"}, {id: "changes", label: "What changed"}, {id: "adequacy", label: "Capital adequacy"}, {id: "composition", label: "Capital composition"}, {id: "risk-weights", label: "Risk-weighted assets"}, {id: "leverage", label: "Leverage"}, {id: "banks", label: "Capital by bank"}, {id: "reference", label: "More from the bulletin"}]} controls={<GlobalRangeSelector compact />} />
 <SectorOpening>
 <SectorMetrics><Vital
           label={tx("Capital adequacy")}
@@ -404,15 +381,25 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
         />
 <Vital
           label={tx("Liabilities / equity")}
-          value={levNow != null ? levNow.toFixed(0) : "—"}
-          unit={levNow != null ? "%" : undefined}
-          series={levSector.slice(-13)}
-          decimals={0}
+          value={levNow != null ? (levNow / 100).toFixed(1) : "—"}
+          unit={levNow != null ? "×" : undefined}
+          series={levSector.slice(-13).map((r) => ({ ...r, value: r.value / 100 }))}
+          format="raw"
+          decimals={1}
           note={levX != null
             ? <>≈ {tx(`${levX.toFixed(1)}×`)}{tx(" assets / equity")}</>
             : <>{tx("The current bulletin does not provide this ratio.")}</>}
         /></SectorMetrics>
 </SectorOpening>
+<SectorSection id="changes" title={tx("What changed")} description={tx("Computed from the published series for {0}.", { 0: monthLabel(chapterMonth) })}>
+        {changes.length === 0
+          ? <p className="text-[14px] text-muted-foreground">{tx("No published observations in the selected period.")}</p>
+          : <ul className="divide-y divide-hair border-y border-hair">
+              {changes.map((c) => <li key={c.label} className="py-2.5 text-[15px] leading-relaxed text-foreground">
+                <strong className="font-semibold">{c.label}</strong>{" "}{c.text}
+              </li>)}
+            </ul>}
+      </SectorSection>
 
 <SectorSection id="adequacy" title={tx("Capital adequacy")} description={tx("Published sector ratios, changes over time and bank-group comparisons.")}>
 <SectorTrend mode="groups" references={[{ value: CAR_TARGET, label: tx("BDDK target") }, { value: CAR_LEGAL_MIN, label: tx("Statutory minimum") }]}
@@ -440,10 +427,8 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
           referencePeriod={step?.isBreak ? step.period : undefined}
           referenceLabel={step?.isBreak ? `${step.delta.toFixed(2)}pp` : undefined}
         />
-<Takeaway data={sectorAssessment} variant="report" />
-
 <SectorGrid ratio="wide-left">
-<div className="min-w-0 space-y-5">{split && step?.isBreak ? (
+<div className="min-w-0 space-y-5 lg:col-span-2">{split && step?.isBreak ? (
               <StepWaterfall
                 fromLabel={monthLabel(carSector.at(-13)?.period ?? null)}
                 toLabel={monthLabel(carSector.at(-1)?.period ?? null)}
@@ -510,68 +495,11 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
               ) : (
                 <>
                   {tx(rwaStepMove)} {tx(signedPp(rwaStepDelta ?? 0, 1))}{tx(" in the same month, so the risk mix moved with it")}</>
-              )}{tx(". The buffer is therefore sized against the")}{" "}
-              <b className="font-semibold text-foreground">{tx(driftBasis)}</b>{tx(" slope — extrapolating a step would be arithmetic dressed as a forecast.")}</p>
-          )}</div><SectorPanel>
-<div>
-          <SecHead title={tx("Period changes")} meta={tx("{0} → {1} · monthly", { 0: vsMonth, 1: monthLabel(carSector.at(-1)?.period, false) })} className="mb-2.5" />
-          <Movers
-            from={vsMonth.toUpperCase()}
-            to={monthLabel(carSector.at(-1)?.period, false).toUpperCase()}
-            rows={moverRows}
-          />
-        </div>
-</SectorPanel>
+              )}{tx(".")}</p>
+          )}</div>
 </SectorGrid>
-<SectorPanel>
-<div>
-          <SecHead
-            title={tx(step?.isBreak ? "Changes in capital adequacy" : "Capital and balance-sheet growth")}
-            meta={tx("Capital ratios and balance-sheet changes")}
-            className="mb-2.5"
-          />
-          <Transmission items={transmission} />
-        </div>
-</SectorPanel>
 </SectorSection>
 <SectorSection id="composition" title={tx("Capital composition")} description={tx("Monthly regulatory capital and the quarterly capital structure of reporting banks.")}>
-<SectorBalanceBridge rows={bulletin.bridge} title={tx("From core capital to regulatory capital")}
-  description={tx("The monthly sector total combines common equity Tier 1, other Tier 1 and Tier 2, less regulatory deductions.")}
-  source={tx("Source: BDDK monthly bulletin · Table 12")} asOf={bulletin.period} />
-<SectorPanel>
-<CadenceBand
-        title={tx("Audited capital composition")}
-        observation={{
-          cadence: "quarterly",
-          role: "audited",
-          asOf: auditQ,
-          basis: "sum of reporting banks' capital and RWA",
-        }}
-      >
-        <Vitals cols={2} rule="hair">
-          <Vital
-            label={tx("Tier-1 (audited)")}
-            value={t1Now != null ? t1Now.toFixed(1) : "—"}
-            unit="%"
-            series={t1Series.slice(-8)}
-            decimals={1}
-            note={
-              <>
-                {tx(t1Delta4q != null ? tx("{0} over 4 audited qtrs", { 0: signedPp(t1Delta4q, 1) }) : tx("audited {0}", { 0: auditQ }))}
-              </>
-            }
-          />
-          <Vital
-            label={tx("CET1 (audited)")}
-            value={cet1Now != null ? cet1Now.toFixed(1) : "—"}
-            unit="%"
-            series={cet1Series.slice(-8)}
-            decimals={1}
-            note={<>{tx("audited ")}{tx(auditQ)}{tx(" · Σ capital ÷ Σ RWA")}</>}
-          />
-        </Vitals>
-      </CadenceBand>
-</SectorPanel>
 <SectorGrid ratio="balanced">
 <StackedArea
               plain
@@ -622,12 +550,7 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
               />
 </SectorGrid>
 </SectorSection>
-<SectorSection id="risk-weights" title={tx("Risk-weighted assets")} description={tx("Risk-weighted assets and off-balance-sheet exposures")}>
-<SectorBreakdown data={bulletin.riskRows} mode="composition" format="trn" decimals={2}
-  series={[{ key: "credit", label: "Credit risk" }, { key: "market", label: "Market risk" }, { key: "operational", label: "Operational risk" }]}
-  title={tx("Risk-weighted assets by risk type")}
-  description={tx("Each bank group's total is divided into credit, market and operational risk. Ownership and bank-type groups overlap and are not additive.")}
-  source={tx("Source: BDDK monthly bulletin · Table 12")} asOf={bulletin.period} />
+<SectorSection id="risk-weights" title={tx("Risk-weighted assets")} description={tx("Risk-weighted asset density, by ownership group.")}>
 <SectorTrend deltaPeriods={12} deltaLabel="12m" mode="groups"
 
               data={rwa}
@@ -647,52 +570,8 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
               decimals={1}
               height={320}
                />
-<SectorTrend deltaPeriods={12} deltaLabel="12m" mode="groups"
-
-              data={offBsDeriv}
-              seriesLabels={BANK_TYPE_LABELS}
-              // "a foreign-bank story" — true when written, and never re-checked.
-              // Phrased so it reads for whichever group actually leads.
-              title={tx("Off-balance-sheet derivatives relative to assets")}
-              description={<><span className="block">{tx(claim(
-                  derivTopLabel != null,
-                  tx("The derivative book is concentrated in the {0} banks", { 0: derivTopLabel }),
-                ) ?? "Off-balance-sheet derivatives ÷ assets — by group")}</span><span className="mt-1 block">{tx("off-balance-sheet derivatives ÷ total assets, %, monthly · by group")}</span></>}
-              yFormat="pct"
-              decimals={1}
-              height={320}
-               />
 </SectorSection>
-<SectorSection id="leverage" title={tx("Equity and leverage")} description={tx("Equity levels, annual growth and leverage")}>
-<SectorGrid ratio="balanced">
-<SectorTrend mode="trend" hero="EQUITY"
-
-              data={[...equityYoYSec.map(row => ({ ...row, bank_type_code: "EQUITY" })), ...assetsYoYSec.map(row => ({ ...row, bank_type_code: "ASSETS" }))]}
-              seriesLabels={{ EQUITY: "Equity y/y", ASSETS: "Asset growth, y/y" }}
-              title={tx("Equity and asset growth")}
-              description={<><span className="block">{tx(genGap == null
-                  ? "Equity growth — sector"
-                  : genGap >= 0
-                    ? "Equity compounds faster than the balance sheet — generation is not the constraint"
-                    : "The balance sheet is outgrowing its equity")}</span><span className="mt-1 block">{tx("equity growth y/y, %, monthly · sector")}</span></>}
-              deltaPeriods={12}
-              yFormat="pct"
-              decimals={1}
-              height={320}
-              zeroLine
-            />
-<SectorTrend mode="trend"
-
-              data={equity}
-              seriesLabels={{ [BANK_TYPES.SECTOR]: "Equity" }}
-              title={tx("Total sector equity")}
-              description={tx("sector equity, ₺ trn, monthly")}
-              source={tx("Source: BDDK monthly bulletin")}
-              yFormat="trn"
-              decimals={2}
-              height={320}
-            />
-</SectorGrid>
+<SectorSection id="leverage" title={tx("Leverage")} description={tx("Liabilities relative to equity, by ownership group.")}>
 <SectorTrend deltaPeriods={12} deltaLabel="12m" mode="groups"
 
               data={lev}
@@ -703,11 +582,11 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
               description={<><span className="block">{tx(firstClaim(
                   [
                     levTrend != null && levTrend !== VERBS.trend.flat && levTopLabel != null,
-                    tx("Gearing keeps {0} — the {1} banks lean hardest", { 0: levTrend, 1: levTopLabel }),
+                    tx("Liabilities relative to equity {0}; highest for {1} banks", { 0: levTrend, 1: levTopLabel }),
                   ],
                   [
                     levTopLabel != null,
-                    tx("Gearing is flat — the {0} banks lean hardest", { 0: levTopLabel }),
+                    tx("Liabilities relative to equity are flat; highest for {0} banks", { 0: levTopLabel }),
                   ],
                 ) ?? "Liabilities ÷ equity — by group")}</span><span className="mt-1 block">{tx("liabilities ÷ equity, %, monthly · by ownership group")}</span></>}
               yFormat="pct"
@@ -727,6 +606,110 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
 </SectorPanel>
 </SectorSection>
 
+<SectorSection id="reference" title={tx("More from the bulletin")}
+        description={tx("The rest of this chapter's series: the capital bridge, audited composition, RWA by risk type, derivatives, and equity growth.")}>
+        <details className="group">
+          <summary className="cursor-pointer text-[14px] font-semibold text-primary">{tx("Show the reference series")}</summary>
+          <div className="mt-5 flex flex-col gap-6">
+<SectorBalanceBridge rows={bulletin.bridge} title={tx("From core capital to regulatory capital")}
+  description={tx("The monthly sector total combines common equity Tier 1, other Tier 1 and Tier 2, less regulatory deductions.")}
+  source={tx("Source: BDDK monthly bulletin · Table 12")} asOf={bulletin.period} />
+<SectorPanel>
+<CadenceBand
+        title={tx("Audited capital composition")}
+        observation={{
+          cadence: "quarterly",
+          role: "audited",
+          asOf: auditQ,
+          basis: "sum of reporting banks' capital and RWA",
+        }}
+      >
+        <Vitals cols={2} rule="hair">
+          <Vital
+            label={tx("Tier-1 (audited)")}
+            value={t1Now != null ? t1Now.toFixed(1) : "—"}
+            unit="%"
+            series={t1Series.slice(-8)}
+            decimals={1}
+            note={
+              <>
+                {tx(t1Delta4q != null ? tx("{0} over 4 audited qtrs", { 0: signedPp(t1Delta4q, 1) }) : tx("audited {0}", { 0: auditQ }))}
+              </>
+            }
+          />
+          <Vital
+            label={tx("CET1 (audited)")}
+            value={cet1Now != null ? cet1Now.toFixed(1) : "—"}
+            unit="%"
+            series={cet1Series.slice(-8)}
+            decimals={1}
+            note={<>{tx("audited ")}{tx(auditQ)}{tx(" · Σ capital ÷ Σ RWA")}</>}
+          />
+        </Vitals>
+      </CadenceBand>
+</SectorPanel>
+<SectorBreakdown data={bulletin.riskRows} mode="composition" format="trn" decimals={2}
+  series={[{ key: "credit", label: "Credit risk" }, { key: "market", label: "Market risk" }, { key: "operational", label: "Operational risk" }]}
+  title={tx("Risk-weighted assets by risk type")}
+  description={tx("Each bank group's total is divided into credit, market and operational risk. Ownership and bank-type groups overlap and are not additive.")}
+  source={tx("Source: BDDK monthly bulletin · Table 12")} asOf={bulletin.period} />
+<SectorTrend deltaPeriods={12} deltaLabel="12m" mode="groups"
+
+              data={offBsDeriv}
+              seriesLabels={BANK_TYPE_LABELS}
+              // "a foreign-bank story" — true when written, and never re-checked.
+              // Phrased so it reads for whichever group actually leads.
+              title={tx("Off-balance-sheet derivatives relative to assets")}
+              description={<><span className="block">{tx(claim(
+                  derivTopLabel != null,
+                  tx("The derivative book is concentrated in the {0} banks", { 0: derivTopLabel }),
+                ) ?? "Off-balance-sheet derivatives ÷ assets — by group")}</span><span className="mt-1 block">{tx("off-balance-sheet derivatives ÷ total assets, %, monthly · by group")}</span></>}
+              yFormat="pct"
+              decimals={1}
+              height={320}
+               />
+<SectorGrid ratio="balanced">
+<SectorTrend mode="trend" hero="EQUITY"
+
+              data={[...equityYoYSec.map(row => ({ ...row, bank_type_code: "EQUITY" })), ...assetsYoYSec.map(row => ({ ...row, bank_type_code: "ASSETS" }))]}
+              seriesLabels={{ EQUITY: "Equity y/y", ASSETS: "Asset growth, y/y" }}
+              title={tx("Equity and asset growth")}
+              description={<><span className="block">{tx(genGap == null
+                  ? "Equity growth — sector"
+                  : genGap >= 0
+                    ? "Equity is growing faster than assets"
+                    : "Assets are growing faster than equity")}</span><span className="mt-1 block">{tx("equity growth y/y, %, monthly · sector")}</span></>}
+              deltaPeriods={12}
+              yFormat="pct"
+              decimals={1}
+              height={320}
+              zeroLine
+            />
+<SectorTrend mode="trend"
+
+              data={equity}
+              seriesLabels={{ [BANK_TYPES.SECTOR]: "Equity" }}
+              title={tx("Total sector equity")}
+              description={tx("sector equity, ₺ trn, monthly")}
+              source={tx("Source: BDDK monthly bulletin")}
+              yFormat="trn"
+              decimals={2}
+              height={320}
+            />
+</SectorGrid>
+<SectorPanel>
+<div>
+          <SecHead
+            title={tx(step?.isBreak ? "Changes in capital adequacy" : "Capital and balance-sheet growth")}
+            meta={tx("Capital ratios and balance-sheet changes")}
+            className="mb-2.5"
+          />
+          <Transmission items={transmission} />
+        </div>
+</SectorPanel>
+          </div>
+        </details>
+      </SectorSection>
 
 <SectorDirectory sector="capital" asOf={asOf} />
 <SectorFooter />

@@ -6,6 +6,18 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Redesign phase 4b: Capital on the chapter template (2026-12-11)
+
+Key indicators, What changed (CAR, audited CET1, RWA density, equity growth),
+then capital adequacy by group with the 12-month bridge, composition (capital
+stack and audited ratios), RWA density, leverage, and the bank comparisons.
+The capital bridge, audited composition tiles, RWA by risk type, derivatives,
+equity growth and total equity move to the collapsed "More from the bulletin"
+block. Period assessment, period-changes table and the transmission panel's
+place in the main flow are gone; leverage is shown as a multiple in the tiles.
+Verdict wording ("lean hardest", "arithmetic dressed as a forecast", "most of
+the ratio bought") is replaced with descriptions.
+
 ### Redesign phase 4a: Asset quality becomes the chapter template (2026-12-11)
 
 The plan's chapter order on one page first: key indicators, **What changed**
