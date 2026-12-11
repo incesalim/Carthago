@@ -154,11 +154,11 @@ def _destray(tok: str) -> str | None:
     return None
 
 
-def _value_tokens(tokens) -> list[str]:
+def _value_tokens(tokens, keep_markers: bool = False) -> list[str]:
     out: list[str] = []
     for tok in tokens:
         t = tok[-1]
-        if _MARKER_RX.match(t):               # footnote ref, not a value
+        if _MARKER_RX.match(t) and not keep_markers:   # footnote ref, not a value
             continue
         if t in _NIL or _NUM_TOKEN.match(t):
             out.extend(_unglue(t))
@@ -167,6 +167,14 @@ def _value_tokens(tokens) -> list[str]:
         if core is not None:
             out.extend(_unglue(core))
     return out
+
+
+def _foots(vals: list[str]) -> bool:
+    """Bucket cells sum to the printed total (nil cells read as zero)."""
+    nums = [0.0 if v in _NIL else parse_num(v) for v in vals]
+    if any(v is None for v in nums):
+        return False
+    return abs(sum(nums[:-1]) - nums[-1]) <= 1.0
 
 
 def _is_value_line(tokens) -> bool:
@@ -369,6 +377,15 @@ def extract_from_pdf(pdf: object = None, pdf_path: str = "") -> RepricingReport:
                     if not any(rx.match(lab) for rx in rxs):
                         continue
                     vals = _value_tokens(tokens)
+                    # Since 2026Q2 filings print in millions, a small loss such as
+                    # "(38)" or "(40)" is a real cell with the shape of a footnote
+                    # marker (KLNMA/COLENDI/ODEA 2026Q3 lost their position row).
+                    # Read the markers as values only when that gives the full
+                    # width and the row foots.
+                    if ncols is not None and len(vals) != ncols:
+                        whole = _value_tokens(tokens, keep_markers=True)
+                        if len(whole) == ncols and _foots(whole):
+                            vals = whole
                     # A summary label alone on its word-line (ATBANK's position row)
                     # — its figures are on the next line. Borrow them only if that
                     # line is PURE values of the right width. Testing that it isn't

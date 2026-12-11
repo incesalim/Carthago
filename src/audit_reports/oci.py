@@ -123,6 +123,27 @@ def _signed_oci_text(pdf_path: str, oci_page: int) -> str:
     return "\n".join(lines)
 
 
+_PAREN_THEN_ONE_VALUE = re.compile(
+    r"^(?P<head>\s*(?:I{1,3}\.|2(?:\.\d+){1,2}\.?)\s.*?)\s\((?P<neg>\d{1,3})\)"
+    r"\s+(?P<val>\(?-?\d[\d.,]*\)?|-)\s*$")
+
+
+def _paren_value_oci_text(text: str) -> str:
+    """Read a small bracketed number before a row's only value as a negative.
+
+    PASHA 2026Q3 prints a current-period loss of one million as "(1)", the
+    same shape as a footnote marker, so "II. DİĞER KAPSAMLI GELİRLER (1) 14"
+    lost its current value and the prior figure slid into its place. The
+    rewrite applies only to rows that would otherwise be one value short, and
+    the candidate is kept only if the chain and every sub-tree then foot.
+    """
+    out = []
+    for line in text.splitlines():
+        m = _PAREN_THEN_ONE_VALUE.match(line)
+        out.append(f"{m.group('head')} -{m.group('neg')} {m.group('val')}" if m else line)
+    return "\n".join(out)
+
+
 def _oci_romans(rows: list[StatementRow]) -> dict[int, float]:
     """First current-amount per roman ordinal (I/II/III …) — the chain spine."""
     roman: dict[int, float] = {}
@@ -286,6 +307,8 @@ def extract_oci(pdf_path: str, oci_page: int) -> OCIReport:
     # costs no extra PDF re-open. The detector mis-reads OCI as 4-col on interim
     # reports; n=2 is the fix.
     candidates: list[list[StatementRow]] = []
+    paren_ok: list[list[StatementRow]] = []
+    fz = ""
     if _HAS_FITZ:
         fz = _fitz_page_text(pdf_path, oci_page - 1)
         if fz:
@@ -309,6 +332,12 @@ def extract_oci(pdf_path: str, oci_page: int) -> OCIReport:
         for c in _cands_from(_coord_oci_text(pdf_path, oci_page)):
             if _oci_candidate_score(c)[1] == 1:
                 candidates.append(c)
+        if fz:
+            # A tiny OCI (PASHA: -1) has too few |amount| > 1 rows for the
+            # score's real-row floor, so require the chain and sub-trees directly.
+            paren_ok = [c for c in _cands_from(_paren_value_oci_text(fz))
+                        if _oci_chain_closes(c) and _oci_hierarchy_ok(c)]
+            candidates += paren_ok
     if not candidates:
         return OCIReport(pdf_path=pdf_path)
 
@@ -321,6 +350,8 @@ def extract_oci(pdf_path: str, oci_page: int) -> OCIReport:
     if validating:
         win_s, win_c = max(validating, key=lambda sc: sc[0])
         best = win_c if win_s[3] >= fullest - 2 else max(candidates, key=len)
+    elif paren_ok:
+        best = paren_ok[0]
     else:
         best = max(candidates, key=len)
     for i, r in enumerate(best, 1):
