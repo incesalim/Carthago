@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { useText } from "@/i18n/use-text";
 import { cadenceLabel, type ObservationMeta } from "@/app/lib/cadence";
-import { RELATED_SECTORS, SECTOR_PAGES, type SectorKey } from "@/app/lib/sector-pages";
+import { CHAPTERS, RELATED_SECTORS, SECTOR_PAGES, sectorParent, type SectorKey } from "@/app/lib/sector-pages";
 import { DataAsOf } from "./DataAsOf";
 import { asOfQuery } from "@/app/lib/as-of";
 import type { AsOfView } from "@/app/lib/as-of-server";
@@ -23,11 +23,13 @@ export function SectorHeader({ sector, record, observations, asOf }: {
 }) {
   const tx = useText();
   const page = SECTOR_PAGES[sector];
+  const parent = sectorParent(sector);
   const dates = observations?.filter((item, i, all) => all.findIndex(other =>
     other.cadence === item.cadence && other.asOf === item.asOf && other.source === item.source) === i);
   return <header className={styles.header}>
     <div className={styles.breadcrumb}>
       {sector === "overview" ? <span>{tx("Banking sector")}</span> : <Link href={`/${asOf ? asOfQuery(asOf.month === asOf.latest ? null : asOf.month, "yoy") : ""}`}>{tx("Banking sector")}</Link>}
+      {parent && <><span aria-hidden="true">/</span><Link href={`${SECTOR_PAGES[parent].href}${asOf && asOf.month !== asOf.latest ? `?asof=${asOf.month}` : ""}`}>{tx(SECTOR_PAGES[parent].title)}</Link></>}
       {sector !== "overview" && <><span aria-hidden="true">/</span><span>{tx(page.title)}</span></>}
     </div>
     <h1>{tx(page.title)}</h1>
@@ -108,7 +110,7 @@ export function SectorDirectory({ sector = "overview", asOf }: { sector?: Sector
   const q = asOf && asOf.month !== asOf.latest ? `?asof=${asOf.month}` : "";
   const tx = useText();
   const keys = sector === "overview"
-    ? (Object.keys(SECTOR_PAGES) as SectorKey[]).filter(key => key !== "overview")
+    ? CHAPTERS
     : RELATED_SECTORS[sector];
   return <nav className={styles.directory} aria-label={tx(sector === "overview" ? "Explore the banking sector" : "Related sector analysis")}>
     <h2>{tx(sector === "overview" ? "Explore the banking sector" : "Related sector analysis")}</h2>

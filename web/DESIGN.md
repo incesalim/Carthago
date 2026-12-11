@@ -265,8 +265,11 @@ Worked example, on real rows, with the arithmetic:
 
 The eight routes (`/`, `/credit`, `/deposits`, `/liquidity`, `/asset-quality`,
 `/capital`, `/profitability`, `/market-risk`) share a financial analytics workspace
-inside the navigation shell. This contract holds until phase 3 moves them to
-chapters. This replaces the old no-boxes sector
+inside the navigation shell, as does `/funding` (2026-12-11). Funding and liquidity
+is the chapter for deposits, liquidity and the repricing gap; `/deposits`,
+`/liquidity` and `/market-risk` stay as its detail pages, off the menu, with a
+breadcrumb back to the chapter (`parent` in `app/lib/sector-pages.ts`). This
+contract holds until phase 3 moves them to chapters. This replaces the old no-boxes sector
 brief. Use the cool ground (`--background`), white analytical panels, fine full borders and
 8–10px corners. Panels identify related analysis; avoid boxes inside boxes.
 
