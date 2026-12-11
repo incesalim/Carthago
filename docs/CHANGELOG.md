@@ -6,6 +6,18 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Economy and its five sub-pages on the chapter frame (2026-12-11)
+
+`/economy`, `/economy/inflation`, `/budget`, `/foreign-trade`,
+`/balance-of-payments` and `/economic-growth` open like the chapters. The
+level figures (Economy) sit at the top of the Key-indicators panel through a
+new `lead` slot on `SectorMetrics`; the computed read is the "Period
+assessment" panel; the record table and Transmission sit side by side as
+panels under "The record"; the flags are "Monitoring", each rule in plain
+text with its criterion one click away. Section titles are sentence case and
+links in notes say where they go ("Economy", "Inflation") instead of printing
+a path.
+
 ### Ownership: "Diğer (Other)" is no longer an entity (2026-12-11)
 
 The live read of `/ownership` showed "Diğer (Other)" as the most-shared

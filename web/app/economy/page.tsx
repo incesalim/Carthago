@@ -34,7 +34,6 @@ import {
 } from "@/app/lib/economy";
 import { getPortfolioFlowsData } from "@/app/lib/portfolio-flows";
 import {
-  Section,
   Table,
   TableHeader,
   TableBody,
@@ -45,16 +44,11 @@ import {
 } from "@/app/components/ui";
 import {
   ChartRow,
-  Colophon,
-  Depth,
-  DeskHeader,
   Flags,
   Levels,
   Movers,
-  SecHead,
   Transmission,
   Vital,
-  Vitals,
   type Flag,
   type MoverRow,
   type TransmissionItem,
@@ -66,6 +60,7 @@ import { economyInsights } from "@/app/lib/insights";
 import { GlobalRangeSelector } from "@/app/components/range-context";
 import { fmtQuarter } from "@/app/lib/chart-format";
 import Takeaway from "@/app/components/Takeaway";
+import { ReportDirectory, ReportHeader, SectorContents, SectorFooter, SectorGrid, SectorMetrics, SectorOpening, SectorPanel, SectorReport, SectorSection } from "@/app/components/sector-report";
 import TimeSeriesChart from "@/app/components/TimeSeriesChart";
 import BopFlowChart, { type BarSeries } from "@/app/components/BopFlowChart";
 import { ChartCard } from "@/app/components/ui/chart-card";
@@ -113,7 +108,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 function Grid({ children }: { children: React.ReactNode }) {
-  return <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">{children}</div>;
+  return <SectorGrid>{children}</SectorGrid>;
 }
 
 const pct1 = (v: number | null, d = 1) => (v == null ? "—" : `${v.toFixed(d)}%`);
@@ -274,7 +269,7 @@ export default async function EconomyPage() {
       effect: (
         <>{tx("Commercial loan pricing at ")}{tx(pct1(loanRateNow))}{tx(" over TL deposits at")}{" "}
           {tx(pct1(depRateNow))}{tx(". This gap is the sector’s gross margin before funding mix, fees and the cost of risk —")}{" "}
-          <Link href="/rates" className="font-semibold text-primary">{tx("/rates")}</Link>{" "}{tx("carries the full pricing curve.")}</>
+          <Link href="/rates" className="font-semibold text-primary">{tx("Rates")}</Link>{" "}{tx("carries the full pricing curve.")}</>
       ),
     },
     {
@@ -399,21 +394,20 @@ export default async function EconomyPage() {
   );
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-6 lg:px-9">
-      <DeskHeader
+    <SectorReport>
+      <ReportHeader
+        crumbs={[{ label: "Markets & Macro" }, { label: "Economy" }]}
         title={tx("Economy")}
+        description={tx("The backdrop the banks work in: growth, jobs, prices, policy rates and how they reach bank pricing, the lira, reserves, the external balance and the budget. Every figure is computed from TCMB EVDS series.")}
         record={
-          <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(d.cpiYoY.at(-1)?.period_date))}</b>{" "}{tx("· monthly EVDS · GDP quarterly (")}{tx(gdpQuarter ? fmtQuarter(gdpQuarter) : "—")}{tx(") · reserves weekly")}</>
+          <>{tx("Record ")}{tx(monthLabel(d.cpiYoY.at(-1)?.period_date))}{" "}{tx("· monthly EVDS · GDP quarterly (")}{tx(gdpQuarter ? fmtQuarter(gdpQuarter) : "—")}{tx(") · reserves weekly")}</>
         }
-        right="every figure computed from source series"
       />
+      <SectorContents sections={[{"id": "overview", "label": "Overview"}, {"id": "record", "label": "Record"}, {"id": "flags", "label": "Monitoring"}, {"id": "growth-activity", "label": "Growth"}, {"id": "labor-market", "label": "Jobs"}, {"id": "inflation-monetary-policy", "label": "Inflation and policy"}, {"id": "policy-transmission", "label": "Transmission"}, {"id": "lira-external-balance", "label": "Lira and external"}, {"id": "reserves-the-external-buffer", "label": "Reserves"}, {"id": "non-resident-flows", "label": "Flows"}, {"id": "residents-currency-preference", "label": "FX deposits"}, {"id": "fiscal-stance", "label": "Budget"}, {"id": "a-published-baseline-scored", "label": "Baseline"}]} controls={<GlobalRangeSelector compact />} />
 
-      {/* ── The vitals ─────────────────────────────────────────────────── */}
-      <SecHead
-        title={tx("The vitals")}
-        meta={tx("policy · prices · activity · lira · reserves · external")}
-        className="mb-2.5 mt-6"
-      />
+      <SectorOpening>
+      <SectorMetrics
+        lead={
       <Levels
         items={[
           { k: "Nominal GDP, 4Q", v: lastVal(toPts(d.nominalGdp4q))?.toFixed(1) ?? "—", unit: "₺trn" },
@@ -422,7 +416,8 @@ export default async function EconomyPage() {
           { k: "Employed", v: lastVal(toPts(d.employedMn))?.toFixed(1) ?? "—", unit: "mn" },
         ]}
       />
-      <Vitals>
+        }
+      >
         <Vital
           label={tx("CBRT cost of funding")}
           value={fundNow != null ? fundNow.toFixed(1) : "—"}
@@ -450,7 +445,7 @@ export default async function EconomyPage() {
             <>
               {tx(cpiD12 != null ? tx("{0} over 12m", {0: signedPp(cpiD12, 1)}) : "TÜİK headline")}
               {cpiFall >= 3 && <> · {tx(cpiFall)}{tx(" straight monthly falls")}</>} ·{" "}
-              <Link href="/economy/inflation" className="font-semibold text-primary">{tx("/inflation")}</Link>
+              <Link href="/economy/inflation" className="font-semibold text-primary">{tx("Inflation")}</Link>
             </>
           }
         />
@@ -464,7 +459,7 @@ export default async function EconomyPage() {
             <>
               {tx(gdpQuarter ? fmtQuarter(gdpQuarter) : "—")}
               {gdpD != null && <> · {tx(signedPp(gdpD, 1))}{tx(" vs the prior quarter")}</>} ·{" "}
-              <Link href="/economy/economic-growth" className="font-semibold text-primary">{tx("/growth")}</Link>
+              <Link href="/economy/economic-growth" className="font-semibold text-primary">{tx("Growth")}</Link>
             </>
           }
         />
@@ -515,56 +510,44 @@ export default async function EconomyPage() {
             caNow != null ? (
               <>
                 {tx(bn(caNow))}{tx(" in level terms")}{caXgeNow != null && <> · {tx(bn(caXgeNow))}{tx(" ex gold & energy")}</>} ·{" "}
-                <Link href="/economy/balance-of-payments" className="font-semibold text-primary">{tx("/bop")}</Link>
+                <Link href="/economy/balance-of-payments" className="font-semibold text-primary">{tx("Balance of payments")}</Link>
               </>
             ) : (
               "rolling 12-month sum, balance of payments"
             )
           }
         />
-      </Vitals>
+      </SectorMetrics>
+      <Takeaway data={read} variant="report" />
+      </SectorOpening>
 
-      {/* ── The Read ──────────────────────────────────────────────────── */}
-      <div className="mt-7">
-        <Takeaway data={read} variant="desk" />
-      </div>
+      {/* ── The record | Transmission ─────────────────────────────────── */}
+      <SectorSection id="record" title={tx("The record")} description={tx("Latest monthly readings against the prior one, and how each part of the backdrop reaches the banks.")}>
+        <SectorGrid ratio="wide-right">
+          <SectorPanel title={tx("Latest against prior")} description={tx("Monthly series only. Each row states its own vintage.")}>
+            <Movers from="Prior" to="Latest" rows={movers} />
+          </SectorPanel>
+          <SectorPanel title={tx("Transmission")} description={tx("From the backdrop to the banks, computed.")}>
+            <Transmission items={transmission} />
+          </SectorPanel>
+        </SectorGrid>
+      </SectorSection>
 
-      {/* ── Movers | Transmission ─────────────────────────────────────── */}
-      <div className="mt-8 grid grid-cols-1 gap-x-9 gap-y-7 lg:grid-cols-[5fr_7fr]">
-        <div>
-          <SecHead
-            title={tx("The record")}
-            meta={tx("monthly series only · each row states its own vintage")}
-            className="mb-2.5"
-          />
-          <Movers from="Prior" to="Latest" rows={movers} />
-        </div>
-        <div>
-          <SecHead
-            title={tx("Transmission")}
-            meta={tx("the backdrop → the banks · computed")}
-            className="mb-2.5"
-          />
-          <Transmission items={transmission} />
-        </div>
-      </div>
-
-      {/* ── Flags ─────────────────────────────────────────────────────── */}
-      <div className="mt-8">
-        <div>
-          <SecHead title={tx("Flags")} meta={tx("rules printed whether or not they fire")} className="mb-2.5" />
+      <SectorSection id="flags" title={tx("Monitoring")} description={tx("Each rule is printed whether or not it fires.")}>
+        <SectorPanel>
           <Flags
             flags={flagList}
             showCleared
+            variant="report"
             quietNote="Every macro rule below was tested against the current record and none tripped."
           />
-        </div>
-      </div>
+        </SectorPanel>
+      </SectorSection>
 
       {/* ── In depth — the evidence layer ──────────────────────────────── */}
-      <Depth action={<GlobalRangeSelector />}>
-        <Section
-          title={tx("Growth & Activity")}
+        <SectorSection
+          id="growth-activity"
+          title={tx("Growth and activity")}
           description={
             tx([
               seriesFinding(gdp, {
@@ -594,10 +577,11 @@ export default async function EconomyPage() {
               decimals={1}
             />
           </Grid>
-        </Section>
+        </SectorSection>
 
-        <Section
-          title={tx("Labor Market")}
+        <SectorSection
+          id="labor-market"
+          title={tx("Labor market")}
           description={
             tx([
               unempNow != null
@@ -627,10 +611,11 @@ export default async function EconomyPage() {
               decimals={1}
             />
           </Grid>
-        </Section>
+        </SectorSection>
 
-        <Section
-          title={tx("Inflation & Monetary Policy")}
+        <SectorSection
+          id="inflation-monetary-policy"
+          title={tx("Inflation and monetary policy")}
           description={
             tx(seriesFinding(cpi, { noun: "CPI", decimals: 1 }, tx.locale) ??
             "CPI y/y against the CBRT's effective cost of funding.")
@@ -678,11 +663,12 @@ export default async function EconomyPage() {
               <b className="font-semibold text-foreground">{tx(hhExpNow.toFixed(1))}%</b>{tx(" twelve months out against the market’s")}{" "}
               <b className="font-semibold text-foreground">{tx(exp12Now.toFixed(1))}%</b>{tx(" — a gap of ")}{tx(Math.abs(hhExpNow - exp12Now).toFixed(1))}{tx("pp. Households have run above market participants for as long as both surveys have been published; the household series (TP.HANEBEK.HAN14A) carries too few points in our store to chart as a trend, so it is quoted, not drawn.")}</p>
           )}
-        </Section>
+        </SectorSection>
 
         {/* ── NEW: the pricing chain the page never showed ──────────────── */}
-        <Section
-          title={tx("Policy Transmission")}
+        <SectorSection
+          id="policy-transmission"
+          title={tx("Policy transmission")}
           description={
             tx(seriesFinding(spread, { noun: "The loan–deposit spread", decimals: 1, format: "raw" }, tx.locale) ??
             "Policy rate, deposit pricing and loan pricing on one axis, with the spread the sector earns between the last two.")
@@ -730,10 +716,11 @@ export default async function EconomyPage() {
               decimals={1}
             />
           </Grid>
-        </Section>
+        </SectorSection>
 
-        <Section
-          title={tx("Lira & External Balance")}
+        <SectorSection
+          id="lira-external-balance"
+          title={tx("The lira and the external balance")}
           description={
             tx(caNow != null
               ? tx("The 12-month current account is {0}{1} — against USD/TRY and the real effective exchange rate.", {0: signed(caNow, (v) => `$${v.toFixed(1)}bn`), 1: caMove ? tx(" and {0} over the year", {0: caMove}) : ""})
@@ -774,7 +761,7 @@ export default async function EconomyPage() {
               decimals={1}
             />
           </Grid>
-        </Section>
+        </SectorSection>
 
         {/* ── NEW: the buffer that finances the deficit ─────────────────── */}
         {/* This section used to draw a third line, "net excluding swaps", and a
@@ -801,8 +788,9 @@ export default async function EconomyPage() {
             print. Gross is published and matches to the decimal; net is our own
             derivation and is labelled as one. Do not re-add a swap-adjusted
             line here without a source that reproduces the published figure. */}
-        <Section
-          title={tx("Reserves & the External Buffer")}
+        <SectorSection
+          id="reserves-the-external-buffer"
+          title={tx("Reserves and the external buffer")}
           description={tx("Gross reserves {0} as published by TCMB{1}. The net line is our own derivation from the CBRT balance sheet — TCMB publishes no net-reserves series, so there is no official figure to carry.", {0: bn(grossNow), 1: d.importCover != null ? tx(", {0} months of the goods import bill", {0: d.importCover.toFixed(1)}) : ""})}
         >
           <TimeSeriesChart
@@ -826,11 +814,12 @@ export default async function EconomyPage() {
           />
           <p className="text-xs text-muted-foreground">
             <b className="font-semibold text-foreground">{tx("No swap-adjusted figure is shown, deliberately.")}</b>{" "}{tx("The “swap hariç net rezerv” quoted in the press is an analyst calculation, not a TCMB release — there is no net-reserves series in EVDS to carry, and the deduction those figures imply does not correspond to any published series we could find. Our derived net tracks the reported net within about a billion dollars, which is close enough to plot and not close enough to call the same number, so it is labelled as ours. Where a figure cannot be computed from a source, this site prints nothing rather than an approximation dressed as the headline.")}</p>
-        </Section>
+        </SectorSection>
 
         {/* ── NEW: who finances it, and how fast that money can leave ───── */}
-        <Section
-          title={tx("Non-resident Flows")}
+        <SectorSection
+          id="non-resident-flows"
+          title={tx("Non-resident flows")}
           description={tx("Weekly net purchases of Turkish equities and government debt by non-residents, {0}. Portfolio money reprices daily — distinct from, and more timely than, the monthly balance-of-payments portfolio line.", {0: flows.asOfLabel})}
         >
           <Grid>
@@ -853,11 +842,12 @@ export default async function EconomyPage() {
               decimals={1}
             />
           </Grid>
-        </Section>
+        </SectorSection>
 
         {/* ── NEW: the other side of the same question ──────────────────── */}
-        <Section
-          title={tx("Residents' Currency Preference")}
+        <SectorSection
+          id="residents-currency-preference"
+          title={tx("Residents' currency preference")}
           description={tx("Households hold {0} in FX deposits and {1} in precious metals. Set against the central bank's own net FX, this is the domestic side of the same balance the reserves finance.", {0: bn(hhFxNow), 1: bn(hhGoldNow)})}
         >
           <ChartRow
@@ -881,10 +871,11 @@ export default async function EconomyPage() {
               height={340}
             />
           </ChartRow>
-        </Section>
+        </SectorSection>
 
-        <Section
-          title={tx("Fiscal Stance")}
+        <SectorSection
+          id="fiscal-stance"
+          title={tx("Fiscal stance")}
           description={
             tx(primNow != null
               ? tx("The primary balance is {0} of GDP — {1}. Treasury general budget, 12m rolling.", {0: signed(primNow, (v) => `${v.toFixed(1)}%`), 1: primNow >= 0 ? "in surplus" : "in deficit"})
@@ -913,11 +904,12 @@ export default async function EconomyPage() {
               height={340}
             />
           </ChartRow>
-        </Section>
+        </SectorSection>
 
         {/* ── The baseline, scored ──────────────────────────────────────── */}
-        <Section
-          title={tx("A Published Baseline, Scored")}
+        <SectorSection
+          id="a-published-baseline-scored"
+          title={tx("A published baseline, scored")}
           description={tx("{0} ({1}), against what the series have actually printed since. {2} of {3} rows are scorable from data we hold on the same basis; the rest state why not.", {0: BBVA_BASELINE.source, 1: BBVA_BASELINE.asOf, 2: scoredCount, 3: scored.length})}
         >
           <Table wrapperClassName="rounded-[10px] border border-border bg-card">
@@ -963,10 +955,17 @@ export default async function EconomyPage() {
             </TableBody>
           </Table>
           <p className="text-xs text-muted-foreground">{tx("The “actual” column is the mean of the ")}{tx(BBVA_BASELINE.forecastYear)}{" "}{tx("observations we hold, and the figure in brackets is how many that is — an average over four months is not a year, and a scorecard that hid the count would read as though it were. End-of-period rows are not scored before December, and the two %-of-GDP budget rows are not scored at all: the forecast is central government and our 12-month ratio is the general budget, so the difference between them would be a basis gap dressed up as a forecast error. This is a third party’s published scenario, carried for context — not our forecast.")}</p>
-        </Section>
-      </Depth>
+        </SectorSection>
 
-      <Colophon>{tx("Compiled, not written — growth, labour, prices, policy and bank pricing, lira, reserves, external and fiscal series computed from TCMB EVDS (TÜİK · CBRT · Treasury). Net reserves are derived from the CBRT analytical balance sheet, not published. The baseline scenario is a third party’s, scored here against our own series. No forecasts of our own. Analytical information, not investment advice.")}</Colophon>
-    </main>
+      <ReportDirectory
+        title="Related"
+        links={[
+          { href: "/economy/inflation", title: "Inflation", description: "Headline, core and producer prices" },
+          { href: "/rates", title: "Rates", description: "Deposit and loan rates against the policy rate" },
+          { href: "/funding", title: "Funding and liquidity", description: "Deposits, borrowing and the banks' liquidity" },
+        ]}
+      />
+      <SectorFooter />
+    </SectorReport>
   );
 }

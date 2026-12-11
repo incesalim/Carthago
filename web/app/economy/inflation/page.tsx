@@ -8,13 +8,13 @@
  * (the report's weighted contributions need TÜİK weights not in EVDS); the
  * PPI Main-Industrial-Groupings table is TÜİK-Excel-only and not wired.
  */
+import { ReportDirectory, ReportHeader, SectorContents, SectorFooter, SectorGrid, SectorMetrics, SectorOpening, SectorPanel, SectorReport, SectorSection } from "@/app/components/sector-report";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getInflationData, type Table1Row, type CoreRow } from "@/app/lib/inflation";
 import {
-  Section,
   Stat,
   Table,
   TableHeader,
@@ -26,15 +26,10 @@ import {
   toneFor,
 } from "@/app/components/ui";
 import {
-  Colophon,
-  Depth,
-  DeskHeader,
   Flags,
   Movers,
-  SecHead,
   Transmission,
   Vital,
-  Vitals,
   type Flag,
   type MoverRow,
   type TransmissionItem,
@@ -270,22 +265,18 @@ export default async function InflationPage() {
   ];
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-6 lg:px-9">
-      <DeskHeader
+    <SectorReport>
+      <ReportHeader
+        crumbs={[{ label: "Markets & Macro" }, { label: "Economy", href: "/economy" }, { label: "Inflation" }]}
         title={tx("Inflation")}
+        description={tx("Consumer and producer prices from TÜİK: headline and core rates, the main groups, monthly momentum and producer prices, all derived from the index levels.")}
         record={
           <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(d.latestPeriod))}</b>{tx(" · monthly TÜİK CPI & Yİ-ÜFE via EVDS · y/y, m/m and cores derived from the index")}</>
         }
-        right="every figure computed from source series"
       />
-
-      {/* ── The vitals ─────────────────────────────────────────────────── */}
-      <SecHead
-        title={tx("The vitals")}
-        meta={tx("headline · trend · underlying · cost push")}
-        className="mb-2.5 mt-6"
-      />
-      <Vitals cols={5}>
+      <SectorContents sections={[{"id": "overview", "label": "Overview"}, {"id": "record", "label": "Record"}, {"id": "flags", "label": "Monitoring"}, {"id": "breadth", "label": "Breadth"}, {"id": "headline-and-core-inflation", "label": "Headline and core inflation"}, {"id": "consumer-prices-by-group", "label": "Consumer prices by group"}, {"id": "producer-prices-yi-fe", "label": "Producer prices (Yİ-ÜFE)"}, {"id": "monthly-history", "label": "Monthly history"}]} controls={<GlobalRangeSelector compact />} />
+      <SectorOpening>
+      <SectorMetrics>
         <Vital
           label={tx("CPI, y/y")}
           value={d.cpiYoY != null ? d.cpiYoY.toFixed(1) : "—"}
@@ -378,47 +369,35 @@ export default async function InflationPage() {
                 ? tx("{0} vs {1}", {0: signedPp(mmD, 2), 1: d.table1[1].month})
                 : tx("latest print · {0}", {0: d.asOfLabel}))}{" "}
               ·{" "}
-              <Link href="/economy" className="font-semibold text-primary">{tx("/economy")}</Link>
+              <Link href="/economy" className="font-semibold text-primary">{tx("Economy")}</Link>
             </>
           }
         />
-      </Vitals>
+      </SectorMetrics>
+      <Takeaway data={read} variant="report" />
+      </SectorOpening>
 
-      {/* ── The Read ──────────────────────────────────────────────────── */}
-      <div className="mt-7">
-        <Takeaway data={read} variant="desk" />
-      </div>
+      <SectorSection id="record" title={tx("The record")}>
+        <SectorGrid ratio="wide-right">
+          <SectorPanel title={tx("What moved")} description={tx("Consumer-price groups, {0} m/m against the prior month.", {0: d.asOfLabel})}>
+            <Movers from="Prior m/m" to={`${d.asOfLabel} m/m`} rows={groupMovers} />
+          </SectorPanel>
+          <SectorPanel title={tx("Transmission")} description={tx("How this reaches the banks, computed.")}>
+            <Transmission items={transmission} />
+          </SectorPanel>
+        </SectorGrid>
+      </SectorSection>
 
-      {/* ── Movers | Transmission ─────────────────────────────────────── */}
-      <div className="mt-8 grid grid-cols-1 gap-x-9 gap-y-7 lg:grid-cols-[5fr_7fr]">
-        <div>
-          <SecHead
-            title={tx("What moved")}
-            meta={tx("coicop groups · {0} m/m vs prior month", {0: d.asOfLabel})}
-            className="mb-2.5"
-          />
-          <Movers from="Prior m/m" to={`${d.asOfLabel} m/m`} rows={groupMovers} />
-        </div>
-        <div>
-          <SecHead title={tx("Transmission")} meta={tx("prices → the banks · computed")} className="mb-2.5" />
-          <Transmission items={transmission} />
-        </div>
-      </div>
-
-      {/* ── Flags ─────────────────────────────────────────────────────── */}
-      <div className="mt-8">
-        <div>
-          <SecHead title={tx("Flags")} meta={tx("rules printed whether or not they fire")} className="mb-2.5" />
+      <SectorSection id="flags" title={tx("Monitoring")} description={tx("Each rule is printed whether or not it fires.")}>
+        <SectorPanel>
           <Flags
             flags={flagList}
             showCleared
+            variant="report"
             quietNote="Every price rule below was tested against the current print and none tripped."
           />
-        </div>
-      </div>
-
-      {/* ── In depth — the evidence layer ──────────────────────────────── */}
-      <Depth action={<GlobalRangeSelector />}>
+        </SectorPanel>
+      </SectorSection>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Stat label={tx("CPI · y/y")} value={pct(d.cpiYoY)} hint={tx(`TÜFE · ${d.asOfLabel}`)} tone="warning" />
           <Stat label={tx("PPI · y/y")} value={pct(d.ppiYoY)} hint={tx(`Yİ-ÜFE · ${d.asOfLabel}`)} tone="warning" />
@@ -426,7 +405,8 @@ export default async function InflationPage() {
         </div>
 
         {/* ── NEW: how broad is it? ────────────────────────────────────── */}
-        <Section
+        <SectorSection
+          id="breadth"
           title={tx("Breadth")}
           description={
             tx(d.diffusionNow != null
@@ -454,10 +434,11 @@ export default async function InflationPage() {
               hero="CPI (y/y)"
             />
           </Grid>
-        </Section>
+        </SectorSection>
 
-        <Section
-          title={tx("Headline & Core Inflation")}
+        <SectorSection
+          id="headline-and-core-inflation"
+          title={tx("Headline and core inflation")}
           description={tx("Annual CPI, core-C and producer-price inflation. Core C strips out energy, food, alcohol-tobacco and gold — the cleanest read on underlying trend.")}
         >
           <Grid>
@@ -499,10 +480,11 @@ export default async function InflationPage() {
               ))}
             </TableBody>
           </Table>
-        </Section>
+        </SectorSection>
 
-        <Section
-          title={tx("Consumer Prices by Group")}
+        <SectorSection
+          id="consumer-prices-by-group"
+          title={tx("Consumer prices by group")}
           description={tx("Monthly % change by COICOP main group, {0}. The report plots weighted contributions to monthly inflation; shown here as each group's m/m change (TÜİK group weights aren't published in EVDS) — leaders & signs match, magnitudes scale by weight.", {0: d.asOfLabel})}
         >
           <Grid>
@@ -522,10 +504,11 @@ export default async function InflationPage() {
               decimals={1}
             />
           </Grid>
-        </Section>
+        </SectorSection>
 
-        <Section
-          title={tx("Producer Prices (Yİ-ÜFE)")}
+        <SectorSection
+          id="producer-prices-yi-fe"
+          title={tx("Producer prices (Yİ-ÜFE)")}
           description={tx("Domestic PPI by NACE sub-sector, monthly % change, {0}. Energy and refining swings dominate producer-cost pressure.", {0: d.asOfLabel})}
         >
           <Grid>
@@ -568,10 +551,11 @@ export default async function InflationPage() {
               <p className="text-xs text-muted-foreground">{tx("Producer prices by Main Industrial Grouping — ingested from TÜİK's bulletin (Domestic PPI MIG, 2003=100; m/m and y/y derived). Not in EVDS.")}</p>
             </div>
           )}
-        </Section>
+        </SectorSection>
 
-        <Section
-          title={tx("Monthly History")}
+        <SectorSection
+          id="monthly-history"
+          title={tx("Monthly history")}
           description={tx("CPI (TÜFE) and PPI (Yİ-ÜFE), monthly and annual % change.")}
         >
           <Table wrapperClassName="rounded-[10px] border border-border bg-card">
@@ -605,10 +589,13 @@ export default async function InflationPage() {
             <Link href="/economy" className="text-primary hover:underline">{tx("← Economy")}</Link>{" "}{tx("· Source: TÜİK (TurkStat) CPI & domestic PPI via EVDS. The producer-price Main Industrial Groupings breakdown (intermediate / durable / energy / capital goods) is published only in TÜİK's bulletin, not EVDS — not shown here.")}{" "}
             <Link href="/economy/budget" className="text-primary hover:underline">{tx("Budget →")}</Link>
           </p>
-        </Section>
-      </Depth>
+        </SectorSection>
 
-      <Colophon>{tx("Compiled, not written — headline, core (A/B/C/D), group and producer-price figures computed from TÜİK CPI (2025=100) and domestic Yİ-ÜFE index levels via TCMB EVDS, plus the TÜİK bulletin’s PPI Main-Industrial-Groupings detail. m/m, y/y, since-December and 12-month averages are derived from the index. No forecasts. Analytical information, not investment advice.")}</Colophon>
-    </main>
+      <ReportDirectory
+        title="Related"
+        links={[{"href": "/economy", "title": "Economy", "description": "The whole backdrop on one page"}, {"href": "/rates", "title": "Rates", "description": "Deposit and loan rates against the policy rate"}, {"href": "/profitability", "title": "Profitability", "description": "Returns, margins and costs"}]}
+      />
+      <SectorFooter />
+    </SectorReport>
   );
 }

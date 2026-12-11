@@ -8,8 +8,9 @@
  * primary = revenues − primary expenditure, non-tax = revenues − tax).
  *
  * "The Desk" (web/DESIGN.md): a computed brief (record line + vitals band)
- * above the full report, which is carried over intact under <Depth>.
+ * above the full report, which follows as the page's sections.
  */
+import { ReportDirectory, ReportHeader, SectorContents, SectorFooter, SectorGrid, SectorMetrics, SectorOpening, SectorPanel, SectorReport, SectorSection } from "@/app/components/sector-report";
 import { localizeMetadata } from "@/i18n/metadata";
 import { useText } from "@/i18n/use-text";
 import { getText } from "@/i18n/server";
@@ -17,7 +18,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getBudgetData, type TableRow as BudgetRow } from "@/app/lib/budget";
 import {
-  Section,
   Stat,
   Table,
   TableHeader,
@@ -31,15 +31,10 @@ import {
 import { direction } from "@/app/lib/prose";
 import { GlobalRangeSelector } from "@/app/components/range-context";
 import {
-  Colophon,
-  Depth,
-  DeskHeader,
   Flags,
   Movers,
-  SecHead,
   Transmission,
   Vital,
-  Vitals,
   type Flag,
   type MoverRow,
   type TransmissionItem,
@@ -278,22 +273,18 @@ export default async function BudgetPage() {
   ];
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-6 lg:px-9">
-      <DeskHeader
-        title={tx("Central Government Budget")}
+    <SectorReport>
+      <ReportHeader
+        crumbs={[{ label: "Markets & Macro" }, { label: "Economy", href: "/economy" }, { label: "Budget" }]}
+        title={tx("Budget")}
+        description={tx("The central-government budget from the Treasury: revenue, spending, the balance and the primary balance, as monthly figures and 12-month rolling sums.")}
         record={
           <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(recP ?? d.latestPeriod))}</b>{" "}{tx("· vs ")}{tx(monthLabel(prevP, false))}{tx(" · 12m rolling sums")}</>
         }
-        right="every figure computed from source series"
       />
-
-      {/* ── The vitals ─────────────────────────────────────────────────── */}
-      <SecHead
-        title={tx("The vitals")}
-        meta={tx("treasury central-govt · trailing-12-month sums, ₺bn")}
-        className="mb-2.5 mt-6"
-      />
-      <Vitals cols={5}>
+      <SectorContents sections={[{"id": "overview", "label": "Overview"}, {"id": "record", "label": "Record"}, {"id": "flags", "label": "Monitoring"}, {"id": "nominal-vs-real", "label": "Nominal vs real"}, {"id": "budget-balance", "label": "Budget balance"}, {"id": "revenues", "label": "Revenues"}, {"id": "expenditures", "label": "Expenditures"}, {"id": "summary", "label": "Summary"}]} controls={<GlobalRangeSelector compact />} />
+      <SectorOpening>
+      <SectorMetrics>
         <Vital
           label={tx("Budget balance · monthly")}
           value={nSigned(balNow)}
@@ -379,49 +370,39 @@ export default async function BudgetPage() {
                   y/y
                 </>
               )}{" "}
-              <Link href="/economy" className="font-semibold text-primary">{tx("/economy")}</Link>
+              <Link href="/economy" className="font-semibold text-primary">{tx("Economy")}</Link>
             </>
           }
         />
-      </Vitals>
+      </SectorMetrics>
+      <Takeaway data={read} variant="report" />
+      </SectorOpening>
 
-      {/* ── The Read ──────────────────────────────────────────────────── */}
-      <div className="mt-7">
-        <Takeaway data={read} variant="desk" />
-      </div>
+      <SectorSection id="record" title={tx("The record")}>
+        <SectorGrid ratio="wide-right">
+          <SectorPanel title={tx("Real growth by line")} description={tx("CPI-deflated, y/y. Nominal growth is mostly the deflator.")}>
+            <Movers from="Prior month" to={d.asOfLabel} rows={movers} />
+          </SectorPanel>
+          <SectorPanel title={tx("Transmission")} description={tx("How this reaches the banks, computed.")}>
+            <Transmission items={transmission} />
+          </SectorPanel>
+        </SectorGrid>
+      </SectorSection>
 
-      {/* ── Movers | Transmission ─────────────────────────────────────── */}
-      <div className="mt-8 grid grid-cols-1 gap-x-9 gap-y-7 lg:grid-cols-[5fr_7fr]">
-        <div>
-          <SecHead
-            title={tx("Real growth by line")}
-            meta={tx("cpi-deflated y/y · nominal growth is mostly the deflator")}
-            className="mb-2.5"
-          />
-          <Movers from="Prior month" to={d.asOfLabel} rows={movers} />
-        </div>
-        <div>
-          <SecHead title={tx("Transmission")} meta={tx("the fiscal stance → the banks · computed")} className="mb-2.5" />
-          <Transmission items={transmission} />
-        </div>
-      </div>
-
-      {/* ── Flags ─────────────────────────────────────────────────────── */}
-      <div className="mt-8">
-        <div>
-          <SecHead title={tx("Flags")} meta={tx("rules printed whether or not they fire")} className="mb-2.5" />
+      <SectorSection id="flags" title={tx("Monitoring")} description={tx("Each rule is printed whether or not it fires.")}>
+        <SectorPanel>
           <Flags
             flags={flagList}
             showCleared
+            variant="report"
             quietNote="Every fiscal rule below was tested against the current release and none tripped."
           />
-        </div>
-      </div>
-
-      <Depth action={<GlobalRangeSelector />}>
+        </SectorPanel>
+      </SectorSection>
         {/* ── NEW: the real twin ───────────────────────────────────────── */}
-        <Section
-          title={tx("Nominal vs Real")}
+        <SectorSection
+          id="nominal-vs-real"
+          title={tx("Nominal vs real")}
           description={
             tx(d.taxRealYoYNow != null
               ? tx("Tax revenue grows {0}% in real terms once CPI is taken out. Every figure elsewhere on this page is nominal lira, and at the current price level a nominal line is largely a chart of the deflator — so the same series is shown both ways here.", {0: d.taxRealYoYNow.toFixed(1)})
@@ -465,7 +446,7 @@ export default async function BudgetPage() {
               decimals={1}
             />
           </div>
-        </Section>
+        </SectorSection>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Stat
@@ -490,8 +471,9 @@ export default async function BudgetPage() {
         {/* "The headline deficit widened on softer tax intake while the primary
             balance stays in surplus" — the two directions are in d.s1 below; the
             causal attribution to tax intake is not, so it is gone. */}
-        <Section
-          title={tx("Budget Balance")}
+        <SectorSection
+          id="budget-balance"
+          title={tx("Budget balance")}
           description={
             tx(d.balance12m != null && d.primary12m != null
               ? tx("Annualised (trailing-12-month) central-government balance. The headline balance is {0}{1}; the primary balance is {2}.", {0: d.balance12m < 0 ? "in deficit" : "in surplus", 1: balMove ? tx(" and {0}", {0: balMove}) : "", 2: d.primary12m >= 0 ? "in surplus" : "in deficit"})
@@ -512,9 +494,10 @@ export default async function BudgetPage() {
               decimals={0}
             />
           </div>
-        </Section>
+        </SectorSection>
 
-        <Section
+        <SectorSection
+          id="revenues"
           title={tx("Revenues")}
           description={tx("Tax-revenue growth has slipped below headline inflation. Tax lines compared {0} vs {1}.", {0: d.barLabels.now, 1: d.barLabels.prev})}
         >
@@ -537,9 +520,10 @@ export default async function BudgetPage() {
               />
             </ChartCard>
           </div>
-        </Section>
+        </SectorSection>
 
-        <Section
+        <SectorSection
+          id="expenditures"
           title={tx("Expenditures")}
           description={tx("Current transfers and personnel dominate spending. Expenditure lines compared {0} vs {1}.", {0: d.barLabels.now, 1: d.barLabels.prev})}
         >
@@ -555,9 +539,10 @@ export default async function BudgetPage() {
               height={340}
             />
           </ChartCard>
-        </Section>
+        </SectorSection>
 
-        <Section
+        <SectorSection
+          id="summary"
           title={tx("Summary")}
           description={tx("Monthly and trailing-12-month figures, ₺ million — {0} vs. one year earlier.", {0: d.asOfLabel})}
         >
@@ -565,11 +550,14 @@ export default async function BudgetPage() {
           <p className="text-xs text-muted-foreground">{tx("Source: TÜİK / Treasury (Hazine ve Maliye Bakanlığı) central-government budget via EVDS.")}{" "}
             <Link href="/economy/balance-of-payments" className="text-primary hover:underline">{tx("Balance of Payments →")}</Link>
           </p>
-        </Section>
-      </Depth>
+        </SectorSection>
 
-      <Colophon>{tx("Compiled, not written — every figure computed from the Treasury (Hazine ve Maliye Bakanlığı) central-government budget series via TCMB EVDS. Balance = revenues − expenditure; primary balance = revenues − primary expenditure; 12-month figures are trailing rolling sums. No forecasts. Analytical information, not investment advice.")}</Colophon>
-    </main>
+      <ReportDirectory
+        title="Related"
+        links={[{"href": "/economy", "title": "Economy", "description": "The whole backdrop on one page"}, {"href": "/funding", "title": "Funding and liquidity", "description": "Deposits, borrowing and the banks' liquidity"}, {"href": "/economy/balance-of-payments", "title": "Balance of payments", "description": "The current account and how it is financed"}]}
+      />
+      <SectorFooter />
+    </SectorReport>
   );
 }
 

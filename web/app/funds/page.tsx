@@ -234,7 +234,7 @@ export default async function FundsPage() {
             aumYoY != null ? (
               <>
                 {tx(signed(aumYoY, (v) => `${v.toFixed(0)}%`))}{tx(" y/y nominal — the deposit-substitution channel")}{" "}
-                <Link href="/deposits" className="font-semibold text-primary">{tx("/deposits")}</Link>
+                <Link href="/deposits" className="font-semibold text-primary">{tx("Deposits")}</Link>
               </>
             ) : (
               "mutual + pension + ETF"
