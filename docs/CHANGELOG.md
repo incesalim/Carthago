@@ -6,6 +6,12 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-11 — Bank page: key indicators inside the page column
+
+- The bank page's vitals now sit in the chapter key-indicators card (`SectorMetrics`) inside the page column; the old full-bleed `Vitals` band broke out of the column on wide screens and stretched each card around one number.
+- Every vital note is one plain, muted sentence (no amber or red emphasis). Ranks name their field: "2nd largest of the 37 banks that filed Q3 2026", so they no longer read against the Banks list's 38 (which also counts banks still on an earlier quarter).
+- The CAR note says "12% target ratio" (BDDK's target, not the statutory minimum).
+
 ### 2026-12-11 — Banks list and bank page on the chapter frame
 
 - **Banks list.** No logos (half were illegible squeezed wordmarks, five were placeholders) and no filings column (38 rows of the same quarter); a bank behind on filing says "Last filed Q2 2026" in amber under its name. Units sit in the column headers (₺ bn, %), the header stays pinned under the site bar, and a re-sort no longer remounts the table and jumps the page. Group rows say they carry total assets and median ratios. Key indicators are now indicators: combined assets, top-5 share, and the median ROE, NPL and capital adequacy of the lending banks; the filing count moves to the record line.

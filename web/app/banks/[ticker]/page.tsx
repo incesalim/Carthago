@@ -75,7 +75,7 @@ import type { Metadata } from "next";
 import type { ReactElement } from "react";
 import Link from "next/link";
 import { Section, Stat } from "@/app/components/ui";
-import { SecHead, Vital, Vitals, type MoverRow } from "@/app/components/desk";
+import { Vital, type MoverRow } from "@/app/components/desk";
 import { cpiFromIndex, lastVal, monthLabel, signedPp, valAgo } from "@/app/lib/desk";
 import {
   PEER_FIELDS,
@@ -147,7 +147,7 @@ import BankNewsSection from "./BankNewsSection";
 import BsShape from "./BsShape";
 import IncomeShape from "./IncomeShape";
 import CopyTableButton from "@/app/components/CopyTableButton";
-import { ReportHeader, SectorFooter, SectorReport } from "@/app/components/sector-report";
+import { ReportHeader, SectorFooter, SectorMetrics, SectorReport } from "@/app/components/sector-report";
 import { GlobalRangeSelector } from "@/app/components/range-context";
 import SmallMultiplesTrend from "@/app/components/SmallMultiplesTrend";
 import {
@@ -648,6 +648,9 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   const lcrSeries = perfSeries("lcr");
   const lcrNow = perfLatest?.lcr ?? null;
 
+  // The rank's field, named: the banks that filed this quarter (the Banks list
+  // also counts banks still on an earlier one).
+  const filedQuarter = perfLatest ? quarterText(perfLatest.period) : "";
   const vitalCells: (ReactElement | null)[] = [
     taNow != null ? (
       <Vital
@@ -660,8 +663,8 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         decimals={taUseTrn ? 2 : 0}
         note={
           <>
-            {taYoY != null ? tx("{0}% y/y", {0: `${taYoY >= 0 ? "+" : "−"}${Math.abs(taYoY).toFixed(0)}`}) : tx("nominal, TL")}
-            {tx(assetsRank && tx(" · {0} of {1} reporting banks by assets", {0: ord(assetsRank.rank), 1: assetsRank.n}))}
+            {taYoY != null ? tx("{0}% on a year earlier.", {0: `${taYoY >= 0 ? "+" : "−"}${Math.abs(taYoY).toFixed(0)}`}) : tx("Nominal, TL.")}
+            {assetsRank && <>{" "}{tx("{0} largest of the {1} banks that filed {2}.", {0: ord(assetsRank.rank), 1: assetsRank.n, 2: filedQuarter})}</>}
           </>
         }
       />
@@ -675,14 +678,12 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         series={carSeries.slice(-8)}
         decimals={1}
         note={
-          carBuffer != null && carBuffer < 2 ? (
-            <em className="not-italic font-semibold text-warning">{tx("only ")}{tx(carBuffer.toFixed(1))}{tx("pp over the 12% minimum")}</em>
-          ) : (
-            <>
-              {tx(carBuffer != null && tx("{0}pp over the 12% minimum", {0: carBuffer.toFixed(1)}))}
-              {carQoq != null && tx(" · {0} q/q", {0: signedPp(carQoq, 1)})}
-            </>
-          )
+          // One voice for every note: plain, muted sentences. A colour on one
+          // note and not the next read as three styles in one band.
+          <>
+            {carBuffer != null && tx("{0}pp over the 12% target ratio.", {0: carBuffer.toFixed(1)})}
+            {carQoq != null && <>{" "}{tx("{0} on the quarter.", {0: signedPp(carQoq, 1)})}</>}
+          </>
         }
       />
     ) : null,
@@ -696,8 +697,8 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         decimals={1}
         note={
           at1T2 != null
-            ? tx("{0}pp of the CAR is AT1 / Tier-2", {0: at1T2.toFixed(1)})
-            : "core equity over risk-weighted assets"
+            ? tx("{0}pp of capital adequacy is AT1 and Tier 2.", {0: at1T2.toFixed(1)})
+            : tx("Core equity ÷ risk-weighted assets.")
         }
       />
     ) : null,
@@ -710,13 +711,10 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         series={nplSeries.slice(-8)}
         decimals={2}
         note={
-          nplQoq != null && nplQoq > 0.05 ? (
-            <em className="not-italic font-semibold text-negative">
-              {tx(signedPp(nplQoq))}{tx(" q/q · stage-3 / gross loans")}</em>
-          ) : (
-            <>
-              {nplQoq != null && tx("{0} q/q · ", {0: signedPp(nplQoq)})}{tx("stage-3 / gross loans")}</>
-          )
+          <>
+            {nplQoq != null && <>{tx("{0} on the quarter.", {0: signedPp(nplQoq)})}{" "}</>}
+            {tx("Stage 3 ÷ gross loans.")}
+          </>
         }
       />
     ) : null,
@@ -729,7 +727,9 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         series={roeSeries.slice(-8)}
         decimals={1}
         note={
-          <>{tx("trailing 4 quarters ÷ avg equity")}{tx(roeRank && ` · ${ord(roeRank.rank)} of ${roeRank.n}`)}
+          <>
+            {tx("Trailing four quarters ÷ average equity.")}
+            {roeRank && <>{" "}{tx("{0} of the {1} banks that filed {2}.", {0: ord(roeRank.rank), 1: roeRank.n, 2: filedQuarter})}</>}
           </>
         }
       />
@@ -743,19 +743,14 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         series={lcrSeries.slice(-8)}
         decimals={0}
         note={
-          lcrNow < 100 ? (
-            <em className="not-italic font-semibold text-warning">
-              {tx((lcrNow - 100).toFixed(0))}{tx("pp under the 100% minimum")}</em>
-          ) : (
-            tx("+{0}pp over the 100% minimum", {0: (lcrNow - 100).toFixed(0)})
-          )
+          lcrNow < 100
+            ? tx("{0}pp under the 100% minimum.", {0: (100 - lcrNow).toFixed(0)})
+            : tx("{0}pp over the 100% minimum.", {0: (lcrNow - 100).toFixed(0)})
         }
       />
     ) : null,
   ];
   const vitals = vitalCells.filter((c): c is ReactElement => c !== null);
-  const vitalCols: 3 | 4 | 5 | 6 =
-    vitals.length >= 6 ? 6 : vitals.length === 5 ? 5 : vitals.length === 4 ? 4 : 3;
 
   // ── The brief (lib/bank-brief.ts) ─────────────────────────────────────────
   // All of it computed from `heatmap` (the fleet panel this page already
@@ -1403,16 +1398,9 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
       <>
       {identityItems.length > 0 && <Identity items={identityItems} />}
 
-      {vitals.length >= 3 && (
-        <>
-          <SecHead
-            title={tx("The vitals")}
-            meta={tx("audited quarterly · this bank")}
-            className="mb-2.5 mt-6"
-          />
-          <Vitals cols={vitalCols}>{tx(vitals)}</Vitals>
-        </>
-      )}
+      {/* The chapter's key-indicators card: inside the page column, compact
+          cells, the same type as every chapter's indicators. */}
+      {vitals.length >= 3 && <SectorMetrics>{vitals}</SectorMetrics>}
 
       {/* ── The brief ─────────────────────────────────────────────────────
           Where this bank sits in the field, what moved, what the rules say,

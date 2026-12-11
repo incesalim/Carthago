@@ -5438,5 +5438,16 @@
   "{0} · all {1} statements reconcile": "{0} · {1} tablonun tamamı tutarlı",
   "{0} · {1} of {2} statements reconcile; not yet: {3}": "{0} · {2} tablonun {1} tanesi tutarlı; henüz değil: {3}",
   "Owner": "Ana ortak",
-  "{0}% y/y": "yıllık %{0}"
+  "{0}% y/y": "yıllık %{0}",
+  "Nominal, TL.": "Nominal, TL.",
+  "{0} largest of the {1} banks that filed {2}.": "{2} dönemini bildiren {1} banka arasında aktif büyüklüğünde {0} sırada.",
+  "{0}pp over the 12% target ratio.": "%12 hedef oranın {0} puan üzerinde.",
+  "{0} on the quarter.": "Çeyreklik {0}.",
+  "{0}pp of capital adequacy is AT1 and Tier 2.": "Sermaye yeterliliğinin {0} puanı ilave ana sermaye ve katkı sermaye.",
+  "Core equity ÷ risk-weighted assets.": "Çekirdek sermaye ÷ risk ağırlıklı varlıklar.",
+  "Stage 3 ÷ gross loans.": "Üçüncü aşama ÷ brüt krediler.",
+  "Trailing four quarters ÷ average equity.": "Son dört çeyrek ÷ ortalama özkaynak.",
+  "{0} of the {1} banks that filed {2}.": "{2} dönemini bildiren {1} banka arasında {0} sırada.",
+  "{0}pp under the 100% minimum.": "Asgari %100'ün {0} puan altında.",
+  "{0}pp over the 100% minimum.": "Asgari %100'ün {0} puan üzerinde."
 }
