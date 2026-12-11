@@ -244,11 +244,8 @@ export default function Archive({ rows, held }: { rows: ArchiveRow[]; held: numb
 
   return (
     <section>
-      <div className="mb-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 className="text-[13.5px] font-bold text-foreground">{tx("The archive")}</h3>
-        <span className="ml-auto text-[12px] text-faint">
-          {tx(held.toLocaleString())}{tx(" releases · dated by the day the decision was taken")}</span>
-      </div>
+      {/* The page's section header names the archive and states its dating rule. */}
+      <span className="sr-only">{tx("{0} releases", { 0: held.toLocaleString() })}</span>
 
       {/* Mono-caps with an ink underline — blue is a verb, and a filter navigates nowhere. */}
       <div className="flex flex-wrap gap-px">
