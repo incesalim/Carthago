@@ -25,6 +25,7 @@ import BankLogo from "@/app/components/BankLogo";
 import { median } from "@/app/lib/heatmap-normalize";
 import { normalizeSearchText } from "@/app/lib/search-text";
 import { ScrollX } from "@/app/components/ui/scroll-x";
+import { Search } from "lucide-react";
 
 export interface RegisterRow {
   ticker: string;
@@ -54,6 +55,8 @@ interface Props {
   latest: string;
   /** Longest run on file, for the history meter. */
   maxPeriods: number;
+  /** Fewer quarters than this marks a bank as new: its ratios can be extreme. */
+  youngQuarters?: number;
 }
 
 type SortKey = "assets" | "roe" | "npl" | "nim" | "car" | "periods";
@@ -66,13 +69,13 @@ type SortKey = "assets" | "roe" | "npl" | "nim" | "car" | "periods";
  *  `share` sorts by assets: share is assets ÷ a constant, so the orders are
  *  identical, and giving it its own key would just let the two disagree. */
 const COLUMNS: { key: SortKey; label: string }[] = [
-  { key: "assets", label: "Assets" },
+  { key: "assets", label: "Total assets" },
   { key: "assets", label: "Share" },
   { key: "roe", label: "ROE" },
   { key: "npl", label: "NPL" },
   { key: "nim", label: "NIM" },
   { key: "car", label: "CAR" },
-  { key: "periods", label: "History" },
+  { key: "periods", label: "Filings" },
 ];
 
 const bn = (v: number | null) =>
@@ -81,8 +84,12 @@ const p1 = (v: number | null) => (v == null ? "—" : `${(v * 100).toFixed(1)}%`
 const p2 = (v: number | null) => (v == null ? "—" : `${(v * 100).toFixed(2)}%`);
 /** CAR arrives in percentage POINTS already (audited §4). */
 const pts = (v: number | null) => (v == null ? "—" : `${v.toFixed(1)}%`);
+const quarter = (p: string) => {
+  const m = /^(\d{4})Q([1-4])$/.exec(p);
+  return m ? `Q${m[2]} ${m[1]}` : p;
+};
 
-export default function Register({ rows, groups, latest, maxPeriods }: Props) {
+export default function Register({ rows, groups, latest, maxPeriods, youngQuarters = 12 }: Props) {
   const tx = useText();
   const [query, setQuery] = useState("");
   const [grouped, setGrouped] = useState(true);
@@ -132,58 +139,62 @@ export default function Register({ rows, groups, latest, maxPeriods }: Props) {
     }
   };
 
-  const head =
-    "border-b border-foreground pb-1.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.07em] whitespace-nowrap";
-  const num = "border-b border-hair py-1.5 px-2.5 text-right font-mono text-[12.5px] tabular-nums";
+  const head = "whitespace-nowrap border-b border-border px-3 pb-2.5 pt-3 text-[12px] font-medium";
+  const num = "border-b border-hair px-3 py-2.5 text-right text-[13px] tabular-nums";
 
   /** A bank row. */
   const Row = ({ r, rank }: { r: RegisterRow; rank?: number }) => {
     const share = shareOf(r);
+    const young = r.periods < youngQuarters;
     const tone = (v: number | null) =>
       v == null ? "text-faint" : v < 0 ? "text-negative" : "text-foreground";
     return (
-      <tr className="group">
-        <td className="border-b border-hair py-1.5 pr-2.5">
-          <Link href={`/banks/${r.ticker}`} className="flex items-center gap-2.5" title={tx("Open {0}", {0: r.name})}>
+      <tr className="group transition-colors duration-100 hover:bg-accent/60">
+        <td className="border-b border-hair py-2 pl-5 pr-3">
+          <Link href={`/banks/${r.ticker}`} className="flex items-center gap-3 outline-none focus-visible:underline" title={tx("Open {0}", {0: r.name})}>
             {rank != null && (
-              <span className="w-5 shrink-0 text-right font-mono text-[10px] text-faint">{tx(rank)}</span>
+              <span className="w-5 shrink-0 text-right text-[12px] tabular-nums text-faint">{tx(rank)}</span>
             )}
-            <span className="flex w-8 shrink-0 justify-center">
-              <BankLogo ticker={r.ticker} name={tx(r.name)} height={14} maxWidth={26} />
+            <span className="flex h-7 w-9 shrink-0 items-center justify-center">
+              <BankLogo ticker={r.ticker} name={tx(r.name)} height={16} maxWidth={32} />
             </span>
-            <span className="truncate text-[13px] font-medium text-foreground">{tx(r.name)}</span>
-            <span className="font-mono text-[9px] text-faint">{tx(r.ticker)}</span>
-            {!grouped && (
-              <span className="hidden font-mono text-[9px] text-faint lg:inline">{tx(r.groupLabel)}</span>
-            )}
-            {r.excluded && (
-              <span
-                className="font-mono text-[9px] text-warning"
-                title={tx("Central clearing / CCP — carried, but excluded from share and concentration stats")}
-              >{tx("clearing")}</span>
-            )}
-            <span
-              aria-hidden
-              className="font-mono text-[11px] text-primary opacity-0 transition-opacity group-hover:opacity-100"
-            >
-              →
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span className="flex items-center gap-2">
+                <span className="truncate text-[14px] font-medium text-foreground group-hover:text-primary">{tx(r.name)}</span>
+                {young && (
+                  <span
+                    className="shrink-0 rounded-sm bg-muted px-1.5 py-px text-[10.5px] font-medium text-muted-foreground"
+                    title={tx("Under three years of filings: ratios on a small, young balance sheet can be extreme")}
+                  >{tx("New")}</span>
+                )}
+                {r.excluded && (
+                  <span
+                    className="shrink-0 rounded-sm bg-muted px-1.5 py-px text-[10.5px] font-medium text-warning"
+                    title={tx("Central clearing / CCP — carried, but excluded from share and concentration stats")}
+                  >{tx("Clearing house")}</span>
+                )}
+              </span>
+              <span className="mt-0.5 text-[11.5px] text-muted-foreground">
+                {tx(r.ticker)}
+                {!grouped && <>{" · "}{tx(r.groupLabel)}</>}
+              </span>
             </span>
           </Link>
         </td>
         <td className={`${num} text-foreground`}>
           {tx(bn(r.assets))}
-          <span className="text-faint">{tx(" bn")}</span>
+          <span className="text-muted-foreground">{tx(" bn")}</span>
         </td>
-        <td className="border-b border-hair px-2.5 py-1.5">
-          <div className="flex items-center justify-end gap-2">
-            <span className="h-[5px] w-[78px] shrink-0 overflow-hidden rounded-[1px] bg-hair">
+        <td className="border-b border-hair px-3 py-2.5">
+          <div className="flex items-center justify-end gap-2.5">
+            <span className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted">
               <span
-                className="block h-full bg-data"
+                className="block h-full rounded-full bg-data"
                 style={{ width: `${((r.excluded ? 0 : (r.assets ?? 0)) / maxAssets) * 100}%` }}
               />
             </span>
-            <span className="w-11 text-right font-mono text-[11.5px] tabular-nums text-muted-foreground">
-              {tx(share == null ? "—" : `${(share * 100).toFixed(2)}%`)}
+            <span className="w-12 text-right text-[13px] tabular-nums text-muted-foreground">
+              {tx(share == null ? "—" : `${(share * 100).toFixed(1)}%`)}
             </span>
           </div>
         </td>
@@ -191,28 +202,28 @@ export default function Register({ rows, groups, latest, maxPeriods }: Props) {
         <td className={`${num} ${tone(r.npl)}`}>{tx(p2(r.npl))}</td>
         <td className={`${num} ${tone(r.nim)}`}>{tx(p2(r.nim))}</td>
         <td className={`${num} ${tone(r.car)}`}>{tx(pts(r.car))}</td>
-        <td className="border-b border-hair px-2.5 py-1.5">
-          <div className="flex items-center justify-end gap-2">
-            <span className="h-[5px] w-11 shrink-0 overflow-hidden rounded-[1px] bg-hair">
+        <td className="border-b border-hair py-2.5 pl-3 pr-5">
+          <div className="flex items-center justify-end gap-2.5">
+            <span
+              className="h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-muted"
+              title={tx("{0} quarters filed", {0: r.periods})}
+            >
               <span
-                className="block h-full bg-context"
+                className="block h-full rounded-full bg-context"
                 style={{ width: `${(r.periods / maxPeriods) * 100}%` }}
               />
-            </span>
-            <span className="w-7 text-right font-mono text-[11.5px] tabular-nums text-muted-foreground">
-              {tx(r.periods)}q
             </span>
             <span
               title={
                 tx(r.latest === latest
                   ? "Has filed the latest audited quarter"
-                  : tx("Has not filed {0} yet", {0: latest}))
+                  : tx("Has not filed {0} yet", {0: quarter(latest)}))
               }
-              className={`w-14 text-right font-mono text-[11.5px] tabular-nums ${
+              className={`w-16 text-right text-[13px] tabular-nums ${
                 r.latest === latest ? "text-muted-foreground" : "font-semibold text-warning"
               }`}
             >
-              {tx(r.latest)}
+              {tx(quarter(r.latest))}
             </span>
           </div>
         </td>
@@ -220,32 +231,27 @@ export default function Register({ rows, groups, latest, maxPeriods }: Props) {
     );
   };
 
-  /** A type rule: the group's asset subtotal, its share, and its MEDIAN ratios. */
+  /** A group row: the group's asset subtotal, its share, and its MEDIAN ratios. */
   const GroupRule = ({ label, list }: { label: string; list: RegisterRow[] }) => {
     const lend = list.filter((r) => !r.excluded);
     const a = lend.reduce((s, r) => s + (r.assets ?? 0), 0);
     const m = (k: "roe" | "npl" | "nim" | "car") => median(lend.map((r) => r[k]));
-    const med = "border-b border-hair px-2.5 pb-1 pt-4 text-right font-mono text-[10px] tabular-nums text-muted-foreground";
+    const med = "border-b border-border bg-background px-3 pb-2 pt-5 text-right text-[12px] tabular-nums text-muted-foreground";
     return (
       <tr>
-        <td className="border-b border-hair pb-1 pr-2.5 pt-4">
-          <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.09em] text-foreground">
-            {tx(label)}
-          </span>
-          <span className="ml-2 font-mono text-[8.5px] text-faint">
+        <td className="border-b border-border bg-background pb-2 pl-5 pr-3 pt-5">
+          <span className="text-[13px] font-semibold text-foreground">{tx(label)}</span>
+          <span className="ml-2 text-[12px] text-muted-foreground">
             {tx(list.length)}{tx(" bank")}{tx(list.length > 1 ? "s" : "")}
           </span>
         </td>
-        <td className={med}>
-          {tx(bn(a))}
-          <span className="text-faint">{tx(" bn")}</span>
-        </td>
+        <td className={med}>{tx(`${bn(a)} bn`)}</td>
         <td className={med}>{tx(total ? `${((a / total) * 100).toFixed(1)}%` : "—")}</td>
         <td className={med}>{tx(p1(m("roe")))}</td>
         <td className={med}>{tx(p2(m("npl")))}</td>
         <td className={med}>{tx(p2(m("nim")))}</td>
         <td className={med}>{tx(pts(m("car")))}</td>
-        <td className={`${med} text-faint`}>{tx("median →")}</td>
+        <td className={`${med} pr-5`}>{tx("Group median")}</td>
       </tr>
     );
   };
@@ -253,15 +259,12 @@ export default function Register({ rows, groups, latest, maxPeriods }: Props) {
   const arrow = (k: SortKey) => (sortKey === k ? (sortDir < 0 ? " ↓" : " ↑") : "");
 
   return (
-    <div>
-      <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2 border-b border-hair pb-1.5">
-        <h2 className="text-[13.5px] font-bold text-foreground">{tx("The register")}</h2>
-        <span className="font-mono text-[8.5px] uppercase tracking-[0.07em] text-faint">
-          {tx(query.trim() ? tx("{0} of {1} banks", {0: hits.length, 1: rows.length}) : tx("all {0} banks", {0: rows.length}))}{tx(" · click a column to rank · click a row to open the bank")}</span>
-        <span className="ml-auto flex items-center gap-x-5">
+    <div className="overflow-hidden rounded-[10px] border border-border bg-card">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-b border-border px-5 py-3">
+        <div role="group" aria-label={tx("Arrange banks")} className="inline-flex rounded-md border border-border bg-background p-0.5">
           {(
             [
-              [true, "By type"],
+              [true, "By group"],
               [false, "By size"],
             ] as const
           ).map(([g, label]) => (
@@ -276,47 +279,48 @@ export default function Register({ rows, groups, latest, maxPeriods }: Props) {
                 }
               }}
               aria-pressed={grouped === g}
-              className={`border-b-[1.5px] pb-0.5 font-mono text-[10.5px] transition-colors ${
+              className={`rounded-[5px] px-3 py-1 text-[13px] font-medium transition-colors duration-150 ${
                 grouped === g
-                  ? "border-foreground font-semibold text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
+                  ? "bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08)]"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               {tx(label)}
             </button>
           ))}
-          <label className="flex items-center gap-1.5 border-b border-border pb-0.5">
-            <span aria-hidden className="text-[11px] text-faint">
-              ⌕
-            </span>
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={tx("find a bank")}
-              aria-label={tx("Find a bank")}
-              className="w-32 bg-transparent font-mono text-[11px] text-foreground placeholder:text-faint focus:outline-none"
-            />
-          </label>
+        </div>
+        <span className="text-[13px] text-muted-foreground">
+          {tx(query.trim() ? tx("{0} of {1} banks", {0: hits.length, 1: rows.length}) : tx("{0} banks", {0: rows.length}))}
         </span>
+        <label className="ml-auto flex h-8 w-full items-center gap-2 rounded-md border border-border bg-background px-2.5 transition-colors focus-within:border-primary sm:w-56">
+          <Search aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={tx("Find a bank")}
+            aria-label={tx("Find a bank")}
+            className="w-full bg-transparent text-[13px] text-foreground placeholder:text-faint focus:outline-none"
+          />
+        </label>
       </div>
 
-      <ScrollX className="mt-1" label={tx("Bank register — scrolls horizontally")}>
-        <table className="w-full min-w-[940px] border-collapse text-foreground">
+      <ScrollX label={tx("Bank register — scrolls horizontally")}>
+        <table className="w-full min-w-[960px] border-collapse text-foreground">
           <thead>
             <tr>
-              <th className={`${head} pr-2.5 text-left text-faint`}>{tx("Bank")}</th>
-              {COLUMNS.map((c) => (
-                <th key={c.label} className={`${head} px-2.5 text-right`}>
+              <th className={`${head} pl-5 text-left text-muted-foreground`}>{tx("Bank")}</th>
+              {COLUMNS.map((c, i) => (
+                <th key={c.label} className={`${head} text-right ${i === COLUMNS.length - 1 ? "pr-5" : ""}`}>
                   <button
                     type="button"
                     onClick={() => clickSort(c.key)}
-                    className={`transition-colors ${
-                      sortKey === c.key ? "text-foreground" : "text-faint hover:text-foreground"
+                    className={`transition-colors duration-150 ${
+                      sortKey === c.key && c.label !== "Share" ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     {tx(c.label)}
-                    {tx(arrow(c.key))}
+                    {c.label !== "Share" && tx(arrow(c.key))}
                   </button>
                 </th>
               ))}
@@ -325,7 +329,7 @@ export default function Register({ rows, groups, latest, maxPeriods }: Props) {
           <tbody>
             {hits.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-6 text-[12.5px] text-faint">{tx("No bank matches “")}{tx(query)}”.
+                <td colSpan={8} className="px-5 py-8 text-[13px] text-muted-foreground">{tx("No bank matches “")}{tx(query)}”.
                 </td>
               </tr>
             ) : grouped ? (
@@ -348,9 +352,7 @@ export default function Register({ rows, groups, latest, maxPeriods }: Props) {
         </table>
       </ScrollX>
 
-      <p className="mt-2.5 font-mono text-[8.5px] leading-relaxed tracking-[0.04em] text-faint">{tx("Group rules carry each type’s asset subtotal, its share of the reporting total, and its")}{" "}
-        <b className="font-medium text-muted-foreground">{tx("median")}</b>{tx(" ROE / NPL / NIM / CAR — so every bank reads against its own peers, not the sector. History bar is quarters filed out of")}{" "}
-        {tx(maxPeriods)}{tx(". An ")}<span className="text-warning">{tx("amber period")}</span>{tx(" marks a bank that has not filed ")}{tx(latest)}{tx(". Ratios are at the record quarter; a bank that has not filed it shows “—”. Takasbank shows no share by rule, not by omission.")}</p>
+      <p className="border-t border-border px-5 py-3 text-[12px] leading-relaxed text-muted-foreground">{tx("Click a column to rank, a bank to open it. Shares are of the lending banks’ combined assets; Takasbank, a clearing house, holds member collateral and takes no share. A bank that has not filed {0} shows a dash and its last quarter in amber. Banks marked New have under three years of filings, so their ratios can be extreme.", {0: quarter(latest)})}</p>
     </div>
   );
 }
