@@ -10,18 +10,18 @@
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { getNonBankData, type Point } from "@/app/lib/non-bank";
-import { Section, Stat } from "@/app/components/ui";
+import { ChartRow, Vital } from "@/app/components/desk";
 import {
-  ChartRow,
-  Colophon,
-  Depth,
-  DeskHeader,
-  SecHead,
-  Vital,
-  Vitals,
-} from "@/app/components/desk";
+  ReportDirectory,
+  ReportHeader,
+  SectorContents,
+  SectorFooter,
+  SectorMetrics,
+  SectorPanel,
+  SectorReport,
+  SectorSection,
+} from "@/app/components/sector-report";
 import { lastVal, monthLabel, signedPp, valAgo } from "@/app/lib/desk";
 import { GlobalRangeSelector } from "@/app/components/range-context";
 import TimeSeriesChart from "@/app/components/TimeSeriesChart";
@@ -40,6 +40,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const fmtTrn = (v: number | null) =>
   v == null ? "—" : `₺${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v / 1_000_000)} trn`;
+const nf2 = (v: number) =>
+  new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
 const fmtPct = (v: number | null, d = 2) =>
   v == null ? "—" : `${new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }).format(v)}%`;
 
@@ -55,7 +57,7 @@ function trendToLong(trend: Record<string, Point[]>): { period: string; bank_typ
 export default async function ShareOfBankingPage() {
   const tx = await getText();
   const d = await getNonBankData();
-  const maxSegShare = Math.max(1, ...d.sectors.map((s) => s.shareOfBankLoans ?? 0));
+  const maxSegShare = Math.max(0.01, ...d.sectors.map((s) => s.shareOfBankLoans ?? 0));
 
   // ---- the brief's computed vitals -----------------------------------------
   const assetShareSeries = (d.shareTrend["Share of sector assets"] ?? []).map((p) => ({
@@ -84,164 +86,154 @@ export default async function ShareOfBankingPage() {
   const shareLong = trendToLong(d.shareTrend);
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-6 lg:px-9">
-      <DeskHeader
-        title={tx("Share of Banking")}
+    <SectorReport>
+      <ReportHeader
+        crumbs={[{ label: "Markets & Macro" }, { label: "Non-bank", href: "/non-bank" }, { label: "Share of banking" }]}
+        title={tx("Share of banking")}
+        description={tx("How much of the banks' business the leasing, factoring and financing companies hold, by assets, by credit and segment by segment. Both sides come from BDDK bulletins in the same unit.")}
         record={
           d.hasData ? (
-            <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(d.asOfPeriod))}</b>{tx(" · monthly — non-bank vs banking aggregate, same source")}</>
+            <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(d.asOfPeriod))}</b>{tx(" · BDDK monthly bulletins")}</>
           ) : undefined
         }
-        right="every figure computed from source series"
       />
 
       {!d.hasData ? (
-        <Section
-          className="mt-6"
+        <SectorSection
+          id="overview"
           title={tx("No data yet")}
-          description={tx("The non-bank sector tables haven't been populated in D1 yet — run the backfill to see the comparison here.")}
+          description={tx("The non-bank sector figures have not been loaded yet. This page fills in once the first monthly bulletin is in.")}
         >
           <div />
-        </Section>
+        </SectorSection>
       ) : (
         <>
-          <SecHead title={tx("The vitals")} meta={tx("assets · credit · segments")} className="mb-2.5 mt-6" />
-          <Vitals cols={4}>
+          <SectorContents
+            sections={[
+              { id: "overview", label: "Key indicators" },
+              { id: "penetration", label: "Penetration over time" },
+              { id: "segments", label: "By segment" },
+              { id: "scope", label: "Scope and source" },
+            ]}
+            controls={<GlobalRangeSelector compact />}
+          />
+          <SectorMetrics>
             <Vital
               label={tx("Share of banking assets")}
-              value={d.assetSharePct != null ? d.assetSharePct.toFixed(2) : "—"}
+              value={d.assetSharePct != null ? nf2(d.assetSharePct) : "—"}
               unit="%"
               series={assetShareSeries.slice(-13)}
               decimals={2}
               note={
                 assetShareD != null
-                  ? tx("{0} over 12m — non-bank ÷ (banking + non-bank)", {0: signedPp(assetShareD, 2)})
-                  : "non-bank ÷ (banking + non-bank)"
+                  ? tx("{0} over 12 months. Non-bank assets ÷ banking plus non-bank assets.", { 0: signedPp(assetShareD, 2) })
+                  : tx("Non-bank assets ÷ banking plus non-bank assets.")
               }
             />
             <Vital
               label={tx("Share of system credit")}
-              value={d.creditSharePct != null ? d.creditSharePct.toFixed(2) : "—"}
+              value={d.creditSharePct != null ? nf2(d.creditSharePct) : "—"}
               unit="%"
               series={creditShareSeries.slice(-13)}
               decimals={2}
               note={
                 creditShareD != null
-                  ? tx("{0} over 12m — the truer disintermediation measure", {0: signedPp(creditShareD, 2)})
-                  : "lending book ÷ (bank loans + non-bank)"
+                  ? tx("{0} over 12 months. Non-bank lending book ÷ bank loans plus that book.", { 0: signedPp(creditShareD, 2) })
+                  : tx("Non-bank lending book ÷ bank loans plus that book.")
               }
             />
             <Vital
               label={tx("Non-bank lending book")}
-              value={d.nbfiCredit > 0 ? `₺${(d.nbfiCredit / 1_000_000).toFixed(2)}` : "—"}
+              value={d.nbfiCredit > 0 ? `₺${nf2(d.nbfiCredit / 1_000_000)}` : "—"}
               unit="trn"
               note={
                 bankMultiple != null
-                  ? tx("bank loans {0} — {1}× the non-bank book", {0: fmtTrn(d.bankCredit), 1: bankMultiple.toFixed(0)})
-                  : tx("vs bank loans {0}", {0: fmtTrn(d.bankCredit)})
+                  ? tx("Bank loans are {0}, {1} times this book.", { 0: fmtTrn(d.bankCredit), 1: bankMultiple.toFixed(0) })
+                  : tx("Bank loans are {0}.", { 0: fmtTrn(d.bankCredit) })
               }
             />
             <Vital
               label={tx("Top segment vs bank loans")}
-              value={topSegment?.shareOfBankLoans != null ? topSegment.shareOfBankLoans.toFixed(2) : "—"}
+              value={topSegment?.shareOfBankLoans != null ? nf2(topSegment.shareOfBankLoans) : "—"}
               unit="%"
-              note={
-                topSegment ? (
-                  <>
-                    {tx(topSegment.label)}{tx(" — largest slice of bank credit substituted")}{" "}
-                    <Link href="/non-bank" className="font-semibold text-primary">{tx("/non-bank")}</Link>
-                  </>
-                ) : undefined
-              }
+              note={topSegment ? tx("{0}, the largest lending book against bank loans.", { 0: tx(topSegment.label) }) : undefined}
             />
-          </Vitals>
+          </SectorMetrics>
 
-          <Depth action={<GlobalRangeSelector />}>
-            {/* View 1 — headline shares */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Stat
-                label={tx("Share of banking assets")}
-                value={fmtPct(d.assetSharePct)}
-                hint={tx("non-bank ÷ (banking + non-bank) · {0}", {0: d.asOfLabel})}
-                tone="neutral"
-              />
-              <Stat
-                label={tx("Share of system credit")}
-                value={fmtPct(d.creditSharePct)}
-                hint={tx("lending book ÷ (bank loans + non-bank) · {0}", {0: d.asOfLabel})}
-                tone="neutral"
-              />
-              <Stat
-                label={tx("Non-bank lending book")}
-                value={fmtTrn(d.nbfiCredit)}
-                hint={tx("vs. bank loans {0}", {0: fmtTrn(d.bankCredit)})}
-                tone="neutral"
-              />
-            </div>
-
-            {/* Views 1 & 2 — share trends */}
-            <Section
-              index="01"
-              title={tx("Penetration over time")}
-              description={tx("Non-bank share of the financial system, monthly. 'Share of sector assets' is non-bank ÷ (banking + non-bank) total assets; 'share of sector credit' compares the non-bank lending book against bank loans + the non-bank book — the truer disintermediation measure.")}
+          <SectorSection
+            id="penetration"
+            title={tx("Penetration over time")}
+            description={tx("Non-bank share of the system, monthly. The asset share sets non-bank assets against banking plus non-bank assets. The credit share sets the non-bank lending book against bank loans plus that book, which is closer to what borrowers actually use.")}
+          >
+            <ChartRow
+              data={shareLong}
+              labels={{
+                "Share of sector assets": "Sector assets",
+                "Share of sector credit": "Sector credit",
+              }}
+              deltaPeriods={12}
+              deltaLabel="12m"
+              fmt={(v) => `${nf2(v)}%`}
             >
-              <ChartRow
-                data={shareLong}
-                labels={{
-                  "Share of sector assets": "Sector assets",
-                  "Share of sector credit": "Sector credit",
-                }}
-                deltaPeriods={12}
-                deltaLabel="12m"
-                fmt={(v) => `${v.toFixed(2)}%`}
-              >
-                <TimeSeriesChart
-                  series={d.shareTrend}
-                  title={tx("Non-bank share of banking (%)")}
-                  yFormat="pct"
-                  decimals={2}
-                  height={360}
-                />
-              </ChartRow>
-            </Section>
+              <TimeSeriesChart
+                series={d.shareTrend}
+                title={tx("Non-bank share of banking (%)")}
+                yFormat="pct"
+                decimals={2}
+                height={360}
+              />
+            </ChartRow>
+          </SectorSection>
 
-            {/* View 3 — segment vs bank lending */}
-            <Section
-              index="02"
-              title={tx("By segment")}
-              description={tx("Each non-bank sector's lending book as a share of total bank loans ({0}). Each segment substitutes a different slice of bank credit: leasing ↔ equipment/capex loans, factoring ↔ working-capital, financing companies ↔ auto & consumer.", {0: d.asOfLabel})}
-            >
-              <div className="space-y-3">
+          <SectorSection
+            id="segments"
+            title={tx("By segment")}
+            description={tx("Each sector's lending book as a share of total bank loans of {0} at {1}. Each one competes with a different slice of bank credit: leasing with equipment and investment loans, factoring with working-capital loans, financing companies with car and consumer loans.", { 0: fmtTrn(d.bankCredit), 1: d.asOfLabel })}
+          >
+            <SectorPanel description={tx("Bars are scaled to the largest segment.")}>
+              <div className="space-y-3.5">
                 {d.sectors.map((s) => {
-                  const share = s.shareOfBankLoans ?? 0;
+                  const share = s.shareOfBankLoans;
                   return (
-                    <div key={s.code} className="flex items-center gap-3">
-                      <div className="w-36 shrink-0 text-sm text-foreground">{tx(s.label)}</div>
-                      <div className="relative h-6 flex-1 overflow-hidden rounded bg-accent/40">
-                        <div
-                          className="absolute inset-y-0 left-0 rounded bg-primary/70"
-                          style={{ width: `${(share / maxSegShare) * 100}%` }}
-                        />
+                    <div key={s.code} className="flex items-center gap-4">
+                      <div className="w-40 shrink-0 text-[14px] text-foreground">{tx(s.label)}</div>
+                      <div className="relative h-5 flex-1 overflow-hidden rounded-[4px] bg-muted">
+                        {share != null && (
+                          <div
+                            className="absolute inset-y-0 left-0 rounded-[4px] bg-primary/75"
+                            style={{ width: `${(share / maxSegShare) * 100}%` }}
+                          />
+                        )}
                       </div>
-                      <div className="w-20 shrink-0 text-right text-sm tabular-nums text-foreground">
-                        {tx(fmtPct(share))}
+                      <div className="w-20 shrink-0 text-right text-[14px] font-medium tabular-nums text-foreground">
+                        {fmtPct(share)}
                       </div>
                     </div>
                   );
                 })}
               </div>
-              <p className="text-xs text-muted-foreground">{tx("Share of total bank loans (")}{tx(fmtTrn(d.bankCredit))}{tx("). Bars scaled to the largest segment.")}</p>
-            </Section>
+            </SectorPanel>
+          </SectorSection>
 
-            <p className="text-xs text-muted-foreground">{tx("Scope: the three credit-substitution sectors. Asset-management (VYŞ) is excluded — it's a")}{" "}
-              <em>{tx("complement")}</em>{tx(" to banking (it buys NPLs from banks, it doesn't substitute lending) — and savings-finance isn't carried in this BDDK bulletin. Including both would add ≈0.8pp.")}{" "}
-              <Link href="/non-bank" className="text-primary hover:underline">{tx("← Non-Bank overview")}</Link>
-            </p>
-          </Depth>
+          <SectorSection id="scope" title={tx("Scope and source")}>
+            <SectorPanel>
+              <div className="max-w-[72ch] space-y-3 text-[14px] leading-relaxed text-muted-foreground">
+                <p>{tx("The comparison covers the three sectors that substitute for bank credit. Asset-management companies are left out because they complement banks rather than compete with them: they buy problem loans from banks instead of lending. Savings-finance companies are not in this BDDK bulletin. Including both would add about 0.8 points.")}</p>
+              </div>
+            </SectorPanel>
+          </SectorSection>
         </>
       )}
 
-      <Colophon />
-    </main>
+      <ReportDirectory
+        title="Related"
+        links={[
+          { href: "/non-bank", title: "Non-bank lenders", description: "Size and growth of each sector" },
+          { href: "/credit", title: "Credit", description: "The banks' own loan book" },
+          { href: "/funding", title: "Funding and liquidity", description: "How banks pay for their lending" },
+        ]}
+      />
+      <SectorFooter />
+    </SectorReport>
   );
 }
