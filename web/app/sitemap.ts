@@ -71,6 +71,7 @@ const STATIC_ROUTES: {
   // whether the numbers can be trusted; /privacy is listed because a notice a
   // reader cannot find is not a notice.
   { path: "/about", priority: 0.5, changeFrequency: "monthly" },
+  { path: "/data", priority: 0.6, changeFrequency: "weekly" },
   { path: "/methodology", priority: 0.5, changeFrequency: "monthly" },
   { path: "/privacy", priority: 0.3, changeFrequency: "yearly" },
 ];

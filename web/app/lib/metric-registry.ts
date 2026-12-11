@@ -28,6 +28,8 @@ export interface MetricDef {
   source: string;
   /** Direction that reads as an improvement; null when neither does. */
   better: "up" | "down" | null;
+  /** The chapter that carries the figure's full history and every cut. */
+  home: string;
 }
 
 const T15 = "BDDK monthly bulletin, Table 15";
@@ -35,19 +37,19 @@ const BDDK_IS = "BDDK monthly bulletin, income statement";
 const BDDK_WEEKLY = "BDDK weekly bulletin";
 
 export const METRICS = {
-  npl_ratio: { label: "NPL ratio", format: "pct", decimals: 2, cadence: "monthly", basis: "non-performing / total cash loans, gross", source: T15, better: "down" },
-  npl_coverage: { label: "NPL coverage", format: "pct", decimals: 1, cadence: "monthly", basis: "specific provisions / non-performing loans", source: T15, better: "up" },
-  car: { label: "Capital adequacy", format: "pct", decimals: 1, cadence: "monthly", basis: "regulatory capital / risk-weighted assets", source: T15, better: "up" },
-  ldr: { label: "Loan / deposit", format: "pct", decimals: 1, cadence: "monthly", basis: "TL+FC, development & investment banks excluded", source: T15, better: null },
-  roe: { label: "ROE", format: "pct", decimals: 1, cadence: "monthly", window: "trailing 12 months, from the published YTD ratio", basis: "net profit / average equity", source: T15, better: "up" },
-  roa: { label: "ROA", format: "pct", decimals: 2, cadence: "monthly", window: "trailing 12 months, from the published YTD ratio", basis: "net profit / average assets", source: T15, better: "up" },
-  nim: { label: "Net interest margin", format: "pct", decimals: 2, cadence: "monthly", window: "trailing 12 months, from the published YTD ratio", basis: "net interest income / average assets", source: T15, better: "up" },
-  opex_assets: { label: "Operating costs / assets", format: "pct", decimals: 2, cadence: "monthly", window: "trailing 12 months, from the published YTD ratio", basis: "non-interest expense / average assets", source: T15, better: "down" },
-  fees_revenue: { label: "Fees / revenue", format: "pct", decimals: 1, cadence: "monthly", window: "year to date", basis: "fees and commissions / total revenue", source: T15, better: "up" },
-  cost_income: { label: "Cost / income", format: "pct", decimals: 1, cadence: "monthly", window: "trailing 12 months", basis: "non-interest expense / (net interest + non-interest income), sector", source: BDDK_IS, better: "down" },
-  loan_growth_52w: { label: "Loan growth", format: "pct", decimals: 1, cadence: "weekly", window: "52-week change", basis: "nominal, TL+FC, FX moves included", source: BDDK_WEEKLY, better: null },
-  deposit_growth_52w: { label: "Deposit growth", format: "pct", decimals: 1, cadence: "weekly", window: "52-week change", basis: "nominal, TL+FC, FX moves included", source: BDDK_WEEKLY, better: null },
-  cpi_12m_avg: { label: "CPI, 12-month average", format: "pct", decimals: 1, cadence: "monthly", window: "12-month average of y/y", basis: "consumer prices, 2025 = 100", source: "TÜİK via TCMB EVDS", better: null },
+  npl_ratio: { label: "NPL ratio", format: "pct", decimals: 2, cadence: "monthly", basis: "non-performing / total cash loans, gross", source: T15, better: "down", home: "/asset-quality" },
+  npl_coverage: { label: "NPL coverage", format: "pct", decimals: 1, cadence: "monthly", basis: "specific provisions / non-performing loans", source: T15, better: "up", home: "/asset-quality" },
+  car: { label: "Capital adequacy", format: "pct", decimals: 1, cadence: "monthly", basis: "regulatory capital / risk-weighted assets", source: T15, better: "up", home: "/capital" },
+  ldr: { label: "Loan / deposit", format: "pct", decimals: 1, cadence: "monthly", basis: "TL+FC, development & investment banks excluded", source: T15, better: null, home: "/funding" },
+  roe: { label: "ROE", format: "pct", decimals: 1, cadence: "monthly", window: "trailing 12 months, from the published YTD ratio", basis: "net profit / average equity", source: T15, better: "up", home: "/profitability" },
+  roa: { label: "ROA", format: "pct", decimals: 2, cadence: "monthly", window: "trailing 12 months, from the published YTD ratio", basis: "net profit / average assets", source: T15, better: "up", home: "/profitability" },
+  nim: { label: "Net interest margin", format: "pct", decimals: 2, cadence: "monthly", window: "trailing 12 months, from the published YTD ratio", basis: "net interest income / average assets", source: T15, better: "up", home: "/profitability" },
+  opex_assets: { label: "Operating costs / assets", format: "pct", decimals: 2, cadence: "monthly", window: "trailing 12 months, from the published YTD ratio", basis: "non-interest expense / average assets", source: T15, better: "down", home: "/profitability" },
+  fees_revenue: { label: "Fees / revenue", format: "pct", decimals: 1, cadence: "monthly", window: "year to date", basis: "fees and commissions / total revenue", source: T15, better: "up", home: "/profitability" },
+  cost_income: { label: "Cost / income", format: "pct", decimals: 1, cadence: "monthly", window: "trailing 12 months", basis: "non-interest expense / (net interest + non-interest income), sector", source: BDDK_IS, better: "down", home: "/profitability" },
+  loan_growth_52w: { label: "Loan growth", format: "pct", decimals: 1, cadence: "weekly", window: "52-week change", basis: "nominal, TL+FC, FX moves included", source: BDDK_WEEKLY, better: null, home: "/credit" },
+  deposit_growth_52w: { label: "Deposit growth", format: "pct", decimals: 1, cadence: "weekly", window: "52-week change", basis: "nominal, TL+FC, FX moves included", source: BDDK_WEEKLY, better: null, home: "/funding" },
+  cpi_12m_avg: { label: "CPI, 12-month average", format: "pct", decimals: 1, cadence: "monthly", window: "12-month average of y/y", basis: "consumer prices, 2025 = 100", source: "TÜİK via TCMB EVDS", better: null, home: "/economy/inflation" },
 } as const satisfies Record<string, MetricDef>;
 
 export type MetricId = keyof typeof METRICS;
