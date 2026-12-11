@@ -69,7 +69,7 @@ export function PageHeader({
         // is lg-only. Pages with their own sticky sub-nav pass sticky={false}
         // and pin the header via a shared wrapper instead (avoids two elements
         // colliding at top-0 — see /banks/[ticker]).
-        sticky && "lg:sticky lg:top-0 lg:z-20",
+        sticky && "lg:sticky lg:top-[var(--nav-h,0px)] lg:z-20",
         className,
       )}
     >

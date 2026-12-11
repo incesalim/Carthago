@@ -423,17 +423,26 @@ unconstrained.
 
 `Nav.tsx` is two pieces:
 
-- **The top bar**: the brand, four section buttons (Sector, By Bank,
-  Markets & Macro, More) and the language and theme controls. A section button
-  opens a panel listing that section's pages; the current section carries a
-  3px ultramarine underline. The panel closes on Escape (focus returns to its
-  trigger), on an outside click and on navigation. The bar scrolls away on
-  desktop, because pages pin their own headers and toolbars to `top: 0` there;
-  on phones it stays pinned, and a menu button opens a drawer with every page.
-- **The page row**: the current section's pages as a horizontal row under the
-  bar, with a second row for an item that has sub-pages (Economy, Non-Bank,
-  News). It replaces the rail's open group, so the reader always sees where
-  they are. Routes outside the nav show no row.
+- **The top bar** (56px): the brand, four section buttons (Sector, By Bank,
+  Markets & Macro, More) and the language and theme controls. The current
+  section carries a 3px ultramarine underline. A section button opens a
+  **menu card** anchored under it, never a full-width sheet: each page with a
+  one-line `blurb` of what it holds, and pages with sub-pages (Non-Bank,
+  Economy, News) as titled groups in a second column. The card opens on a
+  90ms hover rest or a click, fades in over 150ms with a 4px rise (none under
+  reduced motion), swaps in place when the pointer moves to another section,
+  and closes 180ms after the pointer leaves, on Escape (focus returns to its
+  button), on an outside press and on navigation. Nothing dims the page.
+- **The page row** (44px): the current section's pages under the bar, with a
+  second row for an item that has sub-pages. It replaces the rail's open
+  group, so the reader always sees where they are.
+
+Bar and row are **one pinned piece on every page and every screen** (2026-12-11).
+`Nav.tsx` publishes its height as `--nav-h`; a page's own sticky toolbar docks
+at `top: var(--nav-h)` (the sector toolbar, `PageHeader`, the bank tabs), and
+`html` sets `scroll-padding-top` to it so anchors land below. Pin at most one
+page layer under it: a bank page pins only its tabs, and on phones the sector
+toolbar scrolls with the page. Never pin a second element at `top: 0`.
 
 The section list lives once, in `SECTIONS`. The most specific matching href
 wins, so `/non-bank/share-of-banking` marks "Share of Banking", not also the

@@ -6,6 +6,17 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Header and menus redesigned (2026-12-11)
+
+The site header is one pinned piece on every page: the bar and the section
+row no longer scroll away on desktop, and pages dock their own sticky toolbars
+under it through `--nav-h` instead of replacing it at `top: 0`. The full-width
+menu sheet (links spread across the screen, page dimmed, height changing per
+section) is replaced by a card anchored under its button, with a line on what
+each page holds, a 150ms fade, hover-intent timing and in-place swapping. Bank
+pages pin only their tabs; on phones the sector toolbar scrolls with the page.
+Salim asked for it after reading the live site.
+
 ### Bank page: real ROE and at-median reads (2026-12-11)
 
 The peer read printed the Fisher real ROE as a gap in points ("7.9pp under

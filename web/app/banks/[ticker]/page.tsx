@@ -1356,11 +1356,10 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
 
   return (
     <main className="mx-auto w-full max-w-[1200px] px-4 py-8 sm:px-6 lg:px-8">
-      {/* Sticky page chrome (lg+): pin the header and the in-page jump-nav as one
-          stacked group — header on top, nav directly below — so neither overlaps
-          the other. The header opts out of its own sticky (sticky={false}) and is
-          pinned by this wrapper instead; on mobile the nav self-sticks at top-14. */}
-      <div className="lg:sticky lg:top-0 lg:z-30">
+      {/* Only the bank's tabs pin, docked under the site header (--nav-h):
+          pinning the whole bank header as well kept a quarter of the screen
+          as chrome. The header opts out of its own sticky (sticky={false}). */}
+      <div>
         <PageHeader
           eyebrow={tx(ticker)}
           title={

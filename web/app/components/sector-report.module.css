@@ -15,7 +15,7 @@
 .dataNotes ul { display:grid; gap:6px; margin-top:10px; max-width:95ch; }
 
 /* Sticky topic navigation and the chart-period control. */
-.toolbar { position:sticky; top:0; z-index:15; display:flex; flex-wrap:wrap; align-items:center; gap:0 16px; padding:0 16px; background:var(--card); border:1px solid var(--border); border-radius:8px; box-shadow:0 3px 10px color-mix(in srgb,var(--foreground) 3%,transparent); }
+.toolbar { position:sticky; top:var(--nav-h,0px); z-index:15; display:flex; flex-wrap:wrap; align-items:center; gap:0 16px; padding:0 16px; background:var(--card); border:1px solid var(--border); border-radius:8px; box-shadow:0 3px 10px color-mix(in srgb,var(--foreground) 3%,transparent); }
 .contentsWrap { position:relative; display:flex; flex:1 1 auto; min-width:0; }
 .contents { display:flex; flex:1 1 auto; min-width:0; flex-wrap:wrap; gap:2px 22px; }
 .contents a { flex-shrink:0; padding:11px 0 9px; border-bottom:3px solid transparent; color:var(--muted-foreground); font-size:13px; font-weight:500; text-decoration:none; }
@@ -27,7 +27,7 @@
 
 /* Current indicators; the complete assessment follows the first charts. */
 .opening { display:flex; flex-direction:column; gap:16px; margin-top:22px; align-items:stretch; }
-.metrics { padding:20px; background:var(--card); border:1px solid var(--border); border-radius:10px; scroll-margin-top:100px; }
+.metrics { padding:20px; background:var(--card); border:1px solid var(--border); border-radius:10px; scroll-margin-top:64px; }
 .report > .metrics { margin-top:22px; }
 .metrics > h2 { margin-bottom:16px; font-size:15px; font-weight:600; }
 .metricsGrid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:20px 28px; }
@@ -60,7 +60,7 @@
 .panelHeader h3 { font-size:18px; line-height:1.4; font-weight:600; letter-spacing:-.02em; }
 .panelHeader p { margin-top:6px; color:var(--muted-foreground); font-size:13px; }
 .panel > [data-chart-card] { padding:0; border:0; border-radius:0; }
-.section { margin-top:34px; scroll-margin-top:100px; }
+.section { margin-top:34px; scroll-margin-top:64px; }
 .sectionHeader { display:flex; flex-direction:column; gap:6px; margin-bottom:16px; }
 .sectionHeader h2 { font-size:24px; line-height:1.3; font-weight:650; letter-spacing:-.025em; }
 .sectionDescription { max-width:98ch; color:var(--muted-foreground); font-size:14px; line-height:1.6; }
@@ -154,15 +154,17 @@
   .grid[data-columns="3"] > :last-child:nth-child(3) { grid-column:1/-1; }
 }
 @media (max-width:1023px) {
-  .toolbar { top:59px; }
-  .section,.metrics { scroll-margin-top:200px; }
+  .section,.metrics { scroll-margin-top:96px; }
   .directory > div { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media (max-width:800px) {
   .report { padding:24px 16px 32px; }
   .header h1 { font-size:32px; }
   .description { font-size:14px; }
-  .toolbar { padding-inline:12px; }
+  /* On a phone only the site header pins: a wrapped topic strip pinned under
+     it would hold a third of the screen. */
+  .toolbar { position:static; padding-inline:12px; }
+  .section,.metrics { scroll-margin-top:16px; }
   /* The topic strip already wraps at every width, so narrow screens only need
      a tighter vertical rhythm — no overflow and no fade to explain. */
   .contents a { padding:9px 0 7px; }
