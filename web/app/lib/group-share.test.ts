@@ -28,9 +28,9 @@ describe("shareMove", () => {
 });
 
 describe("withoutEmptyGroups", () => {
-  it("drops a group that is zero every week but keeps all-null and non-zero groups", () => {
+  it("drops a group that stays under 0.05% every week but keeps all-null and held groups", () => {
     const shares = [
-      r("a", "10007", 0), r("b", "10007", null), r("c", "10007", 0),
+      r("a", "10007", 0), r("b", "10007", null), r("c", "10007", 0.004),
       r("a", "10004", 40), r("b", "10004", 0),
       r("a", "10006", null), r("b", "10006", null),
     ];
