@@ -158,10 +158,10 @@ export function Tape({ items }: { items: TapeEntry[] }) {
   const tx = useText();
   if (!items.length) return null;
   return (
-    <div className="mt-3 flex gap-5 overflow-x-auto whitespace-nowrap border-y border-border py-2 font-mono text-[11px]">
+    <div className="mt-3 flex gap-5 overflow-x-auto whitespace-nowrap border-y border-border py-2 font-mono text-[12px]">
       {items.map((it) => (
         <div key={it.k} className="flex items-baseline gap-1.5">
-          <span className="text-[11.5px] text-faint">{tx(it.k)}</span>
+          <span className="text-[12px] text-faint">{tx(it.k)}</span>
           <span className="font-semibold text-foreground">{tx(it.v)}</span>
           {it.chg != null && (
             <span className={it.chg >= 0 ? "text-positive" : "text-negative"}>
@@ -201,7 +201,7 @@ export function SecHead({
     <div data-section-head className={cn("flex flex-wrap items-baseline gap-x-3 gap-y-1", className)}>
       <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">{tx(title)}</h2>
       {href && (
-        <Link href={href} className="text-[11px] font-semibold text-primary">
+        <Link href={href} className="text-[12px] font-semibold text-primary">
           {tx(hrefLabel ?? "→")}
         </Link>
       )}
@@ -234,7 +234,7 @@ export function LayerHead({
   const tx = useText();
   return (
     <div id={id} data-layer-head className={cn("grid gap-x-4 gap-y-1 border-t-2 border-foreground pt-3 sm:grid-cols-[2.25rem_minmax(0,1fr)_auto] sm:items-start", className)}>
-      <span className="font-mono text-[10px] font-semibold tracking-[0.12em] text-faint">{index}</span>
+      <span className="font-mono text-[12px] font-semibold tracking-[0.12em] text-faint">{index}</span>
       <div className="min-w-0">
         <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-foreground">{tx(title)}</h2>
         {description && (
@@ -355,7 +355,7 @@ export function Vital({
       title={title || undefined}
       className="min-w-0 border-b border-r border-hair px-4 py-4 max-sm:odd:pl-0 sm:first:pl-0"
     >
-      <div data-vital-label className="text-[12.5px] font-medium text-muted-foreground">{tx(label)}</div>
+      <div data-vital-label className="text-[12px] font-medium text-muted-foreground">{tx(label)}</div>
       <div data-vital-value className="mt-0.5 font-mono text-[24px] font-semibold tracking-tight text-foreground">
         {/* Turkish writes the percent sign first ("%16,8"), as the charts do. */}
         {unit === "%" && tx.locale === "tr" ? <>
@@ -405,7 +405,7 @@ export function PeerBar({
   const span = hi - lo || 1;
   const pos = (v: number) => Math.max(0, Math.min(100, ((v - lo) / span) * 100));
   return (
-    <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[11px] text-faint">
+    <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[12px] text-faint">
       <span className="relative h-[3px] flex-1 bg-muted">
         <span
           className="absolute inset-y-0 left-0 bg-data"
@@ -443,7 +443,7 @@ export function Levels({
           </div>
           <div className="mt-0.5 font-mono text-[15px] font-semibold text-foreground">
             {tx(it.v)}
-            {it.unit && <small className="ml-0.5 text-[11px] font-normal text-faint">{tx(it.unit)}</small>}
+            {it.unit && <small className="ml-0.5 text-[12px] font-normal text-faint">{tx(it.unit)}</small>}
           </div>
         </div>
       ))}
@@ -503,19 +503,19 @@ export function Movers({ from, to, rows }: { from: string; to: string; rows: Mov
                 : "text-negative";
           return (
             <tr key={r.label}>
-              <td className="border-b border-hair py-1.5 pr-2 text-[12.5px] font-medium text-foreground">
+              <td className="border-b border-hair py-1.5 pr-2 text-[12px] font-medium text-foreground">
                 {tx(r.label)}
                 {r.note && (
-                  <span className="block text-[11.5px] font-normal text-faint">{tx(r.note)}</span>
+                  <span className="block text-[12px] font-normal text-faint">{tx(r.note)}</span>
                 )}
               </td>
-              <td className="border-b border-hair py-1.5 text-right font-mono text-[11.5px] text-faint">
+              <td className="border-b border-hair py-1.5 text-right font-mono text-[12px] text-faint">
                 {tx(r.prev != null ? f(r.prev) : "—")}
               </td>
-              <td className="border-b border-hair py-1.5 pl-2 text-right font-mono text-[12.5px] font-semibold text-foreground">
+              <td className="border-b border-hair py-1.5 pl-2 text-right font-mono text-[12px] font-semibold text-foreground">
                 {tx(r.curr != null ? f(r.curr) : "—")}
               </td>
-              <td className={cn("border-b border-hair py-1.5 pl-2 text-right font-mono text-[11.5px] font-semibold", tone)}>
+              <td className={cn("border-b border-hair py-1.5 pl-2 text-right font-mono text-[12px] font-semibold", tone)}>
                 {tx(d != null
                   ? `${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(r.deltaDecimals ?? 2)}${r.deltaUnit ?? "pp"}`
                   : "—")}
@@ -582,10 +582,10 @@ export function Compare({
           const gap = r.a != null && r.b != null ? r.a - r.b : null;
           return (
             <tr key={r.label}>
-              <td className="border-b border-hair py-1.5 pr-2 text-[12.5px] text-foreground">
+              <td className="border-b border-hair py-1.5 pr-2 text-[12px] text-foreground">
                 {tx(r.label)}
                 {r.note && (
-                  <span className="block text-[11.5px] text-faint">{tx(r.note)}</span>
+                  <span className="block text-[12px] text-faint">{tx(r.note)}</span>
                 )}
               </td>
               <td className="border-b border-hair py-1.5 pl-2 text-right font-mono text-[12px] font-semibold text-foreground">
@@ -594,7 +594,7 @@ export function Compare({
               <td className="border-b border-hair py-1.5 pl-2 text-right font-mono text-[12px] font-semibold text-foreground">
                 {tx(f(r, r.b))}
               </td>
-              <td className="border-b border-hair py-1.5 pl-2 text-right font-mono text-[11px] text-faint">
+              <td className="border-b border-hair py-1.5 pl-2 text-right font-mono text-[12px] text-faint">
                 {tx(gap != null
                   ? `${gap >= 0 ? "+" : "−"}${Math.abs(gap).toFixed(r.gapDecimals ?? 1)}pp`
                   : "—")}
@@ -631,7 +631,7 @@ export function Transmission({ items }: { items: TransmissionItem[] }) {
             <div className="text-[12px] text-muted-foreground">{tx(it.k)}</div>
             <div className="mt-0.5 font-mono text-[15px] font-semibold text-foreground">
               {tx(it.v)}
-              {it.unit && <small className="ml-0.5 text-[11px] font-normal text-faint">{tx(it.unit)}</small>}
+              {it.unit && <small className="ml-0.5 text-[12px] font-normal text-faint">{tx(it.unit)}</small>}
             </div>
           </div>
           <p className="text-[12px] leading-relaxed text-foreground">{tx(it.effect)}</p>
@@ -684,9 +684,9 @@ export function Flags({
           <div className="flex gap-3 text-[12px] leading-[1.7]">
             <span aria-hidden="true" className={f.active ? "text-warning" : "text-muted-foreground"}>{f.active ? "●" : "—"}</span>
             <div>{tx(f.active ? f.body : f.clear)}
-              <details className="mt-2 text-[11px] text-muted-foreground">
+              <details className="mt-2 text-[12px] text-muted-foreground">
                 <summary className="w-fit cursor-pointer underline decoration-border underline-offset-4">{tx("Monitoring criterion")}</summary>
-                <p className="mt-2 break-words text-[11px]">{tx(f.rule)}</p>
+                <p className="mt-2 break-words text-[12px]">{tx(f.rule)}</p>
               </details>
             </div>
           </div>
@@ -702,13 +702,13 @@ export function Flags({
         <tbody>
           {cleared.map((f) => (
             <tr key={f.code}>
-              <td className="w-4 border-b border-hair py-1.5 align-top font-mono text-[10px] font-semibold text-positive">
+              <td className="w-4 border-b border-hair py-1.5 align-top font-mono text-[12px] font-semibold text-positive">
                 ✓
               </td>
-              <td className="border-b border-hair py-1.5 pr-2 text-[11.5px] leading-snug text-muted-foreground">
+              <td className="border-b border-hair py-1.5 pr-2 text-[12px] leading-snug text-muted-foreground">
                 {tx(f.clear)}
               </td>
-              <td className="border-b border-hair py-1.5 text-right align-top text-[11px] whitespace-nowrap text-faint">
+              <td className="border-b border-hair py-1.5 text-right align-top text-[12px] whitespace-nowrap text-faint">
                 {tx(f.rule)}
               </td>
             </tr>
@@ -722,7 +722,7 @@ export function Flags({
     return (
       <div>
         <div className="flex gap-3 border-b border-hair py-2">
-          <span className="min-w-5 pt-0.5 font-mono text-[10px] font-semibold text-positive">—</span>
+          <span className="min-w-5 pt-0.5 font-mono text-[12px] font-semibold text-positive">—</span>
           <p className="text-[12px] leading-relaxed">
             <b className="font-semibold">{tx("No flags active.")}</b> {tx(quietNote)}
           </p>
@@ -735,12 +735,12 @@ export function Flags({
     <div>
       {active.map((f, i) => (
         <div key={f.code} className="flex gap-3 border-b border-hair py-2">
-          <span className="min-w-5 pt-0.5 font-mono text-[10px] font-semibold text-negative">
+          <span className="min-w-5 pt-0.5 font-mono text-[12px] font-semibold text-negative">
             F{tx(i + 1)}
           </span>
           <p className="text-[12px] leading-relaxed">
             {tx(f.body)}
-            <span className="mt-0.5 block text-[11px] text-faint">{tx(f.rule)}</span>
+            <span className="mt-0.5 block text-[12px] text-faint">{tx(f.rule)}</span>
           </p>
         </div>
       ))}
@@ -771,7 +771,7 @@ export function Standings({ groups }: { groups: StandingsGroup[] }) {
             <tbody>
               {g.rows.map((r) => (
                 <tr key={r.name}>
-                  <td className="w-5 border-b border-hair py-1 font-mono text-[11px] text-faint">
+                  <td className="w-5 border-b border-hair py-1 font-mono text-[12px] text-faint">
                     {tx(r.rank)}
                   </td>
                   <td className="border-b border-hair py-1 text-[12px] text-foreground">{tx(r.name)}</td>
@@ -892,7 +892,7 @@ export function ChartRow({
                 <td className="border-b border-hair py-1.5 text-right font-mono text-[12px] font-semibold text-foreground">
                   {tx(r.value)}
                 </td>
-                <td className="w-16 border-b border-hair py-1.5 text-right font-mono text-[11.5px] text-faint">
+                <td className="w-16 border-b border-hair py-1.5 text-right font-mono text-[12px] text-faint">
                   {tx(r.delta)}
                 </td>
               </tr>

@@ -28,41 +28,32 @@ import {
 
 function Strip({ s, spec }: { s: PeerStat; spec: PeerFieldSpec }) {
   const tx = useText();
-  // H must clear the two label rows: the value sits above the rule, the median
-  // and the axis ends below it. At H=40 the descenders of "MED 16.9" fell
-  // outside the viewBox and were clipped.
-  const W = 430, H = 50, x0 = 14, x1 = W - 14, base = 22;
-  const clamp = (v: number) => Math.min(Math.max(v, spec.lo), spec.hi);
-  const sc = (v: number) => x0 + ((clamp(v) - spec.lo) / (spec.hi - spec.lo)) * (x1 - x0);
-  const me = sc(s.value);
-  const med = sc(s.median);
+  // HTML, not a fixed-width SVG: it fills its column at any width, so a phone
+  // gets no scrollbar, and the labels stay 12px instead of scaling down.
+  const pct = (v: number) => ((Math.min(Math.max(v, spec.lo), spec.hi) - spec.lo) / (spec.hi - spec.lo)) * 100;
+  const me = pct(s.value);
+  const med = pct(s.median);
   const overflow = s.max > spec.hi;
-
+  // Keep the median's note clear of the axis-end numbers.
+  const medLabel = Math.min(Math.max(med, 16), 84);
   return (
-    <svg
-      width={W}
-      height={H}
-      viewBox={`0 0 ${W} ${H}`}
+    <div
       role="img"
       aria-label={tx("{0}: {1}, median {2}, {3} of {4}", {0: spec.label, 1: s.value.toFixed(spec.decimals), 2: s.median.toFixed(spec.decimals), 3: ordinal(s.rank, tx.locale), 4: s.n})}
-      className="max-w-full"
+      className="relative mx-2 h-[54px] text-[12px] leading-4 tabular-nums"
     >
-      <line x1={x0} y1={base} x2={x1} y2={base} stroke="var(--chart-6)" strokeWidth={3} strokeLinecap="round" />
-      <line x1={med} y1={base - 7} x2={med} y2={base + 7} stroke="var(--warning)" strokeWidth={1.6} />
-      <text x={med} y={base + 17} textAnchor="middle" fill="var(--warning)" className="font-mono" fontSize={8}>{tx("MED ")}{tx(s.median.toFixed(spec.decimals))}
-      </text>
-      <circle cx={me} cy={base} r={5} fill="var(--data)" stroke="var(--card)" strokeWidth={1.5} />
-      <text x={me} y={base - 9} textAnchor="middle" fill="var(--data)" className="font-mono font-semibold" fontSize={9.5}>
-        {tx(s.value.toFixed(spec.decimals))}%
-      </text>
-      <text x={x0} y={base + 17} fill="var(--faint)" className="font-mono" fontSize={8}>
-        {tx(spec.lo)}
-      </text>
-      <text x={x1} y={base + 17} textAnchor="end" fill="var(--faint)" className="font-mono" fontSize={8}>
-        {tx(spec.hi)}
-        {tx(overflow ? "+" : "")}
-      </text>
-    </svg>
+      <span className="absolute top-0 -translate-x-1/2 whitespace-nowrap font-semibold text-data" style={{ left: `${me}%` }}>
+        {tx(`${s.value.toFixed(spec.decimals)}%`)}
+      </span>
+      <span className="absolute inset-x-0 top-[24px] h-[3px] rounded-full bg-border" aria-hidden="true" />
+      <span className="absolute top-[18px] h-[15px] w-[1.5px] -translate-x-1/2 bg-muted-foreground" style={{ left: `${med}%` }} aria-hidden="true" />
+      <span className="absolute top-[20.5px] size-[10px] -translate-x-1/2 rounded-full bg-data ring-2 ring-card" style={{ left: `${me}%` }} aria-hidden="true" />
+      <span className="absolute left-0 top-[36px] text-faint">{tx(String(spec.lo))}</span>
+      <span className="absolute right-0 top-[36px] text-faint">{tx(`${spec.hi}${overflow ? "+" : ""}`)}</span>
+      <span className="absolute top-[36px] -translate-x-1/2 whitespace-nowrap text-muted-foreground" style={{ left: `${medLabel}%` }}>
+        {tx("median {0}", {0: s.median.toFixed(spec.decimals)})}
+      </span>
+    </div>
   );
 }
 
@@ -81,7 +72,7 @@ export function WhereItStands({
     <section>
       <SecHead
         title={tx("Where it stands")}
-        meta={tx("the {0} {1} reporting · dot = this bank · tick = median", {0: stats[0].stat.n, 1: stats[0].stat.universe})}
+        meta={tx("Among the {0} {1} reporting. The dot is this bank, the tick the median.", {0: stats[0].stat.n, 1: tx(stats[0].stat.universe)})}
         className="mb-2.5 mt-8"
       />
       <div className="border-t-2 border-foreground">
@@ -91,13 +82,11 @@ export function WhereItStands({
             className="grid items-center gap-4 border-b border-hair py-2.5 lg:grid-cols-[minmax(110px,2fr)_minmax(230px,6fr)_minmax(150px,2.7fr)]"
           >
             <div>
-              <div className="text-[12.5px] font-semibold text-foreground">{tx(spec.label)}</div>
-              <div className="text-[11.5px] text-faint">{tx(spec.sub)}</div>
+              <div className="text-[13px] font-semibold text-foreground">{tx(spec.label)}</div>
+              <div className="text-[12px] text-muted-foreground">{tx(spec.sub)}</div>
             </div>
-            <div className="overflow-x-auto">
-              <Strip s={stat} spec={spec} />
-            </div>
-            <p className="text-[11.5px] leading-snug text-muted-foreground">
+            <Strip s={stat} spec={spec} />
+            <p className="text-[13px] leading-snug text-muted-foreground">
               {tx(peerRead(spec.key, stat, ctx, tx.locale))}
             </p>
           </div>
@@ -151,13 +140,13 @@ export function Engine({
                   <div>
                     <div
                       className={cn(
-                        "text-[12.5px]",
+                        "text-[12px]",
                         r.kind === "total" ? "font-bold text-foreground" : r.kind === "sub" ? "pl-3 text-muted-foreground" : "text-foreground",
                       )}
                     >
                       {tx(r.label)}
                     </div>
-                    {r.note && <div className="text-[11.5px] text-faint">{tx(r.note)}</div>}
+                    {r.note && <div className="text-[12px] text-faint">{tx(r.note)}</div>}
                   </div>
                   <div className="relative h-2.5 rounded-[1px] bg-muted">
                     <span
@@ -182,13 +171,13 @@ export function Engine({
                 </div>
               ))}
               {gate.fundingNote && (
-                <p className="mt-2.5 text-[11.5px] leading-relaxed text-faint">{tx(gate.fundingNote)}</p>
+                <p className="mt-2.5 text-[12px] leading-relaxed text-faint">{tx(gate.fundingNote)}</p>
               )}
             </div>
           ) : (
             <div className="rounded-lg border border-dashed border-border bg-muted p-4">
-              <h4 className="text-[12.5px] font-bold text-foreground">{tx("Not derivable yet — and the page says so")}</h4>
-              <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{tx(gate.reason)}</p>
+              <h4 className="text-[12px] font-bold text-foreground">{tx("Not derivable yet — and the page says so")}</h4>
+              <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">{tx(gate.reason)}</p>
               <p className="mt-2 text-[12px] text-faint">{tx("rule: the ladder needs a ttm roe — never a blank tile")}</p>
             </div>
           )}
@@ -231,7 +220,7 @@ export function Franchise({
       <div className="grid gap-7 lg:grid-cols-2">
         <div>
           {depShare != null && (
-            <p className="mb-1 text-[12.5px] text-foreground">
+            <p className="mb-1 text-[12px] text-foreground">
               <b className="font-bold">
                 {tx(depShare > 50 ? "Funded by depositors, not markets." : "Deposit-light — still funded by its own capital.")}
               </b>{" "}{tx("Deposits cover ")}{tx(depShare.toFixed(0))}{tx("% of the balance sheet.")}</p>
@@ -246,7 +235,7 @@ export function Franchise({
               />
             ))}
           </div>
-          <div className="mt-2 flex flex-wrap gap-x-3.5 gap-y-1 text-[10.5px] text-muted-foreground">
+          <div className="mt-2 flex flex-wrap gap-x-3.5 gap-y-1 text-[12px] text-muted-foreground">
             {funding.map((f) => (
               <span key={f.label} className="inline-flex items-center gap-1.5">
                 <i className={cn("inline-block size-2 rounded-[2px]", f.className)} aria-hidden />
@@ -263,7 +252,7 @@ export function Franchise({
                   <td className="border-b border-hair py-1.5 text-right font-mono text-[12px] font-semibold tabular-nums text-foreground">
                     {tx(s.v)}
                   </td>
-                  <td className="border-b border-hair py-1.5 pl-3 text-right font-mono text-[10.5px] text-faint">
+                  <td className="border-b border-hair py-1.5 pl-3 text-right font-mono text-[12px] text-faint">
                     {tx(s.note ?? "")}
                   </td>
                 </tr>
@@ -315,7 +304,7 @@ export function MoversAndFlags({
         <Movers from={from} to={to} rows={movers} />
       </div>
       <div>
-        <SecHead title={tx("Flags")} meta={tx("rule-based — {0} firing", {0: active})} className="mb-2.5" />
+        <SecHead title={tx("Flags")} meta={tx("{0} of the rules crossed their threshold", {0: active})} className="mb-2.5" />
         {/* The Desk Flags component prints the rule under each body; an "ok" flag
             renders as the quiet no-flags line. */}
         {active > 0 ? (
@@ -328,10 +317,10 @@ export function MoversAndFlags({
             .filter((f) => f.kind === "ok")
             .map((f) => (
               <div key={f.id} className="flex gap-3 border-b border-hair py-2">
-                <span className="min-w-5 pt-0.5 font-mono text-[10px] font-semibold text-positive">—</span>
-                <p className="text-[12px] leading-relaxed">
+                <span className="min-w-5 pt-0.5 text-[12px] font-semibold text-positive">—</span>
+                <p className="text-[13px] leading-relaxed">
                   <b className="font-semibold">{tx(f.title)}.</b> {tx(f.detail)}
-                  <span className="mt-0.5 block font-mono text-[11px] text-faint">{tx(f.rule)}</span>
+                  <span className="mt-0.5 block text-[12px] text-muted-foreground">{tx(f.rule)}</span>
                 </p>
               </div>
             ))}
@@ -346,11 +335,13 @@ export { CAR_TARGET };
 export function Identity({ items }: { items: Array<{ k: string; v: React.ReactNode }> }) {
   const tx = useText();
   return (
-    <div className="mt-3 flex gap-5 overflow-x-auto whitespace-nowrap border-y border-border py-2">
+    // Wraps rather than scrolling: a phone gets a second line, not a clipped
+    // row with a scrollbar under it.
+    <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 border-y border-border py-2">
       {items.map((it) => (
-        <div key={it.k} className="flex items-baseline gap-1.5">
-          <span className="text-[12px] text-faint">{tx(it.k)}</span>
-          <span className="font-mono text-[11.5px] font-semibold tabular-nums text-foreground">{tx(it.v)}</span>
+        <div key={it.k} className="flex min-w-0 items-baseline gap-1.5">
+          <span className="text-[12px] text-muted-foreground">{tx(it.k)}</span>
+          <span className="text-[13px] font-semibold tabular-nums text-foreground">{tx(it.v)}</span>
         </div>
       ))}
     </div>

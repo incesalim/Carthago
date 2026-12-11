@@ -63,7 +63,7 @@ export interface PeerFieldSpec {
  * history, so they drop for banks with too little of it.
  */
 export const PEER_FIELDS: PeerFieldSpec[] = [
-  { key: "car", label: "Capital adequacy", sub: "CAR, §4", scale: 1, higherIsBetter: true, decimals: 1, lo: 12, hi: 30 },
+  { key: "car", label: "Capital adequacy", sub: "CAR", scale: 1, higherIsBetter: true, decimals: 1, lo: 12, hi: 30 },
   { key: "npl_ratio", label: "Asset quality", sub: "NPL ratio", scale: 100, higherIsBetter: false, decimals: 2, lo: 0, hi: 12 },
   { key: "roe", label: "Returns", sub: "ROE, TTM", scale: 100, higherIsBetter: true, decimals: 1, lo: 0, hi: 50 },
   { key: "nim", label: "Margin", sub: "NIM, TTM", scale: 100, higherIsBetter: true, decimals: 2, lo: 0, hi: 22 },
@@ -346,7 +346,7 @@ export interface BriefFlag {
   kind: "flag" | "note" | "ok";
   title: string;
   detail: string;
-  /** The literal rule, printed under the flag (automation honesty). */
+  /** The rule in plain words, printed under the flag (automation honesty). */
   rule: string;
 }
 
@@ -389,7 +389,7 @@ export function bankFlags(d: FlagInput, locale = "en"): BriefFlag[] {
         tx("CAR fell {0}pp in a quarter to {1}% — a {2}pp buffer over the {3}% target ratio", {0: Math.abs(d.carQoq).toFixed(1), 1: d.car.toFixed(1), 2: buffer.toFixed(1), 3: CAR_TARGET}) +
         `${d.carRank ? tx(", {0} of {1}", {0: ordinal(d.carRank.rank, tx.locale), 1: d.carRank.n}) : ""}` +
         `${d.assetsQoqPct != null ? tx(", while the balance sheet grew {0}% q/q", {0: d.assetsQoqPct.toFixed(1)}) : ""}.`,
-      rule: `Δcar_qoq < −1pp AND buffer < 8pp`,
+      rule: "Flags when capital adequacy falls more than 1 point in a quarter and the buffer over the target is under 8 points.",
     });
   } else if (d.car != null && d.carQoq != null && buffer != null && d.carQoq < -5 && buffer >= 8) {
     out.push({
@@ -399,7 +399,7 @@ export function bankFlags(d: FlagInput, locale = "en"): BriefFlag[] {
       detail:
         tx("CAR fell {0}pp to {1}% as the book grew", {0: Math.abs(d.carQoq).toFixed(1), 1: d.car.toFixed(1)}) +
         tx("{0}; {1}pp of buffer remains.", {0: d.assetsQoqPct != null ? tx(" {0}% q/q", {0: d.assetsQoqPct.toFixed(1)}) : "", 1: buffer.toFixed(1)}),
-      rule: `Δcar_qoq < −5pp AND buffer ≥ 8pp → note, not flag`,
+      rule: "A note, not a flag, when capital adequacy falls more than 5 points in a quarter but the buffer stays at 8 points or more.",
     });
   }
 
@@ -416,7 +416,7 @@ export function bankFlags(d: FlagInput, locale = "en"): BriefFlag[] {
       kind: "flag",
       title: "Real returns",
       detail: tx("ROE {0}% against {1}% 12-month-average CPI: {2}% in real terms.", {0: d.roe!.toFixed(1), 1: d.cpi12m!.toFixed(1), 2: `−${Math.abs(realRoePct).toFixed(1)}`}),
-      rule: `(1 + roe) / (1 + cpi_12m_avg) − 1 < 0`,
+      rule: "Flags when return on equity, deflated by 12-month average inflation, is below zero.",
     });
   }
 
@@ -430,7 +430,7 @@ export function bankFlags(d: FlagInput, locale = "en"): BriefFlag[] {
       detail:
         tx("{0} consecutive quarterly rises, to {1}%.{2}", {0: d.nplRises, 1: d.npl.toFixed(2), 2: vsMed}) +
         `${d.stage2Share != null ? tx(" Stage 2 is {0}% of the book.", {0: d.stage2Share.toFixed(1)}) : ""}`,
-      rule: `consecutive_rise(npl) ≥ 4q`,
+      rule: "Flags after four or more consecutive quarterly rises in the NPL ratio.",
     });
   }
 
@@ -449,7 +449,7 @@ export function bankFlags(d: FlagInput, locale = "en"): BriefFlag[] {
         (buildOut
           ? tx("{0} quarters of filings, within the build-out window.", {0: d.filings})
           : tx("{0} quarters of filings, past the build-out window.", {0: d.filings})),
-      rule: `cost_income > 100% · build-out = filings ≤ ${BUILD_OUT_QUARTERS}q`,
+      rule: tx("Flags when costs exceed income. A bank with {0} quarters of filings or fewer is still building out.", {0: BUILD_OUT_QUARTERS}),
     });
   }
 
@@ -460,7 +460,7 @@ export function bankFlags(d: FlagInput, locale = "en"): BriefFlag[] {
       kind: "ok",
       title: "Liquidity",
       detail: tx("LCR {0}%{1}.", {0: d.lcr!.toFixed(0), 1: d.ldr != null ? tx(" and TL+FC loan/deposit {0}%", {0: d.ldr.toFixed(0)}) : ""}),
-      rule: `lcr < 120 OR ldr > 100 → would fire; neither did`,
+      rule: "Would flag if the liquidity coverage ratio fell below 120% or loans exceeded deposits; neither did.",
     });
   }
 
@@ -493,7 +493,9 @@ export function peerRead(
 ): string {
   const tx = createText(locale);
   const gap = Math.abs(s.value - s.median);
-  const place = tx("{0} of {1}", {0: ordinal(s.rank, tx.locale), 1: s.n});
+  // Named with its universe: a rank among deposit banks must not read like
+  // the vitals' rank among every reporting bank.
+  const place = tx("{0} of {1} {2}", {0: ordinal(s.rank, tx.locale), 1: s.n, 2: tx(s.universe === "all banks" ? "banks" : s.universe)});
   // A gap that rounds to zero at the printed precision reads "at the median",
   // never "0.0pp above".
   const atMedian = (decimals: number) => Number(gap.toFixed(decimals)) === 0;

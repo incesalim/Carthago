@@ -13,16 +13,17 @@
  */
 import { useText } from "@/i18n/use-text";
 import Link from "next/link";
-import { cn } from "@/app/lib/cn";
+import type { ReactNode } from "react";
+import styles from "@/app/components/sector-report.module.css";
 
 export type BankTab = "desk" | "financials" | "risk" | "ownership" | "news";
 
 export const BANK_TABS: Array<{ id: BankTab; label: string }> = [
-  { id: "desk", label: "The Desk" },
+  { id: "desk", label: "Overview" },
   { id: "financials", label: "Financials" },
-  { id: "risk", label: "Risk & Capital" },
+  { id: "risk", label: "Risk and capital" },
   { id: "ownership", label: "Ownership" },
-  { id: "news", label: "News & Filings" },
+  { id: "news", label: "News and filings" },
 ];
 
 /** Shared by the tab strip and the Desk's links into each section. */
@@ -39,6 +40,7 @@ export function BankTabs({
   active,
   hide = [],
   query = "",
+  controls,
 }: {
   ticker: string;
   active: BankTab;
@@ -46,33 +48,23 @@ export function BankTabs({
   hide?: BankTab[];
   /** The financials controls' params, preserved across tab switches. */
   query?: string;
+  /** The chart-period control, at the strip's right end as on a chapter. */
+  controls?: ReactNode;
 }) {
   const tx = useText();
   const tabs = BANK_TABS.filter((t) => !hide.includes(t.id));
+  // The chapter toolbar (sector-report.module.css): the same pinned strip,
+  // the same tab type, the same chart-period control at its right end.
   return (
-    <nav
-      aria-label={tx("Bank sections")}
-      className="sticky top-[var(--nav-h,0px)] z-20 -mx-4 flex gap-1 overflow-x-auto border-b border-border bg-card/95 px-4 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
-    >
-      {tabs.map((t) => {
-        const href = bankTabHref(ticker, t.id, query);
-        const on = t.id === active;
-        return (
-          <Link
-            key={t.id}
-            href={href}
-            aria-current={on ? "page" : undefined}
-            className={cn(
-              "whitespace-nowrap border-b-2 px-3 py-2.5 text-[13px] transition-colors",
-              on
-                ? "border-foreground font-semibold text-foreground"
-                : "border-transparent font-normal text-muted-foreground hover:text-foreground",
-            )}
-          >
+    <div className={styles.toolbar}>
+      <nav aria-label={tx("Bank sections")} className={styles.contents} data-tabs>
+        {tabs.map((t) => (
+          <Link key={t.id} href={bankTabHref(ticker, t.id, query)} aria-current={t.id === active ? "page" : undefined}>
             {tx(t.label)}
           </Link>
-        );
-      })}
-    </nav>
+        ))}
+      </nav>
+      {controls && <div className={styles.range}><span>{tx("Chart period")}</span>{controls}</div>}
+    </div>
   );
 }

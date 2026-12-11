@@ -76,7 +76,7 @@ export default function CallTranscripts({
                 </div>
               </div>
               {c.indiscernible_count != null && c.indiscernible_count > 0 && (
-                <div className="mt-0.5 text-[10px] text-muted-foreground">
+                <div className="mt-0.5 text-[12px] text-muted-foreground">
                   {tx(nf(c.indiscernible_count, 0))}{tx(" unresolved speaker marker")}{tx(c.indiscernible_count === 1 ? "" : "s")}{tx(" in this transcript")}</div>
               )}
             </li>

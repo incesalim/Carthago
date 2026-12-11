@@ -48,7 +48,7 @@ function WaterfallView({ w }: { w: Waterfall }) {
   if (!w.renderable) {
     return (
       <div className="border-t-2 border-foreground py-6">
-        <p className="text-[12.5px] leading-relaxed text-muted-foreground">{tx(w.notes[0])}</p>
+        <p className="text-[12px] leading-relaxed text-muted-foreground">{tx(w.notes[0])}</p>
       </div>
     );
   }
@@ -113,7 +113,7 @@ function WaterfallView({ w }: { w: Waterfall }) {
             >
               {tx(fmtTl(figure))}
             </span>
-            <span className="w-12 text-right font-mono text-[10.5px] tabular-nums text-faint">
+            <span className="w-12 text-right font-mono text-[12px] tabular-nums text-faint">
               {tx(income > 0 ? `${((figure / income) * 100).toFixed(0)}%` : "--")}
             </span>
           </div>
@@ -133,7 +133,7 @@ function FlowView({ f }: { f: InterestFlow }) {
   if (!f.renderable) {
     return (
       <div className="border-t-2 border-foreground py-6">
-        <p className="text-[12.5px] leading-relaxed text-muted-foreground">{tx(f.notes[0])}</p>
+        <p className="text-[12px] leading-relaxed text-muted-foreground">{tx(f.notes[0])}</p>
       </div>
     );
   }
@@ -191,11 +191,10 @@ function FlowView({ f }: { f: InterestFlow }) {
                 x={n.labelX}
                 y={n.labelY}
                 textAnchor="middle"
-                className="fill-muted-foreground font-mono"
-                fontSize={9}
-                style={{ letterSpacing: "0.06em" }}
+                className="fill-muted-foreground tabular-nums"
+                fontSize={11.5}
               >
-                {tx(n.label.toUpperCase())} {tx(fmtTl(n.value))}
+                {tx(n.label)} {tx(fmtTl(n.value))}
               </text>
             ) : (
               <>
@@ -204,7 +203,7 @@ function FlowView({ f }: { f: InterestFlow }) {
                   y={n.labelY - 2}
                   textAnchor={n.labelAnchor}
                   className={n.hero ? "fill-data font-semibold" : "fill-foreground"}
-                  fontSize={11}
+                  fontSize={12}
                 >
                   {tx(n.label)}
                 </text>
@@ -212,8 +211,8 @@ function FlowView({ f }: { f: InterestFlow }) {
                   x={n.labelX}
                   y={n.labelY + 10}
                   textAnchor={n.labelAnchor}
-                  className="fill-muted-foreground font-mono tabular-nums"
-                  fontSize={9.5}
+                  className="fill-muted-foreground tabular-nums"
+                  fontSize={11.5}
                 >
                   {tx(fmtTl(n.value))} · {tx(n.share.toFixed(1))}%
                 </text>
@@ -291,14 +290,14 @@ export default function IncomeShape({
               onClick={() => setTab(t.id)}
               aria-pressed={tab === t.id}
               className={cn(
-                "-mb-px border-b-2 pb-1.5 text-[12.5px] transition-colors",
+                "-mb-px border-b-2 pb-1.5 text-[12px] transition-colors",
                 tab === t.id
                   ? "border-foreground text-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >
               <b className={tab === t.id ? "font-semibold" : "font-normal"}>{tx(t.title)}</b>
-              <span className="ml-1.5 text-[11px] text-faint">— {tx(t.sub)}</span>
+              <span className="ml-1.5 text-[12px] text-faint">— {tx(t.sub)}</span>
             </button>
           ))}
         </div>
@@ -310,7 +309,7 @@ export default function IncomeShape({
               onClick={() => setPeriod(p)}
               aria-pressed={p === active}
               className={cn(
-                "rounded-md px-2 py-0.5 font-mono text-[10.5px] tabular-nums transition-colors",
+                "rounded-md px-2 py-0.5 font-mono text-[12px] tabular-nums transition-colors",
                 p === active
                   ? "bg-primary/10 font-semibold text-primary"
                   : "text-muted-foreground hover:text-foreground",
@@ -323,13 +322,13 @@ export default function IncomeShape({
       </div>
 
       {shown && lead && (
-        <p className="mb-3.5 max-w-[92ch] text-[12.5px] leading-relaxed text-foreground">{tx(lead)}</p>
+        <p className="mb-3.5 max-w-[92ch] text-[12px] leading-relaxed text-foreground">{tx(lead)}</p>
       )}
 
       {tab === "waterfall" ? <WaterfallView w={waterfall} /> : <FlowView f={flow} />}
 
       {shown && notes.length > 0 && (
-        <ul className="mt-2 space-y-0.5 text-[11px] leading-relaxed text-muted-foreground">
+        <ul className="mt-2 space-y-0.5 text-[12px] leading-relaxed text-muted-foreground">
           {notes.map((n, i) => (
             <li key={i}>{tx(n)}</li>
           ))}

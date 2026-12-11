@@ -23,6 +23,7 @@ import {
   isPeerExcluded,
 } from "@/app/lib/bank_names";
 import { Vital } from "@/app/components/desk";
+import { median } from "@/app/lib/heatmap-normalize";
 import { SectorReport, ReportHeader, SectorMetrics, SectorSection, ReportDirectory, SectorFooter } from "@/app/components/sector-report";
 import Register, { type RegisterRow } from "./Register";
 
@@ -110,6 +111,10 @@ export default async function BanksPage() {
 
   const filed = rows.filter((r) => r.latest === through);
   const late = rows.filter((r) => r.latest !== through);
+  // Medians over the lending banks at the record quarter (null stays missing).
+  const medRoe = median(lenders.map((r) => r.roe));
+  const medCar = median(lenders.map((r) => r.car));
+  const medNpl = median(lenders.map((r) => r.npl));
 
   // Quarterly history for the indicator sparklines: combined assets and the
   // top-5 share, over the lending banks, only for quarters nearly every bank
@@ -140,17 +145,13 @@ export default async function BanksPage() {
         crumbs={[{ label: "Banks" }]}
         title="Banks"
         description="Every bank in Türkiye, from its audited quarterly filings: size, returns, asset quality and capital, ranked within its ownership group."
-        record={<>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(quarterLabel(through))}</b>{tx(" · {0} banks", { 0: rows.length })}</>}
+        record={<>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(quarterLabel(through))}</b>{" · "}{late.length > 0
+          ? tx("{0} of {1} banks have filed it; still on an earlier quarter: {2}", { 0: filed.length, 1: rows.length, 2: late.map((r) => r.name).join(", ") })
+          : tx("all {0} banks have filed it", { 0: rows.length })}</>}
         observations={[{ cadence: "quarterly", asOf: quarterLabel(through), source: "BRSA quarterly reports, solo" }]}
       />
 
       <SectorMetrics>
-        <Vital
-          label={tx("Banks covered")}
-          value={String(rows.length)}
-          format="raw"
-          note={tx("In {0} ownership groups.", { 0: groups.length })}
-        />
         <Vital
           label={tx("Combined assets")}
           value={combined > 0 ? trn(combined) : "—"}
@@ -170,14 +171,28 @@ export default async function BanksPage() {
           note={tx("{0}.", { 0: lenders.slice(0, 5).map((r) => r.name).join(", ") })}
         />
         <Vital
-          label={tx("Latest audited quarter")}
-          value={quarterLabel(through)}
-          format="raw"
-          note={
-            late.length > 0
-              ? tx("{0} of {1} banks have filed it. Still on an earlier quarter: {2}.", { 0: filed.length, 1: rows.length, 2: late.map((r) => r.name).join(", ") })
-              : tx("All {0} banks have filed it.", { 0: rows.length })
-          }
+          label={tx("Median return on equity")}
+          value={medRoe != null ? (medRoe * 100).toFixed(1) : "—"}
+          unit="%"
+          format="pct"
+          decimals={1}
+          note={tx("Across {0} lending banks at {1}; each bank's own figure is in the table.", { 0: lenders.filter((r) => r.roe != null).length, 1: quarterLabel(record) })}
+        />
+        <Vital
+          label={tx("Median NPL ratio")}
+          value={medNpl != null ? (medNpl * 100).toFixed(2) : "—"}
+          unit="%"
+          format="pct"
+          decimals={2}
+          note={tx("Across {0} lending banks at {1}.", { 0: lenders.filter((r) => r.npl != null).length, 1: quarterLabel(record) })}
+        />
+        <Vital
+          label={tx("Median capital adequacy")}
+          value={medCar != null ? medCar.toFixed(1) : "—"}
+          unit="%"
+          format="pct"
+          decimals={1}
+          note={tx("Across {0} lending banks at {1}.", { 0: lenders.filter((r) => r.car != null).length, 1: quarterLabel(record) })}
         />
       </SectorMetrics>
 

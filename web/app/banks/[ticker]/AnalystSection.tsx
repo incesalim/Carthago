@@ -96,7 +96,7 @@ function MemoBody({ body }: { body: string }) {
         if (b.startsWith("# ")) return null; // headline is rendered separately
         if (b.startsWith("## ")) {
           return (
-            <h4 key={i} className="pt-1 text-[11px] font-bold uppercase tracking-[0.05em] text-foreground">
+            <h4 key={i} className="pt-1 text-[12px] font-bold uppercase tracking-[0.05em] text-foreground">
               {tx(b.slice(3))}
             </h4>
           );
@@ -108,12 +108,12 @@ function MemoBody({ body }: { body: string }) {
             .filter((cells) => !cells.every((c) => /^:?-{2,}:?$/.test(c)));
           return (
             <div key={i} className="overflow-x-auto">
-              <table className="w-full border-collapse text-[11px]">
+              <table className="w-full border-collapse text-[12px]">
                 <tbody>
                   {rows.map((cells, ri) => (
                     <tr key={ri} className="border-b border-hair">
                       {cells.map((c, ci) => (
-                        <td key={ci} className={`py-1 pr-3 align-top ${ri === 0 ? "font-semibold text-foreground" : "font-mono text-[10.5px] text-muted-foreground"}`}>
+                        <td key={ci} className={`py-1 pr-3 align-top ${ri === 0 ? "font-semibold text-foreground" : "font-mono text-[12px] text-muted-foreground"}`}>
                           {tx(c)}
                         </td>
                       ))}
@@ -212,8 +212,8 @@ export default async function AnalystSection({
   const checksMeta = checks.length === 0
     ? tx("{0} · no validation results stored", { 0: latest.period })
     : failing.length === 0
-      ? tx("{0} · all {1} statement checks pass", { 0: latest.period, 1: checks.length })
-      : tx("{0} · checks fail for {1}", { 0: latest.period, 1: failing.join(", ") });
+      ? tx("{0} · all {1} statements reconcile", { 0: latest.period, 1: checks.length })
+      : tx("{0} · {1} of {2} statements reconcile; not yet: {3}", { 0: latest.period, 1: checks.length - failing.length, 2: checks.length, 3: failing.map((name) => tx(name)).join(", ") });
 
   // Only a memo that passed its fact check earns the "analyst's read" heading.
   // Without one the section is just the auditor's opinion — no placeholder,
@@ -231,15 +231,15 @@ export default async function AnalystSection({
 
       {latest.opinion_type === "qualified" && lead && (
         <details className="mb-3 border-b border-hair pb-2.5">
-          <summary className="cursor-pointer text-[11.5px] font-semibold text-primary">{tx("What the auditor said — basis for the qualified opinion")}</summary>
-          <p className="mt-1.5 text-[11.5px] italic leading-relaxed text-muted-foreground">“{tx(lead)}…”</p>
+          <summary className="cursor-pointer text-[12px] font-semibold text-primary">{tx("What the auditor said — basis for the qualified opinion")}</summary>
+          <p className="mt-1.5 text-[12px] italic leading-relaxed text-muted-foreground">“{tx(lead)}…”</p>
         </details>
       )}
 
       {hasMemo && signals.length > 0 && (
-        <p className="mb-3 text-[11px] text-muted-foreground">
+        <p className="mb-3 text-[12px] text-muted-foreground">
           {tx(signals.length)}{tx(" comparability signal")}{tx(signals.length === 1 ? "" : "s")}{tx(" this quarter:")}{" "}
-          <span className="font-mono text-[10px]">
+          <span className="font-mono text-[12px]">
             {tx(signals.map((s) => `${s.signal_type} [${s.severity}]`).join(" · "))}
           </span>
         </p>
