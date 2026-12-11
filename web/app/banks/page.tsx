@@ -14,7 +14,6 @@
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { bankSummaries } from "@/app/lib/audit";
 import { heatmapPanel, latestCommonPeriod } from "@/app/lib/heatmap";
 import {
@@ -23,7 +22,8 @@ import {
   BANK_TYPE_BADGE_LABELS,
   isPeerExcluded,
 } from "@/app/lib/bank_names";
-import { Colophon, Depth, DeskHeader, SecHead, Vital, Vitals } from "@/app/components/desk";
+import { Vital } from "@/app/components/desk";
+import { SectorReport, ReportHeader, SectorMetrics, SectorSection, ReportDirectory, SectorFooter } from "@/app/components/sector-report";
 import Register, { type RegisterRow } from "./Register";
 
 export const dynamic = "force-dynamic";
@@ -107,137 +107,97 @@ export default async function BanksPage() {
   const combined = lenders.reduce((s, r) => s + r.assets, 0);
   const top5 = lenders.slice(0, 5).reduce((s, r) => s + r.assets, 0);
   const top5Share = combined > 0 ? (top5 / combined) * 100 : null;
-  const largest = lenders[0] ?? null;
 
   const filed = rows.filter((r) => r.latest === through);
   const late = rows.filter((r) => r.latest !== through);
-  const fullRun = rows.filter((r) => r.periods === maxPeriods).length;
-  const quarters = rows.reduce((s, r) => s + r.periods, 0);
-  const young = rows
-    .filter((r) => r.periods < YOUNG_QUARTERS)
-    .sort((a, b) => a.periods - b.periods);
+
+  // Quarterly history for the indicator sparklines: combined assets and the
+  // top-5 share, over the lending banks, only for quarters nearly every bank
+  // has filed (a half-filed latest quarter would read as a collapse).
+  const lenderSet = new Set(lenders.map((r) => r.ticker));
+  const byPeriod = new Map<string, number[]>();
+  for (const r of panel) {
+    if (!lenderSet.has(r.bank_ticker) || r.total_assets == null) continue;
+    const list = byPeriod.get(r.period) ?? [];
+    list.push(r.total_assets);
+    byPeriod.set(r.period, list);
+  }
+  const quorum = Math.max(...[...byPeriod.values()].map((v) => v.length), 1) * 0.9;
+  const history = [...byPeriod.entries()]
+    .filter(([, v]) => v.length >= quorum)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(-13);
+  const assetSeries = history.map(([period, v]) => ({ period, value: v.reduce((x, y) => x + y, 0) / 1e3 }));
+  const shareSeries = history.map(([period, v]) => {
+    const sorted = [...v].sort((x, y) => y - x);
+    const total = sorted.reduce((x, y) => x + y, 0);
+    return { period, value: total > 0 ? (sorted.slice(0, 5).reduce((x, y) => x + y, 0) / total) * 100 : null };
+  });
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-6 lg:px-9">
-      <DeskHeader
-        title={tx("Banks")}
-        record={
-          <>{tx("Record ")}<b className="font-normal text-foreground">{tx(quarterLabel(through))}</b> ·{" "}
-            {tx(rows.length)}{tx(" banks · audited BRSA quarterly filings")}</>
-        }
-        right="every figure computed from source series"
+    <SectorReport>
+      <ReportHeader
+        crumbs={[{ label: "Banks" }]}
+        title="Banks"
+        description="Every bank in Türkiye, from its audited quarterly filings: size, returns, asset quality and capital, ranked within its ownership group."
+        record={<>{tx("Record ")}<b className="font-normal text-foreground">{tx(quarterLabel(through))}</b>{tx(" · {0} banks", { 0: rows.length })}</>}
+        observations={[{ cadence: "quarterly", asOf: quarterLabel(through), source: "BRSA quarterly reports, solo" }]}
       />
 
-      <SecHead
-        title={tx("The vitals")}
-        meta={tx("coverage · recency · size · depth")}
-        className="mb-2.5 mt-6"
-      />
-      <Vitals cols={6}>
+      <SectorMetrics>
         <Vital
           label={tx("Banks covered")}
           value={String(rows.length)}
-          note={
-            <>
-              {tx(groups.length)}{tx(" ownership groups — head to head at")}{" "}
-              <Link href="/cross-bank" className="font-semibold text-primary">{tx("/cross-bank")}</Link>
-            </>
-          }
-        />
-        <Vital
-          label={tx("Latest audited quarter")}
-          value={quarterLabel(through)}
-          note={
-            late.length > 0 ? (
-              <>
-                {tx(filed.length)}{tx(" of ")}{tx(rows.length)}{tx(" have filed it ·")}{" "}
-                <b className="font-semibold text-warning">
-                  {tx(late.map((r) => r.name).join(", "))}
-                </b>{" "}{tx("still on ")}{tx(late[0].latest)}
-              </>
-            ) : (
-              tx("all {0} banks have filed it", {0: rows.length})
-            )
-          }
+          format="raw"
+          note={tx("In {0} ownership groups.", { 0: groups.length })}
         />
         <Vital
           label={tx("Combined assets")}
           value={combined > 0 ? trn(combined) : "—"}
           unit="trn"
-          note={
-            largest ? (
-              <>{tx("largest: ")}<b className="font-semibold text-foreground">{tx(largest.name)}</b>{" "}
-                {tx(trn(largest.assets))}{tx(" trn")}</>
-            ) : (
-              "sum of the latest balance sheets"
-            )
-          }
+          format="trn"
+          decimals={1}
+          series={assetSeries}
+          note={tx("Solo audited balance sheets at quarter end. The sector overview uses the monthly bulletin, a later month.")}
         />
         <Vital
           label={tx("Top-5 asset share")}
           value={top5Share != null ? top5Share.toFixed(1) : "—"}
           unit="%"
-          note={tx("held by {0}", {0: lenders.slice(0, 5).map((r) => r.ticker).join(" · ")})}
+          format="pct"
+          decimals={1}
+          series={shareSeries}
+          note={tx("{0}.", { 0: lenders.slice(0, 5).map((r) => r.name).join(", ") })}
         />
         <Vital
-          label={tx("Bank-quarters archived")}
-          value={quarters.toLocaleString("en-US")}
-          note={tx("{0} banks carry the full {1}-quarter run", {0: fullRun, 1: maxPeriods})}
-        />
-        <Vital
-          label={tx("Under three years")}
-          value={String(young.length)}
+          label={tx("Latest audited quarter")}
+          value={quarterLabel(through)}
+          format="raw"
           note={
-            young.length > 0 ? (
-              <>{tx("youngest: ")}<b className="font-semibold text-foreground">{tx(young[0].name)}</b> —{" "}
-                {tx(young[0].periods)}{tx(" quarters filed")}</>
-            ) : (
-              "every bank carries three years or more"
-            )
+            late.length > 0
+              ? tx("{0} of {1} banks have filed it. Still on an earlier quarter: {2}.", { 0: filed.length, 1: rows.length, 2: late.map((r) => r.name).join(", ") })
+              : tx("All {0} banks have filed it.", { 0: rows.length })
           }
         />
-      </Vitals>
+      </SectorMetrics>
 
-      {/* ---- the read ---- */}
-      {largest && (
-        <p className="mt-4 max-w-[82ch] border-l-2 border-foreground pl-3 text-[13.5px] leading-relaxed text-foreground">{tx("The five largest banks hold")}{" "}
-          <span className="font-mono tabular-nums">{tx(top5Share?.toFixed(1))}%</span>{tx(" of the")}{" "}
-          <span className="font-mono tabular-nums">{tx(trn(combined))}{tx(" trn")}</span>{tx(" on file, and")}{" "}
-          <b className="font-semibold">{tx(largest.name)}</b>{tx(" alone holds")}{" "}
-          <span className="font-mono tabular-nums">
-            {tx(((largest.assets / combined) * 100).toFixed(1))}%
-          </span>
-          .{" "}
-          {late.length === 1 ? (
-            <>
-              <b className="font-semibold">{tx(late[0].name)}</b>{tx(" is the only bank yet to file")}{" "}
-              {tx(quarterLabel(through))}{tx(" — it is still on ")}{tx(late[0].latest)}.{" "}
-            </>
-          ) : late.length > 1 ? (
-            <>
-              <span className="font-mono tabular-nums">{tx(late.length)}</span>{tx(" banks have not filed")}{" "}
-              {tx(quarterLabel(through))}{tx(" yet.")}{" "}
-            </>
-          ) : null}
-          {young.length > 0 && (
-            <>
-              <span className="font-mono tabular-nums">{tx(young.length)}</span>{tx(" banks carry under three years of audited history, the youngest being")}{" "}
-              <b className="font-semibold">{tx(young[0].name)}</b>{tx(" at")}{" "}
-              <span className="font-mono tabular-nums">{tx(young[0].periods)}</span>{tx(" quarters.")}</>
-          )}
-        </p>
-      )}
+      <SectorSection
+        id="register"
+        title="All banks"
+        description={tx("Ratios at {0}. Group rows show the group’s total assets and its median ratios, so each bank reads against its own peers.", { 0: quarterLabel(record) })}
+      >
+        <Register rows={rows} groups={groups} latest={through} maxPeriods={maxPeriods} youngQuarters={YOUNG_QUARTERS} />
+      </SectorSection>
 
-      <Depth>
-        <Register rows={rows} groups={groups} latest={through} maxPeriods={maxPeriods} />
-
-        <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-hair pt-3">
-          <Link href="/actions" className="text-[12.5px] font-semibold text-primary">{tx("Bank actions (KAP filings, classified) →")}</Link>
-          <Link href="/regulation" className="text-[12.5px] font-semibold text-primary">{tx("TCMB & BDDK regulation →")}</Link>
-        </div>
-      </Depth>
-
-      <Colophon />
-    </main>
+      <ReportDirectory
+        title="Related"
+        links={[
+          { href: "/cross-bank", title: "Compare", description: "Banks side by side, metric by metric" },
+          { href: "/ownership", title: "Ownership", description: "Shareholders and subsidiaries" },
+          { href: "/actions", title: "Actions", description: "Buybacks, issues and capital events" },
+        ]}
+      />
+      <SectorFooter />
+    </SectorReport>
   );
 }

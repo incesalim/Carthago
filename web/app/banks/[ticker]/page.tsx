@@ -1358,8 +1358,9 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
     <main className="mx-auto w-full max-w-[1200px] px-4 py-8 sm:px-6 lg:px-8">
       {/* Only the bank's tabs pin, docked under the site header (--nav-h):
           pinning the whole bank header as well kept a quarter of the screen
-          as chrome. The header opts out of its own sticky (sticky={false}). */}
-      <div>
+          as chrome. The header opts out of its own sticky (sticky={false}).
+          No wrapper element: a sticky child can't leave its parent's box. */}
+      <>
         <PageHeader
           eyebrow={tx(ticker)}
           title={
@@ -1377,7 +1378,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         </PageHeader>
 
         <BankTabs ticker={ticker} active={tab} hide={hiddenTabs} query={finQuery} />
-      </div>
+      </>
 
       {/* ══ THE DESK ═══════════════════════════════════════════════════════
           The brief: who this bank is, where it stands in the field, what moved,
