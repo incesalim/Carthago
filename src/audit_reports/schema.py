@@ -415,6 +415,9 @@ CREATE INDEX IF NOT EXISTS idx_bank_rp_sector
 --   collections         recoveries during the period
 --   write_offs          write-downs against the balance sheet
 --   sold                NPL portfolio sales
+--                       (the four outflows are magnitudes the roll-forward
+--                       subtracts, positive however printed; a negative is a
+--                       printed reversal — see npl_movement.outflow_cells)
 --   fx_diff             FX revaluation (rare; GARAN-style banks only)
 --   accrual_movement    signed change in NPL interest/profit-share accruals
 --   other_movement      separately disclosed signed other/reclassification flow

@@ -149,6 +149,7 @@ _ROW_LABELS: list[tuple[str, str]] = [
     ("collections", "collections"),
     # Write-offs
     ("kayıttan düşülen", "write_offs"),
+    ("kayıttan silinen", "write_offs"),  # KLNMA 2022Q1-Q2
     ("aktiften silinen", "write_offs"),
     ("write down / write-offs", "write_offs"),
     ("write down/write-offs", "write_offs"),
@@ -217,6 +218,23 @@ _ROW_LABELS_SORTED = sorted(_ROW_LABELS, key=lambda kv: -len(kv[0]))
 # Reductions to the NPL stock — stored as positive magnitudes regardless of how
 # a bank signs them in the PDF.
 _OUTFLOW_KEYS = {"transfers_out", "collections", "write_offs", "sold"}
+
+
+def outflow_cells(values):
+    """The III/IV/V cells of an outflow row as the magnitudes the roll-forward
+    subtracts.
+
+    Banks print outflows either unsigned ("Tahsilat (-) 829.970") or in
+    parentheses ("(8.115)"); both are stored positive. A row that prints its
+    outflows in parentheses and one cell without them prints a reversal: ING
+    2026Q3 "Kayıttan düşülen (-) - (9) 25" closes group V at 1,168 only with
+    the 25 added back. That cell is stored negative, so opening + flows −
+    outflows = closing holds as printed.
+    """
+    signed = [v for v in values if v]
+    if any(v < 0 for v in signed) and any(v > 0 for v in signed):
+        return tuple(None if v is None else (-v or 0.0) for v in values)
+    return tuple(None if v is None else abs(v) for v in values)
 
 
 # Heading detector — the page must mention NPL movement / hareket explicitly.
@@ -401,7 +419,10 @@ def _merge_wrapped_labels(lines: list[str]) -> list[str]:
             if _THREE_NUMS_TAIL.search(nxt) and (
                     re.match(r"^(?:performing\s+)?loans?\b", nxt, re.IGNORECASE)
                     or _THREE_NUMS_TAIL.match(nxt)
-                    or re.fullmatch(r"\([+-]\)\s+" + _THREE_NUMS_TAIL.pattern, nxt)):
+                    or re.fullmatch(r"\([+-]\)\s+" + _THREE_NUMS_TAIL.pattern, nxt)
+                    # HALKB splits at "non-|perfmorming (+)" (its own typo).
+                    or re.fullmatch(r"perf\w*\s+(?:loans?\s+)?\([+-]\)\s+"
+                                    + _THREE_NUMS_TAIL.pattern, nxt, re.IGNORECASE)):
                 out.append(cur_s + " " + nxt)
                 i += 2
                 continue
@@ -417,6 +438,18 @@ def _merge_wrapped_labels(lines: list[str]) -> list[str]:
                 and _match_row_label(cur_s) in {"closing_balance", "provision", "net_balance"}
                 and _THREE_NUMS_TAIL.match(lines[i + 1].strip())):
             out.append(cur_s + " " + lines[i + 1].strip())
+            i += 2
+            continue
+        # The reverse split: the three cells sit a few points ABOVE their
+        # balance label (COLENDI 2026Q1: "- - -" then "Önceki Dönem Sonu
+        # Bakiyesi"). Only a pure three-cell line, only before a numberless
+        # opening / closing balance label.
+        if (i + 1 < len(lines)
+                and _THREE_NUMS_TAIL.fullmatch(cur_s)
+                and not re.search(r"[^\W\d_]", cur_s)
+                and not re.search(r"\d", lines[i + 1])
+                and _match_row_label(lines[i + 1].strip()) in {"opening_balance", "closing_balance"}):
+            out.append(lines[i + 1].strip() + " " + cur_s)
             i += 2
             continue
         out.append(cur)
@@ -543,7 +576,9 @@ def _extract_from_block(page_idx: int, text: str) -> list[NplGroupRow]:
             seen_additions = True
         # Store outflows as positive magnitudes — ALNTF prints them parenthesised
         # (negative); the roll-forward (and other banks) treat them as positive.
-        if key in _OUTFLOW_KEYS or key == "provision":
+        if key in _OUTFLOW_KEYS:
+            n3, n4, n5 = outflow_cells((n3, n4, n5))
+        elif key == "provision":
             n3, n4, n5 = (abs(x) if x is not None else None for x in (n3, n4, n5))
         setattr(cur["III"], key, n3)
         setattr(cur["IV"],  key, n4)
@@ -635,7 +670,7 @@ def _extract_with_sparse_columns(
         implied = row.opening_balance
         for key in flow_keys:
             value = getattr(row, key) or 0.0
-            implied += -abs(value) if key in _OUTFLOW_KEYS else value
+            implied += -value if key in _OUTFLOW_KEYS else value
         # At most ten independently rounded source terms; no percentage-based
         # tolerance that could bless a substantial missing flow on a large bank.
         if (abs(implied - row.closing_balance) > 5
