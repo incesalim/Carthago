@@ -6,6 +6,15 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Peer bands on the bank page's trends (2026-12-11)
+
+The six trend panels on a bank page now show the bank against its peers over
+time, not only today: a grey band for the middle half of its licence class
+each quarter and a dashed median, from the fleet panel the page already loads
+(no new query). `SmallMultiplesTrend` takes optional `bands`; the CSV export
+adds the three peer columns. Tested in `bank-brief.test.ts`; rendered in light
+and dark on a preview page. Open: check on the live site after deploy.
+
 ### Audit validators measured, rounding fixed, cross-filing checks (2026-12-11)
 
 Measured every audit validator by fault injection over the live snapshot

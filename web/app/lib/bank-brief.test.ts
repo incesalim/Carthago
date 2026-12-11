@@ -3,6 +3,7 @@ import {
   bandOf,
   bankFlags,
   engineGate,
+  peerBands,
   peerRead,
   peerStat,
   realGrowth,
@@ -306,5 +307,50 @@ describe("the build-out guard", () => {
 
   it("says only that costs exceed income when the age is unknown", () => {
     expect(peerRead("cost_income", s, {})).toBe("33rd of 34. Costs exceed income.");
+  });
+});
+
+describe("peerBands", () => {
+  // Ten deposit banks (state/private codes) plus ME, across two quarters.
+  const deposit = ["ZIRAAT", "HALKB", "VAKBN", "AKBNK", "ISCTR", "YKBNK", "SKBNK", "ANADOLU", "FIBA"];
+  const q = (period: string, bump: number) => [
+    ...deposit.map((t, i) => row(t, { period, car: 14 + i + bump })),
+    row("EXIMBANK_LIKE", { period, car: 85 }), // not a deposit bank: outside the band
+  ];
+
+  it("bands the class quarter by quarter, leaving the bank out of its own band", () => {
+    const panel = [...q("2025Q4", 0), ...q("2026Q1", 1), row("GARAN", { period: "2025Q4", car: 99 }), row("GARAN", { period: "2026Q1", car: 99 })];
+    // GARAN is a private deposit bank; its 99 must not move the band.
+    const b = peerBands(panel, "GARAN", "car", 1, 8)!;
+    expect(b.universe).toBe("deposit banks");
+    expect(b.rows.map((r) => r.period)).toEqual(["2025Q4", "2026Q1"]);
+    const [q4, q1] = b.rows;
+    expect(q4.n).toBe(9);
+    expect(q4.mid).toBeCloseTo(18); // median of 14..22
+    expect(q4.lo).toBeCloseTo(16);
+    expect(q4.hi).toBeCloseTo(20);
+    expect(q1.mid).toBeCloseTo(19);
+  });
+
+  it("gives a quarter with too few peers a null band, not a band of three", () => {
+    const panel = [
+      ...q("2026Q1", 0),
+      ...deposit.slice(0, 3).map((t) => row(t, { period: "2025Q4", car: 15 })),
+      row("GARAN", { period: "2025Q4", car: 16 }),
+      row("GARAN", { period: "2026Q1", car: 16 }),
+    ];
+    const b = peerBands(panel, "GARAN", "car", 1, 8)!;
+    expect(b.rows[0]).toMatchObject({ period: "2025Q4", lo: null, mid: null, hi: null, n: 3 });
+    expect(b.rows[1].mid).not.toBeNull();
+  });
+
+  it("returns null when no quarter can be banded or the bank has no rows", () => {
+    expect(peerBands(field, "C", "car", 1, 50)).toBeNull();
+    expect(peerBands(field, "NOPE", "car", 1)).toBeNull();
+  });
+
+  it("scales fractions like peerStat", () => {
+    const panel = [...deposit.map((t, i) => row(t, { npl_ratio: 0.02 + i / 1000 })), row("GARAN", { npl_ratio: 0.01 })];
+    expect(peerBands(panel, "GARAN", "npl_ratio", 100, 8)!.rows[0].mid).toBeCloseTo(2.4);
   });
 });

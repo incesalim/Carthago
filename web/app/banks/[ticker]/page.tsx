@@ -81,6 +81,7 @@ import {
   PEER_FIELDS,
   bankFlags,
   engineGate,
+  peerBands,
   peerStat,
   risingStreak,
 } from "@/app/lib/bank-brief";
@@ -609,6 +610,13 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   ] as const;
   const trendRows = TREND_KEYS.flatMap(([code, key, scale]) =>
     perfRows.map((r) => ({ period: r.period, bank_type_code: code, value: r[key] != null ? (r[key] as number) * scale : null })),
+  );
+  // Peer bands behind each panel: the middle half of the bank's licence class
+  // (bank-brief.ts peerBands, same boundary as "Where it stands").
+  const trendBands = TREND_KEYS.map(([code, key, scale]) => [code, peerBands(heatmap, ticker, key, scale)] as const);
+  const bandUniverse = trendBands.find(([, b]) => b != null)?.[1]?.universe;
+  const trendBandRows = Object.fromEntries(
+    trendBands.filter(([, b]) => b != null && b.universe === bandUniverse).map(([code, b]) => [code, b!.rows]),
   );
   const trendLabels = Object.fromEntries(
     TREND_KEYS.filter(([code]) => trendRows.some((r) => r.bank_type_code === code && r.value != null))
@@ -1414,7 +1422,13 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
             data={trendRows}
             seriesLabels={trendLabels}
             title={tx("Trends")}
-            description={tx("Audited quarterly filings, this bank. Each panel has its own scale.")}
+            description={
+              bandUniverse
+                ? tx("Audited quarterly filings. The grey band is the middle half of {0} each quarter; each panel has its own scale.", { 0: tx(bandUniverse) })
+                : tx("Audited quarterly filings, this bank. Each panel has its own scale.")
+            }
+            bands={trendBandRows}
+            bandLabel={bandUniverse}
             yFormat="pct"
             decimals={1}
             deltaPeriods={4}
