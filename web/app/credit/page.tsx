@@ -25,12 +25,12 @@ import {
 } from "@/app/lib/metrics";
 import {
   ChartRow,
-  Movers,
   SecHead,
   Vital,
-  type MoverRow,
 } from "@/app/components/desk";
 import { lastVal, monthLabel, signedPp, valAgo } from "@/app/lib/desk";
+import { metricChange } from "@/app/lib/overview";
+import { shiftMonth } from "@/app/lib/as-of";
 import { claim, runPhrase } from "@/app/lib/prose";
 import {
   annualizeGrowth,
@@ -48,10 +48,7 @@ import SectorBreakdown from "@/app/components/SectorBreakdown";
 import { loadCreditStructure } from "@/app/lib/sector-credit";
 import SectorTrend from "@/app/components/SectorTrend";
 import StackedArea from "@/app/components/StackedArea";
-import Takeaway from "@/app/components/Takeaway";
-import { creditInsights } from "@/app/lib/insights";
 import { seriesFinding } from "@/app/lib/chart-findings";
-import { withLlmHeadline } from "@/app/lib/read-headlines";
 import { cpiYoYByMonth, nominalVsReal, REAL_TERMS_LABELS } from "@/app/lib/real-terms";
 import Attribution from "@/app/components/Attribution";
 import Bridge from "./Bridge";
@@ -285,19 +282,6 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
     return out;
   })();
 
-  // "The Read" — deterministic, computed from the same series the charts show.
-  const read = creditInsights({
-    yoy: yoySector,
-    mom4: mom4Sector,
-    fxAdjusted13w: fxAdj13w,
-    yoyState,
-    yoyPrivate,
-    fxShare,
-    cardsYoY: consCards,
-    smeYoY: smeSector,
-    bridge,
-  }, tx.locale);
-  const readData = await withLlmHeadline("credit", read, tx.locale);
 
   // ---- the vitals — every figure computed from the series above -------------
   const recWeek = weekLabel(loansSector.at(-1)?.period);
@@ -334,32 +318,6 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
   const gplHotRun = trailingRunVs(consGpl, yoySector, (v, o) => v > o);
   const unsecuredHotRun = Math.min(cardsHotRun, gplHotRun);
 
-  // ---- movers — which book accelerated, vs 13 weeks ago ---------------------
-  const moverRows: MoverRow[] = (
-    [
-      ["Commercial", commercialYoY],
-      ["SME", smeSector],
-      ["Retail cards", consCards],
-      ["Gen. purpose", consGpl],
-      ["Housing", consHousing],
-      ["Auto", consAuto],
-    ] as [string, Pt[]][]
-  )
-    .map(([label, s]) => ({
-      label,
-      prev: valAgo(s as TimeSeriesRow[], 13),
-      curr: lastVal(s as TimeSeriesRow[]),
-      fmt: (v: number) => `${v.toFixed(1)}%`,
-      deltaDecimals: 1,
-      good: "neutral" as const,
-    }))
-    .filter((r) => r.curr != null)
-    .sort((a, b) => {
-      const da = a.curr != null && a.prev != null ? a.curr - a.prev : -Infinity;
-      const db = b.curr != null && b.prev != null ? b.curr - b.prev : -Infinity;
-      return db - da;
-    });
-
   const consMixSeries = [
     { key: "Housing", label: "Housing" },
     { key: "Auto", label: "Auto" },
@@ -381,6 +339,20 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
   const realWeek = weekLabel(bridge.asOfReal, false);
   const headlinePct = bridge.nominal != null ? `${bridge.nominal.toFixed(1)}%` : "the headline";
 
+  // ---- what changed — computed lines at the chapter's month ----------------
+  // Weekly series, so no "months in a row" runs: each line is the change
+  // against the last week of the same month a year earlier.
+  const chapterMonth = asOf?.month ?? loansSector.at(-1)?.period.slice(0, 7) ?? "";
+  const compare12 = shiftMonth(chapterMonth, -12);
+  const changes = chapterMonth
+    ? [
+        metricChange("Loan growth, 52w", yoySector, chapterMonth, compare12, 1, tx, false),
+        metricChange("FX-adjusted momentum, 13w ann.", fxAdj13w, chapterMonth, compare12, 1, tx, false),
+        metricChange("Real, constant-FX growth, 52w", realFxAdjSeries, chapterMonth, compare12, 1, tx, false),
+        metricChange("FX share of loans", fxShare, chapterMonth, compare12, 1, tx, false),
+      ].filter((c): c is NonNullable<typeof c> => c != null)
+    : [];
+
   return (
     <SectorReport>
 <SectorHeader asOf={asOf} sector="credit" record={<>{tx("Record ")}<b className="font-normal text-foreground">{tx("week ending {0}", { 0: recWeek })}</b>{tx(" · vs ")}{tx(vsWeek)}
@@ -399,7 +371,7 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
             basis: "Monthly sector allocation, maturity, SME and non-cash lending",
           },
         ]} />
-<SectorContents sections={[{id: "overview", label: "Key indicators"}, {id: "growth", label: "Credit momentum"}, {id: "contributions", label: "Growth contributions"}, {id: "bank-groups", label: "Bank groups"}, {id: "economic-sectors", label: "Economic sectors and maturities"}, {id: "retail", label: "Retail lending"}, {id: "sme", label: "SME loans"}, {id: "guarantees", label: "Non-cash lending"}, {id: "real-growth", label: "Real growth"}]} controls={<GlobalRangeSelector compact />} />
+<SectorContents sections={[{id: "overview", label: "Key indicators"}, {id: "changes", label: "What changed"}, {id: "growth", label: "Credit momentum"}, {id: "contributions", label: "Growth contributions"}, {id: "bank-groups", label: "Bank groups"}, {id: "retail", label: "Retail lending"}, {id: "sme", label: "SME loans"}, {id: "real-growth", label: "Real growth"}, {id: "reference", label: "More from the bulletin"}]} controls={<GlobalRangeSelector compact />} />
 <SectorOpening><SectorMetrics><Vital
           label={tx("FX-adjusted momentum, 13w ann.")}
           observation={{ cadence: "weekly", asOf: fxAdj13w.at(-1)?.period }}
@@ -444,28 +416,27 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
           }
         /></SectorMetrics>
 </SectorOpening>
-<SectorSection id="growth" title={tx("Credit momentum")} description={tx("Currency-adjusted lending momentum and the short-term nominal pace.")}>
-<SectorGrid>
+<SectorSection id="changes" title={tx("What changed")} description={tx("Computed from the weekly bulletin for {0}.", { 0: monthLabel(chapterMonth) })}>
+        {changes.length === 0
+          ? <p className="text-[14px] text-muted-foreground">{tx("No published observations in the selected period.")}</p>
+          : <ul className="divide-y divide-hair border-y border-hair">
+              {changes.map((c) => <li key={c.label} className="py-2.5 text-[15px] leading-relaxed text-foreground">
+                <strong className="font-semibold">{c.label}</strong>{" "}{c.text}
+              </li>)}
+            </ul>}
+      </SectorSection>
+<SectorSection id="growth" title={tx("Credit momentum")} description={tx("Currency-adjusted lending momentum, sector and public and private banks.")}>
+<SectorGrid columns={1}>
 <SectorTrend data={momentumByGroup} seriesLabels={{
   [WEEKLY_BANK_TYPES.SECTOR]: "Sector", [WEEKLY_BANK_TYPES.STATE]: "State", [WEEKLY_BANK_TYPES.PRIVATE]: "Private",
 }} hero={WEEKLY_BANK_TYPES.SECTOR} title={tx("FX-adjusted credit growth, 13-week annualised")}
   description={tx("Sector, public and private banks · exchange-rate valuation effects excluded")}
   source={tx("Source: BDDK weekly bulletin · TCMB USD/TRY. Foreign-currency loans are valued at the base week's exchange rate; the FX book is assumed to be in US dollars.")}
   yFormat="pct" decimals={1} height={300} zeroLine plain />
-<SectorTrend height={280}
-              data={mom4Sector}
-              seriesLabels={{ [WEEKLY_BANK_TYPES.SECTOR]: "Sector" }}
-              title={tx("Loan Growth 4w (annualized %) — sector")}
-              yFormat="pct"
-              decimals={1}
-              zeroLine
-              plain
-            />
 </SectorGrid>
-<Takeaway data={readData} variant="report" />
 </SectorSection>
 <SectorSection id="contributions" title={tx("Growth contributions")} description={tx("Contribution by loan type to annual sector growth, in percentage points.")}>
-<SectorGrid>
+<SectorGrid columns={1}>
         <SectorPanel>
           <SecHead
             title={tx("Where the {0} came from", { 0: headlinePct })}
@@ -492,10 +463,6 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
             }
           />
         </SectorPanel>
-        <SectorPanel>
-          <SecHead title={tx("Period changes")} meta={tx("52w growth · vs 13 weeks ago")} className="mb-2.5" />
-          <Movers from="13w ago" to="Now" rows={moverRows} />
-        </SectorPanel>
       </SectorGrid>
 </SectorSection>
 <SectorSection id="bank-groups" title={tx("Bank groups")} description={tx("Loan growth by bank ownership and currency.")}>
@@ -508,9 +475,7 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
           decimals={1}
           note={
             stateNow != null && privNow != null && gapNow != null ? (
-              <>{tx(gapNow >= 0
-                ? "State-bank growth is {0}, versus {1} for private banks; state banks lead the cycle."
-                : "State-bank growth is {0}, versus {1} for private banks; private banks lead the cycle.",
+              <>{tx("State-bank growth is {0}, versus {1} for private banks.",
                 { 0: fmtPct(stateNow), 1: fmtPct(privNow) })}</>
             ) : undefined
           }
@@ -529,54 +494,8 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
                 zeroLine
                 plain
               />
-<SectorGrid columns={3}>
-<SectorBreakdown
-  data={yoyByBank.map(row => ({id: row.bank_type_code, label: WEEKLY_BANK_TYPE_LABELS[row.bank_type_code], values: {growth: row.value}}))}
-  series={[{key: "growth", label: "Annual growth"}]} mode="ranking" format="pct" decimals={1}
-  title={tx("Loan YoY by group · {0}", { 0: yoyByBank[0]?.period ?? "" })}
-  asOf={yoyByBank[0]?.period} />
-<SectorTrend height={280}
-              data={yoyPubPriv}
-              seriesLabels={{
-                [WEEKLY_BANK_TYPES.PRIVATE]: "Private",
-                [WEEKLY_BANK_TYPES.STATE]: "State",
-              }}
-              title={tx("Total Credit YoY — Public vs Private")}
-              yFormat="pct"
-              decimals={1}
-              zeroLine
-              plain
-            />
-<SectorTrend height={280}
-              data={tlYoyPubPriv}
-              seriesLabels={{
-                [WEEKLY_BANK_TYPES.PRIVATE]: "Private",
-                [WEEKLY_BANK_TYPES.STATE]: "State",
-              }}
-              title={tx("TL Loans YoY — Public vs Private")}
-              yFormat="pct"
-              decimals={1}
-              zeroLine
-              plain
-            />
-</SectorGrid>
 </SectorSection>
-<SectorSection id="economic-sectors" title={tx("Economic sectors and maturities")} description={tx("Monthly credit allocation by economic activity and the maturity profile of loan products.")}>
-<SectorGrid columns={1}>
-<SectorBreakdown data={structure.sectorDistribution.data} series={[{key: "credit", label: "Gross cash credit"}]}
-  mode="ranking" format="bn" decimals={0} asOf={structure.sectorDistribution.asOf ?? undefined}
-  title={tx("Credit by economic activity")}
-  description={tx("Main economic sectors · gross cash credit, including non-performing loans")}
-  source={tx("Source: BDDK monthly Table 5. Main sectors are mutually exclusive; manufacturing sub-sectors are not added again. Retail and other unallocated lending are outside this comparison. Source thousands of TL converted to millions of TL.")} />
-<SectorBreakdown data={structure.maturities.data} series={[{key: "short", label: "Short term"}, {key: "long", label: "Medium and long term"}]}
-  mode="composition" percent format="bn" decimals={0} asOf={structure.maturities.asOf ?? undefined}
-  title={tx("Maturity profile by loan type")}
-  description={tx("Each row represents 100% of that loan type; the exact amounts remain available.")}
-  source={tx("Source: BDDK monthly Table 3. Published short-term and medium/long-term classifications; these are not remaining maturities or interest repricing dates. Missing or unreconciled components are not estimated.")} />
-</SectorGrid>
-<p className="text-[13px] text-muted-foreground"><Link href="/asset-quality#sector-risk" className="font-medium text-primary">{tx("Asset Quality")}</Link>{" · "}{tx("Manufacturing sub-sectors and SME credit quality")}</p>
-</SectorSection>
-<SectorSection id="retail" title={tx("Retail lending")} description={<>{tx("Housing, auto, general-purpose loans and credit cards: volumes, shares and growth.")}{" "}{claim(consLead.length === 2, tx("The composition behind the attribution bars — {0} & {1} lead the consumer book.", { 0: consLead[0], 1: consLead[1] }))}</>}>
+<SectorSection id="retail" title={tx("Retail lending")} description={<>{tx("Housing, auto, general-purpose loans and credit cards: volumes, shares and growth.")}{" "}{claim(consLead.length === 2, tx("{0} and {1} are the two largest parts of the consumer book.", { 0: tx(consLead[0]), 1: tx(consLead[1]) }))}</>}>
 <Vital
           label={tx("Unsecured retail loan growth")}
           value={unsecNow != null ? unsecNow.toFixed(1) : "—"}
@@ -613,44 +532,11 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
               percentStack
               plain
             />
-<StackedArea
-              data={consMix}
-              series={consMixSeries}
-              title={tx("Consumer Credit Mix — Level (sector)")}
-              yFormat="trn"
-              decimals={2}
-              plain
-            />
 </SectorGrid>
-<SectorGrid>
-            <SectorTrend height={390}
-              data={cards.flatMap(
-                (r: { period: string; retail: number | null; corporate: number | null }) => {
-                  const out: TimeSeriesRow[] = [];
-                  if (r.retail != null) out.push({ period: r.period, bank_type_code: "RETAIL", value: r.retail });
-                  if (r.corporate != null) out.push({ period: r.period, bank_type_code: "CORPORATE", value: r.corporate });
-                  return out;
-                },
-              )}
-              seriesLabels={{ RETAIL: "Retail Cards", CORPORATE: "Corporate Cards" }}
-              title={tx("Credit Cards — Retail vs Corporate (Level · monthly)")}
-              yFormat="bn"
-              decimals={0}
-              plain
-            />
-<StackedArea data={instalmentMix} series={[{key: "INSTALMENTS", label: "Instalment balances"}, {key: "NON_INSTALMENTS", label: "Non-instalment balances"}]}
-  title={tx("Retail card balances by instalment structure")} percentStack height={280} plain
-  description={tx("Weekly balances · each observation represents total retail card credit")}
-  source={tx("Source: BDDK weekly bulletin, retail cards. Non-instalment balances are not a measure of arrears or interest-bearing debt; balances are not spending flows.")} />
-</SectorGrid>
-<SectorTrend data={overdrafts} seriesLabels={{CONSUMER: "Consumer overdrafts", COMMERCIAL: "Commercial instalment overdrafts"}}
-  title={tx("Overdraft balances")} yFormat="bn" decimals={0} height={280} plain
-  description={tx("Consumer overdrafts and overdrafts within commercial instalment loans")}
-  source={tx("Source: BDDK weekly bulletin. Overdrafts are already included in loan aggregates and must not be added again. Nominal balance growth does not measure borrower numbers, real growth or credit quality.")} />
 </SectorSection>
 <SectorSection id="sme" title={tx("SME loans")} description={tx(smeContrib
-              ? tx("{0} of the headline. SME is a SUBSET of the commercial book, not a peer — the two lines below are not additive.", { 0: signedPp(smeContrib.pp, 1) })
-              : "SME is a subset of the commercial book, not a peer — the two lines below are not additive.")}>
+              ? tx("SME loans contribute {0} to the headline. They are part of the commercial book, so the two lines below do not add up.", { 0: signedPp(smeContrib.pp, 1) })
+              : "SME loans are part of the commercial book, so the two lines below do not add up.")}>
 <Vital
           label={tx("SME growth, 52w")}
           value={smeNow != null ? smeNow.toFixed(1) : "—"}
@@ -666,19 +552,6 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
         />
 <SectorGrid>
             <SectorTrend height={280}
-              data={smeYoY}
-              seriesLabels={{
-                [WEEKLY_BANK_TYPES.SECTOR]: "Sector",
-                [WEEKLY_BANK_TYPES.PRIVATE]: "Private",
-                [WEEKLY_BANK_TYPES.STATE]: "State",
-              }}
-              title={tx("SME Loan Growth YoY (%)")}
-              yFormat="pct"
-              decimals={1}
-              zeroLine
-              plain
-            />
-            <SectorTrend height={280}
               data={smeVsCommercial}
               seriesLabels={{ SME: "SME", COMMERCIAL: "Commercial (incl. corp.)" }}
               title={tx("SME vs Commercial — YoY Growth (%)")}
@@ -689,85 +562,6 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
               plain
             />
           </SectorGrid>
-<SectorGrid>
-            <SectorTrend height={280}
-              data={smeLevel.filter((r) => r.bank_type_code === WEEKLY_BANK_TYPES.SECTOR)}
-              seriesLabels={{ [WEEKLY_BANK_TYPES.SECTOR]: "SME" }}
-              title={tx("SME Loans — Level (sector)")}
-              yFormat="trn"
-              decimals={2}
-              plain
-            />
-            <SectorTrend height={280}
-              data={smeLevel.filter((r) => pubPrivSet.has(r.bank_type_code))}
-              seriesLabels={{
-                [WEEKLY_BANK_TYPES.PRIVATE]: "Private",
-                [WEEKLY_BANK_TYPES.STATE]: "State",
-              }}
-              title={tx("SME Loans — Public vs Private (Level)")}
-              yFormat="trn"
-              decimals={2}
-              plain
-            />
-          </SectorGrid>
-<ChartRow
-            data={smeBreak.flatMap(
-              (r: { period: string; micro: number | null; small: number | null; medium: number | null }) => [
-                { period: r.period, bank_type_code: "Micro", value: r.micro },
-                { period: r.period, bank_type_code: "Small", value: r.small },
-                { period: r.period, bank_type_code: "Medium", value: r.medium },
-              ],
-            )}
-            deltaPeriods={12}
-            deltaLabel="12m"
-            fmt={(v) => `₺${(v / 1_000).toFixed(0)}bn`}
-          >
-            <StackedArea
-              data={smeBreak.map(
-                (r: { period: string; micro: number | null; small: number | null; medium: number | null }) => ({
-                  period: r.period,
-                  Micro: r.micro,
-                  Small: r.small,
-                  Medium: r.medium,
-                }),
-              )}
-              series={[
-                { key: "Micro", label: "Micro" },
-                { key: "Small", label: "Small" },
-                { key: "Medium", label: "Medium" },
-              ]}
-              title={tx("SME Mix — Micro / Small / Medium (sector, TL bn · monthly)")}
-              yFormat="bn"
-              decimals={0}
-              plain
-            />
-          </ChartRow>
-<SectorGrid>
-<SectorBreakdown data={structure.smeCurrency.data} series={[{key: "tl", label: "Turkish lira"}, {key: "fx", label: "Foreign currency"}]}
-  mode="composition" percent format="bn" decimals={0} asOf={structure.smeCurrency.asOf ?? undefined}
-  title={tx("SME lending by size and currency")}
-  description={tx("Currency composition within each enterprise-size class")}
-  source={tx("Source: BDDK monthly Table 6. Credit-amount rows only; customer-count rows are not monetary balances.")} />
-<SectorBreakdown data={structure.smeRecords.data} series={[{key: "records", label: "Customer record share"}, {key: "credit", label: "Cash-credit share"}]}
-  mode="paired" format="pct" decimals={1} asOf={structure.smeRecords.asOf ?? undefined}
-  title={tx("SME customer records and credit volumes")}
-  description={tx("Share of cash-credit customer records compared with share of cash-credit balances")}
-  source={tx("Source: BDDK monthly Table 6. Customer records are not unique enterprises across banks. Each measure has its own total; these shares do not measure average credit per unique borrower.")} />
-</SectorGrid>
-</SectorSection>
-<SectorSection id="guarantees" title={tx("Non-cash lending")} description={tx("Guarantees and credit commitments beyond the cash-loan book.")}>
-<SectorGrid>
-<SectorBreakdown data={structure.nonCash.data} series={[{key: "tl", label: "Turkish lira"}, {key: "fx", label: "Foreign currency"}]}
-  mode="composition" percent={false} format="bn" decimals={0} asOf={structure.nonCash.asOf ?? undefined}
-  title={tx("Non-cash credit by instrument and currency")}
-  description={tx("Nominal balances in TL equivalents; derivatives are a separate population")}
-  source={tx("Source: BDDK monthly Table 14. These are nominal commitments, not expected losses or cash outflows. Zero disclosures remain zero; missing amounts are not estimated.")} />
-<SectorBreakdown data={structure.guaranteePurpose.data} series={[{key: "amount", label: "Letters of guarantee"}]}
-  mode="ranking" format="bn" decimals={0} asOf={structure.guaranteePurpose.asOf ?? undefined}
-  title={tx("Letters of guarantee by purpose")}
-  description={tx("Seven purposes within the published letters-of-guarantee total")}
-  source={tx("Source: BDDK monthly Table 14, purpose classification. Collateral types are a separate classification of the same book and are not added to these purposes.")} />
-</SectorGrid>
 </SectorSection>
 <SectorSection id="real-growth" title={tx("Real growth and valuation effects")} description={tx("Nominal growth and the effects of exchange rates and inflation.")}>
 <SectorGrid ratio="wide-left">
@@ -852,6 +646,192 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
             />
 </SectorGrid>
 </SectorSection>
+<SectorSection id="reference" title={tx("More from the bulletin")}
+        description={tx("The rest of this chapter's series: the 4-week pace, group detail, credit by activity and maturity, retail card and overdraft detail, SME detail, and non-cash lending.")}>
+        <details className="group">
+          <summary className="cursor-pointer text-[14px] font-semibold text-primary">{tx("Show the reference series")}</summary>
+          <div className="mt-5 flex flex-col gap-6">
+<SectorTrend height={280}
+              data={mom4Sector}
+              seriesLabels={{ [WEEKLY_BANK_TYPES.SECTOR]: "Sector" }}
+              title={tx("Loan Growth 4w (annualized %) — sector")}
+              yFormat="pct"
+              decimals={1}
+              zeroLine
+              plain
+            />
+<SectorGrid columns={3}>
+<SectorBreakdown
+  data={yoyByBank.map(row => ({id: row.bank_type_code, label: WEEKLY_BANK_TYPE_LABELS[row.bank_type_code], values: {growth: row.value}}))}
+  series={[{key: "growth", label: "Annual growth"}]} mode="ranking" format="pct" decimals={1}
+  title={tx("Loan YoY by group · {0}", { 0: yoyByBank[0]?.period ?? "" })}
+  asOf={yoyByBank[0]?.period} />
+<SectorTrend height={280}
+              data={yoyPubPriv}
+              seriesLabels={{
+                [WEEKLY_BANK_TYPES.PRIVATE]: "Private",
+                [WEEKLY_BANK_TYPES.STATE]: "State",
+              }}
+              title={tx("Total Credit YoY — Public vs Private")}
+              yFormat="pct"
+              decimals={1}
+              zeroLine
+              plain
+            />
+<SectorTrend height={280}
+              data={tlYoyPubPriv}
+              seriesLabels={{
+                [WEEKLY_BANK_TYPES.PRIVATE]: "Private",
+                [WEEKLY_BANK_TYPES.STATE]: "State",
+              }}
+              title={tx("TL Loans YoY — Public vs Private")}
+              yFormat="pct"
+              decimals={1}
+              zeroLine
+              plain
+            />
+</SectorGrid>
+<SectorGrid columns={1}>
+<SectorBreakdown data={structure.sectorDistribution.data} series={[{key: "credit", label: "Gross cash credit"}]}
+  mode="ranking" format="bn" decimals={0} asOf={structure.sectorDistribution.asOf ?? undefined}
+  title={tx("Credit by economic activity")}
+  description={tx("Main economic sectors · gross cash credit, including non-performing loans")}
+  source={tx("Source: BDDK monthly Table 5. Main sectors are mutually exclusive; manufacturing sub-sectors are not added again. Retail and other unallocated lending are outside this comparison. Source thousands of TL converted to millions of TL.")} />
+<SectorBreakdown data={structure.maturities.data} series={[{key: "short", label: "Short term"}, {key: "long", label: "Medium and long term"}]}
+  mode="composition" percent format="bn" decimals={0} asOf={structure.maturities.asOf ?? undefined}
+  title={tx("Maturity profile by loan type")}
+  description={tx("Each row represents 100% of that loan type; the exact amounts remain available.")}
+  source={tx("Source: BDDK monthly Table 3. Published short-term and medium/long-term classifications; these are not remaining maturities or interest repricing dates. Missing or unreconciled components are not estimated.")} />
+</SectorGrid>
+<p className="text-[13px] text-muted-foreground"><Link href="/asset-quality#sector-risk" className="font-medium text-primary">{tx("Asset Quality")}</Link>{" · "}{tx("Manufacturing sub-sectors and SME credit quality")}</p>
+<SectorGrid>
+<StackedArea
+              data={consMix}
+              series={consMixSeries}
+              title={tx("Consumer Credit Mix — Level (sector)")}
+              yFormat="trn"
+              decimals={2}
+              plain
+            />
+            <SectorTrend height={280}
+              data={smeYoY}
+              seriesLabels={{
+                [WEEKLY_BANK_TYPES.SECTOR]: "Sector",
+                [WEEKLY_BANK_TYPES.PRIVATE]: "Private",
+                [WEEKLY_BANK_TYPES.STATE]: "State",
+              }}
+              title={tx("SME Loan Growth YoY (%)")}
+              yFormat="pct"
+              decimals={1}
+              zeroLine
+              plain
+            />
+</SectorGrid>
+<SectorGrid>
+            <SectorTrend height={390}
+              data={cards.flatMap(
+                (r: { period: string; retail: number | null; corporate: number | null }) => {
+                  const out: TimeSeriesRow[] = [];
+                  if (r.retail != null) out.push({ period: r.period, bank_type_code: "RETAIL", value: r.retail });
+                  if (r.corporate != null) out.push({ period: r.period, bank_type_code: "CORPORATE", value: r.corporate });
+                  return out;
+                },
+              )}
+              seriesLabels={{ RETAIL: "Retail Cards", CORPORATE: "Corporate Cards" }}
+              title={tx("Credit Cards — Retail vs Corporate (Level · monthly)")}
+              yFormat="bn"
+              decimals={0}
+              plain
+            />
+<StackedArea data={instalmentMix} series={[{key: "INSTALMENTS", label: "Instalment balances"}, {key: "NON_INSTALMENTS", label: "Non-instalment balances"}]}
+  title={tx("Retail card balances by instalment structure")} percentStack height={280} plain
+  description={tx("Weekly balances · each observation represents total retail card credit")}
+  source={tx("Source: BDDK weekly bulletin, retail cards. Non-instalment balances are not a measure of arrears or interest-bearing debt; balances are not spending flows.")} />
+</SectorGrid>
+<SectorTrend data={overdrafts} seriesLabels={{CONSUMER: "Consumer overdrafts", COMMERCIAL: "Commercial instalment overdrafts"}}
+  title={tx("Overdraft balances")} yFormat="bn" decimals={0} height={280} plain
+  description={tx("Consumer overdrafts and overdrafts within commercial instalment loans")}
+  source={tx("Source: BDDK weekly bulletin. Overdrafts are already included in loan aggregates and must not be added again. Nominal balance growth does not measure borrower numbers, real growth or credit quality.")} />
+<SectorGrid>
+            <SectorTrend height={280}
+              data={smeLevel.filter((r) => r.bank_type_code === WEEKLY_BANK_TYPES.SECTOR)}
+              seriesLabels={{ [WEEKLY_BANK_TYPES.SECTOR]: "SME" }}
+              title={tx("SME Loans — Level (sector)")}
+              yFormat="trn"
+              decimals={2}
+              plain
+            />
+            <SectorTrend height={280}
+              data={smeLevel.filter((r) => pubPrivSet.has(r.bank_type_code))}
+              seriesLabels={{
+                [WEEKLY_BANK_TYPES.PRIVATE]: "Private",
+                [WEEKLY_BANK_TYPES.STATE]: "State",
+              }}
+              title={tx("SME Loans — Public vs Private (Level)")}
+              yFormat="trn"
+              decimals={2}
+              plain
+            />
+          </SectorGrid>
+<ChartRow
+            data={smeBreak.flatMap(
+              (r: { period: string; micro: number | null; small: number | null; medium: number | null }) => [
+                { period: r.period, bank_type_code: "Micro", value: r.micro },
+                { period: r.period, bank_type_code: "Small", value: r.small },
+                { period: r.period, bank_type_code: "Medium", value: r.medium },
+              ],
+            )}
+            deltaPeriods={12}
+            deltaLabel="12m"
+            fmt={(v) => `₺${(v / 1_000).toFixed(0)}bn`}
+          >
+            <StackedArea
+              data={smeBreak.map(
+                (r: { period: string; micro: number | null; small: number | null; medium: number | null }) => ({
+                  period: r.period,
+                  Micro: r.micro,
+                  Small: r.small,
+                  Medium: r.medium,
+                }),
+              )}
+              series={[
+                { key: "Micro", label: "Micro" },
+                { key: "Small", label: "Small" },
+                { key: "Medium", label: "Medium" },
+              ]}
+              title={tx("SME Mix — Micro / Small / Medium (sector, TL bn · monthly)")}
+              yFormat="bn"
+              decimals={0}
+              plain
+            />
+          </ChartRow>
+<SectorGrid>
+<SectorBreakdown data={structure.smeCurrency.data} series={[{key: "tl", label: "Turkish lira"}, {key: "fx", label: "Foreign currency"}]}
+  mode="composition" percent format="bn" decimals={0} asOf={structure.smeCurrency.asOf ?? undefined}
+  title={tx("SME lending by size and currency")}
+  description={tx("Currency composition within each enterprise-size class")}
+  source={tx("Source: BDDK monthly Table 6. Credit-amount rows only; customer-count rows are not monetary balances.")} />
+<SectorBreakdown data={structure.smeRecords.data} series={[{key: "records", label: "Customer record share"}, {key: "credit", label: "Cash-credit share"}]}
+  mode="paired" format="pct" decimals={1} asOf={structure.smeRecords.asOf ?? undefined}
+  title={tx("SME customer records and credit volumes")}
+  description={tx("Share of cash-credit customer records compared with share of cash-credit balances")}
+  source={tx("Source: BDDK monthly Table 6. Customer records are not unique enterprises across banks. Each measure has its own total; these shares do not measure average credit per unique borrower.")} />
+</SectorGrid>
+<SectorGrid>
+<SectorBreakdown data={structure.nonCash.data} series={[{key: "tl", label: "Turkish lira"}, {key: "fx", label: "Foreign currency"}]}
+  mode="composition" percent={false} format="bn" decimals={0} asOf={structure.nonCash.asOf ?? undefined}
+  title={tx("Non-cash credit by instrument and currency")}
+  description={tx("Nominal balances in TL equivalents; derivatives are a separate population")}
+  source={tx("Source: BDDK monthly Table 14. These are nominal commitments, not expected losses or cash outflows. Zero disclosures remain zero; missing amounts are not estimated.")} />
+<SectorBreakdown data={structure.guaranteePurpose.data} series={[{key: "amount", label: "Letters of guarantee"}]}
+  mode="ranking" format="bn" decimals={0} asOf={structure.guaranteePurpose.asOf ?? undefined}
+  title={tx("Letters of guarantee by purpose")}
+  description={tx("Seven purposes within the published letters-of-guarantee total")}
+  source={tx("Source: BDDK monthly Table 14, purpose classification. Collateral types are a separate classification of the same book and are not added to these purposes.")} />
+</SectorGrid>
+          </div>
+        </details>
+      </SectorSection>
 <SectorDirectory sector="credit" asOf={asOf} />
 <SectorFooter />
 </SectorReport>
