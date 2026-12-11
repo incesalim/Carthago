@@ -412,7 +412,7 @@ export default function CompareBoard({
           decimals={1}
           note={
             bestOf("roe") ? (
-              <>{tx("highest: ")}<b className="font-semibold text-foreground">{tx(bestOf("roe")!.name)}</b>{" "}
+              <>{tx("Highest: ")}<b className="font-semibold text-foreground">{tx(bestOf("roe")!.name)}</b>{" "}
                 {tx((((rawOf(bestOf("roe")!.ticker, "roe") ?? 0) as number) * 100).toFixed(1))}%
               </>
             ) : (
@@ -427,7 +427,7 @@ export default function CompareBoard({
           series={medianSeries("npl_ratio")}
           note={
             bestOf("npl_ratio") ? (
-              <>{tx("cleanest:")}{" "}
+              <>{tx("Cleanest:")}{" "}
                 <b className="font-semibold text-foreground">{tx(bestOf("npl_ratio")!.name)}</b>{" "}
                 {tx((((rawOf(bestOf("npl_ratio")!.ticker, "npl_ratio") ?? 0) as number) * 100).toFixed(2))}%
               </>
@@ -441,7 +441,7 @@ export default function CompareBoard({
           value={medOf("nim") != null ? ((medOf("nim") as number) * 100).toFixed(2) : "—"}
           unit="%"
           series={medianSeries("nim")}
-          note="TTM net interest ÷ avg assets"
+          note="TTM net interest ÷ average assets"
         />
         <Vital
           label={tx("Median cost of risk")}
@@ -454,7 +454,7 @@ export default function CompareBoard({
           series={medianSeries("cost_of_risk")}
           note={
             bestOf("cost_of_risk") ? (
-              <>{tx("lowest:")}{" "}
+              <>{tx("Lowest:")}{" "}
                 <b className="font-semibold text-foreground">{tx(bestOf("cost_of_risk")!.name)}</b>{" "}
                 {tx((((rawOf(bestOf("cost_of_risk")!.ticker, "cost_of_risk") ?? 0) as number) * 100).toFixed(2))}%
               </>
@@ -472,7 +472,7 @@ export default function CompareBoard({
             conc ? (
               <>
                 <b className="font-semibold text-foreground">{tx(conc.leader.b.name)}</b>{tx(" holds")}{" "}
-                {tx((conc.leader.s * 100).toFixed(1))}{tx("% of the frame’s assets")}</>
+                {tx((conc.leader.s * 100).toFixed(1))}{tx("% of the frame’s assets.")}</>
             ) : (
               "Σ share² × 10,000"
             )

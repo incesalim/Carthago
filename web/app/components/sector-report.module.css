@@ -34,7 +34,9 @@
 .metricsGrid:has(> [data-vital]:nth-child(6):last-child) { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .metricsGrid:has(> [data-vital]:nth-child(5):last-child) { grid-template-columns:repeat(5,minmax(0,1fr)); }
 .metricsGrid > [data-vitals] { display:contents; }
-.metricsGrid [data-vital] { min-width:0; padding:0; border:0; }
+.metricsGrid [data-vital] { display:flex; flex-direction:column; min-width:0; padding:0; border:0; }
+/* Notes share a baseline across a row whether or not a cell has a sparkline. */
+.metricsGrid [data-vital-note] { margin-top:auto; padding-top:8px; }
 .report [data-vital-label] { font:500 13px/1.45 var(--font-sans); color:var(--muted-foreground); }
 .metricsGrid [data-vital-label] { min-height:38px; }
 .report [data-vital-value] { margin-top:5px; font:650 32px/1.2 var(--font-sans); font-variant-numeric:tabular-nums; letter-spacing:-.035em; color:var(--foreground); }
