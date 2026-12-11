@@ -3673,6 +3673,10 @@ def check_equity_change(eq_rows: list[dict],
 #: Ratio columns are printed to two decimals (sometimes one); a 0.06pp floor
 #: absorbs that, 0.2% covers a bank that prints whole numbers for large LCRs.
 _XF_RATIO_TOL = (0.06, 0.002)
+#: Largest gap between two printings of one fact that a bank's own restatement
+#: or comparative slip produced in the PDF-checked sample (ANADOLU 2024 opening
+#: cash, 1.96x). Wider than that is a misread.
+_XF_RESTATEMENT_FACTOR = 2.5
 
 
 def _xf_close(a: float, b: float, ratio: bool, unit: int) -> bool:
@@ -3720,10 +3724,23 @@ def check_cross_filing(facts: list[dict], check_name: str = "xfiling") -> Valida
         if agree:
             res.add_pass()
             continue
-        # The others outvote this read only if they corroborate each other; when
-        # they disagree among themselves as well nothing is resolved, and this
-        # read still fails because it matches nothing.
-        lbl, val, _ = others[0]
+        # Measured against the source PDFs (Dec 2026, 45 flagged facts): banks
+        # restate and mis-copy their own comparatives far more often than the
+        # extractor misreads them. KUVEYT 2025Q1 prints an opening NPL of
+        # 1,711,532 against its own 2024Q4 closing of 1,727,694; TSKB 2025Q4
+        # prints its prior CAR as 25,01 in both columns; ANADOLU's 2024 annual
+        # opens on half the cash its interims did. All are faithful reads and
+        # all are up to ~2x apart, so a disagreement of that size cannot gate a
+        # lane without failing filings that are stored exactly as printed. It
+        # SKIPS (never passes) and detect_cross_period reports it. A read off by
+        # more than that, or of the opposite sign, is not a restatement: a ratio
+        # read as an amount (YKBNK 2024Q1 NSFR 1,938,198 for 131,8), a filing
+        # in the wrong unit, a zero for a printed figure. Those fail.
+        val = sorted(v for _, v, _ in others)[len(others) // 2]
+        if own and val and (own > 0) == (val > 0) and max(abs(own), abs(val)) <= \
+                _XF_RESTATEMENT_FACTOR * min(abs(own), abs(val)):
+            res.add_skip()
+            continue
         res.add_fail(check_name, f"{f['node']}: disagrees with "
                      + ", ".join(f"{lb}={v:g}" for lb, v, _ in others[:4]),
                      expected=val, actual=own)

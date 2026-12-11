@@ -2250,18 +2250,23 @@ def test_rounding_floor_follows_the_printed_unit():
 
 def test_cross_filing_outvoted_read_fails_and_agreeing_reads_pass():
     from src.audit_reports.validator import check_cross_filing
-    # Q1 prints 133.58 for last year-end; Q4 itself and Q2 print 143.58 → Q1 misread.
-    fact = {"node": "liquidity.lcr_total [prior]", "ratio": True, "unit": 1,
-            "own": 133.58, "others": [("2025Q4 current", 143.58, 1), ("2026Q2 prior", 143.58, 1)]}
+    # YKBNK 2024Q1: the prior NSFR read as an amount; the others print 131.81.
+    fact = {"node": "liquidity.nsfr [prior]", "ratio": True, "unit": 1,
+            "own": 1938198.0, "others": [("2023Q4 current", 131.81, 1), ("2024Q2 prior", 131.81, 1)]}
     res = check_cross_filing([fact])
     assert res.failed == 1 and res.failures[0]["check"] == "xfiling"
-    fact["own"] = 143.6  # printed to one decimal elsewhere: same fact
+    fact["own"] = 131.8  # printed to one decimal elsewhere: same fact
     assert check_cross_filing([fact]).passed == 1
+    # A restatement-sized gap (a bank re-copying its own comparative) is not
+    # provable from the stored rows alone: it skips, it never passes.
+    fact["own"] = 120.4
+    res = check_cross_filing([fact])
+    assert (res.passed, res.failed, res.skipped) == (0, 0, 1)
     # Amounts: a filing in millions reprints a thousands figure rounded.
     amt = {"node": "npl", "unit": 1000, "own": 1_234_000.0,
            "others": [("2025Q4 closing", 1_234_321.0, 1)]}
     assert check_cross_filing([amt]).passed == 1
-    amt["own"] = 1_334_000.0
+    amt["own"] = 1_234.0  # the same filing read in the wrong unit
     assert check_cross_filing([amt]).failed == 1
     # Nothing to compare with is not a pass.
     assert check_cross_filing([{"node": "x", "own": 1.0, "others": [("a", None, 1)]}]).skipped == 1
