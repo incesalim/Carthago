@@ -292,6 +292,38 @@ def summarize(records):
     return lanes
 
 
+def print_digest(records, out=None):
+    """Tab-separated findings in the job log, readable where artifacts are not.
+
+    BASEFAIL lines are partitions whose lane gate fails on the stored data as
+    it is now; ESCAPED lines are injected faults every gate accepted.
+    """
+    out = out or sys.stdout
+    for lane, s in sorted(summarize(records).items()):
+        print("LANE", lane, json.dumps({"baselines": dict(s["baselines"]),
+                                         "outcomes": dict(s["outcomes"]),
+                                         "operators": {k: dict(v) for k, v in s["operators"].items()}},
+                                        ensure_ascii=False), sep="\t", file=out)
+    for r in records:
+        part = "|".join(r["partition"])
+        if r["state"] in ("baseline_failed", "baseline_error"):
+            gates = r.get("baseline", {}).get("gates", {})
+            bad = {g: (d["failures"][:2] if d else None) for g, d in gates.items()
+                   if d is None or d["failed"]}
+            print("BASEFAIL", r["lane"], part, json.dumps(bad or r.get("error"),
+                                                       ensure_ascii=False, default=str),
+                  sep="\t", file=out)
+        elif r["state"] == "unproven":
+            print("UNPROVEN", r["lane"], part, sep="\t", file=out)
+        for c in r.get("cases", []):
+            if c["outcome"] == "escaped":
+                print("ESCAPED", r["lane"], part, c["operator"], c.get("column") or "",
+                      json.dumps(c.get("row_key"), ensure_ascii=False, default=str),
+                      c.get("before") if not isinstance(c.get("before"), dict) else "",
+                      c.get("replacement") if c.get("replacement") != "" else "",
+                      sep="\t", file=out)
+
+
 def pull_pinned_snapshot(destination: Path, etag: str):
     """One conditional R2 GET; no upload/D1 capability is used by this path."""
     if os.environ.get("GITHUB_ACTIONS") != "true":
@@ -358,6 +390,7 @@ def main(argv=None):
               "table_completeness_certified": False, "per_operator_limit": args.per_operator,
               "shard": args.shard, "shards": args.shards, "partition_count": len(partitions),
               "lanes": lanes, "summary": summarize(records), "records": records}
+    print_digest(records)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     errors = any(r["state"] == "baseline_error" or any(

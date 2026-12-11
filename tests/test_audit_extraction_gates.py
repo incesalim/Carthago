@@ -164,3 +164,17 @@ def test_plausible_value_faults_mimic_real_misreads(source):
         assert Fault("cell_neighbor", cur["_rowid_"], "lcr_total", 170) in by_op["cell_neighbor"]
         assert Fault("cell_digit", cur["_rowid_"], "lcr_total", 210) in by_op["cell_digit"]
         assert {"cell_prior", "cell_column", "cell_neighbor", "cell_digit"} <= set(candidates)
+
+
+def test_digest_prints_escapes_for_the_job_log(source):
+    import io
+    from scripts.diagnostics.audit_extraction_gates import print_digest
+    with disposable_database(source) as (conn, schema):
+        baseline = revalidate_partition(conn, *PART)
+        record = audit_lane(conn, PART, "liquidity", baseline, schema, 0)
+    out = io.StringIO()
+    print_digest([record], out)
+    lines = out.getvalue().splitlines()
+    assert lines[0].startswith("LANE\tliquidity\t")
+    assert any(line.startswith("ESCAPED\tliquidity\tAKBNK|2026Q2|consolidated\tswap_periods")
+               for line in lines)
