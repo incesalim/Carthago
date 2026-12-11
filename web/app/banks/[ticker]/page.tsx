@@ -895,7 +895,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
             <tr key={label}>
               <td className="border-b border-hair py-1.5 text-[12px] text-foreground">{tx(label)}</td>
               <td className="border-b border-hair py-1.5 text-right font-mono text-[12px] font-semibold tabular-nums text-foreground">
-                {tx(amt != null ? `₺${(amt / 1e6).toFixed(amt / 1e6 >= 100 ? 0 : 1)}bn` : "—")}
+                {tx(amt != null ? `₺${amt / 1e6 >= 100 ? NF.format(amt / 1e6) : (amt / 1e6).toFixed(1)}bn` : "—")}
               </td>
               <td className="border-b border-hair py-1.5 pl-3 text-right font-mono text-[12px] text-faint">
                 {tx(amt != null && stages.total_amount
@@ -937,7 +937,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
             prev: carNow - carQoq,
             curr: carNow,
             fmt: (v: number) => `${v.toFixed(1)}%`,
-            deltaDecimals: 2,
+            deltaDecimals: 1,
             good: "up" as const,
           }
         : null,
@@ -1355,7 +1355,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
           id: "risk" as BankTab,
           h: "Risk and capital",
           p: hasCapital
-            ? "Foreign-currency position, interest-rate repricing within a year, and capital with its buffer over the 12% minimum."
+            ? "Foreign-currency position, interest-rate repricing within a year, and capital with its buffer over the 12% target ratio."
             : "Foreign-currency position and interest-rate repricing within a year.",
           go: "Audited notes",
         }]

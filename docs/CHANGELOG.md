@@ -11,6 +11,8 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
 - The bank page's vitals now sit in the chapter key-indicators card (`SectorMetrics`) inside the page column; the old full-bleed `Vitals` band broke out of the column on wide screens and stretched each card around one number.
 - Every vital note is one plain, muted sentence (no amber or red emphasis). Ranks name their field: "2nd largest of the 37 banks that filed Q3 2026", so they no longer read against the Banks list's 38 (which also counts banks still on an earlier quarter).
 - The CAR note says "12% target ratio" (BDDK's target, not the statutory minimum).
+- Banks list: all five key indicators carry a quarterly sparkline (the three medians are now computed per quarter), and the median notes give the middle half of banks instead of repeating "Across 37 lending banks" three times. Takasbank's exclusion is said once.
+- Bank page: plain section names (What changed, How it earns, Funding and loan book, Balance sheet / Income statement composition); a change that rounds to zero prints "0.00pp" uncoloured instead of a red "−0.00pp"; CAR change at the same 1 decimal as the ratio; stage amounts with thousands separators (₺3,201bn); the audit-opinion badge no longer prints a raw "2026Q3" and is translated.
 
 ### 2026-12-11 — Banks list and bank page on the chapter frame
 

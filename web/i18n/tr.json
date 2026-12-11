@@ -5449,5 +5449,22 @@
   "Trailing four quarters ÷ average equity.": "Son dört çeyrek ÷ ortalama özkaynak.",
   "{0} of the {1} banks that filed {2}.": "{2} dönemini bildiren {1} banka arasında {0} sırada.",
   "{0}pp under the 100% minimum.": "Asgari %100'ün {0} puan altında.",
-  "{0}pp over the 100% minimum.": "Asgari %100'ün {0} puan üzerinde."
+  "{0}pp over the 100% minimum.": "Asgari %100'ün {0} puan üzerinde.",
+  "Middle half of banks: {0}–{1}%.": "Bankaların orta yarısı: %{0}–{1}.",
+  "{0} banks' audited quarter-end balance sheets. Takasbank, a clearing house, is left out of every total and median.": "{0} bankanın denetimli çeyrek sonu bilançoları. Takas kuruluşu olan Takasbank hiçbir toplama ve medyana dahil değil.",
+  "Foreign-currency position, interest-rate repricing within a year, and capital with its buffer over the 12% target ratio.": "Döviz pozisyonu, bir yıl içinde yeniden fiyatlanan faiz riski ve %12 hedef oranın üzerindeki tamponuyla sermaye.",
+  "limited review": "sınırlı denetim",
+  "full audit": "tam denetim",
+  "BRSA basis": "BDDK esası",
+  "{0} → {1}": "{0} → {1}",
+  "Trailing twelve months": "Son on iki ay",
+  "Latest quarter": "Son çeyrek",
+  "Deposit cost": "Mevduat maliyeti",
+  "How it earns": "Nasıl kazanıyor",
+  "Funding and loan book": "Fonlama ve kredi portföyü",
+  "Not available for this bank yet": "Bu banka için henüz yok",
+  "Loan yield and deposit cost": "Kredi getirisi ve mevduat maliyeti",
+  "Interest earned on loans and paid on deposits, each over its average balance. The gap between the lines is the spread.": "Kredilerden alınan ve mevduata ödenen faiz, her biri kendi ortalama bakiyesine bölünmüş. Çizgiler arasındaki fark makastır.",
+  "Balance sheet composition": "Bilanço yapısı",
+  "Income statement composition": "Gelir tablosu yapısı"
 }

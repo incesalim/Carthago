@@ -23,7 +23,7 @@ import {
   isPeerExcluded,
 } from "@/app/lib/bank_names";
 import { Vital } from "@/app/components/desk";
-import { median } from "@/app/lib/heatmap-normalize";
+import { median, quantile } from "@/app/lib/heatmap-normalize";
 import { SectorReport, ReportHeader, SectorMetrics, SectorSection, ReportDirectory, SectorFooter } from "@/app/components/sector-report";
 import Register, { type RegisterRow } from "./Register";
 
@@ -138,6 +138,34 @@ export default async function BanksPage() {
     const total = sorted.reduce((x, y) => x + y, 0);
     return { period, value: total > 0 ? (sorted.slice(0, 5).reduce((x, y) => x + y, 0) / total) * 100 : null };
   });
+  // The medians get the same quarters, so all five cells carry a trend.
+  const historyPeriods = new Set(history.map(([period]) => period));
+  const medianSeries = (key: "roe" | "npl_ratio" | "car", scale: number) => {
+    const byQ = new Map<string, (number | null)[]>();
+    for (const r of panel) {
+      if (!lenderSet.has(r.bank_ticker) || !historyPeriods.has(r.period)) continue;
+      const list = byQ.get(r.period) ?? [];
+      list.push(r[key] ?? null);
+      byQ.set(r.period, list);
+    }
+    return [...byQ.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([period, v]) => {
+        const m = median(v);
+        return { period, value: m != null ? m * scale : null };
+      });
+  };
+  const roeSeries = medianSeries("roe", 100);
+  const nplSeries = medianSeries("npl_ratio", 100);
+  const carSeries = medianSeries("car", 1);
+  // The middle half of the field: where a typical bank sits, said once per cell.
+  const middleHalf = (xs: (number | null)[], scale: number, d: number) => {
+    const lo = quantile(xs, 0.25);
+    const hi = quantile(xs, 0.75);
+    return lo != null && hi != null
+      ? tx("Middle half of banks: {0}–{1}%.", { 0: (lo * scale).toFixed(d), 1: (hi * scale).toFixed(d) })
+      : null;
+  };
 
   return (
     <SectorReport>
@@ -159,7 +187,7 @@ export default async function BanksPage() {
           format="trn"
           decimals={1}
           series={assetSeries}
-          note={tx("Solo audited balance sheets at quarter end. The sector overview uses the monthly bulletin, a later month.")}
+          note={tx("{0} banks' audited quarter-end balance sheets. Takasbank, a clearing house, is left out of every total and median.", { 0: lenders.length })}
         />
         <Vital
           label={tx("Top-5 asset share")}
@@ -176,7 +204,8 @@ export default async function BanksPage() {
           unit="%"
           format="pct"
           decimals={1}
-          note={tx("Across {0} lending banks at {1}; each bank's own figure is in the table.", { 0: lenders.filter((r) => r.roe != null).length, 1: quarterLabel(record) })}
+          series={roeSeries}
+          note={middleHalf(lenders.map((r) => r.roe), 100, 1)}
         />
         <Vital
           label={tx("Median NPL ratio")}
@@ -184,7 +213,8 @@ export default async function BanksPage() {
           unit="%"
           format="pct"
           decimals={2}
-          note={tx("Across {0} lending banks at {1}.", { 0: lenders.filter((r) => r.npl != null).length, 1: quarterLabel(record) })}
+          series={nplSeries}
+          note={middleHalf(lenders.map((r) => r.npl), 100, 2)}
         />
         <Vital
           label={tx("Median capital adequacy")}
@@ -192,7 +222,8 @@ export default async function BanksPage() {
           unit="%"
           format="pct"
           decimals={1}
-          note={tx("Across {0} lending banks at {1}.", { 0: lenders.filter((r) => r.car != null).length, 1: quarterLabel(record) })}
+          series={carSeries}
+          note={middleHalf(lenders.map((r) => r.car), 1, 1)}
         />
       </SectorMetrics>
 

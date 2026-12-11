@@ -189,8 +189,9 @@ export default async function AnalystSection({
   // printing "unit pending" to visitors.
   const unit = latest.period <= SWEEP_HORIZON ? "thousand TL" : null;
 
+  // The quarter is already in the heading's meta line; the badge carries the
+  // filing's basis only, each part translated.
   const badge = [
-    latest.period,
     ASSURANCE[latest.report_kind ?? ""] ?? latest.report_kind ?? "assurance n/a",
     kind,
     "BRSA basis",
@@ -198,7 +199,10 @@ export default async function AnalystSection({
     latest.opinion_type === "qualified"
       ? tx("Qualified{0}{1}{2}", {0: category === "free_provision" ? " — free provision" : "", 1: latest.auditor ? ` (${latest.auditor})` : "", 2: streak > 1 ? tx(" · {0} quarters running", {0: streak}) : ""})
       : `${latest.opinion_type ?? "opinion n/a"}${latest.auditor ? ` (${latest.auditor})` : ""}`,
-  ].join(" · ");
+  ].map((part, i) => {
+    const text = tx(part);
+    return i === 0 ? text.charAt(0).toLocaleUpperCase(tx.locale) + text.slice(1) : text;
+  }).join(" · ");
 
   const [note, signals, checks] = await Promise.all([
     latestNote(ticker, kind),

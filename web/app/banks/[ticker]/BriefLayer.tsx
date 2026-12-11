@@ -124,7 +124,7 @@ export function Engine({
   const tx = useText();
   return (
     <section>
-      <SecHead title={tx("The engine")} meta={tx("TTM · what the balance sheet earns")} className="mb-2.5 mt-8" />
+      <SecHead title={tx("How it earns")} meta={tx("Trailing twelve months")} className="mb-2.5 mt-8" />
       <div className="grid gap-7 lg:grid-cols-[5fr_7fr]">
         <div>
           {gate.ready ? (
@@ -176,9 +176,8 @@ export function Engine({
             </div>
           ) : (
             <div className="rounded-lg border border-dashed border-border bg-muted p-4">
-              <h4 className="text-[12px] font-bold text-foreground">{tx("Not derivable yet — and the page says so")}</h4>
+              <h4 className="text-[12px] font-bold text-foreground">{tx("Not available for this bank yet")}</h4>
               <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">{tx(gate.reason)}</p>
-              <p className="mt-2 text-[12px] text-faint">{tx("rule: the ladder needs a ttm roe — never a blank tile")}</p>
             </div>
           )}
         </div>
@@ -216,7 +215,7 @@ export function Franchise({
   const depShare = deposits ? (deposits.value / assets) * 100 : null;
   return (
     <section>
-      <SecHead title={tx("The franchise")} meta={tx("what the balance sheet is made of")} className="mb-2.5 mt-8" />
+      <SecHead title={tx("Funding and loan book")} meta={tx("Latest quarter")} className="mb-2.5 mt-8" />
       <div className="grid gap-7 lg:grid-cols-2">
         <div>
           {depShare != null && (
@@ -300,7 +299,7 @@ export function MoversAndFlags({
   return (
     <div className="mt-8 grid gap-x-10 gap-y-8 lg:grid-cols-[5fr_7fr]">
       <div>
-        <SecHead title={tx("Movers")} meta={tx(`${from} → ${to}`)} className="mb-2.5" />
+        <SecHead title={tx("What changed")} meta={tx("{0} → {1}", {0: from, 1: to})} className="mb-2.5" />
         <Movers from={from} to={to} rows={movers} />
       </div>
       <div>
