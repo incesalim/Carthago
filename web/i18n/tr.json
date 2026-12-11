@@ -4960,5 +4960,22 @@
   "Mutual and pension funds": "Yatırım ve emeklilik fonları",
   "Digital and mobile banking": "Dijital ve mobil bankacılık",
   "Rules and what changed": "Kurallar ve neyin değiştiği",
-  "Sources, definitions and the API": "Kaynaklar, tanımlar ve API"
+  "Sources, definitions and the API": "Kaynaklar, tanımlar ve API",
+  " · {0} banks": " · {0} banka",
+  "All {0} banks have filed it.": "{0} bankanın tamamı yayımladı.",
+  "Arrange banks": "Bankaları düzenle",
+  "Clearing house": "Takas kurumu",
+  "Click a column to rank, a bank to open it. Shares are of the lending banks’ combined assets; Takasbank, a clearing house, holds member collateral and takes no share. A bank that has not filed {0} shows a dash and its last quarter in amber. Banks marked New have under three years of filings, so their ratios can be extreme.": "Sıralamak için bir sütuna, açmak için bir bankaya tıklayın. Paylar kredi veren bankaların toplam aktiflerine göredir; bir takas kurumu olan Takasbank üye teminatlarını tuttuğu için pay almaz. {0} raporunu yayımlamamış bir banka çizgi ve son çeyreği turuncu ile gösterilir. Yeni olarak işaretli bankaların üç yıldan kısa raporu vardır, bu yüzden oranları uç değerler alabilir.",
+  "Every bank in Türkiye, from its audited quarterly filings: size, returns, asset quality and capital, ranked within its ownership group.": "Türkiye'deki her banka, denetimli çeyreklik raporlarından: büyüklük, getiri, aktif kalitesi ve sermaye, sahiplik grubu içinde sıralı.",
+  "Filings": "Raporlar",
+  "Group median": "Grup medyanı",
+  "In {0} ownership groups.": "{0} sahiplik grubunda.",
+  "New": "Yeni",
+  "Ratios at {0}. Group rows show the group’s total assets and its median ratios, so each bank reads against its own peers.": "Oranlar {0} itibarıyla. Grup satırları grubun toplam aktiflerini ve medyan oranlarını gösterir; böylece her banka kendi emsalleriyle karşılaştırılır.",
+  "Solo audited balance sheets at quarter end. The sector overview uses the monthly bulletin, a later month.": "Çeyrek sonu solo denetimli bilançolar. Sektör genel bakışı daha sonraki bir ayın aylık bültenini kullanır.",
+  "Under three years of filings: ratios on a small, young balance sheet can be extreme": "Üç yıldan kısa rapor: küçük ve yeni bir bilançoda oranlar uç değerler alabilir",
+  "{0} of {1} banks have filed it. Still on an earlier quarter: {2}.": "{1} bankadan {0} tanesi yayımladı. Hâlâ önceki çeyrekte: {2}.",
+  "{0} quarters filed": "{0} çeyrek rapor",
+  "BRSA quarterly reports, solo": "BDDK çeyreklik raporları, solo",
+  "By group": "Gruba göre"
 }

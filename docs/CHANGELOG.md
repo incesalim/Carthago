@@ -6,6 +6,18 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Banks list on the chapter frame (2026-12-11)
+
+`/banks` opens like a chapter (`ReportHeader`, Key indicators, a section,
+`ReportDirectory`, the sector footer) instead of the old desk header with
+mono-caps scaffolding. Four indicators (banks, combined assets and top-5 share
+with quarterly sparklines, latest quarter); "bank-quarters archived" and the
+repeated read are gone. Combined assets now says why it differs from the
+overview's bulletin total. The register is a panel: a segmented By group / By
+size control, a real search field, sentence-case sortable headers, readable
+rows, quarters as "Q3 2026", and a "New" tag on banks with under three years
+of filings, whose ratios can be extreme.
+
 ### Header and menus redesigned (2026-12-11)
 
 The site header is one pinned piece on every page: the bar and the section

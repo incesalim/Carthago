@@ -373,11 +373,19 @@ export default function Nav() {
     const onPointer = (e: PointerEvent) => {
       if (!chromeRef.current?.contains(e.target as Node)) setMenu(null);
     };
+    // Scrolling the page means the reader has moved on: a card left hanging
+    // over content that slides beneath it reads as a glitch.
+    const startY = window.scrollY;
+    const onScroll = () => {
+      if (Math.abs(window.scrollY - startY) > 24) setMenu(null);
+    };
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onPointer);
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("scroll", onScroll);
     };
   }, [menu]);
 
