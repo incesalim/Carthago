@@ -3085,12 +3085,22 @@ def check_loans_by_sector(rows: list[dict],
 # Loans by sector — currency split validation
 # ===========================================================================
 
-def check_loans_currency(rows: list[dict]) -> ValidationResult:
-    """Loans by sector currency split: Σ top-level sectors ≈ total row for TL and FC.
+def check_loans_currency(rows: list[dict], unit_scale: int | None = None) -> ValidationResult:
+    """Loans by sector, currency split: every printed identity of the table.
 
-    Same structure as check_loans_by_sector but for the tl_amount / fc_amount
-    columns.  Percentage columns (tl_pct, fc_pct) are informational only and
-    not validated here.
+    Per period (current, and prior where the table prints it):
+      * Σ top-level sectors = total, for TL and FC;
+      * each group total (agriculture / industry / services) = Σ its printed
+        items, once every item of the group is printed;
+      * no item exceeds its group total;
+      * each printed share = amount / column total.
+
+    The footing alone is blind to a misread item under a printed group total
+    (``_resolved_top_level`` reads the total, not the items) and to anything in
+    the prior period; the share columns pin each amount on its own. Tolerances
+    are the rounding of what is printed: one ``unit_scale`` (thousands per
+    printed unit) per summed figure, 0.01 point per share plus the unit's
+    weight in the column total.
     """
     res = ValidationResult()
     unknowns = [r for r in rows if r.get("sector") == "unknown"]
@@ -3098,26 +3108,38 @@ def check_loans_currency(rows: list[dict]) -> ValidationResult:
         res.add_fail("loans_currency_unknown_rows",
                      f"{len(unknowns)} source row(s) with unrecognized sector labels",
                      expected=0, actual=len(unknowns))
+    unit = float(unit_scale or 1)
     cur = [r for r in rows if r.get("period_type") == "current"]
     if not cur:
         res.add_skip()
         return res
-    total_row = next((r for r in cur if r.get("sector") == "total"), None)
-    sectors = [r for r in cur if r.get("sector") and r.get("sector") != "total"]
+    prior = [r for r in rows if r.get("period_type") == "prior"]
+    for label, period_rows in (("current", cur), ("prior", prior)):
+        if period_rows:
+            _check_currency_period(period_rows, res, unit, label)
+    return res
+
+
+def _check_currency_period(rows: list[dict], res: ValidationResult,
+                           unit: float, period: str) -> None:
+    total_row = next((r for r in rows if r.get("sector") == "total"), None)
+    sectors = [r for r in rows if r.get("sector") and r.get("sector") != "total"]
     if total_row is None:
         if sectors:
             res.add_fail("loans_currency_total_missing",
-                         "TOTAL row dropped (sector rows present)", expected=0.0, actual=0.0)
+                         f"{period}: TOTAL row dropped (sector rows present)",
+                         expected=0.0, actual=0.0)
         else:
             res.add_skip()
-        return res
-    top_rows = _resolved_top_level(cur)
+        return
+    top_rows = _resolved_top_level(rows)
     if not top_rows:
         res.add_fail("loans_currency_detail_missing",
-                     "sector detail dropped (total present, no sector rows)",
+                     f"{period}: sector detail dropped (total present, no sector rows)",
                      expected=0.0, actual=0.0)
-        return res
-    _check_sector_child_le_parent(cur, res, cols=("tl_amount", "fc_amount"))
+        return
+    _check_sector_child_le_parent(rows, res, cols=("tl_amount", "fc_amount"))
+    by = {r["sector"]: r for r in rows if r.get("sector")}
     any_check = False
     for col in ("tl_amount", "fc_amount"):
         tot_val = total_row.get(col)
@@ -3129,18 +3151,45 @@ def check_loans_currency(rows: list[dict]) -> ValidationResult:
             res.add_skip()
             continue
         sector_sum = sum(col_vals)
-        tol = _tol(abs(tot_val), base=1000.0, rel=0.005)
-        if abs(sector_sum - tot_val) <= tol:
+        if abs(sector_sum - tot_val) <= unit * len(col_vals) + 0.5:
             res.add_pass()
         else:
-            res.add_fail("loans_currency_total", f"{col}: Σ top-level sectors ≠ total",
+            res.add_fail("loans_currency_total",
+                         f"{period} {col}: Σ top-level sectors ≠ total",
                          expected=tot_val, actual=sector_sum)
         any_check = True
+        for parent, subs in _SECTOR_GROUPS:
+            prow = by.get(parent)
+            kids = [by[k] for k in sorted(subs) if k in by]
+            if prow is None or prow.get(col) is None or len(kids) < 2:
+                continue
+            vals = [k.get(col) for k in kids]
+            if any(v is None for v in vals):
+                continue
+            if abs(sum(vals) - prow[col]) <= unit * len(vals) + 0.5:
+                res.add_pass()
+            else:
+                res.add_fail("loans_currency_group_sum",
+                             f"{period} {col}: Σ {parent} items ≠ {parent}",
+                             expected=prow[col], actual=sum(vals))
+        pct_col = "tl_pct" if col == "tl_amount" else "fc_pct"
+        if tot_val and abs(tot_val) > 0:
+            tol = 0.011 + 100.0 * unit / abs(tot_val)
+            for r in rows:
+                pct, amount = r.get(pct_col), r.get(col)
+                if pct is None or amount is None:
+                    continue
+                share = 100.0 * amount / tot_val
+                if abs(share - pct) <= tol:
+                    res.add_pass()
+                else:
+                    res.add_fail("loans_currency_share",
+                                 f"{period} {r.get('sector')} {pct_col}: printed share ≠ amount / total",
+                                 expected=round(share, 2), actual=pct)
     if not any_check:
         res.add_fail("loans_currency_columns_missing",
-                     "no checkable amount column (total or sector cols all NULL)",
+                     f"{period}: no checkable amount column (total or sector cols all NULL)",
                      expected=0.0, actual=0.0)
-    return res
 
 
 # ===========================================================================
