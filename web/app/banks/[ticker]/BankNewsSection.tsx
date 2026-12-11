@@ -36,7 +36,7 @@ export default function BankNewsSection({ items }: { items: NewsItem[] }) {
               rel="noopener noreferrer"
               className="-mx-2 block rounded-lg px-2 py-1 transition hover:bg-accent"
             >
-              <div className="flex items-center gap-2 text-[10px] uppercase tracking-wide text-muted-foreground">
+              <div className="flex items-center gap-2 text-[12px] tracking-wide text-muted-foreground">
                 <span className="tabular-nums">{tx(fmtDate(it.published_at))}</span>
                 <span className="truncate font-medium text-foreground/70">
                   {tx(it.category ?? "Press")}

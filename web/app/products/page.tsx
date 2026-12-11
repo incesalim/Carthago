@@ -71,7 +71,7 @@ export default async function ProductsPage() {
           ["uncited claims", "0"],
         ].map(([k, v]) => (
           <div key={k} className="min-w-[110px] flex-1 border-r border-border px-4 py-3 last:border-r-0">
-            <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">{tx(k)}</div>
+            <div className="text-[12px] text-muted-foreground">{tx(k)}</div>
             <div className={`mt-0.5 font-mono text-[22px] font-semibold ${k === "uncited claims" ? "text-positive" : "text-foreground"}`}>{tx(v)}</div>
           </div>
         ))}

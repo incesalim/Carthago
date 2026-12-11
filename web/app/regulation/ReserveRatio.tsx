@@ -49,7 +49,7 @@ export default function ReserveRatio({ series }: { series: RatioPoint[] }) {
   const years: number[] = [];
   for (let yr = new Date(t0).getUTCFullYear(); yr <= new Date(t1).getUTCFullYear(); yr++) years.push(yr);
 
-  const axis = "font-mono text-[8px] fill-faint";
+  const axis = "font-mono text-[11px] fill-faint";
 
   return (
     <svg

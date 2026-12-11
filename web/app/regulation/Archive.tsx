@@ -101,7 +101,7 @@ function MarkdownTable({ block }: { block: string }) {
             {header.map((h, i) => (
               <th
                 key={i}
-                className={`border-b border-hair py-1.5 font-mono text-[9px] font-normal tracking-[0.07em] uppercase text-faint ${
+                className={`border-b border-hair py-1.5 text-[12px] font-normal text-faint ${
                   i === 0 ? "text-left" : "pl-2 text-right"
                 }`}
               >
@@ -193,7 +193,7 @@ function Drawer({ row, onClose }: { row: ArchiveRow | null; onClose: () => void 
           <>
             <header className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
               <div>
-                <div className="font-mono text-[9px] tracking-[0.07em] uppercase text-faint">
+                <div className="text-[12px] text-faint">
                   {tx(sourceLabel(row.item.source))}{tx(" · decided ")}{tx(shortDate(row.decidedAt))}
                   {tx(row.lagDays != null && row.lagDays > 0 && tx(" · published {0}d later", {0: row.lagDays}))}
                   {tx(row.decisionNo != null && ` · #${row.decisionNo}`)}
@@ -246,7 +246,7 @@ export default function Archive({ rows, held }: { rows: ArchiveRow[]; held: numb
     <section>
       <div className="mb-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="text-[13.5px] font-bold text-foreground">{tx("The archive")}</h3>
-        <span className="ml-auto font-mono text-[8.5px] tracking-[0.07em] uppercase text-faint">
+        <span className="ml-auto text-[12px] text-faint">
           {tx(held.toLocaleString())}{tx(" releases · dated by the day the decision was taken")}</span>
       </div>
 
@@ -257,7 +257,7 @@ export default function Archive({ rows, held }: { rows: ArchiveRow[]; held: numb
             key={t.key}
             type="button"
             onClick={() => setTab(t.key)}
-            className={`border-b-2 px-1.5 pt-0.5 pb-1 font-mono text-[9px] tracking-[0.07em] uppercase transition ${
+            className={`border-b-2 px-1.5 pt-0.5 pb-1 text-[12px] transition ${
               tab === t.key
                 ? "border-foreground font-semibold text-foreground"
                 : "border-transparent text-faint hover:text-foreground"
@@ -274,7 +274,7 @@ export default function Archive({ rows, held }: { rows: ArchiveRow[]; held: numb
             {["Instrument", "Decided", "Published", "Lag", "Type"].map((h, i) => (
               <th
                 key={h}
-                className={`border-b border-foreground pb-1.5 font-mono text-[8.5px] font-normal tracking-[0.07em] uppercase text-faint ${
+                className={`border-b border-foreground pb-1.5 text-[12px] font-normal text-faint ${
                   i === 0 ? "text-left" : "pl-2 text-right"
                 }`}
               >
@@ -293,10 +293,10 @@ export default function Archive({ rows, held }: { rows: ArchiveRow[]; held: numb
               <td className={`border-b border-hair py-1.5 ${r.kind === "other" ? "opacity-55" : ""}`}>
                 <span className="text-[12.5px] leading-snug font-medium text-foreground">{tx(r.item.title)}</span>
                 {r.kind === "other" && (
-                  <span className="ml-1.5 font-mono text-[8.5px] tracking-[0.05em] uppercase text-faint">{tx("no rule change")}</span>
+                  <span className="ml-1.5 text-[12px] text-faint">{tx("no rule change")}</span>
                 )}
                 {r.decidedIsFallback && r.kind === "board" && (
-                  <span className="ml-1.5 font-mono text-[8.5px] tracking-[0.05em] uppercase text-faint">{tx("date published, not decided")}</span>
+                  <span className="ml-1.5 text-[12px] text-faint">{tx("date published, not decided")}</span>
                 )}
               </td>
               <td className="border-b border-hair py-1.5 pl-2 text-right font-mono text-[11px] whitespace-nowrap tabular-nums text-muted-foreground">
@@ -325,7 +325,7 @@ export default function Archive({ rows, held }: { rows: ArchiveRow[]; held: numb
         </tbody>
       </table>
 
-      <p className="mt-2 font-mono text-[8.5px] tracking-[0.05em] uppercase text-faint">
+      <p className="mt-2 text-[12px] text-faint">
         {tx(shown.length)}{tx(" shown · open any row to read the regulator's own words")}</p>
 
       <Drawer row={open} onClose={() => setOpen(null)} />

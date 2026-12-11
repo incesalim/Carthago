@@ -97,10 +97,10 @@ export function ReportDirectory({ title, links }: { title: string; links: { href
   </nav>;
 }
 
-export function SectorMetrics({ children }: { children: ReactNode }) {
+export function SectorMetrics({ children, title = "Key indicators" }: { children: ReactNode; title?: string }) {
   const tx = useText();
-  return <section id="overview" className={styles.metrics} aria-label={tx("Key indicators")}>
-    <h2>{tx("Key indicators")}</h2>
+  return <section id="overview" className={styles.metrics} aria-label={tx(title)}>
+    <h2>{tx(title)}</h2>
     <div className={styles.metricsGrid}>{children}</div>
   </section>;
 }

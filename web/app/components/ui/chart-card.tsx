@@ -48,7 +48,7 @@ export function ChartCard({
               </div>
             )}
             {description && (
-              <div className="mt-1 max-w-[90ch] font-mono text-[9px] uppercase leading-relaxed tracking-[0.065em] text-faint">
+              <div className="mt-1 max-w-[90ch] text-[12px] leading-relaxed text-faint">
                 {tx(description)}
               </div>
             )}
@@ -60,7 +60,7 @@ export function ChartCard({
         </div>
         <div data-chart-body="" className={bodyClassName ?? "max-w-[52rem]"}>{children}</div>
         {source && (
-          <div data-chart-source className="mt-2 border-t border-hair pt-1.5 font-mono text-[9px] text-faint">
+          <div data-chart-source className="mt-2 border-t border-hair pt-1.5 font-mono text-[11.5px] text-faint">
             {tx(source)}
           </div>
         )}
@@ -94,7 +94,7 @@ export function ChartCard({
       </div>
       <div data-chart-body className={bodyClassName}>{children}</div>
       {source && (
-        <div data-chart-source className="mt-3 border-t border-border pt-2.5 font-mono text-[9.5px] text-faint">
+        <div data-chart-source className="mt-3 border-t border-border pt-2.5 font-mono text-[11.5px] text-faint">
           {tx(source)}
         </div>
       )}

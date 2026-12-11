@@ -286,7 +286,7 @@ function CenterPanel({
       </div>
       {indirect.length > 0 && (
         <div>
-          <div className="mt-1 text-[10px] uppercase tracking-wide text-muted-foreground">{tx("Indirect (ultimate) holders ≥5%")}</div>
+          <div className="mt-1 text-[12px] tracking-wide text-muted-foreground">{tx("Indirect (ultimate) holders ≥5%")}</div>
           {indirect.map((h, i) => (
             <div key={i} className="flex justify-between gap-3 text-muted-foreground">
               <span className="min-w-0 truncate" title={tx(h.fullName)}>
@@ -356,7 +356,7 @@ export function LeafPanel({
       {leaf.activity && <div className="text-muted-foreground">{tx(leaf.activity)}</div>}
       {otherLinks.length > 0 && (
         <div>
-          <div className="mt-1 text-[10px] uppercase tracking-wide text-muted-foreground">{tx("Also linked to")}</div>
+          <div className="mt-1 text-[12px] tracking-wide text-muted-foreground">{tx("Also linked to")}</div>
           <div className="flex flex-wrap gap-x-4 gap-y-0.5">
             {otherLinks.map((l, i) =>
               onBankRefClick ? (

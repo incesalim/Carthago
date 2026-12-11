@@ -121,7 +121,7 @@ export default function ProductMatrix({ data }: { data: ProductBenchmark }) {
         <table className="w-full border-separate border-spacing-0 font-mono">
           <thead>
             <tr>
-              <th className="sticky left-0 top-0 z-10 min-w-[128px] border-b border-r border-border bg-card px-3 py-2 text-left text-[9.5px] font-medium uppercase tracking-[0.1em] text-faint">{tx("bank")}</th>
+              <th className="sticky left-0 top-0 z-10 min-w-[128px] border-b border-r border-border bg-card px-3 py-2 text-left text-[12px] font-medium text-faint">{tx("bank")}</th>
               {cols.map((a) => (
                 <th
                   key={a.code}
@@ -130,7 +130,7 @@ export default function ProductMatrix({ data }: { data: ProductBenchmark }) {
                 >
                   {tx(a.code)}
                   {a.distinctive && <span className="text-warning"> ◆</span>}
-                  <span className="mt-0.5 block text-[9px] font-normal text-faint">
+                  <span className="mt-0.5 block text-[11.5px] font-normal text-faint">
                     {tx(a.enough ? pct(a.pen ?? 0) : "—")}
                   </span>
                 </th>
@@ -145,7 +145,7 @@ export default function ProductMatrix({ data }: { data: ProductBenchmark }) {
                   className="sticky left-0 z-[5] min-w-[128px] cursor-pointer border-b border-r border-border bg-card px-3 py-1.5 group-hover:bg-accent"
                 >
                   <div className="text-[12.5px] font-semibold tracking-[0.02em] text-foreground">{tx(b.ticker)}</div>
-                  <div className="mt-0.5 flex items-center gap-1.5 text-[9.5px] text-faint">
+                  <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-faint">
                     <span className="inline-block h-1 w-8 overflow-hidden rounded-full bg-border">
                       <span className="block h-full bg-positive" style={{ width: pct(b.shelf) }} />
                     </span>

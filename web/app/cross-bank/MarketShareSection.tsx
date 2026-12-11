@@ -67,7 +67,7 @@ export default function MarketShareSection({
   const year = period.slice(0, 4);
 
   const head =
-    "border-b border-foreground pb-1.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.07em] text-faint";
+    "border-b border-foreground pb-1.5 text-[12px] font-medium text-faint";
   const cell = "border-b border-hair py-1.5 font-mono text-[11.5px] tabular-nums";
 
   return (
@@ -88,11 +88,11 @@ export default function MarketShareSection({
             ] as const
           ).map(([label, v]) => (
             <div key={label} className="border-r border-hair px-4 py-2.5 last:border-r-0 sm:first:pl-0">
-              <div className="text-[10.5px] text-muted-foreground">{tx(label)}</div>
+              <div className="text-[12.5px] text-muted-foreground">{tx(label)}</div>
               <div className="mt-0.5 font-mono text-[18px] font-semibold tabular-nums text-foreground">
                 {tx(v != null ? nf(v, 0) : "—")}
               </div>
-              <div className="mt-0.5 text-[9.5px] text-faint">{tx(hhiBand(v))}</div>
+              <div className="mt-0.5 text-[12px] text-faint">{tx(hhiBand(v))}</div>
             </div>
           ))}
         </div>
@@ -137,7 +137,7 @@ export default function MarketShareSection({
         </table>
       </ScrollX>
 
-      <p className="mt-2.5 font-mono text-[8.5px] leading-relaxed tracking-[0.04em] text-faint">{tx("Δ y/y columns show who is TAKING share (pp vs four quarters ago). HHI = Σ share² × 10,000, banded on the US-DOJ scale. Shares are of the reporting banks, not the whole sector.")}</p>
+      <p className="mt-2.5 text-[12px] leading-relaxed text-faint">{tx("Δ y/y columns show who is TAKING share (pp vs four quarters ago). HHI = Σ share² × 10,000, banded on the US-DOJ scale. Shares are of the reporting banks, not the whole sector.")}</p>
     </section>
   );
 }

@@ -78,10 +78,10 @@ export default function DecisionLag({ rows, from }: { rows: DecisionLagRow[]; fr
       <text x={W - PAD.r + 5} y={PAD.t + 8} className="font-mono text-[10px] font-semibold fill-warning">
         {tx(batchLabel)}
       </text>
-      <text x={W - PAD.r + 5} y={PAD.t + 19} className="font-mono text-[8px] fill-faint">{tx("the batch")}</text>
+      <text x={W - PAD.r + 5} y={PAD.t + 19} className="font-mono text-[11px] fill-faint">{tx("the batch")}</text>
 
       {ticks.map((t) => (
-        <text key={t.at} x={x(new Date(t.at).toISOString())} y={H - 5} className="font-mono text-[8px] fill-faint" textAnchor="middle">
+        <text key={t.at} x={x(new Date(t.at).toISOString())} y={H - 5} className="font-mono text-[11px] fill-faint" textAnchor="middle">
           {tx(t.label)}
         </text>
       ))}

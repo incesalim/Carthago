@@ -10,7 +10,7 @@
 .navigation a:focus-visible, .chartLink:focus-visible { outline: 2px solid var(--foreground); outline-offset: 4px; }
 .lead { display: grid; grid-template-columns: minmax(210px, 26fr) minmax(0, 74fr); gap: 34px; padding: 30px 0; border-bottom: 1px solid var(--hair); scroll-margin-top: 65px; }
 .summary { border-right: 1px solid var(--hair); padding-right: 27px; min-width: 0; }
-.kicker { font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: .07em; color: var(--faint); }
+.kicker { font-size: 12px; color: var(--faint); }
 .summary > h2 { font-size: clamp(24px, 2.4vw, 33px); font-weight: 500; line-height: 1.16; letter-spacing: -.045em; margin-block: 14px 20px; }
 .observation { font-family: var(--font-mono); font-size: 10px; line-height: 1.7; color: var(--faint); margin-bottom: 17px; }
 .summary [data-vital] { border: 0; padding: 0; }
@@ -23,7 +23,7 @@
 .summary > section > div:first-child > span { margin-block: 10px 18px; }
 .primaryChart { min-width: 0; }
 .controls { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-.controls > span { font-family: var(--font-mono); text-transform: uppercase; color: var(--faint); font-size: 9px; letter-spacing: .06em; }
+.controls > span { color: var(--faint); font-size: 12px; }
 .primaryChart [data-chart-card] { border-top: 0; padding-top: 0; }
 .primaryChart [data-chart-title] { font-size: 17px; line-height: 1.45; font-weight: 500; }
 .primaryChart [data-chart-body] { max-width: none; }

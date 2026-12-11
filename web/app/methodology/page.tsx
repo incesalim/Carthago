@@ -66,7 +66,7 @@ export default async function MethodologyPage() {
     <div className="mx-auto max-w-3xl px-5 py-8 lg:px-8 lg:py-10">
       <header className="mb-6">
         <h1 className="text-[26px] font-semibold tracking-tight text-foreground">{tx("Methodology")}</h1>
-        <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.06em] text-faint">{tx("How a figure on this site is made")}</p>
+        <p className="mt-1 text-[12px] text-faint">{tx("How a figure on this site is made")}</p>
       </header>
 
       <p className="mb-7 text-[13.5px] leading-relaxed text-foreground">{tx("Every number here is compiled from a published source and computed by code in a")}{" "}
@@ -82,7 +82,7 @@ export default async function MethodologyPage() {
           <ScrollX label={tx("Sources table — scrolls horizontally")}>
             <table className="w-full min-w-[34rem] border-collapse text-[12.5px]">
               <thead>
-                <tr className="border-b border-border text-left font-mono text-[9.5px] uppercase tracking-[0.05em] text-faint">
+                <tr className="border-b border-border text-left text-[12px] text-faint">
                   <th scope="col" className="py-1.5 pr-3 font-normal">{tx("Source")}</th>
                   <th scope="col" className="py-1.5 pr-3 font-normal">{tx("What it carries")}</th>
                   <th scope="col" className="py-1.5 font-normal">{tx("Cadence")}</th>
@@ -181,7 +181,7 @@ export default async function MethodologyPage() {
         </Section>
       </div>
 
-      <footer className="mt-9 border-t border-border pt-3 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.04em] text-faint">
+      <footer className="mt-9 border-t border-border pt-3 text-[12px] leading-relaxed text-faint">
         <Link href="/data" className="text-primary">{tx("Data and methods")}</Link> ·{" "}
         <Link href="/about" className="text-primary">{tx("About")}</Link> ·{" "}
         <Link href="/privacy" className="text-primary">{tx("Privacy")}</Link> ·{" "}

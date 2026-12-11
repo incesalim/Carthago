@@ -173,7 +173,7 @@ export default function HeatmapGrid({ metrics, rows, picks }: Props) {
                 setSortMetric(null);
               }}
               aria-pressed={family === f}
-              className={`border-b-[1.5px] pb-0.5 font-mono text-[10.5px] transition-colors ${
+              className={`border-b-[1.5px] pb-0.5 text-[13px] transition-colors ${
                 family === f
                   ? "border-foreground font-semibold text-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -186,7 +186,7 @@ export default function HeatmapGrid({ metrics, rows, picks }: Props) {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[12.5px] text-muted-foreground">
           {tx(sortMetric == null
             ? "Your picks are pinned to the top; the rest keep their type order. Click a metric to rank every bank by it."
             : "Ranked by the highlighted metric — click it again to restore the type order.")}
@@ -202,7 +202,7 @@ export default function HeatmapGrid({ metrics, rows, picks }: Props) {
           }}
         >
           {/* header */}
-          <div className="sticky left-0 top-0 z-30 border-b border-foreground bg-card px-3 py-2 font-mono text-[8.5px] font-semibold uppercase tracking-[0.07em] text-faint">{tx("Bank")}</div>
+          <div className="sticky left-0 top-0 z-30 border-b border-foreground bg-card px-3 py-2 text-[12px] font-medium text-faint">{tx("Bank")}</div>
           {shown.map((m) => {
             const active = sortMetric === m.key;
             return (
@@ -213,7 +213,7 @@ export default function HeatmapGrid({ metrics, rows, picks }: Props) {
                 title={tx(`${m.rule}${
                   m.direction === "neutral" ? "" : tx(" · {0} = better", {0: directionArrow(m.direction)})
                 }`)}
-                className={`sticky top-0 z-20 flex items-center justify-end gap-1 border-b border-foreground bg-card px-2 py-2 text-right font-mono text-[8.5px] font-semibold uppercase tracking-[0.07em] transition-colors ${
+                className={`sticky top-0 z-20 flex items-center justify-end gap-1 border-b border-foreground bg-card px-2 py-2 text-right text-[12px] font-medium transition-colors ${
                   active ? "text-foreground" : "text-faint hover:text-foreground"
                 }`}
               >

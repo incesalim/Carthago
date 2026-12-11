@@ -47,7 +47,7 @@ export default async function AboutPage() {
     <div className="mx-auto max-w-3xl px-5 py-8 lg:px-8 lg:py-10">
       <header className="mb-6">
         <h1 className="text-[26px] font-semibold tracking-tight text-foreground">{tx("About")}</h1>
-        <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.06em] text-faint">{tx("Carthago · Turkish banking sector")}</p>
+        <p className="mt-1 text-[12px] text-faint">{tx("Carthago · Turkish banking sector")}</p>
       </header>
 
       <p className="mb-7 text-[13.5px] leading-relaxed text-foreground">{tx("Carthago is an independent dashboard of the Turkish banking sector: the regulator’s own aggregates, every listed and unlisted bank’s audited quarterly filings, and the macro series that move them — compiled into one place and kept current automatically.")}</p>
@@ -94,7 +94,7 @@ export default async function AboutPage() {
         </Section>
       </div>
 
-      <footer className="mt-9 border-t border-border pt-3 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.04em] text-faint">
+      <footer className="mt-9 border-t border-border pt-3 text-[12px] leading-relaxed text-faint">
         <Link href="/methodology" className="text-primary">{tx("Methodology")}</Link> ·{" "}
         <Link href="/privacy" className="text-primary">{tx("Privacy")}</Link> ·{" "}
         <Link href="/" className="text-primary">{tx("Back to the dashboard")}</Link>

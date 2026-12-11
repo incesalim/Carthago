@@ -63,7 +63,7 @@ export default function HeatmapView({
       type="button"
       onClick={() => setView(kind)}
       aria-pressed={view === kind}
-      className={`border-b-[1.5px] pb-0.5 font-mono text-[10.5px] transition-colors ${
+      className={`border-b-[1.5px] pb-0.5 text-[13px] transition-colors ${
         view === kind
           ? "border-foreground font-semibold text-foreground"
           : "border-transparent text-muted-foreground hover:text-foreground"
@@ -78,7 +78,7 @@ export default function HeatmapView({
       <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
         {tx(tab("snapshot", "Snapshot"))}
         {tx(tab("time", "Over time"))}
-        <span className="ml-auto font-mono text-[8.5px] uppercase tracking-[0.07em] text-faint">
+        <span className="ml-auto text-[12px] text-faint">
           {tx(frameLabel)} · {tx(banks.length)}{tx(" banks")}</span>
       </div>
 

@@ -37,7 +37,7 @@ export function Section({
           <div className="space-y-0.5">
             <div className="flex items-baseline gap-2.5">
               {index && (
-                <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-faint">
+                <span className="text-[12px] font-medium text-faint">
                   {tx(index)}
                 </span>
               )}

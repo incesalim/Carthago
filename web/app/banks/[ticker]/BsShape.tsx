@@ -71,8 +71,8 @@ function Column({ title, rows, lens }: { title: string; rows: CompRow[]; lens: L
   return (
     <div>
       <div className="mb-1 flex items-baseline justify-between">
-        <h3 className="font-mono text-[9px] uppercase tracking-[0.07em] text-faint">{tx(title)}</h3>
-        <span className="font-mono text-[9px] uppercase tracking-[0.07em] text-faint">
+        <h3 className="text-[12px] text-faint">{tx(title)}</h3>
+        <span className="text-[12px] text-faint">
           {tx(LENS_HEAD[lens])}
         </span>
       </div>
@@ -146,7 +146,7 @@ export default function BsShape({
         <Column title={tx("Assets — what it owns")} rows={assets} lens={lens} />
         <Column title={tx("Funding — what pays for it")} rows={funding} lens={lens} />
       </div>
-      <p className="mt-2 font-mono text-[9px] uppercase leading-relaxed tracking-[0.04em] text-faint">
+      <p className="mt-2 text-[12px] leading-relaxed text-faint">
         {tx(footnote)}
       </p>
     </section>

@@ -46,7 +46,7 @@ export default function PrivacyPage() {
     <div className="mx-auto max-w-3xl px-5 py-8 lg:px-8 lg:py-10">
       <header className="mb-6">
         <h1 className="text-[26px] font-semibold tracking-tight text-foreground">{tx("Privacy")}</h1>
-        <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.06em] text-faint">{tx("Last updated ")}{tx(UPDATED)}
+        <p className="mt-1 text-[12px] text-faint">{tx("Last updated ")}{tx(UPDATED)}
         </p>
       </header>
 
@@ -131,7 +131,7 @@ export default function PrivacyPage() {
         </Section>
       </div>
 
-      <footer className="mt-9 border-t border-border pt-3 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.04em] text-faint">{tx("Every statement above corresponds to code in the public repository ·")}{" "}
+      <footer className="mt-9 border-t border-border pt-3 text-[12px] leading-relaxed text-faint">{tx("Every statement above corresponds to code in the public repository ·")}{" "}
         <Link href="/" className="text-primary">{tx("Back to the dashboard")}</Link>
       </footer>
     </div>
