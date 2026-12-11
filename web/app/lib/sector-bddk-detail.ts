@@ -2,6 +2,7 @@
  * million TL. T05 is the exception at source (thousand TL), converted here.
  * Snapshots use one published period; incomplete partitions never become zero. */
 import { cachedAll } from "./db";
+import { asOfStamp100 } from "./request-as-of";
 import { BANK_TYPES, BANK_TYPE_LABELS, PRIMARY_BANK_TYPES } from "./metrics";
 import type { SectorTrendPoint } from "./sector-trend";
 import type { PnlRow } from "./profitability";
@@ -111,9 +112,9 @@ async function latestLoans(table: number, orders: number[]): Promise<BulletinLoa
        FROM loans
       WHERE table_number = ? AND currency = 'TL' AND bank_type_code = '10001'
         AND year * 100 + month = (SELECT MAX(year * 100 + month) FROM loans
-          WHERE table_number = ? AND currency = 'TL' AND bank_type_code = '10001')
+          WHERE table_number = ? AND currency = 'TL' AND bank_type_code = '10001' AND year * 100 + month <= ?)
         AND item_order IN (${orders.map(() => "?").join(",")})
-      ORDER BY item_order`, [table, table, ...orders],
+      ORDER BY item_order`, [table, table, asOfStamp100(), ...orders],
   );
 }
 export function retailRiskShares(input: BulletinLoan[]) {

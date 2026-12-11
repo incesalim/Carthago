@@ -4,6 +4,7 @@
  * Prototype identities: private 2026-09-13-bddk-viz views 04/06/07/08/15/22/23/35/36.
  */
 import { cachedAll } from "./db";
+import { asOfStamp12 } from "./request-as-of";
 import type { SectorTrendPoint } from "./sector-trend";
 
 export interface FundingBreakdownRow {
@@ -140,6 +141,7 @@ export async function loadDepositFundingDetail() {
     `WITH latest AS (
        SELECT table_number, MAX(year * 12 + month) AS stamp FROM deposits
        WHERE table_number IN (9, 10) AND bank_type_code = '10001' AND currency = 'TL'
+         AND year * 12 + month <= ?
        GROUP BY table_number
      )
      SELECT printf('%04d-%02d', d.year, d.month) AS period, d.table_number, d.item_order,
@@ -148,7 +150,7 @@ export async function loadDepositFundingDetail() {
             d.maturity_1_3m, d.maturity_3_6m, d.maturity_6_12m, d.maturity_over_12m
      FROM deposits d JOIN latest l ON d.table_number = l.table_number AND d.year * 12 + d.month = l.stamp
      WHERE d.bank_type_code = '10001' AND d.currency = 'TL' AND d.item_order BETWEEN 1 AND 13
-     ORDER BY d.table_number, d.item_order`,
+     ORDER BY d.table_number, d.item_order`, [asOfStamp12()],
   );
   return buildDepositFundingDetail(rows);
 }
@@ -228,9 +230,9 @@ export async function loadLiquidityFundingDetail() {
       `SELECT printf('%04d-%02d', year, month) AS period, item_order, column_name, value_numeric AS value
        FROM other_data WHERE table_number = 11 AND bank_type_code = '10001' AND currency = 'TL'
        AND year * 12 + month = (SELECT MAX(year * 12 + month) FROM other_data
-         WHERE table_number = 11 AND bank_type_code = '10001' AND currency = 'TL')
+         WHERE table_number = 11 AND bank_type_code = '10001' AND currency = 'TL' AND year * 12 + month <= ?)
        AND column_name IN ('YediGun', 'BirAy', 'UcAy', 'OnikiAy') AND item_order BETWEEN 1 AND 43
-       ORDER BY item_order, column_name`,
+       ORDER BY item_order, column_name`, [asOfStamp12()],
     ),
     cachedAll<FundingCell>(
       `SELECT printf('%04d-%02d', year, month) AS period, item_order, column_name, value_numeric AS value

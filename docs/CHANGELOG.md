@@ -6,6 +6,20 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Redesign phase 3d: "Data as of" follow-ups (2026-12-11)
+
+- Snapshot panels (credit structure and Table 14, bulletin loan detail,
+  deposit brackets and maturities, liquidity maturity ladder) picked the
+  latest month with an unbounded `MAX()` subquery, so at a past month the cut
+  dropped them and the panel went empty. The subqueries now take a ceiling
+  (`asOfStamp100` / `asOfStamp12`, lib/request-as-of.ts) that is above any
+  real stamp when no month is set.
+- Asset quality's real NPL-stock tile said "awaits the CPI print" whenever the
+  real figure was missing; at early months the missing input is 52 weeks of
+  weekly stock, and the note now says so. Its note drops "just".
+- Vitals bands reset the left padding of every row-start cell, so a second
+  row (the bank page's NPL tile) no longer sits indented.
+
 ### Redesign phase 3c: every sector chapter follows "Data as of" (2026-12-11)
 
 The seven chapters (credit, deposits, liquidity, asset quality, capital,
