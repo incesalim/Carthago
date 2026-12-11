@@ -119,8 +119,13 @@ def _derived_stage_row(source: tuple) -> tuple:
     else:
         amounts = [x for x in (s1, s2, s3) if x is not None]
         tot_a = sum(amounts) if amounts else None
+    # The ECL total is unknown when a stage carries a book but no provision:
+    # summing the rest made YKBNK's 2022Q1-2026Q2 "total ECL" its Stage-3
+    # provision alone. A stage with no book (None or 0) needs no provision.
     ecls = [x for x in (e1, e2, e3) if x is not None]
-    tot_e = sum(ecls) if ecls else None
+    missing = any(a not in (None, 0) and e is None
+                  for a, e in ((s1, e1), (s2, e2), (s3, e3)))
+    tot_e = sum(ecls) if ecls and not missing else None
     cov1 = (e1 / s1) if (e1 is not None and s1 not in (None, 0)) else None
     cov2 = (e2 / s2) if (e2 is not None and s2 not in (None, 0)) else None
     cov3 = (e3 / s3) if (e3 is not None and s3 not in (None, 0)) else None

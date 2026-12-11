@@ -1666,6 +1666,41 @@ def _verified_pl_override(pdf_path: str) -> dict | None:
         return None
 
 
+def _repair_child_before_parent(rows: list["StatementRow"]) -> None:
+    """Renumber a child row printed under the wrong parent code.
+
+    VAKBN 2022Q1/Q3 consolidated print "3.2.2.2. Vadeli Döviz Satım İşlemleri"
+    between 3.2.1.1 and the 3.2.2 heading: a child cannot precede its own
+    parent, and 3.2.1 = 3.2.1.1 + that row to the lira in both periods. Rename
+    it to the open parent's next child only when that identity then holds
+    exactly in both periods and the new code is not already taken.
+    """
+    codes = [(r.hierarchy or "").rstrip(".") for r in rows]
+    taken = set(codes)
+    for i in range(1, len(rows) - 1):
+        parts = codes[i].split(".")
+        prev = codes[i - 1].split(".")
+        if len(parts) < 3 or len(prev) != len(parts) or not all(x.isdigit() for x in parts + prev):
+            continue
+        claimed, open_parent = ".".join(parts[:-1]), ".".join(prev[:-1])
+        if claimed == open_parent or claimed not in codes[i + 1:]:
+            continue
+        candidate = f"{open_parent}.{int(prev[-1]) + 1}"
+        if candidate in taken or open_parent not in codes[:i]:
+            continue
+        parent = rows[codes.index(open_parent)]
+        kids = [r for j, r in enumerate(rows)
+                if (j == i or (codes[j].startswith(open_parent + ".")
+                               and codes[j].count(".") == open_parent.count(".") + 1))]
+        if all(getattr(parent, f) is not None
+               and sum((getattr(k, f) or 0) for k in kids) == getattr(parent, f)
+               for f in ("cur_total", "pri_total")):
+            trail = "." if (rows[i].hierarchy or "").endswith(".") else ""
+            rows[i].hierarchy = candidate + trail
+            taken.add(candidate)
+            codes[i] = candidate
+
+
 def extract(pdf_path: str | Path, only: set[str] | None = None, *,
             unit_scale: int = 1) -> BankReport:
     """Parse one BRSA-format audit report. Returns a BankReport with rows populated.
@@ -1834,6 +1869,7 @@ def extract(pdf_path: str | Path, only: set[str] | None = None, *,
                 cur_tl=vals[0], cur_fc=vals[1], cur_total=cur_tot,
                 pri_tl=vals[3], pri_fc=vals[4], pri_total=vals[5],
             ))
+        _repair_child_before_parent(rep.off_balance)
     if 'pl' in loc:
         # Interim income statements can carry 4 columns (cumulative + 3-month
         # for current/prior). Detect the structure and take the cumulative
