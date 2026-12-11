@@ -4816,5 +4816,15 @@
   "Liabilities relative to equity are flat; highest for {0} banks": "Yükümlülüklerin özkaynağa oranı yatay; en yüksek {0} bankalarında",
   "Liabilities relative to equity, by ownership group.": "Sahiplik gruplarına göre yükümlülüklerin özkaynağa oranı.",
   "Risk-weighted asset density, by ownership group.": "Sahiplik gruplarına göre risk ağırlıklı varlık yoğunluğu.",
-  "The rest of this chapter's series: the capital bridge, audited composition, RWA by risk type, derivatives, and equity growth.": "Bu bölümün diğer serileri: sermaye köprüsü, denetimli bileşim, risk türüne göre RAV, türevler ve özkaynak büyümesi."
+  "The rest of this chapter's series: the capital bridge, audited composition, RWA by risk type, derivatives, and equity growth.": "Bu bölümün diğer serileri: sermaye köprüsü, denetimli bileşim, risk türüne göre RAV, türevler ve özkaynak büyümesi.",
+  "Cost / income is above 50% and lower than a year ago": "Maliyet / gelir %50'nin üzerinde ve bir yıl öncesinden düşük",
+  "Cost / income is {0}": "Maliyet / gelir {0}",
+  "Cost / income is {0}, {1} over 12 months": "Maliyet / gelir {0}, 12 ayda {1}",
+  "The margin widened while deposit costs fell": "Mevduat maliyeti düşerken marj genişledi",
+  "The margin narrowed while deposit costs rose": "Mevduat maliyeti yükselirken marj daraldı",
+  "Demand deposits are {0}% of the book; the blended cost is more than 5 pp below inflation": "Vadesiz mevduat portföyün %{0} kadarı; ortalama maliyet enflasyonun 5 puandan fazla altında",
+  "Demand deposits are {0}% of the book; the blended cost is below inflation": "Vadesiz mevduat portföyün %{0} kadarı; ortalama maliyet enflasyonun altında",
+  "Demand deposits are {0}% of the book; the blended cost is {1} against inflation": "Vadesiz mevduat portföyün %{0} kadarı; ortalama maliyet enflasyona göre {1}",
+  "Demand deposits priced at the paid rate, against net profit": "Ödenen faiz oranıyla fiyatlanan vadesiz mevduat ve net kâr",
+  "The rest of this chapter's series: ROA, operating costs and fee share by group, CPI, the profit components, and the demand-deposit sizing.": "Bu bölümün diğer serileri: gruplara göre aktif kârlılığı, faaliyet giderleri ve ücret payı, TÜFE, kâr bileşenleri ve vadesiz mevduat hesabı."
 }
