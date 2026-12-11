@@ -6,6 +6,18 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Redesign phase 4c: Profitability on the chapter template (2026-12-11)
+
+What changed (ROE TTM, NIM, cost/income, CPI 12-month average), then returns
+(ROE against inflation, ROE by group, bank comparisons), the income statement
+(monthly profit and the bridge), margins and costs (fee coverage, NIM
+components, cost/income, NIM by group) and the deposit cost against inflation.
+ROA, opex/assets and fee share by group, the CPI tile, the profit components
+and the demand-deposit sizing (levels, engine bars, the sizing note) move to
+"More from the bulletin". Period assessment and the period-changes table are
+gone; chart claims state levels and directions without verdicts ("costs eat",
+"the free money is worth", "a YTD average cannot show that").
+
 ### Redesign phase 4b: Capital on the chapter template (2026-12-11)
 
 Key indicators, What changed (CAR, audited CET1, RWA density, equity growth),

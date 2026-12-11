@@ -1,6 +1,8 @@
 import { SectorReport, SectorHeader, SectorContents, SectorMetrics, SectorSection, SectorDirectory, SectorFooter, SectorOpening, SectorGrid, SectorPanel } from "@/app/components/sector-report";
 /** Returns, margin components, monthly income and the cost of deposit funding. */
 import { readAsOf } from "@/app/lib/as-of-server";
+import { shiftMonth } from "@/app/lib/as-of";
+import { metricChange } from "@/app/lib/overview";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
@@ -28,18 +30,13 @@ import { feeOperatingCostCoverage, monthlyNetProfit } from "@/app/lib/sector-bdd
 import NimComponentsSection from "./NimComponentsSection";
 import EngineBars from "./EngineBars";
 import ProfitBridge from "./ProfitBridge";
-import Takeaway from "@/app/components/Takeaway";
-import { profitabilityInsights } from "@/app/lib/insights";
 import { seriesFinding } from "@/app/lib/chart-findings";
-import { withLlmHeadline } from "@/app/lib/read-headlines";
 import {
   Levels,
-  Movers,
   SecHead,
   Standings,
   Transmission,
   Vital,
-  type MoverRow,
   type StandingsGroup,
   type TransmissionItem,
 } from "@/app/components/desk";
@@ -145,13 +142,6 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
   // "The Read" — deterministic, computed from the same series the charts show.
   const sectorOnly = (rows: TimeSeriesRow[]) =>
     rows.filter((r) => r.bank_type_code === BANK_TYPES.SECTOR);
-  const read = profitabilityInsights({
-    roe: sectorOnly(roe),
-    roa: sectorOnly(roa),
-    nim: sectorOnly(nim),
-    opex: sectorOnly(opex),
-    cpi: cpiAvg.map((c) => ({ period: c.period, bank_type_code: "CPI", value: c.value })),
-  }, tx.locale);
 
   // "The return equation" — DuPont-lite: ROE ≈ ROA × (assets/equity). All from
   // series already on the page + sector leverage; deltas are y/y (12 months).
@@ -232,22 +222,6 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
     v == null ? "—" : tx("{0}₺{1}trn", {0: v >= 0 ? "+" : "−", 1: Math.abs(v).toFixed(d)});
 
   // ---- movers: the monthly record (incl. the ratio the page never printed) --
-  const mv = (s: { value: number | null }[]) => ({
-    prev: s.at(-2)?.value ?? null,
-    curr: s.at(-1)?.value ?? null,
-  });
-  const moverRows: MoverRow[] = [
-    { label: "ROE, TTM", ...mv(sectorRows.roe), fmt: (v) => `${v.toFixed(1)}%`, deltaDecimals: 1, good: "up" },
-    { label: "ROA, TTM", ...mv(sectorRows.roa), good: "up" },
-    { label: "Net int. margin", ...mv(sectorRows.nim), good: "up" },
-    { label: "OPEX / avg assets", note: "cost intensity", ...mv(sectorRows.opex), good: "down" },
-    { label: "Fees / revenue", ...mv(sectorRows.fees), fmt: (v) => `${v.toFixed(1)}%`, deltaDecimals: 1, good: "up" },
-    {
-      label: "Cost / income",
-      note: "trailing 12 months",
-      ...mv(ci), fmt: (v) => `${v.toFixed(1)}%`, deltaDecimals: 1, good: "down",
-    },
-  ];
 
   // ---- the engine → the return ---------------------------------------------
   const transmission: TransmissionItem[] = [];
@@ -347,7 +321,17 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
     },
   ];
 
-  const sectorAssessment = await withLlmHeadline("profitability", read, tx.locale);
+  // ---- what changed — computed lines at the chapter's month ----------------
+  const chapterMonth = asOf?.month ?? sectorRows.roe.at(-1)?.period.slice(0, 7) ?? "";
+  const compare12 = shiftMonth(chapterMonth, -12);
+  const changes = chapterMonth
+    ? [
+        metricChange("ROE, TTM", sectorRows.roe, chapterMonth, compare12, 1, tx),
+        metricChange("Net interest margin", sectorRows.nim, chapterMonth, compare12, 2, tx),
+        metricChange("Cost / income", ci, chapterMonth, compare12, 1, tx),
+        metricChange("CPI, 12m-avg", cpiAvg, chapterMonth, compare12, 1, tx),
+      ].filter((c): c is NonNullable<typeof c> => c != null)
+    : [];
 
   return (
     <SectorReport>
@@ -368,7 +352,7 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
             basis: "reported P&L reconciled before display",
           },
         ]} />
-<SectorContents sections={[{id: "overview", label: "Key indicators"}, {id: "returns", label: "Returns"}, {id: "income", label: "Income statement"}, {id: "margins", label: "Margins and costs"}, ...(E ? [{id: "funding-cost", label: "Funding cost"}] : [])]} controls={<GlobalRangeSelector compact />} />
+<SectorContents sections={[{id: "overview", label: "Key indicators"}, {id: "changes", label: "What changed"}, {id: "returns", label: "Returns"}, {id: "income", label: "Income statement"}, {id: "margins", label: "Margins and costs"}, ...(E ? [{id: "funding-cost", label: "Funding cost"}] : []), {id: "reference", label: "More from the bulletin"}]} controls={<GlobalRangeSelector compact />} />
 <SectorOpening>
 <SectorMetrics><Vital
           label={tx("ROE, TTM")}
@@ -435,6 +419,15 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
           }
         /></SectorMetrics>
 </SectorOpening>
+<SectorSection id="changes" title={tx("What changed")} description={tx("Computed from the published series for {0}.", { 0: monthLabel(chapterMonth) })}>
+        {changes.length === 0
+          ? <p className="text-[14px] text-muted-foreground">{tx("No published observations in the selected period.")}</p>
+          : <ul className="divide-y divide-hair border-y border-hair">
+              {changes.map((c) => <li key={c.label} className="py-2.5 text-[15px] leading-relaxed text-foreground">
+                <strong className="font-semibold">{c.label}</strong>{" "}{c.text}
+              </li>)}
+            </ul>}
+      </SectorSection>
 <SectorSection id="returns" title={tx("Returns")} description={tx("Return on equity, return on assets and comparison with inflation.")}>
 {cpiAvg.length > 0 && (<SectorTrend mode="trend" deltaBasis="published" deltaFromFullHistory deltaPeriods={12} deltaLabel="12m"
 
@@ -451,44 +444,6 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
                   height={320}
                   hero={BANK_TYPES.SECTOR}
                 />)}
-<Takeaway data={sectorAssessment} variant="report" />
-
-<SectorGrid ratio="balanced">
-<SectorPanel>
-<Vital
-          label={tx("CPI, 12m-avg")}
-          value={cpiAvgNow != null ? cpiAvgNow.toFixed(1) : "—"}
-          unit="%"
-          series={cpiAvg.slice(-13)}
-          decimals={1}
-          note={
-            cpiFallStreak >= 3 ? (
-              <>
-                <b className="font-semibold text-positive">{tx("CPI has declined for {0} consecutive months.", { 0: cpiFallStreak })}</b>{" "}<Go href="/economy/inflation">{tx("Inflation")}</Go>
-              </>
-            ) : (
-              <>
-                {tx(cpiDelta12 != null ? signedPp(cpiDelta12, 1) : "—")} {tx("y/y — the real-return hurdle ")}<Go href="/economy/inflation">{tx("Inflation")}</Go>
-              </>
-            )
-          }
-        />
-</SectorPanel>
-<SectorPanel>
-<div>
-          <SecHead
-            title={tx("Period changes")}
-            meta={tx("{0} → {1} · monthly", { 0: vsMonth, 1: monthLabel(sectorRows.roe.at(-1)?.period, false) })}
-            className="mb-2.5"
-          />
-          <Movers
-            from={vsMonth.toUpperCase()}
-            to={monthLabel(sectorRows.roe.at(-1)?.period, false).toUpperCase()}
-            rows={moverRows}
-          />
-        </div>
-</SectorPanel>
-</SectorGrid>
 <SectorTrend mode="groups"
 
           data={roe}
@@ -505,15 +460,6 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
 
           zeroLine
         />
-<SectorTrend deltaPeriods={12} deltaLabel="12m" mode="groups"
-
-              data={roa}
-              seriesLabels={BANK_TYPE_LABELS}
-              title={tx("Return on assets by bank group")}
-              metric="roa"
-              height={320}
-              zeroLine
-               />
 <SectorPanel>
 <div>
           <SecHead
@@ -607,7 +553,7 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
                     <b className="font-semibold text-foreground">
                       {tx(br.net < brPrior.net ? "fell" : "rose")}
                     </b>{" "}{tx("— costs ")}{tx(signedTrn(br.opex - brPrior.opex))}{tx(" and trading")}{" "}
-                    {tx(signedTrn(br.other - brPrior.other))}{tx(". A YTD average cannot show that.")}</p>
+                    {tx(signedTrn(br.other - brPrior.other))}{tx(".")}</p>
                 )}
               </SectorPanel>
             </SectorGrid>
@@ -615,16 +561,6 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
             <p className="max-w-[90ch] border-l-2 border-warning bg-warning/[0.07] py-2 pl-3 text-[13px] leading-relaxed text-foreground">
               <b className="font-semibold">{tx("Income-statement reconciliation is unavailable.")}</b>{tx(" Its parts no longer sum to the statement’s own net-profit line (")}{tx(br ? signedTrn(br.gap) : "—")}{tx("), which means the BDDK item numbering has moved. The chart is not drawn on numbers that do not add up — see the flag above.")}</p>
           )}
-<SectorPanel>
-<div>
-          <SecHead
-            title={tx("Profitability components")}
-            meta={tx("Deposit costs and net interest income")}
-            className="mb-2.5"
-          />
-          <Transmission items={transmission} />
-        </div>
-</SectorPanel>
 </SectorSection>
 <SectorSection id="margins" title={tx("Margins and costs")} description={tx("Net interest margin, operating costs and fee income")}>
 <SectorGrid ratio="balanced">
@@ -656,15 +592,15 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
               description={<><span className="block">{tx(firstClaim(
                   [
                     ciNow != null && ciNow > 50 && ci12 != null && ciNow < ci12,
-                    "Costs still eat more than half of income — but less than they did",
+                    "Cost / income is above 50% and lower than a year ago",
                   ],
                   [
                     ciNow != null && ciNow > 50,
-                    tx("Costs eat {0} of income — more than half", { 0: fmtPct(ciNow) }),
+                    tx("Cost / income is {0}", { 0: fmtPct(ciNow) }),
                   ],
                   [
                     ciNow != null && ci12 != null,
-                    tx("Costs take {0} of income — {1} over 12 months", { 0: fmtPct(ciNow), 1: signedPp((ciNow ?? 0) - (ci12 ?? 0), 1) }),
+                    tx("Cost / income is {0}, {1} over 12 months", { 0: fmtPct(ciNow), 1: signedPp((ciNow ?? 0) - (ci12 ?? 0), 1) }),
                   ],
                 ) ?? "Cost / income")}</span></>}
               metric="cost_income"
@@ -673,16 +609,6 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
               height={320}
               hero="CI"
             />
-<SectorPanel>
-<Vital
-          label={tx("Fees / revenue")}
-          value={feesNow != null ? feesNow.toFixed(1) : "—"}
-          unit="%"
-          series={spark(sectorRows.fees)}
-          decimals={1}
-          note={<>{tx(feesDelta != null ? signedPp(feesDelta, 1) : "—")} {tx("y/y share of revenue")}</>}
-        />
-</SectorPanel>
 </SectorGrid>
 <SectorTrend deltaPeriods={12} deltaLabel="12m" mode="groups"
 
@@ -692,11 +618,11 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
               description={<><span className="block">{tx(firstClaim(
                   [
                     nimD != null && nimD > 0 && costD != null && costD < 0,
-                    "The margin rebuilt as deposits repriced down",
+                    "The margin widened while deposit costs fell",
                   ],
                   [
                     nimD != null && nimD < 0 && costD != null && costD > 0,
-                    "The margin compressed as deposits repriced up",
+                    "The margin narrowed while deposit costs rose",
                   ],
                   [
                     nimD != null,
@@ -706,36 +632,10 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
               metric="nim"
               height={320}
                />
-<SectorTrend deltaPeriods={12} deltaLabel="12m" mode="groups"
-
-              data={opex}
-              seriesLabels={BANK_TYPE_LABELS}
-              title={tx("Operating costs relative to average assets")}
-              metric="opex_assets"
-              height={320}
-               />
-<SectorTrend deltaPeriods={12} deltaLabel="12m" mode="groups"
-
-              data={fees}
-              seriesLabels={BANK_TYPE_LABELS}
-              title={tx("Fee and commission share of revenue")}
-              metric="fees_revenue"
-              height={320}
-               />
 </SectorSection>
 
 {E && (<SectorSection id="funding-cost" title={tx("Funding cost")} description={tx("Deposit costs and the contribution of demand deposits to profitability.")}>
-<SectorPanel>
-<Levels
-              items={[
-                { k: "Demand share", v: E.demandShare.toFixed(1), unit: "%" },
-                { k: "Paid on the rest", v: E.paidOnTime.toFixed(1), unit: "%" },
-                { k: "Blended cost", v: E.blended.toFixed(1), unit: "%" },
-                { k: "The free book, priced", v: `₺${E.worth.toFixed(2)}`, unit: "trn" },
-              ]}
-            />
-</SectorPanel>
-<SectorGrid ratio="balanced">
+<SectorGrid ratio="balanced" columns={1}>
 <SectorTrend mode="trend"
 
                 data={[
@@ -754,15 +654,15 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
                 description={<><span className="block">{tx(firstClaim(
                     [
                       blendedGap != null && blendedGap < -5,
-                      tx("The sector pays nothing on {0}% of its deposit book — so the blended cost sits far below inflation", { 0: E.demandShare.toFixed(0) }),
+                      tx("Demand deposits are {0}% of the book; the blended cost is more than 5 pp below inflation", { 0: E.demandShare.toFixed(0) }),
                     ],
                     [
                       blendedGap != null && blendedGap < 0,
-                      tx("The sector pays nothing on {0}% of its deposit book — enough to hold the blended cost under inflation", { 0: E.demandShare.toFixed(0) }),
+                      tx("Demand deposits are {0}% of the book; the blended cost is below inflation", { 0: E.demandShare.toFixed(0) }),
                     ],
                     [
                       blendedGap != null,
-                      tx("The sector pays nothing on {0}% of its deposit book — yet the blended cost is {1} against inflation", { 0: E.demandShare.toFixed(0), 1: signedPp(blendedGap ?? 0, 1) }),
+                      tx("Demand deposits are {0}% of the book; the blended cost is {1} against inflation", { 0: E.demandShare.toFixed(0), 1: signedPp(blendedGap ?? 0, 1) }),
                     ],
                   ) ?? "Deposit cost against the CPI hurdle")}</span><span className="mt-1 block">{tx("deposit cost, %, monthly · paid on time deposits vs blended, against the CPI hurdle")}</span></>}
                 source={
@@ -784,12 +684,96 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
                 height={320}
                 hero="PAID"
               />
+</SectorGrid>
+</SectorSection>)}
+
+<SectorSection id="reference" title={tx("More from the bulletin")}
+        description={tx("The rest of this chapter's series: ROA, operating costs and fee share by group, CPI, the profit components, and the demand-deposit sizing.")}>
+        <details className="group">
+          <summary className="cursor-pointer text-[14px] font-semibold text-primary">{tx("Show the reference series")}</summary>
+          <div className="mt-5 flex flex-col gap-6">
+<SectorTrend deltaPeriods={12} deltaLabel="12m" mode="groups"
+
+              data={roa}
+              seriesLabels={BANK_TYPE_LABELS}
+              title={tx("Return on assets by bank group")}
+              metric="roa"
+              height={320}
+              zeroLine
+               />
+<SectorGrid ratio="balanced">
+<SectorPanel>
+<Vital
+          label={tx("CPI, 12m-avg")}
+          value={cpiAvgNow != null ? cpiAvgNow.toFixed(1) : "—"}
+          unit="%"
+          series={cpiAvg.slice(-13)}
+          decimals={1}
+          note={
+            cpiFallStreak >= 3 ? (
+              <>
+                <b className="font-semibold text-positive">{tx("CPI has declined for {0} consecutive months.", { 0: cpiFallStreak })}</b>{" "}<Go href="/economy/inflation">{tx("Inflation")}</Go>
+              </>
+            ) : (
+              <>
+                {tx(cpiDelta12 != null ? signedPp(cpiDelta12, 1) : "—")} {tx("y/y — the real-return hurdle ")}<Go href="/economy/inflation">{tx("Inflation")}</Go>
+              </>
+            )
+          }
+        />
+</SectorPanel>
+<SectorPanel>
+<Vital
+          label={tx("Fees / revenue")}
+          value={feesNow != null ? feesNow.toFixed(1) : "—"}
+          unit="%"
+          series={spark(sectorRows.fees)}
+          decimals={1}
+          note={<>{tx(feesDelta != null ? signedPp(feesDelta, 1) : "—")} {tx("y/y share of revenue")}</>}
+        />
+</SectorPanel>
+</SectorGrid>
+<SectorTrend deltaPeriods={12} deltaLabel="12m" mode="groups"
+
+              data={opex}
+              seriesLabels={BANK_TYPE_LABELS}
+              title={tx("Operating costs relative to average assets")}
+              metric="opex_assets"
+              height={320}
+               />
+<SectorTrend deltaPeriods={12} deltaLabel="12m" mode="groups"
+
+              data={fees}
+              seriesLabels={BANK_TYPE_LABELS}
+              title={tx("Fee and commission share of revenue")}
+              metric="fees_revenue"
+              height={320}
+               />
+<SectorPanel>
+<div>
+          <SecHead
+            title={tx("Profitability components")}
+            meta={tx("Deposit costs and net interest income")}
+            className="mb-2.5"
+          />
+          <Transmission items={transmission} />
+        </div>
+</SectorPanel>
+{E && (<>
+<SectorPanel>
+<Levels
+              items={[
+                { k: "Demand share", v: E.demandShare.toFixed(1), unit: "%" },
+                { k: "Paid on the rest", v: E.paidOnTime.toFixed(1), unit: "%" },
+                { k: "Blended cost", v: E.blended.toFixed(1), unit: "%" },
+                { k: "The free book, priced", v: `₺${E.worth.toFixed(2)}`, unit: "trn" },
+              ]}
+            />
+</SectorPanel>
 <EngineBars
                 data={eng.map((e) => ({ period: e.period, worth: e.worth, profit: e.profit }))}
                 title={
-                  tx(E.ratio > 1
-                    ? tx("The free money is worth {0}× the profit it produces", { 0: E.ratio.toFixed(1) })
-                    : "The free deposits, priced — against the profit")
+                  tx("Demand deposits priced at the paid rate, against net profit")
                 }
                 description={tx("₺ trn, annualized, monthly · the demand book priced at the paid rate, vs net profit")}
                 source={
@@ -811,12 +795,14 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
                 }
                 height={280}
               />
-</SectorGrid>
 <SectorPanel>
 <p className="mt-4 max-w-[100ch] text-[13px] leading-relaxed text-muted-foreground">
               <b className="font-semibold text-foreground">{tx("A sizing device, not a forecast.")}</b>{" "}{tx("Demand deposits are not literally free — servicing them (branches, payments, cards) is part of the ")}{tx(fmtPct(ciNow))}{tx(" cost/income below — and if the sector paid market rates on them the balance sheet would not stay the same. The arithmetic only says what the free funding is ")}<i>{tx("worth")}</i>{tx(" at the sector’s own paid rate: ")}{tx(fmtTrn(E.worth))}{tx(" a year against ")}{tx(fmtTrn(E.profit))}{tx(" of profit. One ROE is used throughout — BDDK’s published ratio (")}{tx(fmtPct(roeNow))}{tx("); the counterfactual is a cost applied to it, not a second ROE computed a different way.")}</p>
 </SectorPanel>
-</SectorSection>)}
+</>)}
+          </div>
+        </details>
+      </SectorSection>
 
 <SectorDirectory sector="profitability" asOf={asOf} />
 <SectorFooter />
