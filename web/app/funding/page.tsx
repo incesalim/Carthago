@@ -18,7 +18,7 @@ import {
  * on the three detail pages, which are this chapter's reference layer.
  */
 import { readAsOf } from "@/app/lib/as-of-server";
-import { groupShares, shareMove } from "@/app/lib/group-share";
+import { groupShares, shareMove, withoutEmptyGroups } from "@/app/lib/group-share";
 import { signed } from "@/app/lib/prose";
 import { shiftMonth } from "@/app/lib/as-of";
 import { metricChange, pct } from "@/app/lib/overview";
@@ -151,8 +151,11 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
 
   // Each bank group's share of sector deposits; the finding names the group
   // whose share moved most over 52 published weeks.
-  const depGroups = all.filter((c) => c !== WEEKLY_BANK_TYPES.SECTOR);
-  const depShares = groupShares(depLevelsAll, WEEKLY_BANK_TYPES.SECTOR);
+  // Development and investment banks take no deposits, so their share is
+  // dropped rather than drawn as a flat zero line.
+  const depShares = withoutEmptyGroups(groupShares(depLevelsAll, WEEKLY_BANK_TYPES.SECTOR));
+  const depHeld = new Set(depShares.map((r) => r.bank_type_code));
+  const depGroups = all.filter((c) => c !== WEEKLY_BANK_TYPES.SECTOR && depHeld.has(c));
   const depShareLabels = Object.fromEntries(depGroups.map((c) => [c, WEEKLY_BANK_TYPE_LABELS[c]]));
   const depShareMover = depGroups
     .map((c) => ({ c, m: shareMove(depShares, c, 52) }))
