@@ -6,6 +6,18 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### FinTürk lane: banking by province (2026-12-11)
+
+New lane `src/finturk/` → `bddk_province_stats` (migration 0057), from BDDK's
+FinTürk bulletin: loans, deposits, retail and sector credit, branches,
+per-capita figures and gold for 81 provinces × 7 bank groups, quarterly since
+2007-12. One wide row per quarter × province × group keeps the full history at
+about 44k rows. Each quarter must pass the identities BDDK's numbers obey
+exactly (0 misses in 4,509 cells on 2026-9, and the printed ratios match the
+column quotients) before it is written. Runs in the Saturday refresh; the first
+run backfills. Part of the new-data proposal Salim approved; it feeds the
+Regions page and its map.
+
 ### Header and menus redesigned (2026-12-11)
 
 The site header is one pinned piece on every page: the bar and the section

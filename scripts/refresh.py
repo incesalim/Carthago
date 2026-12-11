@@ -124,6 +124,8 @@ def main():
     parser.add_argument("--skip-regulation", action="store_true",
                         help="skip the regulation primary record (Official Gazette "
                              "documents, TCMB card-rate caps)")
+    parser.add_argument("--skip-finturk", action="store_true",
+                        help="skip BDDK FinTürk (province x bank group, quarterly)")
     parser.add_argument("--skip-faaliyet", action="store_true",
                         help="skip the Faaliyet-raporları franchise refresh")
     parser.add_argument("--skip-tuik", action="store_true",
@@ -229,6 +231,15 @@ def main():
         # listings. Non-critical — neither source may abort the core refresh.
         _run_step("Regulation primary record",
                    [sys.executable, "scripts/update_regulation.py"],
+                   critical=False)
+
+    if not args.skip_finturk:
+        # BDDK FinTürk: loans, deposits, branches and more by province and bank
+        # group, quarterly. Reads only quarters not held plus the newest two
+        # (an empty table backfills from 2007-12, ~10 min) and compares before
+        # writing. Non-critical: a FinTürk outage must not abort the refresh.
+        _run_step("FinTürk province update",
+                   [sys.executable, "scripts/update_finturk.py"],
                    critical=False)
 
     changed = before_digest != file_digest(DB_PATH)
