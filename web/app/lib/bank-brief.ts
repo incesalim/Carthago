@@ -430,6 +430,9 @@ export function peerRead(
   const tx = createText(locale);
   const gap = Math.abs(s.value - s.median);
   const place = tx("{0} of {1}", {0: ordinal(s.rank, tx.locale), 1: s.n});
+  // A gap that rounds to zero at the printed precision reads "at the median",
+  // never "0.0pp above".
+  const atMedian = (decimals: number) => Number(gap.toFixed(decimals)) === 0;
 
   switch (key) {
     case "car": {
@@ -439,17 +442,21 @@ export function peerRead(
         : tx("{0}.", {0: place});
     }
     case "npl_ratio":
+      if (atMedian(2)) return tx("At the median. The highest in the field is {0}%.", {0: s.max.toFixed(1)});
       return s.value < s.median
         ? tx("{0}pp below the median. The highest in the field is {1}%.", {0: gap.toFixed(2), 1: s.max.toFixed(1)})
         : tx("{0}pp above the median. The highest in the field is {1}%.", {0: gap.toFixed(2), 1: s.max.toFixed(1)});
     case "roe": {
       const r = ctx.realRoe;
-      return (
-        tx("{0} — {1}pp {2} the median", {0: place, 1: gap.toFixed(1), 2: s.value < s.median ? "under" : "over"}) +
-        (r != null ? tx(" and {0}pp {1} inflation.", {0: Math.abs(r).toFixed(1), 1: r < 0 ? "under" : "over"}) : ".")
-      );
+      // The real return is the Fisher figure, (1+ROE)/(1+CPI) − 1, so it is a
+      // percent, not a gap in points to the inflation rate.
+      const head = atMedian(1)
+        ? tx("{0} — at the median.", {0: place})
+        : tx("{0} — {1}pp {2} the median", {0: place, 1: gap.toFixed(1), 2: s.value < s.median ? "under" : "over"}) + ".";
+      return r != null ? head + tx(" Real return {0}%.", {0: `${r < 0 ? "−" : "+"}${Math.abs(r).toFixed(1)}`}) : head;
     }
     case "nim":
+      if (atMedian(2)) return tx("{0}. At the median margin.", {0: place});
       return tx("{0}. {1}pp {2} the median margin.", {0: place, 1: gap.toFixed(2), 2: s.value < s.median ? "under" : "over"});
     case "cost_income":
       if (s.value > 100) {
@@ -458,6 +465,7 @@ export function peerRead(
           ? tx("{0}. Costs exceed income after {1} quarters of filings.", {0: place, 1: ctx.filings})
           : tx("{0}. Costs exceed income.", {0: place});
       }
+      if (atMedian(1)) return tx("{0}. At the median.", {0: place});
       return s.value < s.median
         ? tx("{0}. {1}pp below the median.", {0: place, 1: gap.toFixed(1)})
         : tx("{0}. {1}pp above the median.", {0: place, 1: gap.toFixed(1)});

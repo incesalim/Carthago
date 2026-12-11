@@ -265,6 +265,19 @@ describe("phrases and maths", () => {
     expect(peerRead("car", s, { buffer: 3.3 })).toBe("24th of 34. 3.3pp over the 12% target ratio.");
     expect(peerRead("car", { ...s, value: 40.7, rank: 3 }, { buffer: 28.7 })).toContain("28.7pp over");
   });
+
+  it("states the real ROE as a Fisher percent, not a gap to inflation", () => {
+    // Akbank, Q3 2026: ROE 20.8% against 31.2% CPI is −7.9% real, which is not
+    // "7.9pp under inflation" (the gap in points is 10.4).
+    const s = { value: 20.8, median: 22.6, min: 0, max: 50, rank: 13, n: 23, universe: "deposit banks" };
+    expect(peerRead("roe", s, { realRoe: -7.9 })).toBe("13th of 23 — 1.8pp under the median. Real return −7.9%.");
+  });
+
+  it("reads a zero gap as at the median, not 0.0pp above", () => {
+    const s = { value: 53.1, median: 53.1, min: 20, max: 140, rank: 12, n: 23, universe: "deposit banks" };
+    expect(peerRead("cost_income", s, {})).toBe("12th of 23. At the median.");
+    expect(peerRead("roe", { ...s, value: 22.6, median: 22.6 }, {})).toBe("12th of 23 — at the median.");
+  });
 });
 
 // The peer read now states the filing age as a figure; the build-out judgement

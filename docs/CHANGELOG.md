@@ -6,6 +6,13 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Bank page: real ROE and at-median reads (2026-12-11)
+
+The peer read printed the Fisher real ROE as a gap in points ("7.9pp under
+inflation" for Akbank, where the gap is 10.4pp); it now reads "Real return
+−7.9%", matching the flag. A gap that rounds to zero reads "at the median"
+instead of "0.0pp above the median".
+
 ### Redesign phase 6b: Data and methods (2026-12-11)
 
 New `/data` page, the reference layer's front door and a "More" nav item:
