@@ -24,12 +24,12 @@ const SECTIONS: NavSection[] = [
       // Macro (structure/context, not a CAMELS vital — audit: relocate).
       { href: "/", label: "Overview" },
       { href: "/credit", label: "Credit" },
-      { href: "/deposits", label: "Deposits" },
-      { href: "/liquidity", label: "Liquidity" },
+      // Funding and liquidity merges Deposits, Liquidity and Market Risk's
+      // repricing gap; the three old pages are its detail (reference) layer.
+      { href: "/funding", label: "Funding and liquidity" },
       { href: "/asset-quality", label: "Asset Quality" },
       { href: "/capital", label: "Capital" },
       { href: "/profitability", label: "Profitability" },
-      { href: "/market-risk", label: "Market Risk" },
     ],
   },
   {
@@ -91,9 +91,13 @@ const SECTIONS: NavSection[] = [
 ];
 
 /** Does `pathname` sit at or beneath `href`? The root only matches itself. */
+// The funding chapter's detail pages are off the menu; they mark their chapter.
+const NAV_ALIASES: Record<string, string> = { "/deposits": "/funding", "/liquidity": "/funding", "/market-risk": "/funding" };
+
 function covers(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
-  return pathname === href || pathname.startsWith(`${href}/`);
+  const path = NAV_ALIASES[pathname] ?? pathname;
+  return path === href || path.startsWith(`${href}/`);
 }
 
 /** The most specific href that covers the path — so /non-bank/share-of-banking
@@ -258,7 +262,7 @@ function DrawerLinks({ pathname, onNavigate }: { pathname: string; onNavigate: (
 }
 
 /** Sector chapters read at a past month carry it between each other. */
-const SECTOR_HREFS = new Set(["/", "/credit", "/deposits", "/liquidity", "/asset-quality", "/capital", "/profitability", "/market-risk"]);
+const SECTOR_HREFS = new Set(["/", "/credit", "/funding", "/deposits", "/liquidity", "/asset-quality", "/capital", "/profitability", "/market-risk"]);
 
 type SectionItem = { href: string; label: string };
 

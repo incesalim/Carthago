@@ -40,6 +40,7 @@ const STATIC_ROUTES: {
   { path: "/cross-bank", priority: 0.8, changeFrequency: "weekly" },
   // /products is UNLISTED (noindex, not in nav) — deliberately absent from the sitemap.
   { path: "/capital", priority: 0.8, changeFrequency: "weekly" },
+  { path: "/funding", priority: 0.9, changeFrequency: "weekly" },
   { path: "/liquidity", priority: 0.8, changeFrequency: "weekly" },
   { path: "/asset-quality", priority: 0.8, changeFrequency: "weekly" },
   { path: "/profitability", priority: 0.8, changeFrequency: "weekly" },

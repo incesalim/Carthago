@@ -6,6 +6,17 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Redesign phase 5a: Funding and liquidity chapter (2026-12-11)
+
+New `/funding` chapter replaces Deposits, Liquidity and Market Risk in the
+menu. It keeps the plan's seven figures: deposit growth nominal and real and by
+group, the FC share of deposits, the demand share, TL and FC loan/deposit for
+public and private banks, LCR and NSFR, net CBRT funding with its sign stated,
+and the one-year repricing gap, plus What changed against a year earlier.
+`/deposits`, `/liquidity` and `/market-risk` stay as its detail pages (titled
+"... detail", breadcrumb back to the chapter, menu highlight on the chapter);
+every existing link to them still works.
+
 ### Redesign phase 4d: Credit on the chapter template (2026-12-11)
 
 What changed (52-week loan growth, FX-adjusted 13-week momentum, real
