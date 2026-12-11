@@ -5466,5 +5466,20 @@
   "Loan yield and deposit cost": "Kredi getirisi ve mevduat maliyeti",
   "Interest earned on loans and paid on deposits, each over its average balance. The gap between the lines is the spread.": "Kredilerden alınan ve mevduata ödenen faiz, her biri kendi ortalama bakiyesine bölünmüş. Çizgiler arasındaki fark makastır.",
   "Balance sheet composition": "Bilanço yapısı",
-  "Income statement composition": "Gelir tablosu yapısı"
+  "Income statement composition": "Gelir tablosu yapısı",
+  "Line item": "Kalem",
+  "All numbers in TL millions": "Tüm rakamlar milyon TL",
+  "The figure as filed, in TL millions": "Bildirildiği haliyle, milyon TL",
+  "Foreign-currency net open position and interest-rate repricing gap, from the bank's audited footnotes.": "Yabancı para net açık pozisyon ve faiz yeniden fiyatlama açığı, bankanın denetimli dipnotlarından.",
+  "Long FX, % of capital.": "YP fazlası, sermayenin yüzdesi.",
+  "Short FX, % of capital.": "YP açığı, sermayenin yüzdesi.",
+  "Flat, % of capital.": "Dengede, sermayenin yüzdesi.",
+  "One-year repricing gap": "Bir yıllık yeniden fiyatlama açığı",
+  "% of rate-sensitive assets.": "Faize duyarlı varlıkların yüzdesi.",
+  "The minimum is 100%.": "Asgari oran %100.",
+  "Audited capital ratios at {0}. The 12% is BDDK's target ratio; ranks are among the {1} banks that filed the quarter.": "{0} denetimli sermaye oranları. %12 BDDK'nın hedef oranı; sıralama o çeyreği bildiren {1} banka arasındadır.",
+  "Buffer over the 12% target": "%12 hedefin üzerindeki tampon",
+  "Capital adequacy − 12%": "Sermaye yeterliliği − %12",
+  "AT1 and Tier 2": "İlave ana sermaye ve katkı sermaye",
+  "Capital adequacy − CET1": "Sermaye yeterliliği − çekirdek sermaye"
 }

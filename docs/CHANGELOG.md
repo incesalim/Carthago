@@ -13,6 +13,9 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
 - The CAR note says "12% target ratio" (BDDK's target, not the statutory minimum).
 - Banks list: all five key indicators carry a quarterly sparkline (the three medians are now computed per quarter), and the median notes give the middle half of banks instead of repeating "Across 37 lending banks" three times. Takasbank's exclusion is said once.
 - Bank page: plain section names (What changed, How it earns, Funding and loan book, Balance sheet / Income statement composition); a change that rounds to zero prints "0.00pp" uncoloured instead of a red "−0.00pp"; CAR change at the same 1 decimal as the ratio; stage amounts with thousands separators (₺3,201bn); the audit-opinion badge no longer prints a raw "2026Q3" and is translated.
+- Bank Financials: statement tables in TL millions (were ten-digit TL thousands) with quarter headers ("Q3 2026", not "9/30/2026"); the first column is "Line item", left-aligned.
+- Bank Risk and capital: sentence-case tiles with plain, uncoloured notes; the capital block names the 12% as BDDK's target ratio and drops the amber CAR; a one-panel small multiple (the rate-shock trend) now spans its card instead of half of it.
+- Chart numbers use the typographic minus (−1.7%, not -1.7%), and a value that rounds to zero carries no sign.
 
 ### 2026-12-11 — Banks list and bank page on the chapter frame
 

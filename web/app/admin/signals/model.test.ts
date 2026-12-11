@@ -29,7 +29,7 @@ describe("signal research view", () => {
   it("preserves small nonzero reconciliation amounts and the stated tolerance", () => {
     const fact = { key: "gap", label: signalText("Gap", "Fark"), value: 0.001, unit: "TRYtrn" as const, asOf: "2026-04" };
     expect(formatSignalFact(fact, "tr")).toBe("1,0 milyar TL");
-    expect(formatSignalFact({ ...fact, value: -0.00001 }, "en")).toBe("-0.010 bn TRY");
+    expect(formatSignalFact({ ...fact, value: -0.00001 }, "en")).toBe("−0.010 bn TRY");
     expect(formatSignalFact({ ...fact, value: null }, "tr")).toBe("—");
     expect(formatSignalFact({ ...fact, value: 0 }, "en")).toBe("0.0 bn TRY");
   });

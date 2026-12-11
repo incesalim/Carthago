@@ -23,9 +23,6 @@ const signedPct = (v: number | null | undefined, d = 1): string =>
 const levelPct = (v: number | null | undefined, d = 0): string =>
   v == null ? "—" : `${v.toFixed(d)}%`;
 
-const toneClass = (good: boolean | null): string =>
-  good == null ? "text-muted-foreground" : good ? "text-positive" : "text-negative";
-
 /** Diverging horizontal bars centred on a zero line: positive → right (green),
  *  negative → left (red). Bar length scales to the largest |value| in the set. */
 function DivergingBars({
@@ -89,38 +86,37 @@ export default function MarketRiskSection({
 
   return (
     <Section
-      title={tx("Market Risk")}
-      description={tx("FX net open position and interest-rate repricing gap, from the bank's §4 footnotes.")}
+      title={tx("Market risk")}
+      description={tx("Foreign-currency net open position and interest-rate repricing gap, from the bank's audited footnotes.")}
       contentClassName=""
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Stat
-          label={tx("FX NOP / Capital")}
+          label={tx("FX net open position")}
           value={signedPct(fxNop)}
           hint={
             fxNop == null ? undefined : (
-              <span className={toneClass(fxNop === 0 ? null : fxNop > 0)}>
-                {fxNop !== 0 && <>{tx(fxNop > 0 ? "net long FX" : "net short FX")} · </>}
-                {tx(detail.fx.period)}
+              <span>
+                {tx(fxNop > 0 ? "Long FX, % of capital." : fxNop < 0 ? "Short FX, % of capital." : "Flat, % of capital.")}
               </span>
             )
           }
         />
         <Stat
-          label={tx("1Y Repricing Gap")}
+          label={tx("One-year repricing gap")}
           value={signedPct(gap1y)}
           hint={
             gap1y == null ? undefined : (
-              <span className={toneClass(gap1y >= 0)}>{tx("of rate-sensitive assets")}</span>
+              <span>{tx("% of rate-sensitive assets.")}</span>
             )
           }
         />
         <Stat
-          label={tx("Liquidity Coverage")}
+          label={tx("Liquidity coverage")}
           value={levelPct(lcr)}
           hint={
             lcr == null ? undefined : (
-              <span className={toneClass(lcr >= 100)}>{tx("LCR · min 100%")}</span>
+              <span>{tx("The minimum is 100%.")}</span>
             )
           }
         />

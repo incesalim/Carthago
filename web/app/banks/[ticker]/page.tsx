@@ -194,7 +194,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 const NF = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
-const fmtTl = (v: number | null | undefined) => (v == null ? "--" : NF.format(v));
+// Filed in TL thousands, shown in TL millions: ten-digit cells were
+// unreadable and the last three digits are rounding at this scale.
+const fmtTl = (v: number | null | undefined) => (v == null ? "--" : NF.format(v / 1000));
 
 /** YoY-growth cell: signed percentage, one decimal. "--" when underivable. */
 const PF = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1, signDisplay: "exceptZero" });
@@ -213,26 +215,12 @@ const LENS_LABEL: Record<StatementMode, string> = {
   size: "Common-size",
 };
 const LENS_HINT: Record<StatementMode, string> = {
-  abs: "The figure as filed, TL thousands",
+  abs: "The figure as filed, in TL millions",
   yoy: "Nominal % vs the same quarter a year earlier",
   real: "That growth deflated by CPI — (1+nominal)/(1+CPI)−1, not a subtraction",
   size: "Every line as a % of total assets (balance sheet) or interest income (income statement), against the sector median",
 };
 
-/** "2025Q4" → "12/31/2025" (Yahoo-style period-end date). */
-function periodToDate(period: string): string {
-  const m = /^(\d{4})Q([1-4])$/.exec(period);
-  if (!m) return period;
-  const year = m[1];
-  const q = m[2];
-  const endDate: Record<string, string> = {
-    "1": `3/31/${year}`,
-    "2": `6/30/${year}`,
-    "3": `9/30/${year}`,
-    "4": `12/31/${year}`,
-  };
-  return endDate[q] ?? period;
-}
 
 /** One rendered table cell. The lens decides both the text AND its tone —
  *  a real-growth verdict is green/red, a common-size gap past ±5pp is amber. */
@@ -1202,7 +1190,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
           ? statement === "bs"
             ? "% of total assets"
             : "% of interest income"
-          : "All numbers in TL thousands";
+          : "All numbers in TL millions";
 
   // Shared table header row. The lens decides the columns: period-end dates
   // (abs / yoy / size), plus the peer pair on a common-size balance sheet, or the
@@ -1220,7 +1208,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
 
   const periodHeaderRow = (
     <tr className="border-b border-foreground">
-      <th className={`${TH} pl-0 text-left`}>{tx("Breakdown")}</th>
+      <th className="py-2 pl-0 text-left text-[12px] font-normal text-faint">{tx("Line item")}</th>
       {isReal ? (
         <>
           <th className={TH}>{tx("Nominal y/y")}</th>
@@ -1235,7 +1223,8 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
           )}
           {periods.map((p) => (
             <th key={p} className={TH}>
-              {tx(periodToDate(p))}
+              {/* "2026Q3" → "Q3 2026" / "2026 3.Ç", as everywhere else on the page. */}
+              {tx(p)}
               {periodWarning(p) && (
                 <span title={tx(periodWarning(p)!)} className="ml-1 cursor-help text-amber-600">⚠</span>
               )}
@@ -1501,42 +1490,33 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         <div className="mb-8">
           <Section
             title={tx("Capital")}
-            description={tx("Audited §4 capital ratios · {0} · buffer vs the 12% regulatory minimum (incl. buffers). Ranks are among banks reporting the quarter.", {0: perfLatest.period})}
+            description={tx("Audited capital ratios at {0}. The 12% is BDDK's target ratio; ranks are among the {1} banks that filed the quarter.", {0: perfLatest.period, 1: rankOf("car")?.n ?? "—"})}
             contentClassName=""
           >
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Stat
-                label={tx("CAR")}
+                label={tx("Capital adequacy")}
                 value={perfLatest.car != null ? `${perfLatest.car.toFixed(1)}%` : "—"}
-                hint={tx(rankOf("car") ? tx("{0} of {1} reporting banks", {0: ord(rankOf("car")!.rank), 1: rankOf("car")!.n}) : undefined)}
-                tone={
-                  perfLatest.car == null
-                    ? "neutral"
-                    : perfLatest.car - 12 < 2
-                      ? "warning"
-                      : perfLatest.car - 12 >= 4
-                        ? "positive"
-                        : "neutral"
-                }
+                hint={tx(rankOf("car") ? tx("{0} of {1}", {0: ord(rankOf("car")!.rank), 1: rankOf("car")!.n}) : undefined)}
               />
               <Stat
-                label={tx("Buffer over minimum")}
+                label={tx("Buffer over the 12% target")}
                 value={perfLatest.car != null ? `${(perfLatest.car - 12).toFixed(1)}pp` : "—"}
-                hint={tx("CAR − 12%")}
+                hint={tx("Capital adequacy − 12%")}
               />
               <Stat
-                label={tx("CET1")}
+                label={tx("CET1 ratio")}
                 value={perfLatest.cet1 != null ? `${perfLatest.cet1.toFixed(1)}%` : "—"}
-                hint={tx(rankOf("cet1") ? tx("{0} of {1} reporting banks", {0: ord(rankOf("cet1")!.rank), 1: rankOf("cet1")!.n}) : undefined)}
+                hint={tx(rankOf("cet1") ? tx("{0} of {1}", {0: ord(rankOf("cet1")!.rank), 1: rankOf("cet1")!.n}) : undefined)}
               />
               <Stat
-                label={tx("AT1 / Tier-2 reliance")}
+                label={tx("AT1 and Tier 2")}
                 value={
                   perfLatest.car != null && perfLatest.cet1 != null
                     ? `${(perfLatest.car - perfLatest.cet1).toFixed(1)}pp`
                     : "—"
                 }
-                hint={tx("CAR − CET1")}
+                hint={tx("Capital adequacy − CET1")}
               />
             </div>
           </Section>
