@@ -1,4 +1,5 @@
 import { cachedAll } from "./db";
+import { asOfStamp100 } from "./request-as-of";
 
 /** All displayed monetary values use millions of TL, as in metrics.ts. */
 export interface CreditBreakdownRow {
@@ -166,19 +167,20 @@ export async function loadCreditStructure() {
     cachedAll<CreditLoanRow>(`WITH latest AS (
       SELECT table_number, MAX(year * 100 + month) AS ym FROM loans
       WHERE table_number IN (3, 5, 6) AND bank_type_code = '10001' AND currency = 'TL'
+        AND year * 100 + month <= ?
       GROUP BY table_number
     ) SELECT l.table_number, l.year || '-' || PRINTF('%02d', l.month) AS period,
       l.item_order, l.item_name, l.short_term_total, l.medium_long_total,
       l.total_tl, l.total_fx, l.total_amount, l.npl_amount
       FROM loans l JOIN latest ON latest.table_number = l.table_number AND latest.ym = l.year * 100 + l.month
-      WHERE l.bank_type_code = '10001' AND l.currency = 'TL' ORDER BY l.table_number, l.item_order`),
+      WHERE l.bank_type_code = '10001' AND l.currency = 'TL' ORDER BY l.table_number, l.item_order`, [asOfStamp100()]),
     cachedAll<CreditOtherRow>(`SELECT year || '-' || PRINTF('%02d', month) AS period,
       item_order, column_name, value_numeric FROM other_data
       WHERE table_number = 14 AND bank_type_code = '10001' AND currency = 'TL'
       AND item_order BETWEEN 1 AND 26 AND column_name IN ('Tp', 'Yp', 'Toplam')
       AND year * 100 + month = (SELECT MAX(year * 100 + month) FROM other_data
-        WHERE table_number = 14 AND bank_type_code = '10001' AND currency = 'TL')
-      ORDER BY item_order, column_name`),
+        WHERE table_number = 14 AND bank_type_code = '10001' AND currency = 'TL' AND year * 100 + month <= ?)
+      ORDER BY item_order, column_name`, [asOfStamp100()]),
   ]);
   return creditStructure(loans, other);
 }

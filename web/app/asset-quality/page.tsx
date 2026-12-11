@@ -545,13 +545,17 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
             note={
               stockRealNow != null && loanRealNow != null ? (
                 <>
-                  {tx("bad loans compounding; the loan book grew just {0} real (CPI only, FX excluded)", { 0: fmtPct(loanRealNow) })}{" · "}
+                  {tx("loan book {0} real y/y (CPI only, FX excluded)", { 0: fmtPct(loanRealNow) })}{" · "}
                   <Link href="/credit" className="font-semibold text-primary">
                     {tx("Credit, real, constant FX")}
                   </Link>
                 </>
+              ) : stockNominalNow == null ? (
+                // The weekly stock needs 52 weeks behind it before a y/y exists;
+                // at an early "Data as of" month that, not CPI, is what is missing.
+                tx("needs 52 weeks of weekly NPL history")
               ) : (
-                "awaits the CPI print"
+                tx("awaits the CPI print")
               )
             }
           />

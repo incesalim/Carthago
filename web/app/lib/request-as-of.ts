@@ -56,3 +56,19 @@ export function cutRowsAt<T>(rows: T[], month: string | null): T[] {
     return p == null || onOrBefore(p, month);
   });
 }
+
+/**
+ * SQL ceilings for "latest month" subqueries, so a snapshot panel picks the
+ * latest month AT the reader's month instead of returning rows the cut then
+ * drops. Bind as `AND year * 100 + month <= ?` (or `* 12`). With no month set
+ * they bind a value above any real stamp, so the latest view is unchanged.
+ */
+export function asOfStamp100(): number {
+  const m = requestAsOf();
+  return m ? Number(m.slice(0, 4)) * 100 + Number(m.slice(5, 7)) : 999999;
+}
+
+export function asOfStamp12(): number {
+  const m = requestAsOf();
+  return m ? Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) : 99999999;
+}

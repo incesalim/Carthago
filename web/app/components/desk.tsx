@@ -257,14 +257,17 @@ export function LayerHead({
 // ---------------------------------------------------------------------------
 
 const VITALS_COLS: Record<number, string> = {
-  2: "sm:grid-cols-2 xl:grid-cols-2",
-  3: "sm:grid-cols-3 xl:grid-cols-3",
-  4: "sm:grid-cols-2 xl:grid-cols-4",
+  // Each band also resets the left padding of every row-START cell, so the
+  // first column sits flush at every breakpoint (a cell's own first:pl-0 only
+  // reached the first row, which left the second row indented).
+  2: "sm:grid-cols-2 xl:grid-cols-2 sm:[&>*:nth-child(odd)]:pl-0",
+  3: "sm:grid-cols-3 xl:grid-cols-3 sm:[&>*:nth-child(3n+1)]:pl-0",
+  4: "sm:grid-cols-2 xl:grid-cols-4 sm:max-xl:[&>*:nth-child(odd)]:pl-0 xl:[&>*:nth-child(4n+1)]:pl-0",
   // Five- and six-cell bands used to become one long row at desktop widths.
   // Three columns keeps the sparkline near a readable 2:1–4:1 aspect ratio
   // and gives cadence + note text enough measure to scan naturally.
-  5: "sm:grid-cols-2 lg:grid-cols-6 lg:[&>*:nth-child(-n+3)]:col-span-2 lg:[&>*:nth-child(n+4)]:col-span-3",
-  6: "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3",
+  5: "sm:grid-cols-2 lg:grid-cols-6 lg:[&>*:nth-child(-n+3)]:col-span-2 lg:[&>*:nth-child(n+4)]:col-span-3 sm:max-lg:[&>*:nth-child(odd)]:pl-0 lg:[&>*:nth-child(4)]:pl-0",
+  6: "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 sm:max-lg:[&>*:nth-child(odd)]:pl-0 lg:[&>*:nth-child(3n+1)]:pl-0",
 };
 
 export function Vitals({
