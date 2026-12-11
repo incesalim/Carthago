@@ -215,3 +215,88 @@ def test_page_has_currency_columns():
         "edilmiştir.)\nÖnemli sektörlere göre muhtelif bilgiler\nTarım 797.877 1.228")
     assert not _page_has_currency_columns(
         "FOR THE YEAR ENDED DECEMBER 31 2025\nAgriculture 100 200")
+
+
+# ---------------------------------------------------------------------------
+# ATBANK layout: "Sektörlere göre nakdi kredi dağılımı" printed under another
+# table on the same page, TP (%) YP (%) for both periods side by side, and the
+# impaired-loans-by-sector table following with the same sector labels.
+# ---------------------------------------------------------------------------
+
+def _side_by_side_page():
+    xs = (273.0, 317.0, 360.0, 393.0, 435.0, 471.0, 506.0, 542.0)
+
+    def row(label, *cells):
+        return [(131.0, 160.0, label)] + [(x - 20.0, x, c) for x, c in zip(xs, cells)]
+
+    above = [[(85.0, 120.0, f"line{i}")] for i in range(9)] + [
+        row("Karşılıkları", "2,913", "-", "1,805", "-", "1,108"),
+    ]
+    header = [[(x - 10.0, x, t) for x, t in zip(xs, ("TP", "(%)", "YP", "(%)") * 2)]]
+    table = [
+        row("Tarım", "100", "10.00", "50", "5.00", "80", "8.00", "-", "-"),
+        row("Sanayi", "400", "40.00", "450", "45.00", "420", "42.00", "500", "50.00"),
+        row("Hizmetler", "500", "50.00", "500", "50.00", "500", "50.00", "500", "50.00"),
+        row("Toplam", "1,000", "100.00", "1,000", "100.00", "1,000", "100.00", "1,000", "100.00"),
+    ]
+    after = [
+        [(129.0, 160.0, "Sektörel"), (431.0, 459.0, "Cari Dönem")],
+        [(129.0, 160.0, "Sanayi"), (436.0, 459.0, "1,108"), (512.0, 535.0, "1,108")],
+    ]
+    return above + header + table + after
+
+
+def test_xy_header_below_another_table_reads_both_periods():
+    rows = _extract_currency_xy(49, _side_by_side_page(),
+                                {"period_type": "current", "seen_current": False})
+    got = {(r.sector, r.period_type): (r.tl_amount, r.tl_pct, r.fc_amount, r.fc_pct)
+           for r in rows}
+    assert len(got) == len(rows) == 8, "no row from the tables above or below"
+    assert got[("agri_total", "current")] == (100.0, 10.0, 50.0, 5.0)
+    assert got[("agri_total", "prior")] == (80.0, 8.0, 0.0, 0.0)
+    assert got[("mfg_total", "prior")] == (420.0, 42.0, 500.0, 50.0)
+    assert got[("total", "prior")] == (1000.0, 100.0, 1000.0, 100.0)
+
+
+def test_currency_validator_checks_prior_groups_and_shares():
+    from dataclasses import asdict
+
+    from src.audit_reports.validator import check_loans_currency
+
+    rows = [asdict(r) for r in _extract_currency_xy(
+        49, _side_by_side_page(), {"period_type": "current", "seen_current": False})]
+    clean = check_loans_currency(rows)
+    assert clean.failed == 0 and clean.passed >= 20
+
+    # A prior-period misread foots nowhere the old check looked.
+    bad = [dict(r) for r in rows]
+    next(r for r in bad if (r["sector"], r["period_type"]) == ("agri_total", "prior"))["tl_amount"] = 90.0
+    assert check_loans_currency(bad).failed >= 1
+
+    # A share that does not match its amount is caught on its own.
+    bad = [dict(r) for r in rows]
+    next(r for r in bad if (r["sector"], r["period_type"]) == ("mfg_total", "current"))["fc_pct"] = 54.0
+    assert check_loans_currency(bad).failed == 1
+
+
+def test_capture_counts_only_currency_sector_tables():
+    from src.audit_reports.source_capture import _currency_sector_rows
+
+    segment = ["Faaliyet Gelirleri 110.942 110.405 (9.333) 212.014",
+               "Toplam 1.124.717 1.506.539 1.355.940 3.987.196",
+               "Diğer - - 5.977 5.977"]
+    assert _currency_sector_rows("Bin TL", segment) == set()
+
+    table = ["Cari Dönem Önceki Dönem", "TP (%) YP (%) TP (%) YP (%)",
+             "Tarım 21,235 2.23 21,612 0.44 12,722 1.81 - -",
+             "Sanayi 187,597 19.70 2,262,503 46.05 265,846 37.92 429,666 16.59",
+             "İnşaat - - 680,822 13.86 38,305 5.46 1,072,633 41.42",
+             "Hizmetler 741,713 77.90 1,621,071 32.99 376,615 53.73 948,019 36.61",
+             "Toplam 952,182 100.00 4,913,450 100.00 700,988 100.00 2,589,514 100.00"]
+    assert _currency_sector_rows("", table) == {3, 4, 5, 6, 7}
+    # The non-cash concentration note is outside the lane.
+    assert _currency_sector_rows("Gayrinakdi kredilerin sektörel dağılımı", table) == set()
+    # The risk profile's 15+ exposure columns belong to another lane.
+    wide = ["TL FC Total"] + [
+        f"{s} " + " ".join(["1.000"] * 15) for s in ("Tarım", "Sanayi", "İnşaat", "Hizmetler")]
+    assert _currency_sector_rows("", wide) == set()

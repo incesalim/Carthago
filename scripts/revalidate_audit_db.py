@@ -590,9 +590,9 @@ def _loans_sector_rows(conn, bank, period, kind):
 def _loans_currency_rows(conn, bank, period, kind):
     if not _has_table(conn, "bank_audit_loans_currency"):
         return []
-    return [dict(zip(("sector", "period_type", "tl_amount", "fc_amount"), r))
+    return [dict(zip(("sector", "period_type", "tl_amount", "fc_amount", "tl_pct", "fc_pct"), r))
             for r in conn.execute(
-                "SELECT sector, period_type, tl_amount, fc_amount "
+                "SELECT sector, period_type, tl_amount, fc_amount, tl_pct, fc_pct "
                 "FROM bank_audit_loans_currency WHERE bank_ticker=? AND period=? AND kind=?",
                 (bank, period, kind))]
 
@@ -955,7 +955,8 @@ def _revalidate_partition(conn, bank: str, period: str, kind: str) -> dict[str, 
                                      prior_year_total=_prior_year_sector_total(
                                          conn, bank, period, kind)))
     lc_rows = _loans_currency_rows(conn, bank, period, kind)
-    results["loans_currency"] = v.check_loans_currency(lc_rows)
+    results["loans_currency"] = v.check_loans_currency(
+        lc_rows, unit_scale=_partition_unit_scale(conn, bank, period, kind))
     results["risk_profile"] = v.check_risk_profile(
         _risk_profile_rows(conn, bank, period, kind))
     # prior_ye_totals drives the cross-period anchor; withhold it (only) for the

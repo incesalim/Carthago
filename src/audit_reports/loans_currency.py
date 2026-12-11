@@ -91,6 +91,26 @@ def _page_has_currency_columns(text: str) -> bool:
     return bool(_CURRENCY_TL_SIDE.search(text) and _CURRENCY_FC_SIDE.search(text))
 
 
+_HEADER_TOKENS = frozenset({"tp", "yp", "tl", "fc", "fx", "trl", "lc", "(%)", "%"})
+_HEADER_TL = frozenset({"tp", "tl", "trl"})
+_HEADER_FC = frozenset({"yp", "fc", "fx"})
+
+# Title of a cash-loan sector table split by currency, which the sector-stage
+# headings do not name (ATBANK: "Sektörlere göre nakdi kredi dağılımı").
+_CURRENCY_TABLE_HEADING = re.compile(
+    r"sektörlere?\s+göre\s+nakdi\s+kredi|cash\s+loans?\s+by\s+sectors?",
+    re.IGNORECASE,
+)
+
+
+def _is_currency_header_row(row: list[tuple[float, float, str]]) -> bool:
+    """A header row holds only column tokens and names both currency sides."""
+    toks = [t.strip().lower() for _x0, _x1, t in row]
+    return (bool(toks) and all(t in _HEADER_TOKENS for t in toks)
+            and any(t in _HEADER_TL for t in toks)
+            and any(t in _HEADER_FC for t in toks))
+
+
 def _currency_col_x(
     lines: list[list[tuple[float, float, str]]],
 ) -> list[tuple[str, float]] | None:
@@ -100,8 +120,16 @@ def _currency_col_x(
     carries stage/ECL headers instead (those belong to loans_by_sector).
     """
     # Scan header rows (first ~6 rows typically contain column headers).
+    # ATBANK prints the table under the provision-movement table on the same
+    # page, so its header row sits further down: when the first rows carry no
+    # currency column, read the band from the first row naming both sides.
+    header_rows = lines[:8]
+    if not any(t.strip().lower() in _HEADER_TOKENS for row in header_rows for _x0, _x1, t in row):
+        start = next((i for i, row in enumerate(lines) if _is_currency_header_row(row)), None)
+        if start is not None:
+            header_rows = lines[start:start + 1]
     header_text = " ".join(
-        t for row in lines[:8] for _x0, _x1, t in row
+        t for row in header_rows for _x0, _x1, t in row
     ).lower()
 
     # Refuse when stage words dominate — this is the stage block, not currency.
@@ -111,10 +139,10 @@ def _currency_col_x(
     # Build a map of column positions from header rows.
     # We look for tokens that indicate currency columns.
     col_positions: dict[float, list[str]] = {}
-    for row in lines[:8]:
+    for row in header_rows:
         for x0, x1, t in row:
             tok = t.strip().lower()
-            if tok in ("tp", "yp", "tl", "fc", "fx", "trl", "lc") or tok in ("(%)", "%"):
+            if tok in _HEADER_TOKENS:
                 col_positions.setdefault(x1, []).append(tok)
 
     if not col_positions:
@@ -221,8 +249,18 @@ def _extract_currency_xy(
         period_state = {"period_type": "current", "seen_current": False}
     period_type = period_state["period_type"]
     seen_current = period_state["seen_current"]
+    # A table ends at its total row. Later rows on the page belong to the next
+    # disclosure (ATBANK's impaired-loans-by-sector table follows with the same
+    # sector labels), so a period whose total was read takes no more rows.
+    closed: set[str] = period_state.setdefault("closed", set())
+    # Eight columns print the prior period beside the current one.
+    side_by_side = "tl_prior" in col_lookup and "fc_prior" in col_lookup
 
-    for row in lines:
+    # Rows above a header found below the page top belong to the table above.
+    header_at = next((i for i, row in enumerate(lines) if _is_currency_header_row(row)), 0)
+    if header_at < 8:
+        header_at = 0
+    for row in lines[header_at:]:
         text = " ".join(t for _, _, t in row).strip()
         low = text.lower()
 
@@ -273,6 +311,8 @@ def _extract_currency_xy(
                     best, bestd = v, d
             return best if bestd <= tol else None  # in-band only
 
+        if period_type in closed:
+            continue
         tl_val = nearest(tl_x, fc_x)
         fc_val = nearest(fc_x, tl_x)
 
@@ -305,6 +345,25 @@ def _extract_currency_xy(
             page=page_idx,
             raw_label=clean[:60],
         ))
+        if side_by_side and period_type == "current" and sector_key != "unknown":
+            tlp_x, fcp_x = col_lookup["tl_prior"], col_lookup["fc_prior"]
+            tl_prior = nearest(tlp_x, fcp_x)
+            fc_prior = nearest(fcp_x, tlp_x)
+            tlpp_x, fcpp_x = col_lookup.get("tl_pct_prior"), col_lookup.get("fc_pct_prior")
+            rows.append(CurrencyRow(
+                sector=sector_key,
+                tl_amount=tl_prior,
+                fc_amount=fc_prior,
+                tl_pct=nearest(tlpp_x, fcp_x) if tlpp_x is not None else None,
+                fc_pct=nearest(fcpp_x, tlp_x) if fcpp_x is not None else None,
+                period_type="prior",
+                page=page_idx,
+                raw_label=clean[:60],
+            ))
+        if sector_key == "total":
+            closed.add(period_type)
+            if side_by_side:
+                closed.add("prior")
 
     return rows or None
 
@@ -420,7 +479,7 @@ def extract_from_pdf(
     period_state: dict = {"period_type": "current", "seen_current": False}
     for i in range(skip_pages + 1, n_pages + 1):
         text = _fitz_page_text(pdf_path, i - 1)
-        if not _page_has_sector_heading(text):
+        if not (_page_has_sector_heading(text) or _CURRENCY_TABLE_HEADING.search(text)):
             continue
         # Skip non-cash pages entirely — those are a different disclosure.
         if _NONCASH_HINTS.search(text):
