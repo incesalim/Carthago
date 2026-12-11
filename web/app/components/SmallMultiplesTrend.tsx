@@ -55,7 +55,7 @@ interface Props {
   deltaPeriods?: number;
   deltaLabel?: string;
   height?: number;
-  columns?: 2 | 3;
+  columns?: 1 | 2 | 3;
   plain?: boolean;
   /** Shared event marker, for example a detected level shift. */
   referencePeriod?: string;
@@ -72,7 +72,8 @@ interface Props {
 
 const GROUP_ORDER = ["Sector", "State", "Private", "Domestic", "Foreign", "Participation", "Dev & Inv"];
 
-const COLS: Record<2 | 3, string> = {
+const COLS: Record<1 | 2 | 3, string> = {
+  1: "",
   2: "sm:grid-cols-2",
   3: "sm:grid-cols-2 xl:grid-cols-3",
 };

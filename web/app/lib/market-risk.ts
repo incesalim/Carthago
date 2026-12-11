@@ -43,8 +43,8 @@ interface FxRow {
   bank_ticker: string; period: string; currency: string;
   net_position: number | null;
 }
-interface CapRow { bank_ticker: string; period: string; total_capital: number | null }
-interface RpRow {
+export interface CapRow { bank_ticker: string; period: string; total_capital: number | null }
+export interface RpRow {
   bank_ticker: string; period: string; bucket: string;
   gap: number | null; rate_sensitive_assets: number | null;
 }
@@ -351,4 +351,52 @@ export async function bankMarketRiskDetail(
     fx: { items, totalPct: totalNop != null && capV > 0 ? (totalNop / capV) * 100 : null, period: fxPeriod },
     hasData: buckets.length > 0 || items.length > 0 || totalNop != null,
   };
+}
+
+/** One bank-quarter of rate sensitivity: ΔNII per +100bp, by bucket and in total. */
+export interface RateShockRow {
+  bank_ticker: string;
+  period: string;
+  /** First-order 12-month ΔNII for a +1 point parallel shift, ₺bn. */
+  niiBn: number;
+  /** The same, as % of regulatory capital (null when capital is missing). */
+  pctCapital: number | null;
+  /** Contribution of each ≤1y bucket, ₺bn, in ladder order. */
+  buckets: { label: string; niiBn: number }[];
+}
+
+/**
+ * The per-bank version of `niiSensitivity`, for every bank and quarter: the
+ * same first-order rule (Σ_{≤1y} gap × Δr × (1 − midpoint)) at +100bp, sized
+ * against the bank's own regulatory capital so banks of any size compare.
+ * Linear in the shift, so any other shock is a multiple of this row. A quarter
+ * with no ≤1y bucket disclosed is left out rather than read as zero.
+ */
+export function rateShockRows(rp: RpRow[], cap: CapRow[]): RateShockRow[] {
+  const capital = new Map(cap.map((r) => [`${r.bank_ticker}|${r.period}`, r.total_capital]));
+  const acc = new Map<string, Map<string, number>>();
+  for (const r of rp) {
+    if (r.gap == null || BUCKET_MIDPOINT_Y[r.bucket] == null) continue;
+    const key = `${r.bank_ticker}|${r.period}`;
+    const m = acc.get(key) ?? new Map<string, number>();
+    m.set(r.bucket, (m.get(r.bucket) ?? 0) + r.gap);
+    acc.set(key, m);
+  }
+  const out: RateShockRow[] = [];
+  for (const [key, byBucket] of acc) {
+    const [bank_ticker, period] = key.split("|");
+    const buckets = Object.keys(BUCKET_MIDPOINT_Y)
+      .filter((b) => byBucket.has(b))
+      .map((b) => ({ label: SHORT_BUCKET_LABEL[b], niiBn: (byBucket.get(b)! * 0.01 * (1 - BUCKET_MIDPOINT_Y[b])) / TH_TO_BN }));
+    const niiBn = buckets.reduce((s, b) => s + b.niiBn, 0);
+    const c = capital.get(key);
+    out.push({ bank_ticker, period, niiBn, pctCapital: c ? ((niiBn * TH_TO_BN) / c) * 100 : null, buckets });
+  }
+  return out.sort((a, b) => a.bank_ticker.localeCompare(b.bank_ticker) || a.period.localeCompare(b.period));
+}
+
+/** Every bank's rate-shock rows (unfiltered: a bank page narrows by ticker). */
+export async function rateShockPanel(kind: string = DEFAULT_KIND): Promise<RateShockRow[]> {
+  const [rp, cap] = await Promise.all([rpRows(kind), capRows(kind)]);
+  return rateShockRows(rp, cap);
 }

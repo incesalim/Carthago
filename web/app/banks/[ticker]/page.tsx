@@ -82,6 +82,7 @@ import {
   bankFlags,
   engineGate,
   peerBands,
+  peerBandsOf,
   peerStat,
   risingStreak,
 } from "@/app/lib/bank-brief";
@@ -130,7 +131,8 @@ import { bankOwnership, holderShortName, isFreeFloatHolder } from "@/app/lib/kap
 import { heatmapPanel } from "@/app/lib/heatmap";
 import { evdsSeries } from "@/app/lib/metrics";
 import { marketSharePanel, bankShareSeries } from "@/app/lib/market-share";
-import { bankMarketRiskDetail } from "@/app/lib/market-risk";
+import { bankMarketRiskDetail, rateShockPanel, type RateShockRow } from "@/app/lib/market-risk";
+import RateShockPanel from "./RateShockPanel";
 import { BankTabs, bankTabHref, type BankTab } from "./BankTabs";
 import { bankPeriodWindow } from "./period-window";
 import { queryChoice, type QueryValue } from "@/app/lib/query-params";
@@ -454,7 +456,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   const { periods, currentPeriod, queryPeriods, balanceSheetPeriods } = bankPeriodWindow(allPeriods, view);
   const latestOrd = periods[0] ? ordOf(periods[0]) : null;
 
-  const [bsPivot, bsNames, plPivot, plRows, plRoles, cfPivot, kapItems, profile, stages, validation, ownership, heatmap, sharePanel, earnings, calls, mrDetail, bankNews, cpiRaw, sectorShares] =
+  const [bsPivot, bsNames, plPivot, plRows, plRoles, cfPivot, kapItems, profile, stages, validation, ownership, heatmap, sharePanel, earnings, calls, mrDetail, bankNews, cpiRaw, sectorShares, shockPanel] =
     await Promise.all([
       balanceSheetMultiPeriod(ticker, kind, balanceSheetPeriods),
       balanceSheetLineNames(ticker, kind, periods),
@@ -499,6 +501,9 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
       statement === "bs" && mode === "size" && periods[0]
         ? sectorLineShares(kind, periods[0], isParticipation ? "participation" : "deposit")
         : Promise.resolve(null),
+      // Rate sensitivity for the market-risk tab, fleet-wide (for the peer
+      // band); one cached select per kind, only when that tab is open.
+      tab === "risk" ? rateShockPanel(kind) : Promise.resolve([] as RateShockRow[]),
     ]);
 
   // Profitability & margins section inputs — this bank's rows, oldest→newest.
@@ -513,6 +518,12 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
       perfLatest.roe, perfLatest.nim, perfLatest.loan_yield, perfLatest.deposit_cost,
       perfLatest.spread, perfLatest.cost_of_risk, perfLatest.ppop_ratio, perfLatest.cost_income,
     ].some((v) => v != null);
+  // Rate shock (market-risk tab): this bank's rows and its peers' band, both
+  // as % of capital per +1 point.
+  const shockRows = shockPanel.filter((r) => r.bank_ticker === ticker);
+  const shockBand = shockRows.length
+    ? peerBandsOf(shockPanel.map((r) => ({ bank_ticker: r.bank_ticker, period: r.period, value: r.pctCapital })), ticker)
+    : null;
   // Market-risk (CAMELS S) section inputs.
   const hasMarketRisk =
     (!!perfLatest &&
@@ -1498,6 +1509,9 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
       {tab === "risk" && hasMarketRisk && (
         <div className="mb-8 mt-6">
           <MarketRiskSection rows={perfRows} detail={mrDetail} />
+          {shockRows.length > 0 && (
+            <RateShockPanel bankName={bankDisplayName(ticker)} rows={shockRows} band={shockBand?.rows ?? null} universe={shockBand?.universe ?? null} />
+          )}
         </div>
       )}
 

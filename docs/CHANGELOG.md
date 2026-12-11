@@ -6,6 +6,17 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Rate shock on the bank page (2026-12-11)
+
+A bank's market-risk tab now answers "what happens to this bank if rates
+move?": a −5 to +5 point chooser sizes the 12-month change in net interest
+income (₺ and % of capital) from the bank's own repricing ladder, next to its
+peers' median, broken down by repricing bucket, with the +1 point figure's
+history against the peer band. Uses the `/market-risk` sector rule per bank;
+`peerBandsOf` generalises the peer band to any per-bank value. Tested in
+`market-risk-shock.test.ts`; rendered on a preview page in light, dark and
+Turkish. Open: check on a live bank page after deploy.
+
 ### Peer bands on the bank page's trends (2026-12-11)
 
 The six trend panels on a bank page now show the bank against its peers over
