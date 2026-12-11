@@ -117,6 +117,40 @@ def fault_inventory(rows, columns):
     for col in sorted(numeric):
         if any(row.get(col) is not None for row in rows):
             yield Fault("null_column", column=col)
+    # Plausible-value faults: what a real extractor misread produces. A x10 or a
+    # sign flip is easy to see; a figure lifted from the neighbouring row, the
+    # wrong column, the prior-period column or with one digit misread is the
+    # shape of the errors that actually reached the site (Dec 2026 review).
+    ordered = [r for r in rows if r.get("_rowid_") is not None]
+    pk = [c["name"] for c in columns if c["pk"]]
+    prior_key = [k for k in pk if k != "period_type"]
+    priors = {tuple(r.get(k) for k in prior_key): r for r in ordered
+              if r.get("period_type") == "prior"} if "period_type" in pk else {}
+    for idx, row in enumerate(ordered):
+        rid = row["_rowid_"]
+        for col in sorted(numeric):
+            val = row.get(col)
+            if val is None or not isinstance(val, (int, float)) or not math.isfinite(val):
+                continue
+            for near in (ordered[idx - 1] if idx else None,
+                         ordered[idx + 1] if idx + 1 < len(ordered) else None):
+                other = None if near is None else near.get(col)
+                if isinstance(other, (int, float)) and other != val:
+                    yield Fault("cell_neighbor", rid, col, other)
+                    break
+            for sib in sorted(numeric - {col}):
+                other = row.get(sib)
+                if isinstance(other, (int, float)) and other != val:
+                    yield Fault("cell_column", rid, col, other)
+                    break
+            if row.get("period_type") == "current":
+                twin = priors.get(tuple(row.get(k) for k in prior_key))
+                other = None if twin is None else twin.get(col)
+                if isinstance(other, (int, float)) and other != val:
+                    yield Fault("cell_prior", rid, col, other)
+            if val and abs(val) >= 10:
+                mag = 10 ** (len(str(int(abs(val)))) - 2)
+                yield Fault("cell_digit", rid, col, val + math.copysign(mag, val))
     for row in rows:
         rid = row["_rowid_"]
         yield Fault("delete_row", rid)
