@@ -5050,5 +5050,12 @@
   "Leasing, factoring, finance and payment companies": "Kiralama, faktoring, finansman ve ödeme şirketleri",
   "Online and mobile banking adoption": "İnternet ve mobil bankacılığın yaygınlığı",
   "Deposits, borrowing and the banks' liquidity": "Mevduat, borçlanma ve bankaların likiditesi",
-  "Non-bank": "Banka dışı"
+  "Non-bank": "Banka dışı",
+  "One more appears only through a stake held in it.": "Bir banka daha yalnızca içindeki bir pay üzerinden görünüyor.",
+  "Highest:": "En yüksek:",
+  "Cleanest:": "En düşük takip oranı:",
+  "Lowest:": "En düşük:",
+  "TTM net interest ÷ average assets": "Son 12 ay net faiz ÷ ortalama aktif",
+  "% of the frame’s assets.": "%, grubun aktifleri içinde.",
+  "Other subsidiaries": "Diğer iştirakler"
 }

@@ -6,6 +6,16 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Ownership: "Diğer (Other)" is no longer an entity (2026-12-11)
+
+The live read of `/ownership` showed "Diğer (Other)" as the most-shared
+entity, "linking 12 banks". It is the residual row of the subsidiary and
+shareholder tables, filed in a labelled form the residual check missed, and
+only for shareholders. Both kinds now recognise `Diğer`, `Diğer (Other)` and
+`Other` as residual, so it drops out of the network and the shared-entity
+count. Also: Key-indicator notes share a baseline across a row, and Compare's
+notes start with a capital.
+
 ### Digital, Funds and News on the chapter frame (2026-12-11)
 
 `/digital`, `/funds` and `/news` open like the chapters: a breadcrumb, a plain

@@ -119,7 +119,7 @@ export default async function OwnershipPage({ searchParams }: Props) {
         <Vital
           label={tx("Banks filing KAP forms")}
           value={String(filed.length)}
-          note={tx(hollow > 0 ? tx("{0} more appear only through stakes held in them.", { 0: hollow }) : "Each bank's own fan is on its page.")}
+          note={tx(hollow === 1 ? "One more appears only through a stake held in it." : hollow > 1 ? tx("{0} more appear only through stakes held in them.", { 0: hollow }) : "Each bank's own fan is on its page.")}
         />
         <Vital
           label={tx("Subsidiaries mapped")}
