@@ -420,8 +420,9 @@ def _merge_wrapped_labels(lines: list[str]) -> list[str]:
                     re.match(r"^(?:performing\s+)?loans?\b", nxt, re.IGNORECASE)
                     or _THREE_NUMS_TAIL.match(nxt)
                     or re.fullmatch(r"\([+-]\)\s+" + _THREE_NUMS_TAIL.pattern, nxt)
-                    # HALKB splits at "non-|perfmorming (+)" (its own typo).
-                    or re.fullmatch(r"perf\w*\s+(?:loans?\s+)?\([+-]\)\s+"
+                    # HALKB splits at "non-|perfmorming (+)" (its own typo), and
+                    # its English filings at "non-|performing(+)" with no space.
+                    or re.fullmatch(r"perf\w*\s*(?:loans?\s*)?\([+-]\)\s+"
                                     + _THREE_NUMS_TAIL.pattern, nxt, re.IGNORECASE)):
                 out.append(cur_s + " " + nxt)
                 i += 2
