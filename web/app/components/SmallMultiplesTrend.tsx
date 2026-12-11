@@ -40,8 +40,8 @@ import {
 import { groupSmallMultipleRows } from "@/app/lib/small-multiples";
 import { type FormatKind } from "@/app/lib/chart-format";
 import { useRangeFilter } from "@/app/lib/use-date-range";
-import { isoPeriods } from "@/app/lib/plot-reading";
-import { sectorTimeTicks } from "@/app/lib/sector-trend";
+import { isoPeriods, tickDecimals } from "@/app/lib/plot-reading";
+import { sectorTimeTicks, sectorTrendScale } from "@/app/lib/sector-trend";
 
 const SANS = "var(--font-sans), ui-sans-serif, sans-serif";
 import { cn } from "@/app/lib/cn";
@@ -77,6 +77,9 @@ interface Props {
   bands?: Record<string, { period: string; lo: number | null; mid: number | null; hi: number | null }[]>;
   /** Names the band's universe in the key, e.g. "deposit banks". */
   bandLabel?: string;
+  /** One entity's different measures (a bank's ROE, NIM, CAR): draw every
+   *  panel in the hero ink, since a colour per panel would mean nothing. */
+  oneInk?: boolean;
 }
 
 const GROUP_ORDER = ["Sector", "State", "Private", "Domestic", "Foreign", "Participation", "Dev & Inv"];
@@ -113,6 +116,7 @@ export default function SmallMultiplesTrend({
   independentScales = false,
   bands,
   bandLabel,
+  oneInk = false,
 }: Props) {
   const tx = useText();
   const t = useChartTheme();
@@ -161,21 +165,10 @@ export default function SmallMultiplesTrend({
     : tx(signed(delta, fmt(Math.abs(delta), decimals)));
 
   const values = grouped.flatMap((group) => group.rows.flatMap((row) => row.value == null ? [] : [row.value]));
-  let min = values.length ? Math.min(...values) : 0;
-  let max = values.length ? Math.max(...values) : 1;
-  if (zeroLine) {
-    min = Math.min(0, min);
-    max = Math.max(0, max);
-  }
-  const domainOf = (lo: number, hi: number): [number, number] => {
-    if (zeroLine) {
-      lo = Math.min(0, lo);
-      hi = Math.max(0, hi);
-    }
-    const span = hi - lo || Math.max(Math.abs(hi), 1);
-    return [lo - span * 0.08, hi + span * 0.08];
-  };
-  const domain = domainOf(min, max);
+  // Nice, evenly stepped ticks from the kit's scale; the band counts too.
+  const scaleOf = (rows: typeof grouped[number]["rows"][]) =>
+    sectorTrendScale(rows.flat().flatMap((row) => [row.value, ...(row.band ?? [])]), [], zeroLine);
+  const shared = scaleOf(grouped.map((group) => group.rows));
 
   return (
     <ChartCard
@@ -238,9 +231,8 @@ export default function SmallMultiplesTrend({
           const prior = at >= deltaPeriods ? group.rows[at - deltaPeriods] : undefined;
           const delta = current?.value != null && prior?.value != null ? current.value - prior.value : null;
           const isSector = seriesLabels[group.code] === "Sector";
-          const color = seriesColor(t, group.code, originalCodes.indexOf(group.code), seriesLabels[group.code]);
-          const own = group.rows.flatMap((row) => [row.value, ...(row.band ?? [])].filter((v): v is number => v != null));
-          const panelDomain = independentScales && own.length ? domainOf(Math.min(...own), Math.max(...own)) : domain;
+          const color = oneInk ? t.hero : seriesColor(t, group.code, originalCodes.indexOf(group.code), seriesLabels[group.code]);
+          const scale = independentScales ? scaleOf([group.rows]) : shared;
           return (
             <section
               key={group.code}
@@ -277,10 +269,11 @@ export default function SmallMultiplesTrend({
                       tickLine={false}
                     />
                     <YAxis
-                      domain={panelDomain}
+                      domain={scale.domain}
+                      ticks={scale.ticks.length > 4 ? scale.ticks.filter((_, i) => i % 2 === 0) : scale.ticks}
+                      allowDataOverflow
                       width={Y_AXIS_WIDTH}
-                      tickCount={3}
-                      tickFormatter={(value) => fmt(Number(value), 0)}
+                      tickFormatter={(value) => fmt(Number(value), tickDecimals(scale.ticks.length > 4 ? scale.step * 2 : scale.step))}
                       tick={{ fontSize: 12, fill: t.inkMuted, fontFamily: SANS }}
                       axisLine={false}
                       tickLine={false}

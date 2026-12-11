@@ -606,6 +606,7 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
             decimals={2}
             plain
             columns={2}
+            independentScales
             height={165}
           />
         <SectorGrid columns={2} ratio="wide-left">

@@ -166,6 +166,10 @@ export function sectorTrendScale(
   // Zero remains the edge when the data and requested baseline share a sign.
   if (zeroLine && low === 0) paddedLow = 0;
   if (zeroLine && high === 0) paddedHigh = 0;
+  // Padding never carries an all-positive (or all-negative) series across
+  // zero: an axis tick at "-0%" describes nothing.
+  if (low >= 0 && high > 0 && paddedLow < 0) paddedLow = 0;
+  if (high <= 0 && low < 0 && paddedHigh > 0) paddedHigh = 0;
   const step = niceStep((paddedHigh - paddedLow) / 4);
   const start = Math.floor(paddedLow / step);
   const end = Math.ceil(paddedHigh / step);

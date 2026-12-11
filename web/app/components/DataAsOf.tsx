@@ -9,7 +9,7 @@ import { cn } from "@/app/lib/cn";
  * compared with. Plain links, so a view is a URL a reader can share and the
  * server computes every figure for it; no client state.
  */
-export function DataAsOf({ path, month, latest, months, cmp, compare = true }: {
+export function DataAsOf({ path, month, latest, months, cmp, compare = true, newer }: {
   path: string;
   /** The month shown. */
   month: string;
@@ -20,6 +20,8 @@ export function DataAsOf({ path, month, latest, months, cmp, compare = true }: {
   cmp: Compare;
   /** Show the "Compare with" choice (the overview's tiles use it; chapters do not). */
   compare?: boolean;
+  /** At latest: the newest weekly or daily figure on the page, when it runs past `month`. */
+  newer?: { date: string; cadence: "weekly" | "daily" };
 }) {
   const tx = useText();
   const href = (m: string | null, c: Compare = cmp) => `${path}${asOfQuery(m === latest ? null : m, c)}`;
@@ -40,7 +42,11 @@ export function DataAsOf({ path, month, latest, months, cmp, compare = true }: {
         <strong className="min-w-[72px] text-center font-semibold text-foreground">{tx(monthLabel(month))}</strong>
         {next ? <Link href={href(next)} aria-label={tx("Next month")} className="px-1 text-primary">›</Link> : <span className="px-1 text-faint" aria-hidden="true">›</span>}
         {isLatest
-          ? <span className="text-[12px] text-muted-foreground">{tx("latest")}</span>
+          ? <span className="text-[12px] text-muted-foreground">
+              {newer
+                ? tx(newer.cadence === "weekly" ? "latest · weekly figures to {0}" : "latest · daily figures to {0}", { 0: tx(newer.date) })
+                : tx("latest")}
+            </span>
           : <Link href={href(null)} className="text-[12px] font-medium text-primary">{tx("Back to latest")}</Link>}
       </div>
       {/* Year shortcuts on wider screens; a phone steps month by month. */}

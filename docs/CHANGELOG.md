@@ -13,6 +13,8 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
 - `TimeSeriesChart` moves to a time axis: a monthly series beside a daily one keeps calendar spacing instead of squeezing its months together (seen on a policy-rate chart in the lab).
 - Axis ticks are 12px sans with calendar ticks (years, quarters or months); annotation notes 12px, not 9.5px mono; small-multiple panel names 13px, values 17px.
 - Retired: `nearest-hover.tsx` and the end-label layer in `chart-end-labels.tsx`.
+- **"Data as of" and weekly cards agree.** At the latest month nothing is cut, so weekly figures run weeks past it. The control now says so beside the month ("latest · weekly figures to 4 Dec 2026"), from the page's own coverage notes.
+- **Small-multiple scales** use the kit's nice steps and include the peer band; padding never carries an all-positive series below zero (no "-0%" tick; tested). Consumer NPL by product gets a scale per panel, so housing and auto no longer lie flat under cards' 8%. A bank's own trends draw in one ink (`oneInk`): six colours for one bank's measures meant nothing.
 
 ### 2026-12-11 — Chart kit and type scale, redone together
 
