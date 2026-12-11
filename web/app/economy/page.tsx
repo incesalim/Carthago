@@ -112,7 +112,7 @@ function Grid({ children }: { children: React.ReactNode }) {
 }
 
 const pct1 = (v: number | null, d = 1) => (v == null ? "—" : `${v.toFixed(d)}%`);
-const bn = (v: number | null, d = 1) => (v == null ? "—" : `$${v.toFixed(d)}bn`);
+const bn = (v: number | null, d = 1) => (v == null ? "—" : `${v < 0 ? "−" : ""}$${Math.abs(v).toFixed(d)}bn`);
 
 export default async function EconomyPage() {
   const tx = await getText();

@@ -5,6 +5,10 @@ import SectorBreakdown from "@/app/components/SectorBreakdown";
 import TimeSeriesChart from "@/app/components/TimeSeriesChart";
 import TrendChart from "@/app/components/TrendChart";
 import SmallMultiplesTrend from "@/app/components/SmallMultiplesTrend";
+import { Identity, WhereItStands } from "@/app/banks/[ticker]/BriefLayer";
+import { BankTabs } from "@/app/banks/[ticker]/BankTabs";
+import { GlobalRangeSelector } from "@/app/components/range-context";
+import { PEER_FIELDS } from "@/app/lib/bank-brief";
 import { ReportHeader, SectorGrid, SectorReport, SectorSection } from "@/app/components/sector-report";
 
 export const dynamic = "force-dynamic";
@@ -72,6 +76,12 @@ export default function ChartKitReview() {
           <TrendChart title="Net income, quarterly" yFormat="raw" decimals={0} height={280} plain zeroLine
             data={series("10001", -20, 4, 30, 12).map((r) => ({ ...r, period: r.period }))} seriesLabels={{ "10001": "Sector" }} source="TRY bn · BDDK" />
         </SectorGrid>
+      </SectorSection>
+      <SectorSection id="bank" title="Bank page parts" description="Tabs strip, identity line and the peer strips.">
+        <BankTabs ticker="GARAN" active="desk" controls={<GlobalRangeSelector compact />} />
+        <Identity items={[{ k: "Branches", v: "812" }, { k: "Staff", v: "18,240" }, { k: "Owner", v: "BBVA 85.97%" }]} />
+        <WhereItStands ctx={{ buffer: 4.6, realRoe: -2, filings: 40 }}
+          stats={PEER_FIELDS.map((spec, i) => ({ spec, stat: { value: [16.6, 2.4, 26.7, 6.76, 38][i], median: [17.9, 2.9, 24.1, 5.2, 41][i], min: 0, max: [40, 9, 60, 20, 150][i], rank: [15, 8, 8, 6, 10][i], n: 23, universe: "deposit banks" } }))} />
       </SectorSection>
       <SectorSection id="multiples" title="Small multiples" description="Bank page: one bank against its peer band.">
         <SmallMultiplesTrend title="Profitability against peers" yFormat="pct" decimals={1} columns={3} independentScales

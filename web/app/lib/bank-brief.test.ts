@@ -189,7 +189,7 @@ describe("bankFlags", () => {
     expect(flag.kind).toBe("flag");
     expect(flag.detail).toContain("3.4pp");
     expect(flag.detail).toContain("3.3pp buffer");
-    expect(flag.rule).toBe("Δcar_qoq < −1pp AND buffer < 8pp");
+    expect(flag.rule).toContain("falls more than 1 point in a quarter");
   });
 
   it("does NOT flag a big CAR drop when the buffer is fat — it notes it (Colendi)", () => {
@@ -209,7 +209,7 @@ describe("bankFlags", () => {
     // NOT be used. The test was pinning the bug.
     expect(flag.detail).toContain("−3.9% in real terms");
     expect(flag.detail).not.toContain("5.1pp");
-    expect(flag.rule).toBe("(1 + roe) / (1 + cpi_12m_avg) − 1 < 0");
+    expect(flag.rule).toContain("deflated by 12-month average inflation");
   });
 
   it("does not fire when the deflated return is positive but the subtraction is negative", () => {
@@ -263,7 +263,7 @@ describe("phrases and maths", () => {
   it("writes the capital read from the buffer, not by hand", () => {
     const s = { value: 15.3, median: 17.0, min: 12.3, max: 85.2, rank: 24, n: 34, universe: "all banks" };
     // Descriptive only (2026-12-11): the buffer as a figure, no "thinnest" verdict.
-    expect(peerRead("car", s, { buffer: 3.3 })).toBe("24th of 34. 3.3pp over the 12% target ratio.");
+    expect(peerRead("car", s, { buffer: 3.3 })).toBe("24th of 34 banks. 3.3pp over the 12% target ratio.");
     expect(peerRead("car", { ...s, value: 40.7, rank: 3 }, { buffer: 28.7 })).toContain("28.7pp over");
   });
 
@@ -271,13 +271,13 @@ describe("phrases and maths", () => {
     // Akbank, Q3 2026: ROE 20.8% against 31.2% CPI is −7.9% real, which is not
     // "7.9pp under inflation" (the gap in points is 10.4).
     const s = { value: 20.8, median: 22.6, min: 0, max: 50, rank: 13, n: 23, universe: "deposit banks" };
-    expect(peerRead("roe", s, { realRoe: -7.9 })).toBe("13th of 23 — 1.8pp under the median. Real return −7.9%.");
+    expect(peerRead("roe", s, { realRoe: -7.9 })).toBe("13th of 23 deposit banks — 1.8pp under the median. Real return −7.9%.");
   });
 
   it("reads a zero gap as at the median, not 0.0pp above", () => {
     const s = { value: 53.1, median: 53.1, min: 20, max: 140, rank: 12, n: 23, universe: "deposit banks" };
-    expect(peerRead("cost_income", s, {})).toBe("12th of 23. At the median.");
-    expect(peerRead("roe", { ...s, value: 22.6, median: 22.6 }, {})).toBe("12th of 23 — at the median.");
+    expect(peerRead("cost_income", s, {})).toBe("12th of 23 deposit banks. At the median.");
+    expect(peerRead("roe", { ...s, value: 22.6, median: 22.6 }, {})).toBe("12th of 23 deposit banks — at the median.");
   });
 });
 
@@ -306,7 +306,7 @@ describe("the build-out guard", () => {
   });
 
   it("says only that costs exceed income when the age is unknown", () => {
-    expect(peerRead("cost_income", s, {})).toBe("33rd of 34. Costs exceed income.");
+    expect(peerRead("cost_income", s, {})).toBe("33rd of 34 banks. Costs exceed income.");
   });
 });
 

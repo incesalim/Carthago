@@ -74,14 +74,15 @@ import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
 import type { ReactElement } from "react";
 import Link from "next/link";
-import { PageHeader, Section, Stat } from "@/app/components/ui";
-import { Colophon, SecHead, Vital, Vitals, type MoverRow } from "@/app/components/desk";
+import { Section, Stat } from "@/app/components/ui";
+import { SecHead, Vital, Vitals, type MoverRow } from "@/app/components/desk";
 import { cpiFromIndex, lastVal, monthLabel, signedPp, valAgo } from "@/app/lib/desk";
 import {
   PEER_FIELDS,
   bankFlags,
   engineGate,
   peerBands,
+  ordinal,
   peerBandsOf,
   peerStat,
   risingStreak,
@@ -146,7 +147,8 @@ import BankNewsSection from "./BankNewsSection";
 import BsShape from "./BsShape";
 import IncomeShape from "./IncomeShape";
 import CopyTableButton from "@/app/components/CopyTableButton";
-import BankLogo from "@/app/components/BankLogo";
+import { ReportHeader, SectorFooter, SectorReport } from "@/app/components/sector-report";
+import { GlobalRangeSelector } from "@/app/components/range-context";
 import SmallMultiplesTrend from "@/app/components/SmallMultiplesTrend";
 import {
   BS_ASSET_LINES,
@@ -165,6 +167,9 @@ import {
 } from "@/app/lib/standard_lines";
 import { bankDisplayName, BANK_TYPE_BY_TICKER, isPeerExcluded } from "@/app/lib/bank_names";
 import { notFound } from "next/navigation";
+
+/** '2026Q3' → 'Q3 2026'. */
+const quarterText = (p: string) => p.replace(/^(\d{4})Q([1-4])$/, "Q$2 $1");
 
 export const dynamic = "force-dynamic";
 
@@ -280,16 +285,16 @@ function Row({ label, cells, divider, depth = 0 }: RowProps) {
       : "border-b border-hair hover:bg-muted";
 
   const labelCls = divider
-    ? "py-2 text-[12.5px] font-bold text-foreground"
+    ? "py-2 text-[12px] font-bold text-foreground"
     : detail
-      ? "py-[3px] text-[11px] text-muted-foreground"
+      ? "py-[3px] text-[12px] text-muted-foreground"
       : "py-[5px] text-[12px] font-medium text-foreground";
 
   const figCls = divider
-    ? "py-2 text-[12.5px] font-semibold text-foreground"
+    ? "py-2 text-[12px] font-semibold text-foreground"
     : detail
-      ? "py-[3px] text-[11px] text-muted-foreground"
-      : "py-[5px] text-[11.5px] text-foreground";
+      ? "py-[3px] text-[12px] text-muted-foreground"
+      : "py-[5px] text-[12px] text-foreground";
 
   return (
     <tr className={rowCls}>
@@ -355,8 +360,8 @@ function Toggle({
       aria-current={on ? "true" : undefined}
       className={
         on
-          ? "border-b-2 border-foreground pb-0.5 text-[12.5px] font-semibold text-foreground"
-          : "border-b-2 border-transparent pb-0.5 text-[12.5px] text-muted-foreground transition-colors hover:text-foreground"
+          ? "border-b-2 border-foreground pb-0.5 text-[12px] font-semibold text-foreground"
+          : "border-b-2 border-transparent pb-0.5 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
       }
     >
       {children}
@@ -547,11 +552,9 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
     const i = field.findIndex((r) => r.bank_ticker === ticker);
     return i === -1 ? null : { rank: i + 1, n: field.length };
   };
-  const ord = (n: number) => {
-    const s = ["th", "st", "nd", "rd"];
-    const v = n % 100;
-    return `${n}${s[(v - 20) % 10] ?? s[v] ?? s[0]}`;
-  };
+  // Locale-aware ("5th" / "5.") and named with its field, so a rank among
+  // every reporting bank never reads like one among a peer group.
+  const ord = (n: number) => ordinal(n, tx.locale);
   // (The old rank chips are gone: the identity strip carries the assets rank and
   // "Where it stands" places every other metric on the field's distribution —
   // which is the same fact, said once, with the distance to the median attached.)
@@ -657,8 +660,8 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         decimals={taUseTrn ? 2 : 0}
         note={
           <>
-            {tx(taYoY != null ? `${taYoY >= 0 ? "+" : "−"}${Math.abs(taYoY).toFixed(0)}% y/y` : "nominal, TL")}
-            {tx(assetsRank && tx(" · {0} of {1} by assets", {0: ord(assetsRank.rank), 1: assetsRank.n}))}
+            {taYoY != null ? tx("{0}% y/y", {0: `${taYoY >= 0 ? "+" : "−"}${Math.abs(taYoY).toFixed(0)}`}) : tx("nominal, TL")}
+            {tx(assetsRank && tx(" · {0} of {1} reporting banks by assets", {0: ord(assetsRank.rank), 1: assetsRank.n}))}
           </>
         }
       />
@@ -666,7 +669,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
     carNow != null ? (
       <Vital
         key="car"
-        label={tx("CAR (§4)")}
+        label={tx("Capital adequacy")}
         value={carNow.toFixed(1)}
         unit="%"
         series={carSeries.slice(-8)}
@@ -686,7 +689,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
     cet1Now != null ? (
       <Vital
         key="cet1"
-        label={tx("CET1 (§4)")}
+        label={tx("CET1 ratio")}
         value={cet1Now.toFixed(1)}
         unit="%"
         series={cet1Series.slice(-8)}
@@ -734,7 +737,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
     lcrNow != null ? (
       <Vital
         key="lcr"
-        label={tx("LCR (§4)")}
+        label={tx("Liquidity coverage")}
         value={lcrNow.toFixed(0)}
         unit="%"
         series={lcrSeries.slice(-8)}
@@ -804,7 +807,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         { label: "Net interest margin", note: "TTM net interest ÷ avg assets", value: pctOf(perfLatest?.nim), unit: "%", kind: "sub", scale: 30 },
         { label: "Pre-provision profit / assets", value: pctOf(perfLatest?.ppop_ratio), unit: "%", kind: "sub", scale: 30 },
         { label: "− Cost of risk", value: pctOf(perfLatest?.cost_of_risk), unit: "%", kind: "sub", scale: 30 },
-        { label: "Cost / income", note: ciRank ? tx("{0} of {1}", {0: ord(ciRank.rank), 1: ciRank.n}) : undefined, value: pctOf(perfLatest?.cost_income), unit: "%", kind: "sub", scale: 100 },
+        { label: "Cost / income", note: ciRank ? tx("{0} of {1} reporting banks", {0: ord(ciRank.rank), 1: ciRank.n}) : undefined, value: pctOf(perfLatest?.cost_income), unit: "%", kind: "sub", scale: 100 },
         { label: "= ROE (TTM)", value: roeNow, unit: "%", kind: "total", scale: 50 },
         // Only when the free-provision stock actually moved over the trailing year:
         // otherwise this restates reported ROE to the digit and says nothing.
@@ -899,7 +902,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
               <td className="border-b border-hair py-1.5 text-right font-mono text-[12px] font-semibold tabular-nums text-foreground">
                 {tx(amt != null ? `₺${(amt / 1e6).toFixed(amt / 1e6 >= 100 ? 0 : 1)}bn` : "—")}
               </td>
-              <td className="border-b border-hair py-1.5 pl-3 text-right font-mono text-[10.5px] text-faint">
+              <td className="border-b border-hair py-1.5 pl-3 text-right font-mono text-[12px] text-faint">
                 {tx(amt != null && stages.total_amount
                   ? `${((amt / stages.total_amount) * 100).toFixed(1)}%`
                   : "—")}
@@ -969,9 +972,10 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   ).slice(0, 5);
 
   const identityItems: Array<{ k: string; v: ReactElement | string }> = [];
-  if (assetsRank) identityItems.push({ k: "Rank", v: tx("#{0} of {1} by assets", {0: assetsRank.rank, 1: assetsRank.n}) });
-  if (profile?.branches_total) identityItems.push({ k: "Branches", v: profile.branches_total.toLocaleString() });
-  if (profile?.personnel) identityItems.push({ k: "Staff", v: profile.personnel.toLocaleString() });
+  // The assets rank is the total-assets vital's note; it is not repeated here.
+  const loc = tx.locale === "tr" ? "tr-TR" : "en-US";
+  if (profile?.branches_total) identityItems.push({ k: "Branches", v: profile.branches_total.toLocaleString(loc) });
+  if (profile?.personnel) identityItems.push({ k: "Staff", v: profile.personnel.toLocaleString(loc) });
   // Largest disclosed NAMED shareholder — the same rows the Ownership section
   // reads (item = "shareholder"), minus the "Toplam" total line AND the
   // "Diğer / free float" residual. The residual is the biggest row for any
@@ -1348,25 +1352,27 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
     {
       id: "financials",
       h: "Financials",
-      p: "Balance sheet · income statement · cash flow — as filed, y/y, real (CPI-deflated) or common-size against the sector. Plus the shape: composition, the profit waterfall and the interest flow.",
-      go: "3 statements · 4 lenses",
+      p: "Balance sheet, income statement and cash flow: as filed, year on year, in real terms or as shares of the total, with the sector beside them.",
+      go: "Three statements",
     },
     ...(hasMarketRisk || hasCapital
       ? [{
           id: "risk" as BankTab,
-          h: "Risk & Capital",
-          p: tx("FX net open position and the ≤1y repricing gap from the §4 footnotes{0}.", {0: hasCapital ? ", with the audited capital stack and its buffer over the 12% minimum" : ""}),
-          go: "§4 footnotes",
+          h: "Risk and capital",
+          p: hasCapital
+            ? "Foreign-currency position, interest-rate repricing within a year, and capital with its buffer over the 12% minimum."
+            : "Foreign-currency position and interest-rate repricing within a year.",
+          go: "Audited notes",
         }]
       : []),
     ...(hasOwnership
-      ? [{ id: "ownership" as BankTab, h: "Ownership", p: "Shareholders ≥5% and the §7 subsidiary grid, from the KAP Genel Bilgi Formu — re-scraped weekly.", go: "KAP" }]
+      ? [{ id: "ownership" as BankTab, h: "Ownership", p: "Shareholders with 5% or more, and the bank's subsidiaries, from its KAP company profile.", go: "KAP" }]
       : []),
     ...(hasBankNews || earnings.length > 0 || kapItems.length > 0
       ? [{
           id: "news" as BankTab,
-          h: "News & Filings",
-          p: `Press coverage tagged to this bank, quarterly results decks and recent KAP disclosures.`,
+          h: "News and filings",
+          p: "Press coverage of this bank, quarterly results presentations and recent KAP disclosures.",
           go: tx("{0} items", {0: bankNews.length + earnings.length + kapItems.length}),
         }]
       : []),
@@ -1374,30 +1380,18 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   const finQuery = `statement=${statement}&mode=${mode}&view=${view}&kind=${kind}`;
 
   return (
-    <main className="mx-auto w-full max-w-[1200px] px-4 py-8 sm:px-6 lg:px-8">
-      {/* Only the bank's tabs pin, docked under the site header (--nav-h):
-          pinning the whole bank header as well kept a quarter of the screen
-          as chrome. The header opts out of its own sticky (sticky={false}).
-          No wrapper element: a sticky child can't leave its parent's box. */}
-      <>
-        <PageHeader
-          eyebrow={tx(ticker)}
-          title={
-            <span className="inline-flex items-center gap-3">
-              <BankLogo ticker={ticker} name={tx(bankDisplayName(ticker))} height={30} />
-              {tx(bankDisplayName(ticker))}
-            </span>
-          }
-          description={tx("Standardized per-bank financials from quarterly BRSA reports")}
-          rangeSelector
-          dataThrough={allPeriods[0]}
-          sticky={false}
-        >
-          <Link href="/banks" className="text-sm text-muted-foreground hover:text-foreground">{tx("← All banks")}</Link>
-        </PageHeader>
-
-        <BankTabs ticker={ticker} active={tab} hide={hiddenTabs} query={finQuery} />
-      </>
+    <SectorReport>
+      {/* The chapter frame (2026-12-11): the same breadcrumb, title, record
+          line and pinned strip as every chapter. The bank's views are the
+          strip's tabs, the chart period sits at its right end, and the name is
+          printed once (the logo beside the title said it a second time). */}
+      <ReportHeader
+        crumbs={[{ label: "Banks", href: "/banks" }, { label: bankDisplayName(ticker) }]}
+        title={bankDisplayName(ticker)}
+        description="Audited quarterly filings: where the bank stands among its peers, its statements, risk and capital, ownership and disclosures."
+        record={allPeriods[0] ? <>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(quarterText(allPeriods[0]))}</b>{" · "}{tx(ticker)}</> : undefined}
+      />
+      <BankTabs ticker={ticker} active={tab} hide={hiddenTabs} query={finQuery} controls={<GlobalRangeSelector compact />} />
 
       {/* ══ THE DESK ═══════════════════════════════════════════════════════
           The brief: who this bank is, where it stands in the field, what moved,
@@ -1485,20 +1479,16 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
       {/* The way in to the other tabs — named with what they hold, so nothing the
           old one-page layout carried is now hidden behind an unlabelled tab. */}
       <section className="mt-9 border-t-2 border-foreground pt-2">
-        <div className="flex items-baseline gap-2.5">
-          <h2 className="text-[14.5px] font-bold text-foreground">{tx("In depth")}</h2>
-          <span className="ml-auto text-[12px] text-faint">
-            {tx(tabIndex.length)}{tx(" more ")}{tx(tabIndex.length === 1 ? "view" : "views")}{tx(" — same data, one click")}</span>
-        </div>
+        <h2 className="text-[17px] font-semibold text-foreground">{tx("In depth")}</h2>
         {tabIndex.map((d) => (
           <Link
             key={d.id}
             href={bankTabHref(ticker, d.id, finQuery)}
-            className="grid items-baseline gap-4 border-b border-hair py-2.5 lg:grid-cols-[minmax(110px,2fr)_minmax(200px,7fr)_auto]"
+            className="grid items-baseline gap-x-6 gap-y-1 border-b border-hair py-3 lg:grid-cols-[200px_minmax(0,1fr)_180px]"
           >
-            <h4 className="text-[12.5px] font-semibold text-primary">{tx(d.h)}</h4>
-            <p className="text-[11.5px] leading-snug text-muted-foreground">{tx(d.p)}</p>
-            <span className="whitespace-nowrap font-mono text-[11.5px] text-faint">{tx(d.go)}</span>
+            <h4 className="text-[14px] font-semibold text-primary">{tx(d.h)}</h4>
+            <p className="text-[13px] leading-snug text-muted-foreground">{tx(d.p)}</p>
+            <span className="whitespace-nowrap text-[12px] tabular-nums text-muted-foreground lg:text-right">{tx(d.go)}</span>
           </Link>
         ))}
       </section>
@@ -1530,7 +1520,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
               <Stat
                 label={tx("CAR")}
                 value={perfLatest.car != null ? `${perfLatest.car.toFixed(1)}%` : "—"}
-                hint={tx(rankOf("car") ? tx("{0} of {1}", {0: ord(rankOf("car")!.rank), 1: rankOf("car")!.n}) : undefined)}
+                hint={tx(rankOf("car") ? tx("{0} of {1} reporting banks", {0: ord(rankOf("car")!.rank), 1: rankOf("car")!.n}) : undefined)}
                 tone={
                   perfLatest.car == null
                     ? "neutral"
@@ -1549,7 +1539,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
               <Stat
                 label={tx("CET1")}
                 value={perfLatest.cet1 != null ? `${perfLatest.cet1.toFixed(1)}%` : "—"}
-                hint={tx(rankOf("cet1") ? tx("{0} of {1}", {0: ord(rankOf("cet1")!.rank), 1: rankOf("cet1")!.n}) : undefined)}
+                hint={tx(rankOf("cet1") ? tx("{0} of {1} reporting banks", {0: ord(rankOf("cet1")!.rank), 1: rankOf("cet1")!.n}) : undefined)}
               />
               <Stat
                 label={tx("AT1 / Tier-2 reliance")}
@@ -1789,7 +1779,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
             )
           )}
 
-          <p className="text-[11px] text-muted-foreground mt-3">{tx("Lines aligned by BRSA hierarchy code. \"--\" indicates the line was not reported for that period or did not extract.")}{statement === "bs" && (
+          <p className="text-[12px] text-muted-foreground mt-3">{tx("Lines aligned by BRSA hierarchy code. \"--\" indicates the line was not reported for that period or did not extract.")}{statement === "bs" && (
               <>{tx(" \"Total Assets\", \"Total Liabilities\", and \"Total Liabilities & Equity\" are computed as sums of the Roman-numeral rows. Lines labelled \"(-)\" are deductions shown as magnitudes.")}</>
             )}
             {statement === "cf" && (
@@ -1869,7 +1859,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         </div>
       )}
 
-      <Colophon />
-    </main>
+      <SectorFooter />
+    </SectorReport>
   );
 }

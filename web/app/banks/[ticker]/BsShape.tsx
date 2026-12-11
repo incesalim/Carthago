@@ -20,12 +20,12 @@ const PF = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1, signDispla
 function RealCell({ real }: { real: number | null }) {
   const tx = useText();
   if (real == null) {
-    return <span className="font-mono text-[11px] text-faint">--</span>;
+    return <span className="font-mono text-[12px] text-faint">--</span>;
   }
   return (
     <span
       className={cn(
-        "font-mono text-[11.5px] font-semibold tabular-nums",
+        "font-mono text-[12px] font-semibold tabular-nums",
         real > 3 ? "text-positive" : real < -3 ? "text-negative" : "text-warning",
       )}
     >
@@ -39,7 +39,7 @@ function LensCell({ r, lens }: { r: CompRow; lens: Lens }) {
   const tx = useText();
   if (lens === "abs") {
     return (
-      <span className="font-mono text-[11.5px] tabular-nums text-muted-foreground">
+      <span className="font-mono text-[12px] tabular-nums text-muted-foreground">
         {tx(r.value >= 1e6
           ? `₺${(r.value / 1e6).toFixed(r.value / 1e6 >= 100 ? 0 : 1)}bn`
           : `₺${(r.value / 1e3).toFixed(0)}mn`)}
@@ -49,7 +49,7 @@ function LensCell({ r, lens }: { r: CompRow; lens: Lens }) {
   if (lens === "yoy") return <RealCell real={r.nominal} />;
   if (lens === "size") {
     return (
-      <span className="font-mono text-[11.5px] tabular-nums text-faint">
+      <span className="font-mono text-[12px] tabular-nums text-faint">
         {tx(r.share.toFixed(1))}%
       </span>
     );
@@ -140,7 +140,7 @@ export default function BsShape({
     <section className="mb-7">
       <SecHead title={tx("The shape")} meta={tx(meta)} className="mb-2" />
       {lead && (
-        <p className="mb-3.5 max-w-[92ch] text-[12.5px] leading-relaxed text-foreground">{tx(lead)}</p>
+        <p className="mb-3.5 max-w-[92ch] text-[12px] leading-relaxed text-foreground">{tx(lead)}</p>
       )}
       <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
         <Column title={tx("Assets — what it owns")} rows={assets} lens={lens} />

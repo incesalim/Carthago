@@ -196,4 +196,11 @@
   .toolbar { justify-content:flex-end; margin-top:8px; padding:0; background:none; border:0; box-shadow:none; }
   .description { font-size:15px; }
   .metricsGrid [data-vital-label] { min-height:42px; }
+  /* A bank page's tabs are views, not a topic strip: they stay, on one
+     scrolling row, and the strip keeps its surface. */
+  .toolbar:has(> [data-tabs]) { justify-content:flex-start; padding:0 12px; background:var(--card); border:1px solid var(--border); }
+  .contents[data-tabs] { display:flex; flex:1 0 100%; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; gap:2px 18px; }
+  .contents[data-tabs]::-webkit-scrollbar { display:none; }
+  .contents[data-tabs] { mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent); }
+  .toolbar:has(> [data-tabs]) .range { display:none; }
 }

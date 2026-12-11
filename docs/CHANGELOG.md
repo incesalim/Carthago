@@ -6,6 +6,12 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-11 — Banks list and bank page on the chapter frame
+
+- **Banks list.** No logos (half were illegible squeezed wordmarks, five were placeholders) and no filings column (38 rows of the same quarter); a bank behind on filing says "Last filed Q2 2026" in amber under its name. Units sit in the column headers (₺ bn, %), the header stays pinned under the site bar, and a re-sort no longer remounts the table and jumps the page. Group rows say they carry total assets and median ratios. Key indicators are now indicators: combined assets, top-5 share, and the median ROE, NPL and capital adequacy of the lending banks; the filing count moves to the record line.
+- **Bank page.** On the chapter frame: breadcrumb, title (the name once, no logo beside it), record line, and the bank's views as the chapter's pinned strip with the chart period at its right end. Tabs read Overview, Financials, Risk and capital, Ownership, News and filings; they stay on phones as one scrolling row.
+- **Readable on the page.** Text floors at 12px across the bank page and the desk components; the peer strips are HTML that fill their column (no fixed-width SVG with 8px labels and a scrollbar on phones) with a neutral track; flags print their rule in plain words, not pseudo-code; reconciliation reads "n of m statements reconcile; not yet: …"; ranks name their field ("15th of 37 reporting banks", "8th of 23 deposit banks") and are locale-aware; "(§4)" and the duplicate assets rank are gone. Tested in `bank-brief.test.ts` and `Register.test.tsx`.
+
 ### Audit extractor: layout repairs for the newest filings (2026-12-11)
 
 Partitions that failed their own validators on the 2026Q2/Q3 filings, fixed at
