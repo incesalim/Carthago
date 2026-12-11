@@ -23,14 +23,15 @@ import {
   type ClassifiedRow,
 } from "@/app/lib/kap-actions";
 import { latestEarnings, type EarningsEvent } from "@/app/lib/earnings";
+import { Vital } from "@/app/components/desk";
 import {
-  Colophon,
-  Depth,
-  DeskHeader,
-  SecHead,
-  Vital,
-  Vitals,
-} from "@/app/components/desk";
+  ReportDirectory,
+  ReportHeader,
+  SectorFooter,
+  SectorMetrics,
+  SectorReport,
+  SectorSection,
+} from "@/app/components/sector-report";
 import { monthLabel } from "@/app/lib/desk";
 
 export const dynamic = "force-dynamic";
@@ -71,34 +72,34 @@ function FilingRow({ r, right }: { r: ClassifiedRow; right?: ReactNode }) {
   const tx = useText();
   return (
     <tr>
-      <td className="border-b border-hair py-2 pr-3 align-top font-mono text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">
+      <td className="border-b border-hair py-2.5 pr-3 align-top text-[12.5px] whitespace-nowrap text-muted-foreground tabular-nums">
         {tx(shortDate(r.published_at))}
       </td>
-      <td className="border-b border-hair py-2 pr-3 align-top">
+      <td className="border-b border-hair py-2.5 pr-3 align-top">
         <Link
           href={`/actions?ticker=${r.ticker}`}
-          className="font-mono text-[11.5px] font-semibold text-foreground hover:text-primary"
+          className="text-[12.5px] font-semibold text-foreground hover:text-primary"
         >
           {tx(r.ticker)}
         </Link>
       </td>
-      <td className="border-b border-hair py-2 pr-3 align-top">
+      <td className="border-b border-hair py-2.5 pr-3 align-top">
         <a
           href={r.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-[12.5px] leading-snug text-foreground hover:underline"
+          className="text-[13.5px] leading-snug text-foreground hover:underline"
         >
           {tx(r.gloss)}
         </a>
         {r.summary && r.summary.trim() && (
-          <span className="mt-0.5 block text-[10.5px] leading-snug text-faint line-clamp-1">
+          <span className="mt-0.5 block text-[12px] leading-snug text-faint line-clamp-1">
             {tx(r.summary)}
           </span>
         )}
       </td>
       {right !== undefined && (
-        <td className="border-b border-hair py-2 align-top text-right whitespace-nowrap">{right}</td>
+        <td className="border-b border-hair py-2.5 align-top text-right whitespace-nowrap">{right}</td>
       )}
     </tr>
   );
@@ -138,6 +139,11 @@ function Tag({ kind, children }: { kind: "offshore" | "domestic" | "tier2" | "mu
       {children}
     </span>
   );
+}
+
+/** A white panel on the report ground — every table on this page sits in one. */
+function Panel({ children }: { children: ReactNode }) {
+  return <div className="min-w-0 overflow-x-auto rounded-[10px] border border-border bg-card px-5 py-4">{children}</div>;
 }
 
 function fundingTag(r: ClassifiedRow): ReactNode {
@@ -243,26 +249,25 @@ export default async function ActionsPage({ searchParams }: Props) {
       ["Governance & management", data.governance, false],
     ];
     return (
-      <main className="mx-auto w-full max-w-[1080px] px-4 py-7 sm:px-6 lg:px-9">
-        <DeskHeader
-          title={tx("{0} — corporate actions", {0: ticker})}
-          record={
-            <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(data.window.last))}</b>{tx(" · classified from ")}{tx(ticker)}{tx("'s KAP filings")}</>
-          }
-          right="compiled, not written"
+      <SectorReport>
+        <ReportHeader
+          crumbs={[{ label: "Banks", href: "/banks" }, { label: ticker, href: `/banks/${ticker}` }, { label: "Actions" }]}
+          title={tx("{0}: corporate actions", { 0: ticker })}
+          description={tx("Everything {0} filed on KAP that records an act: funding, capital, ratings, other material events and governance. Routine notices are counted, not shown.", { 0: ticker })}
+          record={tx("Filings through {0}", { 0: monthLabel(data.window.last) })}
+          observations={[{ cadence: "daily", asOf: shortDate(data.window.last), source: "KAP filings" }]}
         />
-        <div className="mt-2 flex flex-wrap gap-4 text-[12px]">
-          <Link href={`/banks/${ticker}`} className="font-semibold text-primary">{tx("← back to ")}{tx(ticker)}
-          </Link>
-          <Link href="/actions" className="font-semibold text-primary">{tx("← all bank actions")}</Link>
-        </div>
 
-        <div className="mt-8 space-y-9">
-          {sections
-            .filter(([, rows]) => rows.length > 0)
-            .map(([title, rows, isFunding]) => (
-              <section key={title}>
-                <SecHead title={tx(title)} meta={tx("{0} filing{1}", {0: rows.length, 1: rows.length === 1 ? "" : "s"})} className="mb-2" />
+        {sections
+          .filter(([, rows]) => rows.length > 0)
+          .map(([title, rows, isFunding]) => (
+            <SectorSection
+              key={title}
+              id={title.toLowerCase().replace(/[^a-z]+/g, "-")}
+              title={tx(title)}
+              description={tx(rows.length === 1 ? "1 filing." : "{0} filings.", { 0: rows.length })}
+            >
+              <Panel>
                 <table className="w-full border-collapse">
                   <TableHead cols={isFunding ? ["Date", "Bank", "Act", "Type"] : ["Date", "Bank", "Act"]} />
                   <tbody>
@@ -275,21 +280,22 @@ export default async function ActionsPage({ searchParams }: Props) {
                     ))}
                   </tbody>
                 </table>
-              </section>
-            ))}
+              </Panel>
+            </SectorSection>
+          ))}
 
-          {season.rows.length > 0 && (
-            <section>
-              <SecHead title={tx("Results & presentations")} meta={tx("KAP filing · IR deck")} className="mb-2" />
+        {season.rows.length > 0 && (
+          <SectorSection id="results" title={tx("Results and presentations")} description={tx("KAP results filings and investor-relations decks.")}>
+            <Panel>
               <table className="w-full border-collapse">
                 <TableHead cols={["Filed", "Report", "Deck"]} />
                 <tbody>
                   {season.rows.map((b) => (
                     <tr key={b.ticker}>
-                      <td className="border-b border-hair py-2 pr-3 font-mono text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">
+                      <td className="border-b border-hair py-2.5 pr-3 text-[12.5px] whitespace-nowrap text-muted-foreground tabular-nums">
                         {tx(shortDate(b.filed))}
                       </td>
-                      <td className="border-b border-hair py-2 pr-3 text-[12.5px] text-foreground">
+                      <td className="border-b border-hair py-2.5 pr-3 text-[13.5px] text-foreground">
                         {b.filingUrl ? (
                           <a href={b.filingUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">
                             {tx(fmtPeriod(b.period) || "Financial report")}{tx(" — KAP filing ↗")}</a>
@@ -297,7 +303,7 @@ export default async function ActionsPage({ searchParams }: Props) {
                           "—"
                         )}
                       </td>
-                      <td className="border-b border-hair py-2 text-right text-[12px]">
+                      <td className="border-b border-hair py-2.5 text-right text-[13px]">
                         {b.deckUrl ? (
                           <a href={b.deckUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
                             {tx(fmtPeriod(b.deckPeriod))}{tx(" deck ↗")}</a>
@@ -309,19 +315,27 @@ export default async function ActionsPage({ searchParams }: Props) {
                   ))}
                 </tbody>
               </table>
-            </section>
-          )}
+            </Panel>
+          </SectorSection>
+        )}
 
-          {data.routineCount > 0 && (
-            <p className="text-[11px] text-muted-foreground">
-              {tx(data.routineCount)}{tx(" routine filing")}{tx(data.routineCount === 1 ? "" : "s")}{tx(" suppressed for ")}{tx(ticker)}{tx(" — coupon payments, redemptions, dematerialisation notices and information forms.")}{" "}
-              <a href={`https://www.kap.org.tr/en/bldsm/${ticker}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{tx("All ")}{tx(ticker)}{tx(" filings on KAP ↗")}</a>
-            </p>
-          )}
-        </div>
+        {data.routineCount > 0 && (
+          <p className="mt-8 text-[13px] text-muted-foreground">
+            {tx(data.routineCount)}{tx(" routine filing")}{tx(data.routineCount === 1 ? "" : "s")}{tx(" suppressed for ")}{tx(ticker)}{tx(" — coupon payments, redemptions, dematerialisation notices and information forms.")}{" "}
+            <a href={`https://www.kap.org.tr/en/bldsm/${ticker}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{tx("All ")}{tx(ticker)}{tx(" filings on KAP ↗")}</a>
+          </p>
+        )}
 
-        <Colophon />
-      </main>
+        <ReportDirectory
+          title="Related"
+          links={[
+            { href: `/banks/${ticker}`, title: ticker, description: "The bank's page: results, trends and peers" },
+            { href: "/actions", title: "All bank actions", description: "Funding, ratings and capital events across the sector" },
+            { href: "/ownership", title: "Ownership", description: "Shareholders and subsidiaries" },
+          ]}
+        />
+        <SectorFooter />
+      </SectorReport>
     );
   }
 
@@ -345,94 +359,92 @@ export default async function ActionsPage({ searchParams }: Props) {
   if (legal) capBits.push(tx("a live legal proceeding at {0}", {0: legal.ticker}));
 
   return (
-    <main className="mx-auto w-full max-w-[1180px] px-4 py-7 sm:px-6 lg:px-9">
-      <DeskHeader
-        title={tx("Bank Actions")}
-        record={
-          <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(data.window.last))}</b>{tx(" · KAP filings, classified daily · routine notices suppressed")}</>
-        }
-        right="compiled, not written"
+    <SectorReport>
+      <ReportHeader
+        crumbs={[{ label: "Banks", href: "/banks" }, { label: "Actions" }]}
+        title={tx("Bank actions")}
+        description={tx("What the banks did, read from their KAP filings: wholesale funding, capital and shareholder events, rating actions and results. Routine notices are counted, not shown.")}
+        record={tx("Filings through {0}", { 0: monthLabel(data.window.last) })}
+        observations={[{ cadence: "daily", asOf: shortDate(data.window.last), source: "KAP filings" }]}
       />
 
-      {/* The read — computed counts, no trend claim. */}
-      <div className="mt-6 max-w-[74ch] space-y-2.5">
-        <p className="text-[16.5px] leading-relaxed text-foreground">
-          <b className="font-semibold">{tx(data.funding.funders)}</b>{tx(" of the ")}{tx(universe)}{tx(" banks that file on KAP raised wholesale funding in the ")}{tx(weeks)}{tx(" weeks on record — ")}<b className="font-semibold tabular-nums">{tx(data.funding.total)}</b>{" "}{tx("issuance approvals, ")}<b className="font-semibold tabular-nums">{tx(data.funding.offshore)}</b>{tx(" of them to foreign markets (bonds, GMTN programmes, Tier-2 sub-debt, syndication).")}</p>
-        {capBits.length > 0 && (
-          <p className="text-[13.5px] leading-relaxed text-muted-foreground">{tx("Beyond funding, the window holds ")}{tx(capBits.join("; "))}{tx(". Everything else in the KAP stream —")}{" "}
-            {tx(data.routineCount)}{tx(" coupon notices, redemptions and information forms — is counted below, not shown.")}</p>
-        )}
-      </div>
-
-      {/* Vitals — the signature band. */}
-      <SecHead title={tx("The vitals")} meta={tx("funding · reach · ratings · capital · results")} className="mb-2.5 mt-8" />
-      <Vitals cols={5}>
+      <SectorMetrics>
         <Vital
           label={tx("Wholesale funding filings")}
           value={String(data.funding.total)}
-          note={tx("{0} to foreign markets · {1} weeks on record", {0: data.funding.offshore, 1: weeks})}
+          note={tx("{0} to foreign markets, over {1} weeks on record.", {0: data.funding.offshore, 1: weeks})}
         />
         <Vital
           label={tx("Banks tapping markets")}
           value={String(data.funding.funders)}
-          unit={`of ${universe}`}
-          note="raised debt or capital instruments; the rest filed none"
+          unit={tx("of {0}", { 0: universe })}
+          note="Raised debt or capital instruments. The rest filed none."
         />
         <Vital
           label={tx("Rating actions")}
           value={String(data.counts.rating)}
-          note={tx("across {0} bank{1} · agency named per filing", {0: data.bankCounts.rating, 1: data.bankCounts.rating === 1 ? "" : "s"})}
+          note={tx(data.bankCounts.rating === 1 ? "At 1 bank. The agency is named on each filing." : "Across {0} banks. The agency is named on each filing.", {0: data.bankCounts.rating})}
         />
         <Vital
-          label={tx("Capital & shareholder events")}
+          label={tx("Capital and shareholder events")}
           value={String(data.counts.capital)}
           note={
             rights
-              ? tx("incl. a rights issue at {0}", {0: rights.ticker})
-              : "rights issues · dividends · buybacks · ceilings"
+              ? tx("Including a rights issue at {0}.", {0: rights.ticker})
+              : "Rights issues, dividends, buybacks and ceilings."
           }
         />
         <Vital
           label={tx("Results season")}
           value={season.season ? fmtPeriod(season.season) : "—"}
-          note={tx("{0} filed · {1} IR decks collected", {0: season.rows.filter((r) => r.filed).length, 1: season.decks})}
+          note={tx("{0} filed, {1} investor decks collected.", {0: season.rows.filter((r) => r.filed).length, 1: season.decks})}
         />
-      </Vitals>
+      </SectorMetrics>
 
-      <Depth meta={tx("Classified from KAP filings")}>
-        {/* Wholesale funding */}
-        <section>
-          <SecHead
-            title={tx("Wholesale funding & capital instruments")}
-            meta={tx("{0} filings · {1} offshore · {2}w", {0: data.funding.total, 1: data.funding.offshore, 2: weeks})}
-            className="mb-3"
-          />
-          <div className="grid gap-6 lg:grid-cols-[minmax(260px,340px)_1fr]">
-            <div>
-              <FundingStrip data={data} />
-              <p className="mt-3 text-[11px] leading-snug text-muted-foreground">{tx("Filings per bank — counts, not amounts (see ")}<i>{tx("the gap")}</i>{tx("). “off” = to foreign markets. The four large private and state banks lead; participation and foreign-owned banks file least.")}</p>
-            </div>
-            <div>
-              <table className="w-full border-collapse">
-                <TableHead cols={["Date", "Bank", "Act", "Type"]} />
-                <tbody>
-                  {data.funding.rows.slice(0, 12).map((r) => (
-                    <FilingRow key={r.external_id} r={r} right={fundingTag(r)} />
-                  ))}
-                </tbody>
-              </table>
-              {data.funding.rows.length > 12 && (
-                <p className="mt-2 text-[12px] text-faint">{tx("latest 12 of ")}{tx(data.funding.rows.length)}
-                </p>
+        {/* Wholesale funding, opened by the computed read */}
+        <SectorSection
+          id="funding"
+          title={tx("Wholesale funding and capital instruments")}
+          description={
+            <>
+              <p className="text-foreground">
+                <b className="font-semibold">{tx(data.funding.funders)}</b>{tx(" of the ")}{tx(universe)}{tx(" banks that file on KAP raised wholesale funding in the ")}{tx(weeks)}{tx(" weeks on record — ")}<b className="font-semibold tabular-nums">{tx(data.funding.total)}</b>{" "}{tx("issuance approvals, ")}<b className="font-semibold tabular-nums">{tx(data.funding.offshore)}</b>{tx(" of them to foreign markets (bonds, GMTN programmes, Tier-2 sub-debt, syndication).")}</p>
+              {capBits.length > 0 && (
+                <p className="mt-1.5">{tx("Beyond funding, the window holds ")}{tx(capBits.join("; "))}{tx(". Everything else in the KAP stream —")}{" "}
+                  {tx(data.routineCount)}{tx(" coupon notices, redemptions and information forms — is counted below, not shown.")}</p>
               )}
+            </>
+          }
+        >
+          <Panel>
+            <div className="grid gap-8 lg:grid-cols-[minmax(260px,340px)_1fr]">
+              <div>
+                <h3 className="mb-3 text-[13px] font-semibold text-foreground">{tx("Filings per bank")}</h3>
+                <FundingStrip data={data} />
+                <p className="mt-3 text-[12px] leading-snug text-muted-foreground">{tx("Counts, not amounts. “off” means to foreign markets.")}</p>
+              </div>
+              <div>
+                <table className="w-full border-collapse">
+                  <TableHead cols={["Date", "Bank", "Act", "Type"]} />
+                  <tbody>
+                    {data.funding.rows.slice(0, 12).map((r) => (
+                      <FilingRow key={r.external_id} r={r} right={fundingTag(r)} />
+                    ))}
+                  </tbody>
+                </table>
+                {data.funding.rows.length > 12 && (
+                  <p className="mt-2 text-[12px] text-faint">{tx("latest 12 of ")}{tx(data.funding.rows.length)}
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
-        </section>
+          </Panel>
+        </SectorSection>
 
         {/* Capital events */}
         {data.capital.length > 0 && (
-          <section>
-            <SecHead title={tx("Capital & shareholder events")} meta={tx("rights issues · dividends · buybacks · ceilings")} className="mb-2" />
+          <SectorSection id="capital" title={tx("Capital and shareholder events")} description={tx("Rights issues, dividends, buybacks and issuance ceilings.")}>
+            <Panel>
             <table className="w-full border-collapse">
               <TableHead cols={["Date", "Bank", "Act"]} />
               <tbody>
@@ -441,30 +453,31 @@ export default async function ActionsPage({ searchParams }: Props) {
                 ))}
               </tbody>
             </table>
-          </section>
+            </Panel>
+          </SectorSection>
         )}
 
         {/* Rating actions */}
         {data.rating.length > 0 && (
-          <section>
-            <SecHead title={tx("Rating actions")} meta={tx("{0} filings · {1} banks", {0: data.rating.length, 1: data.bankCounts.rating})} className="mb-2" />
+          <SectorSection id="ratings" title={tx("Rating actions")} description={tx("{0} filings across {1} banks.", {0: data.rating.length, 1: data.bankCounts.rating})}>
+            <Panel>
             <table className="w-full border-collapse">
               <TableHead cols={["Date", "Bank", "Agency", "Filing"]} />
               <tbody>
                 {data.rating.map((r) => (
                   <tr key={r.external_id}>
-                    <td className="border-b border-hair py-2 pr-3 font-mono text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">
+                    <td className="border-b border-hair py-2.5 pr-3 text-[12.5px] whitespace-nowrap text-muted-foreground tabular-nums">
                       {tx(shortDate(r.published_at))}
                     </td>
-                    <td className="border-b border-hair py-2 pr-3">
-                      <Link href={`/actions?ticker=${r.ticker}`} className="font-mono text-[11.5px] font-semibold text-foreground hover:text-primary">
+                    <td className="border-b border-hair py-2.5 pr-3">
+                      <Link href={`/actions?ticker=${r.ticker}`} className="text-[12.5px] font-semibold text-foreground hover:text-primary">
                         {tx(r.ticker)}
                       </Link>
                     </td>
-                    <td className="border-b border-hair py-2 pr-3 text-[12.5px] font-medium text-foreground">
+                    <td className="border-b border-hair py-2.5 pr-3 text-[12.5px] font-medium text-foreground">
                       {tx(r.agency ?? "—")}
                     </td>
-                    <td className="border-b border-hair py-2 text-right text-[12px]">
+                    <td className="border-b border-hair py-2.5 text-right text-[12px]">
                       <a href={r.url} target="_blank" rel="noopener noreferrer" className="text-foreground hover:underline">
                         {tx(r.summary?.trim() || "rating filing")} ↗
                       </a>
@@ -473,17 +486,14 @@ export default async function ActionsPage({ searchParams }: Props) {
                 ))}
               </tbody>
             </table>
-          </section>
+            </Panel>
+          </SectorSection>
         )}
 
         {/* Other material events */}
         {data.material.length > 0 && (
-          <section>
-            <SecHead
-              title={tx("Other material events")}
-              meta={tx("portfolio sales · litigation · business development")}
-              className="mb-2"
-            />
+          <SectorSection id="material" title={tx("Other material events")} description={tx("Portfolio sales, litigation and business development: genuine events that are not funding, capital, ratings or results. Anything the classifier cannot place lands here, visible and never suppressed.")}>
+            <Panel>
             <table className="w-full border-collapse">
               <TableHead cols={["Date", "Bank", "Act"]} />
               <tbody>
@@ -492,32 +502,28 @@ export default async function ActionsPage({ searchParams }: Props) {
                 ))}
               </tbody>
             </table>
-            <p className="mt-2 text-[10.5px] leading-snug text-faint">{tx("The residual bucket: genuine disclosed events the classifier does not slot into funding, capital, rating or results. Anything it cannot place lands here — visible, never suppressed.")}</p>
-          </section>
+                        </Panel>
+          </SectorSection>
         )}
 
         {/* Results season */}
         {season.rows.length > 0 && (
-          <section>
-            <SecHead
-              title={tx("Results season")}
-              meta={tx(season.season ? tx("{0} · KAP filing dates · IR decks", {0: fmtPeriod(season.season)}) : "KAP filing dates · IR decks")}
-              className="mb-2"
-            />
+          <SectorSection id="results" title={tx("Results season")} description={tx(season.season ? tx("{0}: KAP filing dates and investor-relations decks.", {0: fmtPeriod(season.season)}) : "KAP filing dates and investor-relations decks.")}>
+            <Panel>
             <table className="w-full border-collapse">
               <TableHead cols={["Filed", "Bank", "Report", "Deck"]} />
               <tbody>
                 {season.rows.map((b) => (
                   <tr key={b.ticker}>
-                    <td className="border-b border-hair py-2 pr-3 font-mono text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">
+                    <td className="border-b border-hair py-2.5 pr-3 text-[12.5px] whitespace-nowrap text-muted-foreground tabular-nums">
                       {tx(shortDate(b.filed))}
                     </td>
-                    <td className="border-b border-hair py-2 pr-3">
-                      <Link href={`/actions?ticker=${b.ticker}`} className="font-mono text-[11.5px] font-semibold text-foreground hover:text-primary">
+                    <td className="border-b border-hair py-2.5 pr-3">
+                      <Link href={`/actions?ticker=${b.ticker}`} className="text-[12.5px] font-semibold text-foreground hover:text-primary">
                         {tx(b.ticker)}
                       </Link>
                     </td>
-                    <td className="border-b border-hair py-2 pr-3 text-[12.5px] text-foreground">
+                    <td className="border-b border-hair py-2.5 pr-3 text-[12.5px] text-foreground">
                       {b.filingUrl ? (
                         <a href={b.filingUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">
                           {tx(fmtPeriod(b.period) || "Financial report")}{tx(" — KAP filing ↗")}</a>
@@ -525,7 +531,7 @@ export default async function ActionsPage({ searchParams }: Props) {
                         <span className="text-faint">{tx("deck only")}</span>
                       )}
                     </td>
-                    <td className="border-b border-hair py-2 text-right text-[12px]">
+                    <td className="border-b border-hair py-2.5 text-right text-[12px]">
                       {b.deckUrl ? (
                         <a href={b.deckUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
                           {tx(fmtPeriod(b.deckPeriod))}{tx(" deck ↗")}</a>
@@ -537,18 +543,15 @@ export default async function ActionsPage({ searchParams }: Props) {
                 ))}
               </tbody>
             </table>
-            <p className="mt-2 text-[10.5px] leading-snug text-faint">{tx("Turkish banks do not file earnings-call invitations on KAP and no free transcript feed exists, so there is no call calendar. Results filings and decks cover the ")}{tx(season.decks ? "listed" : "")}{tx(" banks with public IR archives.")}</p>
-          </section>
+            <p className="mt-3 text-[12px] leading-snug text-faint">{tx("Turkish banks do not file earnings-call invitations on KAP and no free transcript feed exists, so there is no call calendar. Results filings and decks cover the ")}{tx(season.decks ? "listed" : "")}{tx(" banks with public IR archives.")}</p>
+            </Panel>
+          </SectorSection>
         )}
 
         {/* Governance */}
         {data.governance.length > 0 && (
-          <section>
-            <SecHead
-              title={tx("Governance & management")}
-              meta={tx("{0} filings · latest {1}", {0: data.governance.length, 1: Math.min(8, data.governance.length)})}
-              className="mb-2"
-            />
+          <SectorSection id="governance" title={tx("Governance and management")} description={tx("The latest {1} of {0} filings.", {0: data.governance.length, 1: Math.min(8, data.governance.length)})}>
+            <Panel>
             <table className="w-full border-collapse">
               <TableHead cols={["Date", "Bank", "Act"]} />
               <tbody>
@@ -557,17 +560,18 @@ export default async function ActionsPage({ searchParams }: Props) {
                 ))}
               </tbody>
             </table>
-          </section>
+            </Panel>
+          </SectorSection>
         )}
 
         {/* Suppressed routine */}
-        <section>
-          <SecHead title={tx("Suppressed as routine")} meta={tx("counted, not shown")} className="mb-2" />
+        <SectorSection id="routine" title={tx("Suppressed as routine")} description={tx("Counted, not shown.")}>
+          <Panel>
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             <span className="font-mono text-[20px] font-semibold text-muted-foreground tabular-nums">
               {tx(data.routineCount)}
             </span>
-            <span className="max-w-[62ch] text-[12.5px] leading-snug text-muted-foreground">{tx("coupon-payment notices, redemptions, dematerialisation notices, issuance-ceiling maintenance, company-information forms and third-party IPO intermediation — filings a bank makes because a rule requires it, not because anything happened. They were the top of /disclosures every day.")}</span>
+            <span className="max-w-[62ch] text-[12.5px] leading-snug text-muted-foreground">{tx("coupon-payment notices, redemptions, dematerialisation notices, issuance-ceiling maintenance, company-information forms and third-party IPO intermediation — filings a bank makes because a rule requires it, not because anything happened.")}</span>
           </div>
           {data.routineSample.length > 0 && (
             <details className="mt-3">
@@ -582,21 +586,26 @@ export default async function ActionsPage({ searchParams }: Props) {
               </table>
             </details>
           )}
-        </section>
+          </Panel>
+        </SectorSection>
 
         {/* The gap */}
-        <section>
-          <SecHead title={tx("The gap")} meta={tx("what this page cannot yet say")} className="mb-2" />
-          <div className="max-w-[78ch] space-y-2 border-l-2 border-warning pl-4">
-            <p className="text-[12.5px] leading-relaxed text-muted-foreground">{tx("A KAP filing carries structured amount, ISIN, maturity and coupon fields on its detail form. We hold only the title and summary line (the body is not fetched), so this page can say ")}<i>{tx("that")}</i>{tx(" a bank went to foreign markets but not for how much, for how long, or at what price. Until the detail form is scraped (")}<code className="font-mono text-[11.5px] text-foreground">src/news/kap.py</code>{tx("), this")}{" "}
-              <b className="font-semibold text-foreground">{tx("counts acts; it does not measure them.")}</b>
-            </p>
-            <p className="text-[12.5px] leading-relaxed text-muted-foreground">{tx("The feed reaches back to ")}<b className="font-semibold text-foreground">{tx(shortDate(data.window.first))}</b>{tx(" — KAP's own window — so a quarter-on-quarter issuance series needs a backfill before it can exist.")}</p>
+        <SectorSection id="gap" title={tx("What this page cannot say yet")}>
+          <div className="max-w-[80ch] space-y-2 border-l-2 border-warning pl-4 text-[14px] leading-relaxed text-muted-foreground">
+            <p>{tx("Each KAP filing has a detail form with the amount, ISIN, maturity and coupon. This page reads only the title and summary line, so it can say that a bank went to foreign markets but not for how much, for how long or at what price.")}{" "}<b className="font-semibold text-foreground">{tx("It counts acts; it does not measure them.")}</b></p>
+            <p>{tx("The feed reaches back to ")}<b className="font-semibold text-foreground">{tx(shortDate(data.window.first))}</b>{tx(" — KAP's own window — so a quarter-on-quarter issuance series needs a backfill before it can exist.")}</p>
           </div>
-        </section>
-      </Depth>
+        </SectorSection>
 
-      <Colophon>{tx("Compiled, not written — classified deterministically from KAP filings (news_items), refreshed daily; IR decks from bank investor-relations sites. No model sets a category. Analytical information, not investment advice.")}</Colophon>
-    </main>
+      <ReportDirectory
+        title="Related"
+        links={[
+          { href: "/banks", title: "Banks", description: "Size, returns, asset quality and capital, bank by bank" },
+          { href: "/ownership", title: "Ownership", description: "Shareholders and subsidiaries" },
+          { href: "/regulation", title: "Regulation", description: "Rules in force and the regulators' decisions" },
+        ]}
+      />
+      <SectorFooter />
+    </SectorReport>
   );
 }
