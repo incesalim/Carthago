@@ -130,7 +130,7 @@ export default async function NewsPage() {
         {items.length === 0 ? (
           <section className="rounded-[10px] border border-dashed border-border bg-card p-5 text-[14px] text-muted-foreground">
             <strong className="font-semibold">{tx("No press items yet.")}</strong>{tx(" The feed populates after the next daily news refresh. Until then, the official regulator feeds are on")}{" "}
-            <Link href="/regulation" className="underline hover:text-foreground">{tx("/regulation")}</Link>
+            <Link href="/regulation" className="underline hover:text-foreground">{tx("Regulation")}</Link>
             .
           </section>
         ) : (
