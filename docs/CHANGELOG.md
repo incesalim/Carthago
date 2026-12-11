@@ -6,6 +6,20 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Redesign phase 4a: Asset quality becomes the chapter template (2026-12-11)
+
+The plan's chapter order on one page first: key indicators, **What changed**
+(computed lines: NPL ratio, provision coverage, Stage 2 share, SME NPL ratio,
+each a run of rises/falls or the change against a year ago; `metricChange` in
+lib/overview.ts), then six figures in their sections (NPL and coverage by
+group, NPL by consumer product and commercial/SME with the attribution of new
+bad loans, credit stages, NPL formation and collections), then **More from the
+bulletin**, a collapsed reference block holding the weekly stock, NPL by group
+bars, retail and SME detail, consumer NPL composition, manufacturing and the
+Stage 2 migration scenarios. Nothing is deleted. The Period assessment box and
+the period-changes table are gone from this chapter, and the stages panel
+states figures without verdicts ("the stronger warning", "the visible tip").
+
 ### Redesign phase 3d: "Data as of" follow-ups (2026-12-11)
 
 - Snapshot panels (credit structure and Table 14, bulletin loan detail,
