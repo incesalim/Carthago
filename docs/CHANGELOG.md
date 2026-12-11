@@ -6,6 +6,16 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Redesign phase 6a: bank page trends and descriptive reads (2026-12-11)
+
+The bank Desk gains the plan's six trend panels (ROE, NIM, NPL, cost/income,
+CAR, LCR), one per measure on its own scale (`SmallMultiplesTrend`
+`independentScales`). The peer reads and flags state figures instead of
+verdicts ("thinnest buffers", "worst book", "equity compounds a real loss",
+"funding is not a constraint" are gone). Holder names with no Turkish letter
+are cased in English (Garanti's owner no longer reads "Bılbao"), and the audit
+badge names failing statements in words, not column codes.
+
 ### Redesign: fixes from reading the chapters live (2026-12-11)
 
 - Deposit cost, the free-funding sizing and its research signal use trailing

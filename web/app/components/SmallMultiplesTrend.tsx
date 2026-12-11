@@ -59,6 +59,9 @@ interface Props {
   /** Shared event marker, for example a detected level shift. */
   referencePeriod?: string;
   referenceLabel?: string;
+  /** One y-scale per panel, for panels that each show a DIFFERENT measure
+   *  (a bank's ROE, NIM, CAR…). Panels of one measure keep the shared scale. */
+  independentScales?: boolean;
 }
 
 const GROUP_ORDER = ["Sector", "State", "Private", "Domestic", "Foreign", "Participation", "Dev & Inv"];
@@ -91,6 +94,7 @@ export default function SmallMultiplesTrend({
   plain = true,
   referencePeriod,
   referenceLabel,
+  independentScales = false,
 }: Props) {
   const tx = useText();
   const t = useChartTheme();
@@ -114,8 +118,15 @@ export default function SmallMultiplesTrend({
     min = Math.min(0, min);
     max = Math.max(0, max);
   }
-  const span = max - min || Math.max(Math.abs(max), 1);
-  const domain: [number, number] = [min - span * 0.08, max + span * 0.08];
+  const domainOf = (lo: number, hi: number): [number, number] => {
+    if (zeroLine) {
+      lo = Math.min(0, lo);
+      hi = Math.max(0, hi);
+    }
+    const span = hi - lo || Math.max(Math.abs(hi), 1);
+    return [lo - span * 0.08, hi + span * 0.08];
+  };
+  const domain = domainOf(min, max);
 
   return (
     <ChartCard
@@ -145,6 +156,8 @@ export default function SmallMultiplesTrend({
           const delta = current?.value != null && prior?.value != null ? current.value - prior.value : null;
           const isSector = seriesLabels[group.code] === "Sector";
           const color = seriesColor(t, group.code, originalCodes.indexOf(group.code), seriesLabels[group.code]);
+          const own = group.rows.flatMap((row) => row.value == null ? [] : [row.value]);
+          const panelDomain = independentScales && own.length ? domainOf(Math.min(...own), Math.max(...own)) : domain;
           return (
             <section
               key={group.code}
@@ -180,7 +193,7 @@ export default function SmallMultiplesTrend({
                       tickLine={false}
                     />
                     <YAxis
-                      domain={domain}
+                      domain={panelDomain}
                       width={Y_AXIS_WIDTH}
                       tickCount={3}
                       tickFormatter={(value) => fmt(Number(value), 0)}

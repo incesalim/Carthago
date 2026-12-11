@@ -50,11 +50,15 @@ export function isFreeFloatHolder(name: string | null): boolean {
 
 /** Title-case, Turkish-aware (so İ/ı fold correctly). */
 function titleCaseTr(s: string): string {
+  // Turkish casing only for a Turkish name: lower-casing "BANCO BILBAO" in
+  // tr-TR maps I to dotless ı ("Bılbao"). A name with no Turkish letter at
+  // all is cased in English.
+  const locale = /[ÇĞİÖŞÜçğıöşü]/.test(s) ? "tr-TR" : "en-US";
   return s
-    .toLocaleLowerCase("tr-TR")
+    .toLocaleLowerCase(locale)
     .split(/\s+/)
     .filter(Boolean)
-    .map((w) => w.charAt(0).toLocaleUpperCase("tr-TR") + w.slice(1))
+    .map((w) => w.charAt(0).toLocaleUpperCase(locale) + w.slice(1))
     .join(" ");
 }
 
@@ -64,6 +68,7 @@ export function holderShortName(name: string | null): string {
   let s = (name ?? "").trim();
   s = s.replace(/\s*ANON[İI]M\s+Ş[İI]RKET[İI]\s*$/giu, "");
   s = s.replace(/\s*A\.?\s*Ş\.?\s*$/iu, "");
+  s = s.replace(/,?\s+S\.\s*A\.?\s*$/iu, "");
   s = titleCaseTr(s);
   const words = s.split(/\s+/).filter(Boolean);
   return words.length > 4 ? `${words.slice(0, 4).join(" ")}…` : s;

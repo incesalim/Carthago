@@ -144,6 +144,7 @@ import BsShape from "./BsShape";
 import IncomeShape from "./IncomeShape";
 import CopyTableButton from "@/app/components/CopyTableButton";
 import BankLogo from "@/app/components/BankLogo";
+import SmallMultiplesTrend from "@/app/components/SmallMultiplesTrend";
 import {
   BS_ASSET_LINES,
   BS_ASSET_ROMAN_HIERARCHIES,
@@ -593,6 +594,26 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   const nplQoq = qoq(nplSeries);
 
   const roeSeries = perfSeries("roe", 100);
+
+  // ── Trend panels (redesign plan: the bank page's six trends) ─────────────
+  // One panel per measure, each on its own scale, from the same audited rows
+  // as the vitals. Fractions (roe, nim, npl, cost/income) ×100; car and lcr
+  // already arrive in points.
+  const TREND_KEYS = [
+    ["ROE", "roe", 100],
+    ["NIM", "nim", 100],
+    ["NPL", "npl_ratio", 100],
+    ["CI", "cost_income", 100],
+    ["CAR", "car", 1],
+    ["LCR", "lcr", 1],
+  ] as const;
+  const trendRows = TREND_KEYS.flatMap(([code, key, scale]) =>
+    perfRows.map((r) => ({ period: r.period, bank_type_code: code, value: r[key] != null ? (r[key] as number) * scale : null })),
+  );
+  const trendLabels = Object.fromEntries(
+    TREND_KEYS.filter(([code]) => trendRows.some((r) => r.bank_type_code === code && r.value != null))
+      .map(([code]) => [code, { ROE: "ROE, TTM", NIM: "NIM, TTM", NPL: "NPL ratio", CI: "Cost / income, TTM", CAR: "CAR", LCR: "LCR" }[code]]),
+  );
   const roeNow = perfLatest?.roe != null ? perfLatest.roe * 100 : null;
   const roeRank = rankOf("roe");
   // ROE with the discretionary free-provision swing stripped out (heatmap.ts).
@@ -1386,6 +1407,23 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
           is computed in lib/bank-brief.ts; a section whose inputs don't
           resolve is omitted, and the engine states why. */}
       <WhereItStands stats={peerStats} ctx={{ buffer: carBuffer, realRoe, filings: gate.filings }} />
+
+      {Object.keys(trendLabels).length >= 3 && perfRows.length >= 3 && (
+        <div className="mt-8">
+          <SmallMultiplesTrend
+            data={trendRows}
+            seriesLabels={trendLabels}
+            title={tx("Trends")}
+            description={tx("Audited quarterly filings, this bank. Each panel has its own scale.")}
+            yFormat="pct"
+            decimals={1}
+            deltaPeriods={4}
+            deltaLabel="4q"
+            height={120}
+            independentScales
+          />
+        </div>
+      )}
 
       <MoversAndFlags
         from={qLabel(prevPeriod)}
