@@ -16,6 +16,25 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
 - **Headers.** A chapter shows one date control ("Data as of"); the second date row ("Record … · W/E …", cadence dates) moves into the coverage notes. Header is one column; on a phone the year chips and the topic strip give way so the first figures reach the first screen. "Record" on other pages reads "Latest data". Menu and page names are sentence case ("Asset quality", "Markets and macro").
 - `app/lab/chart-kit` (development only) renders the kit with synthetic series for review.
 
+### Policy-rate pass-through on Rates (2026-12-11)
+
+Rates' Transmission section now answers "how much of the central bank's move
+has reached bank rates?": the current cycle is detected from the policy-rate
+series, and deposit, commercial, consumer and housing rates are shown as a
+share of the policy move since it began, plus their paths since then.
+Tested in `pass-through.test.ts` (cycle detection with a reversal, no-move
+series, base alignment); rendered locally on synthetic EVDS rows (the local D1
+has none), then the rows were deleted. Open: check live after deploy.
+
+### Bank-group shares of loans and deposits (2026-12-11)
+
+Credit's "Bank groups" section and a new Funding "Bank groups" section show
+who holds the sector's loans and deposits: state, domestic private, foreign,
+participation and development banks as shares of the sector, weekly since
+2019-11. The caption names the group whose share moved most in 52 weeks.
+`groupShares` keeps a missing week null, never 0 (`group-share.test.ts`).
+Open: check both chapters live after deploy.
+
 ### Rate shock on the bank page (2026-12-11)
 
 A bank's market-risk tab now answers "what happens to this bank if rates
