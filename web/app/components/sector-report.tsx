@@ -35,21 +35,16 @@ export function SectorHeader({ sector, record, observations, asOf }: {
     <h1>{tx(page.title)}</h1>
     <p className={styles.description}>{tx(page.description)}</p>
     {asOf && <DataAsOf path={page.href} month={asOf.month} latest={asOf.latest} months={asOf.months} cmp="yoy" compare={false} />}
-    {record && <div className={styles.record}>{tx(record)}</div>}
-    {dates && <div className={styles.observations}>
-      {dates.map((item, i) => <div key={i}>
-        <strong>{tx(cadenceLabel(item.cadence))}</strong>
-        {item.asOf && <span>{tx(item.asOf)}</span>}
-        {item.source && <span>{tx(item.source)}</span>}
-      </div>)}
-    </div>}
-    {observations?.some(item => item.basis || item.window) && <details className={styles.dataNotes}>
+    {/* One date control on a chapter: "Data as of". The cadences behind the
+        page's figures sit in the coverage notes, not in a second date row. */}
+    {(dates?.length || record) && <details className={styles.dataNotes}>
       <summary>{tx("Data coverage and definitions")}</summary>
-      <ul>{observations.map((item, i) => <li key={i}>
+      <ul>{(dates ?? []).map((item, i) => <li key={i}>
         <strong>{tx(cadenceLabel(item.cadence))}</strong>{" · "}{tx(item.asOf)}
         {item.window && <>{" · "}{tx(item.window)}</>}
         {item.basis && <>{" · "}{tx(item.basis)}</>}
-      </li>)}</ul>
+        {item.source && <>{" · "}{tx(item.source)}</>}
+      </li>)}{record && <li>{tx(record)}</li>}</ul>
     </details>}
   </header>;
 }

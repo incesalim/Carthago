@@ -27,7 +27,7 @@ const SECTIONS: NavSection[] = [
       // Funding and liquidity merges Deposits, Liquidity and Market Risk's
       // repricing gap; the three old pages are its detail (reference) layer.
       { href: "/funding", label: "Funding and liquidity", blurb: "Deposits, loan/deposit and liquidity buffers" },
-      { href: "/asset-quality", label: "Asset Quality", blurb: "Problem loans, Stage 2 and coverage" },
+      { href: "/asset-quality", label: "Asset quality", blurb: "Problem loans, Stage 2 and coverage" },
       { href: "/capital", label: "Capital", blurb: "Capital adequacy, CET1 and leverage" },
       { href: "/profitability", label: "Profitability", blurb: "Returns, margins and costs" },
       // Cross-cut, not a CAMELS chapter: where the sector's balance sheet sits.
@@ -36,7 +36,7 @@ const SECTIONS: NavSection[] = [
   },
   {
     id: "banks",
-    label: "By Bank",
+    label: "By bank",
     items: [
       { href: "/banks", label: "Banks", blurb: "Every bank’s audited filings" },
       { href: "/cross-bank", label: "Compare", blurb: "Banks side by side, metric by metric" },
@@ -48,18 +48,18 @@ const SECTIONS: NavSection[] = [
   },
   {
     id: "markets",
-    label: "Markets & Macro",
+    label: "Markets and macro",
     items: [
       { href: "/rates", label: "Rates", blurb: "Policy, loan and deposit rates" },
       { href: "/funds", label: "Funds", blurb: "Mutual and pension funds" },
       { href: "/digital", label: "Digital", blurb: "Digital and mobile banking" },
       {
         href: "/non-bank",
-        label: "Non-Bank",
+        label: "Non-bank",
         blurb: "Leasing, factoring and financing companies",
         children: [
           { href: "/non-bank", label: "Overview" },
-          { href: "/non-bank/share-of-banking", label: "Share of Banking" },
+          { href: "/non-bank/share-of-banking", label: "Share of banking" },
         ],
       },
       {
@@ -68,11 +68,11 @@ const SECTIONS: NavSection[] = [
         blurb: "Growth, inflation, the budget and the external balance",
         children: [
           { href: "/economy", label: "Overview" },
-          { href: "/economy/economic-growth", label: "Economic Growth" },
-          { href: "/economy/balance-of-payments", label: "Balance of Payments" },
+          { href: "/economy/economic-growth", label: "Economic growth" },
+          { href: "/economy/balance-of-payments", label: "Balance of payments" },
           { href: "/economy/budget", label: "Budget" },
           { href: "/economy/inflation", label: "Inflation" },
-          { href: "/economy/foreign-trade", label: "Foreign Trade" },
+          { href: "/economy/foreign-trade", label: "Foreign trade" },
         ],
       },
     ],
@@ -89,7 +89,7 @@ const SECTIONS: NavSection[] = [
         label: "News",
         blurb: "Sector coverage from the press",
         children: [
-          { href: "/news", label: "Sector Press" },
+          { href: "/news", label: "Sector press" },
           { href: "/news/google", label: "Google News" },
         ],
       },

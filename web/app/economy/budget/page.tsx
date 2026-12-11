@@ -275,11 +275,11 @@ export default async function BudgetPage() {
   return (
     <SectorReport>
       <ReportHeader
-        crumbs={[{ label: "Markets & Macro" }, { label: "Economy", href: "/economy" }, { label: "Budget" }]}
+        crumbs={[{ label: "Markets and macro" }, { label: "Economy", href: "/economy" }, { label: "Budget" }]}
         title={tx("Budget")}
         description={tx("The central-government budget from the Treasury: revenue, spending, the balance and the primary balance, as monthly figures and 12-month rolling sums.")}
         record={
-          <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(recP ?? d.latestPeriod))}</b>{" "}{tx("· vs ")}{tx(monthLabel(prevP, false))}{tx(" · 12m rolling sums")}</>
+          <>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(monthLabel(recP ?? d.latestPeriod))}</b>{" "}{tx("· vs ")}{tx(monthLabel(prevP, false))}{tx(" · 12m rolling sums")}</>
         }
       />
       <SectorContents sections={[{"id": "overview", "label": "Overview"}, {"id": "record", "label": "Record"}, {"id": "flags", "label": "Monitoring"}, {"id": "nominal-vs-real", "label": "Nominal vs real"}, {"id": "budget-balance", "label": "Budget balance"}, {"id": "revenues", "label": "Revenues"}, {"id": "expenditures", "label": "Expenditures"}, {"id": "summary", "label": "Summary"}]} controls={<GlobalRangeSelector compact />} />

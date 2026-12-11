@@ -1,16 +1,16 @@
 /* Sector workspace: shared frame and compact source header. */
 .report { --sector-chart-height:320px; --sector-chart-facet-height:180px; width:100%; min-height:100vh; margin-inline:auto; padding:32px var(--page-pad) 40px; background:var(--background); font:14px/1.6 var(--font-sans); }
 .report > * { max-width:var(--page-max); margin-inline:auto; }
-.header { position:relative; padding-bottom:18px; display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,.7fr); grid-template-areas:"crumb crumb" "title record" "description observations" "description notes"; column-gap:40px; align-items:start; }
-.breadcrumb { display:flex; align-items:center; gap:10px; margin-bottom:12px; font-size:12px; font-weight:500; color:var(--muted-foreground); grid-area:crumb; }
+.header { position:relative; padding-bottom:20px; display:flex; flex-direction:column; align-items:flex-start; }
+.breadcrumb { display:flex; align-items:center; gap:10px; margin-bottom:12px; font-size:12px; font-weight:500; color:var(--muted-foreground);  }
 .breadcrumb a { color:var(--primary); }
-.header h1 { font-size:36px; line-height:1.15; font-weight:650; letter-spacing:-.035em; grid-area:title; }
-.description { max-width:72ch; margin-top:10px; color:var(--muted-foreground); font-size:17px; line-height:1.55; grid-area:description; }
-.record { margin-top:3px; font-size:13px; color:var(--muted-foreground); grid-area:record; }
-.observations { display:flex; flex-wrap:wrap; gap:4px 18px; margin-top:5px; font-size:12px; color:var(--muted-foreground); grid-area:observations; }
+.header h1 { font-size:36px; line-height:1.15; font-weight:650; letter-spacing:-.035em; }
+.description { max-width:72ch; margin-top:10px; color:var(--muted-foreground); font-size:17px; line-height:1.55; }
+.record { margin-top:12px; font-size:13px; color:var(--muted-foreground); }
+.observations { display:flex; flex-wrap:wrap; gap:4px 18px; margin-top:6px; font-size:12px; color:var(--muted-foreground); }
 .observations > div { display:flex; flex-wrap:wrap; gap:8px; }
 .observations strong { color:var(--foreground); font-weight:600; }
-.dataNotes { margin-top:8px; font-size:12px; color:var(--muted-foreground); grid-area:notes; }
+.dataNotes { margin-top:10px; font-size:12px; color:var(--muted-foreground); }
 .dataNotes summary { cursor:pointer; width:fit-content; }
 .dataNotes ul { display:grid; gap:6px; margin-top:10px; max-width:95ch; }
 
@@ -188,5 +188,12 @@
   .report [data-transmission] > div { grid-template-columns:1fr; gap:8px; }
   .header { display:block; }
   .record { margin-top:16px; }
+}
+@media (max-width:640px) {
+  /* A phone reads the page top to bottom: the topic strip gives way so the
+     first figures land on the first screen; the period control stays. */
+  .contents { display:none; }
+  .toolbar { justify-content:flex-end; margin-top:8px; padding:0; background:none; border:0; box-shadow:none; }
+  .description { font-size:15px; }
   .metricsGrid [data-vital-label] { min-height:42px; }
 }

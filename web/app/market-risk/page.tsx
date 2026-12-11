@@ -112,7 +112,7 @@ export default async function MarketRiskPage({ searchParams }: { searchParams: P
 
   return (
     <SectorReport>
-<SectorHeader asOf={asOf} sector="market-risk" record={<>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(latest))}</b>{tx(" · quarterly BRSA §4 · Σ of reporting banks")}</>} />
+<SectorHeader asOf={asOf} sector="market-risk" record={<>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(monthLabel(latest))}</b>{tx(" · quarterly BRSA §4 · Σ of reporting banks")}</>} />
 <SectorContents sections={[{id: "overview", label: "Key indicators"}, {id: "fx-position", label: "FX position"}, {id: "securities", label: "Securities portfolio"}, {id: "repricing", label: "Repricing gap"}, ...(nii.scenarios.length > 0 ? [{id: "scenarios", label: "Rate scenarios"}] : []), {id: "commitments", label: "Off-balance-sheet commitments"}]} controls={<GlobalRangeSelector compact />} />
 <SectorOpening>
 <SectorMetrics><Vital

@@ -273,11 +273,11 @@ export default async function ForeignTradePage() {
   return (
     <SectorReport>
       <ReportHeader
-        crumbs={[{ label: "Markets & Macro" }, { label: "Economy", href: "/economy" }, { label: "Foreign trade" }]}
+        crumbs={[{ label: "Markets and macro" }, { label: "Economy", href: "/economy" }, { label: "Foreign trade" }]}
         title={tx("Foreign trade")}
         description={tx("Exports, imports and the goods gap from TÜİK customs data, with energy and Brent, as 12-month rolling sums and the coverage ratio.")}
         record={
-          <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(recP ?? d.latestPeriod))}</b>{" "}{tx("· vs ")}{tx(monthLabel(prevP, false))}{tx(" · 12m rolling sums")}</>
+          <>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(monthLabel(recP ?? d.latestPeriod))}</b>{" "}{tx("· vs ")}{tx(monthLabel(prevP, false))}{tx(" · 12m rolling sums")}</>
         }
       />
       <SectorContents sections={[{"id": "overview", "label": "Overview"}, {"id": "record", "label": "Record"}, {"id": "flags", "label": "Monitoring"}, {"id": "trade-balance", "label": "Trade balance"}, {"id": "exports-and-imports", "label": "Exports and imports"}, {"id": "by-product-group-bec", "label": "By product group (BEC)"}, {"id": "terms-of-trade-and-energy", "label": "Terms of trade and energy"}]} controls={<GlobalRangeSelector compact />} />

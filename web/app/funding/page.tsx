@@ -199,7 +199,7 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
         sector="funding"
         record={
           <>
-            {tx("Record ")}
+            {tx("Latest data: ")}
             <b className="font-normal text-foreground">{tx("week ending {0}", { 0: recWeek })}</b>
             {" · "}
             {tx(auditQ)}

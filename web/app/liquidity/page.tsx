@@ -651,7 +651,7 @@ export default async function LiquidityPage({ searchParams }: { searchParams: Pr
         sector="liquidity"
         record={
           <>
-            {tx("Record ")}
+            {tx("Latest data: ")}
             <b className="font-normal text-foreground">
               {tx("week ending {0}", { 0: recWeek })}
             </b>{" "}

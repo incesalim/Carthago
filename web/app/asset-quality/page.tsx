@@ -365,7 +365,7 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
         sector="asset-quality"
         record={
           <>
-            {tx("Record ")}
+            {tx("Latest data: ")}
             <b className="font-normal text-foreground">
               {tx(monthLabel(nplSector.at(-1)?.period))}
             </b>{" "}

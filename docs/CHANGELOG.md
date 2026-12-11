@@ -13,6 +13,7 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
 - **Actions.** The four hover-only icon pills become two visible, labelled buttons: Download (a menu: PNG, CSV, copy image) and Expand.
 - **Frame.** Header rows and pages share one container (`.page-shell`, `--page-pad`, `--page-max`), so left and right edges line up. Only the main bar stays pinned; the section row scrolls with the page. Menu cards are one column; sections with sub-pages no longer list "Overview" twice.
 - **Smaller fixes.** Single-measure rankings sort largest first and stop repeating the reporting period; the home ROE card title is a metric name with the computed comparison as its description; "100% reference" lines read "Loans equal deposits". Turkish indicators print the percent sign first, and "pp" translates as "puan".
+- **Headers.** A chapter shows one date control ("Data as of"); the second date row ("Record … · W/E …", cadence dates) moves into the coverage notes. Header is one column; on a phone the year chips and the topic strip give way so the first figures reach the first screen. "Record" on other pages reads "Latest data". Menu and page names are sentence case ("Asset quality", "Markets and macro").
 - `app/lab/chart-kit` (development only) renders the kit with synthetic series for review.
 
 ### Rate shock on the bank page (2026-12-11)

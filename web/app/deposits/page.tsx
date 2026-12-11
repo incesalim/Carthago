@@ -621,7 +621,7 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
         sector="deposits"
         record={
           <>
-            {tx("Record ")}
+            {tx("Latest data: ")}
             <b className="font-normal text-foreground">
               {tx("week ending {0}", { 0: recWeek })}
             </b>

@@ -357,7 +357,7 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
 
   return (
     <SectorReport>
-<SectorHeader asOf={asOf} sector="credit" record={<>{tx("Record ")}<b className="font-normal text-foreground">{tx("week ending {0}", { 0: recWeek })}</b>{tx(" · vs ")}{tx(vsWeek)}
+<SectorHeader asOf={asOf} sector="credit" record={<>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx("week ending {0}", { 0: recWeek })}</b>{tx(" · vs ")}{tx(vsWeek)}
           </>} observations={[
           {
             cadence: "weekly",
@@ -706,7 +706,7 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
   description={tx("Each row represents 100% of that loan type; the exact amounts remain available.")}
   source={tx("Source: BDDK monthly Table 3. Published short-term and medium/long-term classifications; these are not remaining maturities or interest repricing dates. Missing or unreconciled components are not estimated.")} />
 </SectorGrid>
-<p className="text-[13px] text-muted-foreground"><Link href="/asset-quality#sector-risk" className="font-medium text-primary">{tx("Asset Quality")}</Link>{" · "}{tx("Manufacturing sub-sectors and SME credit quality")}</p>
+<p className="text-[13px] text-muted-foreground"><Link href="/asset-quality#sector-risk" className="font-medium text-primary">{tx("Asset quality")}</Link>{" · "}{tx("Manufacturing sub-sectors and SME credit quality")}</p>
 <SectorGrid>
 <StackedArea
               data={consMix}

@@ -86,7 +86,7 @@ export default async function GoogleNewsPage() {
       <DeskHeader
         title={tx("Google News")}
         record={
-          <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(latest))}</b>{tx(" · Google News search feeds, refreshed daily · cards link out")}</>
+          <>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(monthLabel(latest))}</b>{tx(" · Google News search feeds, refreshed daily · cards link out")}</>
         }
         right="compiled, not written"
       />
