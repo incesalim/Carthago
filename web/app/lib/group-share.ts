@@ -36,3 +36,16 @@ export function shareMove(
   const prior = own.at(-1 - back);
   return last && prior ? { now: last.value!, then: prior.value!, period: last.period } : null;
 }
+
+/**
+ * Drop groups that hold none of the total in any period (development and
+ * investment banks take no deposits, so their deposit share is 0 every week):
+ * a flat zero line and a "0.0%" row say nothing. A group with any non-zero
+ * share stays, and so does a group whose rows are all null — that is missing
+ * data, not an empty book, and the chart shows it as a gap.
+ */
+export function withoutEmptyGroups(shares: LevelRow[]): LevelRow[] {
+  const held = new Set(shares.filter((s) => s.value != null && s.value !== 0).map((s) => s.bank_type_code));
+  const zero = new Set(shares.filter((s) => s.value === 0).map((s) => s.bank_type_code));
+  return shares.filter((s) => held.has(s.bank_type_code) || !zero.has(s.bank_type_code));
+}
