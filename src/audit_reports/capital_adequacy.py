@@ -556,6 +556,49 @@ def _repair_displaced_rows(current: dict, prior: dict, lines: list[str]) -> None
                     vals[ratio_field] = ratios[col]
 
 
+_TRANSITIONAL_RX = re.compile(r"\b0?1[/.]0?1[/.]2014\b")
+_CURRENT_HEAD_RX = re.compile(r"^\s*(?:Current\s+Period|Cari\s+Dönem)\b", re.I)
+_PRIOR_HEAD_RX = re.compile(r"^\s*(?:Prior\s+Period|Önceki\s+Dönem)\b", re.I)
+
+
+def _transitional_head(lines: list[str], head_rx: re.Pattern) -> bool:
+    """A period column header with the 1/1/2014 transitional column beside it,
+    in the page's header block (not a 'Prior Period Profit' data row)."""
+    top = [ln.strip() for ln in lines[:30]]
+    for i, ln in enumerate(top):
+        if (head_rx.match(ln) and not re.search(r"\d{1,3}(?:[.,]\d{3})+", ln)
+                and any(_TRANSITIONAL_RX.search(x)
+                        for x in top[max(0, i - 3):i + 4])):
+            return True
+    return False
+
+
+_BOTH_PERIODS_RX = re.compile(
+    r"(?:Current\s+Period|Cari\s+Dönem).*(?:Prior\s+Period|Önceki\s+Dönem)", re.I)
+
+
+def _is_transitional_layout(pdf_path: str, start: int, n: int) -> bool:
+    """Two columns, current and its 1/1/2014 column. BURGAN prints all four
+    (current, 1/1/2014, prior, 1/1/2014) on one header line: not this layout."""
+    found = False
+    for i in range(start, min(n, start + _MAX_SECTION_PAGES)):
+        lines = _fitz_page_text(pdf_path, i).splitlines()
+        top = lines[:30]
+        near = {k for j, ln in enumerate(top) if _TRANSITIONAL_RX.search(ln)
+                for k in range(max(0, j - 3), j + 4)}
+        if any(_BOTH_PERIODS_RX.search(top[k]) for k in near if k < len(top)):
+            return False
+        found = found or _transitional_head(lines, _CURRENT_HEAD_RX)
+    return found
+
+
+def _transitional_prior_page(pdf_path: str, start: int, n: int) -> int | None:
+    for i in range(start + 1, min(n, start + 2 * _MAX_SECTION_PAGES)):
+        if _transitional_head(_fitz_page_text(pdf_path, i).splitlines(), _PRIOR_HEAD_RX):
+            return i
+    return None
+
+
 def extract_from_pdf(pdf_path: str = "") -> CapitalReport:
     rep = CapitalReport(pdf_path=pdf_path)
     if not (pdf_path and _HAS_FITZ):
@@ -626,6 +669,21 @@ def extract_from_pdf(pdf_path: str = "") -> CapitalReport:
         best_cur, best_pri = max(tc_candidates, key=lambda t: t[0])
         current["total_capital"] = best_cur
         prior["total_capital"] = best_pri
+
+    # SKBNK / ZIRAAT (until 2025): the table's second column is "Amounts related
+    # to treatment before 1/1/2014" ("1/1/2014 Öncesi Uygulamaya İlişkin Tutar"),
+    # not the prior period. Reading it as prior stored CET1 = Tier 1 = RWA = 0
+    # for the prior year-end in 21 partitions, which the cross-filing check
+    # caught. The prior period has its own table further on; read that one.
+    if _is_transitional_layout(pdf_path, start, n):
+        prior_page = _transitional_prior_page(pdf_path, start, n)
+        pcur: dict = {}
+        ptc: list = []
+        if prior_page is not None:
+            pcur, _, ptc = _parse_section(
+                lambda i: _fitz_page_text(pdf_path, i).splitlines(), prior_page, n)
+        prior = {k: pcur.get(k) for k in set(current) | set(pcur)}
+        prior["total_capital"] = (max(ptc, key=lambda t: t[0])[0] if ptc else None)
 
     get_lines, fn, doc = _fitz_lines(pdf_path)
     try:

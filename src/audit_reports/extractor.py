@@ -826,6 +826,50 @@ def _fitz_page_text(pdf_path: str, page_idx_0: int) -> str:
                      for line in _fitz_page_line_tokens(pdf_path, page_idx_0))
 
 
+_VALUE_TOKEN_RX = re.compile(r"^\(?-?\d[\d.,]*\)?%?$|^[-–—]$")
+# A value glued to trailing text ("5.356.103BİLANÇO") still counts; a hierarchy
+# marker glued to its label ("1.1.2Dış") must not, so require thousands groups.
+_VALUE_GLUED_RX = re.compile(r"^\(?-?\d{1,3}(?:\.\d{3})+(?:,\d+)?\)?(?=[A-Za-zÇĞİÖŞÜçğıöşü])")
+
+
+def _rejoin_split_value_rows(
+    merged: dict[int, list[tuple[float, float, str, float]]],
+) -> dict[int, list[tuple[float, float, str, float]]]:
+    """Fold a values-only bucket back into the row above when the two are one
+    printed row that the 3px bucketing split.
+
+    AKBNK 2026Q3 consolidated sets each off-balance row's label ~5px above its
+    numbers, but on some rows one period's triplet rides up to the label's
+    baseline: "1.1.1 Devlet İhale … <prior triplet>" on one line and the
+    current triplet alone on the next, so the parser stored prior as current.
+    The bucket below is folded in only when (a) it holds nothing but value
+    tokens, (b) the row above already holds a value, (c) its values sit within
+    6px of the row above's values — closer than any two printed rows — and
+    (d) it occupies columns the row above leaves empty (wholly left of its
+    first value or wholly right of its last). Ordinary layouts, where stacked
+    rows share their columns, never meet (d), so they are untouched."""
+    keys = sorted(merged)
+    out: dict[int, list[tuple[float, float, str, float]]] = {}
+    prev_key = None
+    for k in keys:
+        toks = merged[k]
+        if prev_key is not None and toks and all(_VALUE_TOKEN_RX.match(t[2]) for t in toks):
+            above = out[prev_key]
+            vals = [t for t in above if _VALUE_TOKEN_RX.match(t[2]) or _VALUE_GLUED_RX.match(t[2])]
+            if vals:
+                lo = min(t[0] for t in vals)
+                hi = max(t[1] for t in vals)
+                near = min(abs(t[3] - v[3]) for t in toks for v in vals) <= 6
+                left = all(t[1] <= lo for t in toks)
+                right = all(t[0] >= hi for t in toks)
+                if near and (left or right):
+                    above.extend(toks)
+                    continue
+        out[k] = list(toks)
+        prev_key = k
+    return out
+
+
 def _fitz_page_line_tokens(
     pdf_path: str, page_idx_0: int,
 ) -> list[list[tuple[float, float, str]]]:
@@ -860,10 +904,10 @@ def _fitz_page_line_tokens(
                 r.normalize()
                 x0, y0, x1 = r.x0, r.y0, r.x1
             y_key = int(round(y0))
-            rows[y_key].append((x0, x1, text))
+            rows[y_key].append((x0, x1, text, y0))
         # Merge close y-buckets (within 3px) into single rows
         sorted_keys = sorted(rows.keys())
-        merged: dict[int, list[tuple[float, float, str]]] = {}
+        merged: dict[int, list[tuple[float, float, str, float]]] = {}
         last_key = None
         for k in sorted_keys:
             if last_key is not None and k - last_key <= 3:
@@ -871,9 +915,10 @@ def _fitz_page_line_tokens(
             else:
                 merged[k] = list(rows[k])
                 last_key = k
+        merged = _rejoin_split_value_rows(merged)
         out_lines: list[list[tuple[float, float, str]]] = []
         for y in sorted(merged.keys()):
-            ws = sorted(merged[y], key=lambda t: t[0])
+            ws = sorted(((t[0], t[1], t[2]) for t in merged[y]), key=lambda t: t[0])
             # Merge digit-fragment runs: a single digit token immediately before
             # a digit-rich token within ~4px → join them (same fix as the
             # pdfplumber path uses).
@@ -1078,8 +1123,13 @@ def _parse_page(pdf_path: str, page_idx_1: int, n_cols: int) -> list[tuple[str, 
     MALİYETİ İLE ÖLÇÜLEN` on one line, `FİNANSAL VARLIKLAR (Net) <6 numbers>` on
     the next). It is text-source agnostic and idempotent on already-merged rows.
     """
-    text = _fitz_page_text(pdf_path, page_idx_1 - 1)
+    text = _STRAY_MARKER_PREFIX_RX.sub("", _fitz_page_text(pdf_path, page_idx_1 - 1))
     return _parse_rows(_fitz_merge_rows(text, n_cols), n_cols)
+
+
+# EMLAK 2026Q3 consolidated prints "c3.2. Alım Satım Amaçlı Türev…": a stray
+# glyph glued to the marker hid the row, so III no longer footed.
+_STRAY_MARKER_PREFIX_RX = re.compile(r"(?m)^[a-zçğıöşü](?=\d+(?:\.\d+)+\.?\s)")
 
 
 def _parse_bs_with_checks(text: str) -> list[tuple[str, list[float | None]]]:
@@ -1447,7 +1497,8 @@ def _locate_oci_page(pdf_path: str, pl_page_idx_1: int | None) -> int | None:
             if re.match(r"^\s*(?:I{1,3}\.?\s+|2(?:\.\d+){1,2}\.?\s+)", ln)
             and _value_matches(ln)
         )
-        return data_rows >= 2 or small_oci_rows >= 2
+        return data_rows >= 2 or small_oci_rows >= 2 or _label_then_value_rows(
+            text, r"^\s*(?:I{1,3}\.|2(?:\.\d+){1,2}\.?)") >= 2
 
     lo, hi = pl_page_idx_1 + 1, min(pl_page_idx_1 + 7, (_fitz_page_count(pdf_path) or 0) + 1)
     # fitz reads the OCI anchor for every bank — including the wide-interleaved
@@ -1497,9 +1548,78 @@ def _locate_cash_flow_page(pdf_path: str, start_page_idx_1: int | None) -> int |
             if re.match(r'^\s*(?:[IVX]+\.|[A-Z]\.|[0-9]+[.\s])', ln)
             and re.search(r'\d{3,}', ln)
         )
-        if data_rows >= 2:
+        if data_rows >= 2 or _label_then_value_rows(
+                text, r"^\s*(?:[IVX]+\.|[A-Z]\.|[0-9]+\.)") >= 2:
             return i
     return None
+
+
+_GLUED_MARKER_RX = re.compile(
+    r"^(\s*(?:[IVX]+\.|[A-Z]\.|\d+(?:\.\d+)+\.?|\d+\.))(?=[A-ZÇĞİÖŞÜa-zçğıöşü(])", re.M)
+
+
+def _unglue_markers(text: str) -> str:
+    """'1.1.4Alınan Ücret' -> '1.1.4 Alınan Ücret'.
+
+    AKBNK's 2026Q3 consolidated text layer prints every hierarchy marker
+    glued to its label. HIERARCHY_PAT needs the space, so no row matched and
+    the cash flow was read as one column (the prior period as current). A
+    multi-level marker (1.1.4) or a dotted one (I., A., 3.) is split; a bare
+    number at the start of a figure line is never touched.
+    """
+    return _GLUED_MARKER_RX.sub(r"\1 ", text)
+
+
+def _label_then_value_rows(text: str, label_rx: str) -> int:
+    """Rows whose label and figures sit on separate text lines.
+
+    AKBNK's 2026Q3 consolidated filing (millions) writes every statement row as
+    a label line followed by a line holding only its figures. The page tests
+    above count lines carrying both, so they found 0 rows on the real OCI and
+    cash-flow pages, skipped them, and took the cash-flow page as OCI and a
+    note page as the cash flow.
+    """
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    rx = re.compile(label_rx)
+    return sum(1 for a, b in zip(lines, lines[1:])
+               if rx.match(a) and not _value_matches(a) and _value_matches(b)
+               and not re.search(r"[A-Za-zÇĞİÖŞÜçğıöşü]{3,}", b))
+
+
+def _signed_page_text(pdf_path: str, page_idx_0: int) -> str:
+    """Page text with a detached minus glyph joined to the number it touches.
+
+    Only a "-" whose right edge is within 4px of a numeric token is joined; a
+    nil cell sits a full column away from the next value and stays a cell."""
+    lines = []
+    for row in _fitz_page_line_tokens(pdf_path, page_idx_0):
+        tokens: list[str] = []
+        i = 0
+        while i < len(row):
+            _, right, token = row[i]
+            if (token == "-" and i + 1 < len(row)
+                    and 0 <= row[i + 1][0] - right <= 4
+                    and re.fullmatch(r"\d[\d.,]*", row[i + 1][2])):
+                tokens.append("-" + row[i + 1][2])
+                i += 2
+            else:
+                tokens.append(token)
+                i += 1
+        lines.append(" ".join(tokens))
+    return "\n".join(lines)
+
+
+def _cf_parse_validates(parsed: list[tuple[str, list[float | None]]]) -> bool:
+    """True when parsed cash-flow rows pass every cash-flow check."""
+    from .validator import check_cash_flow, rows_from_pl_statement_rows
+    rows = []
+    for order, (label, vals) in enumerate(parsed, 1):
+        h, name, fn = _split_label(label)
+        rows.append(StatementRow(order=order, hierarchy=h, name=name, footnote=fn,
+                                 cur_amount=vals[0] if vals else None,
+                                 pri_amount=vals[1] if len(vals) > 1 else None))
+    res = check_cash_flow(rows_from_pl_statement_rows(rows))
+    return res.failed == 0 and res.passed > 0
 
 
 _PL_OVERRIDE_PATH = Path(__file__).resolve().parents[2] / "data" / "audit_pl_overrides.json"
@@ -1779,7 +1899,7 @@ def extract(pdf_path: str | Path, only: set[str] | None = None, *,
                 # "(31/12/2024) (31/12/2023)" as a 4-column layout, which then makes
                 # row-parsing reject every 2-value data row (AKBNK/ING annual → 0
                 # rows).  Pin to 2 so both columns are picked directly.
-                cf_text = _fitz_page_text(pdf_path, cf_page - 1) if _HAS_FITZ else ''
+                cf_text = _unglue_markers(_fitz_page_text(pdf_path, cf_page - 1)) if _HAS_FITZ else ''
                 # Column count is normally 2 (current + prior, year-to-date). But a
                 # bank's FIRST report after establishment / status-change carries NO
                 # prior comparative (DUNYAK 2024, HAYATK 2023 — "bir önceki dönem ile
@@ -1802,6 +1922,16 @@ def extract(pdf_path: str | Path, only: set[str] | None = None, *,
                     if _one >= 5 and _one >= 2 * _two:
                         cf_n = 1
                 cf_parsed = _parse_with_chain(cf_text, cf_n, 'cash_flow') if cf_text else []
+                if cf_text and not _cf_parse_validates(cf_parsed):
+                    # TSKB 2026Q2 consolidated sets each outflow as "- 12.770":
+                    # a detached minus the parser read as a nil cell. Re-read
+                    # with the glyph joined to its number, kept only if the
+                    # statement then foots.
+                    signed = _unglue_markers(_signed_page_text(pdf_path, cf_page - 1))
+                    if signed != cf_text:
+                        alt = _parse_with_chain(signed, cf_n, 'cash_flow')
+                        if _cf_parse_validates(alt):
+                            cf_parsed = alt
                 for order, (label, vals) in enumerate(cf_parsed, 1):
                     h, name, fn = _split_label(label)
                     rep.cash_flow.append(StatementRow(

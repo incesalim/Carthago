@@ -339,6 +339,15 @@ def _parse_row_tokens(line: str,
                          or _row_fit_residual(unmasked_fit, n_cols)
                          < _row_fit_residual(masked_fit, n_cols))):
                 masked = unmasked
+    if (n_cols in (14, 16) and len(masked) == n_cols
+            and _try_fit(masked, n_cols) is None):
+        # The count can match by accident. EMLAK 2026Q3 prints fifteen cells
+        # (the total twice) and a "(7)" loss: masking the loss as a note left
+        # fourteen tokens, every one shifted, and the row was dropped. Take the
+        # unmasked reading only when it, too, passes the row identity.
+        unmasked = _tokens_of(base)
+        if len(unmasked) != len(masked) and _try_fit(unmasked, n_cols) is not None:
+            masked = unmasked
     if n_cols in (14, 16) and _UNCLOSED_NEGATIVE_RX.search(_value_region(base)):
         # A visibly printed opening parenthesis can lose its closing glyph
         # (ANADOLU/HALKB). Keep that negative sign only when the complete source
