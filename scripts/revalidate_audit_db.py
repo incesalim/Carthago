@@ -735,7 +735,11 @@ _XF_LIQUIDITY_RATIOS = ("leverage_ratio", "lcr_total", "lcr_fc", "nsfr")
 #: (lane, bank, year-end period, kind, metric) where the bank genuinely
 #: restated a year-end figure in later filings. Curated from the source PDF
 #: only; a width that absorbs restatements would absorb misreads too.
-_XF_RESTATED: frozenset[tuple[str, str, str, str, str]] = frozenset()
+_XF_RESTATED: frozenset[tuple[str, str, str, str, str]] = frozenset({
+    # DUNYAK 2024Q1 p.31 prints its 2023 year-end RWA as 572.014 (the total
+    # capital figure, repeated); its own p.42 and every other filing print 216.881.
+    ("capital", "DUNYAK", "2023Q4", "unconsolidated", "total_rwa"),
+})
 
 
 def _xf_year_end(period: str) -> str:

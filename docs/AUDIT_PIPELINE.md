@@ -180,9 +180,37 @@ override): a re-extract reproduces the same rows, so it won't move the discrepan
    `scripts/audit_correct.py overlay-statement --bank … --period … --kind …` — it re-extracts
    the text statements and overlays the manual ones. The balance sheet is validated to 0 and
    the P&L net is cross-checked to BS equity before push.
-6. **Validator logic changed** — `scripts/revalidate_audit_db.py --db <db>` recomputes
-   `bank_audit_validation` from stored rows (all 19 registered types, no re-extraction); push
-   with `scripts/push_to_d1.py --db <db> --hours 9999 --only-tables bank_audit_validation`.
+6. **Validator logic changed** — dispatch `refresh-audit.yml` with `revalidate=true`: it runs
+   `scripts/revalidate_audit_db.py` over the snapshot (all 21 registered lanes, no
+   re-extraction), rewrites only the verdicts that moved and pushes them with the coverage
+   spine. Measure the change first with `audit-extraction-gates.yml` on the branch: its job
+   log prints `BASEFAIL` (partitions the new validator fails on stored data), `UNPROVEN` and
+   `ESCAPED` (planted faults every gate accepted) lines.
+
+**How strong each validator is (Dec 2026 fault-injection run, `audit-extraction-gates.yml`).**
+Faults planted one at a time in a copy of the live snapshot: a value from the neighbouring
+row, the wrong column or the prior period, one misread digit, ×10, zero, sign, a whole
+filing ×1000. Share of planted faults that still passed every gate: balance sheet and
+off-balance 0–8% per cell fault; equity change ~15%; capital ~10–20%; stages ~30–50%;
+P&L and OCI 40–65%; credit quality, NPL movement, FX, loans by sector 55–70%; cash flow
+~80%; liquidity ratios ~60–100%. Only cross-filing checks see a whole-filing unit error.
+
+**Rounding floors follow the printed unit.** `revalidate_partition` sets
+`validator.printed_unit()` from the filing's `source_unit`; every `_tol` floor is at least
+min(base, 5) printed units, so a filing in millions no longer fails an identity on the
+1,000 stored that two separately rounded cells can miss by.
+
+**Cross-filing agreement** (`validator.check_cross_filing`, facts built in
+`revalidate_audit_db._xf_*`). The same figure printed by other filings of the bank: a
+year-end is the prior column of every next-year quarter (capital amounts and ratios,
+leverage/LCR/NSFR), a YTD NPL movement opens on last year-end's closing per group, and a
+YTD cash-flow statement opens (VI) on last year-end's closing cash (VII). A read that no
+other read agrees with **fails** when it is more than 2.5× away, of the other sign, or a
+zero against a printed figure; a smaller disagreement **skips** and is reported by
+`src/analyst/detect_cross_period.py`. The 2.5× line was calibrated on 45 flags checked
+against the PDFs: banks restate and mis-copy their own comparatives (up to 1.96×) far more
+often than the extractor misreads them, and those filings are stored exactly as printed.
+`_XF_RESTATED` curates a fact whose printed value is verified wrong in the source itself.
 
 After any repair, confirm on D1: `bank_audit_validation` failing partitions and the
 `/admin` coverage matrix should reflect the fix; `bank_audit_extractions.success` flips to 1

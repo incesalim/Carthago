@@ -6,6 +6,29 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Audit validators measured, rounding fixed, cross-filing checks (2026-12-11)
+
+Measured every audit validator by fault injection over the live snapshot
+(`audit-extraction-gates.yml`, now with realistic misreads: neighbouring row,
+wrong column, prior-period value, one misread digit; findings print to the job
+log). Balance sheet and off-balance catch 92–100% of cell faults; cash flow,
+liquidity ratios, credit quality, NPL movement, FX and loans by sector let
+55–100% through. Two validator changes:
+
+- Rounding floors follow the filing's printed unit, so a filing in millions no
+  longer fails an identity on a 1,000 rounding gap (ATBANK, ANADOLU, FIBA,
+  ALBRK, COLENDI 2026Q2–Q3).
+- Cross-filing agreement for capital, liquidity, NPL movement and cash flow:
+  the same year-end figure as printed by the bank's other filings. Misread-sized
+  disagreements fail (YKBNK 2024Q1 prior NSFR stored as 1,938,198; SKBNK and
+  ZIRAAT prior CET1/Tier 1 stored as 0; ICBCT 2023Q4 group IV opening);
+  restatement-sized ones skip, because 43 of 45 PDF-checked flags were the
+  bank's own comparatives, stored as printed. A whole-filing unit error is now
+  caught in these lanes (capital 100% → 12% escaped, cash flow and NPL → ~0%).
+
+`refresh-audit.yml` gained `revalidate=true` to apply a validator change to the
+whole corpus without a new filing.
+
 ### Bank page: real ROE and at-median reads (2026-12-11)
 
 The peer read printed the Fisher real ROE as a gap in points ("7.9pp under
