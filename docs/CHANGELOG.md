@@ -29,6 +29,112 @@ liquidity ratios, credit quality, NPL movement, FX and loans by sector let
 `refresh-audit.yml` gained `revalidate=true` to apply a validator change to the
 whole corpus without a new filing.
 
+### Regions page: banking by province (2026-12-11)
+
+`/regions` puts the FinTürk lane on the site: four key indicators, a province
+map with eight measures and five bank groups, and İstanbul/Ankara/İzmir shares
+of loans and deposits since 2007. Added to the Sector menu, sitemap and
+pipeline graph. Checked against the full 2007-12 → 2026-09 history in a local
+D1 (43,624 rows): 2026-09 sector loans sum to the national figure, and the
+page renders on desktop, phone, dark and Turkish. Found while checking: BDDK
+divided 2025's per-person figures by ~67.7m people instead of ~85m, unevenly
+by province; the page flags that quarter instead of charting a false break.
+Open: data appears after the Saturday refresh loads the history.
+
+### Regulation on the chapter frame (2026-12-11)
+
+`/regulation` opens like the chapters: "The state today" as the Key-indicators
+panel, then sections for the loan growth caps, what changed, the policy rate
+and reserves (two chart panels), the rules in force, what binds next with the
+newly licensed banks, and the archive, each in panels. The old colophon is now
+"How this page is compiled", in plain sentences, and still says the changelog
+is summarised by an AI model with its match and conflict counts. The archive
+no longer repeats its own heading under the section's.
+
+### Economy and its five sub-pages on the chapter frame (2026-12-11)
+
+`/economy`, `/economy/inflation`, `/budget`, `/foreign-trade`,
+`/balance-of-payments` and `/economic-growth` open like the chapters. The
+level figures (Economy) sit at the top of the Key-indicators panel through a
+new `lead` slot on `SectorMetrics`; the computed read is the "Period
+assessment" panel; the record table and Transmission sit side by side as
+panels under "The record"; the flags are "Monitoring", each rule in plain
+text with its criterion one click away. Section titles are sentence case and
+links in notes say where they go ("Economy", "Inflation") instead of printing
+a path.
+
+### Ownership: "Diğer (Other)" is no longer an entity (2026-12-11)
+
+The live read of `/ownership` showed "Diğer (Other)" as the most-shared
+entity, "linking 12 banks". It is the residual row of the subsidiary and
+shareholder tables, filed in a labelled form the residual check missed, and
+only for shareholders. Both kinds now recognise `Diğer`, `Diğer (Other)` and
+`Other` as residual, so it drops out of the network and the shared-entity
+count. Also: Key-indicator notes share a baseline across a row, and Compare's
+notes start with a capital.
+
+### Digital, Funds and News on the chapter frame (2026-12-11)
+
+`/digital`, `/funds` and `/news` open like the chapters: a breadcrumb, a plain
+description, the record line, a contents strip with the period control (Digital
+and Funds), Key indicators in one panel, each former numbered section as a
+sentence-case section whose charts sit in panels, a Related directory and the
+sector footer. The source details that the old mono-caps colophon carried stay
+in each page's record line and section notes.
+
+### Compare, Ownership and Actions on the chapter frame; readable labels site-wide (2026-12-11)
+
+`/actions` (both the sector view and `?ticker=`) moves onto the frame: five
+indicators, each filing table in a panel under a sentence-case section, and
+"What this page cannot say yet" without code paths. `/ownership` follows the same frame: crumbs, Key indicators with plain-sentence
+notes, the network in a panel, and a Related directory. `/cross-bank` opens like a chapter ("Compare banks", Banks / Compare crumbs,
+the sector footer). The bank picker is a panel of toggle chips grouped by bank
+type, each pick wearing its colour; the peer frame is a segmented control
+beside it ("Their types" renamed "Same bank types"). The frame's medians sit in
+a Key-indicators panel, and the scorecard is a section opened by its computed
+read, drawn in a panel with sentence-case headers and 11–14px labels.
+
+Site-wide, every reader-facing label set in 8–10px mono capitals (desk
+headers, section meta, observation rails, table headers, standings, flags,
+colophons, chart feet, and the same pattern in 28 page files) is now set at
+11–12px in sentence case, as DESIGN.md's type rule already required. Admin and
+lab pages are untouched.
+
+### Banks list on the chapter frame (2026-12-11)
+
+`/banks` opens like a chapter (`ReportHeader`, Key indicators, a section,
+`ReportDirectory`, the sector footer) instead of the old desk header with
+mono-caps scaffolding. Four indicators (banks, combined assets and top-5 share
+with quarterly sparklines, latest quarter); "bank-quarters archived" and the
+repeated read are gone. Combined assets now says why it differs from the
+overview's bulletin total. The register is a panel: a segmented By group / By
+size control, a real search field, sentence-case sortable headers, readable
+rows, quarters as "Q3 2026", and a "New" tag on banks with under three years
+of filings, whose ratios can be extreme.
+
+### FinTürk lane: banking by province (2026-12-11)
+
+New lane `src/finturk/` → `bddk_province_stats` (migration 0057), from BDDK's
+FinTürk bulletin: loans, deposits, retail and sector credit, branches,
+per-capita figures and gold for 81 provinces × 7 bank groups, quarterly since
+2007-12. One wide row per quarter × province × group keeps the full history at
+about 44k rows. Each quarter must pass the identities BDDK's numbers obey
+exactly (0 misses in 4,509 cells on 2026-9, and the printed ratios match the
+column quotients) before it is written. Runs in the Saturday refresh; the first
+run backfills. Part of the new-data proposal Salim approved; it feeds the
+Regions page and its map.
+
+### Header and menus redesigned (2026-12-11)
+
+The site header is one pinned piece on every page: the bar and the section
+row no longer scroll away on desktop, and pages dock their own sticky toolbars
+under it through `--nav-h` instead of replacing it at `top: 0`. The full-width
+menu sheet (links spread across the screen, page dimmed, height changing per
+section) is replaced by a card anchored under its button, with a line on what
+each page holds, a 150ms fade, hover-intent timing and in-place swapping. Bank
+pages pin only their tabs; on phones the sector toolbar scrolls with the page.
+Salim asked for it after reading the live site.
+
 ### Bank page: real ROE and at-median reads (2026-12-11)
 
 The peer read printed the Fisher real ROE as a gap in points ("7.9pp under

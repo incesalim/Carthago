@@ -123,7 +123,7 @@ export default async function CallTranscriptPage({ params }: Props) {
                     {tx(t.speaker ?? "Unattributed")}
                   </span>
                   {t.role && (
-                    <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                    <span className="text-[12px] tracking-wide text-muted-foreground">
                       {tx(t.role)}
                     </span>
                   )}

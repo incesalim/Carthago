@@ -143,20 +143,23 @@ const ENTITY_TO_TICKER: Record<string, string> = {
 
 // "Toplam", and the labelled form "Toplam (total)" some KAP forms carry.
 const isToplam = (h: string | null) => /^(toplam|total)\b/i.test((h ?? "").trim());
+// "Diğer", and the labelled form "Diğer (Other)" — the residual row, not an
+// entity. Left in, it became a "shared entity" linking a dozen banks.
 const isDiger = (h: string | null) =>
-  (h ?? "").trim().toLocaleUpperCase("tr-TR") === "DİĞER";
+  /^(DİĞER|DIĞER|OTHER)(\s*\(.*\))?$/.test((h ?? "").trim().toLocaleUpperCase("tr-TR"));
 
 // ---------------------------------------------------------------------------
 // Per-bank node building (shared by OwnershipRadial and the sector graph)
 // ---------------------------------------------------------------------------
 
 function rowToLeaf(r: KapOwnershipRow, kind: "holder" | "sub"): GraphLeaf {
-  const other = kind === "holder" && isDiger(r.holder);
+  const other = isDiger(r.holder);
+  const otherLabel = kind === "holder" ? "Other / free float" : "Other subsidiaries";
   return {
     id: `${r.item}:${r.seq}`,
     kind,
-    label: other ? "Other / free float" : (r.holder ?? "—"),
-    fullName: other ? "Other / free float" : (r.holder ?? "—"),
+    label: other ? otherLabel : (r.holder ?? "—"),
+    fullName: other ? otherLabel : (r.holder ?? "—"),
     ratioPct: r.ratio_pct,
     votingPct: r.voting_pct,
     shareAmt: r.share_tl,

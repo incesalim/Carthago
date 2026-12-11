@@ -54,10 +54,59 @@ export function SectorHeader({ sector, record, observations, asOf }: {
   </header>;
 }
 
-export function SectorMetrics({ children }: { children: ReactNode }) {
+/** The chapter header for a page outside the sector catalogue (/banks): the
+ *  same breadcrumb, title, description and record line, so every report page
+ *  opens the same way. */
+export function ReportHeader({ crumbs, title, description, record, observations }: {
+  crumbs: { label: string; href?: string }[];
+  title: string;
+  description: string;
+  record?: ReactNode;
+  observations?: ObservationMeta[];
+}) {
   const tx = useText();
-  return <section id="overview" className={styles.metrics} aria-label={tx("Key indicators")}>
-    <h2>{tx("Key indicators")}</h2>
+  return <header className={styles.header}>
+    <div className={styles.breadcrumb}>
+      {crumbs.map((c, i) => <span key={c.label} className="contents">
+        {i > 0 && <span aria-hidden="true">/</span>}
+        {c.href ? <Link href={c.href}>{tx(c.label)}</Link> : <span>{tx(c.label)}</span>}
+      </span>)}
+    </div>
+    <h1>{tx(title)}</h1>
+    <p className={styles.description}>{tx(description)}</p>
+    {record && <div className={styles.record}>{tx(record)}</div>}
+    {observations && <div className={styles.observations}>
+      {observations.map((item, i) => <div key={i}>
+        <strong>{tx(cadenceLabel(item.cadence))}</strong>
+        {item.asOf && <span>{tx(item.asOf)}</span>}
+        {item.source && <span>{tx(item.source)}</span>}
+      </div>)}
+    </div>}
+  </header>;
+}
+
+/** Cards to the pages next to this one, in the chapter directory's style. */
+export function ReportDirectory({ title, links }: { title: string; links: { href: string; title: string; description: string }[] }) {
+  const tx = useText();
+  return <nav className={styles.directory} aria-label={tx(title)}>
+    <h2>{tx(title)}</h2>
+    <div>{links.map(l => <Link key={l.href} href={l.href}>
+      <span className={styles.directoryTitle}>{tx(l.title)}<span aria-hidden="true">↗</span></span>
+      <span>{tx(l.description)}</span>
+    </Link>)}</div>
+  </nav>;
+}
+
+export function SectorMetrics({ children, title = "Key indicators", lead }: {
+  children: ReactNode;
+  title?: string;
+  /** A row above the grid — e.g. the level figures the ratios are ratios of. */
+  lead?: ReactNode;
+}) {
+  const tx = useText();
+  return <section id="overview" className={styles.metrics} aria-label={tx(title)}>
+    <h2>{tx(title)}</h2>
+    {lead}
     <div className={styles.metricsGrid}>{children}</div>
   </section>;
 }

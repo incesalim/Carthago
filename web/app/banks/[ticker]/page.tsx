@@ -312,7 +312,7 @@ function GroupRow({ label, span }: { label: string; span: number }) {
     <tr>
       <td
         colSpan={span}
-        className="border-b border-border pt-4 pb-1 font-mono text-[8.5px] uppercase tracking-[0.1em] text-faint"
+        className="border-b border-border pt-4 pb-1 text-[12px] text-faint"
       >
         {tx(label)}
       </td>
@@ -325,7 +325,7 @@ function ControlGroup({ label, children }: { label: string; children: React.Reac
   const tx = useText();
   return (
     <div>
-      <div className="mb-1 font-mono text-[8px] uppercase tracking-[0.12em] text-faint">{tx(label)}</div>
+      <div className="mb-1 text-[12px] text-faint">{tx(label)}</div>
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">{children}</div>
     </div>
   );
@@ -1189,7 +1189,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   // Shared table header row. The lens decides the columns: period-end dates
   // (abs / yoy / size), plus the peer pair on a common-size balance sheet, or the
   // nominal→CPI→real→verdict quartet for one quarter on the real lens.
-  const TH = "py-2 pl-4 text-right font-mono text-[8.5px] font-normal uppercase tracking-[0.07em] text-faint whitespace-nowrap";
+  const TH = "py-2 pl-4 text-right text-[12px] font-normal text-faint whitespace-nowrap";
   // The statement table labels rows by ordinal, so it has to use THIS filer's
   // numbering or a compressed-template bank gets its net operating profit
   // printed as "Other Operating Expenses". Latest period's roles are
@@ -1356,11 +1356,11 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
 
   return (
     <main className="mx-auto w-full max-w-[1200px] px-4 py-8 sm:px-6 lg:px-8">
-      {/* Sticky page chrome (lg+): pin the header and the in-page jump-nav as one
-          stacked group — header on top, nav directly below — so neither overlaps
-          the other. The header opts out of its own sticky (sticky={false}) and is
-          pinned by this wrapper instead; on mobile the nav self-sticks at top-14. */}
-      <div className="lg:sticky lg:top-0 lg:z-30">
+      {/* Only the bank's tabs pin, docked under the site header (--nav-h):
+          pinning the whole bank header as well kept a quarter of the screen
+          as chrome. The header opts out of its own sticky (sticky={false}).
+          No wrapper element: a sticky child can't leave its parent's box. */}
+      <>
         <PageHeader
           eyebrow={tx(ticker)}
           title={
@@ -1378,7 +1378,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         </PageHeader>
 
         <BankTabs ticker={ticker} active={tab} hide={hiddenTabs} query={finQuery} />
-      </div>
+      </>
 
       {/* ══ THE DESK ═══════════════════════════════════════════════════════
           The brief: who this bank is, where it stands in the field, what moved,
@@ -1461,7 +1461,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
       <section className="mt-9 border-t-2 border-foreground pt-2">
         <div className="flex items-baseline gap-2.5">
           <h2 className="text-[14.5px] font-bold text-foreground">{tx("In depth")}</h2>
-          <span className="ml-auto font-mono text-[8.5px] uppercase tracking-[0.07em] text-faint">
+          <span className="ml-auto text-[12px] text-faint">
             {tx(tabIndex.length)}{tx(" more ")}{tx(tabIndex.length === 1 ? "view" : "views")}{tx(" — same data, one click")}</span>
         </div>
         {tabIndex.map((d) => (
@@ -1472,7 +1472,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
           >
             <h4 className="text-[12.5px] font-semibold text-primary">{tx(d.h)}</h4>
             <p className="text-[11.5px] leading-snug text-muted-foreground">{tx(d.p)}</p>
-            <span className="whitespace-nowrap font-mono text-[9.5px] text-faint">{tx(d.go)}</span>
+            <span className="whitespace-nowrap font-mono text-[11.5px] text-faint">{tx(d.go)}</span>
           </Link>
         ))}
       </section>
@@ -1601,7 +1601,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
             <>
               <IncomeShape rowsByPeriod={plRows} rolesByPeriod={plRoles} periods={periods} />
               {mode !== "abs" && (
-                <p className="mt-1 font-mono text-[8.5px] uppercase tracking-[0.05em] text-faint">{tx("The bridge above reads the filed quarter in ₺ — the ")}{tx(LENS_LABEL[mode].toLowerCase())}{tx(" lens applies to the statement below.")}</p>
+                <p className="mt-1 text-[12px] text-faint">{tx("The bridge above reads the filed quarter in ₺ — the ")}{tx(LENS_LABEL[mode].toLowerCase())}{tx(" lens applies to the statement below.")}</p>
               )}
             </>
           )}
@@ -1612,7 +1612,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
             <div className="flex items-baseline justify-between gap-3 pb-2">
               <h2 className="text-[13.5px] font-bold text-foreground">{tx("Balance Sheet")}</h2>
               <div className="flex items-center gap-2">
-                <span className="font-mono text-[8.5px] uppercase tracking-[0.07em] text-faint">{tx(unitLabel)}</span>
+                <span className="text-[12px] text-faint">{tx(unitLabel)}</span>
                 <CopyTableButton />
               </div>
             </div>
@@ -1688,7 +1688,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
             <div className="flex items-baseline justify-between gap-3 pb-2">
               <h2 className="text-[13.5px] font-bold text-foreground">{tx("Income Statement")}</h2>
               <div className="flex items-center gap-2">
-                <span className="font-mono text-[8.5px] uppercase tracking-[0.07em] text-faint">{tx(unitLabel)}</span>
+                <span className="text-[12px] text-faint">{tx(unitLabel)}</span>
                 <CopyTableButton />
               </div>
             </div>
@@ -1725,7 +1725,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
               <div className="flex items-baseline justify-between gap-3 pb-2">
                 <h2 className="text-[13.5px] font-bold text-foreground">{tx("Cash Flow")}</h2>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-[8.5px] uppercase tracking-[0.07em] text-faint">{tx(unitLabel)}</span>
+                  <span className="text-[12px] text-faint">{tx(unitLabel)}</span>
                   <CopyTableButton />
                 </div>
               </div>
@@ -1738,7 +1738,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
                         <tr key={line.id}>
                           <td
                             colSpan={colCount + 1}
-                            className="border-b border-border pb-1 pt-4 font-mono text-[8.5px] uppercase tracking-[0.1em] text-faint"
+                            className="border-b border-border pb-1 pt-4 text-[12px] text-faint"
                           >
                             {tx(line.label)}
                           </td>

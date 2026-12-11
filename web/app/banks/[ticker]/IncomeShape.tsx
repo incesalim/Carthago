@@ -222,7 +222,7 @@ function FlowView({ f }: { f: InterestFlow }) {
           </g>
         ))}
       </svg>
-      <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 font-mono text-[9px] uppercase tracking-[0.05em] text-faint">
+      <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-faint">
         <span className="inline-flex items-center gap-1.5">
           <i className="inline-block size-2 rounded-[2px] bg-[--color-chart-3]" aria-hidden />{tx(" earned on")}</span>
         <span className="inline-flex items-center gap-1.5">
@@ -335,7 +335,7 @@ export default function IncomeShape({
           ))}
         </ul>
       )}
-      <p className="mt-2 font-mono text-[9px] uppercase leading-relaxed tracking-[0.04em] text-faint">
+      <p className="mt-2 text-[12px] leading-relaxed text-faint">
         {tx(tab === "waterfall"
           ? "every step reconciled against the filed BRSA subtotal (III / VIII / XIII / XVII / XXV) — a bridge that does not close is suppressed, not drawn"
           : "Both sides add up to the interest income in the filing; any part the filing does not break out is shown as “Other”")}

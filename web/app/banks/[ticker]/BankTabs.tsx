@@ -52,7 +52,7 @@ export function BankTabs({
   return (
     <nav
       aria-label={tx("Bank sections")}
-      className="sticky top-0 z-20 -mx-4 flex gap-1 overflow-x-auto border-b border-border bg-card/95 px-4 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
+      className="sticky top-[var(--nav-h,0px)] z-20 -mx-4 flex gap-1 overflow-x-auto border-b border-border bg-card/95 px-4 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
     >
       {tabs.map((t) => {
         const href = bankTabHref(ticker, t.id, query);

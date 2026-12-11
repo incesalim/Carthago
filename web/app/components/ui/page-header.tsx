@@ -69,14 +69,14 @@ export function PageHeader({
         // is lg-only. Pages with their own sticky sub-nav pass sticky={false}
         // and pin the header via a shared wrapper instead (avoids two elements
         // colliding at top-0 — see /banks/[ticker]).
-        sticky && "lg:sticky lg:top-0 lg:z-20",
+        sticky && "lg:sticky lg:top-[var(--nav-h,0px)] lg:z-20",
         className,
       )}
     >
       <div className="space-y-1">
         {eyebrow && (
           // Desk eyebrows are quiet mono-caps — blue is reserved for links.
-          <div className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-faint">
+          <div className="text-[12px] font-medium text-faint">
             {tx(eyebrow)}
           </div>
         )}

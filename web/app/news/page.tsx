@@ -10,18 +10,14 @@
  * We store only headline + link + a short snippet; every card links out to
  * the original article at the source outlet.
  */
+import { ReportDirectory, ReportHeader, SectorFooter, SectorMetrics, SectorReport, SectorSection } from "@/app/components/sector-report";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { latestPress } from "@/app/lib/news";
 import {
-  Colophon,
-  Depth,
-  DeskHeader,
-  SecHead,
   Vital,
-  Vitals,
 } from "@/app/components/desk";
 import { monthLabel } from "@/app/lib/desk";
 import PressFeed from "./PressFeed";
@@ -84,22 +80,17 @@ export default async function NewsPage() {
   const outletCount = new Set(items.map((it) => it.category ?? "Press")).size;
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-6 lg:px-9">
-      <DeskHeader
-        title={tx("Sector News")}
+    <SectorReport>
+      <ReportHeader
+        crumbs={[{"label": "More"}, {"label": "News"}]}
+        title={tx("Sector news")}
+        description={tx("Press coverage of Türkiye's banks, gathered daily from news feeds and tagged by bank. Each item links to the original; source text stays in its own language.")}
         record={
           <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(latest))}</b>{tx(" · press RSS, refreshed daily · cards link out")}</>
         }
-        right="compiled, not written"
       />
 
-      <p className="mt-3 text-xs text-muted-foreground">{tx("Source content is shown in its original language.")}</p>
-      <SecHead
-        title={tx("The vitals")}
-        meta={tx("volume · tagging · sources · recency")}
-        className="mb-2.5 mt-6"
-      />
-      <Vitals cols={4}>
+      <SectorMetrics>
         <Vital
           label={tx("7 days to the record")}
           value={String(items7)}
@@ -129,26 +120,30 @@ export default async function NewsPage() {
           label={tx("Latest item")}
           value={shortDate(latest)}
           note={
-            <>{tx("official regulator feeds on")}{" "}
-              <Link href="/regulation" className="font-semibold text-primary">{tx("/regulation")}</Link>
+            <>{tx("Official regulator releases are on")}{" "}
+              <Link href="/regulation" className="font-semibold text-primary">{tx("Regulation")}</Link>
             </>
           }
         />
-      </Vitals>
-
-      <Depth>
+      </SectorMetrics>
+      <SectorSection id="coverage" title={tx("Latest coverage")}>
         {items.length === 0 ? (
-          <section className="rounded-[10px] border border-dashed border-border bg-muted p-4 text-sm text-muted-foreground">
+          <section className="rounded-[10px] border border-dashed border-border bg-card p-5 text-[14px] text-muted-foreground">
             <strong className="font-semibold">{tx("No press items yet.")}</strong>{tx(" The feed populates after the next daily news refresh. Until then, the official regulator feeds are on")}{" "}
-            <Link href="/regulation" className="underline hover:text-foreground">{tx("/regulation")}</Link>
+            <Link href="/regulation" className="underline hover:text-foreground">{tx("Regulation")}</Link>
             .
           </section>
         ) : (
           <PressFeed items={items} />
         )}
-      </Depth>
+      </SectorSection>
 
-      <Colophon />
-    </main>
+      <ReportDirectory
+        title="Related"
+        links={[{"href": "/regulation", "title": "Regulation", "description": "Rules in force and the regulators' decisions"}, {"href": "/actions", "title": "Actions", "description": "Buybacks, issues and capital events"}, {"href": "/banks", "title": "Banks", "description": "Size, returns, asset quality and capital, bank by bank"}]}
+      />
+
+      <SectorFooter />
+    </SectorReport>
   );
 }

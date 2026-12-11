@@ -9,6 +9,7 @@
  * so daily sums would undercount — but appear in the largest-funds table.
  * Investor counts double-count people holding several funds.
  */
+import { ReportDirectory, ReportHeader, SectorContents, SectorFooter, SectorMetrics, SectorReport, SectorSection } from "@/app/components/sector-report";
 import { localizeMetadata } from "@/i18n/metadata";
 import { useText } from "@/i18n/use-text";
 import { getText } from "@/i18n/server";
@@ -30,7 +31,6 @@ import {
   type TopFundRow,
 } from "@/app/lib/funds";
 import {
-  Section,
   Table,
   TableBody,
   TableCell,
@@ -40,12 +40,7 @@ import {
 } from "@/app/components/ui";
 import {
   ChartRow,
-  Colophon,
-  Depth,
-  DeskHeader,
-  SecHead,
   Vital,
-  Vitals,
 } from "@/app/components/desk";
 import { lastVal, monthLabel, signedPp, valAgo, type Pt } from "@/app/lib/desk";
 import { signed } from "@/app/lib/prose";
@@ -216,22 +211,18 @@ export default async function FundsPage() {
   const ALLOC_LABELS = Object.fromEntries(ALLOCATION_SERIES.map((s) => [s.key, s.label]));
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-6 lg:px-9">
-      <DeskHeader
+    <SectorReport>
+      <ReportHeader
+        crumbs={[{"label": "Markets & Macro"}, {"label": "Funds"}]}
         title={tx("Funds")}
+        description={tx("Assets in Türkiye's mutual and pension funds from TEFAS daily data, sampled at month end: how much they hold, in what, and how that compares with bank deposits. Real figures use TÜİK's CPI.")}
         record={
           <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(aumTotals.at(-1)?.period))}</b>{tx(" · vs")}{" "}
             {tx(monthLabel(aumTotals.at(-2)?.period, false))}{tx(" · TEFAS daily, month-end sampled")}</>
         }
-        right="every figure computed from source series"
       />
-
-      <SecHead
-        title={tx("The vitals")}
-        meta={tx("month-end sample · YAT + EMK + BYF · GYF/GSYF excluded")}
-        className="mb-2.5 mt-6"
-      />
-      <Vitals cols={6}>
+      <SectorContents sections={[{"id": "overview", "label": "Key indicators"}, {"id": "fund-market-size", "label": "Fund market size"}, {"id": "where-mutual-fund-money-went", "label": "Where mutual-fund money went"}, {"id": "what-mutual-funds-hold", "label": "What mutual funds hold"}, {"id": "investors", "label": "Investors"}, {"id": "largest-funds", "label": "Largest funds"}]} controls={<GlobalRangeSelector compact />} />
+      <SectorMetrics>
         <Vital
           label={tx("Total AUM")}
           value={aumNow != null ? aumNow.toFixed(2) : "—"}
@@ -243,7 +234,7 @@ export default async function FundsPage() {
             aumYoY != null ? (
               <>
                 {tx(signed(aumYoY, (v) => `${v.toFixed(0)}%`))}{tx(" y/y nominal — the deposit-substitution channel")}{" "}
-                <Link href="/deposits" className="font-semibold text-primary">{tx("/deposits")}</Link>
+                <Link href="/deposits" className="font-semibold text-primary">{tx("Deposits")}</Link>
               </>
             ) : (
               "mutual + pension + ETF"
@@ -312,11 +303,9 @@ export default async function FundsPage() {
               : "priced at month-end"
           }
         />
-      </Vitals>
-
-      <Depth action={<GlobalRangeSelector />}>
-        <Section
-          index="01"
+      </SectorMetrics>
+        <SectorSection
+          id="fund-market-size"
           title={tx("Fund market size")}
           description={tx("Month-end AUM. Real-estate (GYF) and venture-capital (GSYF) funds are excluded from trends — they aren't priced daily.")}
         >
@@ -336,10 +325,10 @@ export default async function FundsPage() {
               decimals={0}
             />
           </div>
-        </Section>
+        </SectorSection>
 
-        <Section
-          index="02"
+        <SectorSection
+          id="where-mutual-fund-money-went"
           title={tx("Where mutual-fund money went")}
           description={tx("Mutual-fund (YAT) AUM by fund category, from fund names. Money-market and hedge (serbest) funds absorbed the deposit migration of recent years.")}
         >
@@ -359,10 +348,10 @@ export default async function FundsPage() {
               decimals={1}
             />
           </div>
-        </Section>
+        </SectorSection>
 
-        <Section
-          index="03"
+        <SectorSection
+          id="what-mutual-funds-hold"
           title={tx("What mutual funds hold")}
           description={tx("AUM-weighted portfolio allocation of mutual funds (YAT), rolled up from TEFAS's ~55 instrument fields. Deposits, repo and money-market instruments dominate.")}
         >
@@ -382,10 +371,10 @@ export default async function FundsPage() {
               height={360}
             />
           </ChartRow>
-        </Section>
+        </SectorSection>
 
-        <Section
-          index="04"
+        <SectorSection
+          id="investors"
           title={tx("Investors")}
           description={tx("Investor accounts per fund type (people holding several funds are counted once per fund) and the number of priced funds.")}
         >
@@ -405,10 +394,10 @@ export default async function FundsPage() {
               decimals={0}
             />
           </div>
-        </Section>
+        </SectorSection>
 
-        <Section
-          index="05"
+        <SectorSection
+          id="largest-funds"
           title={tx("Largest funds")}
           description={tx("Top funds by AUM on the latest trading day.")}
         >
@@ -426,10 +415,14 @@ export default async function FundsPage() {
               label={tx("ETFs (BYF)")}
             />
           </div>
-        </Section>
-      </Depth>
+        </SectorSection>
 
-      <Colophon>{tx("Compiled, not written — every figure computed from TEFAS daily fund data, month-end sampled · CPI deflator: TÜİK via EVDS · GYF/GSYF excluded from trends. No forecasts. Analytical information, not investment advice.")}</Colophon>
-    </main>
+      <ReportDirectory
+        title="Related"
+        links={[{"href": "/funding", "title": "Funding and liquidity", "description": "Deposits, borrowing and the banks' liquidity"}, {"href": "/digital", "title": "Digital", "description": "Online and mobile banking adoption"}, {"href": "/data", "title": "Data and methods", "description": "Sources, definitions and the API"}]}
+      />
+
+      <SectorFooter />
+    </SectorReport>
   );
 }

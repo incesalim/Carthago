@@ -9,25 +9,21 @@
  * DB only) are flagged below rather than approximated.
  *
  * "The Desk" (web/DESIGN.md): a computed brief (record line + vitals band)
- * above the full report, which is carried over intact under <Depth>.
+ * above the full report, which follows as the page's sections.
  */
+import { ReportDirectory, ReportHeader, SectorContents, SectorFooter, SectorGrid, SectorMetrics, SectorOpening, SectorPanel, SectorReport, SectorSection } from "@/app/components/sector-report";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getForeignTradeData } from "@/app/lib/foreign-trade";
-import { Section, Stat } from "@/app/components/ui";
+import { Stat } from "@/app/components/ui";
 import { GlobalRangeSelector } from "@/app/components/range-context";
 import {
-  Colophon,
-  Depth,
-  DeskHeader,
   Flags,
   Movers,
-  SecHead,
   Transmission,
   Vital,
-  Vitals,
   type Flag,
   type MoverRow,
   type TransmissionItem,
@@ -275,22 +271,18 @@ export default async function ForeignTradePage() {
   ];
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-6 lg:px-9">
-      <DeskHeader
-        title={tx("Foreign Trade")}
+    <SectorReport>
+      <ReportHeader
+        crumbs={[{ label: "Markets & Macro" }, { label: "Economy", href: "/economy" }, { label: "Foreign trade" }]}
+        title={tx("Foreign trade")}
+        description={tx("Exports, imports and the goods gap from TÜİK customs data, with energy and Brent, as 12-month rolling sums and the coverage ratio.")}
         record={
           <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(recP ?? d.latestPeriod))}</b>{" "}{tx("· vs ")}{tx(monthLabel(prevP, false))}{tx(" · 12m rolling sums")}</>
         }
-        right="every figure computed from source series"
       />
-
-      {/* ── The vitals ─────────────────────────────────────────────────── */}
-      <SecHead
-        title={tx("The vitals")}
-        meta={tx("tüik customs · trailing-12-month sums, usd bn")}
-        className="mb-2.5 mt-6"
-      />
-      <Vitals cols={5}>
+      <SectorContents sections={[{"id": "overview", "label": "Overview"}, {"id": "record", "label": "Record"}, {"id": "flags", "label": "Monitoring"}, {"id": "trade-balance", "label": "Trade balance"}, {"id": "exports-and-imports", "label": "Exports and imports"}, {"id": "by-product-group-bec", "label": "By product group (BEC)"}, {"id": "terms-of-trade-and-energy", "label": "Terms of trade and energy"}]} controls={<GlobalRangeSelector compact />} />
+      <SectorOpening>
+      <SectorMetrics>
         <Vital
           label={tx("Exports · 12m")}
           value={nf1(exp12)}
@@ -379,68 +371,59 @@ export default async function ForeignTradePage() {
                   y/y ·{" "}
                 </>
               )}{tx("the energy bill’s single driver —")}{" "}
-              <Link href="/economy" className="font-semibold text-primary">{tx("/economy")}</Link>
+              <Link href="/economy" className="font-semibold text-primary">{tx("Economy")}</Link>
             </>
           }
         />
-      </Vitals>
+      </SectorMetrics>
+      <Takeaway data={read} variant="report" />
+      </SectorOpening>
 
-      {/* ── The Read ──────────────────────────────────────────────────── */}
-      <div className="mt-7">
-        <Takeaway data={read} variant="desk" />
-      </div>
-
-      {/* ── Movers | Transmission ─────────────────────────────────────── */}
-      <div className="mt-8 grid grid-cols-1 gap-x-9 gap-y-7 lg:grid-cols-[5fr_7fr]">
-        <div>
-          <SecHead
-            title={tx("The 12-month sums")}
-            meta={tx("consecutive rolling windows · one customs release")}
-            className="mb-2.5"
-          />
-          <Movers
+      <SectorSection id="record" title={tx("The record")}>
+        <SectorGrid ratio="wide-right">
+          <SectorPanel title={tx("The 12-month sums")} description={tx("Consecutive rolling windows from one customs release.")}>
+            <Movers
             from={monthLabel(prevP, false)}
             to={monthLabel(recP ?? d.latestPeriod, false)}
             rows={movers}
           />
-        </div>
-        <div>
-          <SecHead title={tx("Transmission")} meta={tx("the goods gap → the banks · computed")} className="mb-2.5" />
-          <Transmission items={transmission} />
-        </div>
-      </div>
+          </SectorPanel>
+          <SectorPanel title={tx("Transmission")} description={tx("How this reaches the banks, computed.")}>
+            <Transmission items={transmission} />
+          </SectorPanel>
+        </SectorGrid>
+      </SectorSection>
 
-      {/* ── Flags ─────────────────────────────────────────────────────── */}
-      <div className="mt-8">
-        <div>
-          <SecHead title={tx("Flags")} meta={tx("rules printed whether or not they fire")} className="mb-2.5" />
+      <SectorSection id="flags" title={tx("Monitoring")} description={tx("Each rule is printed whether or not it fires.")}>
+        <SectorPanel>
           <Flags
             flags={flagList}
             showCleared
+            variant="report"
             quietNote="Every trade rule below was tested against the current release and none tripped."
           />
-        </div>
-      </div>
-
-      <Depth action={<GlobalRangeSelector />}>
+        </SectorPanel>
+      </SectorSection>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Stat label={tx("Exports · last 3 months")} value={`$${nf1(d.expQ)} bn`} hint={tx("customs · to {0}", {0: d.asOfLabel})} tone="positive" />
           <Stat label={tx("Imports · last 3 months")} value={`$${nf1(d.impQ)} bn`} hint={tx("customs · to {0}", {0: d.asOfLabel})} tone="neutral" />
           <Stat label={tx("Trade deficit · last 3 months")} value={`$${nf1(d.deficitQ)} bn`} hint={tx("imports − exports · to {0}", {0: d.asOfLabel})} tone="negative" />
         </div>
 
-        <Section
-          title={tx("Trade Balance")}
+        <SectorSection
+          id="trade-balance"
+          title={tx("Trade balance")}
           description={tx("Annualised (trailing-12-month) customs trade balance, USD bn. The ex-energy line strips out the energy bill — the dominant swing factor.")}
         >
           <Grid>
             <TimeSeriesChart series={d.s1} title={tx("Şekil 1 · Trade Balance (12m rolling, USD bn)")} yFormat="raw" decimals={1} />
             <TimeSeriesChart series={d.coverage} title={tx("Şekil 4 · Export/Import Coverage Ratio (12m, %)")} yFormat="pct" decimals={1} />
           </Grid>
-        </Section>
+        </SectorSection>
 
-        <Section
-          title={tx("Exports & Imports")}
+        <SectorSection
+          id="exports-and-imports"
+          title={tx("Exports and imports")}
           description={
             tx(gap != null
               ? tx("Annualised level (USD bn) and annual growth. Imports run ${0}bn {1} exports — the structural trade gap.", {0: Math.abs(gap).toFixed(0), 1: gap > 0 ? "above" : "below"})
@@ -451,10 +434,11 @@ export default async function ForeignTradePage() {
             <TimeSeriesChart series={d.levels} title={tx("Şekil 2–3 · Exports & Imports (12m rolling, USD bn)")} yFormat="raw" decimals={0} />
             <TimeSeriesChart series={d.growth} title={tx("Export & Import Growth (y/y %)")} yFormat="pct" decimals={0} />
           </Grid>
-        </Section>
+        </SectorSection>
 
-        <Section
-          title={tx("By Product Group (BEC)")}
+        <SectorSection
+          id="by-product-group-bec"
+          title={tx("By product group (BEC)")}
           description={
             tx(becImpTop && becExpTop
               ? tx("Broad Economic Categories, annualised USD bn. {0} lead imports; {1} lead exports.", {0: becImpTop, 1: becExpTop})
@@ -465,13 +449,14 @@ export default async function ForeignTradePage() {
             <TimeSeriesChart series={d.becExp} title={tx("Şekil 6 · Exports by BEC Group (12m, USD bn)")} yFormat="raw" decimals={0} />
             <TimeSeriesChart series={d.becImp} title={tx("Şekil 7 · Imports by BEC Group (12m, USD bn)")} yFormat="raw" decimals={0} />
           </Grid>
-        </Section>
+        </SectorSection>
 
         {/* "The energy deficit tracks Brent — the report's clearest single driver of
             the trade gap" is a correlation claim we never computed. The charts show
             both series; the reader can see the co-movement without being told. */}
-        <Section
-          title={tx("Terms of Trade & Energy")}
+        <SectorSection
+          id="terms-of-trade-and-energy"
+          title={tx("Terms of trade and energy")}
           description={tx("Terms of trade = export unit-value ÷ import unit-value (2015=100), against the energy balance and Brent.")}
         >
           <Grid>
@@ -485,14 +470,17 @@ export default async function ForeignTradePage() {
               />
             </ChartCard>
           </Grid>
-        </Section>
+        </SectorSection>
 
         <p className="text-xs text-muted-foreground">{tx("Source: TÜİK (TurkStat) foreign-trade statistics + Brent via TCMB EVDS. Two elements are not shown: the «Çekirdek Denge» (core balance) line, which doesn't reconcile from EVDS primitives; and the HS-chapter («Fasıl») trade tables, which live only in TÜİK's dynamic foreign-trade database, not EVDS.")}{" "}
           <Link href="/economy/balance-of-payments" className="text-primary hover:underline">{tx("Balance of Payments →")}</Link>
         </p>
-      </Depth>
 
-      <Colophon>{tx("Compiled, not written — every figure computed from TÜİK (TurkStat) customs foreign-trade series and Brent, via TCMB EVDS. 12-month figures are trailing rolling sums; the coverage ratio is exports ÷ imports on those sums. No forecasts. Analytical information, not investment advice.")}</Colophon>
-    </main>
+      <ReportDirectory
+        title="Related"
+        links={[{"href": "/economy", "title": "Economy", "description": "The whole backdrop on one page"}, {"href": "/economy/balance-of-payments", "title": "Balance of payments", "description": "The current account and how it is financed"}, {"href": "/credit", "title": "Credit", "description": "Loan growth, mix and FX share"}]}
+      />
+      <SectorFooter />
+    </SectorReport>
   );
 }

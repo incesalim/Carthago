@@ -171,7 +171,7 @@ export default function SmallMultiplesTrend({
                   <div className="text-[13px] font-semibold text-foreground">
                     {current?.value != null ? tx(fmt(current.value, decimals)) : "—"}
                   </div>
-                  <div className="text-[8px] uppercase tracking-[0.05em] text-faint">
+                  <div className="text-[12px] text-faint">
                     {delta == null ? "—" : <>{yFormat === "pct"
                       ? tx("{0} pp", { 0: signed(delta, formatters.raw(Math.abs(delta), decimals)) })
                       : tx(signed(delta, fmt(Math.abs(delta), decimals)))} · {tx(deltaLabel)}</>}

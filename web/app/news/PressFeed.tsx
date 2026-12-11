@@ -80,7 +80,7 @@ function PressCard({ item }: { item: NewsItem }) {
       rel="noopener noreferrer"
       className="group flex h-full flex-col rounded-[10px] border border-border bg-card p-3 transition hover:bg-accent hover:border-border/80"
     >
-      <div className="mb-1 flex items-baseline justify-between gap-2 text-[10px] uppercase tracking-wide text-muted-foreground">
+      <div className="mb-1 flex items-baseline justify-between gap-2 text-[12px] tracking-wide text-muted-foreground">
         <span className="font-medium text-foreground/80">{tx(outlet)}</span>
         <span className="tabular-nums">{tx(fmtDate(item.published_at))}</span>
       </div>

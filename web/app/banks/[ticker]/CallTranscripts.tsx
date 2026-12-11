@@ -65,7 +65,7 @@ export default function CallTranscripts({
                   className="text-xs font-bold text-primary hover:underline"
                 >
                   {tx(fmtPeriod(c.period))}{tx(" earnings call")}</Link>
-                <div className="flex items-baseline gap-3 text-[10px] uppercase tracking-wide text-muted-foreground">
+                <div className="flex items-baseline gap-3 text-[12px] tracking-wide text-muted-foreground">
                   {date && <span className="tabular-nums">{tx(date)}</span>}
                   {c.word_count != null && (
                     <span className="tabular-nums">{tx(nf(c.word_count, 0))}{tx(" words")}</span>

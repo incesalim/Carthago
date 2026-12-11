@@ -20,12 +20,12 @@
  *
  * Design + rationale: docs/knowledge/regulation-tab-redesign-v4-2026-07-13.md
  */
+import { ReportDirectory, ReportHeader, SectorContents, SectorFooter, SectorGrid, SectorMetrics, SectorPanel, SectorReport, SectorSection } from "@/app/components/sector-report";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { latestRegulationBriefing, newsLookupBySourceIds, newsSourceSummary, type NewsItem } from "@/app/lib/news";
-import { Colophon, Depth, DeskHeader, SecHead, Vital, Vitals } from "@/app/components/desk";
+import { Vital } from "@/app/components/desk";
 import { signed } from "@/app/lib/prose";
 import {
   bankNames,
@@ -183,9 +183,11 @@ export default async function RegulationPage() {
   })?.published_at.slice(0, 10);
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-6 lg:px-9">
-      <DeskHeader
+    <SectorReport>
+      <ReportHeader
+        crumbs={[{ label: "More" }, { label: "Regulation" }]}
         title={tx("Regulation")}
+        description={tx("The rules the banks work under as they stand today: the policy-rate corridor, reserve requirements and loan growth caps, every change with a link to the instrument that made it, and the regulators' full archive.")}
         record={
           <>{tx("In force ")}<b className="font-normal text-foreground">{tx(anchor ? longDate(anchor) : "—")}</b>
             {lastRule && (
@@ -196,20 +198,10 @@ export default async function RegulationPage() {
             )}
           </>
         }
-        right="compiled, not written"
       />
+      <SectorContents sections={[{ id: "overview", label: "The state today" }, { id: "caps", label: "Loan growth caps" }, { id: "changes", label: "What changed" }, { id: "instruments", label: "Policy rate and reserves" }, { id: "in-force", label: "In force" }, { id: "ahead", label: "Ahead" }, { id: "archive", label: "Archive" }]} />
 
-      <div className="mt-2 flex flex-wrap gap-4 font-mono text-[9.5px] tracking-[0.05em] uppercase">
-        <Link href="/banks" className="font-semibold text-primary">{tx("Per-bank disclosures (KAP) →")}</Link>
-      </div>
-
-      <SecHead
-        title={tx("The state today")}
-        meta={tx("parsed from the instruments · policy rate reconciled against EVDS")}
-        className="mt-6 mb-2.5"
-      />
-
-      <Vitals cols={6}>
+      <SectorMetrics title="The state today">
         <Vital
           label={tx("Policy rate")}
           value={corridor ? pct(corridor.policy) : "—"}
@@ -301,26 +293,19 @@ export default async function RegulationPage() {
             }
           />
         )}
-      </Vitals>
+      </SectorMetrics>
 
       {/* ── loan growth caps ─────────────────────────────────────────────── */}
       {caps && caps.caps.length > 0 && (
-        <>
-          <div id="caps" className="scroll-mt-4">
-            <SecHead
-              title={tx("Loan growth caps")}
-              meta={tx("8-week limits · a bank exceeding one holds additional reserves")}
-              className="mt-7 mb-2.5"
-            />
-          </div>
-          <div className="grid grid-cols-1 gap-x-10 gap-y-5 lg:grid-cols-2">
+        <SectorSection id="caps" title={tx("Loan growth caps")} description={tx("Eight-week limits. A bank that exceeds one holds additional reserves.")}>
+          <div className="grid grid-cols-1 gap-x-10 gap-y-5 rounded-[10px] border border-border bg-card px-5 py-4 lg:grid-cols-2">
             <table className="w-full border-collapse self-start">
               <thead>
                 <tr>
                   {["8-week growth limit", "Was", "Now", "Δ"].map((h, i) => (
                     <th
                       key={h}
-                      className={`border-b border-foreground pb-1.5 font-mono text-[8.5px] font-normal tracking-[0.07em] uppercase text-faint ${
+                      className={`border-b border-foreground pb-1.5 text-[12px] font-normal text-faint ${
                         i === 0 ? "text-left" : "pl-2 text-right"
                       }`}
                     >
@@ -366,23 +351,19 @@ export default async function RegulationPage() {
               </p>
             </div>
           </div>
-        </>
+        </SectorSection>
       )}
 
       {/* ── the changelog ────────────────────────────────────────────────── */}
       {changelog.length > 0 && (
-        <>
-          <SecHead
-            title={tx("What changed")}
-            meta={tx("{0} rule changes · newest first · each links to the instrument that made it", {0: changelog.length})}
-            className="mt-7 mb-2.5"
-          />
+        <SectorSection id="changes" title={tx("What changed")} description={tx("{0} rule changes, newest first. Each links to the instrument that made it.", {0: changelog.length})}>
+          <div className="rounded-[10px] border border-border bg-card px-5 py-4">
 
           <div className="border-t-2 border-b border-foreground border-b-hair py-1.5 text-[11.5px] text-muted-foreground">{tx("Summarised from the instruments by an AI model · every claim carries its source ·")}{" "}
-            <span className="mx-0.5 inline-block border border-positive px-1 font-mono text-[8.5px] font-semibold text-positive">
+            <span className="mx-0.5 inline-block border border-positive px-1 font-mono text-[11px] font-semibold text-positive">
               ✓ {tx(nAgree)}
             </span>{" "}{tx("match the parameter parsed from the instrument ·")}{" "}
-            <span className="mx-0.5 inline-block border border-negative px-1 font-mono text-[8.5px] font-semibold text-negative">
+            <span className="mx-0.5 inline-block border border-negative px-1 font-mono text-[11px] font-semibold text-negative">
               ✗ {tx(nConflict)}
             </span>{" "}
             {tx(nConflict === 1 ? "conflicts" : "conflict")}{tx(" with it")}</div>
@@ -391,7 +372,7 @@ export default async function RegulationPage() {
             <div key={ym} className="border-b border-border py-3">
               <h4 className="mb-1.5 text-[12px] font-bold text-foreground">
                 {tx(MONTHS[Number(ym.slice(5, 7))])} {tx(ym.slice(0, 4))}
-                <span className="ml-1.5 font-mono text-[8.5px] font-normal tracking-[0.07em] uppercase text-faint">
+                <span className="ml-1.5 text-[12px] font-normal text-faint">
                   {tx(items.length)}{tx(" change")}{tx(items.length === 1 ? "" : "s")}
                 </span>
               </h4>
@@ -412,7 +393,7 @@ export default async function RegulationPage() {
                         {tx(day)} {tx(mon)}
                       </span>
                       <span
-                        className={`hidden border px-1 py-px text-center font-mono text-[8px] font-semibold tracking-[0.06em] whitespace-nowrap uppercase sm:inline-block ${chip.cls}`}
+                        className={`hidden border px-1 py-px text-center text-[12px] font-semibold whitespace-nowrap sm:inline-block ${chip.cls}`}
                       >
                         {tx(chip.label)}
                       </span>
@@ -420,7 +401,7 @@ export default async function RegulationPage() {
                         {tx(r.text)}
                         {r.agrees && (
                           <span
-                            className="ml-1.5 inline-block border border-positive px-1 font-mono text-[8.5px] font-semibold whitespace-nowrap text-positive"
+                            className="ml-1.5 inline-block border border-positive px-1 font-mono text-[11px] font-semibold whitespace-nowrap text-positive"
                             title={tx("Matches the parameter parsed from the instrument.")}
                           >
                             ✓ {tx(r.agrees)}
@@ -428,7 +409,7 @@ export default async function RegulationPage() {
                         )}
                         {r.conflicts && (
                           <span
-                            className="ml-1.5 inline-block border border-negative px-1 font-mono text-[8.5px] font-semibold whitespace-nowrap text-negative"
+                            className="ml-1.5 inline-block border border-negative px-1 font-mono text-[11px] font-semibold whitespace-nowrap text-negative"
                             title={tx("Conflicts with the parameter parsed from the instrument.")}
                           >
                             ✗ {tx(r.conflicts)}
@@ -438,7 +419,7 @@ export default async function RegulationPage() {
                           href={r.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-0.5 block font-mono text-[8.5px] font-semibold tracking-[0.04em] uppercase text-primary"
+                          className="mt-0.5 block text-[12px] font-semibold text-primary"
                         >
                           {tx(r.title)} ↗
                         </a>
@@ -449,28 +430,31 @@ export default async function RegulationPage() {
               </ul>
             </div>
           ))}
-        </>
+          </div>
+        </SectorSection>
       )}
 
       {/* ── two instruments, drawn ───────────────────────────────────────── */}
-      <div className="mt-7 grid grid-cols-1 gap-x-10 gap-y-7 lg:grid-cols-2">
-        <div>
-          <h3 className="text-[12.5px] leading-snug font-semibold text-foreground">{tx("The policy rate has changed ")}{tx(changes.length)}{tx(" times since ")}{tx(path[0]?.date.slice(0, 4))}
-          </h3>
-          <span className="mt-0.5 block font-mono text-[8.5px] tracking-[0.07em] uppercase text-faint">{tx("one-week repo auction rate · EVDS TP.PY.P02.1H")}</span>
+      <SectorSection id="instruments" title={tx("Policy rate and reserves")}>
+      <SectorGrid>
+        <SectorPanel
+          title={<>{tx("The policy rate has changed ")}{tx(changes.length)}{tx(" times since ")}{tx(path[0]?.date.slice(0, 4))}</>}
+          description={tx("The one-week repo auction rate.")}
+        >
           <PolicyPath path={path} through={anchor ?? new Date().toISOString().slice(0, 10)} />
-          <div className="mt-2 flex flex-wrap gap-4 border-t border-hair pt-1.5 font-mono text-[9px] text-faint">
+          <div className="mt-2 flex flex-wrap gap-4 border-t border-hair pt-1.5 font-mono text-[11.5px] text-faint">
             <span>{tx("Changes ")}<b className="font-semibold text-foreground">{tx(changes.length)}</b></span>
             {corridor && <span>{tx("Now ")}<b className="font-semibold text-foreground">{tx(pct(corridor.policy))}%</b></span>}
             {held > 0 && <span>{tx("Held ")}<b className="font-semibold text-foreground">{tx(held)}{tx(" meetings")}</b></span>}
           </div>
-        </div>
+        </SectorPanel>
 
-        <div>
-          <h3 className="text-[12.5px] leading-snug font-semibold text-foreground">{tx("Reserves held against deposits — the lira ratio has risen from near zero since 2022")}</h3>
-          <span className="mt-0.5 block font-mono text-[8.5px] tracking-[0.07em] uppercase text-faint">{tx("required reserves ÷ deposits, weekly · what banks hold, not what the rule states")}</span>
+        <SectorPanel
+          title={tx("Reserves held against deposits")}
+          description={tx("Required reserves ÷ deposits, weekly: what banks hold, not what the rule states.")}
+        >
           <ReserveRatio series={ratios} />
-          <div className="mt-2 flex flex-wrap gap-4 border-t border-hair pt-1.5 font-mono text-[9px] text-faint">
+          <div className="mt-2 flex flex-wrap gap-4 border-t border-hair pt-1.5 font-mono text-[11.5px] text-faint">
             {ratios.at(-1)?.fx != null && (
               <span>{tx("FX ")}<b className="font-semibold text-foreground">{tx(ratios.at(-1)!.fx!.toFixed(1))}%</b></span>
             )}
@@ -483,23 +467,19 @@ export default async function RegulationPage() {
               </span>
             )}
           </div>
-        </div>
-      </div>
+        </SectorPanel>
+      </SectorGrid>
+      </SectorSection>
 
       {/* ── in force, by section ─────────────────────────────────────────── */}
       {sections.size > 0 && (
-        <>
-          <SecHead
-            title={tx("In force, by section")}
-            meta={tx("the same {0} rules, grouped for reference", {0: changelog.length})}
-            className="mt-7 mb-2.5"
-          />
-          <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-3">
+        <SectorSection id="in-force" title={tx("In force, by section")} description={tx("The same {0} rules, grouped for reference.", {0: changelog.length})}>
+          <div className="grid grid-cols-1 gap-x-8 gap-y-5 rounded-[10px] border border-border bg-card px-5 py-4 sm:grid-cols-2 xl:grid-cols-3">
             {[...sections.entries()].map(([name, items]) => (
               <div key={name}>
                 <h4 className="mb-1 text-[11.5px] font-bold text-foreground">
                   {tx(name)}
-                  <span className="ml-1 font-mono text-[8.5px] font-normal text-faint">{tx(items.length)}</span>
+                  <span className="ml-1 font-mono text-[11px] font-normal text-faint">{tx(items.length)}</span>
                 </h4>
                 <ul>
                   {items.map((r, i) => (
@@ -508,7 +488,7 @@ export default async function RegulationPage() {
                       className="border-t border-hair py-1.5 text-[11.5px] leading-snug text-muted-foreground"
                     >
                       {tx(r.text.length > 150 ? `${r.text.slice(0, 148)}…` : r.text)}
-                      <span className="ml-1 font-mono text-[8.5px] whitespace-nowrap text-faint">
+                      <span className="ml-1 font-mono text-[11px] whitespace-nowrap text-faint">
                         {tx(shortDate(r.date))}
                       </span>
                     </li>
@@ -532,7 +512,7 @@ export default async function RegulationPage() {
               <div key={s.t} className="border-l-2 border-border pl-3">
                 <h4 className="mb-1 text-[11.5px] font-bold text-faint">
                   {tx(s.t)}
-                  <span className="ml-1.5 border border-negative px-1 py-px font-mono text-[8px] font-semibold tracking-[0.06em] uppercase text-negative">{tx("no source")}</span>
+                  <span className="ml-1.5 border border-negative px-1 py-px text-[12px] font-semibold text-negative">{tx("no source")}</span>
                 </h4>
                 <p className="text-[11.5px] leading-snug text-faint">
                   {tx(s.d)}{tx(" Published in")}{" "}
@@ -540,13 +520,13 @@ export default async function RegulationPage() {
               </div>
             ))}
           </div>
-        </>
+        </SectorSection>
       )}
 
       {/* ── ahead / licensing / related ──────────────────────────────────── */}
-      <div className="mt-7 grid grid-cols-1 gap-x-10 gap-y-6 lg:grid-cols-3">
-        <div>
-          <SecHead title={tx("What binds next")} meta={tx("dates the instruments state")} className="mb-2" />
+      <SectorSection id="ahead" title={tx("Ahead")}>
+      <SectorGrid>
+        <SectorPanel title={tx("What binds next")} description={tx("Dates the instruments themselves state.")}>
           <table className="w-full border-collapse">
             <tbody>
               {reserves?.bindsOn && (
@@ -580,14 +560,9 @@ export default async function RegulationPage() {
               </tr>
             </tbody>
           </table>
-        </div>
+        </SectorPanel>
 
-        <div>
-          <SecHead
-            title={tx("Newly licensed banks")}
-            meta={tx("BDDK licensing · not yet in the sector figures")}
-            className="mb-2"
-          />
+        <SectorPanel title={tx("Newly licensed banks")} description={tx("BDDK licences for banks not yet in the sector figures.")}>
           <table className="w-full border-collapse">
             <tbody>
               {lic.slice(0, 5).map((r) => (
@@ -595,13 +570,13 @@ export default async function RegulationPage() {
                   <td className="border-b border-hair py-1.5">
                     <span className="text-[12.5px] font-medium text-foreground">{tx(r.institution)}</span>
                     <span
-                      className={`ml-1.5 inline-block border px-1 py-px align-[1px] font-mono text-[9px] font-semibold ${
+                      className={`ml-1.5 inline-block border px-1 py-px align-[1px] font-mono text-[11.5px] font-semibold ${
                         r.ticker ? "border-border text-muted-foreground" : "border-warning text-warning"
                       }`}
                     >
                       {tx(r.ticker ?? "not yet reporting")}
                     </span>
-                    <span className="block font-mono text-[9px] text-faint">
+                    <span className="block font-mono text-[11.5px] text-faint">
                       #{tx(r.decision.decisionNo)} · {tx(LICENCE_LABEL[r.kind])}
                     </span>
                   </td>
@@ -613,30 +588,38 @@ export default async function RegulationPage() {
             </tbody>
           </table>
           <p className="mt-2 text-[12px] leading-snug text-muted-foreground">{tx("A licence appears here before the bank files its first statement. The lag is the time from the board's decision to its publication.")}</p>
+        </SectorPanel>
+      </SectorGrid>
+      </SectorSection>
+
+      <SectorSection
+        id="archive"
+        title={tx("The archive")}
+        description={<>{tx(heldTotal.toLocaleString())}{tx(" releases, dated by the day the decision was taken. BDDK publishes its board decisions a mean of")}{" "}
+          <b className="font-semibold text-foreground">{tx(meanLag)}{tx(" days")}</b>{tx(" after taking them, in irregular batches — a decision surfacing this month may be over a year old. Open any row to read the regulator's own words.")}</>}
+      >
+        <div className="rounded-[10px] border border-border bg-card px-5 py-4">
+          <Archive rows={rows} held={heldTotal} />
         </div>
+      </SectorSection>
 
-        <div>
-          <SecHead title={tx("Related")} meta={tx("what these rules do to the sector")} className="mb-2" />
-          <p className="text-[12px] leading-relaxed text-muted-foreground">{tx("Reserves held at the central bank, the pass-through from the policy rate into deposit and loan pricing, and the FX-protected deposit stock are covered on")}{" "}
-            <Link href="/liquidity" className="font-semibold text-primary">{tx("Liquidity")}</Link>,{" "}
-            <Link href="/rates" className="font-semibold text-primary">{tx("Rates")}</Link>{tx(" and")}{" "}
-            <Link href="/deposits" className="font-semibold text-primary">{tx("Deposits")}</Link>.
-          </p>
-        </div>
-      </div>
-
-      <Depth>
-        <p className="mb-3 max-w-[80ch] text-[12px] leading-relaxed text-muted-foreground">
-          {tx(heldTotal.toLocaleString())}{tx(" releases, dated by the day the decision was taken. BDDK publishes its board decisions a mean of")}{" "}
-          <b className="font-semibold text-foreground">{tx(meanLag)}{tx(" days")}</b>{tx(" after taking them, in irregular batches — a decision surfacing this month may be over a year old. Open any row to read the regulator's own words.")}</p>
-        <Archive rows={rows} held={heldTotal} />
-      </Depth>
-
-      <Colophon>{tx("The state band and the loan growth caps are parsed from the instruments' own text; the policy rate is reconciled against EVDS TP.PY.P02.1H")}{briefing && (
+      <SectorSection id="method" title={tx("How this page is compiled")}>
+        <p className="max-w-[90ch] text-[14px] leading-relaxed text-muted-foreground">{tx("The state today and the loan growth caps are parsed from the instruments' own text, and the policy rate is checked against the central bank's published series.")}{briefing && (
           <>
-            {" "}{tx("· the changelog is summarised from those instruments by an AI model over")}{" "}
-            {tx(briefing.item_count)}{tx(" releases, every claim source-linked and cross-checked against the parsed parameter where one exists (")}{tx(nAgree)}{tx(" match, ")}{tx(nConflict)}{tx(" conflicts)")}</>
-        )}{" "}{tx("· capital-adequacy and credit-card rules are published in BDDK Tebliğ / Resmî Gazete, which this site does not ingest, and are left empty · reserves ÷ deposits from the weekly BDDK bulletin · decision dates parsed from BDDK titles")}</Colophon>
-    </main>
+            {" "}{tx("The changelog is summarised from those instruments by an AI model over")}{" "}
+            {tx(briefing.item_count)}{tx(" releases, every claim source-linked and cross-checked against the parsed parameter where one exists (")}{tx(nAgree)}{tx(" match, ")}{tx(nConflict)}{tx(" conflicts).")}</>
+        )}{" "}{tx("Capital-adequacy and credit-card rules are published in BDDK Tebliğ and the Resmî Gazete, which this site does not ingest, so they are left empty. Reserves ÷ deposits come from the weekly BDDK bulletin, and decision dates are parsed from BDDK titles.")}</p>
+      </SectorSection>
+
+      <ReportDirectory
+        title="Related"
+        links={[
+          { href: "/funding", title: "Funding and liquidity", description: "Reserves at the central bank, deposits and liquidity" },
+          { href: "/rates", title: "Rates", description: "Deposit and loan rates against the policy rate" },
+          { href: "/news", title: "News", description: "Press coverage of the banks" },
+        ]}
+      />
+      <SectorFooter />
+    </SectorReport>
   );
 }

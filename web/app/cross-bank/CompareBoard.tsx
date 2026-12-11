@@ -34,7 +34,8 @@ import {
   normalizeColumn,
   quantile,
 } from "@/app/lib/heatmap-normalize";
-import { Depth, SecHead, Vital, Vitals } from "@/app/components/desk";
+import { Depth, Vital } from "@/app/components/desk";
+import { SectorMetrics, SectorSection } from "@/app/components/sector-report";
 import HeatmapView from "./HeatmapView";
 import type { PanelCell } from "./HeatmapOverTime";
 import { MAX_PICKS, PICK_COLORS, type BoardBank } from "./picks";
@@ -62,7 +63,7 @@ const DEFAULT_PICKS = ["AKBNK", "GARAN", "ISCTR", "YKBNK"];
 type FrameKey = "all" | "types" | "majors";
 const FRAME_LABELS: Record<FrameKey, string> = {
   all: "All banks",
-  types: "Their types",
+  types: "Same bank types",
   majors: "Majors ₺500bn+",
 };
 
@@ -302,78 +303,92 @@ export default function CompareBoard({
 
   return (
     <>
-      {/* ---- the bench ---- */}
-      <SecHead
-        title={tx("The matchup")}
-        meta={tx("pick up to four · the peer frame sets every axis, median and rank below")}
-        className="mb-3 mt-6"
-      />
-      <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-5">
-        {benchGroups.map((g) => (
-          <div key={g.code}>
-            <div className="mb-1.5 font-mono text-[8.5px] uppercase tracking-[0.08em] text-faint">
-              {tx(g.label)} <span className="text-faint">{tx(g.rows.length)}</span>
-            </div>
-            <div className="flex flex-wrap gap-x-1 gap-y-0.5">
-              {g.rows.map((b) => {
-                const i = picks.indexOf(b.ticker);
-                const on = i >= 0;
-                return (
-                  <button
-                    key={b.ticker}
-                    type="button"
-                    onClick={() => togglePick(b.ticker)}
-                    aria-pressed={on}
-                    title={tx(on ? tx("Drop {0} from the matchup", {0: b.name}) : tx("Add {0} to the matchup", {0: b.name}))}
-                    className={`border-b-[1.5px] px-0.5 pb-0.5 font-mono text-[10px] transition-colors ${
-                      on
-                        ? "font-semibold text-foreground"
-                        : "border-transparent text-muted-foreground hover:border-hair hover:text-foreground"
-                    }`}
-                    style={on ? { borderBottomColor: PICK_COLORS[i] } : undefined}
-                  >
-                    {on && (
-                      <span
-                        aria-hidden
-                        className="mr-1.5 inline-block size-1.5 rounded-full align-baseline"
-                        style={{ background: PICK_COLORS[i] }}
-                      />
-                    )}
-                    {tx(b.name)}
-                  </button>
-                );
-              })}
+      {/* ---- the matchup: picks + the frame they are measured against ---- */}
+      <section
+        aria-labelledby="matchup-title"
+        className="mt-[22px] rounded-[10px] border border-border bg-card"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-border px-5 py-4">
+          <div className="min-w-0">
+            <h2 id="matchup-title" className="text-[18px] font-semibold tracking-[-0.02em] text-foreground">
+              {tx("Banks in the matchup")}
+            </h2>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">
+              {tx("Pick up to four. The peer frame sets every axis, median and rank below.")}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span id="frame-label" className="text-[13px] text-muted-foreground">{tx("Measured against")}</span>
+            <div role="group" aria-labelledby="frame-label" className="inline-flex flex-wrap rounded-md border border-border bg-background p-0.5">
+              {(Object.keys(FRAME_LABELS) as FrameKey[]).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setFrame(k)}
+                  aria-pressed={frame === k}
+                  className={`rounded-[5px] px-3 py-1 text-[13px] font-medium transition-colors duration-150 ${
+                    frame === k
+                      ? "bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08)]"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {tx(FRAME_LABELS[k])}
+                  <span className="ml-1.5 font-normal tabular-nums text-faint">{tx(frameCounts[k])}</span>
+                </button>
+              ))}
             </div>
           </div>
-        ))}
-      </div>
-
-      {/* ---- the peer frame ---- */}
-      <SecHead
-        title={tx("The peer frame")}
-        meta={tx("who the picks are measured against")}
-        className="mb-3 mt-6 border-b border-hair pb-1.5"
-      />
-      <div className="-mt-1 mb-3 flex flex-wrap gap-x-5">
-        {(Object.keys(FRAME_LABELS) as FrameKey[]).map((k) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => setFrame(k)}
-            aria-pressed={frame === k}
-            className={`border-b-[1.5px] pb-0.5 font-mono text-[10.5px] transition-colors ${
-              frame === k
-                ? "border-foreground font-semibold text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {tx(FRAME_LABELS[k])} <span className="text-faint">{tx(frameCounts[k])}</span>
-          </button>
-        ))}
-      </div>
+        </div>
+        <div className="grid gap-x-8 gap-y-5 px-5 py-5 sm:grid-cols-2 lg:grid-cols-5">
+          {benchGroups.map((g) => (
+            <div key={g.code} className="min-w-0">
+              <div className="mb-2 text-[12.5px] font-semibold text-muted-foreground">
+                {tx(g.label)} <span className="ml-1 font-normal tabular-nums text-faint">{tx(g.rows.length)}</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {g.rows.map((b) => {
+                  const i = picks.indexOf(b.ticker);
+                  const on = i >= 0;
+                  return (
+                    <button
+                      key={b.ticker}
+                      type="button"
+                      onClick={() => togglePick(b.ticker)}
+                      aria-pressed={on}
+                      title={tx(on ? tx("Drop {0} from the matchup", {0: b.name}) : tx("Add {0} to the matchup", {0: b.name}))}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-[3px] text-[12.5px] transition-colors duration-150 ${
+                        on
+                          ? "font-medium text-foreground"
+                          : "border-border text-muted-foreground hover:border-faint hover:text-foreground"
+                      }`}
+                      style={
+                        on
+                          ? {
+                              borderColor: PICK_COLORS[i],
+                              background: `color-mix(in srgb, ${PICK_COLORS[i]} 9%, var(--card))`,
+                            }
+                          : undefined
+                      }
+                    >
+                      {on && (
+                        <span
+                          aria-hidden
+                          className="inline-block size-2 shrink-0 rounded-full"
+                          style={{ background: PICK_COLORS[i] }}
+                        />
+                      )}
+                      {tx(b.name)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {/* ---- the vitals, over the frame ---- */}
-      <Vitals cols={6}>
+      <SectorMetrics title="The peer frame">
         <Vital
           label={tx("In the matchup")}
           value={String(picks.length)}
@@ -397,7 +412,7 @@ export default function CompareBoard({
           decimals={1}
           note={
             bestOf("roe") ? (
-              <>{tx("highest: ")}<b className="font-semibold text-foreground">{tx(bestOf("roe")!.name)}</b>{" "}
+              <>{tx("Highest: ")}<b className="font-semibold text-foreground">{tx(bestOf("roe")!.name)}</b>{" "}
                 {tx((((rawOf(bestOf("roe")!.ticker, "roe") ?? 0) as number) * 100).toFixed(1))}%
               </>
             ) : (
@@ -412,7 +427,7 @@ export default function CompareBoard({
           series={medianSeries("npl_ratio")}
           note={
             bestOf("npl_ratio") ? (
-              <>{tx("cleanest:")}{" "}
+              <>{tx("Cleanest:")}{" "}
                 <b className="font-semibold text-foreground">{tx(bestOf("npl_ratio")!.name)}</b>{" "}
                 {tx((((rawOf(bestOf("npl_ratio")!.ticker, "npl_ratio") ?? 0) as number) * 100).toFixed(2))}%
               </>
@@ -426,7 +441,7 @@ export default function CompareBoard({
           value={medOf("nim") != null ? ((medOf("nim") as number) * 100).toFixed(2) : "—"}
           unit="%"
           series={medianSeries("nim")}
-          note="TTM net interest ÷ avg assets"
+          note="TTM net interest ÷ average assets"
         />
         <Vital
           label={tx("Median cost of risk")}
@@ -439,7 +454,7 @@ export default function CompareBoard({
           series={medianSeries("cost_of_risk")}
           note={
             bestOf("cost_of_risk") ? (
-              <>{tx("lowest:")}{" "}
+              <>{tx("Lowest:")}{" "}
                 <b className="font-semibold text-foreground">{tx(bestOf("cost_of_risk")!.name)}</b>{" "}
                 {tx((((rawOf(bestOf("cost_of_risk")!.ticker, "cost_of_risk") ?? 0) as number) * 100).toFixed(2))}%
               </>
@@ -457,17 +472,22 @@ export default function CompareBoard({
             conc ? (
               <>
                 <b className="font-semibold text-foreground">{tx(conc.leader.b.name)}</b>{tx(" holds")}{" "}
-                {tx((conc.leader.s * 100).toFixed(1))}{tx("% of the frame’s assets")}</>
+                {tx((conc.leader.s * 100).toFixed(1))}{tx("% of the frame’s assets.")}</>
             ) : (
               "Σ share² × 10,000"
             )
           }
         />
-      </Vitals>
+      </SectorMetrics>
 
-      {/* ---- the read ---- */}
+      {/* ---- the scorecard, opened by the read ---- */}
+      <SectorSection
+        id="scorecard"
+        title={tx("Scorecard")}
+        description={
+          <>
       {read.widest && (
-        <p className="mt-4 max-w-[82ch] border-l-2 border-foreground pl-3 text-[13.5px] leading-relaxed text-foreground">{tx("Across ")}<span className="font-mono tabular-nums">{tx(read.judged)}</span>{tx(" directional metrics,")}{" "}
+        <p>{tx("Across ")}<span className="font-mono tabular-nums">{tx(read.judged)}</span>{tx(" directional metrics,")}{" "}
           <b className="font-semibold">{tx(nameOf(read.ranked[0]))}</b>{tx(" takes")}{" "}
           <span className="font-mono tabular-nums">{tx(read.wins.get(read.ranked[0]) ?? 0)}</span>
           {read.ranked[1] && (
@@ -489,13 +509,13 @@ export default function CompareBoard({
             {tx(Math.round((read.widest as { rel: number }).rel * 100))}%
           </span>{" "}{tx("of the entire range across the frame.")}</p>
       )}
-
-      {/* ---- the scorecard ---- */}
-      <SecHead
-        title={tx("The scorecard")}
-        meta={tx("each metric on its own value axis — every peer a tick, the median marked, your picks as dots")}
-        className="mb-2 mt-7 border-b border-hair pb-1.5"
-      />
+            <p className="mt-1 text-[13px] text-faint">
+              {tx("Each metric on its own axis: every bank in the frame is a tick, the median is marked, your picks are dots.")}
+            </p>
+          </>
+        }
+      >
+      <div className="rounded-[10px] border border-border bg-card px-5 pb-4 pt-3">
       <ScrollX label={tx("Scorecard — scrolls horizontally")}>
         <div className="min-w-[820px]">
           {/* header */}
@@ -503,22 +523,22 @@ export default function CompareBoard({
             className="grid items-end border-b border-border pb-1.5"
             style={{ gridTemplateColumns: gridCols }}
           >
-            <div className="font-mono text-[8.5px] uppercase tracking-[0.08em] text-faint">{tx("Metric")}</div>
-            <div className="font-mono text-[8.5px] uppercase tracking-[0.08em] text-faint">{tx("Where they sit in the frame")}</div>
+            <div className="text-[12px] font-medium text-faint">{tx("Metric")}</div>
+            <div className="text-[12px] font-medium text-faint">{tx("Where they sit in the frame")}</div>
             {picks.map((t, i) => (
               <div key={t} className="pl-2.5 text-right">
                 <div
-                  className="font-mono text-[10px] font-semibold"
+                  className="text-[12.5px] font-semibold"
                   style={{ color: PICK_COLORS[i] }}
                 >
                   {tx(t)}
                 </div>
-                <div className="truncate text-[10px] leading-tight text-muted-foreground">
+                <div className="truncate text-[11.5px] leading-tight text-muted-foreground">
                   {tx(nameOf(t))}
                 </div>
               </div>
             ))}
-            <div className="pl-3 text-right font-mono text-[8.5px] uppercase tracking-[0.08em] text-faint">
+            <div className="pl-3 text-right text-[12px] font-medium text-faint">
               {tx(picks.length === 2 ? `Δ ${picks[0]}−${picks[1]}` : "Set spread")}
             </div>
           </div>
@@ -528,11 +548,11 @@ export default function CompareBoard({
             if (!rows.length) return null;
             return (
               <div key={fam}>
-                <div className="pb-1 pt-4">
-                  <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.09em] text-foreground">
+                <div className="border-b border-border pb-1.5 pt-5">
+                  <span className="text-[13px] font-semibold text-foreground">
                     {tx(fam)}
                   </span>
-                  <span className="ml-2 font-mono text-[8.5px] text-faint">
+                  <span className="ml-2 text-[12px] text-faint">
                     {tx(rows.length)}{tx(" metric")}{tx(rows.length > 1 ? "s" : "")}
                   </span>
                 </div>
@@ -617,17 +637,17 @@ export default function CompareBoard({
                   return (
                     <div
                       key={m.key}
-                      className="grid items-center border-b border-hair py-2"
+                      className="grid items-center border-b border-hair py-2.5"
                       style={{ gridTemplateColumns: gridCols }}
                     >
                       <div className="pr-3.5">
-                        <div className="text-[12.5px] font-medium leading-tight text-foreground">
+                        <div className="text-[13.5px] font-medium leading-tight text-foreground">
                           {tx(m.label)}
                           <span className="ml-1 font-normal text-faint" title={tx(dirNote)}>
                             {tx(arrow)}
                           </span>
                         </div>
-                        <div className="mt-0.5 font-mono text-[8.5px] leading-snug text-faint">
+                        <div className="mt-1 text-[11.5px] leading-snug text-faint">
                           {tx(m.rule)}
                         </div>
                       </div>
@@ -668,7 +688,7 @@ export default function CompareBoard({
                               style={{ left: at(c.med) }}
                             />
                             <div
-                              className="absolute top-px whitespace-nowrap font-mono text-[8px] tracking-[0.05em] text-faint"
+                              className="absolute -top-0.5 whitespace-nowrap text-[11px] tabular-nums text-faint"
                               style={{
                                 left: at(c.med),
                                 transform:
@@ -695,7 +715,7 @@ export default function CompareBoard({
                                 />
                               );
                             })}
-                            <div className="absolute left-1.5 top-8 font-mono text-[8.5px] text-faint">
+                            <div className="absolute left-1.5 top-8 text-[11px] tabular-nums text-faint">
                               {outLo.length > 0 && (
                                 <>
                                   <span className="cursor-help text-faint" title={tx("beyond the axis — {0}", {0: cut(outLo)})}>
@@ -706,7 +726,7 @@ export default function CompareBoard({
                               )}
                               {tx(formatMetricValue(lo, m.unit, m.decimals))}
                             </div>
-                            <div className="absolute right-1.5 top-8 font-mono text-[8.5px] text-faint">
+                            <div className="absolute right-1.5 top-8 text-[11px] tabular-nums text-faint">
                               {tx(formatMetricValue(hi, m.unit, m.decimals))}
                               {outHi.length > 0 && (
                                 <>
@@ -719,7 +739,7 @@ export default function CompareBoard({
                             </div>
                           </>
                         ) : (
-                          <div className="absolute left-1.5 top-5 font-mono text-[8.5px] text-faint">{tx("only ")}{tx(c.n)}{tx(" bank")}{tx(c.n === 1 ? "" : "s")}{tx(" filed this in the frame")}</div>
+                          <div className="absolute left-1.5 top-5 text-[11.5px] text-faint">{tx("only ")}{tx(c.n)}{tx(" bank")}{tx(c.n === 1 ? "" : "s")}{tx(" filed this in the frame")}</div>
                         )}
                       </div>
 
@@ -730,19 +750,19 @@ export default function CompareBoard({
                         return (
                           <div key={t} className="pl-2.5 text-right">
                             <div
-                              className="font-mono text-[12.5px] font-semibold tabular-nums leading-tight"
+                              className="text-[14px] font-semibold tabular-nums leading-tight"
                               style={{ color: v == null ? "var(--faint)" : PICK_COLORS[i] }}
                             >
                               {tx(formatMetricValue(v, m.unit, m.decimals))}
                             </div>
-                            <div className="font-mono text-[8.5px] leading-snug text-faint">
+                            <div className="mt-0.5 text-[11.5px] tabular-nums leading-snug text-faint">
                               {tx(v == null ? "not filed" : `${r}/${c.n}`)}
                             </div>
                           </div>
                         );
                       })}
 
-                      <div className="pl-3 text-right font-mono text-[11.5px] tabular-nums">
+                      <div className="pl-3 text-right text-[13px] tabular-nums">
                         {tx(tail)}
                       </div>
                     </div>
@@ -754,7 +774,9 @@ export default function CompareBoard({
         </div>
       </ScrollX>
 
-      <p className="mt-2.5 font-mono text-[8.5px] leading-relaxed tracking-[0.04em] text-faint">{tx("Axis runs the peer frame’s range, clipped to the Tukey whiskers (q₁/q₃ ± 1.5 × IQR) where a lone freak value would otherwise flatten the field — clipped peers are counted at the edge (")}<span className="text-faint">‹3</span>{tx("), and a pick is never clipped out of view. Shaded band is the interquartile range. Assets use a log axis. Ranks are the same percentile rule the grid below colours by.")}</p>
+      <p className="mt-4 max-w-[110ch] border-t border-hair pt-3 text-[12px] leading-relaxed text-faint">{tx("Axis runs the peer frame’s range, clipped to the Tukey whiskers (q₁/q₃ ± 1.5 × IQR) where a lone freak value would otherwise flatten the field — clipped peers are counted at the edge (")}<span className="text-faint">‹3</span>{tx("), and a pick is never clipped out of view. Shaded band is the interquartile range. Assets use a log axis. Ranks are the same percentile rule the grid below colours by.")}</p>
+      </div>
+      </SectorSection>
 
       {/* ---- the evidence ---- */}
       <Depth>

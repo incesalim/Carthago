@@ -39,14 +39,14 @@ export function DeskHeader({
   return (
     <header data-desk-header>
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h1 className="text-[24px] font-bold tracking-tight text-foreground">{tx(title)}</h1>
+        <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.03em] text-foreground">{tx(title)}</h1>
         {record && (
-          <span className="font-mono text-[9.5px] uppercase tracking-[0.07em] text-muted-foreground">
+          <span className="text-[13px] text-muted-foreground">
             {tx(record)}
           </span>
         )}
         {right && (
-          <span className="ml-auto hidden font-mono text-[9px] uppercase tracking-[0.05em] text-faint sm:inline">
+          <span className="ml-auto hidden text-[12px] text-faint sm:inline">
             {tx(right)}
           </span>
         )}
@@ -85,7 +85,7 @@ export function ObservationRail({
       {items.map((item, index) => (
         <div
           key={`${item.cadence}-${item.role ?? ""}-${item.asOf ?? ""}-${index}`}
-          className="flex flex-wrap items-baseline gap-x-1.5 border-r border-hair px-2.5 py-1.5 font-mono text-[8.5px] uppercase tracking-[0.05em] text-faint first:pl-0 last:border-r-0"
+          className="flex flex-wrap items-baseline gap-x-1.5 border-r border-hair px-3 py-2 text-[12px] text-muted-foreground first:pl-0 last:border-r-0"
         >
           <ObservationText item={item} />
         </div>
@@ -110,8 +110,8 @@ export function CadenceBand({
   return (
     <section data-cadence-band className={cn("mt-8 border-t border-hair pt-2.5", className)}>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 className="text-[13.5px] font-bold text-foreground">{tx(title)}</h2>
-        <span className="flex flex-wrap items-baseline gap-x-1.5 font-mono text-[8.5px] uppercase tracking-[0.06em] text-faint">
+        <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">{tx(title)}</h2>
+        <span className="flex flex-wrap items-baseline gap-x-1.5 text-[12px] text-faint">
           <ObservationText item={observation} />
         </span>
       </div>
@@ -134,9 +134,9 @@ export function EvidenceSection({
   return (
     <section className="mt-8 border-t border-hair pt-2.5">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 className="text-[13.5px] font-bold text-foreground">{tx(title)}</h2>
+        <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">{tx(title)}</h2>
         {meta && (
-          <span className="ml-auto font-mono text-[8.5px] uppercase tracking-[0.07em] text-faint">
+          <span className="ml-auto text-[12px] text-faint">
             {tx(meta)}
           </span>
         )}
@@ -161,7 +161,7 @@ export function Tape({ items }: { items: TapeEntry[] }) {
     <div className="mt-3 flex gap-5 overflow-x-auto whitespace-nowrap border-y border-border py-2 font-mono text-[11px]">
       {items.map((it) => (
         <div key={it.k} className="flex items-baseline gap-1.5">
-          <span className="text-[9px] tracking-[0.05em] text-faint">{tx(it.k)}</span>
+          <span className="text-[11.5px] text-faint">{tx(it.k)}</span>
           <span className="font-semibold text-foreground">{tx(it.v)}</span>
           {it.chg != null && (
             <span className={it.chg >= 0 ? "text-positive" : "text-negative"}>
@@ -199,7 +199,7 @@ export function SecHead({
   const tx = useText();
   return (
     <div data-section-head className={cn("flex flex-wrap items-baseline gap-x-3 gap-y-1", className)}>
-      <h2 className="text-[13.5px] font-bold text-foreground">{tx(title)}</h2>
+      <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">{tx(title)}</h2>
       {href && (
         <Link href={href} className="text-[11px] font-semibold text-primary">
           {tx(hrefLabel ?? "→")}
@@ -207,7 +207,7 @@ export function SecHead({
       )}
       {action}
       {meta && (
-        <span className="ml-auto font-mono text-[8.5px] uppercase tracking-[0.07em] text-faint">
+        <span className="ml-auto text-[12px] text-faint">
           {tx(meta)}
         </span>
       )}
@@ -236,15 +236,15 @@ export function LayerHead({
     <div id={id} data-layer-head className={cn("grid gap-x-4 gap-y-1 border-t-2 border-foreground pt-3 sm:grid-cols-[2.25rem_minmax(0,1fr)_auto] sm:items-start", className)}>
       <span className="font-mono text-[10px] font-semibold tracking-[0.12em] text-faint">{index}</span>
       <div className="min-w-0">
-        <h2 className="text-[20px] font-bold tracking-tight text-foreground">{tx(title)}</h2>
+        <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-foreground">{tx(title)}</h2>
         {description && (
-          <p className="mt-0.5 max-w-[80ch] text-[11px] leading-relaxed text-muted-foreground">
+          <p className="mt-1 max-w-[80ch] text-[13px] leading-relaxed text-muted-foreground">
             {tx(description)}
           </p>
         )}
       </div>
       {meta && (
-        <span className="font-mono text-[8.5px] uppercase tracking-[0.07em] text-faint sm:text-right">
+        <span className="text-[12px] text-faint sm:text-right">
           {tx(meta)}
         </span>
       )}
@@ -355,10 +355,10 @@ export function Vital({
       title={title || undefined}
       className="min-w-0 border-b border-r border-hair px-4 py-4 max-sm:odd:pl-0 sm:first:pl-0"
     >
-      <div data-vital-label className="text-[11px] font-medium text-muted-foreground">{tx(label)}</div>
+      <div data-vital-label className="text-[12.5px] font-medium text-muted-foreground">{tx(label)}</div>
       <div data-vital-value className="mt-0.5 font-mono text-[24px] font-semibold tracking-tight text-foreground">
         {tx(value)}
-        {unit && <small className="ml-0.5 text-[11px] font-normal text-faint">{tx(unit)}</small>}
+        {unit && <small className="ml-0.5 text-[12px] font-normal text-faint">{tx(unit)}</small>}
       </div>
       {series && series.length > 0 && (
         // A sparkline is a compact trend glyph, not a full-width chart. Capping
@@ -373,7 +373,7 @@ export function Vital({
         </div>
       )}
       {tx(peer)}
-      {note && !noteTitle && <div data-vital-note className="mt-1.5 text-[9.5px] leading-snug text-faint">{tx(note)}</div>}
+      {note && !noteTitle && <div data-vital-note className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{tx(note)}</div>}
     </div>
   );
 }
@@ -400,7 +400,7 @@ export function PeerBar({
   const span = hi - lo || 1;
   const pos = (v: number) => Math.max(0, Math.min(100, ((v - lo) / span) * 100));
   return (
-    <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[9px] text-faint">
+    <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[11px] text-faint">
       <span className="relative h-[3px] flex-1 bg-muted">
         <span
           className="absolute inset-y-0 left-0 bg-data"
@@ -433,12 +433,12 @@ export function Levels({
           key={it.k}
           className="border-r border-hair px-4 py-2.5 last:border-r-0 max-sm:odd:pl-0 sm:first:pl-0"
         >
-          <div className="font-mono text-[8.5px] uppercase tracking-[0.07em] text-faint">
+          <div className="text-[12px] text-faint">
             {tx(it.k)}
           </div>
           <div className="mt-0.5 font-mono text-[15px] font-semibold text-foreground">
             {tx(it.v)}
-            {it.unit && <small className="ml-0.5 text-[9.5px] font-normal text-faint">{tx(it.unit)}</small>}
+            {it.unit && <small className="ml-0.5 text-[11px] font-normal text-faint">{tx(it.unit)}</small>}
           </div>
         </div>
       ))}
@@ -477,7 +477,7 @@ export function Movers({ from, to, rows }: { from: string; to: string; rows: Mov
             <th
               key={h}
               className={cn(
-                "border-b border-foreground pb-1.5 font-mono text-[8.5px] font-normal uppercase tracking-[0.07em] text-faint",
+                "border-b border-foreground pb-1.5 text-[12px] font-medium text-faint",
                 i === 0 ? "text-left" : "text-right",
               )}
             >
@@ -501,7 +501,7 @@ export function Movers({ from, to, rows }: { from: string; to: string; rows: Mov
               <td className="border-b border-hair py-1.5 pr-2 text-[12.5px] font-medium text-foreground">
                 {tx(r.label)}
                 {r.note && (
-                  <span className="block text-[10px] font-normal text-faint">{tx(r.note)}</span>
+                  <span className="block text-[11.5px] font-normal text-faint">{tx(r.note)}</span>
                 )}
               </td>
               <td className="border-b border-hair py-1.5 text-right font-mono text-[11.5px] text-faint">
@@ -563,7 +563,7 @@ export function Compare({
             <th
               key={h}
               className={cn(
-                "border-b border-foreground pb-1.5 font-mono text-[8.5px] font-normal uppercase tracking-[0.07em] text-faint",
+                "border-b border-foreground pb-1.5 text-[12px] font-medium text-faint",
                 i === 0 ? "text-left" : "text-right",
               )}
             >
@@ -580,7 +580,7 @@ export function Compare({
               <td className="border-b border-hair py-1.5 pr-2 text-[12.5px] text-foreground">
                 {tx(r.label)}
                 {r.note && (
-                  <span className="block text-[10px] text-faint">{tx(r.note)}</span>
+                  <span className="block text-[11.5px] text-faint">{tx(r.note)}</span>
                 )}
               </td>
               <td className="border-b border-hair py-1.5 pl-2 text-right font-mono text-[12px] font-semibold text-foreground">
@@ -623,10 +623,10 @@ export function Transmission({ items }: { items: TransmissionItem[] }) {
           className="grid grid-cols-[minmax(100px,3fr)_minmax(180px,8fr)] gap-3.5 border-b border-hair py-2"
         >
           <div>
-            <div className="text-[10.5px] text-muted-foreground">{tx(it.k)}</div>
+            <div className="text-[12px] text-muted-foreground">{tx(it.k)}</div>
             <div className="mt-0.5 font-mono text-[15px] font-semibold text-foreground">
               {tx(it.v)}
-              {it.unit && <small className="ml-0.5 text-[9.5px] font-normal text-faint">{tx(it.unit)}</small>}
+              {it.unit && <small className="ml-0.5 text-[11px] font-normal text-faint">{tx(it.unit)}</small>}
             </div>
           </div>
           <p className="text-[12px] leading-relaxed text-foreground">{tx(it.effect)}</p>
@@ -681,7 +681,7 @@ export function Flags({
             <div>{tx(f.active ? f.body : f.clear)}
               <details className="mt-2 text-[11px] text-muted-foreground">
                 <summary className="w-fit cursor-pointer underline decoration-border underline-offset-4">{tx("Monitoring criterion")}</summary>
-                <p className="mt-2 break-words font-mono text-[10px]">{tx(f.rule)}</p>
+                <p className="mt-2 break-words text-[11px]">{tx(f.rule)}</p>
               </details>
             </div>
           </div>
@@ -692,7 +692,7 @@ export function Flags({
 
   const clearedList = showCleared && cleared.length > 0 && (
     <>
-      <h5 className="mb-1 mt-3 font-mono text-[8px] uppercase tracking-[0.1em] text-faint">{tx("Rules that did not fire")}</h5>
+      <h5 className="mb-1 mt-3 text-[12px] font-semibold text-muted-foreground">{tx("Rules that did not fire")}</h5>
       <table className="w-full border-collapse">
         <tbody>
           {cleared.map((f) => (
@@ -703,7 +703,7 @@ export function Flags({
               <td className="border-b border-hair py-1.5 pr-2 text-[11.5px] leading-snug text-muted-foreground">
                 {tx(f.clear)}
               </td>
-              <td className="border-b border-hair py-1.5 text-right align-top font-mono text-[8px] whitespace-nowrap text-faint">
+              <td className="border-b border-hair py-1.5 text-right align-top text-[11px] whitespace-nowrap text-faint">
                 {tx(f.rule)}
               </td>
             </tr>
@@ -735,7 +735,7 @@ export function Flags({
           </span>
           <p className="text-[12px] leading-relaxed">
             {tx(f.body)}
-            <span className="mt-0.5 block font-mono text-[8px] text-faint">{tx(f.rule)}</span>
+            <span className="mt-0.5 block text-[11px] text-faint">{tx(f.rule)}</span>
           </p>
         </div>
       ))}
@@ -759,14 +759,14 @@ export function Standings({ groups }: { groups: StandingsGroup[] }) {
     <div>
       {groups.map((g) => (
         <React.Fragment key={g.heading}>
-          <h5 className="mb-1 mt-2.5 font-mono text-[8px] uppercase tracking-[0.1em] text-faint first:mt-0">
+          <h5 className="mb-1 mt-2.5 text-[12px] font-semibold text-muted-foreground first:mt-0">
             {tx(g.heading)}
           </h5>
           <table className="w-full border-collapse">
             <tbody>
               {g.rows.map((r) => (
                 <tr key={r.name}>
-                  <td className="w-5 border-b border-hair py-1 font-mono text-[9.5px] text-faint">
+                  <td className="w-5 border-b border-hair py-1 font-mono text-[11px] text-faint">
                     {tx(r.rank)}
                   </td>
                   <td className="border-b border-hair py-1 text-[12px] text-foreground">{tx(r.name)}</td>
@@ -876,7 +876,7 @@ export function ChartRow({
     <div data-chart-row className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       {children && <div className="lg:col-span-2">{children}</div>}
       <div className="lg:pt-1">
-        <h5 className="mb-1 font-mono text-[8px] uppercase tracking-[0.1em] text-faint">
+        <h5 className="mb-1 text-[12px] font-semibold text-muted-foreground">
           {tx(keys.length > 1 ? tx("Latest · {0} · Δ {1}", {0: latestPeriod ?? "", 1: deltaLabel}) : tx("The read · {0}", {0: latestPeriod ?? ""}))}
         </h5>
         <table className="w-full border-collapse">
@@ -887,7 +887,7 @@ export function ChartRow({
                 <td className="border-b border-hair py-1.5 text-right font-mono text-[12px] font-semibold text-foreground">
                   {tx(r.value)}
                 </td>
-                <td className="w-16 border-b border-hair py-1.5 text-right font-mono text-[10.5px] text-faint">
+                <td className="w-16 border-b border-hair py-1.5 text-right font-mono text-[11.5px] text-faint">
                   {tx(r.delta)}
                 </td>
               </tr>
@@ -959,10 +959,10 @@ export function ChartFoot({
     items.push({ k: "Low", v: `${tx(labels[bottom.code] ?? bottom.code)} ${f(bottom.value)}` });
 
   return (
-    <div data-chart-foot className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[9px] text-faint">
+    <div data-chart-foot className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-faint">
       {items.map((it) => (
         <span key={it.k} className="flex items-baseline gap-1.5">
-          <span className="uppercase tracking-[0.07em]">{tx(it.k)}</span>
+          <span>{tx(it.k)}</span>
           <b className="font-semibold text-foreground">{tx(it.v)}</b>
         </span>
       ))}
@@ -992,10 +992,10 @@ export function Depth({
       <div className="grid gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-[20px] font-bold tracking-tight text-foreground">{tx("All series")}</h2>
+            <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-foreground">{tx("All series")}</h2>
             {action && <span className="max-w-full">{action}</span>}
           </div>
-          <p className="mt-0.5 max-w-[80ch] text-[11px] leading-relaxed text-muted-foreground">
+          <p className="mt-1 max-w-[80ch] text-[13px] leading-relaxed text-muted-foreground">
             {tx("Full history, bank-group comparisons and detailed breakdowns.")}
           </p>
         </div>
@@ -1014,7 +1014,7 @@ export function Depth({
 export function Colophon({ children }: { children?: React.ReactNode }) {
   const tx = useText();
   return (
-    <footer className="mt-8 border-t border-border pt-2.5 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.04em] text-faint">
+    <footer className="mt-10 border-t border-border pt-4 text-[12px] leading-relaxed text-faint">
       {tx(children ??
         // BIST was removed from this list on 2026-08-04. The lane was retired on
         // 2026-08-01 because Yahoo's terms forbid redistribution, and the colophon

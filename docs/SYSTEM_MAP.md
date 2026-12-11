@@ -62,7 +62,7 @@ Each owns its own staging DB, R2 snapshot and concurrency group.
 
 | Lane | Staging DB | R2 snapshot | Lock | Writes |
 |---|---|---|---|---|
-| **Bulletin / macro** | `data/bddk_data.db` | `state/bddk_data.db.gz` | `bddk-pipeline` | BDDK bulletins, EVDS, TBB/TKBB, KAP, TEFAS, TÜİK, news, earnings, rates, calendar |
+| **Bulletin / macro** | `data/bddk_data.db` | `state/bddk_data.db.gz` | `bddk-pipeline` | BDDK bulletins, EVDS, TBB/TKBB, KAP, TEFAS, TÜİK, FinTürk, news, earnings, rates, calendar |
 | **Audit reports** | `data/bank_audit.db` | `state/bank_audit.db.gz` | `bddk-audit` | `bank_audit_*` tables only |
 
 They share **only** the D1 sink, where they write a disjoint set of tables with
@@ -98,6 +98,7 @@ One package per lane. A package holds the source client/parser/extractor; its
 | `src/transcripts/` | Earnings-call transcripts | `bank_call_transcripts` | `update_transcripts.py` |
 | `src/faaliyet/` | Annual-report (Faaliyet) franchise stats | `faaliyet_franchise`, `faaliyet_extractions` | `update_faaliyet.py` |
 | `src/nonbank/` | BDDK non-bank monthly bulletin (leasing/factoring/financing) | `nonbank_balance_sheet` | `update_nonbank.py` |
+| `src/finturk/` | BDDK FinTürk: banking by province × bank group, quarterly | `bddk_province_stats` | `update_finturk.py` |
 | `src/regulation/` | Regulation primary record: the central bank's and the regulator's Official Gazette documents; TCMB's effective-dated card-rate caps | `regulation_events`, `tcmb_card_rate_caps` | `update_regulation.py` |
 | `src/rates/` | Posted loan/deposit rates (the only per-bank rate source) | `bank_advertised_rates` | `python -m src.rates.scraper` |
 | `src/release_calendar/` | TCMB release calendar (MPC, reports) | `release_calendar` | `python -m src.release_calendar.scraper` |
