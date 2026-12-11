@@ -6,6 +6,16 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Policy-rate pass-through on Rates (2026-12-11)
+
+Rates' Transmission section now answers "how much of the central bank's move
+has reached bank rates?": the current cycle is detected from the policy-rate
+series, and deposit, commercial, consumer and housing rates are shown as a
+share of the policy move since it began, plus their paths since then.
+Tested in `pass-through.test.ts` (cycle detection with a reversal, no-move
+series, base alignment); rendered locally on synthetic EVDS rows (the local D1
+has none), then the rows were deleted. Open: check live after deploy.
+
 ### Bank-group shares of loans and deposits (2026-12-11)
 
 Credit's "Bank groups" section and a new Funding "Bank groups" section show

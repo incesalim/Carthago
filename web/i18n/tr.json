@@ -5362,5 +5362,13 @@
   "{0} banks' share moved most over 52 weeks: {1} pp, to {2}.": "52 haftada payı en çok değişen grup {0} bankaları: {1} puan, {2} düzeyine.",
   "Each group's loans as a share of the sector, weekly.": "Her grubun kredilerinin sektördeki payı, haftalık.",
   "Each group's deposits as a share of the sector, weekly.": "Her grubun mevduatının sektördeki payı, haftalık.",
-  "Who holds the sector's deposits: each ownership group's share, weekly since the bulletin began.": "Sektör mevduatını kim tutuyor: her sahiplik grubunun payı, bülten başladığından beri haftalık."
+  "Who holds the sector's deposits: each ownership group's share, weekly since the bulletin began.": "Sektör mevduatını kim tutuyor: her sahiplik grubunun payı, bülten başladığından beri haftalık.",
+  "How much of the easing has reached bank rates": "Gevşemenin ne kadarı banka faizlerine yansıdı",
+  "How much of the tightening has reached bank rates": "Sıkılaşmanın ne kadarı banka faizlerine yansıdı",
+  "The policy rate is {0} since {1}, over {2} moves. Each bar is a bank rate's change over the same span as a share of that move.": "Politika faizi {1} tarihinden bu yana {2} adımda {0} değişti. Her çubuk, bir banka faizinin aynı dönemdeki değişiminin bu hareketteki payıdır.",
+  "The line marks 100%: the bank rate has moved as far as the policy rate. Weekly survey of new business rates; a share below zero means the rate moved the other way.": "Çizgi %100'ü gösterir: banka faizi politika faizi kadar hareket etmiştir. Yeni işlem faizlerinin haftalık anketi; sıfırın altındaki pay, faizin ters yönde hareket ettiği anlamına gelir.",
+  "Change since {0}, pp": "{0} tarihinden bu yana değişim, puan",
+  "Policy rate and bank rates, each against its level when the cycle began.": "Politika faizi ve banka faizleri, her biri döngü başındaki düzeyine göre.",
+  "Commercial loans": "Ticari krediler",
+  "Housing loans": "Konut kredileri"
 }
