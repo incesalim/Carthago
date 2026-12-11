@@ -431,7 +431,7 @@ unconstrained.
   Economy, News) as titled groups in a second column. The card opens on a
   90ms hover rest or a click, fades in over 150ms with a 4px rise (none under
   reduced motion), swaps in place when the pointer moves to another section,
-  and closes 180ms after the pointer leaves, on Escape (focus returns to its
+  and closes 180ms after the pointer leaves, when the page scrolls, on Escape (focus returns to its
   button), on an outside press and on navigation. Nothing dims the page.
 - **The page row** (44px): the current section's pages under the bar, with a
   second row for an item that has sub-pages. It replaces the rail's open
