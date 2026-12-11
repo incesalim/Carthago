@@ -11,6 +11,18 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
 - `/non-bank` and `/non-bank/share-of-banking` move onto SectorReport (header, contents, key indicators, sections in panels, Related, footer). The duplicate Stat row inside Depth is gone; vitals carry plain-sentence notes; a null segment share no longer draws as a zero bar.
 - `/products` (still unlisted) moves onto the frame. Findings are computed from the matrix only (hand-typed counts and dated narrative removed); internal attribute codes and the source-file path are no longer shown to readers; the method notes are rewritten in plain sentences. Matrix drawer labels lose their mono caps.
 
+### Regions page: banking by province (2026-12-11)
+
+`/regions` puts the FinTürk lane on the site: four key indicators, a province
+map with eight measures and five bank groups, and İstanbul/Ankara/İzmir shares
+of loans and deposits since 2007. Added to the Sector menu, sitemap and
+pipeline graph. Checked against the full 2007-12 → 2026-09 history in a local
+D1 (43,624 rows): 2026-09 sector loans sum to the national figure, and the
+page renders on desktop, phone, dark and Turkish. Found while checking: BDDK
+divided 2025's per-person figures by ~67.7m people instead of ~85m, unevenly
+by province; the page flags that quarter instead of charting a false break.
+Open: data appears after the Saturday refresh loads the history.
+
 ### Regulation on the chapter frame (2026-12-11)
 
 `/regulation` opens like the chapters: "The state today" as the Key-indicators
