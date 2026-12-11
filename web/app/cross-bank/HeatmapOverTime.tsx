@@ -106,13 +106,13 @@ export default function HeatmapOverTime({ metrics, banks, periods, panel }: Prop
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <label
           htmlFor="heatmap-metric"
-          className="font-mono text-[8.5px] uppercase tracking-[0.07em] text-faint"
+          className="text-[12px] text-faint"
         >{tx("Metric")}</label>
         <select
           id="heatmap-metric"
           value={metricKey}
           onChange={(e) => setMetricKey(e.target.value as MetricKey)}
-          className="border-b border-border bg-transparent pb-0.5 font-mono text-[10.5px] text-foreground"
+          className="border-b border-border bg-transparent pb-0.5 text-[13px] text-foreground"
         >
           {metrics.map((m) => (
             <option key={m.key} value={m.key}>
@@ -121,14 +121,14 @@ export default function HeatmapOverTime({ metrics, banks, periods, panel }: Prop
           ))}
         </select>
 
-        <span className="ml-2 font-mono text-[8.5px] uppercase tracking-[0.07em] text-faint">{tx("Colour scale")}</span>
+        <span className="ml-2 text-[12px] text-faint">{tx("Colour scale")}</span>
         {(["panel", "bank", "period"] as ScaleMode[]).map((mode) => (
           <button
             key={mode}
             type="button"
             onClick={() => setScaleMode(mode)}
             aria-pressed={scaleMode === mode}
-            className={`border-b-[1.5px] pb-0.5 font-mono text-[10.5px] transition-colors ${
+            className={`border-b-[1.5px] pb-0.5 text-[13px] transition-colors ${
               scaleMode === mode
                 ? "border-foreground font-semibold text-foreground"
                 : "border-transparent text-muted-foreground hover:text-foreground"
@@ -152,11 +152,11 @@ export default function HeatmapOverTime({ metrics, banks, periods, panel }: Prop
           }}
         >
           {/* Header */}
-          <div className="sticky left-0 top-0 z-30 border-b border-foreground bg-card px-3 py-2 font-mono text-[8.5px] font-semibold uppercase tracking-[0.07em] text-faint">{tx("Bank")}</div>
+          <div className="sticky left-0 top-0 z-30 border-b border-foreground bg-card px-3 py-2 text-[12px] font-medium text-faint">{tx("Bank")}</div>
           {periods.map((p) => (
             <div
               key={p}
-              className="sticky top-0 z-20 border-b border-foreground bg-card px-2 py-2 text-right font-mono text-[8.5px] font-semibold uppercase tracking-[0.07em] tabular-nums text-faint"
+              className="sticky top-0 z-20 border-b border-foreground bg-card px-2 py-2 text-right text-[12px] font-medium tabular-nums text-faint"
             >
               {tx(shortPeriod(p))}
             </div>

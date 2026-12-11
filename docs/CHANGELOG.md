@@ -6,6 +6,21 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Compare on the chapter frame; readable labels site-wide (2026-12-11)
+
+`/cross-bank` opens like a chapter ("Compare banks", Banks / Compare crumbs,
+the sector footer). The bank picker is a panel of toggle chips grouped by bank
+type, each pick wearing its colour; the peer frame is a segmented control
+beside it ("Their types" renamed "Same bank types"). The frame's medians sit in
+a Key-indicators panel, and the scorecard is a section opened by its computed
+read, drawn in a panel with sentence-case headers and 11–14px labels.
+
+Site-wide, every reader-facing label set in 8–10px mono capitals (desk
+headers, section meta, observation rails, table headers, standings, flags,
+colophons, chart feet, and the same pattern in 28 page files) is now set at
+11–12px in sentence case, as DESIGN.md's type rule already required. Admin and
+lab pages are untouched.
+
 ### Banks list on the chapter frame (2026-12-11)
 
 `/banks` opens like a chapter (`ReportHeader`, Key indicators, a section,

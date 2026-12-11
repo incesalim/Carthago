@@ -92,7 +92,7 @@ export function WhereItStands({
           >
             <div>
               <div className="text-[12.5px] font-semibold text-foreground">{tx(spec.label)}</div>
-              <div className="text-[9.5px] text-faint">{tx(spec.sub)}</div>
+              <div className="text-[11.5px] text-faint">{tx(spec.sub)}</div>
             </div>
             <div className="overflow-x-auto">
               <Strip s={stat} spec={spec} />
@@ -157,7 +157,7 @@ export function Engine({
                     >
                       {tx(r.label)}
                     </div>
-                    {r.note && <div className="text-[9.5px] text-faint">{tx(r.note)}</div>}
+                    {r.note && <div className="text-[11.5px] text-faint">{tx(r.note)}</div>}
                   </div>
                   <div className="relative h-2.5 rounded-[1px] bg-muted">
                     <span
@@ -182,14 +182,14 @@ export function Engine({
                 </div>
               ))}
               {gate.fundingNote && (
-                <p className="mt-2.5 text-[9.5px] leading-relaxed text-faint">{tx(gate.fundingNote)}</p>
+                <p className="mt-2.5 text-[11.5px] leading-relaxed text-faint">{tx(gate.fundingNote)}</p>
               )}
             </div>
           ) : (
             <div className="rounded-lg border border-dashed border-border bg-muted p-4">
               <h4 className="text-[12.5px] font-bold text-foreground">{tx("Not derivable yet — and the page says so")}</h4>
               <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{tx(gate.reason)}</p>
-              <p className="mt-2 font-mono text-[8px] uppercase tracking-[0.05em] text-faint">{tx("rule: the ladder needs a ttm roe — never a blank tile")}</p>
+              <p className="mt-2 text-[12px] text-faint">{tx("rule: the ladder needs a ttm roe — never a blank tile")}</p>
             </div>
           )}
         </div>
@@ -331,7 +331,7 @@ export function MoversAndFlags({
                 <span className="min-w-5 pt-0.5 font-mono text-[10px] font-semibold text-positive">—</span>
                 <p className="text-[12px] leading-relaxed">
                   <b className="font-semibold">{tx(f.title)}.</b> {tx(f.detail)}
-                  <span className="mt-0.5 block font-mono text-[8px] text-faint">{tx(f.rule)}</span>
+                  <span className="mt-0.5 block font-mono text-[11px] text-faint">{tx(f.rule)}</span>
                 </p>
               </div>
             ))}
@@ -349,7 +349,7 @@ export function Identity({ items }: { items: Array<{ k: string; v: React.ReactNo
     <div className="mt-3 flex gap-5 overflow-x-auto whitespace-nowrap border-y border-border py-2">
       {items.map((it) => (
         <div key={it.k} className="flex items-baseline gap-1.5">
-          <span className="font-mono text-[8.5px] uppercase tracking-[0.05em] text-faint">{tx(it.k)}</span>
+          <span className="text-[12px] text-faint">{tx(it.k)}</span>
           <span className="font-mono text-[11.5px] font-semibold tabular-nums text-foreground">{tx(it.v)}</span>
         </div>
       ))}

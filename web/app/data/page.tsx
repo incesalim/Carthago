@@ -72,7 +72,7 @@ function Th({ children }: { children: React.ReactNode }) {
   return <th scope="col" className="py-1.5 pr-3 font-normal">{children}</th>;
 }
 
-const HEAD = "border-b border-border text-left font-mono text-[9.5px] uppercase tracking-[0.05em] text-faint";
+const HEAD = "border-b border-border text-left text-[12px] text-faint";
 const ROW = "border-b border-hair align-top";
 
 interface ApiCoverage {
@@ -115,7 +115,7 @@ export default async function DataPage() {
     <div className="mx-auto max-w-3xl px-5 py-8 lg:px-8 lg:py-10">
       <header className="mb-6">
         <h1 className="text-[26px] font-semibold tracking-tight text-foreground">{tx("Data and methods")}</h1>
-        <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.06em] text-faint">{tx("Where each number comes from")}</p>
+        <p className="mt-1 text-[12px] text-faint">{tx("Where each number comes from")}</p>
       </header>
 
       <nav aria-label={tx("On this page")} className="mb-7 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
@@ -241,7 +241,7 @@ export default async function DataPage() {
         </Section>
       </div>
 
-      <footer className="mt-9 border-t border-border pt-3 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.04em] text-faint">
+      <footer className="mt-9 border-t border-border pt-3 text-[12px] leading-relaxed text-faint">
         <Link href="/methodology" className="text-primary">{tx("Methodology")}</Link> ·{" "}
         <Link href="/about" className="text-primary">{tx("About")}</Link> ·{" "}
         <Link href="/" className="text-primary">{tx("Back to the dashboard")}</Link>

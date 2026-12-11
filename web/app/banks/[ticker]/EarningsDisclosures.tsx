@@ -69,7 +69,7 @@ export default function EarningsDisclosures({
                   rel="noopener noreferrer"
                   className="-mx-2 block rounded-lg px-2 py-1 transition hover:bg-accent"
                 >
-                  <div className="flex items-center gap-2 text-[10px] uppercase tracking-wide">
+                  <div className="flex items-center gap-2 text-[12px] tracking-wide">
                     <span className={`font-bold ${tagClass(e.kind)}`}>{tx(tagOf(e.kind))}</span>
                     {e.period && (
                       <span className="tabular-nums text-muted-foreground">
@@ -110,7 +110,7 @@ export default function EarningsDisclosures({
                   rel="noopener noreferrer"
                   className="-mx-2 block rounded-lg px-2 py-1 transition hover:bg-accent"
                 >
-                  <div className="text-[10px] uppercase tracking-wide tabular-nums text-muted-foreground">
+                  <div className="text-[12px] tracking-wide tabular-nums text-muted-foreground">
                     {tx(fmtDate(it.published_at))}
                   </div>
                   <div className="mt-0.5 leading-snug text-foreground line-clamp-2">

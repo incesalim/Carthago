@@ -227,7 +227,7 @@ export default async function AnalystSection({
         meta={checksMeta}
         className="mb-2"
       />
-      <p className="mb-3 font-mono text-[9.5px] uppercase tracking-[0.06em] text-faint">{badge}</p>
+      <p className="mb-3 text-[12px] text-faint">{badge}</p>
 
       {latest.opinion_type === "qualified" && lead && (
         <details className="mb-3 border-b border-hair pb-2.5">
@@ -249,7 +249,7 @@ export default async function AnalystSection({
         <>
           <h3 className="mb-2 text-[13.5px] font-bold leading-snug text-foreground">{tx(note.title)}</h3>
           <MemoBody body={note.body} />
-          <p className="mt-2.5 font-mono text-[8.5px] uppercase tracking-[0.07em] text-faint">
+          <p className="mt-2.5 text-[12px] text-faint">
             {tx(note.period)} · {tx(note.kind)} · {tx("AI-written · generated ")}{tx(note.generated_at.slice(0, 10))}{tx(" · automated checks passed — figures matched to stored rows; wording is the model's")}</p>
         </>
       ) : null}

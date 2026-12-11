@@ -199,7 +199,7 @@ export default async function RegulationPage() {
         right="compiled, not written"
       />
 
-      <div className="mt-2 flex flex-wrap gap-4 font-mono text-[9.5px] tracking-[0.05em] uppercase">
+      <div className="mt-2 flex flex-wrap gap-4 text-[12px]">
         <Link href="/banks" className="font-semibold text-primary">{tx("Per-bank disclosures (KAP) →")}</Link>
       </div>
 
@@ -320,7 +320,7 @@ export default async function RegulationPage() {
                   {["8-week growth limit", "Was", "Now", "Δ"].map((h, i) => (
                     <th
                       key={h}
-                      className={`border-b border-foreground pb-1.5 font-mono text-[8.5px] font-normal tracking-[0.07em] uppercase text-faint ${
+                      className={`border-b border-foreground pb-1.5 text-[12px] font-normal text-faint ${
                         i === 0 ? "text-left" : "pl-2 text-right"
                       }`}
                     >
@@ -379,10 +379,10 @@ export default async function RegulationPage() {
           />
 
           <div className="border-t-2 border-b border-foreground border-b-hair py-1.5 text-[11.5px] text-muted-foreground">{tx("Summarised from the instruments by an AI model · every claim carries its source ·")}{" "}
-            <span className="mx-0.5 inline-block border border-positive px-1 font-mono text-[8.5px] font-semibold text-positive">
+            <span className="mx-0.5 inline-block border border-positive px-1 font-mono text-[11px] font-semibold text-positive">
               ✓ {tx(nAgree)}
             </span>{" "}{tx("match the parameter parsed from the instrument ·")}{" "}
-            <span className="mx-0.5 inline-block border border-negative px-1 font-mono text-[8.5px] font-semibold text-negative">
+            <span className="mx-0.5 inline-block border border-negative px-1 font-mono text-[11px] font-semibold text-negative">
               ✗ {tx(nConflict)}
             </span>{" "}
             {tx(nConflict === 1 ? "conflicts" : "conflict")}{tx(" with it")}</div>
@@ -391,7 +391,7 @@ export default async function RegulationPage() {
             <div key={ym} className="border-b border-border py-3">
               <h4 className="mb-1.5 text-[12px] font-bold text-foreground">
                 {tx(MONTHS[Number(ym.slice(5, 7))])} {tx(ym.slice(0, 4))}
-                <span className="ml-1.5 font-mono text-[8.5px] font-normal tracking-[0.07em] uppercase text-faint">
+                <span className="ml-1.5 text-[12px] font-normal text-faint">
                   {tx(items.length)}{tx(" change")}{tx(items.length === 1 ? "" : "s")}
                 </span>
               </h4>
@@ -412,7 +412,7 @@ export default async function RegulationPage() {
                         {tx(day)} {tx(mon)}
                       </span>
                       <span
-                        className={`hidden border px-1 py-px text-center font-mono text-[8px] font-semibold tracking-[0.06em] whitespace-nowrap uppercase sm:inline-block ${chip.cls}`}
+                        className={`hidden border px-1 py-px text-center text-[12px] font-semibold whitespace-nowrap sm:inline-block ${chip.cls}`}
                       >
                         {tx(chip.label)}
                       </span>
@@ -420,7 +420,7 @@ export default async function RegulationPage() {
                         {tx(r.text)}
                         {r.agrees && (
                           <span
-                            className="ml-1.5 inline-block border border-positive px-1 font-mono text-[8.5px] font-semibold whitespace-nowrap text-positive"
+                            className="ml-1.5 inline-block border border-positive px-1 font-mono text-[11px] font-semibold whitespace-nowrap text-positive"
                             title={tx("Matches the parameter parsed from the instrument.")}
                           >
                             ✓ {tx(r.agrees)}
@@ -428,7 +428,7 @@ export default async function RegulationPage() {
                         )}
                         {r.conflicts && (
                           <span
-                            className="ml-1.5 inline-block border border-negative px-1 font-mono text-[8.5px] font-semibold whitespace-nowrap text-negative"
+                            className="ml-1.5 inline-block border border-negative px-1 font-mono text-[11px] font-semibold whitespace-nowrap text-negative"
                             title={tx("Conflicts with the parameter parsed from the instrument.")}
                           >
                             ✗ {tx(r.conflicts)}
@@ -438,7 +438,7 @@ export default async function RegulationPage() {
                           href={r.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-0.5 block font-mono text-[8.5px] font-semibold tracking-[0.04em] uppercase text-primary"
+                          className="mt-0.5 block text-[12px] font-semibold text-primary"
                         >
                           {tx(r.title)} ↗
                         </a>
@@ -457,9 +457,9 @@ export default async function RegulationPage() {
         <div>
           <h3 className="text-[12.5px] leading-snug font-semibold text-foreground">{tx("The policy rate has changed ")}{tx(changes.length)}{tx(" times since ")}{tx(path[0]?.date.slice(0, 4))}
           </h3>
-          <span className="mt-0.5 block font-mono text-[8.5px] tracking-[0.07em] uppercase text-faint">{tx("one-week repo auction rate · EVDS TP.PY.P02.1H")}</span>
+          <span className="mt-0.5 block text-[12px] text-faint">{tx("one-week repo auction rate · EVDS TP.PY.P02.1H")}</span>
           <PolicyPath path={path} through={anchor ?? new Date().toISOString().slice(0, 10)} />
-          <div className="mt-2 flex flex-wrap gap-4 border-t border-hair pt-1.5 font-mono text-[9px] text-faint">
+          <div className="mt-2 flex flex-wrap gap-4 border-t border-hair pt-1.5 font-mono text-[11.5px] text-faint">
             <span>{tx("Changes ")}<b className="font-semibold text-foreground">{tx(changes.length)}</b></span>
             {corridor && <span>{tx("Now ")}<b className="font-semibold text-foreground">{tx(pct(corridor.policy))}%</b></span>}
             {held > 0 && <span>{tx("Held ")}<b className="font-semibold text-foreground">{tx(held)}{tx(" meetings")}</b></span>}
@@ -468,9 +468,9 @@ export default async function RegulationPage() {
 
         <div>
           <h3 className="text-[12.5px] leading-snug font-semibold text-foreground">{tx("Reserves held against deposits — the lira ratio has risen from near zero since 2022")}</h3>
-          <span className="mt-0.5 block font-mono text-[8.5px] tracking-[0.07em] uppercase text-faint">{tx("required reserves ÷ deposits, weekly · what banks hold, not what the rule states")}</span>
+          <span className="mt-0.5 block text-[12px] text-faint">{tx("required reserves ÷ deposits, weekly · what banks hold, not what the rule states")}</span>
           <ReserveRatio series={ratios} />
-          <div className="mt-2 flex flex-wrap gap-4 border-t border-hair pt-1.5 font-mono text-[9px] text-faint">
+          <div className="mt-2 flex flex-wrap gap-4 border-t border-hair pt-1.5 font-mono text-[11.5px] text-faint">
             {ratios.at(-1)?.fx != null && (
               <span>{tx("FX ")}<b className="font-semibold text-foreground">{tx(ratios.at(-1)!.fx!.toFixed(1))}%</b></span>
             )}
@@ -499,7 +499,7 @@ export default async function RegulationPage() {
               <div key={name}>
                 <h4 className="mb-1 text-[11.5px] font-bold text-foreground">
                   {tx(name)}
-                  <span className="ml-1 font-mono text-[8.5px] font-normal text-faint">{tx(items.length)}</span>
+                  <span className="ml-1 font-mono text-[11px] font-normal text-faint">{tx(items.length)}</span>
                 </h4>
                 <ul>
                   {items.map((r, i) => (
@@ -508,7 +508,7 @@ export default async function RegulationPage() {
                       className="border-t border-hair py-1.5 text-[11.5px] leading-snug text-muted-foreground"
                     >
                       {tx(r.text.length > 150 ? `${r.text.slice(0, 148)}…` : r.text)}
-                      <span className="ml-1 font-mono text-[8.5px] whitespace-nowrap text-faint">
+                      <span className="ml-1 font-mono text-[11px] whitespace-nowrap text-faint">
                         {tx(shortDate(r.date))}
                       </span>
                     </li>
@@ -532,7 +532,7 @@ export default async function RegulationPage() {
               <div key={s.t} className="border-l-2 border-border pl-3">
                 <h4 className="mb-1 text-[11.5px] font-bold text-faint">
                   {tx(s.t)}
-                  <span className="ml-1.5 border border-negative px-1 py-px font-mono text-[8px] font-semibold tracking-[0.06em] uppercase text-negative">{tx("no source")}</span>
+                  <span className="ml-1.5 border border-negative px-1 py-px text-[12px] font-semibold text-negative">{tx("no source")}</span>
                 </h4>
                 <p className="text-[11.5px] leading-snug text-faint">
                   {tx(s.d)}{tx(" Published in")}{" "}
@@ -595,13 +595,13 @@ export default async function RegulationPage() {
                   <td className="border-b border-hair py-1.5">
                     <span className="text-[12.5px] font-medium text-foreground">{tx(r.institution)}</span>
                     <span
-                      className={`ml-1.5 inline-block border px-1 py-px align-[1px] font-mono text-[9px] font-semibold ${
+                      className={`ml-1.5 inline-block border px-1 py-px align-[1px] font-mono text-[11.5px] font-semibold ${
                         r.ticker ? "border-border text-muted-foreground" : "border-warning text-warning"
                       }`}
                     >
                       {tx(r.ticker ?? "not yet reporting")}
                     </span>
-                    <span className="block font-mono text-[9px] text-faint">
+                    <span className="block font-mono text-[11.5px] text-faint">
                       #{tx(r.decision.decisionNo)} · {tx(LICENCE_LABEL[r.kind])}
                     </span>
                   </td>

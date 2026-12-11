@@ -76,7 +76,7 @@ export function PageHeader({
       <div className="space-y-1">
         {eyebrow && (
           // Desk eyebrows are quiet mono-caps — blue is reserved for links.
-          <div className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-faint">
+          <div className="text-[12px] font-medium text-faint">
             {tx(eyebrow)}
           </div>
         )}

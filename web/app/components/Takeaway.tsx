@@ -65,10 +65,10 @@ export default function Takeaway({
     return (
       <section>
         <div className="flex flex-wrap items-baseline gap-x-3">
-          <span className="font-mono text-[8.5px] uppercase tracking-[0.07em] text-faint">
+          <span className="text-[12px] text-faint">
             {tx(title)}{tx(" — computed from the series on this page")}</span>
           {data.asOf && (
-            <span className="ml-auto font-mono text-[8.5px] uppercase tracking-[0.07em] text-faint">
+            <span className="ml-auto text-[12px] text-faint">
               {tx(data.asOf)}{tx(" · no forecast")}</span>
           )}
         </div>
@@ -82,7 +82,7 @@ export default function Takeaway({
               className="border-t border-hair pt-1.5 pb-2 text-[12px] leading-[1.5] text-muted-foreground"
             >
               <span
-                className={`mr-1.5 text-[9px] leading-none ${TONE_TEXT[it.tone] ?? TONE_TEXT.neutral}`}
+                className={`mr-1.5 text-[11.5px] leading-none ${TONE_TEXT[it.tone] ?? TONE_TEXT.neutral}`}
                 aria-hidden
               >
                 {tx(TONE_GLYPH[it.tone] ?? TONE_GLYPH.neutral)}

@@ -25,7 +25,7 @@ import {
   BANK_TYPE_BY_TICKER,
   BANK_TYPE_BADGE_LABELS,
 } from "@/app/lib/bank_names";
-import { Colophon, DeskHeader } from "@/app/components/desk";
+import { ReportHeader, SectorFooter, SectorReport } from "@/app/components/sector-report";
 import CompareBoard from "./CompareBoard";
 import MarketShareSection from "./MarketShareSection";
 import type { BoardBank } from "./picks";
@@ -111,14 +111,13 @@ export default async function CrossBankPage() {
     : 0;
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-6 lg:px-9">
-      <DeskHeader
-        title={tx("Compare")}
-        record={
-          <>{tx("Record ")}<b className="font-normal text-foreground">{tx(quarterLabel(period))}</b> ·{" "}
-            {tx(reporting)}{tx(" of ")}{tx(banks.length)}{tx(" banks reporting")}</>
-        }
-        right="every figure computed from source series"
+    <SectorReport>
+      <ReportHeader
+        crumbs={[{ label: "Banks", href: "/banks" }, { label: "Compare" }]}
+        title={tx("Compare banks")}
+        description={tx("Up to four banks side by side, each metric read against a peer frame you choose: where every bank sits, the frame's median and its spread. From the audited quarterly filings.")}
+        record={tx("Record {0} · {1} of {2} banks reporting", { 0: quarterLabel(period), 1: reporting, 2: banks.length })}
+        observations={[{ cadence: "quarterly", asOf: quarterLabel(period), source: "BRSA quarterly reports, solo" }]}
       />
 
       {period ? (
@@ -136,7 +135,7 @@ export default async function CrossBankPage() {
         <p className="mt-6 text-sm text-muted-foreground">{tx("No per-bank audit data available yet.")}</p>
       )}
 
-      <Colophon />
-    </main>
+      <SectorFooter />
+    </SectorReport>
   );
 }

@@ -4977,5 +4977,15 @@
   "{0} of {1} banks have filed it. Still on an earlier quarter: {2}.": "{1} bankadan {0} tanesi yayımladı. Hâlâ önceki çeyrekte: {2}.",
   "{0} quarters filed": "{0} çeyrek rapor",
   "BRSA quarterly reports, solo": "BDDK çeyreklik raporları, solo",
-  "By group": "Gruba göre"
+  "By group": "Gruba göre",
+  "Banks in the matchup": "Karşılaştırılan bankalar",
+  "Pick up to four. The peer frame sets every axis, median and rank below.": "En fazla dört banka seçin. Aşağıdaki her eksen, medyan ve sıra emsal grubuna göre hesaplanır.",
+  "Measured against": "Karşılaştırma grubu",
+  "Same bank types": "Aynı banka türleri",
+  "Scorecard": "Karne",
+  "Each metric on its own axis: every bank in the frame is a tick, the median is marked, your picks are dots.": "Her ölçüt kendi ekseninde: gruptaki her banka bir çizgi, medyan işaretli, seçtikleriniz nokta.",
+  "Compare banks": "Bankaları karşılaştır",
+  "Up to four banks side by side, each metric read against a peer frame you choose: where every bank sits, the frame's median and its spread. From the audited quarterly filings.": "En fazla dört banka yan yana; her ölçüt seçtiğiniz emsal grubuna göre okunur: her bankanın konumu, grubun medyanı ve dağılımı. Denetimli çeyreklik raporlardan.",
+  "Record {0} · {1} of {2} banks reporting": "Kayıt {0} · {2} bankadan {1} tanesi raporladı",
+  "Majors ₺500bn+": "Büyükler ₺500 mlr+"
 }

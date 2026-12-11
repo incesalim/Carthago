@@ -45,7 +45,7 @@ export default function PolicyPath({ path, through }: { path: PolicyPoint[]; thr
   const years: number[] = [];
   for (let yr = new Date(t0).getUTCFullYear(); yr <= new Date(t1).getUTCFullYear(); yr++) years.push(yr);
 
-  const axis = "font-mono text-[8px] fill-faint";
+  const axis = "font-mono text-[11px] fill-faint";
 
   return (
     <svg
@@ -72,7 +72,7 @@ export default function PolicyPath({ path, through }: { path: PolicyPoint[]; thr
       ].map(({ p, dy, label }) => (
         <g key={label}>
           <circle cx={x(p.date)} cy={y(p.rate)} r="2.6" fill="var(--data)" />
-          <text x={x(p.date)} y={y(p.rate) + dy} className="font-mono text-[8.5px] fill-muted-foreground" textAnchor="middle">
+          <text x={x(p.date)} y={y(p.rate) + dy} className="font-mono text-[11px] fill-muted-foreground" textAnchor="middle">
             {tx(label)}
           </text>
         </g>

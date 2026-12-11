@@ -112,7 +112,7 @@ function TableHead({ cols }: { cols: string[] }) {
         {cols.map((c, i) => (
           <th
             key={c}
-            className={`border-b border-hair pb-1.5 font-mono text-[8.5px] font-normal uppercase tracking-[0.07em] text-faint ${
+            className={`border-b border-hair pb-1.5 text-[12px] font-normal text-faint ${
               i === cols.length - 1 && cols.length > 3 ? "text-right" : "text-left"
             }`}
           >
@@ -134,7 +134,7 @@ function Tag({ kind, children }: { kind: "offshore" | "domestic" | "tier2" | "mu
           ? "text-muted-foreground border-hair"
           : "text-faint border-hair";
   return (
-    <span className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.06em] ${tone}`}>
+    <span className={`rounded-[2px] border px-1.5 py-0.5 text-[12px] ${tone}`}>
       {children}
     </span>
   );
@@ -251,7 +251,7 @@ export default async function ActionsPage({ searchParams }: Props) {
           }
           right="compiled, not written"
         />
-        <div className="mt-2 flex flex-wrap gap-4 font-mono text-[9.5px] uppercase tracking-[0.05em]">
+        <div className="mt-2 flex flex-wrap gap-4 text-[12px]">
           <Link href={`/banks/${ticker}`} className="font-semibold text-primary">{tx("← back to ")}{tx(ticker)}
           </Link>
           <Link href="/actions" className="font-semibold text-primary">{tx("← all bank actions")}</Link>
@@ -422,7 +422,7 @@ export default async function ActionsPage({ searchParams }: Props) {
                 </tbody>
               </table>
               {data.funding.rows.length > 12 && (
-                <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.06em] text-faint">{tx("latest 12 of ")}{tx(data.funding.rows.length)}
+                <p className="mt-2 text-[12px] text-faint">{tx("latest 12 of ")}{tx(data.funding.rows.length)}
                 </p>
               )}
             </div>
@@ -571,7 +571,7 @@ export default async function ActionsPage({ searchParams }: Props) {
           </div>
           {data.routineSample.length > 0 && (
             <details className="mt-3">
-              <summary className="cursor-pointer font-mono text-[9px] uppercase tracking-[0.06em] text-primary">{tx("Show a sample")}</summary>
+              <summary className="cursor-pointer text-[12px] text-primary">{tx("Show a sample")}</summary>
               <table className="mt-2 w-full border-collapse">
                 <TableHead cols={["Date", "Bank", "Filing"]} />
                 <tbody>
