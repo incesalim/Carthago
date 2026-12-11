@@ -6,6 +6,16 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-11 — Every line chart on the same interaction
+
+- `TrendChart`, `TimeSeriesChart` and `SmallMultiplesTrend` (Rates, Economy, Digital, Funds, Liquidity, the bank page, Asset quality) drop their floating tooltips and direct end labels for the kit's readout: names and latest values above the plot, following the cursor or finger to the period under it, with a crosshair and a dot per line. A finger keeps the reading after it lifts.
+- One hook (`use-plot-focus.ts`) carries the pointer logic for all four charts, `SectorTrend` included. `plot-reading.ts` picks the value shown: the focused period, or the last value before it with its own date when series run at different cadences (tested).
+- `TimeSeriesChart` moves to a time axis: a monthly series beside a daily one keeps calendar spacing instead of squeezing its months together (seen on a policy-rate chart in the lab).
+- Axis ticks are 12px sans with calendar ticks (years, quarters or months); annotation notes 12px, not 9.5px mono; small-multiple panel names 13px, values 17px.
+- Retired: `nearest-hover.tsx` and the end-label layer in `chart-end-labels.tsx`.
+- **"Data as of" and weekly cards agree.** At the latest month nothing is cut, so weekly figures run weeks past it. The control now says so beside the month ("latest · weekly figures to 4 Dec 2026"), from the page's own coverage notes.
+- **Small-multiple scales** use the kit's nice steps and include the peer band; padding never carries an all-positive series below zero (no "-0%" tick; tested). Consumer NPL by product gets a scale per panel, so housing and auto no longer lie flat under cards' 8%. A bank's own trends draw in one ink (`oneInk`): six colours for one bank's measures meant nothing.
+
 ### 2026-12-11 — Chart kit and type scale, redone together
 
 - **Type scale.** Page frame and charts share six sizes: 36 page title, 24 section heading and headline figure, 17 card and panel titles, 14 body, 13 labels, 12 axes, notes and sources. Axis ticks drop from 14 to 12px so they are the quietest text in a card; chart values use the sans face with tabular figures instead of mono.

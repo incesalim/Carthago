@@ -5395,5 +5395,8 @@
   "Change since {0}, pp": "{0} tarihinden bu yana değişim, puan",
   "Policy rate and bank rates, each against its level when the cycle began.": "Politika faizi ve banka faizleri, her biri döngü başındaki düzeyine göre.",
   "Commercial loans": "Ticari krediler",
-  "Housing loans": "Konut kredileri"
+  "Housing loans": "Konut kredileri",
+  "Peers {0}–{1}": "Benzer bankalar {0}–{1}",
+  "latest · weekly figures to {0}": "en güncel · haftalık veriler {0} tarihine kadar",
+  "latest · daily figures to {0}": "en güncel · günlük veriler {0} tarihine kadar"
 }

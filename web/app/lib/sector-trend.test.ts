@@ -121,3 +121,11 @@ describe("sectorTimeTicks", () => {
     expect(sectorTimeTicks(["2024-11-29", "2025-01-03", "2025-06-06", "2026-01-02", "2026-11-27"]).ticks).toEqual(["2025-01-03", "2026-01-02"]);
   });
 });
+
+describe("sectorTrendScale near zero", () => {
+  it("never pads an all-positive series below zero", () => {
+    const scale = sectorTrendScale([0.2, 0.25, 8.1]);
+    expect(scale.domain[0]).toBe(0);
+    expect(scale.ticks.every((tick) => tick >= 0)).toBe(true);
+  });
+});
