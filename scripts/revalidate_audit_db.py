@@ -723,11 +723,163 @@ def _merge_source_capture(
                 _npl_movement_rows(conn, bank, period, kind), source_lines, scale))
 
 
+
+# ---------------------------------------------------------------------------
+# Cross-filing facts: the same figure as printed by other filings of the bank.
+# ---------------------------------------------------------------------------
+
+_XF_CAPITAL_AMOUNTS = ("cet1_capital", "tier1_capital", "total_capital", "total_rwa")
+_XF_CAPITAL_RATIOS = ("cet1_ratio", "tier1_ratio", "capital_adequacy_ratio")
+_XF_LIQUIDITY_RATIOS = ("leverage_ratio", "lcr_total", "lcr_fc", "nsfr")
+
+#: (lane, bank, year-end period, kind, metric) where the bank genuinely
+#: restated a year-end figure in later filings. Curated from the source PDF
+#: only; a width that absorbs restatements would absorb misreads too.
+_XF_RESTATED: frozenset[tuple[str, str, str, str, str]] = frozenset({
+    # DUNYAK 2024Q1 p.31 prints its 2023 year-end RWA as 572.014 (the total
+    # capital figure, repeated); its own p.42 and every other filing print 216.881.
+    ("capital", "DUNYAK", "2023Q4", "unconsolidated", "total_rwa"),
+})
+
+
+def _xf_year_end(period: str) -> str:
+    return f"{int(period[:4]) - 1}Q4"
+
+
+def _xf_next_year(period: str) -> list[str]:
+    y = int(period[:4]) + 1
+    return [f"{y}Q{q}" for q in range(1, 5)]
+
+
+def _xf_same_year(period: str) -> list[str]:
+    y = int(period[:4])
+    return [f"{y}Q{q}" for q in range(1, 5)]
+
+
+def _xf_unit(conn, bank, period, kind, cache):
+    key = (bank, period, kind)
+    if key not in cache:
+        cache[key] = _partition_unit_scale(conn, bank, period, kind) or 1
+    return cache[key]
+
+
+def _xf_ratio_lane(conn, table, lane, metrics, amounts, bank, period, kind):
+    """Lanes whose prior column is the prior year-end (capital, liquidity)."""
+    if not _has_table(conn, table):
+        return []
+    cols = [c for c in (*amounts, *metrics)
+            if any(r[1] == c for r in conn.execute(f"PRAGMA table_info({table})"))]
+    ye = _xf_year_end(period)
+    years = sorted({ye, *_xf_same_year(period), *_xf_next_year(period)})
+    rows = {(r[0], r[1]): dict(zip(cols, r[2:])) for r in conn.execute(
+        f"SELECT period, period_type, {', '.join(cols)} FROM {table} "
+        f"WHERE bank_ticker=? AND kind=? AND period IN ({','.join('?' * len(years))})",
+        (bank, kind, *years))}
+    units: dict = {}
+    me = (period, "prior"), (period, "current")
+    facts = []
+    for col in cols:
+        ratio = col not in amounts
+        # Fact 1: the prior year-end, which this filing prints as its prior column.
+        own = rows.get(me[0], {}).get(col)
+        if (lane, bank, ye, kind, col) not in _XF_RESTATED:
+            others = [(f"{ye} current", rows.get((ye, "current"), {}).get(col),
+                       _xf_unit(conn, bank, ye, kind, units))]
+            others += [(f"{p} prior", rows.get((p, "prior"), {}).get(col),
+                        _xf_unit(conn, bank, p, kind, units))
+                       for p in _xf_same_year(period) if p != period]
+            facts.append({"node": f"{lane}.{col} [prior = {ye}]", "own": own,
+                          "others": others, "ratio": ratio,
+                          "unit": _xf_unit(conn, bank, period, kind, units)})
+        # Fact 2: a year-end filing's current column, reprinted next year.
+        if period.endswith("Q4") and (lane, bank, period, kind, col) not in _XF_RESTATED:
+            own = rows.get(me[1], {}).get(col)
+            others = [(f"{p} prior", rows.get((p, "prior"), {}).get(col),
+                       _xf_unit(conn, bank, p, kind, units)) for p in _xf_next_year(period)]
+            facts.append({"node": f"{lane}.{col} [current, reprinted next year]",
+                          "own": own, "others": others, "ratio": ratio,
+                          "unit": _xf_unit(conn, bank, period, kind, units)})
+    return facts
+
+
+def _xf_npl(conn, bank, period, kind):
+    """NPL movement is YTD: opening = last year-end's closing, per group."""
+    if not _has_table(conn, "bank_audit_npl_movement"):
+        return []
+    ye = _xf_year_end(period)
+    years = sorted({ye, *_xf_same_year(period), *_xf_next_year(period)})
+    rows = {(r[0], r[1]): (r[2], r[3]) for r in conn.execute(
+        "SELECT period, group_code, opening_balance, closing_balance "
+        "FROM bank_audit_npl_movement WHERE bank_ticker=? AND kind=? "
+        f"AND period_type='current' AND period IN ({','.join('?' * len(years))})",
+        (bank, kind, *years))}
+    units: dict = {}
+    facts = []
+    groups = sorted({g for (p, g) in rows if p == period})
+    for g in groups:
+        own_open, own_close = rows[(period, g)]
+        if ("npl_movement", bank, ye, kind, g) not in _XF_RESTATED:
+            others = [(f"{ye} closing", rows.get((ye, g), (None, None))[1],
+                       _xf_unit(conn, bank, ye, kind, units))]
+            others += [(f"{p} opening", rows.get((p, g), (None, None))[0],
+                        _xf_unit(conn, bank, p, kind, units))
+                       for p in _xf_same_year(period) if p != period]
+            facts.append({"node": f"npl group {g} opening [= {ye} closing]", "own": own_open,
+                          "others": others, "unit": _xf_unit(conn, bank, period, kind, units)})
+        if period.endswith("Q4") and ("npl_movement", bank, period, kind, g) not in _XF_RESTATED:
+            others = [(f"{p} opening", rows.get((p, g), (None, None))[0],
+                       _xf_unit(conn, bank, p, kind, units)) for p in _xf_next_year(period)]
+            facts.append({"node": f"npl group {g} closing [next year's opening]",
+                          "own": own_close, "others": others,
+                          "unit": _xf_unit(conn, bank, period, kind, units)})
+    return facts
+
+
+def _xf_cash_flow(conn, bank, period, kind):
+    """A YTD cash-flow statement opens (VI) on last year-end's closing cash (VII)."""
+    if not _has_table(conn, "bank_audit_cash_flow"):
+        return []
+    ye = _xf_year_end(period)
+    spine = {}
+    for p in sorted({ye, *_xf_same_year(period), *_xf_next_year(period)}):
+        if (bank, p, kind) in _CF_SKIP:
+            continue
+        rows = _cf_rows(conn, bank, p, kind)
+        if rows:
+            spine[p] = v._pl_spine(rows)
+    if period not in spine:
+        return []
+    units: dict = {}
+    facts = []
+    if ("cash_flow", bank, ye, kind, "VI") not in _XF_RESTATED:
+        others = [(f"{ye} VII", spine.get(ye, {}).get(7), _xf_unit(conn, bank, ye, kind, units))]
+        others += [(f"{p} VI", spine.get(p, {}).get(6), _xf_unit(conn, bank, p, kind, units))
+                   for p in _xf_same_year(period) if p != period]
+        facts.append({"node": f"CF VI opening cash [= {ye} closing]",
+                      "own": spine[period].get(6), "others": others,
+                      "unit": _xf_unit(conn, bank, period, kind, units)})
+    if period.endswith("Q4") and ("cash_flow", bank, period, kind, "VII") not in _XF_RESTATED:
+        others = [(f"{p} VI", spine.get(p, {}).get(6), _xf_unit(conn, bank, p, kind, units))
+                  for p in _xf_next_year(period)]
+        facts.append({"node": "CF VII closing cash [next year's opening]",
+                      "own": spine[period].get(7), "others": others,
+                      "unit": _xf_unit(conn, bank, period, kind, units)})
+    return facts
+
+
 def revalidate_partition(conn, bank: str, period: str, kind: str) -> dict[str, "v.ValidationResult"]:
     """Recompute ALL validation checks for one partition from its STORED rows
     (no PDF re-read). Returns the per-statement results dict — the caller persists
     it via `validator.upsert_validation`. Shared by the full revalidate pass and
-    by reextract_statement.py's inline validation, so the two stay byte-identical."""
+    by reextract_statement.py's inline validation, so the two stay byte-identical.
+
+    Every rounding floor is widened to the filing's printed unit (see
+    validator._PRINTED_UNIT): a filing in millions rounds each cell to 1,000."""
+    with v.printed_unit(_partition_unit_scale(conn, bank, period, kind)):
+        return _revalidate_partition(conn, bank, period, kind)
+
+
+def _revalidate_partition(conn, bank: str, period: str, kind: str) -> dict[str, "v.ValidationResult"]:
     assets = _bs_rows(conn, bank, period, kind, "assets")
     liab   = _bs_rows(conn, bank, period, kind, "liabilities")
     off_bs = _bs_rows(conn, bank, period, kind, "off_balance")
@@ -848,6 +1000,22 @@ def revalidate_partition(conn, bank: str, period: str, kind: str) -> dict[str, "
         prior_year_current=_prior_year_free_provision(conn, bank, period, kind),
     )
     results["prose"] = v.check_prose(_prose_rows(conn, bank, period, kind))
+    # The same figure printed by the bank's other filings (see
+    # validator.check_cross_filing). Merged into the owning lane so a disagreement
+    # is that lane's failure, gates its overwrite and reaches coverage.
+    if (bank, period, kind) not in _CAP_SKIP and bank not in _CAP_SKIP_BANKS:
+        results["capital"].merge(v.check_cross_filing(_xf_ratio_lane(
+            conn, "bank_audit_capital", "capital", _XF_CAPITAL_RATIOS, _XF_CAPITAL_AMOUNTS,
+            bank, period, kind), "xfiling_capital"))
+    if (bank, period, kind) not in _LIQ_SKIP:
+        results["liquidity"].merge(v.check_cross_filing(_xf_ratio_lane(
+            conn, "bank_audit_liquidity", "liquidity", _XF_LIQUIDITY_RATIOS, (),
+            bank, period, kind), "xfiling_liquidity"))
+    results["npl_movement"].merge(v.check_cross_filing(
+        _xf_npl(conn, bank, period, kind), "xfiling_npl"))
+    if (bank, period, kind) not in _CF_SKIP:
+        results["cash_flow"].merge(v.check_cross_filing(
+            _xf_cash_flow(conn, bank, period, kind), "xfiling_cash_flow"))
     return results
 
 

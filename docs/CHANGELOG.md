@@ -15,6 +15,29 @@ each quarter and a dashed median, from the fleet panel the page already loads
 adds the three peer columns. Tested in `bank-brief.test.ts`; rendered in light
 and dark on a preview page. Open: check on the live site after deploy.
 
+### Audit validators measured, rounding fixed, cross-filing checks (2026-12-11)
+
+Measured every audit validator by fault injection over the live snapshot
+(`audit-extraction-gates.yml`, now with realistic misreads: neighbouring row,
+wrong column, prior-period value, one misread digit; findings print to the job
+log). Balance sheet and off-balance catch 92–100% of cell faults; cash flow,
+liquidity ratios, credit quality, NPL movement, FX and loans by sector let
+55–100% through. Two validator changes:
+
+- Rounding floors follow the filing's printed unit, so a filing in millions no
+  longer fails an identity on a 1,000 rounding gap (ATBANK, ANADOLU, FIBA,
+  ALBRK, COLENDI 2026Q2–Q3).
+- Cross-filing agreement for capital, liquidity, NPL movement and cash flow:
+  the same year-end figure as printed by the bank's other filings. Misread-sized
+  disagreements fail (YKBNK 2024Q1 prior NSFR stored as 1,938,198; SKBNK and
+  ZIRAAT prior CET1/Tier 1 stored as 0; ICBCT 2023Q4 group IV opening);
+  restatement-sized ones skip, because 43 of 45 PDF-checked flags were the
+  bank's own comparatives, stored as printed. A whole-filing unit error is now
+  caught in these lanes (capital 100% → 12% escaped, cash flow and NPL → ~0%).
+
+`refresh-audit.yml` gained `revalidate=true` to apply a validator change to the
+whole corpus without a new filing.
+
 ### Regions page: banking by province (2026-12-11)
 
 `/regions` puts the FinTürk lane on the site: four key indicators, a province
