@@ -1,27 +1,25 @@
 /**
- * Rates & Macro tab — TCMB EVDS series cached in D1.
+ * Rates — TCMB EVDS series cached in D1, on the chapter frame.
  *
  * Cron-fed via scripts/refresh.py → src/scrapers/evds_scraper.py.
  */
 import { localizeMetadata } from "@/i18n/metadata";
-import { useText } from "@/i18n/use-text";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { evdsMulti, latestPeriod } from "@/app/lib/metrics";
-import { Stat } from "@/app/components/ui";
 import { GlobalRangeSelector } from "@/app/components/range-context";
+import { ChartRow, Vital } from "@/app/components/desk";
 import {
-  ChartRow,
-  Colophon,
-  Depth,
-  DeskHeader,
-  SecHead,
-  Vital,
-  Vitals,
-} from "@/app/components/desk";
+  ReportDirectory,
+  ReportHeader,
+  SectorContents,
+  SectorFooter,
+  SectorGrid,
+  SectorMetrics,
+  SectorReport,
+  SectorSection,
+} from "@/app/components/sector-report";
 import { lastVal, monthLabel, signedPp, valAgo } from "@/app/lib/desk";
-import { VERBS, claim, direction } from "@/app/lib/prose";
 import TimeSeriesChart from "@/app/components/TimeSeriesChart";
 import TrendChart from "@/app/components/TrendChart";
 
@@ -39,9 +37,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const RATE_CORRIDOR = {
   "TP.PY.P02.1H": "Policy (1-week repo)",
-  "TP.PY.P02.ON": "ON Lending",
-  "TP.PY.P01.ON": "ON Borrowing",
-  "TP.APIFON4":   "CBRT Effective Funding Cost",
+  "TP.PY.P02.ON": "Overnight lending",
+  "TP.PY.P01.ON": "Overnight borrowing",
+  "TP.APIFON4":   "CBRT effective funding",
 };
 
 const FX = {
@@ -52,7 +50,7 @@ const FX = {
 const STERIL = {
   "TP.APIFON2.IHA": "Auction (TL deposit)",
   "TP.APIFON2.KOT": "Quotation",
-  "TP.APIFON2.LIK": "Liquidity Bills",
+  "TP.APIFON2.LIK": "Liquidity bills",
 };
 
 const LENDING = {
@@ -85,8 +83,6 @@ const FC_SPREADS = [
   { key: "EUR", loan: "TP.KTF17.EUR", deposit: "TP.EUR.MT06", label: "EUR (loan − deposit)" },
 ] as const;
 
-const fmtPct = (v: number | undefined) => (v == null ? "—" : `${v.toFixed(2)}%`);
-const fmtFx  = (v: number | undefined) => (v == null ? "—" : `₺${v.toFixed(2)}`);
 
 /** Record<label, {period_date, value}[]> (TimeSeriesChart shape) → long rows for ChartRow rails. */
 const tsRows = (s: Record<string, { period_date: string; value: number | null }[]>) =>
@@ -117,17 +113,6 @@ function valYearAgoByDate(s: { period: string; value: number | null }[]): number
     if (s[i].period <= cut) return s[i].value;
   }
   return null;
-}
-
-interface KpiCardProps {
-  label: string;
-  value: string;
-  asOf: string;
-}
-
-function KpiCard({ label, value, asOf }: KpiCardProps) {
-  const tx = useText();
-  return <Stat label={tx(label)} value={value} hint={tx("as of {0}", {0: asOf})} />;
 }
 
 export default async function RatesPage() {
@@ -171,10 +156,6 @@ export default async function RatesPage() {
   };
   const depLadder = byLabel(DEP_MATURITY);
 
-  const policy = data["TP.PY.P02.1H"]?.at(-1);
-  const usd = data["TP.DK.USD.A"]?.at(-1);
-  const eur = data["TP.DK.EUR.A"]?.at(-1);
-  const cbrtCost = data["TP.APIFON4"]?.at(-1);
 
   // ---- the brief's computed vitals -----------------------------------------
   const pts = (code: string) =>
@@ -192,11 +173,6 @@ export default async function RatesPage() {
   const policyYoY = policyNow != null && policyYrAgo != null ? policyNow - policyYrAgo : null;
   const fundNow = lastVal(fundS);
   const fundGap = fundNow != null && policyNow != null ? fundNow - policyNow : null;
-  // Which cycle are we actually in? "cuts" / "hikes" / "holds", off the policy rate.
-  const cycleWord = direction(policyYoY, VERBS.cycle, {
-    flat: 0.5,
-    sharp: Number.POSITIVE_INFINITY,
-  });
   const depNow = lastVal(depS);
   const dep13w = valAgo(depS, 13);
   const depD13 = depNow != null && dep13w != null ? depNow - dep13w : null;
@@ -211,77 +187,54 @@ export default async function RatesPage() {
 
   const recMonth = monthLabel(latestPeriod(...Object.values(data)));
 
-  return (
-    <main className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-6 lg:px-9">
-      <DeskHeader
-        title={tx("Rates & Macro")}
-        record={
-          <>{tx("Record ")}<b className="font-normal text-foreground">{tx(recMonth)}</b>{tx(" · daily EVDS + weekly survey")}</>
-        }
-        right="every figure computed from source series"
-      />
+  const pp = (v: number) => signedPp(v, 2);
 
-      {/* ── The vitals ─────────────────────────────────────────────────── */}
-      <SecHead
-        title={tx("The vitals")}
-        meta={tx("daily corridor · weekly survey · computed spreads")}
-        className="mb-2.5 mt-6"
+  return (
+    <SectorReport>
+      <ReportHeader
+        crumbs={[{ label: "Markets & Macro" }, { label: "Rates" }]}
+        title={tx("Rates")}
+        description={tx("The policy rate and the central bank's funding, how bank deposit and loan pricing follows them, the margin between the two, and the lira. Daily central bank series and the weekly bank rate survey.")}
+        record={<>{tx("Record ")}<b className="font-normal text-foreground">{tx(recMonth)}</b>{tx(" · TCMB daily series and weekly rate survey")}</>}
       />
-      <Vitals cols={6}>
+      <SectorContents
+        sections={[
+          { id: "overview", label: "Key indicators" },
+          { id: "policy", label: "Policy and funding" },
+          { id: "transmission", label: "Transmission" },
+          { id: "spreads", label: "Spreads" },
+          { id: "lira", label: "The lira" },
+        ]}
+        controls={<GlobalRangeSelector compact />}
+      />
+      <SectorMetrics>
         <Vital
-          label={tx("Policy rate (1-week repo)")}
+          label={tx("Policy rate")}
           value={policyNow != null ? policyNow.toFixed(2) : "—"}
           unit="%"
           series={sparkWindow(policyS)}
-          note={policyYoY != null ? <>{tx(signedPp(policyYoY, 2))} y/y</> : undefined}
+          note={policyYoY != null ? tx("{0} on a year earlier. One-week repo.", { 0: pp(policyYoY) }) : tx("One-week repo.")}
         />
         <Vital
           label={tx("CBRT effective funding")}
           value={fundNow != null ? fundNow.toFixed(2) : "—"}
           unit="%"
           series={sparkWindow(fundS)}
-          note={
-            fundGap != null ? (
-              <>
-                <b
-                  className={
-                    Math.abs(fundGap) <= 0.25
-                      ? "font-semibold text-positive"
-                      : "font-semibold text-foreground"
-                  }
-                >
-                  {tx(signedPp(fundGap, 2))}
-                </b>{" "}{tx("vs the policy rate")}</>
-            ) : undefined
-          }
+          note={fundGap != null ? tx("{0} against the policy rate.", { 0: pp(fundGap) }) : undefined}
         />
         <Vital
-          label={tx("TL deposit rate (blended)")}
+          label={tx("TL deposit rate")}
           value={depNow != null ? depNow.toFixed(2) : "—"}
           unit="%"
           series={sparkWindow(depS)}
-          note={
-            depD13 != null ? (
-              <>
-                {tx(signedPp(depD13, 2))}{tx(" over 13w")}{" "}
-                <Link href="/deposits" className="font-semibold text-primary">{tx("/deposits")}</Link>
-              </>
-            ) : undefined
-          }
+          note={depD13 != null ? tx("{0} over 13 weeks. All maturities, blended.", { 0: pp(depD13) }) : tx("All maturities, blended.")}
         />
         <Vital
           label={tx("Commercial loan rate")}
           value={loanNow != null ? loanNow.toFixed(2) : "—"}
           unit="%"
           series={sparkWindow(loanS)}
-          note={
-            loanD13 != null ? (
-              <>
-                {tx(signedPp(loanD13, 2))}{tx(" over 13w")}{" "}
-                <Link href="/credit" className="font-semibold text-primary">{tx("/credit")}</Link>
-              </>
-            ) : undefined
-          }
+          note={loanD13 != null ? tx("{0} over 13 weeks.", { 0: pp(loanD13) }) : undefined}
         />
         <Vital
           label={tx("TL loan–deposit spread")}
@@ -289,16 +242,11 @@ export default async function RatesPage() {
           unit="pp"
           series={sparkWindow(spreadS)}
           note={
-            spreadNow != null ? (
-              <>
-                <b
-                  className={
-                    spreadNow >= 0 ? "font-semibold text-positive" : "font-semibold text-negative"
-                  }
-                >
-                  {tx(spreadNow >= 0 ? "loans out-price deposits" : "deposits out-price loans")}
-                </b>{" "}{tx("· commercial ex-OD − blended TL")}</>
-            ) : undefined
+            spreadNow != null
+              ? tx(spreadNow >= 0
+                  ? "Commercial loans, excluding overdrafts, price above deposits."
+                  : "Deposits price above commercial loans, excluding overdrafts.")
+              : undefined
           }
         />
         <Vital
@@ -308,75 +256,73 @@ export default async function RatesPage() {
           series={sparkWindow(usdS)}
           format="raw"
           note={
-            usdYoY != null ? (
-              <>
-                <b className={usdYoY <= 0 ? "font-semibold text-positive" : "font-semibold text-negative"}>
-                  {tx(usdYoY >= 0 ? "+" : "−")}
-                  {tx(Math.abs(usdYoY).toFixed(1))}%
-                </b>{" "}{tx("y/y TL depreciation")}</>
-            ) : undefined
+            usdYoY != null
+              ? tx("{0}% on a year earlier.", { 0: `${usdYoY >= 0 ? "+" : "−"}${Math.abs(usdYoY).toFixed(1)}` })
+              : undefined
           }
         />
-      </Vitals>
+      </SectorMetrics>
 
-      {/* ── In depth — the evidence layer ──────────────────────────────── */}
-      <Depth action={<GlobalRangeSelector />}>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <KpiCard label={tx("Policy Rate")}
-                   value={fmtPct(policy?.value)}
-                   asOf={policy?.period_date ?? "—"} />
-          <KpiCard label={tx("CBRT Funding Cost")}
-                   value={fmtPct(cbrtCost?.value)}
-                   asOf={cbrtCost?.period_date ?? "—"} />
-          <KpiCard label={tx("USD / TRY")}
-                   value={fmtFx(usd?.value)}
-                   asOf={usd?.period_date ?? "—"} />
-          <KpiCard label={tx("EUR / TRY")}
-                   value={fmtFx(eur?.value)}
-                   asOf={eur?.period_date ?? "—"} />
-        </div>
-
-        {/* Transmission first (display-study Phase 5): the strategist question is
-            not "where is the policy rate" but "how fast does it reach bank
-            pricing" — deposit rates reprice in weeks, loan rates with a lag; the
-            gap between the two lines IS the margin cycle. */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <SectorSection
+        id="policy"
+        title={tx("Policy and funding")}
+        description={tx("The rate corridor, and the channels through which the central bank drains lira from banks.")}
+      >
+        <SectorGrid>
           <TimeSeriesChart
             series={byLabel(RATE_CORRIDOR)}
-            title={tx("Rate Corridor — Policy + ON + Effective Funding (%)")}
+            title={tx("Policy rate, overnight corridor and effective funding (%)")}
             yFormat="pct"
-            decimals={2}        />
-          {/* "policy cuts reach deposit pricing first" presumed an EASING cycle. In a
-              hiking cycle it is not stale, it is backwards — and policyYoY, computed
-              200 lines up, has always known which one we are in. */}
+            decimals={2}
+          />
+          <TimeSeriesChart
+            series={byLabel(STERIL)}
+            title={tx("Sterilization by channel (TL bn)")}
+            yFormat="raw"
+            decimals={0}
+          />
+        </SectorGrid>
+      </SectorSection>
+
+      {/* No "policy cuts reach deposits first": that presumed an easing cycle.
+          The description states the signed year-on-year move instead. */}
+      <SectorSection
+        id="transmission"
+        title={tx("Transmission")}
+        description={
+          policyYoY != null
+            ? tx("How bank pricing follows the policy rate, which is {0} on a year earlier. Deposit rates reprice within weeks, loan rates with a lag.", { 0: pp(policyYoY) })
+            : tx("How bank pricing follows the policy rate. Deposit rates reprice within weeks, loan rates with a lag.")
+        }
+      >
+        <ChartRow data={tsRows(byLabel(LENDING))} deltaPeriods={52} deltaLabel="52w">
           <TimeSeriesChart
             series={byLabel(LENDING)}
-            title={
-              tx(claim(
-                cycleWord != null && cycleWord !== VERBS.cycle.flat,
-                tx("Transmission — policy {0} reach deposit pricing first (weekly survey, %)", {0: cycleWord}),
-              ) ?? "Transmission — policy, deposit and loan pricing (weekly survey, %)")
-            }
-            yFormat="pct"
-            decimals={2}        />
-        </div>
-
-        {/* Deposit-cost ladder + loan–deposit spreads — the BBVA liquidity
-            section's margin read: where the TL deposit curve sits by maturity,
-            and whether loans out-price deposits (positive spread) in TL and FC. */}
-        <ChartRow data={tsRows(depLadder)} deltaPeriods={52} deltaLabel="52w">
-          <TimeSeriesChart
-            series={depLadder}
-            title={tx("TL Deposit Rates by Maturity (weekly survey, %)")}
+            title={tx("Loan and deposit rates (weekly survey, %)")}
             yFormat="pct"
             decimals={2}
           />
         </ChartRow>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <ChartRow data={tsRows(depLadder)} deltaPeriods={52} deltaLabel="52w">
+          <TimeSeriesChart
+            series={depLadder}
+            title={tx("TL deposit rates by maturity (weekly survey, %)")}
+            yFormat="pct"
+            decimals={2}
+          />
+        </ChartRow>
+      </SectorSection>
+
+      <SectorSection
+        id="spreads"
+        title={tx("Spreads")}
+        description={tx("Commercial loan rates minus deposit rates, in lira and in foreign currency. Below zero, deposits cost more than commercial loans earn.")}
+      >
+        <SectorGrid>
           <TrendChart
             data={spread}
-            seriesLabels={{ SPREAD: "Commercial (ex-OD) − Deposit" }}
-            title={tx("TL Loan–Deposit Spread (pp) — commercial vs deposit cost")}
+            seriesLabels={{ SPREAD: "Commercial (ex-overdraft) − deposit" }}
+            title={tx("TL loan–deposit spread (pp)")}
             yFormat="pct"
             decimals={2}
             zeroLine
@@ -384,28 +330,38 @@ export default async function RatesPage() {
           <TrendChart
             data={fcSpread}
             seriesLabels={fcSpreadLabels}
-            title={tx("FC Loan–Deposit Spread (pp) — USD & EUR commercial vs deposit")}
+            title={tx("FC loan–deposit spread, USD and EUR (pp)")}
             yFormat="pct"
             decimals={2}
             zeroLine
           />
-        </div>
+        </SectorGrid>
+      </SectorSection>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <SectorSection
+        id="lira"
+        title={tx("The lira")}
+        description={tx("Central bank buying rates for the dollar and the euro, daily.")}
+      >
+        <SectorGrid columns={1}>
           <TimeSeriesChart
             series={byLabel(FX)}
-            title={tx("Exchange Rates — USD & EUR")}
+            title={tx("USD / TRY and EUR / TRY")}
             yFormat="fx"
-            decimals={2}        />
-          <TimeSeriesChart
-            series={byLabel(STERIL)}
-            title={tx("CBRT Sterilization Channels (TL bn)")}
-            yFormat="raw"
-            decimals={0}        />
-        </div>
-      </Depth>
+            decimals={2}
+          />
+        </SectorGrid>
+      </SectorSection>
 
-      <Colophon />
-    </main>
+      <ReportDirectory
+        title="Related"
+        links={[
+          { href: "/funding", title: "Funding and liquidity", description: "Deposits, liquidity and market risk" },
+          { href: "/credit", title: "Credit", description: "Loan growth, mix and FX share" },
+          { href: "/economy", title: "Economy", description: "Growth, inflation and the external balance" },
+        ]}
+      />
+      <SectorFooter />
+    </SectorReport>
   );
 }

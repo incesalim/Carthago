@@ -6,6 +6,16 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-11 — Rates on the chapter frame
+
+- `/rates` moves onto SectorReport: key indicators with plain-sentence notes (no route links or coloured verdicts), then Policy and funding (corridor and sterilization), Transmission (loan and deposit rates, deposit ladder, each with its side read), Spreads (TL and FC) and The lira. The duplicate KPI card row is gone. Chart titles and series names are sentence case.
+- The transmission sentence no longer names the cycle ("policy cuts reach deposit pricing first"); it states the policy rate's signed change on a year earlier.
+
+### 2026-12-11 — Non-bank, Share of banking and Products on the chapter frame
+
+- `/non-bank` and `/non-bank/share-of-banking` move onto SectorReport (header, contents, key indicators, sections in panels, Related, footer). The duplicate Stat row inside Depth is gone; vitals carry plain-sentence notes; a null segment share no longer draws as a zero bar.
+- `/products` (still unlisted) moves onto the frame. Findings are computed from the matrix only (hand-typed counts and dated narrative removed); internal attribute codes and the source-file path are no longer shown to readers; the method notes are rewritten in plain sentences. Matrix drawer labels lose their mono caps.
+
 ### Peer bands on the bank page's trends (2026-12-11)
 
 The six trend panels on a bank page now show the bank against its peers over

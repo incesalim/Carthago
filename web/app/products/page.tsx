@@ -4,18 +4,27 @@ import { createText } from "@/i18n/text";
  * every "has it" backed by the bank's own published page. 32 banks × 100
  * attributes, from a frozen research snapshot in D1 (src/products/build.py).
  *
- * Two-layer Desk page: a computed brief (what the shelf says) above the evidence
- * grid. Product presence is a STRATEGY signal, not a quality score — a thin
+ * Chapter-frame page: computed findings above the evidence grid. Product presence is a STRATEGY signal, not a quality score — a thin
  * digital bank is thin by design. Two numbers stay separate on purpose: evidence
  * coverage (about us) and verified shelf breadth (about the bank).
  */
 import { localizeMetadata } from "@/i18n/metadata";
-import { useText } from "@/i18n/use-text";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
 import { getProductBenchmark, type ProductBenchmark } from "@/app/lib/products";
-import { Colophon, DeskHeader, SecHead } from "@/app/components/desk";
-import { Section } from "@/app/components/ui";
+import { Vital } from "@/app/components/desk";
+import { nf } from "@/app/lib/chart-format";
+import {
+  ReportDirectory,
+  ReportHeader,
+  SectorContents,
+  SectorFooter,
+  SectorGrid,
+  SectorMetrics,
+  SectorPanel,
+  SectorReport,
+  SectorSection,
+} from "@/app/components/sector-report";
 import ProductMatrix from "./ProductMatrix";
 
 export const dynamic = "force-dynamic";
@@ -42,10 +51,21 @@ export default async function ProductsPage() {
 
   if (!data.snapshot || !data.banks.length) {
     return (
-      <div className="mx-auto max-w-5xl px-1">
-        <DeskHeader title={tx("Products")} record={tx("Product-shelf benchmark")} />
-        <p className="mt-6 text-[14px] text-muted-foreground">{tx("The product-shelf snapshot has not been loaded into the database yet. Once ")}<code className="font-mono">src/products/build.py</code>{tx(" has run and synced, this page shows the full 32-bank matrix.")}</p>
-      </div>
+      <SectorReport>
+        <ReportHeader
+          crumbs={[{ label: "Banks", href: "/banks" }, { label: "Products" }]}
+          title={tx("Product shelves")}
+          description={tx("Which bank sells which product, each answer backed by the bank's own published page.")}
+        />
+        <SectorSection
+          id="overview"
+          title={tx("No data yet")}
+          description={tx("The product-shelf snapshot has not been loaded yet. This page fills in once it is.")}
+        >
+          <div />
+        </SectorSection>
+        <SectorFooter />
+      </SectorReport>
     );
   }
 
@@ -53,152 +73,175 @@ export default async function ProductsPage() {
   const tiers = computeTiers(data, tx.locale);
 
   return (
-    <div className="mx-auto max-w-6xl px-1">
-      <DeskHeader
-        title={tx("Products")}
-        record={tx("{0} banks · {1} attributes · snapshot {2}", {0: data.nBanks, 1: data.nAttrs, 2: data.snapshot})}
-        right="every ‘has it’ cites the bank’s own page"
+    <SectorReport>
+      <ReportHeader
+        crumbs={[{ label: "Banks", href: "/banks" }, { label: "Products" }]}
+        title={tx("Product shelves")}
+        description={tx("The rest of the site measures what banks earn. This page measures what they sell: which bank offers which product, each answer backed by the bank's own published page. A broad shelf is a strategy, not a mark of quality.")}
+        record={<>{tx("Snapshot ")}<b className="font-normal text-foreground">{data.snapshot}</b>{tx(" · banks' own product pages")}</>}
       />
-      <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-muted-foreground">{tx("Everything else here measures what banks ")}<em>{tx("earn")}</em>{tx(". This measures what they ")}<em>{tx("sell")}</em>{tx(": the product shelf that feeds those financials. Shelf breadth is a ")}<strong className="font-semibold text-foreground">{tx("strategy")}</strong>{" "}{tx("signal, not a quality score.")}</p>
+      <SectorContents
+        sections={[
+          { id: "overview", label: "The snapshot" },
+          { id: "findings", label: "What the shelf shows" },
+          { id: "matrix", label: "Evidence matrix" },
+          { id: "tiers", label: "Common and rare products" },
+          { id: "method", label: "How this was compiled" },
+        ]}
+      />
+      <SectorMetrics title="The snapshot">
+        <Vital label={tx("Banks")} value={String(data.nBanks)} note={tx("Every bank with a researched shelf.")} />
+        <Vital label={tx("Products checked")} value={String(data.nAttrs)} note={tx("Deposits, lending, cards, investment, insurance, business banking, trade finance and treasury.")} />
+        <Vital label={tx("Answers")} value={nf(data.nCells, 0)} note={tx("One per bank and product.")} />
+        <Vital label={tx("Evidence links")} value={nf(data.nUrls, 0)} note={tx("Pages on the banks' own sites.")} />
+        <Vital label={tx("Uncited answers")} value="0" note={tx("Every “has it” links to its evidence.")} />
+      </SectorMetrics>
 
-      {/* ledger */}
-      <div className="mt-5 flex flex-wrap overflow-hidden rounded-md border border-border bg-card">
-        {[
-          ["banks", String(data.nBanks)],
-          ["attributes", String(data.nAttrs)],
-          ["cells", data.nCells.toLocaleString("en-US")],
-          ["evidence URLs", String(data.nUrls)],
-          ["uncited claims", "0"],
-        ].map(([k, v]) => (
-          <div key={k} className="min-w-[110px] flex-1 border-r border-border px-4 py-3 last:border-r-0">
-            <div className="text-[12px] text-muted-foreground">{tx(k)}</div>
-            <div className={`mt-0.5 font-mono text-[22px] font-semibold ${k === "uncited claims" ? "text-positive" : "text-foreground"}`}>{tx(v)}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* computed brief */}
-      <Section className="mt-8">
-        <SecHead title={tx("What the shelf says")} meta={tx("computed, not raw")} />
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <SectorSection
+        id="findings"
+        title={tx("What the shelf shows")}
+        description={tx("Counts computed from the matrix below.")}
+      >
+        <SectorGrid columns={3}>
           {findings.map((f) => (
-            <div key={f.stat + f.cap} className={`rounded-md border bg-card p-4 ${f.tone === "pos" ? "border-positive/40" : f.tone === "warn" ? "border-warning/45" : "border-border"}`}>
-              <div className={`font-mono text-[28px] font-semibold leading-none tracking-tight ${f.tone === "pos" ? "text-positive" : f.tone === "warn" ? "text-warning" : "text-foreground"}`}>
-                {tx(f.stat)}
-                {f.unit && <span className="text-[15px] font-medium text-muted-foreground"> {tx(f.unit)}</span>}
+            <SectorPanel key={f.stat + f.cap}>
+              <div className="text-[30px] font-semibold leading-none tracking-tight tabular-nums text-foreground">
+                {f.stat}
+                {f.unit && <span className="text-[16px] font-medium text-muted-foreground"> {f.unit}</span>}
               </div>
-              <p className="mt-2.5 text-[13px] leading-relaxed text-muted-foreground [&>strong]:font-semibold [&>strong]:text-foreground" dangerouslySetInnerHTML={{ __html: tx(f.cap) }} />
-            </div>
+              <p className="mt-3 text-[14px] leading-relaxed text-muted-foreground">
+                <strong className="font-semibold text-foreground">{f.head}</strong> {f.cap}
+              </p>
+            </SectorPanel>
           ))}
-        </div>
-      </Section>
+        </SectorGrid>
+      </SectorSection>
 
-      {/* the matrix */}
-      <Section className="mt-9">
-        <SecHead title={tx("The evidence matrix")} meta={tx("{0} banks × {1} attributes", {0: data.nBanks, 1: data.nAttrs})} />
-        <p className="mb-3 mt-1 max-w-2xl text-[13px] text-muted-foreground">{tx("Pick a block, filter by cluster, find a bank. Click a cell for the value, its rationale and the bank’s own evidence link; click a bank for its shelf profile.")}</p>
+      <SectorSection
+        id="matrix"
+        title={tx("Evidence matrix")}
+        description={tx("Pick a product block, filter by peer group or find a bank. Select a cell for the answer and the bank's own evidence link; select a bank for its shelf profile.")}
+      >
         <ProductMatrix data={data} />
-      </Section>
+      </SectorSection>
 
-      {/* penetration tiers */}
-      <Section className="mt-9">
-        <SecHead title={tx("What’s common, what discriminates")} meta={tx("penetration for {0}/{1} attributes", {0: tiers.enoughCount, 1: data.nAttrs})} />
-        <p className="mb-4 mt-1 max-w-2xl text-[13px] text-muted-foreground">{tx("Penetration is computed only for attributes verified at ≥")}{tx(data.minVer)}/{tx(data.nBanks)}{tx(" banks — for the rest, a researcher who didn’t find a product often wrote “unverified”, not “no”, which would inflate a small denominator.")}</p>
-        <div className="space-y-4">
-          {tiers.groups.map((g) => (
-            <div key={g.title}>
-              <h3 className="mb-2 flex items-baseline gap-2 text-[13px] font-semibold tracking-tight text-foreground">
-                {tx(g.title)} <span className="font-mono text-[11px] font-normal text-muted-foreground">{tx(g.band)} · {tx(g.rows.length)}</span>
-              </h3>
-              <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
-                {g.rows.map((a) => (
-                  <div key={a.code} className={`flex items-center gap-2.5 rounded border bg-card px-2.5 py-1.5 ${a.distinctive ? "border-positive/30" : "border-border"}`}>
-                    <span className="min-w-[34px] text-right font-mono text-[13px] font-semibold text-foreground">{tx(a.enough ? pct(a.pen ?? 0) : String(a.yes))}</span>
-                    <span className="text-[12px] leading-tight text-muted-foreground">
-                      {tx(a.label)}{a.distinctive && <span className="text-warning"> ◆</span>} <code className="font-mono text-[10px] text-faint">{a.code}</code>
-                    </span>
-                  </div>
-                ))}
+      <SectorSection
+        id="tiers"
+        title={tx("Common and rare products")}
+        description={tx("The share of banks offering each product. It is computed only for the {0} products confirmed at {1} or more banks; where fewer were confirmed, the count is shown instead and is a floor.", { 0: tiers.enoughCount, 1: data.minVer })}
+      >
+        <SectorPanel>
+          <div className="space-y-6">
+            {tiers.groups.map((g) => (
+              <div key={g.title}>
+                <h3 className="mb-2.5 flex flex-wrap items-baseline gap-x-2 text-[14px] font-semibold tracking-tight text-foreground">
+                  {tx(g.title)}
+                  <span className="text-[12.5px] font-normal text-muted-foreground">{g.band} · {g.rows.length}</span>
+                </h3>
+                <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+                  {g.rows.map((a) => (
+                    <div key={a.code} className="flex items-center gap-3 rounded-[6px] border border-border px-3 py-2">
+                      <span className="min-w-[38px] text-right text-[13px] font-semibold tabular-nums text-foreground">{a.enough ? pct(a.pen ?? 0) : String(a.yes)}</span>
+                      <span className="text-[13px] leading-snug text-muted-foreground">{tx(a.label)}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      </Section>
+            ))}
+          </div>
+        </SectorPanel>
+      </SectorSection>
 
-      {/* methodology */}
-      <Section className="mt-9">
-        <SecHead title={tx("Method & the honesty budget")} meta={tx("what to trust, what not")} />
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Method title={tx("The evidence rule — four values, each says a different thing")}>
-            <ul className="space-y-1 text-[12.5px]">
-              <li><b className="text-foreground">{tx("Has it")}</b>{tx(" — the bank’s own page shows the product (URL required) — about the bank")}</li>
-              <li><b className="text-foreground">{tx("No")}</b>{tx(" — category page checked, product absent — about the bank")}</li>
-              <li><b className="text-foreground">{tx("Partial")}</b>{tx(" — via a subsidiary / agency / branch-only / one segment")}</li>
-              <li><b className="text-warning">{tx("Unverified")}</b>{tx(" — we couldn’t confirm — about us, not a gap in the bank")}</li>
+      <SectorSection id="method" title={tx("How this was compiled")}>
+        <SectorGrid columns={2}>
+          <SectorPanel title={tx("Four answers, each meaning something different")}>
+            <ul className="space-y-1.5 text-[14px] leading-relaxed text-muted-foreground">
+              <li><b className="font-semibold text-foreground">{tx("Has it.")}</b> {tx("The bank's own page shows the product, and the page is linked.")}</li>
+              <li><b className="font-semibold text-foreground">{tx("No.")}</b> {tx("The category page was checked and the product is absent.")}</li>
+              <li><b className="font-semibold text-foreground">{tx("Partial.")}</b> {tx("Offered through a subsidiary or agency, at branches only, or to one segment.")}</li>
+              <li><b className="font-semibold text-foreground">{tx("Unverified.")}</b> {tx("We could not confirm it either way. This is a gap in our research, not in the bank's shelf.")}</li>
             </ul>
-            <p className="mt-2.5">{tx("Across ")}{tx(data.nCells.toLocaleString("en-US"))}{tx(" cells, not a single “has it” is uncited.")}</p>
-          </Method>
-          <Method title={tx("A limit: a URL existing ≠ the URL bearing the claim")} warn>
-            <p>{tx("An automated check can ask “is there a URL”, not “does the URL ")}<b>{tx("carry")}</b>{tx(" this claim”. One bank’s group-insurance claim rested on a fee-schedule page — proof the product is sold, not that the company is owned. Ownership claims are only provable from a subsidiary list or the KAP filing.")}</p>
-          </Method>
-          <Method title={tx("Two measurement biases — corrected")} warn>
-            <p><b>1.</b>{tx(" The “unverified” rate varies by bank, so ranking on raw “has it” would make an under-researched bank look thin → coverage (about us) and shelf (about the bank) are reported separately.")}</p>
-            <p className="mt-2"><b>2.</b>{tx(" When a product was simply absent from a page, researchers often wrote “unverified”, not “no” → penetration is computed only for the ")}{tx(tiers.enoughCount)}/{tx(data.nAttrs)}{tx(" attributes with a big-enough denominator.")}</p>
-          </Method>
-          <Method title={tx("Known gaps")}>
-            <p>{tx("Treasury (block I) and subsidiaries (block J) carry the most “unverified”: banks don’t enumerate derivatives or subsidiary detail on the web. The next step is to fill block J from the KAP ownership data already in the pipeline — deterministic and free.")}</p>
-          </Method>
-        </div>
-        <Colophon>{tx("Source of truth: ")}<code className="font-mono">data/product_benchmark/</code>{tx(" (one JSON per bank, every cell URL-backed). Snapshot ")}{tx(data.snapshot)}{tx("; snapshots accrete, never overwrite.")}</Colophon>
-      </Section>
-    </div>
-  );
-}
+          </SectorPanel>
+          <SectorPanel title={tx("A link is not always proof")}>
+            <p className="text-[14px] leading-relaxed text-muted-foreground">{tx("A check can confirm that a link exists, not that the linked page carries the claim. A fee schedule proves a product is sold, not that the bank owns the company behind it. Ownership is only provable from a subsidiary list or a KAP filing.")}</p>
+          </SectorPanel>
+          <SectorPanel title={tx("Two biases, and how they are handled")}>
+            <div className="space-y-2 text-[14px] leading-relaxed text-muted-foreground">
+              <p>{tx("Research depth varies by bank, so ranking banks on raw “has it” counts would make a less-researched bank look thin. Research coverage and shelf breadth are therefore reported separately.")}</p>
+              <p>{tx("Where a product was simply missing from a page, researchers often recorded “unverified” rather than “no”. That is why the share of banks is computed only for products with enough confirmed answers.")}</p>
+            </div>
+          </SectorPanel>
+          <SectorPanel title={tx("Known gaps")}>
+            <p className="text-[14px] leading-relaxed text-muted-foreground">{tx("Treasury products and subsidiaries carry the most unverified answers, because banks rarely list derivatives or subsidiary detail on their websites. Snapshots are added over time and never overwrite one another.")}</p>
+          </SectorPanel>
+        </SectorGrid>
+      </SectorSection>
 
-function Method({ title, warn, children }: { title: string; warn?: boolean; children: React.ReactNode }) {
-  const tx = useText();
-  return (
-    <div className={`rounded-md border bg-card p-4 ${warn ? "border-warning/40" : "border-border"}`}>
-      <h3 className="mb-2 text-[14px] font-semibold tracking-tight text-foreground">{tx(title)}</h3>
-      <div className="space-y-2 text-[13px] leading-relaxed text-muted-foreground [&_code]:rounded [&_code]:bg-background [&_code]:px-1">{children}</div>
-    </div>
+      <ReportDirectory
+        title="Related"
+        links={[
+          { href: "/banks", title: "Banks", description: "Every bank's audited filings" },
+          { href: "/cross-bank", title: "Compare", description: "Banks side by side, metric by metric" },
+          { href: "/ownership", title: "Ownership", description: "Shareholders and subsidiaries" },
+        ]}
+      />
+      <SectorFooter />
+    </SectorReport>
   );
 }
 
 // ---- computed brief + tiers ------------------------------------------------
 
-interface Finding { stat: string; unit?: string; cap: string; tone: "pos" | "warn" | "ink" }
+interface Finding { stat: string; unit?: string; head: string; cap: string }
 
 function computeFindings(data: ProductBenchmark, locale = "en"): Finding[] {
   const tx = createText(locale);
   const attr = (c: string) => data.attrs.find((a) => a.code === c);
-  const cellVal = (t: string, c: string) => data.banks.find((b) => b.ticker === t)?.cells[c]?.v;
+  const offers = (b: ProductBenchmark["banks"][number], c: string) => b.cells[c]?.v === "yes";
   const insurers = attr("J03")?.yes ?? 0;
   const sellers = data.banks.filter((b) => {
     const v = b.cells["E07"]?.v;
     return v === "yes" || v === "partial";
   }).length;
-  const forex = attr("D08")?.yes ?? 0;
+  const state = data.banks.filter((b) => b.cluster === "State deposit");
+  const stateInsurers = state.filter((b) => offers(b, "J03")).length;
+  const forexBanks = data.banks.filter((b) => offers(b, "D08")).map((b) => b.ticker);
   const crypto = attr("D12")?.yes ?? 0;
   const enough = data.attrs.filter((a) => a.enough).length;
   const entry = data.attrs.filter((a) => a.enough && (a.pen ?? 0) >= 0.9).length;
-  const bottom5 = [...data.banks].sort((a, b) => a.shelf - b.shelf).slice(0, 5).map((b) => b.ticker);
-  const stateNoInsurer = ["ZIRAAT", "HALKB", "VAKBN"].every((t) => cellVal(t, "J03") === "no");
+  const bottom5 = [...data.banks].sort((a, b) => a.shelf - b.shelf).slice(0, 5);
+  const lo = bottom5.length ? Math.min(...bottom5.map((b) => b.shelf)) : null;
+  const hi = bottom5.length ? Math.max(...bottom5.map((b) => b.shelf)) : null;
+  const digital = bottom5.filter((b) => b.cluster.startsWith("Digital")).length;
 
-  return [
-    { stat: `${insurers}`, unit: `/${sellers}`, tone: "pos",
-      cap: tx("<strong>Bancassurance is distribution, not manufacture.</strong> Of {0} banks selling insurance, only {1} own the insurer; the rest act as agents.", {0: sellers, 1: insurers}) },
-    { stat: stateNoInsurer ? "0" : "—", unit: "/3", tone: "warn",
-      cap: tx("<strong>None of the three state banks</strong> holds a group insurer — Ziraat/Halk Sigorta + Vakıf pension were merged into Türkiye Sigorta / Türkiye Hayat in 2020. State bancassurance is pure distribution income.") },
-    { stat: `${entry}`, unit: `/${enough}`, tone: "ink",
-      cap: tx("<strong>The retail shelf has converged.</strong> {0} of the {1} well-covered attributes sit at 90%+ — table stakes, not differentiators.", {0: entry, 1: enough}) },
-    { stat: `${forex}`, unit: "bank", tone: "ink",
-      cap: tx("<strong>Leveraged forex</strong> is offered by {0} bank (Burgan); crypto by {1}. Investment depth is where the shelf discriminates most.", {0: forex, 1: crypto}) },
-    { stat: "19–49%", tone: "ink",
-      cap: tx("<strong>Digital banks compete on a thin shelf by design.</strong> The bottom five are all digital ({0}); no branch bank drops into that band.", {0: bottom5.join(", ")}) },
-    { stat: "3", tone: "warn",
-      cap: tx("<strong>Shelf withdrawals show too:</strong> HSBC pulled mortgage+vehicle from new sales, QNB’s wallet closed in Jan 2026, and FX-protected deposits are winding down.") },
+  const out: Finding[] = [
+    { stat: `${insurers}`, unit: `/ ${sellers}`,
+      head: tx("Banks that own an insurer."),
+      cap: tx("Of {0} banks selling insurance, {1} own the insurance company; the rest sell as agents.", { 0: sellers, 1: insurers }) },
   ];
+  if (state.length) {
+    out.push({ stat: `${stateInsurers}`, unit: `/ ${state.length}`,
+      head: tx("State banks with an insurer of their own."),
+      cap: stateInsurers === 0
+        ? tx("None owns one, so their insurance income comes from distribution.")
+        : tx("{0} of the {1} state deposit banks own one.", { 0: stateInsurers, 1: state.length }) });
+  }
+  out.push(
+    { stat: `${entry}`, unit: `/ ${enough}`,
+      head: tx("Products nearly every bank offers."),
+      cap: tx("{0} of the {1} well-covered products are offered by 90% or more of banks.", { 0: entry, 1: enough }) },
+    { stat: `${forexBanks.length}`, unit: tx(forexBanks.length === 1 ? "bank" : "banks"),
+      head: tx("Leveraged forex."),
+      cap: forexBanks.length
+        ? tx("Offered by {0}. Crypto trading is offered by {1}.", { 0: forexBanks.join(", "), 1: crypto })
+        : tx("No bank offers it. Crypto trading is offered by {0}.", { 0: crypto }) },
+  );
+  if (lo != null && hi != null) {
+    out.push({ stat: `${Math.round(lo * 100)}–${Math.round(hi * 100)}%`,
+      head: tx("The five narrowest shelves."),
+      cap: tx("{0}. {1} of the five are digital banks.", { 0: bottom5.map((b) => b.ticker).join(", "), 1: digital }) });
+  }
+  return out;
 }
 
 interface TierGroup { title: string; band: string; rows: ProductBenchmark["attrs"] }
@@ -212,11 +255,11 @@ function computeTiers(data: ProductBenchmark, locale = "en"): { enoughCount: num
   return {
     enoughCount: scored.length,
     groups: [
-      { title: "Table stakes", band: "≥ 90% — no differentiation", rows: band(0.9, 1.01) },
-      { title: "Common but not universal", band: "75–90%", rows: band(0.75, 0.9) },
-      { title: "Real discriminators", band: "25–75% — where the race is", rows: band(0.25, 0.75) },
-      { title: "Rare / niche", band: "< 25%", rows: band(0, 0.25) },
-      { title: "Evidence too thin", band: tx("denominator < {0} — penetration not computed; count is a floor", {0: data.minVer}), rows: thin },
+      { title: "Offered almost everywhere", band: tx("90% of banks or more"), rows: band(0.9, 1.01) },
+      { title: "Common", band: tx("75 to 90%"), rows: band(0.75, 0.9) },
+      { title: "Offered by some", band: tx("25 to 75%"), rows: band(0.25, 0.75) },
+      { title: "Rare", band: tx("under 25%"), rows: band(0, 0.25) },
+      { title: "Too few answers to compute", band: tx("banks offering it, confirmed at fewer than {0}", { 0: data.minVer }), rows: thin },
     ].filter((g) => g.rows.length),
   };
 }

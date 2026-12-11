@@ -228,7 +228,7 @@ function RailHeader({ kicker, title, onClose }: { kicker: React.ReactNode; title
   return (
     <div className="flex items-start justify-between gap-3 border-b border-border px-5 pb-3.5 pt-4">
       <div>
-        <div className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground">{tx(kicker)}</div>
+        <div className="text-[12px] text-muted-foreground">{tx(kicker)}</div>
         <h3 className="mt-0.5 text-[19px] font-bold tracking-tight text-foreground">{tx(title)}</h3>
       </div>
       <button type="button" aria-label={tx("close")} onClick={onClose} className="-mr-1 text-[22px] leading-none text-muted-foreground hover:text-foreground">
@@ -261,7 +261,7 @@ function CellDetail({
         <div className="my-1 flex items-center gap-3 rounded-lg border border-border bg-background px-3.5 py-3">
           <Glyph v={v} className="size-7" />
           <div>
-            <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+            <div className="text-[12px] text-muted-foreground">
               {tx(v === "unknown" ? "about us" : "about the bank")}
             </div>
             <div className={cn("text-[16px] font-bold tracking-tight", v === "unknown" ? "text-warning" : v === "no" ? "text-muted-foreground" : "text-positive")}>
@@ -321,7 +321,7 @@ function BankDetail({ bank, onClose }: { bank: ProductBank; onClose: () => void 
         )}
         {bank.distinctive.length > 0 && (
           <>
-            <div className="mt-5 font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground">{tx("What sets its shelf apart")}</div>
+            <div className="mt-5 text-[12px] text-muted-foreground">{tx("What sets its shelf apart")}</div>
             <ul className="mt-1.5 flex flex-col gap-2">
               {bank.distinctive.map((d, i) => (
                 <li key={i} className="relative pl-4 text-[13.5px] leading-relaxed text-muted-foreground before:absolute before:left-0 before:text-positive before:content-['▪']">
@@ -340,8 +340,8 @@ function Metric({ label, value, tone }: { label: string; value: string; tone: "p
   const tx = useText();
   return (
     <div>
-      <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">{tx(label)}</div>
-      <div className={cn("font-mono text-[26px] font-semibold", tone === "pos" ? "text-positive" : tone === "warn" ? "text-warning" : "text-foreground")}>
+      <div className="text-[12px] text-muted-foreground">{tx(label)}</div>
+      <div className={cn("text-[26px] font-semibold tabular-nums", tone === "pos" ? "text-positive" : tone === "warn" ? "text-warning" : "text-foreground")}>
         {tx(value)}
       </div>
     </div>
