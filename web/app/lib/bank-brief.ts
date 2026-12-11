@@ -334,7 +334,7 @@ export function bankFlags(d: FlagInput, locale = "en"): BriefFlag[] {
       title: "Capital normalising",
       detail:
         tx("CAR fell {0}pp to {1}% as the book grew", {0: Math.abs(d.carQoq).toFixed(1), 1: d.car.toFixed(1)}) +
-        tx("{0}, but {1}pp of buffer remains. Capital being deployed, not depleted.", {0: d.assetsQoqPct != null ? tx(" {0}% q/q", {0: d.assetsQoqPct.toFixed(1)}) : "", 1: buffer.toFixed(1)}),
+        tx("{0}; {1}pp of buffer remains.", {0: d.assetsQoqPct != null ? tx(" {0}% q/q", {0: d.assetsQoqPct.toFixed(1)}) : "", 1: buffer.toFixed(1)}),
       rule: `Δcar_qoq < −5pp AND buffer ≥ 8pp → note, not flag`,
     });
   }
@@ -351,25 +351,21 @@ export function bankFlags(d: FlagInput, locale = "en"): BriefFlag[] {
       id: "real-roe",
       kind: "flag",
       title: "Real returns",
-      detail: tx("ROE {0}% against {1}% 12-month-average CPI: equity compounds a {2}pp real loss.", {0: d.roe!.toFixed(1), 1: d.cpi12m!.toFixed(1), 2: Math.abs(realRoePct).toFixed(1)}),
+      detail: tx("ROE {0}% against {1}% 12-month-average CPI: {2}% in real terms.", {0: d.roe!.toFixed(1), 1: d.cpi12m!.toFixed(1), 2: `−${Math.abs(realRoePct).toFixed(1)}`}),
       rule: `(1 + roe) / (1 + cpi_12m_avg) − 1 < 0`,
     });
   }
 
   if (d.npl != null && d.nplRises >= 4) {
     const vsMed =
-      d.nplMedian != null
-        ? d.npl < d.nplMedian
-          ? " The level is still better than the field median; the direction is the signal."
-          : " Level and direction are both adverse."
-        : "";
+      d.nplMedian != null ? tx(" The field median is {0}%.", {0: d.nplMedian.toFixed(2)}) : "";
     out.push({
       id: "npl-drift",
       kind: "flag",
       title: "NPL drift",
       detail:
         tx("{0} consecutive quarterly rises, to {1}%.{2}", {0: d.nplRises, 1: d.npl.toFixed(2), 2: vsMed}) +
-        `${d.stage2Share != null ? tx(" Stage-2 — the pre-NPL watchlist — sits at {0}% of the book.", {0: d.stage2Share.toFixed(1)}) : ""}`,
+        `${d.stage2Share != null ? tx(" Stage 2 is {0}% of the book.", {0: d.stage2Share.toFixed(1)}) : ""}`,
       rule: `consecutive_rise(npl) ≥ 4q`,
     });
   }
@@ -385,10 +381,10 @@ export function bankFlags(d: FlagInput, locale = "en"): BriefFlag[] {
       kind: "flag",
       title: "Below break-even",
       detail:
-        tx("Cost / income {0}% — the bank spends ₺{1} for every ₺1 of income. ", {0: d.costIncome.toFixed(1), 1: (d.costIncome / 100).toFixed(2)}) +
+        tx("Cost / income {0}%: ₺{1} of costs for every ₺1 of income. ", {0: d.costIncome.toFixed(1), 1: (d.costIncome / 100).toFixed(2)}) +
         (buildOut
-          ? tx("Normal {0} quarters into a build-out; the test is the trend.", {0: d.filings})
-          : tx("{0} quarters in, this is not a build-out cost base — the franchise is not covering itself.", {0: d.filings})),
+          ? tx("{0} quarters of filings, within the build-out window.", {0: d.filings})
+          : tx("{0} quarters of filings, past the build-out window.", {0: d.filings})),
       rule: `cost_income > 100% · build-out = filings ≤ ${BUILD_OUT_QUARTERS}q`,
     });
   }
@@ -398,8 +394,8 @@ export function bankFlags(d: FlagInput, locale = "en"): BriefFlag[] {
     out.push({
       id: "liquidity",
       kind: "ok",
-      title: "Liquidity clear",
-      detail: tx("LCR {0}%{1} — funding is not a constraint this quarter.", {0: d.lcr!.toFixed(0), 1: d.ldr != null ? tx(" and TL+FC loan/deposit {0}%", {0: d.ldr.toFixed(0)}) : ""}),
+      title: "Liquidity",
+      detail: tx("LCR {0}%{1}.", {0: d.lcr!.toFixed(0), 1: d.ldr != null ? tx(" and TL+FC loan/deposit {0}%", {0: d.ldr.toFixed(0)}) : ""}),
       rule: `lcr < 120 OR ldr > 100 → would fire; neither did`,
     });
   }
@@ -438,14 +434,14 @@ export function peerRead(
   switch (key) {
     case "car": {
       const b = ctx.buffer;
-      if (b != null && b < 4) return tx("{0}. One of the field's thinnest buffers — {1}pp over the {2}% target ratio.", {0: place, 1: b.toFixed(1), 2: CAR_TARGET});
-      if (b != null && b > 20) return tx("{0}. {1}pp of headroom — capital raised well ahead of the book.", {0: place, 1: b.toFixed(1)});
-      return tx("{0} — {1}{2}.", {0: place, 1: bandOf(s.rank, s.n), 2: b != null ? tx(", {0}pp over the target", {0: b.toFixed(1)}) : ""});
+      return b != null
+        ? tx("{0}. {1}pp over the {2}% target ratio.", {0: place, 1: b.toFixed(1), 2: CAR_TARGET})
+        : tx("{0}.", {0: place});
     }
     case "npl_ratio":
       return s.value < s.median
-        ? tx("Cleaner than the median — {0}pp below it. The worst book in the field runs {1}%.", {0: gap.toFixed(2), 1: s.max.toFixed(1)})
-        : tx("{0}pp above the median. The worst book in the field runs {1}%.", {0: gap.toFixed(2), 1: s.max.toFixed(1)});
+        ? tx("{0}pp below the median. The highest in the field is {1}%.", {0: gap.toFixed(2), 1: s.max.toFixed(1)})
+        : tx("{0}pp above the median. The highest in the field is {1}%.", {0: gap.toFixed(2), 1: s.max.toFixed(1)});
     case "roe": {
       const r = ctx.realRoe;
       return (
@@ -458,13 +454,13 @@ export function peerRead(
     case "cost_income":
       if (s.value > 100) {
         // Only a YOUNG bank is in a build-out. See BUILD_OUT_QUARTERS.
-        return ctx.filings != null && ctx.filings > BUILD_OUT_QUARTERS
-          ? tx("{0}. Costs exceed income — {1} quarters in, the franchise is not covering itself.", {0: place, 1: ctx.filings})
-          : tx("{0}. Costs exceed income — the build-out has not reached break-even.", {0: place});
+        return ctx.filings != null
+          ? tx("{0}. Costs exceed income after {1} quarters of filings.", {0: place, 1: ctx.filings})
+          : tx("{0}. Costs exceed income.", {0: place});
       }
-      if (s.rank <= Math.ceil(s.n * 0.25))
-        return tx("{0} — top quartile. {1}pp better than the median: scale is earning its keep.", {0: place, 1: gap.toFixed(1)});
-      return tx("{0} — {1}, {2}pp {3} than the median.", {0: place, 1: bandOf(s.rank, s.n), 2: gap.toFixed(1), 3: s.value < s.median ? "better" : "worse"});
+      return s.value < s.median
+        ? tx("{0}. {1}pp below the median.", {0: place, 1: gap.toFixed(1)})
+        : tx("{0}. {1}pp above the median.", {0: place, 1: gap.toFixed(1)});
     default:
       return place;
   }

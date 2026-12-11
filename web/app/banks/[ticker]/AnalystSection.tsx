@@ -208,7 +208,7 @@ export default async function AnalystSection({
   // The header states what the validator actually found for this quarter. It
   // used to read "automated checks passed" for every bank, whatever the
   // bank_audit_validation rows said.
-  const failing = checks.filter((c) => c.checks_failed > 0).map((c) => c.statement);
+  const failing = checks.filter((c) => c.checks_failed > 0).map((c) => c.statement.replace(/_/g, " "));
   const checksMeta = checks.length === 0
     ? tx("{0} · no validation results stored", { 0: latest.period })
     : failing.length === 0

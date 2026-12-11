@@ -4879,5 +4879,22 @@
   "SME and commercial loan growth": "KOBİ ve ticari kredi büyümesi",
   "Loan growth, nominal and CPI-deflated": "Kredi büyümesi, nominal ve TÜFE ile reelleştirilmiş",
   "Cards and general-purpose loans total ₺{0}trn.": "Kart ve ihtiyaç kredileri toplamı {0} trilyon ₺.",
-  "The rest of this chapter's series: the 4-week pace, the CPI-only real growth line, group detail, credit by activity and maturity, retail card and overdraft detail, SME detail, and non-cash lending.": "Bu bölümün diğer serileri: 4 haftalık hız, yalnızca TÜFE ile reelleştirilmiş büyüme, grup ayrıntısı, faaliyet kolu ve vadeye göre krediler, bireysel kart ve kredili mevduat hesabı ayrıntısı, KOBİ ayrıntısı ve gayrinakdi krediler."
+  "The rest of this chapter's series: the 4-week pace, the CPI-only real growth line, group detail, credit by activity and maturity, retail card and overdraft detail, SME detail, and non-cash lending.": "Bu bölümün diğer serileri: 4 haftalık hız, yalnızca TÜFE ile reelleştirilmiş büyüme, grup ayrıntısı, faaliyet kolu ve vadeye göre krediler, bireysel kart ve kredili mevduat hesabı ayrıntısı, KOBİ ayrıntısı ve gayrinakdi krediler.",
+  "Audited quarterly filings, this bank. Each panel has its own scale.": "Denetimli çeyreklik finansal tablolar, bu banka. Her panelin kendi ölçeği vardır.",
+  "Cost / income, TTM": "Gider / gelir, son 12 ay",
+  "ROE {0}% against {1}% 12-month-average CPI: {2}% in real terms.": "Özkaynak kârlılığı %{0}, 12 aylık ortalama TÜFE %{1}: reel olarak %{2}.",
+  "The field median is {0}%.": "Bankalar medyanı %{0}.",
+  "Stage 2 is {0}% of the book.": "2. aşama kredilerin %{0} kadarı.",
+  "Cost / income {0}%: ₺{1} of costs for every ₺1 of income.": "Gider / gelir %{0}: her 1 ₺ gelir için {1} ₺ gider.",
+  "{0} quarters of filings, within the build-out window.": "{0} çeyreklik finansal tablo, kuruluş dönemi içinde.",
+  "{0} quarters of filings, past the build-out window.": "{0} çeyreklik finansal tablo, kuruluş dönemi geride.",
+  "LCR {0}%{1}.": "LKO %{0}{1}.",
+  "{0}. {1}pp over the {2}% target ratio.": "{0}. %{2} hedef oranın {1} puan üzerinde.",
+  "{0}pp below the median. The highest in the field is {1}%.": "Medyanın {0} puan altında. Bankalar arasında en yüksek değer %{1}.",
+  "{0}pp above the median. The highest in the field is {1}%.": "Medyanın {0} puan üzerinde. Bankalar arasında en yüksek değer %{1}.",
+  "{0}. Costs exceed income after {1} quarters of filings.": "{0}. {1} çeyreklik finansal tablodan sonra giderler geliri aşıyor.",
+  "{0}. Costs exceed income.": "{0}. Giderler geliri aşıyor.",
+  "{0}. {1}pp below the median.": "{0}. Medyanın {1} puan altında.",
+  "{0}. {1}pp above the median.": "{0}. Medyanın {1} puan üzerinde.",
+  "{0}; {1}pp of buffer remains.": "{0}; {1} puanlık tampon kalıyor."
 }

@@ -206,7 +206,7 @@ describe("bankFlags", () => {
     // is 27.0 − 32.1 — the g−π shortcut real-terms.ts:19-22 measures at 1.2-1.8pp
     // adrift around this CPI, and which real-terms.test.ts already asserts must
     // NOT be used. The test was pinning the bug.
-    expect(flag.detail).toContain("3.9pp real loss");
+    expect(flag.detail).toContain("−3.9% in real terms");
     expect(flag.detail).not.toContain("5.1pp");
     expect(flag.rule).toBe("(1 + roe) / (1 + cpi_12m_avg) − 1 < 0");
   });
@@ -223,13 +223,13 @@ describe("bankFlags", () => {
     expect(bankFlags({ ...base, npl: 1.73, nplRises: 3 }).find((x) => x.id === "npl-drift")).toBeUndefined();
     const f = bankFlags({ ...base, npl: 1.73, nplRises: 6, nplMedian: 2.62, stage2Share: 7.7 });
     const flag = f.find((x) => x.id === "npl-drift")!;
-    expect(flag.detail).toContain("still better than the field median");
+    expect(flag.detail).toContain("The field median is 2.62%.");
     expect(flag.detail).toContain("7.7%");
   });
 
   it("flags a bank spending more than it earns", () => {
     const f = bankFlags({ ...base, costIncome: 135.6, filings: 4 });
-    expect(f.find((x) => x.id === "below-breakeven")!.detail).toContain("₺1.36 for every ₺1");
+    expect(f.find((x) => x.id === "below-breakeven")!.detail).toContain("₺1.36 of costs for every ₺1");
   });
 
   it("reports liquidity as clear rather than silent", () => {
@@ -261,16 +261,25 @@ describe("phrases and maths", () => {
 
   it("writes the capital read from the buffer, not by hand", () => {
     const s = { value: 15.3, median: 17.0, min: 12.3, max: 85.2, rank: 24, n: 34, universe: "all banks" };
-    expect(peerRead("car", s, { buffer: 3.3 })).toContain("thinnest buffers");
-    expect(peerRead("car", { ...s, value: 40.7, rank: 3 }, { buffer: 28.7 })).toContain("headroom");
+    // Descriptive only (2026-12-11): the buffer as a figure, no "thinnest" verdict.
+    expect(peerRead("car", s, { buffer: 3.3 })).toBe("24th of 34. 3.3pp over the 12% target ratio.");
+    expect(peerRead("car", { ...s, value: 40.7, rank: 3 }, { buffer: 28.7 })).toContain("28.7pp over");
   });
 });
 
+// The peer read now states the filing age as a figure; the build-out judgement
+// lives only on the flag, which names the window it applies.
 describe("the build-out guard", () => {
+  const base = {
+    car: null, carQoq: null, carRank: null, assetsQoqPct: null, roe: null, cpi12m: null,
+    npl: null, nplRises: 0, nplMedian: null, stage2Share: null, costIncome: null,
+    filings: 13, lcr: null, ldr: null,
+  };
   const s = { value: 118.0, median: 42.0, min: 28.0, max: 140.0, rank: 33, n: 34, universe: "all banks" };
 
-  it("calls a young bank spending more than it earns a build-out", () => {
-    expect(peerRead("cost_income", s, { filings: 4 })).toContain("build-out");
+  it("states a young bank's filing age", () => {
+    expect(peerRead("cost_income", s, { filings: 4 })).toContain("Costs exceed income after 4 quarters of filings.");
+    expect(bankFlags({ ...base, costIncome: 118, filings: 4 }).find((x) => x.id === "below-breakeven")!.detail).toContain("within the build-out window");
   });
 
   it("does NOT call a mature bank's bad year a build-out", () => {
@@ -278,10 +287,11 @@ describe("the build-out guard", () => {
     // having one loss-making quarter was told it was still finding its feet.
     const read = peerRead("cost_income", s, { filings: 20 });
     expect(read).not.toContain("build-out");
-    expect(read).toContain("20 quarters in");
+    expect(read).toContain("after 20 quarters of filings");
+    expect(bankFlags({ ...base, costIncome: 118, filings: 20 }).find((x) => x.id === "below-breakeven")!.detail).toContain("past the build-out window");
   });
 
-  it("keeps the build-out reading when the age is unknown", () => {
-    expect(peerRead("cost_income", s, {})).toContain("build-out");
+  it("says only that costs exceed income when the age is unknown", () => {
+    expect(peerRead("cost_income", s, {})).toBe("33rd of 34. Costs exceed income.");
   });
 });
