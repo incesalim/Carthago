@@ -1444,6 +1444,13 @@ sector scenario (`rateShockRows` in `lib/market-risk.ts`: Σ gap × Δr × (1 �
 bucket midpoint)), from `bank_audit_repricing` and `bank_audit_capital`; the
 panel states its assumptions. Fetched only when that tab is open.
 
+**Bank-group shares in Credit and Funding (2026-12-11).** Credit's "Bank
+groups" section adds each ownership group's share of sector loans, and Funding
+gains a "Bank groups" section with the same for deposits: weekly levels ÷ the
+sector since the weekly bulletin began (2019-11), `lib/group-share.ts`. The
+chart's caption names the group whose share moved most over 52 published
+weeks, computed.
+
 **Bilingual public UI (2026-08-31).**
 English/Turkish display copy, financial labels, deterministic reads, chart labels,
 accessible chart summaries and metadata use a request-scoped locale. The desktop

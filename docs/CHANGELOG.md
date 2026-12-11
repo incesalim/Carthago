@@ -6,6 +6,15 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Bank-group shares of loans and deposits (2026-12-11)
+
+Credit's "Bank groups" section and a new Funding "Bank groups" section show
+who holds the sector's loans and deposits: state, domestic private, foreign,
+participation and development banks as shares of the sector, weekly since
+2019-11. The caption names the group whose share moved most in 52 weeks.
+`groupShares` keeps a missing week null, never 0 (`group-share.test.ts`).
+Open: check both chapters live after deploy.
+
 ### Rate shock on the bank page (2026-12-11)
 
 A bank's market-risk tab now answers "what happens to this bank if rates
