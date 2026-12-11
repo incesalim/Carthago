@@ -10,9 +10,10 @@
  * scale.
  */
 import {
+  Area,
   CartesianGrid,
+  ComposedChart,
   Line,
-  LineChart,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -62,6 +63,11 @@ interface Props {
   /** One y-scale per panel, for panels that each show a DIFFERENT measure
    *  (a bank's ROE, NIM, CAR…). Panels of one measure keep the shared scale. */
   independentScales?: boolean;
+  /** Per panel code, a peer band by period: middle half (lo–hi) and median.
+   *  Drawn behind the line in a neutral grey; the panel's scale includes it. */
+  bands?: Record<string, { period: string; lo: number | null; mid: number | null; hi: number | null }[]>;
+  /** Names the band's universe in the key, e.g. "deposit banks". */
+  bandLabel?: string;
 }
 
 const GROUP_ORDER = ["Sector", "State", "Private", "Domestic", "Foreign", "Participation", "Dev & Inv"];
@@ -95,6 +101,8 @@ export default function SmallMultiplesTrend({
   referencePeriod,
   referenceLabel,
   independentScales = false,
+  bands,
+  bandLabel,
 }: Props) {
   const tx = useText();
   const t = useChartTheme();
@@ -109,7 +117,21 @@ export default function SmallMultiplesTrend({
   };
   const originalCodes = Object.keys(seriesLabels);
   const codes = [...originalCodes].sort((a, b) => rank(a) - rank(b));
-  const grouped = groupSmallMultipleRows(filtered, codes);
+  const grouped = groupSmallMultipleRows(filtered, codes).map((group) => {
+    const byPeriod = new Map((bands?.[group.code] ?? []).map((b) => [b.period, b]));
+    return {
+      ...group,
+      rows: group.rows.map((row) => {
+        const b = byPeriod.get(row.period);
+        return {
+          ...row,
+          band: b?.lo != null && b?.hi != null ? ([b.lo, b.hi] as [number, number]) : null,
+          mid: b?.mid ?? null,
+        };
+      }),
+    };
+  });
+  const hasBands = grouped.some((group) => group.rows.some((row) => row.band != null));
 
   const values = grouped.flatMap((group) => group.rows.flatMap((row) => row.value == null ? [] : [row.value]));
   let min = values.length ? Math.min(...values) : 0;
@@ -137,14 +159,39 @@ export default function SmallMultiplesTrend({
       bodyClassName="max-w-[64rem]"
     >
       <ChartData
-        table={{
-          columns: ["Period", "Group", "Value"],
-          rows: grouped.flatMap((group) =>
-            group.rows.map((row) => [row.period, tx(seriesLabels[group.code]), row.value]),
-          ),
-        }}
+        table={
+          hasBands
+            ? {
+                columns: ["Period", "Group", "Value", "Peers, 25th percentile", "Peers, median", "Peers, 75th percentile"],
+                rows: grouped.flatMap((group) =>
+                  group.rows.map((row) => [row.period, tx(seriesLabels[group.code]), row.value, row.band?.[0] ?? null, row.mid, row.band?.[1] ?? null]),
+                ),
+              }
+            : {
+                columns: ["Period", "Group", "Value"],
+                rows: grouped.flatMap((group) =>
+                  group.rows.map((row) => [row.period, tx(seriesLabels[group.code]), row.value]),
+                ),
+              }
+        }
       />
       {values.length === 0 && <p className="py-6 text-[13px] text-muted-foreground">{tx("No published observations in the selected period.")}</p>}
+      {hasBands && (
+        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted-foreground" aria-hidden="true">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-0.5 w-4 rounded bg-foreground" />
+            {tx("This bank")}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-4" style={{ background: t.reference, opacity: 0.3 }} />
+            {bandLabel ? tx("Middle half of {0}", { 0: tx(bandLabel) }) : tx("Middle half of peers")}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block w-4 border-t border-dashed" style={{ borderColor: t.reference }} />
+            {tx("Peer median")}
+          </span>
+        </div>
+      )}
       <div
         data-small-multiples
         data-columns={columns}
@@ -156,7 +203,7 @@ export default function SmallMultiplesTrend({
           const delta = current?.value != null && prior?.value != null ? current.value - prior.value : null;
           const isSector = seriesLabels[group.code] === "Sector";
           const color = seriesColor(t, group.code, originalCodes.indexOf(group.code), seriesLabels[group.code]);
-          const own = group.rows.flatMap((row) => row.value == null ? [] : [row.value]);
+          const own = group.rows.flatMap((row) => [row.value, ...(row.band ?? [])].filter((v): v is number => v != null));
           const panelDomain = independentScales && own.length ? domainOf(Math.min(...own), Math.max(...own)) : domain;
           return (
             <section
@@ -180,7 +227,7 @@ export default function SmallMultiplesTrend({
               </div>
               <div data-chart-plot="facet" style={{ height: `var(--sector-chart-height, ${height}px)` }}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={group.rows} margin={{ top: 7, right: 5, bottom: 4, left: PLOT_MARGIN_LEFT }}>
+                  <ComposedChart data={group.rows} margin={{ top: 7, right: 5, bottom: 4, left: PLOT_MARGIN_LEFT }}>
                     <CartesianGrid vertical={false} stroke={t.grid} />
                     <XAxis
                       dataKey="period"
@@ -219,8 +266,38 @@ export default function SmallMultiplesTrend({
                       {...tt}
                       cursor={crosshairCursor(t)}
                       labelFormatter={(label) => tx(String(label))}
-                      formatter={(value) => [fmt(Number(value), decimals), tx(seriesLabels[group.code])]}
+                      formatter={(value, name) =>
+                        Array.isArray(value)
+                          ? [`${fmt(Number(value[0]), decimals)} – ${fmt(Number(value[1]), decimals)}`, tx("Peers, middle half")]
+                          : [fmt(Number(value), decimals), name === "mid" ? tx("Peer median") : tx(seriesLabels[group.code])]
+                      }
                     />
+                    {hasBands && (
+                      <Area
+                        dataKey="band"
+                        name="band"
+                        stroke="none"
+                        fill={t.reference}
+                        fillOpacity={0.3}
+                        connectNulls={false}
+                        isAnimationActive={false}
+                        activeDot={false}
+                      />
+                    )}
+                    {hasBands && (
+                      <Line
+                        type="linear"
+                        dataKey="mid"
+                        name="mid"
+                        stroke={t.reference}
+                        strokeWidth={1}
+                        strokeDasharray="3 3"
+                        dot={false}
+                        activeDot={false}
+                        connectNulls={false}
+                        isAnimationActive={false}
+                      />
+                    )}
                     <Line
                       type="linear"
                       dataKey="value"
@@ -234,7 +311,7 @@ export default function SmallMultiplesTrend({
                       connectNulls={false}
                       isAnimationActive={false}
                     />
-                  </LineChart>
+                  </ComposedChart>
                 </ResponsiveContainer>
               </div>
             </section>
