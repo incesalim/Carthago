@@ -1438,6 +1438,14 @@ def _check_capital_row(res: ValidationResult, cur: dict, *, completeness: bool,
     deductions = cur.get("capital_deductions")
     tc   = cur.get("total_capital")
     rwa  = cur.get("total_rwa")
+    # A bank's RWA is never zero or negative: a stored 0 is a dash column read
+    # as a figure (KLNMA 2022Q1–Q2 and SKBNK 2022 prior rows stored exactly that).
+    if rwa is not None:
+        if rwa > 0:
+            res.add_pass()
+        else:
+            res.add_fail("cap_rwa_nonpositive", "RWA > 0" + label_suffix,
+                         expected=1, actual=rwa)
     cet1r = cur.get("cet1_ratio")
     t1r   = cur.get("tier1_ratio")
     car   = cur.get("capital_adequacy_ratio")

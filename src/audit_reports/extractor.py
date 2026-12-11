@@ -1099,6 +1099,12 @@ def _fitz_merge_rows(text: str, n_cols: int, *, keep_small_negatives: bool = Fal
                 m_h = HIERARCHY_PAT.match(lines[j])
                 if m_h and re.search(r'[A-Za-zÇĞİÖŞÜçğıöşü]', m_h.group('rest')[:30]):
                     break
+                # Nor swallow the statement's labelled total: KLNMA 2025Q3 cons
+                # "16.7. Azınlık Payları - - -" took "YÜKÜMLÜLÜKLER TOPLAMI <6>"
+                # as its prior triplet, losing the grand total.
+                if (TOTAL_PAT.search(lines[j]) and not HIERARCHY_PAT.match(lines[j])
+                        and value_count(accumulated) + value_count(lines[j]) > n_cols):
+                    break
                 accumulated += ' ' + lines[j]
                 j += 1
             out.append(accumulated)
@@ -1174,7 +1180,8 @@ def _parse_bs_with_checks(text: str) -> list[tuple[str, list[float | None]]]:
         # six-cell row. Never select a later triplet on a normal multiperiod row.
         elif (i + 1 < len(lines) and _count_values(lines[i]) == 3
               and re.search(r"(?:\s[-–—]){3}$", lines[i])
-              and not HIERARCHY_PAT.match(lines[i + 1])):
+              and not HIERARCHY_PAT.match(lines[i + 1])
+              and not TOTAL_PAT.search(lines[i + 1])):
             cleaned = _SECTION_REF_RX.sub("", lines[i + 1])
             values = [parse_num(m.group()) for m in _value_matches(cleaned)
                       if not _FOOTNOTE_RX.fullmatch(m.group())]
@@ -1182,6 +1189,24 @@ def _parse_bs_with_checks(text: str) -> list[tuple[str, list[float | None]]]:
                 replaced.add(match.group('h').rstrip('.'))
                 lines[i] = re.sub(r"(?:\s[-–—]){3}$", "", lines[i]) + " " + lines[i + 1]
                 lines[i + 1] = ""
+        # KLNMA 2025Q3 consolidated 16.3: the current FC dash sits on the
+        # wrapped label's second line with the prior triplet ("…Gelirler veya
+        # 2.565 2.565" / "Giderler - 2.483 - 2.483"), so TL/FC/Total read
+        # 2,565 / 2,565 / 0. Put the dash back between the pair, only when all
+        # six cells then foot as two TL + FC = Total triplets.
+        elif (i + 1 < len(lines) and _count_values(lines[i]) == 2
+              and not HIERARCHY_PAT.match(lines[i + 1])
+              and _count_values(lines[i + 1]) == 4):
+            pair, tail = _value_matches(lines[i]), _value_matches(lines[i + 1])
+            if re.fullmatch(r"[-–—]", tail[0].group()):
+                cells = [pair[0].group(), tail[0].group(), pair[1].group(),
+                         *(m.group() for m in tail[1:])]
+                if _triplets_foot([parse_num(c) for c in cells], 6):
+                    replaced.add(match.group('h').rstrip('.'))
+                    wrapped = lines[i + 1][:tail[0].start()].strip()
+                    lines[i] = (f"{lines[i][:pair[0].start()].rstrip()} {wrapped} "
+                                f"{' '.join(cells)}")
+                    lines[i + 1] = ""
     candidate = _parse_rows(_fitz_merge_rows("\n".join(lines), 6), 6)
     for i in range(1, len(candidate) - 1):
         label, values = candidate[i]
