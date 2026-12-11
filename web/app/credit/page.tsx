@@ -31,7 +31,8 @@ import {
 import { lastVal, monthLabel, signedPp, valAgo } from "@/app/lib/desk";
 import { metricChange } from "@/app/lib/overview";
 import { shiftMonth } from "@/app/lib/as-of";
-import { claim, runPhrase } from "@/app/lib/prose";
+import { claim, runPhrase, signed } from "@/app/lib/prose";
+import { groupShares, shareMove } from "@/app/lib/group-share";
 import {
   annualizeGrowth,
   contributions,
@@ -150,6 +151,7 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
     smeLevel,
     cards, smeBreak,
     tlByGroup, fxByGroup, cardInstalments, cardNonInstalments, consumerOverdraft, commercialOverdraft, structure,
+    loanLevelsAll,
   ] = await Promise.all([
     weeklySeries(KREDI, TOTAL, "TOTAL", sector, 156),
     weeklySeries(KREDI, TOTAL, "TL", sector, 156),
@@ -181,10 +183,20 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
     weeklySeries(KREDI, "1.0.23", "TOTAL", sector, 156),
     weeklySeries(KREDI, "1.0.24", "TOTAL", sector, 156),
     loadCreditStructure(),
+    // Every group's level since the weekly bulletin began (2019-11), for shares.
+    weeklySeries(KREDI, TOTAL, "TOTAL", all, 380),
   ]);
   const [cpiYoY, usdTry] = await Promise.all([cpiYoYByMonth(), evdsSeries("TP.DK.USD.A", 4)]);
 
   const fxShare = computeFxShare(tlSec, fxSec);
+  // Each bank group's share of sector loans; the finding names the group whose
+  // share moved most over 52 published weeks (computed, never chosen by hand).
+  const loanShares = groupShares(loanLevelsAll, WEEKLY_BANK_TYPES.SECTOR);
+  const shareLabels = Object.fromEntries(groups.map((c) => [c, WEEKLY_BANK_TYPE_LABELS[c]]));
+  const loanShareMover = groups
+    .map((c) => ({ c, m: shareMove(loanShares, c, 52) }))
+    .filter((x): x is { c: (typeof groups)[number]; m: NonNullable<ReturnType<typeof shareMove>> } => x.m != null)
+    .sort((a, b) => Math.abs(b.m.now - b.m.then) - Math.abs(a.m.now - a.m.then))[0];
   const yoySector = yoyAll.filter((r) => r.bank_type_code === WEEKLY_BANK_TYPES.SECTOR);
 
   // ---- the bridge: nominal → −currency → −inflation → real ------------------
@@ -357,7 +369,7 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
 
   return (
     <SectorReport>
-<SectorHeader asOf={asOf} sector="credit" record={<>{tx("Record ")}<b className="font-normal text-foreground">{tx("week ending {0}", { 0: recWeek })}</b>{tx(" · vs ")}{tx(vsWeek)}
+<SectorHeader asOf={asOf} sector="credit" record={<>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx("week ending {0}", { 0: recWeek })}</b>{tx(" · vs ")}{tx(vsWeek)}
           </>} observations={[
           {
             cadence: "weekly",
@@ -494,6 +506,27 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
                 deltaLabel="13w"
                 height={160}
                 zeroLine
+                plain
+              />
+<SectorTrend
+                data={loanShares}
+                seriesLabels={shareLabels}
+                title={tx("Share of sector loans by bank group")}
+                description={
+                  loanShareMover
+                    ? tx("{0} banks' share moved most over 52 weeks: {1} pp, to {2}.", {
+                        0: tx(WEEKLY_BANK_TYPE_LABELS[loanShareMover.c]),
+                        1: signed(loanShareMover.m.now - loanShareMover.m.then, (x) => x.toFixed(1)),
+                        2: fmtPct(loanShareMover.m.now),
+                      })
+                    : tx("Each group's loans as a share of the sector, weekly.")
+                }
+                yFormat="pct"
+                decimals={1}
+                hero={WEEKLY_BANK_TYPES.STATE}
+                deltaPeriods={52}
+                deltaLabel="52w"
+                height={200}
                 plain
               />
 </SectorSection>
@@ -706,7 +739,7 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
   description={tx("Each row represents 100% of that loan type; the exact amounts remain available.")}
   source={tx("Source: BDDK monthly Table 3. Published short-term and medium/long-term classifications; these are not remaining maturities or interest repricing dates. Missing or unreconciled components are not estimated.")} />
 </SectorGrid>
-<p className="text-[13px] text-muted-foreground"><Link href="/asset-quality#sector-risk" className="font-medium text-primary">{tx("Asset Quality")}</Link>{" · "}{tx("Manufacturing sub-sectors and SME credit quality")}</p>
+<p className="text-[13px] text-muted-foreground"><Link href="/asset-quality#sector-risk" className="font-medium text-primary">{tx("Asset quality")}</Link>{" · "}{tx("Manufacturing sub-sectors and SME credit quality")}</p>
 <SectorGrid>
 <StackedArea
               data={consMix}

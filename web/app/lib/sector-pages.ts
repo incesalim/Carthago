@@ -5,7 +5,7 @@ export const SECTOR_PAGES = {
   funding: { href: "/funding", title: "Funding and liquidity", description: "Deposit growth, dollarisation, loan-to-deposit, liquidity buffers, CBRT funding and the repricing gap." },
   deposits: { href: "/deposits", title: "Deposit detail", description: "Deposit growth, currency composition, maturities and loan funding.", parent: "funding" },
   liquidity: { href: "/liquidity", title: "Liquidity detail", description: "Lira funding, foreign-currency liquidity, reserves and regulatory ratios.", parent: "funding" },
-  "asset-quality": { href: "/asset-quality", title: "Asset Quality", description: "Non-performing loans, credit stages, provisions and portfolio risk." },
+  "asset-quality": { href: "/asset-quality", title: "Asset quality", description: "Non-performing loans, credit stages, provisions and portfolio risk." },
   capital: { href: "/capital", title: "Capital", description: "Capital adequacy, capital composition, leverage and risk-weighted assets." },
   profitability: { href: "/profitability", title: "Profitability", description: "Profit formation, interest margins, operating costs and returns." },
   "market-risk": { href: "/market-risk", title: "Market risk detail", description: "Foreign-exchange positions, repricing gaps and interest-rate scenarios.", parent: "funding" },

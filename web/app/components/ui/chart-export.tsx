@@ -8,7 +8,7 @@
  * Render it anywhere inside a card carrying `data-chart-card` (see ChartCard) —
  * the buttons climb to that element via `closest()`, so no ref threading is
  * needed and ChartCard stays a plain server component. They mirror
- * CopyTableButton's look (hover-revealed pills via the parent's `group` class).
+ * Two visible text buttons: "Download" (a menu: PNG, CSV, copy image) and "Expand".
  *
  * Copy/PNG rasterise the whole card (title + chart); the export library is
  * lazy-imported on click so it never lands in the initial bundle. Expand
@@ -34,8 +34,12 @@ import { DARK, LIGHT, type ChartTheme } from "@/app/lib/chart-theme";
 // invisible and unreachable — a feature that shipped but could not be found on a
 // phone (2026-07-12 evaluation, finding 5). Default is now visible, and the
 // hide-until-hover behaviour applies under `@media (hover: hover)`.
+// Always visible and labelled (2026-12-11): hover-only icon pills could not be
+// found or understood. Quiet text buttons; the three exports share one menu.
 const BTN =
-  "inline-flex items-center justify-center rounded-md border border-border bg-card p-1.5 text-muted-foreground transition-opacity hover:text-foreground focus-visible:opacity-100 disabled:opacity-50 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100";
+  "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50";
+const ITEM =
+  "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[13px] text-foreground transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none disabled:opacity-50";
 
 function slugify(s: string): string {
   return (
@@ -203,7 +207,7 @@ async function captureBlob(card: HTMLElement): Promise<Blob> {
   return blob;
 }
 
-function cardOf(e: React.MouseEvent<HTMLButtonElement>): HTMLElement | null {
+function cardOf(e: React.MouseEvent<HTMLElement>): HTMLElement | null {
   return e.currentTarget.closest<HTMLElement>("[data-chart-card]");
 }
 
@@ -211,6 +215,21 @@ export default function ChartExport() {
   const tx = useText();
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
   // CSV pill: only shown when the card carries a `[data-chart-csv]` payload.
   // Detect it after mount (the chart sibling is in the DOM by then) so the
@@ -344,54 +363,45 @@ export default function ChartExport() {
 
   return (
     <>
-      <div ref={barRef} data-chart-no-export="" className="flex items-center gap-1">
-        <button
-          type="button"
-          onClick={onCopy}
-          disabled={busy}
-          aria-label={tx("Copy chart image to clipboard")}
-          title={tx(copied ? "Copied" : "Copy image")}
-          className={BTN}
-        >
-          {copied ? (
-            <Check className="size-3.5" aria-hidden />
-          ) : (
-            <Clipboard className="size-3.5" aria-hidden />
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={onDownload}
-          disabled={busy}
-          aria-label={tx("Download chart as PNG")}
-          title={tx("Download PNG")}
-          className={BTN}
-        >
-          <Download className="size-3.5" aria-hidden />
-        </button>
-        {hasCsv && (
+      <div ref={barRef} data-chart-no-export="" data-chart-actions="" className="flex items-center gap-0.5">
+        <div ref={menuRef} className="relative">
           <button
             type="button"
-            onClick={onCsv}
-            aria-label={tx("Download chart data as CSV")}
-            title={tx("Download CSV")}
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
             className={BTN}
           >
-            <Sheet className="size-3.5" aria-hidden />
+            {copied ? <Check className="size-3.5" aria-hidden /> : <Download className="size-3.5" aria-hidden />}
+            <span>{tx(copied ? "Copied" : "Download")}</span>
           </button>
-        )}
+          {menuOpen && (
+            <div role="menu" className="absolute right-0 top-full z-30 mt-1.5 min-w-[11rem] rounded-lg border border-border bg-card p-1 shadow-[0_8px_28px_rgb(0_0_0/0.10)]">
+              <button type="button" role="menuitem" className={ITEM} disabled={busy}
+                onClick={(e) => { setMenuOpen(false); void onDownload(e); }}>
+                <Download className="size-3.5" aria-hidden />{tx("Image (PNG)")}
+              </button>
+              {hasCsv && (
+                <button type="button" role="menuitem" className={ITEM}
+                  onClick={(e) => { setMenuOpen(false); onCsv(e); }}>
+                  <Sheet className="size-3.5" aria-hidden />{tx("Data (CSV)")}
+                </button>
+              )}
+              <button type="button" role="menuitem" className={ITEM} disabled={busy}
+                onClick={(e) => { setMenuOpen(false); void onCopy(e); }}>
+                <Clipboard className="size-3.5" aria-hidden />{tx("Copy image")}
+              </button>
+            </div>
+          )}
+        </div>
         <button
           type="button"
           onClick={expanded ? closeExpand : openExpand}
-          aria-label={tx(expanded ? "Close expanded chart" : "Expand chart to centre of screen")}
-          title={tx(expanded ? "Restore" : "Expand")}
+          aria-label={tx(expanded ? "Close expanded chart" : "Expand chart")}
           className={BTN}
         >
-          {expanded ? (
-            <Minimize2 className="size-3.5" aria-hidden />
-          ) : (
-            <Maximize2 className="size-3.5" aria-hidden />
-          )}
+          {expanded ? <Minimize2 className="size-3.5" aria-hidden /> : <Maximize2 className="size-3.5" aria-hidden />}
+          <span>{tx(expanded ? "Close" : "Expand")}</span>
         </button>
       </div>
 

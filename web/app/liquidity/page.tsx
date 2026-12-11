@@ -651,7 +651,7 @@ export default async function LiquidityPage({ searchParams }: { searchParams: Pr
         sector="liquidity"
         record={
           <>
-            {tx("Record ")}
+            {tx("Latest data: ")}
             <b className="font-normal text-foreground">
               {tx("week ending {0}", { 0: recWeek })}
             </b>{" "}
@@ -936,7 +936,7 @@ export default async function LiquidityPage({ searchParams }: { searchParams: Pr
             title={tx("TL loan / deposit — public vs private")}
             height={320}
             mode="trend"
-            references={[{ value: 100, label: tx("100% reference") }]}
+            references={[{ value: 100, label: tx("Loans equal deposits") }]}
             description={
               <>
                 {tx(

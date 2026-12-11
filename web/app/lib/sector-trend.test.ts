@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pivotSectorTrend, sectorLatestValues, sectorPaletteIndex, sectorSeriesCodes, sectorTrendScale } from "./sector-trend";
+import { pivotSectorTrend, sectorCadence, sectorLatestValues, sectorTimeTicks, sectorValuesAt, sectorPaletteIndex, sectorSeriesCodes, sectorTrendScale } from "./sector-trend";
 
 describe("sector-chart observation contract", () => {
   it("retains explicit and implicit gaps, disclosed zero and unlabelled source series", () => {
@@ -78,5 +78,54 @@ describe("sector-chart scales", () => {
     expect(sectorPaletteIndex("State", 5)).toBe(1);
     expect(sectorPaletteIndex("Domestic", 5)).toBe(sectorPaletteIndex("Private", 2));
     expect(sectorPaletteIndex("Foreign", 1)).toBe(3);
+  });
+});
+
+describe("sectorValuesAt", () => {
+  const rows = [
+    { period: "2026-01", bank_type_code: "A", value: 1 },
+    { period: "2026-02", bank_type_code: "A", value: 3 },
+    { period: "2026-03", bank_type_code: "A", value: null },
+    { period: "2026-04", bank_type_code: "A", value: 6 },
+  ];
+  it("reads the latest published value by default, with its changes", () => {
+    expect(sectorValuesAt(rows, ["A"], null, 2)[0]).toEqual({ code: "A", value: 6, period: "2026-04", delta: 3, change: 3 });
+  });
+  it("reads the hovered period and never borrows a neighbour for a gap", () => {
+    expect(sectorValuesAt(rows, ["A"], "2026-02", 1)[0]).toEqual({ code: "A", value: 3, period: "2026-02", delta: 2, change: 2 });
+    expect(sectorValuesAt(rows, ["A"], "2026-03", 1)[0].value).toBeNull();
+  });
+  it("counts published observations when asked", () => {
+    expect(sectorValuesAt(rows, ["A"], null, 2, "published")[0].delta).toBe(5);
+  });
+});
+
+describe("sectorCadence", () => {
+  it("names the rhythm from the median gap", () => {
+    expect(sectorCadence(["2026-01", "2026-02", "2026-03"])).toBe("month");
+    expect(sectorCadence(["2026-01-02", "2026-01-09", "2026-01-16"])).toBe("week");
+    expect(sectorCadence(["2025-03-31", "2025-06-30", "2025-09-30"])).toBe("quarter");
+  });
+});
+
+describe("sectorTimeTicks", () => {
+  it("ticks year starts on long ranges", () => {
+    const months = Array.from({ length: 37 }, (_, i) => { const m = 9 + i; return `${2023 + Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, "0")}`; });
+    expect(sectorTimeTicks(months)).toEqual({ ticks: ["2024-01", "2025-01", "2026-01"], unit: "year" });
+  });
+  it("ticks quarter starts on a year", () => {
+    const months = ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10"];
+    expect(sectorTimeTicks(months).ticks).toEqual(["2026-01", "2026-04", "2026-07", "2026-10"]);
+  });
+  it("uses the first weekly date of each year", () => {
+    expect(sectorTimeTicks(["2024-11-29", "2025-01-03", "2025-06-06", "2026-01-02", "2026-11-27"]).ticks).toEqual(["2025-01-03", "2026-01-02"]);
+  });
+});
+
+describe("sectorTrendScale near zero", () => {
+  it("never pads an all-positive series below zero", () => {
+    const scale = sectorTrendScale([0.2, 0.25, 8.1]);
+    expect(scale.domain[0]).toBe(0);
+    expect(scale.ticks.every((tick) => tick >= 0)).toBe(true);
   });
 });

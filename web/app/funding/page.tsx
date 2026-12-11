@@ -18,6 +18,8 @@ import {
  * on the three detail pages, which are this chapter's reference layer.
  */
 import { readAsOf } from "@/app/lib/as-of-server";
+import { groupShares, shareMove } from "@/app/lib/group-share";
+import { signed } from "@/app/lib/prose";
 import { shiftMonth } from "@/app/lib/as-of";
 import { metricChange, pct } from "@/app/lib/overview";
 import { localizeMetadata } from "@/i18n/metadata";
@@ -132,7 +134,7 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
   // growth swings to −100% and stretches the shared axis (as on /deposits).
   const growthCodes = all.filter((c) => c !== WEEKLY_BANK_TYPES.DEV_INV);
 
-  const [depSector, demandParts, yoyAll, tlLtd, fcLtd, dollarization, evds, liqRatios, gap1y] = await Promise.all([
+  const [depSector, demandParts, yoyAll, tlLtd, fcLtd, dollarization, evds, liqRatios, gap1y, depLevelsAll] = await Promise.all([
     weeklySeries(MEVDUAT, DEPOSITS, "TOTAL", sector, 156),
     Promise.all(DEMAND_PARTS.map((id) => weeklySeries(MEVDUAT, id, "TOTAL", sector, 156))),
     weeklyGrowth(MEVDUAT, DEPOSITS, "TOTAL", 52, growthCodes, 104),
@@ -142,8 +144,20 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
     evdsMulti(["TP.APIFON3"], 3),
     sectorLiquidityRatios(),
     repricingGap1y(),
+    // Every group's deposits since the weekly bulletin began (2019-11), for shares.
+    weeklySeries(MEVDUAT, DEPOSITS, "TOTAL", all, 380),
   ]);
   const cpiYoY = await cpiYoYByMonth();
+
+  // Each bank group's share of sector deposits; the finding names the group
+  // whose share moved most over 52 published weeks.
+  const depGroups = all.filter((c) => c !== WEEKLY_BANK_TYPES.SECTOR);
+  const depShares = groupShares(depLevelsAll, WEEKLY_BANK_TYPES.SECTOR);
+  const depShareLabels = Object.fromEntries(depGroups.map((c) => [c, WEEKLY_BANK_TYPE_LABELS[c]]));
+  const depShareMover = depGroups
+    .map((c) => ({ c, m: shareMove(depShares, c, 52) }))
+    .filter((x): x is { c: (typeof depGroups)[number]; m: NonNullable<ReturnType<typeof shareMove>> } => x.m != null)
+    .sort((a, b) => Math.abs(b.m.now - b.m.then) - Math.abs(a.m.now - a.m.then))[0];
 
   const yoySector = yoyAll.filter((r) => r.bank_type_code === WEEKLY_BANK_TYPES.SECTOR);
   const realVsNominal = nominalVsReal(yoySector, cpiYoY);
@@ -199,7 +213,7 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
         sector="funding"
         record={
           <>
-            {tx("Record ")}
+            {tx("Latest data: ")}
             <b className="font-normal text-foreground">{tx("week ending {0}", { 0: recWeek })}</b>
             {" · "}
             {tx(auditQ)}
@@ -221,6 +235,7 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
           { id: "loan-deposit", label: "Loan-to-deposit" },
           { id: "buffers", label: "Liquidity buffers" },
           { id: "repricing", label: "Repricing gap" },
+          { id: "bank-groups", label: "Bank groups" },
           { id: "reference", label: "More detail" },
         ]}
         controls={<GlobalRangeSelector compact />}
@@ -398,7 +413,7 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
             description={tx("TL loans / TL deposits, %, weekly · public and private banks")}
             height={320}
             mode="trend"
-            references={[{ value: 100, label: tx("100% reference") }]}
+            references={[{ value: 100, label: tx("Loans equal deposits") }]}
           />
           <SectorTrend
             data={fcLtd}
@@ -412,7 +427,7 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
             description={tx("fc loans ÷ fc deposits, %, weekly · public vs private")}
             height={320}
             mode="trend"
-            references={[{ value: 100, label: tx("100% reference") }]}
+            references={[{ value: 100, label: tx("Loans equal deposits") }]}
           />
         </SectorGrid>
       </SectorSection>
@@ -466,6 +481,36 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
             decimals={1}
             zeroLine
             height={280}
+            mode="trend"
+          />
+        </SectorGrid>
+      </SectorSection>
+
+      <SectorSection
+        id="bank-groups"
+        title={tx("Bank groups")}
+        description={tx("Who holds the sector's deposits: each ownership group's share, weekly since the bulletin began.")}
+      >
+        <SectorGrid columns={1}>
+          <SectorTrend
+            data={depShares}
+            seriesLabels={depShareLabels}
+            title={tx("Share of sector deposits by bank group")}
+            description={
+              depShareMover
+                ? tx("{0} banks' share moved most over 52 weeks: {1} pp, to {2}.", {
+                    0: tx(WEEKLY_BANK_TYPE_LABELS[depShareMover.c]),
+                    1: signed(depShareMover.m.now - depShareMover.m.then, (x) => x.toFixed(1)),
+                    2: fmtPct(depShareMover.m.now),
+                  })
+                : tx("Each group's deposits as a share of the sector, weekly.")
+            }
+            yFormat="pct"
+            decimals={1}
+            hero={WEEKLY_BANK_TYPES.STATE}
+            deltaPeriods={52}
+            deltaLabel="52w"
+            height={240}
             mode="trend"
           />
         </SectorGrid>

@@ -240,8 +240,13 @@ take on trust. Pick the form from the question, then check it against these.
 - **Values live beside the mark, not on top of it.** Prefer a readout rail —
   a fixed column, populated at rest, updated on hover — to a floating tooltip
   that occludes the bands it describes and takes its numbers away on blur.
-  Identity is direct-labelled at the band/line end; a legend chip is never the
-  only key to a colour.
+  Line charts (`SectorTrend`, `TrendChart`, `TimeSeriesChart`) share one
+  interaction (2026-12-11): `usePlotFocus` maps the pointer, mouse or finger,
+  to a period through the plot's own gridline; the readout heading reads
+  "Latest · date" at rest and the focused date otherwise, with a crosshair and
+  a dot on each line. A finger keeps the reading after it lifts. Each readout
+  entry pairs the colour with the series name, so a colour is never the only
+  key.
 - **Bands are separated by the surface, not by a border** — a 2px gap in the
   surface colour between stacked fills; no outlines.
 

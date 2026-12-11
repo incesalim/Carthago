@@ -86,7 +86,7 @@ export default async function NewsPage() {
         title={tx("Sector news")}
         description={tx("Press coverage of Türkiye's banks, gathered daily from news feeds and tagged by bank. Each item links to the original; source text stays in its own language.")}
         record={
-          <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(latest))}</b>{tx(" · press RSS, refreshed daily · cards link out")}</>
+          <>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(monthLabel(latest))}</b>{tx(" · press RSS, refreshed daily · cards link out")}</>
         }
       />
 

@@ -16,12 +16,16 @@ import {
   SectorFooter,
   SectorGrid,
   SectorMetrics,
+  SectorPanel,
   SectorReport,
   SectorSection,
 } from "@/app/components/sector-report";
 import { lastVal, monthLabel, signedPp, valAgo } from "@/app/lib/desk";
 import TimeSeriesChart from "@/app/components/TimeSeriesChart";
 import TrendChart from "@/app/components/TrendChart";
+import SectorTrend from "@/app/components/SectorTrend";
+import { formatDateLabel } from "@/i18n/format";
+import { passThrough, policyCycle, sinceBase } from "@/app/lib/pass-through";
 
 export const dynamic = "force-dynamic";
 
@@ -189,13 +193,33 @@ export default async function RatesPage() {
 
   const pp = (v: number) => signedPp(v, 2);
 
+  // ---- pass-through: the current policy cycle, found from the series -------
+  // Base = the policy rate just before the cycle's first move; each bank rate's
+  // change since then against the policy rate's (lib/pass-through.ts).
+  const PASS_RATES: Record<string, { code: string; label: string }> = {
+    DEP: { code: "TP.TRY.MT06", label: "TL deposits" },
+    COM: { code: "TP.KTF17", label: "Commercial loans" },
+    CON: { code: "TP.KTFTUK", label: "Consumer loans" },
+    HOU: { code: "TP.KTF12", label: "Housing loans" },
+  };
+  const cycle = policyCycle(policyS.filter((r): r is { period: string; value: number } => r.value != null));
+  const passSeries = Object.fromEntries(
+    Object.entries(PASS_RATES).map(([k, r]) => [k, pts(r.code).filter((x): x is { period: string; value: number } => x.value != null)]),
+  );
+  const pass = cycle ? passThrough(cycle, passSeries) : [];
+  const passRows = cycle ? sinceBase(cycle, policyS.filter((r): r is { period: string; value: number } => r.value != null), passSeries) : [];
+  const passLabels = { POLICY: "Policy rate", ...Object.fromEntries(Object.entries(PASS_RATES).map(([k, r]) => [k, r.label])) };
+  const policyMove = cycle ? cycle.latest.value - cycle.base.value : null;
+  const baseDate = cycle ? formatDateLabel(cycle.base.period, tx.locale) : null;
+  const passMax = Math.max(100, ...pass.map((x) => Math.abs(x.ratio)));
+
   return (
     <SectorReport>
       <ReportHeader
-        crumbs={[{ label: "Markets & Macro" }, { label: "Rates" }]}
+        crumbs={[{ label: "Markets and macro" }, { label: "Rates" }]}
         title={tx("Rates")}
         description={tx("The policy rate and the central bank's funding, how bank deposit and loan pricing follows them, the margin between the two, and the lira. Daily central bank series and the weekly bank rate survey.")}
-        record={<>{tx("Record ")}<b className="font-normal text-foreground">{tx(recMonth)}</b>{tx(" · TCMB daily series and weekly rate survey")}</>}
+        record={<>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(recMonth)}</b>{tx(" · TCMB daily series and weekly rate survey")}</>}
       />
       <SectorContents
         sections={[
@@ -295,6 +319,53 @@ export default async function RatesPage() {
             : tx("How bank pricing follows the policy rate. Deposit rates reprice within weeks, loan rates with a lag.")
         }
       >
+        {cycle && policyMove != null && pass.length > 0 && (
+          <SectorGrid columns={2} ratio="balanced">
+            <SectorPanel
+              title={tx(cycle.direction < 0 ? "How much of the easing has reached bank rates" : "How much of the tightening has reached bank rates")}
+              description={tx("The policy rate is {0} since {1}, over {2} moves. Each bar is a bank rate's change over the same span as a share of that move.", {
+                0: pp(policyMove), 1: baseDate ?? "", 2: String(cycle.moves),
+              })}
+            >
+              <div className="mt-2 space-y-3" role="list">
+                {pass.map((x) => {
+                  const w = (Math.max(0, x.ratio) / passMax) * 100;
+                  const ref = (100 / passMax) * 100;
+                  return (
+                    <div key={x.key} role="listitem" className="text-[13px]">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-foreground">{tx(PASS_RATES[x.key].label)}</span>
+                        <span className="tabular-nums text-foreground">
+                          <b className="font-semibold">{tx.locale === "tr" ? `%${x.ratio.toFixed(0)}` : `${x.ratio.toFixed(0)}%`}</b>
+                          <span className="ml-2 text-muted-foreground">{tx(pp(x.delta))}</span>
+                        </span>
+                      </div>
+                      <div className="relative mt-1 h-2.5 rounded-sm bg-[var(--muted)]">
+                        <div className="absolute inset-y-0 left-0 rounded-sm bg-[var(--data)]" style={{ width: `${w}%` }} />
+                        <div className="absolute -inset-y-1 w-px bg-foreground" style={{ left: `${ref}%` }} aria-hidden />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="mt-3 text-[12px] leading-snug text-muted-foreground">
+                {tx("The line marks 100%: the bank rate has moved as far as the policy rate. Weekly survey of new business rates; a share below zero means the rate moved the other way.")}
+              </p>
+            </SectorPanel>
+            <SectorTrend
+              data={passRows}
+              seriesLabels={passLabels}
+              title={tx("Change since {0}, pp", { 0: baseDate ?? "" })}
+              description={tx("Policy rate and bank rates, each against its level when the cycle began.")}
+              yFormat="raw"
+              decimals={2}
+              hero="POLICY"
+              zeroLine
+              height={240}
+              mode="trend"
+            />
+          </SectorGrid>
+        )}
         <ChartRow data={tsRows(byLabel(LENDING))} deltaPeriods={52} deltaLabel="52w">
           <TimeSeriesChart
             series={byLabel(LENDING)}

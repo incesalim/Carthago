@@ -190,11 +190,11 @@ export default async function DigitalPage() {
   return (
     <SectorReport>
       <ReportHeader
-        crumbs={[{"label": "Markets & Macro"}, {"label": "Digital"}]}
+        crumbs={[{"label": "Markets and macro"}, {"label": "Digital"}]}
         title={tx("Digital banking")}
         description={tx("How Türkiye banks online: active and registered customers by channel, how new customers arrive, transaction volumes, and participation banks, from the banking associations' quarterly and monthly statistics.")}
         record={
-          <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(qLatest))}</b>{tx(" quarter-end (TBB/TKBB) · acquisition monthly to ")}{tx(monthLabel(acqLatest))}
+          <>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(monthLabel(qLatest))}</b>{tx(" quarter-end (TBB/TKBB) · acquisition monthly to ")}{tx(monthLabel(acqLatest))}
           </>
         }
       />

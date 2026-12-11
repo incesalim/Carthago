@@ -621,7 +621,7 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
         sector="deposits"
         record={
           <>
-            {tx("Record ")}
+            {tx("Latest data: ")}
             <b className="font-normal text-foreground">
               {tx("week ending {0}", { 0: recWeek })}
             </b>
@@ -1261,7 +1261,7 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
           title={tx("Loan-to-deposit ratio by bank group")}
           height={180}
           mode="groups"
-          references={[{ value: 100, label: tx("100% reference") }]}
+          references={[{ value: 100, label: tx("Loans equal deposits") }]}
           description={
             <>
               <p className="text-[14px] leading-relaxed">

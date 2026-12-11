@@ -8,15 +8,20 @@
  * how each ownership group moved, and how their latest levels compare. Keeping
  * one line per panel removes label collisions without surrendering a common
  * scale.
+ *
+ * Chart kit (2026-12-11): no tooltip. Every panel follows one shared focus
+ * (`usePlotFocus`): the heading names the date, each panel shows its value,
+ * change and peer band there, and a crosshair marks it on every panel.
  */
+import { useMemo } from "react";
 import {
   Area,
   CartesianGrid,
   ComposedChart,
   Line,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
-  Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
@@ -24,10 +29,10 @@ import { ChartCard } from "@/app/components/ui/chart-card";
 import { ChartData } from "@/app/components/ui/chart-csv";
 import { useChartFormat } from "@/i18n/use-chart-format";
 import { useText } from "@/i18n/use-text";
+import { usePlotFocus } from "@/app/components/use-plot-focus";
 import {
   crosshairCursor,
   seriesColor,
-  tooltipStyles,
   useChartTheme,
   PLOT_MARGIN_LEFT,
   Y_AXIS_WIDTH,
@@ -35,6 +40,10 @@ import {
 import { groupSmallMultipleRows } from "@/app/lib/small-multiples";
 import { type FormatKind } from "@/app/lib/chart-format";
 import { useRangeFilter } from "@/app/lib/use-date-range";
+import { isoPeriods, tickDecimals } from "@/app/lib/plot-reading";
+import { sectorTimeTicks, sectorTrendScale } from "@/app/lib/sector-trend";
+
+const SANS = "var(--font-sans), ui-sans-serif, sans-serif";
 import { cn } from "@/app/lib/cn";
 
 export interface SmallMultiplePoint {
@@ -68,6 +77,9 @@ interface Props {
   bands?: Record<string, { period: string; lo: number | null; mid: number | null; hi: number | null }[]>;
   /** Names the band's universe in the key, e.g. "deposit banks". */
   bandLabel?: string;
+  /** One entity's different measures (a bank's ROE, NIM, CAR): draw every
+   *  panel in the hero ink, since a colour per panel would mean nothing. */
+  oneInk?: boolean;
 }
 
 const GROUP_ORDER = ["Sector", "State", "Private", "Domestic", "Foreign", "Participation", "Dev & Inv"];
@@ -104,10 +116,10 @@ export default function SmallMultiplesTrend({
   independentScales = false,
   bands,
   bandLabel,
+  oneInk = false,
 }: Props) {
   const tx = useText();
   const t = useChartTheme();
-  const tt = tooltipStyles(t);
   const formatters = useChartFormat();
   const fmt = formatters[yFormat];
   const { filtered } = useRangeFilter(data, (row) => row.period);
@@ -134,22 +146,29 @@ export default function SmallMultiplesTrend({
   });
   const hasBands = grouped.some((group) => group.rows.some((row) => row.band != null));
 
+  // Every panel runs on the same periods, so one focus lines up across them;
+  // a period a group did not report is a gap in its line, never a zero.
+  const periods = useMemo(
+    () => [...new Set(grouped.flatMap((group) => group.rows.map((row) => row.period)))].sort(),
+    [grouped],
+  );
+  const aligned = grouped.map((group) => {
+    const byPeriod = new Map(group.rows.map((row) => [row.period, row]));
+    return periods.map((period) => byPeriod.get(period) ?? { period, value: null, band: null, mid: null });
+  });
+  const { focus, handlers, ref } = usePlotFocus(periods);
+  const calendar = isoPeriods(periods);
+  const timeTicks = useMemo(() => sectorTimeTicks(periods), [periods]);
+  const latest = periods.at(-1) ?? null;
+  const formatChange = (delta: number) => yFormat === "pct"
+    ? tx("{0} pp", { 0: signed(delta, formatters.raw(Math.abs(delta), decimals)) })
+    : tx(signed(delta, fmt(Math.abs(delta), decimals)));
+
   const values = grouped.flatMap((group) => group.rows.flatMap((row) => row.value == null ? [] : [row.value]));
-  let min = values.length ? Math.min(...values) : 0;
-  let max = values.length ? Math.max(...values) : 1;
-  if (zeroLine) {
-    min = Math.min(0, min);
-    max = Math.max(0, max);
-  }
-  const domainOf = (lo: number, hi: number): [number, number] => {
-    if (zeroLine) {
-      lo = Math.min(0, lo);
-      hi = Math.max(0, hi);
-    }
-    const span = hi - lo || Math.max(Math.abs(hi), 1);
-    return [lo - span * 0.08, hi + span * 0.08];
-  };
-  const domain = domainOf(min, max);
+  // Nice, evenly stepped ticks from the kit's scale; the band counts too.
+  const scaleOf = (rows: typeof grouped[number]["rows"][]) =>
+    sectorTrendScale(rows.flat().flatMap((row) => [row.value, ...(row.band ?? [])]), [], zeroLine);
+  const shared = scaleOf(grouped.map((group) => group.rows));
 
   return (
     <ChartCard
@@ -193,59 +212,69 @@ export default function SmallMultiplesTrend({
           </span>
         </div>
       )}
+      {values.length > 0 && (
+        <div aria-live="polite" className={cn("mb-2 text-[13px] leading-5 tabular-nums", focus ? "text-foreground" : "text-muted-foreground")}>
+          {focus ? tx(focus) : latest ? tx("Latest · {0}", { 0: tx(latest) }) : null}
+        </div>
+      )}
       <div
+        ref={ref}
         data-small-multiples
         data-columns={columns}
         className={cn("grid grid-cols-1 border-l border-t border-hair", COLS[columns])}
       >
-        {grouped.map((group) => {
-          const current = group.rows.at(-1);
-          const prior = group.rows.at(-1 - deltaPeriods);
+        {grouped.map((group, gi) => {
+          // At rest: the latest value and its change. Under the pointer: the
+          // focused period's value, its change from that point, and the band.
+          const at = focus == null ? group.rows.length - 1 : group.rows.findIndex((row) => row.period === focus);
+          const current = at >= 0 ? group.rows[at] : undefined;
+          const prior = at >= deltaPeriods ? group.rows[at - deltaPeriods] : undefined;
           const delta = current?.value != null && prior?.value != null ? current.value - prior.value : null;
           const isSector = seriesLabels[group.code] === "Sector";
-          const color = seriesColor(t, group.code, originalCodes.indexOf(group.code), seriesLabels[group.code]);
-          const own = group.rows.flatMap((row) => [row.value, ...(row.band ?? [])].filter((v): v is number => v != null));
-          const panelDomain = independentScales && own.length ? domainOf(Math.min(...own), Math.max(...own)) : domain;
+          const color = oneInk ? t.hero : seriesColor(t, group.code, originalCodes.indexOf(group.code), seriesLabels[group.code]);
+          const scale = independentScales ? scaleOf([group.rows]) : shared;
           return (
             <section
               key={group.code}
               className="min-w-0 border-b border-r border-hair px-3 pb-2.5 pt-2.5"
             >
-              <div className="flex min-h-9 items-start justify-between gap-3">
-                <div className="text-[11px] font-semibold leading-tight text-foreground">
+              <div className="flex min-h-11 items-start justify-between gap-3">
+                <div className="text-[13px] font-medium leading-5 text-foreground">
                   {tx(seriesLabels[group.code])}
                 </div>
-                <div className="text-right font-mono tabular-nums">
-                  <div className="text-[13px] font-semibold text-foreground">
+                <div className="text-right tabular-nums">
+                  <div className="text-[17px] font-medium leading-6 text-foreground">
                     {current?.value != null ? tx(fmt(current.value, decimals)) : "—"}
                   </div>
-                  <div className="text-[12px] text-faint">
-                    {delta == null ? "—" : <>{yFormat === "pct"
-                      ? tx("{0} pp", { 0: signed(delta, formatters.raw(Math.abs(delta), decimals)) })
-                      : tx(signed(delta, fmt(Math.abs(delta), decimals)))} · {tx(deltaLabel)}</>}
+                  <div className="text-[12px] leading-4 text-muted-foreground">
+                    {focus != null && current?.band
+                      ? tx("Peers {0}–{1}", { 0: fmt(current.band[0], decimals), 1: fmt(current.band[1], decimals) })
+                      : delta == null ? "—" : <>{formatChange(delta)} · {tx(deltaLabel)}</>}
                   </div>
                 </div>
               </div>
-              <div data-chart-plot="facet" style={{ height: `var(--sector-chart-height, ${height}px)` }}>
+              <div data-chart-plot="facet" style={{ height: `var(--sector-chart-height, ${height}px)`, touchAction: "pan-y" }} {...handlers}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={group.rows} margin={{ top: 7, right: 5, bottom: 4, left: PLOT_MARGIN_LEFT }}>
+                  <ComposedChart data={aligned[gi]} margin={{ top: 7, right: 5, bottom: 4, left: PLOT_MARGIN_LEFT }}>
                     <CartesianGrid vertical={false} stroke={t.grid} />
                     <XAxis
                       dataKey="period"
-                      interval="preserveStartEnd"
-                      minTickGap={55}
-                      tickFormatter={(value) => tx(String(value).slice(0, 7))}
-                      tick={{ fontSize: 12, fill: t.axis, fontFamily: "var(--font-familjen), sans-serif" }}
-                      tickMargin={5}
+                      {...(calendar
+                        ? { ticks: timeTicks.ticks, interval: timeTicks.ticks.length > 4 && columns > 1 ? 1 : 0 }
+                        : { interval: "preserveStartEnd" as const, minTickGap: 55 })}
+                      tickFormatter={(value) => calendar && timeTicks.unit === "year" ? String(value).slice(0, 4) : tx(String(value).slice(0, 7))}
+                      tick={{ fontSize: 12, fill: t.inkMuted, fontFamily: SANS }}
+                      tickMargin={8}
                       axisLine={false}
                       tickLine={false}
                     />
                     <YAxis
-                      domain={panelDomain}
+                      domain={scale.domain}
+                      ticks={scale.ticks.length > 4 ? scale.ticks.filter((_, i) => i % 2 === 0) : scale.ticks}
+                      allowDataOverflow
                       width={Y_AXIS_WIDTH}
-                      tickCount={3}
-                      tickFormatter={(value) => fmt(Number(value), 0)}
-                      tick={{ fontSize: 12, fill: t.axis, fontFamily: "var(--font-familjen), sans-serif" }}
+                      tickFormatter={(value) => fmt(Number(value), tickDecimals(scale.ticks.length > 4 ? scale.step * 2 : scale.step))}
+                      tick={{ fontSize: 12, fill: t.inkMuted, fontFamily: SANS }}
                       axisLine={false}
                       tickLine={false}
                     />
@@ -258,21 +287,12 @@ export default function SmallMultiplesTrend({
                         label={isSector && referenceLabel ? {
                           value: tx(referenceLabel),
                           position: "insideTopRight",
-                          fill: t.axis,
-                          fontSize: 8,
+                          fill: t.inkMuted,
+                          fontSize: 12,
+                          fontFamily: SANS,
                         } : undefined}
                       />
                     )}
-                    <Tooltip
-                      {...tt}
-                      cursor={crosshairCursor(t)}
-                      labelFormatter={(label) => tx(String(label))}
-                      formatter={(value, name) =>
-                        Array.isArray(value)
-                          ? [`${fmt(Number(value[0]), decimals)} – ${fmt(Number(value[1]), decimals)}`, tx("Peers, middle half")]
-                          : [fmt(Number(value), decimals), name === "mid" ? tx("Peer median") : tx(seriesLabels[group.code])]
-                      }
-                    />
                     {hasBands && (
                       <Area
                         dataKey="band"
@@ -308,10 +328,15 @@ export default function SmallMultiplesTrend({
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       dot={false}
-                      activeDot={{ r: 3, fill: color, stroke: t.tooltipBg, strokeWidth: 1.5 }}
+                      activeDot={false}
                       connectNulls={false}
                       isAnimationActive={false}
                     />
+                    {focus && <ReferenceLine x={focus} {...crosshairCursor(t)} />}
+                    {focus && current?.value != null && current.period === focus && (
+                      <ReferenceDot x={focus} y={current.value} r={4} fill={color}
+                        stroke={t.tooltipBg} strokeWidth={2} ifOverflow="visible" />
+                    )}
                   </ComposedChart>
                 </ResponsiveContainer>
               </div>

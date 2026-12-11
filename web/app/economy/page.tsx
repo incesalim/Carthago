@@ -396,11 +396,11 @@ export default async function EconomyPage() {
   return (
     <SectorReport>
       <ReportHeader
-        crumbs={[{ label: "Markets & Macro" }, { label: "Economy" }]}
+        crumbs={[{ label: "Markets and macro" }, { label: "Economy" }]}
         title={tx("Economy")}
         description={tx("The backdrop the banks work in: growth, jobs, prices, policy rates and how they reach bank pricing, the lira, reserves, the external balance and the budget. Every figure is computed from TCMB EVDS series.")}
         record={
-          <>{tx("Record ")}{tx(monthLabel(d.cpiYoY.at(-1)?.period_date))}{" "}{tx("· monthly EVDS · GDP quarterly (")}{tx(gdpQuarter ? fmtQuarter(gdpQuarter) : "—")}{tx(") · reserves weekly")}</>
+          <>{tx("Latest data: ")}{tx(monthLabel(d.cpiYoY.at(-1)?.period_date))}{" "}{tx("· monthly EVDS · GDP quarterly (")}{tx(gdpQuarter ? fmtQuarter(gdpQuarter) : "—")}{tx(") · reserves weekly")}</>
         }
       />
       <SectorContents sections={[{"id": "overview", "label": "Overview"}, {"id": "record", "label": "Record"}, {"id": "flags", "label": "Monitoring"}, {"id": "growth-activity", "label": "Growth"}, {"id": "labor-market", "label": "Jobs"}, {"id": "inflation-monetary-policy", "label": "Inflation and policy"}, {"id": "policy-transmission", "label": "Transmission"}, {"id": "lira-external-balance", "label": "Lira and external"}, {"id": "reserves-the-external-buffer", "label": "Reserves"}, {"id": "non-resident-flows", "label": "Flows"}, {"id": "residents-currency-preference", "label": "FX deposits"}, {"id": "fiscal-stance", "label": "Budget"}, {"id": "a-published-baseline-scored", "label": "Baseline"}]} controls={<GlobalRangeSelector compact />} />

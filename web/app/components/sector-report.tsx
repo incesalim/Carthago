@@ -26,6 +26,14 @@ export function SectorHeader({ sector, record, observations, asOf }: {
   const parent = sectorParent(sector);
   const dates = observations?.filter((item, i, all) => all.findIndex(other =>
     other.cadence === item.cadence && other.asOf === item.asOf && other.source === item.source) === i);
+  // At "latest" nothing is cut, so weekly and daily figures run past the
+  // newest month. Say how far, beside the month, so the two never disagree.
+  const newer = asOf && asOf.month === asOf.latest
+    ? (observations ?? [])
+      .filter((o) => (o.cadence === "weekly" || o.cadence === "daily") && /^\d{4}-\d{2}-\d{2}$/.test(o.asOf ?? "") && o.asOf!.slice(0, 7) > asOf.month)
+      .map((o) => ({ date: o.asOf!, cadence: o.cadence as "weekly" | "daily" }))
+      .sort((a, b) => a.date.localeCompare(b.date)).at(-1)
+    : undefined;
   return <header className={styles.header}>
     <div className={styles.breadcrumb}>
       {sector === "overview" ? <span>{tx("Banking sector")}</span> : <Link href={`/${asOf ? asOfQuery(asOf.month === asOf.latest ? null : asOf.month, "yoy") : ""}`}>{tx("Banking sector")}</Link>}
@@ -34,22 +42,17 @@ export function SectorHeader({ sector, record, observations, asOf }: {
     </div>
     <h1>{tx(page.title)}</h1>
     <p className={styles.description}>{tx(page.description)}</p>
-    {asOf && <DataAsOf path={page.href} month={asOf.month} latest={asOf.latest} months={asOf.months} cmp="yoy" compare={false} />}
-    {record && <div className={styles.record}>{tx(record)}</div>}
-    {dates && <div className={styles.observations}>
-      {dates.map((item, i) => <div key={i}>
-        <strong>{tx(cadenceLabel(item.cadence))}</strong>
-        {item.asOf && <span>{tx(item.asOf)}</span>}
-        {item.source && <span>{tx(item.source)}</span>}
-      </div>)}
-    </div>}
-    {observations?.some(item => item.basis || item.window) && <details className={styles.dataNotes}>
+    {asOf && <DataAsOf path={page.href} month={asOf.month} latest={asOf.latest} months={asOf.months} cmp="yoy" compare={false} newer={newer} />}
+    {/* One date control on a chapter: "Data as of". The cadences behind the
+        page's figures sit in the coverage notes, not in a second date row. */}
+    {(dates?.length || record) && <details className={styles.dataNotes}>
       <summary>{tx("Data coverage and definitions")}</summary>
-      <ul>{observations.map((item, i) => <li key={i}>
+      <ul>{(dates ?? []).map((item, i) => <li key={i}>
         <strong>{tx(cadenceLabel(item.cadence))}</strong>{" · "}{tx(item.asOf)}
         {item.window && <>{" · "}{tx(item.window)}</>}
         {item.basis && <>{" · "}{tx(item.basis)}</>}
-      </li>)}</ul>
+        {item.source && <>{" · "}{tx(item.source)}</>}
+      </li>)}{record && <li>{tx(record)}</li>}</ul>
     </details>}
   </header>;
 }

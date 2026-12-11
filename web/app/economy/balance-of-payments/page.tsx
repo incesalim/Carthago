@@ -279,11 +279,11 @@ export default async function BalanceOfPaymentsPage() {
   return (
     <SectorReport>
       <ReportHeader
-        crumbs={[{ label: "Markets & Macro" }, { label: "Economy", href: "/economy" }, { label: "Balance of payments" }]}
+        crumbs={[{ label: "Markets and macro" }, { label: "Economy", href: "/economy" }, { label: "Balance of payments" }]}
         title={tx("Balance of payments")}
         description={tx("The current account and how it is financed, from TCMB balance-of-payments statistics: goods, services, income, portfolio and other flows, and non-resident holdings.")}
         record={
-          <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(recP))}</b>{tx(" · vs")}{" "}
+          <>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(monthLabel(recP))}</b>{tx(" · vs")}{" "}
             {tx(monthLabel(prevP, false))}{tx(" · 12m rolling sums")}</>
         }
       />

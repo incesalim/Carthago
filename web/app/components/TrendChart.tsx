@@ -4,40 +4,31 @@
  * Multi-series time-series line/area chart.
  * Designed for showing one metric over time, optionally split by bank type.
  *
- * At-rest legibility (redesign phase B): on wide plots every series carries a
- * direct end-of-line label (`Name 16.4%`) and the bottom legend is dropped;
- * hovering a label isolates its line, right-click pins. When a "Sector" series
- * is present (or `hero` is passed) the chart renders hero-vs-context: Sector
- * as the navy hero line, the other groups as thin grey — identity moves to the
- * labels. Below ~500px the legend returns and lines keep their series colours
- * (grey context without labels would lose identity on mobile).
+ * Chart kit (2026-12-11): no tooltip floats over the plot. The readout above
+ * it names every series and shows the latest values; it follows the cursor or
+ * finger to the period under it (`usePlotFocus`), with a crosshair and a dot
+ * on each line. Hover or click a readout entry to isolate a line. A "Sector"
+ * series (or `hero`) draws heavier than the rest.
  */
 import { useChartFormat } from "@/i18n/use-chart-format";
 import { useText } from "@/i18n/use-text";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Area,
   CartesianGrid,
   ComposedChart,
-  Legend,
   Line,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
-  Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import { ChartReadout } from "./chart-readout";
+import { usePlotFocus } from "./use-plot-focus";
 import { ChartCard } from "@/app/components/ui/chart-card";
 import { ChartData } from "@/app/components/ui/chart-csv";
-import { NearestActiveDot, NearestSeriesTooltip } from "@/app/components/nearest-hover";
-import {
-  EndLabelLayer,
-  estimateEndLabelWidth,
-  lastPoint,
-  renderAnnotations,
-  type ChartAnnotation,
-} from "@/app/components/chart-end-labels";
+import { renderAnnotations, type ChartAnnotation } from "@/app/components/chart-end-labels";
 import {
   useChartTheme,
   seriesColor,
@@ -47,7 +38,11 @@ import {
 } from "@/app/lib/chart-theme";
 import { wideToTable } from "@/app/lib/chart-csv";
 import { type FormatKind } from "@/app/lib/chart-format";
+import { isoPeriods, plotReading, tickDecimals } from "@/app/lib/plot-reading";
+import { sectorTimeTicks, sectorTrendScale } from "@/app/lib/sector-trend";
 import { useRangeFilter } from "@/app/lib/use-date-range";
+
+const SANS = "var(--font-sans), ui-sans-serif, sans-serif";
 
 export interface TrendPoint {
   period: string;
@@ -75,7 +70,7 @@ interface Props {
   /** Show a horizontal line at y=0 (useful for growth rates). */
   zeroLine?: boolean;
   height?: number;
-  /** Full series names and latest values in HTML, outside the plotting area. */
+  /** Kept for older call sites: every chart now carries the readout. */
   readout?: boolean;
   /**
    * Series code to emphasise as the hero line (navy) with the rest as grey
@@ -136,25 +131,16 @@ export default function TrendChart({
   decimals = 2,
   zeroLine = false,
   height = 320,
-  readout = false,
   hero,
   annotations,
 }: Props) {
   const tx = useText();
   const t = useChartTheme();
-  // Hovering an end-label (or legend item on narrow plots) emphasises that
-  // line and fades the rest; right-clicking pins the isolation.
+  // Hovering a readout entry emphasises that line and fades the rest;
+  // clicking pins the isolation.
   const [hovered, setHovered] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
   const active = hovered ?? pinned;
-
-  // Direct end-labels on wide plots; narrow plots fall back to the legend.
-  // Hysteresis (520 on / 490 off) so a border-straddling width doesn't flap.
-  const [labelsOn, setLabelsOn] = useState(true);
-  const handleResize = (w: number) => {
-    if (w >= 520) setLabelsOn(true);
-    else if (w < 490) setLabelsOn(false);
-  };
 
   // Window to the dashboard's global date range (filter rows before pivoting).
   const { filtered } = useRangeFilter(data, (r) => r.period);
@@ -180,29 +166,32 @@ export default function TrendChart({
   const fmt = formatters[yFormat];
   const lastIdx = wide.length - 1;
 
+  const periods = useMemo(() => wide.map((row) => row.period), [wide]);
+  const { focus, handlers, ref } = usePlotFocus(periods);
+  const calendar = isoPeriods(periods);
+  const timeTicks = useMemo(() => sectorTimeTicks(periods), [periods]);
+  const scale = useMemo(
+    () => sectorTrendScale(wide.flatMap((row) => codes.map((c) => (typeof row[c] === "number" ? (row[c] as number) : null))), [], zeroLine),
+    [wide, codes, zeroLine],
+  );
+  const allMonthStart = calendar && periods.every((p) => p.length === 7 || p.slice(8, 10) === "01");
+  const dateText = (p: string) => tx(allMonthStart ? p.slice(0, 7) : p);
+  const latest = periods.at(-1) ?? null;
+  const heading = focus
+    ? dateText(focus)
+    : latest
+      ? tx("Latest · {0}", { 0: dateText(latest) })
+      : undefined;
+
   // Emphasis changes line weight; series identity stays stable at every width.
   const heroKey = hero ?? codes.find((c) => seriesLabels[c] === "Sector") ?? null;
-  const directLabels = labelsOn && !readout;
   const heroMode = heroKey != null && codes.length > 1;
   const lineColor = (code: string, i: number): string =>
     seriesColor(t, code, i, seriesLabels[code]);
-  const labelInk = (): string => t.inkMuted;
-
-  const valueOnly = codes.length === 1;
-  const labelWidth = estimateEndLabelWidth(
-    codes
-      .map((c) => {
-        const lp = lastPoint(wide, "period", c);
-        return lp
-          ? { name: tx(seriesLabels[c]), value: fmt(lp.value, decimals) }
-          : null;
-      })
-      .filter((e): e is { name: string; value: string } => e != null),
-    valueOnly,
-  );
 
   return (
     <ChartCard title={tx(title)} description={tx(description)} source={tx(source)} plain={plain}>
+      <div ref={ref}>
       <ChartData
         table={wideToTable(
           wide,
@@ -210,123 +199,62 @@ export default function TrendChart({
           codes.map((c) => ({ key: c, label: seriesLabels[c] })),
         )}
       />
-      {readout && <ChartReadout entries={codes.map((code, i) => {
-        const latest = lastPoint(wide, "period", code);
-        return { key: code, name: tx(seriesLabels[code]), value: latest ? fmt(latest.value, decimals) : "—", color: lineColor(code, i), asOf: latest?.period, lagged: latest != null && latest.index < lastIdx };
-      })} active={active} pinned={pinned} onHover={setHovered} onPin={code => setPinned(p => p === code ? null : code)} />}
-      {/* Right-click is a pin/unpin gesture here — keep the browser menu out. */}
-      <div data-chart-plot="history" style={{ height: `var(--sector-chart-height, ${height}px)` }} onContextMenu={(e) => e.preventDefault()}>
-        <ResponsiveContainer width="100%" height="100%" onResize={handleResize}>
+      <ChartReadout
+        heading={heading}
+        focused={focus != null}
+        entries={codes.map((code, i) => {
+          const reading = plotReading(wide, "period", code, focus);
+          return {
+            key: code,
+            name: tx(seriesLabels[code]),
+            value: reading ? fmt(reading.value, decimals) : "—",
+            color: lineColor(code, i),
+            note: reading?.lagged ? dateText(reading.period) : undefined,
+          };
+        })}
+        active={active}
+        pinned={pinned}
+        onHover={setHovered}
+        onPin={(code) => setPinned((p) => (p === code ? null : code))}
+      />
+      <div
+        data-chart-plot="history"
+        style={{ height: `var(--sector-chart-height, ${height}px)`, touchAction: "pan-y" }}
+        {...handlers}
+      >
+        <ResponsiveContainer width="100%" height="100%">
           <ComposedChart
             data={wide}
-            margin={{
-              top: 10,
-              right: directLabels ? labelWidth : 16,
-              left: PLOT_MARGIN_LEFT,
-              bottom: directLabels || readout ? 8 : 30,
-            }}
+            margin={{ top: 10, right: 16, left: PLOT_MARGIN_LEFT, bottom: 4 }}
           >
             {/* Horizontal hairlines only — drop the vertical grid + axis lines. */}
             <CartesianGrid vertical={false} stroke={t.grid} />
             <XAxis
               dataKey="period"
-              tickFormatter={(value) => tx(String(value))}
-              tick={{ fontSize: 14, fill: t.axis, fontFamily: "var(--font-sans), sans-serif" }}
-              tickMargin={6}
-              minTickGap={readout ? 65 : 30}
+              {...(calendar ? { ticks: timeTicks.ticks, interval: 0 } : { minTickGap: 48 })}
+              tickFormatter={(value) =>
+                calendar && timeTicks.unit === "year"
+                  ? String(value).slice(0, 4)
+                  : tx(calendar ? String(value).slice(0, 7) : String(value))
+              }
+              tick={{ fontSize: 12, fill: t.inkMuted, fontFamily: SANS }}
+              tickMargin={12}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
               width={Y_AXIS_WIDTH}
-              tick={{ fontSize: 14, fill: t.axis, fontFamily: "var(--font-sans), sans-serif" }}
-              tickFormatter={(v) => fmt(v, 0)}
+              domain={scale.domain}
+              ticks={scale.ticks}
+              allowDataOverflow
+              tick={{ fontSize: 12, fill: t.inkMuted, fontFamily: SANS }}
+              tickFormatter={(v) => fmt(v, tickDecimals(scale.step))}
+              tickMargin={9}
               axisLine={false}
               tickLine={false}
             />
-            {zeroLine && <ReferenceLine y={0} stroke={t.reference} strokeDasharray="3 3" />}
-            {tx(renderAnnotations(annotations, wide, "period", t))}
-            {/* Nearest-series tooltip: one group's point, not the whole date
-                column (see nearest-hover.tsx on why `shared` can't do this). */}
-            <Tooltip
-              cursor={crosshairCursor(t)}
-              content={(p) => (
-                <NearestSeriesTooltip
-                  active={p.active}
-                  payload={p.payload}
-                  label={tx(p.label)}
-                  coordinate={p.coordinate}
-                  formatValue={(v) => fmt(v, decimals)}
-                />
-              )}
-            />
-            {!labelsOn && !readout && (
-              <Legend
-                verticalAlign="bottom"
-                align="center"
-                layout="horizontal"
-                wrapperStyle={{ fontSize: 14, paddingTop: 4 }}
-                content={({ payload }) => {
-                  // Recharts 3 auto-sorts the legend alphabetically; render it
-                  // ourselves so it follows BANK_GROUP_ORDER.
-                  const items = [...(payload ?? [])].sort(
-                    (a, b) => rank(String(a.dataKey)) - rank(String(b.dataKey)),
-                  );
-                  return (
-                    <ul
-                      style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        justifyContent: "center",
-                        gap: "2px 14px",
-                        listStyle: "none",
-                        margin: 0,
-                        padding: 0,
-                      }}
-                    >
-                      {items.map((it) => {
-                        const code = String(it.dataKey);
-                        return (
-                          <li
-                            key={code}
-                            onMouseEnter={() => setHovered(code)}
-                            onMouseLeave={() => setHovered(null)}
-                            onContextMenu={(e) => {
-                              e.preventDefault();
-                              setPinned((p) => (p === code ? null : code));
-                            }}
-                            style={{
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: 6,
-                              color:
-                                seriesLabels[code] === "Sector" ? t.tooltipText : t.axis,
-                              opacity: active && active !== code ? 0.4 : 1,
-                              fontWeight:
-                                pinned === code || seriesLabels[code] === "Sector"
-                                  ? 600
-                                  : 400,
-                              cursor: "default",
-                            }}
-                          >
-                            <span
-                              style={{
-                                display: "inline-block",
-                                width: 9,
-                                height: 9,
-                                borderRadius: 9999,
-                                background: it.color ?? "currentColor",
-                              }}
-                            />
-                            {tx(it.value)}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  );
-                }}
-              />
-            )}
+            {zeroLine && <ReferenceLine y={0} stroke={t.reference} strokeDasharray="4 4" />}
+            {renderAnnotations(annotations, wide, "period", t)}
             {codes.length === 1
               ? (() => {
                   // Lone series → a soft area fill under a primary line.
@@ -385,32 +313,17 @@ export default function TrendChart({
                     />
                   );
                 })}
-            {directLabels && (
-              <EndLabelLayer
-                rows={wide}
-                periodKey="period"
-                keys={codes}
-                labelFor={(c) => seriesLabels[c]}
-                colorFor={labelInk}
-                lineColorFor={(c) => lineColor(c, codes.indexOf(c))}
-                formatValue={(v) => fmt(v, decimals)}
-                heroKey={heroMode ? heroKey : null}
-                active={active}
-                pinned={pinned}
-                onHover={setHovered}
-                onPinToggle={(c) => setPinned((p) => (p === c ? null : c))}
-                valueOnly={valueOnly}
-              />
-            )}
-            {/* Single hover point on the nearest line. */}
-            <NearestActiveDot
-              rows={wide}
-              periodKey="period"
-              keys={codes}
-              colorFor={(k) => lineColor(k, codes.indexOf(k))}
-            />
+            {focus && <ReferenceLine x={focus} {...crosshairCursor(t)} />}
+            {focus && codes.map((code, i) => {
+              const value = wide.find((row) => row.period === focus)?.[code];
+              return typeof value === "number" ? (
+                <ReferenceDot key={`focus-${code}`} x={focus} y={value} r={4}
+                  fill={lineColor(code, i)} stroke={t.tooltipBg} strokeWidth={2} ifOverflow="visible" />
+              ) : null;
+            })}
           </ComposedChart>
         </ResponsiveContainer>
+      </div>
       </div>
     </ChartCard>
   );

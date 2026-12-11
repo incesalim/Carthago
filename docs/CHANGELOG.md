@@ -50,6 +50,45 @@ above changed. Tests:
 (production copy passes; the fresh read does not) and COLENDI 2026Q3
 liabilities.
 
+### 2026-12-11 — Every line chart on the same interaction
+
+- `TrendChart`, `TimeSeriesChart` and `SmallMultiplesTrend` (Rates, Economy, Digital, Funds, Liquidity, the bank page, Asset quality) drop their floating tooltips and direct end labels for the kit's readout: names and latest values above the plot, following the cursor or finger to the period under it, with a crosshair and a dot per line. A finger keeps the reading after it lifts.
+- One hook (`use-plot-focus.ts`) carries the pointer logic for all four charts, `SectorTrend` included. `plot-reading.ts` picks the value shown: the focused period, or the last value before it with its own date when series run at different cadences (tested).
+- `TimeSeriesChart` moves to a time axis: a monthly series beside a daily one keeps calendar spacing instead of squeezing its months together (seen on a policy-rate chart in the lab).
+- Axis ticks are 12px sans with calendar ticks (years, quarters or months); annotation notes 12px, not 9.5px mono; small-multiple panel names 13px, values 17px.
+- Retired: `nearest-hover.tsx` and the end-label layer in `chart-end-labels.tsx`.
+- **"Data as of" and weekly cards agree.** At the latest month nothing is cut, so weekly figures run weeks past it. The control now says so beside the month ("latest · weekly figures to 4 Dec 2026"), from the page's own coverage notes.
+- **Small-multiple scales** use the kit's nice steps and include the peer band; padding never carries an all-positive series below zero (no "-0%" tick; tested). Consumer NPL by product gets a scale per panel, so housing and auto no longer lie flat under cards' 8%. A bank's own trends draw in one ink (`oneInk`): six colours for one bank's measures meant nothing.
+
+### 2026-12-11 — Chart kit and type scale, redone together
+
+- **Type scale.** Page frame and charts share six sizes: 36 page title, 24 section heading and headline figure, 17 card and panel titles, 14 body, 13 labels, 12 axes, notes and sources. Axis ticks drop from 14 to 12px so they are the quietest text in a card; chart values use the sans face with tabular figures instead of mono.
+- **Interaction.** `SectorTrend` no longer floats a tooltip over the plot. The card's readout follows the pointer (mouse, pen or finger) and shows the hovered period, its value, the change on the previous period and over the stated window; a crosshair and dots mark the point. Focus comes from pointer events mapped through the plot's own gridline, so touch scrubbing works; a finger leaves the reading where it lifted. Single-series cards drop the legend line. Reference lines are labelled once, on the line. Group charts put each group's value and changes in its small multiple and drop the side rail. X axes tick year starts (or quarter starts on short ranges).
+- **Actions.** The four hover-only icon pills become two visible, labelled buttons: Download (a menu: PNG, CSV, copy image) and Expand.
+- **Frame.** Header rows and pages share one container (`.page-shell`, `--page-pad`, `--page-max`), so left and right edges line up. Only the main bar stays pinned; the section row scrolls with the page. Menu cards are one column; sections with sub-pages no longer list "Overview" twice.
+- **Smaller fixes.** Single-measure rankings sort largest first and stop repeating the reporting period; the home ROE card title is a metric name with the computed comparison as its description; "100% reference" lines read "Loans equal deposits". Turkish indicators print the percent sign first, and "pp" translates as "puan".
+- **Headers.** A chapter shows one date control ("Data as of"); the second date row ("Record … · W/E …", cadence dates) moves into the coverage notes. Header is one column; on a phone the year chips and the topic strip give way so the first figures reach the first screen. "Record" on other pages reads "Latest data". Menu and page names are sentence case ("Asset quality", "Markets and macro").
+- `app/lab/chart-kit` (development only) renders the kit with synthetic series for review.
+
+### Policy-rate pass-through on Rates (2026-12-11)
+
+Rates' Transmission section now answers "how much of the central bank's move
+has reached bank rates?": the current cycle is detected from the policy-rate
+series, and deposit, commercial, consumer and housing rates are shown as a
+share of the policy move since it began, plus their paths since then.
+Tested in `pass-through.test.ts` (cycle detection with a reversal, no-move
+series, base alignment); rendered locally on synthetic EVDS rows (the local D1
+has none), then the rows were deleted. Open: check live after deploy.
+
+### Bank-group shares of loans and deposits (2026-12-11)
+
+Credit's "Bank groups" section and a new Funding "Bank groups" section show
+who holds the sector's loans and deposits: state, domestic private, foreign,
+participation and development banks as shares of the sector, weekly since
+2019-11. The caption names the group whose share moved most in 52 weeks.
+`groupShares` keeps a missing week null, never 0 (`group-share.test.ts`).
+Open: check both chapters live after deploy.
+
 ### Rate shock on the bank page (2026-12-11)
 
 A bank's market-risk tab now answers "what happens to this bank if rates

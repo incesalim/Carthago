@@ -1446,6 +1446,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
             deltaLabel="4q"
             height={120}
             independentScales
+            oneInk
           />
         </div>
       )}

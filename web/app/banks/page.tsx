@@ -140,7 +140,7 @@ export default async function BanksPage() {
         crumbs={[{ label: "Banks" }]}
         title="Banks"
         description="Every bank in Türkiye, from its audited quarterly filings: size, returns, asset quality and capital, ranked within its ownership group."
-        record={<>{tx("Record ")}<b className="font-normal text-foreground">{tx(quarterLabel(through))}</b>{tx(" · {0} banks", { 0: rows.length })}</>}
+        record={<>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(quarterLabel(through))}</b>{tx(" · {0} banks", { 0: rows.length })}</>}
         observations={[{ cadence: "quarterly", asOf: quarterLabel(through), source: "BRSA quarterly reports, solo" }]}
       />
 

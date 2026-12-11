@@ -1444,6 +1444,22 @@ sector scenario (`rateShockRows` in `lib/market-risk.ts`: Σ gap × Δr × (1 �
 bucket midpoint)), from `bank_audit_repricing` and `bank_audit_capital`; the
 panel states its assumptions. Fetched only when that tab is open.
 
+**Bank-group shares in Credit and Funding (2026-12-11).** Credit's "Bank
+groups" section adds each ownership group's share of sector loans, and Funding
+gains a "Bank groups" section with the same for deposits: weekly levels ÷ the
+sector since the weekly bulletin began (2019-11), `lib/group-share.ts`. The
+chart's caption names the group whose share moved most over 52 published
+weeks, computed.
+
+**Policy-rate pass-through on Rates (2026-12-11).** `/rates` → Transmission
+opens with how much of the current policy cycle has reached bank rates: the
+cycle is found from the policy-rate steps (first move in the latest direction
+after the last move the other way; base = the rate just before it,
+`lib/pass-through.ts`), then TL deposit, commercial, consumer and housing
+rates (weekly new-business survey) are each compared with the policy move as
+a share, with a 100% line, beside a chart of every rate's change since the
+base. Nothing about the cycle is typed in.
+
 **Bilingual public UI (2026-08-31).**
 English/Turkish display copy, financial labels, deterministic reads, chart labels,
 accessible chart summaries and metadata use a request-scoped locale. The desktop
@@ -1765,8 +1781,8 @@ removed. Rationale:
 typography tokens (white cards `#FFFFFF`/`#26231C`, firmer borders `#D8D1C2`/
 `#3E382E`, cooler-crimson `--negative` `#B03246`/`#E7788A`, mono-caps reserved
 for eyebrows/kicker/index; `chart-theme.ts` tooltip lockstep) ✅; B: chart
-legibility — `chart-end-labels.tsx` direct end-of-line labels (collision-resolved,
-hover/pin isolation) + hero-vs-grey-context on by-group lines, legend only
+legibility — direct end-of-line labels (collision-resolved,
+hover/pin isolation; retired 2026-12-11 for the readout that follows the pointer) + hero-vs-grey-context on by-group lines, legend only
 <~500px, `annotations` prop, Sparkline baseline+min/max ✅; C: feed pages
 (/news ×2, /regulation, /earnings, /disclosures) on-system + token-based
 dark-safe news-tags ✅; D: Section spine on capital/profitability,

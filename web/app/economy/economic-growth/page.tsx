@@ -347,11 +347,11 @@ export default async function EconomicGrowthPage() {
   return (
     <SectorReport>
       <ReportHeader
-        crumbs={[{ label: "Markets & Macro" }, { label: "Economy", href: "/economy" }, { label: "Economic growth" }]}
+        crumbs={[{ label: "Markets and macro" }, { label: "Economy", href: "/economy" }, { label: "Economic growth" }]}
         title={tx("Economic growth")}
         description={tx("GDP from TÜİK's quarterly national accounts: growth, what contributed to it, and value added by sector, from chain-linked volume indices.")}
         record={
-          <>{tx("Record ")}<b className="font-normal text-foreground">{tx(d.asOfLabel || "—")}</b>{tx(" · quarterly TÜİK national accounts · chain-linked volume, y/y from the index")}</>
+          <>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(d.asOfLabel || "—")}</b>{tx(" · quarterly TÜİK national accounts · chain-linked volume, y/y from the index")}</>
         }
       />
       <SectorContents sections={[{"id": "overview", "label": "Overview"}, {"id": "record", "label": "Record"}, {"id": "flags", "label": "Monitoring"}, {"id": "gdp-growth-and-contributions", "label": "GDP growth and contributions"}, {"id": "production-side", "label": "Production side"}, {"id": "expenditure-side", "label": "Expenditure side"}]} controls={<GlobalRangeSelector compact />} />
