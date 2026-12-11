@@ -58,6 +58,18 @@ CAPTION_RX = re.compile(
     r'(?!\s+(?:sonu|end|ending)\b)', re.I)
 
 
+def row_text(text: str, next_text: str | None) -> str:
+    """A data row's label text, joined to the balance label printed just below
+    a label-less cell line (COLENDI 2026Q1: "- - -" over "Önceki Dönem Sonu
+    Bakiyesi"). The capture writer and the source check both read it here."""
+    if next_text is None or any(c.isalpha() for c in text):
+        return text
+    from .npl_movement import _merge_wrapped_labels
+
+    merged = _merge_wrapped_labels([text, next_text])
+    return merged[0] if len(merged) == 1 else text
+
+
 class MovementPeriods:
     """The period of each movement row, decided the way the extractor decides it.
 

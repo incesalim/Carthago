@@ -6,6 +6,15 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Audit NPL movement: layouts behind 30 of 35 failing partitions (2026-12-11)
+
+- **HALKB (17 partitions).** The filing splits the transfer row as "Transfers from other categories of loans under non-" / "perfmorming (+) …" (its own typo). The wrapped-label merge accepted "Performing", "Loans" or bare cells as the continuation but not this, so the capture flagged an unmapped row and, in the unconsolidated filings, the extractor dropped transfers in, which broke the roll-forward. Both now read it.
+- **COLENDI 2026Q1.** The opening row's dashes sit a few points above "Önceki Dönem Sonu Bakiyesi". The extractor, the capture and the source check (one shared `npl_disclosure.row_text`) now join a pure three-cell line to the balance label below it, so the opening balance is a stored 0, not NULL.
+- **ING 2026Q3 (cons + solo).** "Kayıttan düşülen (-) - (9) 25": group V closes at 1,168 only with the 25 added back. A cell printed without parentheses in a parenthesised outflow row is now stored as a reversal (negative), per `npl_movement.outflow_cells`; it used to be stored +25 and subtracted. `check_npl_movement` reads outflows that way and still accepts the magnitude reading of rows extracted before (PASHA, TFKB, ING 2022–2026Q1 keep parenthesised signs).
+- **HAYATK 2026Q2–Q3 (4).** "Satılan (-) 1 - - (65)": the "1" is a footnote marker ("1 65 TL tutarındaki …"). The source check now accepts a bare digit between label and cells when the disclosure prints a note starting with that digit.
+- **GARAN 2023Q4, ALBRK 2026Q3, HSBC 2026Q1, KLNMA 2022Q1–Q2, TSKB 2026Q3.** The capture no longer calls a III/IV/V table a movement table on a lone "Diğer" row (GARAN's collateral table). It also drops nil rows it cannot trace: ALBRK's label-less "- - -", and HSBC's all-nil categories under a sale row whose V cell is blank. KLNMA's "Kayıttan Silinen" is now a write-off label.
+- **Measured.** Full load + capture + revalidate per filing: 30 of the 35 failing partitions pass. Old vs new over 193 other filings: extracted rows change only in HALKB's three and ING 2026Q3. Capture changes in 10 filings, all of them the untraceable nil rows or the GARAN-style stock table. ISCTR's five partitions remain: its table leaves cells blank, and the source check has no blank-cell state yet.
+
 ### 2026-12-11 — Bank page: key indicators inside the page column
 
 - The bank page's vitals now sit in the chapter key-indicators card (`SectorMetrics`) inside the page column; the old full-bleed `Vitals` band broke out of the column on wide screens and stretched each card around one number.
@@ -18,6 +27,7 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
 - Chart numbers use the typographic minus (−1.7%, not -1.7%), and a value that rounds to zero carries no sign.
 - Bank Ownership: KAP's "Diğer (Other)" row is read as free float and its "Toplam (Total)" row no longer draws a 100% bar; holder names in title case (T.C. and T.A.O kept). News and filings: sentence-case section names; the transcript QA count ("unresolved speaker markers") is no longer shown to readers.
 - Phone and Turkish: the Banks list keeps the bank column pinned while the figures scroll, hides the share bar and group-row gloss on a phone, and needs 600px instead of 820px; the earnings ladder puts label and value on one line with the bar under it, prints "%24,31" and "1,6 puan" in Turkish, and its notes and the stage rows are translated. Assets read "₺6.24 trn" as on the Banks list.
+
 ### Audit loans by currency: completeness check, extractor and validator (2026-12-11)
 
 - **Completeness check.** 93 partitions (67 of them 2026Q3) failed `capture_rows_missed` on `loans_currency`: the lane's anchors match almost every notes page ("TL" is in every preamble, "kredi" and "sektör" in most prose), so the capture called segment tables, the OCI statement and liquidity tables "currency rows the extractor missed". A captured row now has to sit on a page with a TL-side and FC-side header on one line, carry a BRSA sector label and 2–8 cells, the page has to name three distinct sectors, and non-cash pages are out (`source_capture._currency_sector_rows`). Measured on 195 filings (the 107 staged ones, the 60 failing 2026Q3 filings and the 25 other failing ones from BDDK): old capture flagged 192, new capture flags 1, which is real.

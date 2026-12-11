@@ -500,7 +500,22 @@ def _npl_table_rows(lines: list[str]) -> tuple[set[int], dict[int, str]]:
                     keys[i] = _match_row_label(merged[0])
                     if keys[i] is not None:
                         context[i + 1] = keys[i]
+            if keys[i] is None and i + 1 < stop:
+                # Cells printed just above their balance label.
+                merged = _merge_wrapped_labels(lines[i:i + 2])
+                if len(merged) == 1:
+                    keys[i] = _match_row_label(merged[0])
+                    if keys[i] is not None:
+                        context[i + 1] = keys[i]
         flows = [i for i in candidates if keys[i] in flow_keys]
+        if flows and all(keys[i] == "other_movement" for i in flows) and not any(
+                keys[i] in {"opening_balance", "closing_balance"}
+                or _DATE_BALANCE_RX.match(lines[i]) for i in candidates):
+            # "Diğer" / "Other" alone is a row of any III/IV/V table (GARAN's
+            # NPL collateral table: Nakit, İpotek, ..., Diğer, Teminatsız). A
+            # movement table moves a balance; with no balance and no other
+            # flow, the block is a stock table.
+            flows = []
         if not flows:
             # New labels must still fail completeness under an explicit movement
             # title; knowing a parser label is not a prerequisite for discovery.
@@ -515,6 +530,10 @@ def _npl_table_rows(lines: list[str]) -> tuple[set[int], dict[int, str]]:
         ends = [i for i in candidates if i > flows[-1]
                 and keys[i] == "net_balance"]
         end = ends[0] if ends else candidates[-1]
+        categories = {"kurumsal ve ticari krediler", "kurumsal ticari krediler",
+                      "bireysel krediler",
+                      "kredi kartlari", "diger", "corporate and commercial loans",
+                      "retail loans", "consumer loans", "credit cards", "other", "others"}
         for i in candidates:
             if start <= i <= end:
                 rows.add(i + 1)
@@ -524,10 +543,6 @@ def _npl_table_rows(lines: list[str]) -> tuple[set[int], dict[int, str]]:
         # BRSA's category lines are components of their parent amount, not extra
         # flows. Trace only a bounded, known category block, and only
         # after all three column sums tie to its parent; retain the cells verbatim.
-        categories = {"kurumsal ve ticari krediler", "kurumsal ticari krediler",
-                      "bireysel krediler",
-                      "kredi kartlari", "diger", "corporate and commercial loans",
-                      "retail loans", "consumer loans", "credit cards", "other", "others"}
         for parent in candidates:
             if keys[parent] is None or not start <= parent <= end:
                 continue
@@ -551,6 +566,18 @@ def _npl_table_rows(lines: list[str]) -> tuple[set[int], dict[int, str]]:
                 continue
             if _npl_breakdown_ties(lines[parent], [lines[child] for child in children]):
                 context.update({child + 1: keys[parent] for child in children})
+        for i in candidates:
+            tail = _numeric_tail(lines[i])
+            label = _fold(" ".join(lines[i].split()[:-len(tail)]) if tail else lines[i])
+            label = re.sub(r"(?:\s+[a-z])+$", "", label)  # TSKB "Credit Cards ı"
+            if (keys[i] is None and i + 1 not in context
+                    and all(re.fullmatch(r"[-–—]+", t) for t in tail)
+                    and (not label or label in categories)):
+                # A nil row left with nothing to trace: ALBRK 2026Q3 prints
+                # three dashes with no label before the closing balance, and
+                # HSBC 2026Q1 leaves the sale's own V cell blank ("Satılan (-)
+                # - -"), stranding its all-nil category rows without a parent.
+                rows.discard(i + 1)
     return rows, context
 
 
@@ -703,7 +730,11 @@ def _capture_lane(
                 is_data = order in npl_rows and len(_numeric_tail(table_text)) >= cfg.min_value_tokens
                 if npl_disclosure is not None and (page_number, order) in npl_disclosure:
                     if is_data:
-                        npl_period = npl_periods.row(clean)
+                        from .npl_disclosure import row_text
+
+                        following = (_SPACE_RX.sub(" ", page_lines[order]).strip()
+                                     if order < len(page_lines) else None)
+                        npl_period = npl_periods.row(row_text(clean, following))
                     else:
                         npl_periods.caption(clean)
             if currency_rows is not None and order not in currency_rows[page_number]:
