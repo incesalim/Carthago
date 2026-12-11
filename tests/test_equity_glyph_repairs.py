@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from scripts.revalidate_audit_db import _EQ_SOURCE_DEFECTS, _waive_reviewed_failures
 from src.audit_reports import equity_change as e
+from src.audit_reports.bank_profile import _realign_kpi_table
 from src.audit_reports.npl_movement import _merge_wrapped_labels
 from src.audit_reports.validator import ValidationResult
 
@@ -74,3 +75,13 @@ def test_halkb_english_transfer_wrap_without_space():
              "performing(+) - 1.063.512 2.390.326"]
     assert _merge_wrapped_labels(lines) == [
         "Transfers from other categories of loans under non- performing(+) - 1.063.512 2.390.326"]
+
+
+def test_kpi_table_with_date_header_on_first_label_is_realigned():
+    # DENIZ 2024Q1: the branch count was read as personnel.
+    text = ("Şube Sayısı \n31/03/2024 \n31/12/2023 \nPersonel Sayısı \n643 \n641 \n"
+            "ATM Sayısı \n12.696 \n12.720 \nPOS Sayısı \n3.067 \n3.080 \n")
+    fixed = _realign_kpi_table(text)
+    assert "Şube Sayısı 643 641" in fixed and "Personel Sayısı 12.696 12.720" in fixed
+    assert _realign_kpi_table("Şube Sayısı 643 641 Personel Sayısı 12.696") == (
+        "Şube Sayısı 643 641 Personel Sayısı 12.696")

@@ -2368,7 +2368,8 @@ def check_profile(rows: list[dict], counterpart: list[dict] | None = None,
                               prior-year comparative-column bleed.
       profile_personnel_count 2 — DENIZ 2024Q1/Q2 unco store personnel ==
                               branches_total EXACTLY (643=643, 644=644), a column
-                              slip; the real figure is ~12,694.
+                              slip; the real figure is ~12,694. Fixed 2026-12-11
+                              (bank_profile._realign_kpi_table: 12,696 / 12,599).
       profile_branches_missing 7 — AKBNK 2022Q1/Q2/Q3 unco (its own consolidated
                               reports 711/711/713) + TSKB 2022–2025Q4 cons.
 
