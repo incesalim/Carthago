@@ -5038,5 +5038,17 @@
   "{0} filings.": "{0} bildirim.",
   "At 1 bank. The agency is named on each filing.": "1 bankada. Kuruluş her bildirimde belirtilir.",
   "Across {0} banks. The agency is named on each filing.": "{0} bankada. Kuruluş her bildirimde belirtilir.",
-  "KAP filings": "KAP bildirimleri"
+  "KAP filings": "KAP bildirimleri",
+  "Digital banking": "Dijital bankacılık",
+  "How Türkiye banks online: active and registered customers by channel, how new customers arrive, transaction volumes, and participation banks, from the banking associations' quarterly and monthly statistics.": "Türkiye'nin dijital bankacılığı: kanala göre aktif ve kayıtlı müşteriler, yeni müşterilerin nasıl geldiği, işlem hacimleri ve katılım bankaları; banka birliklerinin çeyreklik ve aylık istatistiklerinden.",
+  "Assets in Türkiye's mutual and pension funds from TEFAS daily data, sampled at month end: how much they hold, in what, and how that compares with bank deposits. Real figures use TÜİK's CPI.": "Türkiye'deki yatırım ve emeklilik fonlarının varlıkları, TEFAS günlük verisinden ay sonu örneklenerek: ne kadar, neyde tutuldukları ve banka mevduatıyla karşılaştırması. Reel rakamlar TÜİK TÜFE'si ile hesaplanır.",
+  "Sector news": "Sektör haberleri",
+  "Press coverage of Türkiye's banks, gathered daily from news feeds and tagged by bank. Each item links to the original; source text stays in its own language.": "Türkiye'deki bankalarla ilgili basın haberleri, haber akışlarından her gün toplanır ve bankaya göre etiketlenir. Her haber kaynağına bağlanır; kaynak metin kendi dilinde kalır.",
+  "Latest coverage": "Son haberler",
+  "Official regulator releases are on": "Düzenleyicilerin resmi duyuruları burada:",
+  "Mutual and pension fund assets": "Yatırım ve emeklilik fonu varlıkları",
+  "Leasing, factoring, finance and payment companies": "Kiralama, faktoring, finansman ve ödeme şirketleri",
+  "Online and mobile banking adoption": "İnternet ve mobil bankacılığın yaygınlığı",
+  "Deposits, borrowing and the banks' liquidity": "Mevduat, borçlanma ve bankaların likiditesi",
+  "Non-bank": "Banka dışı"
 }

@@ -11,6 +11,7 @@
  * end; transaction figures are quarterly flows. "Active" follows each
  * association's own definition (logged in / transacted within the period).
  */
+import { ReportDirectory, ReportHeader, SectorContents, SectorFooter, SectorMetrics, SectorReport, SectorSection } from "@/app/components/sector-report";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
@@ -53,16 +54,10 @@ import {
   SCALE_PERSONS_TO_M,
 } from "@/app/lib/tkbb";
 import { latestPeriod } from "@/app/lib/metrics";
-import { Section } from "@/app/components/ui";
 import { ChartCard } from "@/app/components/ui/chart-card";
 import {
   ChartRow,
-  Colophon,
-  Depth,
-  DeskHeader,
-  SecHead,
   Vital,
-  Vitals,
 } from "@/app/components/desk";
 import { lastVal, monthLabel, signedPp, valAgo, type Pt } from "@/app/lib/desk";
 import { signed } from "@/app/lib/prose";
@@ -193,22 +188,18 @@ export default async function DigitalPage() {
   const acqLatest = acq.byChannel.at(-1)?.period;
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-6 lg:px-9">
-      <DeskHeader
-        title={tx("Digital Banking")}
+    <SectorReport>
+      <ReportHeader
+        crumbs={[{"label": "Markets & Macro"}, {"label": "Digital"}]}
+        title={tx("Digital banking")}
+        description={tx("How Türkiye banks online: active and registered customers by channel, how new customers arrive, transaction volumes, and participation banks, from the banking associations' quarterly and monthly statistics.")}
         record={
           <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(qLatest))}</b>{tx(" quarter-end (TBB/TKBB) · acquisition monthly to ")}{tx(monthLabel(acqLatest))}
           </>
         }
-        right="every figure computed from source series"
       />
-
-      <SecHead
-        title={tx("The vitals")}
-        meta={tx("adoption · funnel · acquisition · participation")}
-        className="mb-2.5 mt-6"
-      />
-      <Vitals cols={6}>
+      <SectorContents sections={[{"id": "overview", "label": "Key indicators"}, {"id": "adoption", "label": "Adoption"}, {"id": "digital-customer-base", "label": "Digital customer base"}, {"id": "customer-acquisition-digital-vs-", "label": "Customer acquisition — digital vs branch"}, {"id": "transactions", "label": "Transactions"}, {"id": "participation-banks-digital-adop", "label": "Participation banks — digital adoption"}, {"id": "participation-banks-customer-acq", "label": "Participation banks — customer acquisition"}, {"id": "who-banks-digitally", "label": "Who banks digitally"}]} controls={<GlobalRangeSelector compact />} />
+      <SectorMetrics>
         <Vital
           label={tx("Active mobile customers")}
           value={mobNow != null ? mobNow.toFixed(0) : "—"}
@@ -289,11 +280,9 @@ export default async function DigitalPage() {
               : "money-transfer volume per quarter"
           }
         />
-      </Vitals>
-
-      <Depth action={<GlobalRangeSelector />}>
-        <Section
-          index="01"
+      </SectorMetrics>
+        <SectorSection
+          id="adoption"
           title={tx("Adoption")}
           description={tx("Active customers by channel. Mobile has all but replaced internet banking — most individuals now bank mobile-only.")}
         >
@@ -314,10 +303,10 @@ export default async function DigitalPage() {
               colorKeys
             />
           </div>
-        </Section>
+        </SectorSection>
 
-        <Section
-          index="02"
+        <SectorSection
+          id="digital-customer-base"
           title={tx("Digital customer base")}
           description={tx("The registered base and how it grows, plus the demand funnel feeding it. The base is TBB's quarter-end stock (registered and logged in at least once); net adds are its quarter-over-quarter change. Base counts are per-bank registrations summed across the sector — a customer registered at several banks counts several times — so read the trend and net adds, not the absolute level. Application counts are mobile only (internet is now under 1% of applications).")}
         >
@@ -357,10 +346,10 @@ export default async function DigitalPage() {
               colorKeys
             />
           </ChartRow>
-        </Section>
+        </SectorSection>
 
-        <Section
-          index="03"
+        <SectorSection
+          id="customer-acquisition-digital-vs-"
           title={tx("Customer acquisition — digital vs branch")}
           description={tx("From TBB's separate monthly “Uzaktan ve Şubeden Müşteri Edinim” report: how many individuals became customers remotely — without visiting a branch — vs at a branch. “Remotely” combines the three branch-free finalisation methods (a video call with a representative, courier ID confirmation, and bulk payroll/corporate onboarding); “branch” is in-person. Remote-application intake (a funnel count, not finalised customers) is excluded. Each point is a trailing 3-month sum (the month plus the prior two), smoothing the monthly noise while keeping monthly cadence; the first two months (May–Jun 2021) have no full window. The remote-ID regulation began May 2021 and definitions were refined in Jan 2023. Individuals only — merchant and legal-entity data exists from Jul 2024.")}
         >
@@ -397,10 +386,10 @@ export default async function DigitalPage() {
               colorKeys
             />
           </ChartRow>
-        </Section>
+        </SectorSection>
 
-        <Section
-          index="04"
+        <SectorSection
+          id="transactions"
           title={tx("Transactions")}
           description={tx("Quarterly money-transfer and bill-payment activity. Mobile dominates both value and volume.")}
         >
@@ -436,10 +425,10 @@ export default async function DigitalPage() {
               height={320}
             />
           </ChartRow>
-        </Section>
+        </SectorSection>
 
-        <Section
-          index="05"
+        <SectorSection
+          id="participation-banks-digital-adop"
           title={tx("Participation banks — digital adoption")}
           description={tx("The participation-bank side of digital banking, from TKBB's Veri Peteği (quarterly since 2020). Counts are per-association: a customer of both a deposit bank and a participation bank appears in both TBB's and TKBB's figures, and each association applies its own “active” definition — read the shares as trends, not an exact census. TKBB reports all customer types combined (individual + corporate); the comparisons use TBB's matching all-customer basis.")}
         >
@@ -475,10 +464,10 @@ export default async function DigitalPage() {
               colorKeys
             />
           </div>
-        </Section>
+        </SectorSection>
 
-        <Section
-          index="06"
+        <SectorSection
+          id="participation-banks-customer-acq"
           title={tx("Participation banks — customer acquisition")}
           description={tx("From TKBB's monthly “Uzaktan Müşteri Edinim” dashboard: participation-bank customers acquired remotely vs at a branch, as trailing 3-month sums. The public source exposes only a rolling 12-month window, which we accumulate — history builds forward from mid-2025. TKBB counts all customer types; the TBB comparison line is individuals only, so the levels aren't strictly comparable — the trend and the gap are the signal.")}
         >
@@ -498,10 +487,10 @@ export default async function DigitalPage() {
               decimals={0}
             />
           </div>
-        </Section>
+        </SectorSection>
 
-        <Section
-          index="07"
+        <SectorSection
+          id="who-banks-digitally"
           title={tx("Who banks digitally")}
           description={tx("Demographics of active individual digital customers (internet + mobile combined).")}
         >
@@ -522,10 +511,14 @@ export default async function DigitalPage() {
               colorKeys
             />
           </div>
-        </Section>
-      </Depth>
+        </SectorSection>
 
-      <Colophon>{tx("Compiled, not written — every figure computed from TBB & TKBB source series (quarterly digital statistics · monthly acquisition reports); each association applies its own definitions. No forecasts. Analytical information, not investment advice.")}</Colophon>
-    </main>
+      <ReportDirectory
+        title="Related"
+        links={[{"href": "/funds", "title": "Funds", "description": "Mutual and pension fund assets"}, {"href": "/non-bank", "title": "Non-bank", "description": "Leasing, factoring, finance and payment companies"}, {"href": "/data", "title": "Data and methods", "description": "Sources, definitions and the API"}]}
+      />
+
+      <SectorFooter />
+    </SectorReport>
   );
 }
