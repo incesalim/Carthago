@@ -3705,6 +3705,12 @@ def check_cross_filing(facts: list[dict], check_name: str = "xfiling") -> Valida
     for f in facts:
         own = f.get("own")
         others = [(lbl, val, unit) for lbl, val, unit in f.get("others", []) if val is not None]
+        if own or any(o[1] for o in others):
+            # A stored 0 against a printed figure is the dash->0 artifact (SKBNK's
+            # 2023-2024 capital priors, ZIRAAT's 2022 ones): it is the zero that
+            # is wrong, and it fails in its own partition. Zeros never outvote or
+            # corroborate anything once a non-zero read of the fact exists.
+            others = [o for o in others if o[1] != 0]
         if own is None or not others:
             res.add_skip()
             continue

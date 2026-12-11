@@ -2290,3 +2290,13 @@ def test_cross_filing_facts_are_read_from_other_filings():
                      "('AKBNK',?,'consolidated','V','current',?,?)", (period, op, cl))
     npl = _xf_npl(conn, "AKBNK", "2026Q2", "consolidated")
     assert npl[0]["own"] == 55.0 and ("2025Q4 closing", 50.0, 1) in npl[0]["others"]
+
+
+def test_cross_filing_zero_reads_never_outvote_a_printed_figure():
+    from src.audit_reports.validator import check_cross_filing
+    q4 = {"node": "capital.cet1 [current]", "unit": 1, "own": 6_570_504.0,
+          "others": [(f"2023Q{q} prior", 0.0, 1) for q in range(1, 5)]}
+    assert check_cross_filing([q4]).skipped == 1
+    prior = {"node": "capital.cet1 [prior]", "unit": 1, "own": 0.0,
+             "others": [("2022Q4 current", 6_570_504.0, 1), ("2023Q2 prior", 0.0, 1)]}
+    assert check_cross_filing([prior]).failed == 1
