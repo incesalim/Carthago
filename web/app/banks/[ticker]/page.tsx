@@ -644,14 +644,14 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
       <Vital
         key="assets"
         label={tx("Total assets")}
-        value={taUseTrn ? (taTrn as number).toFixed(2) : (taNow / 1e6).toFixed(0)}
-        unit={taUseTrn ? "₺trn" : "₺bn"}
+        value={`₺${taUseTrn ? (taTrn as number).toFixed(2) : (taNow / 1e6).toFixed(0)}`}
+        unit={taUseTrn ? "trn" : "bn"}
         series={assetsSeries.slice(-8)}
         format="raw"
         decimals={taUseTrn ? 2 : 0}
         note={
           <>
-            {taYoY != null ? tx("{0}% on a year earlier.", {0: `${taYoY >= 0 ? "+" : "−"}${Math.abs(taYoY).toFixed(0)}`}) : tx("Nominal, TL.")}
+            {taYoY != null ? tx("{0}{1}% on a year earlier.", {0: taYoY >= 0 ? "+" : "−", 1: Math.abs(taYoY).toFixed(0)}) : tx("Nominal, TL.")}
             {assetsRank && <>{" "}{tx("{0} largest of the {1} banks that filed {2}.", {0: ord(assetsRank.rank), 1: assetsRank.n, 2: filedQuarter})}</>}
           </>
         }
@@ -784,20 +784,20 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   const pctOf = (v: number | null | undefined) => (v == null ? null : v * 100);
   const engineRows: EngineRow[] = gate.ready
     ? ([
-        { label: "Loan yield", note: "interest on loans ÷ avg gross loans", value: pctOf(perfLatest?.loan_yield), unit: "%", kind: "in", scale: 30 },
-        { label: "− Deposit cost", note: "interest on deposits ÷ avg deposits", value: pctOf(perfLatest?.deposit_cost), unit: "%", kind: "out", scale: 30 },
+        { label: "Loan yield", note: "Interest on loans ÷ average gross loans", value: pctOf(perfLatest?.loan_yield), unit: "%", kind: "in", scale: 30 },
+        { label: "− Deposit cost", note: "Interest on deposits ÷ average deposits", value: pctOf(perfLatest?.deposit_cost), unit: "%", kind: "out", scale: 30 },
         { label: "= Spread", value: pctOf(perfLatest?.spread), unit: "pp", kind: "total", scale: 30 },
-        { label: "Net interest margin", note: "TTM net interest ÷ avg assets", value: pctOf(perfLatest?.nim), unit: "%", kind: "sub", scale: 30 },
+        { label: "Net interest margin", note: "Net interest ÷ average assets", value: pctOf(perfLatest?.nim), unit: "%", kind: "sub", scale: 30 },
         { label: "Pre-provision profit / assets", value: pctOf(perfLatest?.ppop_ratio), unit: "%", kind: "sub", scale: 30 },
         { label: "− Cost of risk", value: pctOf(perfLatest?.cost_of_risk), unit: "%", kind: "sub", scale: 30 },
-        { label: "Cost / income", note: ciRank ? tx("{0} of {1} reporting banks", {0: ord(ciRank.rank), 1: ciRank.n}) : undefined, value: pctOf(perfLatest?.cost_income), unit: "%", kind: "sub", scale: 100 },
+        { label: "Cost / income", note: ciRank ? tx("{0} of {1} banks, lowest first", {0: ord(ciRank.rank), 1: ciRank.n}) : undefined, value: pctOf(perfLatest?.cost_income), unit: "%", kind: "sub", scale: 100 },
         { label: "= ROE (TTM)", value: roeNow, unit: "%", kind: "total", scale: 50 },
         // Only when the free-provision stock actually moved over the trailing year:
         // otherwise this restates reported ROE to the digit and says nothing.
         ...(roeFpGap != null && Math.abs(roeFpGap) >= 0.005
-          ? [{ label: "ROE ex free provision", note: "the discretionary provision swing added back", value: roeAdjNow, unit: "%", kind: "sub", scale: 50 }]
+          ? [{ label: "ROE ex free provision", note: "The change in free provisions added back", value: roeAdjNow, unit: "%", kind: "sub", scale: 50 }]
           : []),
-        { label: "÷ Inflation", note: "12-month-average CPI, deflated (1+g)/(1+π)−1", value: cpi12m, unit: "%", kind: "out", scale: 50 },
+        { label: "÷ Inflation", note: "12-month average CPI; real = (1+g)/(1+π)−1", value: cpi12m, unit: "%", kind: "out", scale: 50 },
         { label: "= Real return on equity", value: realRoe, unit: "%", kind: "total", scale: 50 },
       ].filter((r) => r.value != null) as EngineRow[])
     : [];

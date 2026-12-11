@@ -111,6 +111,15 @@ export interface EngineRow {
   scale: number;
 }
 
+/** "24.31%" / "%24,31", "1.6pp" / "1,6 puan": sign, number and unit as one
+ * string, so Turkish puts the percent sign first as the charts do. */
+function engineValue(r: EngineRow, tx: ReturnType<typeof useText>): string {
+  const sign = r.value < 0 ? "−" : "";
+  const num = tx(Math.abs(r.value).toFixed(r.unit === "pp" ? 1 : 2));
+  if (r.unit === "pp") return sign + tx("{0}pp", { 0: num });
+  return tx.locale === "tr" ? `${sign}%${num}` : `${sign}${num}%`;
+}
+
 export function Engine({
   gate,
   rows,
@@ -133,7 +142,8 @@ export function Engine({
                 <div
                   key={r.label}
                   className={cn(
-                    "grid items-center gap-3.5 py-2 lg:grid-cols-[minmax(130px,3fr)_minmax(110px,4fr)_auto]",
+                    // Phone: label and value on one line, the bar under them.
+                    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1.5 py-2 lg:grid-cols-[minmax(130px,3fr)_minmax(110px,4fr)_auto]",
                     r.kind === "total" ? "border-b-2 border-foreground" : "border-b border-hair",
                   )}
                 >
@@ -148,7 +158,7 @@ export function Engine({
                     </div>
                     {r.note && <div className="text-[12px] text-faint">{tx(r.note)}</div>}
                   </div>
-                  <div className="relative h-2.5 rounded-[1px] bg-muted">
+                  <div className="relative h-2.5 rounded-[1px] bg-muted max-lg:order-last max-lg:col-span-2">
                     <span
                       className={cn(
                         "absolute inset-y-0 left-0 rounded-[1px]",
@@ -164,9 +174,7 @@ export function Engine({
                       r.value < 0 ? "text-negative" : "text-foreground",
                     )}
                   >
-                    {tx(r.value >= 0 ? "" : "−")}
-                    {tx(Math.abs(r.value).toFixed(r.unit === "pp" ? 1 : 2))}
-                    {tx(r.unit)}
+                    {engineValue(r, tx)}
                   </div>
                 </div>
               ))}
