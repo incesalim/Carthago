@@ -318,7 +318,7 @@ validation and unchanged-content guards.
 | Sun–Fri 05:00 UTC | `refresh-evds-daily.yml` | TCMB EVDS **daily/workday series only** (FX, policy/funding rates, sterilization, …) → D1. Weekly/monthly/quarterly series are polled by Saturday's full refresh. A run with no changed observation performs no D1 or R2 write |
 | Daily 04:00 UTC | `refresh-news-daily.yml` | `sync_news.py` → `news_items` + `news_item_banks` (KAP filings, TCMB/BDDK announcements, bank press rooms, Google News) → D1 |
 | First + last 5 days 13:00 UTC; Fri 13:30/15:30 UTC | `refresh-bddk-bulletins.yml` | BDDK bulletins only. The 13:00 runs probe the **monthly** bulletin around month-end; the Friday runs bracket the **weekly** publication window. The redundant Saturday 02:00 run is gone because `refresh-data.yml` follows at 03:00. A byte-stable SQLite result skips VACUUM, gzip, D1 and R2 entirely |
-| Saturday 03:00 UTC | `refresh-data.yml` | Full weekly catch-up: monthly + weekly BDDK, every EVDS cadence, TBB/TKBB/KAP/TEFAS/Faaliyet, the regulation primary record (`regulation_events`, `tcmb_card_rate_caps`) → one incremental D1 handoff + snapshot only when something changed |
+| Saturday 03:00 UTC | `refresh-data.yml` | Full weekly catch-up: monthly + weekly BDDK, every EVDS cadence, TBB/TKBB/KAP/TEFAS/Faaliyet, the regulation primary record (`regulation_events`, `tcmb_card_rate_caps`), BDDK FinTürk by province (`bddk_province_stats`) → one incremental D1 handoff + snapshot only when something changed |
 | Saturday 06:00 UTC | `refresh-presentations-weekly.yml` | `update_presentations.py` → `bank_earnings` (IR presentation decks) → D1 (`--only-tables=bank_earnings`). Bulletin lane (`bddk-pipeline` group). Tier-1 results filings ride `refresh-news-daily.yml` instead |
 | Monday 06:00 UTC | `refresh-advertised-rates.yml` | `src.rates.scraper` → `bank_advertised_rates` → D1 (`--only-tables=bank_advertised_rates`). Per-bank **advertised** (posted-to-new-customers) loan + deposit rates scraped from doviz.com (loans) and hangikredi (deposits) — the only per-bank rate source; EVDS/BDDK publish rates at sector level only. Each run appends a dated `snapshot_date`, so history accretes (the sources only expose "today"). Bulletin lane (`bddk-pipeline` group) |
 | 1st of month 06:00 UTC | `refresh-calendar.yml` | `src.release_calendar.scraper` → `release_calendar` → D1 (`--only-tables=release_calendar`). Scrapes TCMB's published calendar (MPC decisions + minutes + Inflation Report + Financial Stability Report) so the **Ahead** strips fill themselves — retires the hand-typed `MPC_DATES` (now a render-time fallback, still guarded by `check_calendar_fresh.py`). `requests`+`lxml`, no browser. Bulletin lane (`bddk-pipeline` group) |
@@ -748,6 +748,40 @@ first push (it rides the `web/**` deploy that ships it). Nothing on the
 dashboard reads either table yet, and the weekly regulation briefing does not
 yet cite them — `UNSOURCED_CATEGORIES` in `scripts/summarize_regulations.py`
 still skips its capital-adequacy and credit-card sections.
+
+### BDDK FinTürk by province (weekly check, quarterly data)
+
+The Saturday `refresh-data.yml` cron runs `scripts/update_finturk.py` as a
+non-critical step of `refresh.py` (the two daily workflows pass
+`--skip-finturk`). It loads [BDDK FinTürk](https://www.bddk.org.tr/BultenFinTurk)
+into **`bddk_province_stats`**: one row per quarter × province × bank group,
+with loans, deposits, retail credit, ten selected sector loans (and their NPL
+and non-cash), branches, per-capita figures and gold balances side by side.
+
+- **What it reads:** every quarter FinTürk offers that the table lacks, plus the
+  newest two it holds (BDDK revises recent quarters). An empty table backfills
+  the whole history from 2007-12: 76 quarters × 7 requests, about 10 minutes,
+  about 44k rows.
+- **Checks before writing a quarter:** cash loans = performing + NPL; deposit and
+  gold splits add up; for every additive column sector = deposit + dev_inv +
+  participation = state + private + foreign; and FinTürk's own loan-to-deposit,
+  loan-to-savings and NPL ratios equal the quotients of the stored columns. A
+  quarter that breaks any of them is reported and not written; every quarter
+  failing exits non-zero.
+- **Units:** money is thousand TL as published; `*_per_capita` is TL per person;
+  `province_code` is the licence plate ('01'…'81', 'abroad' for YURT DIŞI);
+  `bank_group` is a slug because FinTürk's numeric codes differ from the monthly
+  bulletin's. NULL means BDDK printed nothing (development banks take no
+  deposits; the gold table starts later); a printed zero stays 0.
+- **Writes:** compare-before-write, so a week with no new quarter writes nothing.
+
+```bash
+python scripts/update_finturk.py                      # missing quarters + newest two
+python scripts/update_finturk.py --period 2026-09     # one quarter
+```
+
+Migration `0057_bddk_province_stats.sql` must be applied before the first push;
+it rides the `web/**` deploy that ships it.
 
 ### TEFAS fund market (daily + one-time backfill)
 
