@@ -183,6 +183,30 @@ def _parse_header_columns(tokens: list[tuple[float, str]]) -> list[str] | None:
     return None
 
 
+def _is_currency_word(raw: str) -> bool:
+    t = re.sub(r"\(.*\)$", "", raw)
+    return any(rx.match(t) for _, rx in _CCY_HEAD)
+
+
+def _stacked_header(lines: list[list[tuple[float, str]]], index: int,
+                    cols: list[str]) -> list[str]:
+    """Join a currency header set on staggered baselines.
+
+    KLNMA 2022Q1–Q3 consolidated print "ABD / Diğer" a few points above
+    "AVRO / Toplam" (with "Doları / YP(*)" below), so the header line alone
+    read EUR + Total and every four-value row was skipped as a column
+    mismatch. Fold in a neighbouring line only when every word on it is a
+    currency heading, then order all headings by x.
+    """
+    tokens = list(lines[index])
+    for neighbour in (index - 1, index + 1):
+        if 0 <= neighbour < len(lines) and lines[neighbour] and all(
+                _is_currency_word(raw) for _, raw in lines[neighbour]):
+            tokens += lines[neighbour]
+    joined = _parse_header_columns(sorted(tokens))
+    return joined if joined and len(joined) > len(cols) else cols
+
+
 def _value_tokens(tokens: list[tuple[float, str]]) -> list[str]:
     """Numeric/nil tokens on a line, in x-order."""
     return [t for _, t in tokens if t in _NIL or _NUM_TOKEN.match(t)]
@@ -421,12 +445,14 @@ def extract_from_pdf(pdf: object = None, pdf_path: str = "") -> FxReport:
         prior_vrows: list[list[float | None]] = []
         period = "current"
         for i in range(start, min(n, start + _MAX_SECTION_PAGES)):
-            for tokens in pages[i][1]:
+            page_lines = pages[i][1]
+            for li, tokens in enumerate(page_lines):
                 lab = _label(tokens)
                 if not lab:
                     continue
                 hc = _parse_header_columns(tokens)
                 if hc:
+                    hc = _stacked_header(page_lines, li, hc)
                     cols = hc          # re-read header each block (column set is stable)
                 if _PRIOR_RX.search(lab) and not _CURRENT_RX.search(lab):
                     period = "prior"

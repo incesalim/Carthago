@@ -714,12 +714,31 @@ def extract_from_pdf(pdf_path: str = "") -> CapitalReport:
             cands = [cet1 + at1, cet1 + t1]
             vals["tier1_capital"] = (min(cands, key=lambda c: abs(c - target))
                                      if target else cands[0])
+        elif (t1 is not None and target and at1
+              and abs(cet1 + at1 - target) <= 0.005 * target
+              and abs(t1 - target) > 0.02 * target):
+            # KLNMA 2022Q1–Q2 consolidated print the current and prior tables
+            # on separate pages; the current Tier-1 label wraps its value onto
+            # the next line and the prior page's single-line "Ana Sermaye
+            # Toplamı" (6,555,814) was taken. CET1 + AT1 (8,721,043) agrees with
+            # the printed Tier-1 ratio × RWA within 0.5% and the read does not.
+            vals["tier1_capital"] = cet1 + at1
         elif t1 is None and target:
             cand = cet1 + at1
             if abs(cand - target) <= 0.02 * target:
                 vals["tier1_capital"] = cand
 
     _repair_displaced_rows(current, prior, evidence_lines)
+
+    # A bank's risk-weighted assets are never zero. A zero RWA comes from a
+    # column printed as dashes — SKBNK 2022's "1/1/2014 öncesi" column, KLNMA
+    # 2022Q1–Q2's prior column — so its zero amounts are blanks, not figures.
+    for vals in (current, prior):
+        if vals.get("total_rwa") == 0:
+            for k in ("cet1_capital", "additional_tier1_capital", "tier1_capital",
+                      "tier2_capital", "total_capital", "total_rwa"):
+                if vals.get(k) == 0:
+                    vals[k] = None
 
     from .capital_buffers import parse_buffers
     buffer_current, buffer_prior = parse_buffers(evidence_pages)

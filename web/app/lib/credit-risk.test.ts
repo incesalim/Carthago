@@ -14,8 +14,13 @@ const row = (o: Partial<StageAggRow> = {}): StageAggRow => ({
   s2: 1000,
   s3: 300,
   total: 10_000,
+  s2c: 1000,
   ecl2: 100,
+  s3c: 300,
   ecl3: 200,
+  problem_amt: 1300,
+  problem_ecl: 300,
+  n_problem: 30,
   ecl_total: 350,
   n: 30,
   ...o,
@@ -33,15 +38,23 @@ describe("problemCoverageSeries", () => {
     expect(cov).not.toBeCloseTo(stage2Share, 1);
   });
 
-  it("takes ECL magnitudes — filers store provisions signed either way", () => {
-    const signed = problemCoverageSeries([row({ ecl2: -100, ecl3: -200 })])[0].value;
-    expect(signed).toBeCloseTo(23.077, 3);
+  it("divides like by like when some banks print a book but no provision", () => {
+    // 2022Q1 shape: YKBNK and EXIM print a Stage-2 book with no Stage-2 ECL.
+    // The share set carries their books (s2 = 1500), the coverage set does not
+    // (problem_amt = 1300): cover is 300 / 1300, not 300 / 1800.
+    const cov = problemCoverageSeries([row({ s2: 1500, problem_amt: 1300 })])[0].value;
+    expect(cov).toBeCloseTo(23.077, 3);
+  });
+
+  it("needs five banks behind the coverage set too", () => {
+    expect(problemCoverageSeries([row({ n_problem: 4 })])).toHaveLength(0);
   });
 
   it("drops a quarter too thin to aggregate, or missing a leg", () => {
     expect(problemCoverageSeries([row({ n: 4 })])).toHaveLength(0);
     expect(problemCoverageSeries([row({ ecl3: null })])).toHaveLength(0);
-    expect(problemCoverageSeries([row({ s2: 0, s3: 0 })])).toHaveLength(0);
+    expect(problemCoverageSeries([row({ problem_amt: 0 })])).toHaveLength(0);
+    expect(problemCoverageSeries([row({ problem_ecl: null })])).toHaveLength(0);
   });
 
   it("gates on `total` like stageLadder, so the last point IS the headline", () => {

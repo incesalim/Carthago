@@ -1690,13 +1690,20 @@ _ECL_S1_ROW_PAT = re.compile(
     # description that almost every Turkish bank includes before the data table.
     # ODEA prints the plural "Karşılıkları" (and wraps it onto the value line).
     r"(?:12\s*Aylık\s*Beklenen\s*(?:Zarar|Kredi\s*Zarar(?:ı|ları))\s*Karşılı(?:ğı|kları)"
-    r"|12\s*Months?\s*Expected\s*(?:Credit\s*)?Loss\s*(?:Provision)?)",
+    r"|12\s*Months?\s*Expected\s*(?:Credit\s*)?Loss\s*(?:Provision)?"
+    # YKBNK's English reports: "12-month provisions for expected credit losses"
+    # (2025+) / "12-month provisions for possible losses" (earlier).
+    r"|12[-\s]*months?\s+provisions?\s+for\s+(?:expected\s+credit|possible)\s+losses)",
     re.IGNORECASE,
 )
 _ECL_S2_ROW_PAT = re.compile(
     r"(?:Kredi\s+Riskinde\s+Önemli\s+Artış"
-    r"|Significant\s+Increase\s+in\s+Credit\s+Risk)",
-    re.IGNORECASE,
+    r"|Significant\s+Increase\s+in\s+Credit\s+Risk"
+    # EXIM's English reports drop "Significant": "Increase in credit risk - 3.611".
+    # Bare, the phrase also opens policy prose, so it only counts as a row label
+    # at the start of a line followed by nothing but cells.
+    r"|^\s*Increase\s+in\s+Credit\s+Risk(?=(?:\s+(?:-|\(?\d[\d.,]*\)?))+\s*$))",
+    re.IGNORECASE | re.MULTILINE,
 )
 
 
@@ -1707,7 +1714,9 @@ _ECL_S3_EXPENSE_ROW = re.compile(
 )
 
 
-def _extract_stage12_ecl_from_page(page_num: int, page_text: str) -> list[StageRow]:
+def _extract_stage12_ecl_from_page(
+    page_num: int, page_text: str, *, unit_scale: int = 1,
+) -> list[StageRow]:
     """Capture Stage 1 + Stage 2 ECL provisions from BRSA section 7.2 sub-table.
 
     Strategy:
@@ -1800,6 +1809,8 @@ def _extract_stage12_ecl_from_page(page_num: int, page_text: str) -> list[StageR
         # always have a separator or magnitude >= 1000.
         m = label_pat.search(line)
         tail = line[m.end():] if m else line
+        cells_only = bool(re.fullmatch(
+            r"\s*(?:[-–]|\(?\d[\d.,]*\)?)(?:\s+(?:[-–]|\(?\d[\d.,]*\)?))*\s*", tail))
         for tok in re.findall(_NUM_PAT_STR, tail):
             v = parse_num(tok)
             if v is None or v == 0:
@@ -1810,8 +1821,13 @@ def _extract_stage12_ecl_from_page(page_num: int, page_text: str) -> list[StageR
             # 209.830" ([curr-S1, curr-S2, prior-S1, prior-S2]); the >=1000 floor
             # alone would skip 55 and fall through to the prior-period 209.830.
             # Parenthesised tokens stay rejected (footnote refs, "(1. Aşama)").
+            # A Milyon TL filing prints a small provision as one digit — EXIM
+            # 2026Q2 "Kredi Riskinde Önemli Artış - 7" (TRY 7m) — so the >=10
+            # floor drops to 1 there, but only on a row that is nothing but
+            # cells: policy prose carries the same label followed by "(1. Aşama)".
+            floor = 1 if unit_scale >= 1_000 and cells_only else 10
             if (re.search(r"\d[.,]\d{3}", tok) or abs(v) >= 1000
-                    or (abs(v) >= 10 and "(" not in tok and ")" not in tok)):
+                    or (abs(v) >= floor and "(" not in tok and ")" not in tok)):
                 return v
         return None
 
@@ -1928,7 +1944,7 @@ def extract_from_pdf(
             rep.rows.extend(_extract_loans_by_stage_from_page(
                 i, text, min_stage1=min_stage1, unit_scale=unit_scale))
             # Stage 1 + Stage 2 ECL provisions from the same section 7.2.
-            rep.rows.extend(_extract_stage12_ecl_from_page(i, text))
+            rep.rows.extend(_extract_stage12_ecl_from_page(i, text, unit_scale=unit_scale))
     finally:
         doc.close()
 

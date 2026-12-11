@@ -965,6 +965,19 @@ _EQ_SOURCE_DEFECTS: dict[tuple[str, str, str], frozenset[tuple[str, str, float, 
 }
 
 
+# Capital tables whose printed total own funds contradicts the filing's own
+# bridge and ratio, keyed like _EQ_SOURCE_DEFECTS; exact matches only.
+_CAP_SOURCE_DEFECTS: dict[tuple[str, str, str], frozenset[tuple[str, str, float, float]]] = {
+    # ZIRAATK 2026Q2 cons p41 (Milyon TL): "Ana Sermaye ve Katkı Sermaye Toplamı
+    # 76.844" less "Kurulca belirlenecek diğer hesaplar 48" is 76,796, and the
+    # printed CAR 16,43% × RWA 467.569 is 76,798-76,845; yet the closing "Toplam
+    # Özkaynak" prints 77.085 (16.49%). The prior column bridges (74.121 − 14 =
+    # 74.107). Stored as printed; Tier1 + Tier2 = 76,844.
+    ("ZIRAATK", "2026Q2", "consolidated"): frozenset({
+        ("cap_composition", "Total Capital = Tier1 + Tier2", 77085000.0, 76844000.0)}),
+}
+
+
 def _waive_reviewed_failures(result: "v.ValidationResult",
                              reviewed: frozenset[tuple[str, str, float, float]] | None
                              ) -> "v.ValidationResult":
@@ -1136,6 +1149,8 @@ def _revalidate_partition(conn, bank: str, period: str, kind: str) -> dict[str, 
             _xf_cash_flow(conn, bank, period, kind), "xfiling_cash_flow"))
     results["equity_change"] = _waive_reviewed_failures(
         results["equity_change"], _EQ_SOURCE_DEFECTS.get((bank, period, kind)))
+    results["capital"] = _waive_reviewed_failures(
+        results["capital"], _CAP_SOURCE_DEFECTS.get((bank, period, kind)))
     return results
 
 
