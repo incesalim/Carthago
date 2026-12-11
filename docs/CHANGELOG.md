@@ -6,6 +6,16 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Regulation on the chapter frame (2026-12-11)
+
+`/regulation` opens like the chapters: "The state today" as the Key-indicators
+panel, then sections for the loan growth caps, what changed, the policy rate
+and reserves (two chart panels), the rules in force, what binds next with the
+newly licensed banks, and the archive, each in panels. The old colophon is now
+"How this page is compiled", in plain sentences, and still says the changelog
+is summarised by an AI model with its match and conflict counts. The archive
+no longer repeats its own heading under the section's.
+
 ### Economy and its five sub-pages on the chapter frame (2026-12-11)
 
 `/economy`, `/economy/inflation`, `/budget`, `/foreign-trade`,
