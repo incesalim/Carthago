@@ -5,36 +5,30 @@
  * with non-bank-code identification). Simpler than TrendChart since we
  * don't need bank-type pivot.
  *
- * At-rest legibility (redesign phase B): wide plots carry direct end-of-line
- * labels and drop the bottom legend; hover a label to isolate, right-click to
- * pin. Lines keep their series colours by default — these series have no
- * natural aggregate — but a `hero` prop can single one out as the navy hero
- * over grey context. Narrow plots keep the legend.
+ * Chart kit (2026-12-11): no tooltip floats over the plot. The readout above
+ * it names every series and shows the latest values; it follows the cursor or
+ * finger to the period under it (`usePlotFocus`), with a crosshair and a dot
+ * on each line. Hover or click a readout entry to isolate a line. A `hero`
+ * series draws heavier than the rest.
  */
 import { useChartFormat } from "@/i18n/use-chart-format";
 import { useText } from "@/i18n/use-text";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   CartesianGrid,
-  Legend,
   Line,
   LineChart,
+  ReferenceDot,
+  ReferenceLine,
   ResponsiveContainer,
-  Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import { ChartReadout } from "./chart-readout";
+import { usePlotFocus } from "./use-plot-focus";
 import { ChartCard } from "@/app/components/ui/chart-card";
 import { ChartData } from "@/app/components/ui/chart-csv";
-import { NearestActiveDot, NearestSeriesTooltip } from "@/app/components/nearest-hover";
-import {
-  EndLabelLayer,
-  estimateEndLabelWidth,
-  lastPoint,
-  renderAnnotations,
-  type ChartAnnotation,
-} from "@/app/components/chart-end-labels";
+import { renderAnnotations, type ChartAnnotation } from "@/app/components/chart-end-labels";
 import {
   useChartTheme,
   seriesColor,
@@ -44,7 +38,18 @@ import {
 } from "@/app/lib/chart-theme";
 import { wideToTable } from "@/app/lib/chart-csv";
 import { fmtQuarter, type FormatKind } from "@/app/lib/chart-format";
+import { plotReading, tickDecimals } from "@/app/lib/plot-reading";
+import { sectorTimeTicks, sectorTrendScale } from "@/app/lib/sector-trend";
 import { useRangeFilter } from "@/app/lib/use-date-range";
+
+const SANS = "var(--font-sans), ui-sans-serif, sans-serif";
+/** Milliseconds for a period key ('YYYY-MM', 'YYYY-MM-DD'); quarters map to their first month. */
+function timeOf(period: string): number {
+  const q = /^(\d{4})-?Q([1-4])$/i.exec(period);
+  if (q) return Date.UTC(Number(q[1]), (Number(q[2]) - 1) * 3, 1);
+  const [y, m = "1", d = "1"] = period.split("-");
+  return Date.UTC(Number(y), Number(m) - 1, Number(d));
+}
 
 interface Point {
   period_date: string;
@@ -65,7 +70,7 @@ interface Props {
   xFormat?: "date" | "quarter";
   decimals?: number;
   height?: number;
-  /** Readable series names and values outside the plot. */
+  /** Kept for older call sites: every chart now carries the readout. */
   readout?: boolean;
   /** Series label to emphasise as the navy hero over grey context (opt-in —
    *  economy series have no natural aggregate, unlike bank groups). */
@@ -88,7 +93,6 @@ export default function TimeSeriesChart({
   xFormat = "date",
   decimals = 2,
   height = 320,
-  readout = false,
   hero,
   annotations,
   bare = false,
@@ -105,24 +109,13 @@ export default function TimeSeriesChart({
     Object.values(series).flat(),
     (p) => p.period_date,
   );
-  // x-axis ticks are always YYYY-MM (or the quarter); the tooltip label is
-  // resolved below once we can inspect the data's cadence.
   const isQuarter = xFormat === "quarter";
-  const fmtTick = isQuarter ? fmtQuarter : (v: string) => v.slice(0, 7);
   const labels = Object.keys(series);
-  // Hovering an end-label (or legend item on narrow plots) emphasises that
-  // line and fades the rest; right-clicking pins the isolation.
+  // Hovering a readout entry emphasises that line and fades the rest;
+  // clicking pins the isolation.
   const [hovered, setHovered] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
   const active = hovered ?? pinned;
-
-  // Direct end-labels on wide plots; narrow plots fall back to the legend.
-  // Hysteresis (520 on / 490 off) so a border-straddling width doesn't flap.
-  const [labelsOn, setLabelsOn] = useState(true);
-  const handleResize = (w: number) => {
-    if (w >= 520) setLabelsOn(true);
-    else if (w < 490) setLabelsOn(false);
-  };
 
   // Pivot all series into a wide structure { period_date, label1: v, label2: v }
   const byDate = new Map<string, Record<string, number | string>>();
@@ -130,7 +123,7 @@ export default function TimeSeriesChart({
     for (const p of series[label]) {
       if (!predicate(p.period_date)) continue;
       if (!byDate.has(p.period_date)) {
-        byDate.set(p.period_date, { period_date: p.period_date });
+        byDate.set(p.period_date, { period_date: p.period_date, t: timeOf(p.period_date) });
       }
       byDate.get(p.period_date)![label] = p.value;
     }
@@ -138,39 +131,43 @@ export default function TimeSeriesChart({
   const data = Array.from(byDate.values()).sort((a, b) =>
     String(a.period_date).localeCompare(String(b.period_date)),
   );
+  // A time axis, not a category one: a monthly series beside a daily one
+  // keeps calendar spacing instead of squeezing its months together.
+  const periods = useMemo(() => data.map((d) => String(d.period_date)), [data]);
+  const xs = useMemo(() => periods.map(timeOf), [periods]);
+  const { focus, handlers, ref } = usePlotFocus(periods, xs);
+  const timeTicks = useMemo(() => sectorTimeTicks(periods), [periods]);
+  const scale = useMemo(
+    () => sectorTrendScale(data.flatMap((d) => labels.map((l) => (typeof d[l] === "number" ? (d[l] as number) : null)))),
+    [data, labels],
+  );
 
-  // Tooltip label: quarters in "quarter" mode; otherwise the full date for a
-  // genuinely daily series (FX, share price), but collapsed to YYYY-MM when
-  // every point sits on a month-start — the "-01" day is redundant noise on
-  // monthly/quarterly series.
+  // Dates read as quarters in "quarter" mode; otherwise the full date for a
+  // genuinely daily series (FX, share price), collapsed to the month when
+  // every point sits on a month-start.
   const allMonthStart =
     data.length > 0 &&
     data.every((d) => String(d.period_date).slice(8, 10) === "01");
-  const fmtLabel = isQuarter
-    ? fmtQuarter
-    : allMonthStart
-      ? (v: string) => v.slice(0, 7)
-      : (v: string) => v;
+  const dateText = (v: string) =>
+    isQuarter ? tx(fmtQuarter(v)) : tx(allMonthStart ? v.slice(0, 7) : v);
+  const tickText = (v: string) =>
+    isQuarter && timeTicks.unit !== "year"
+      ? tx(fmtQuarter(v))
+      : timeTicks.unit === "year"
+        ? v.slice(0, 4)
+        : tx(v.slice(0, 7));
 
-  // Keep the same series colours in direct labels, readouts and mobile legends.
-  const directLabels = labelsOn && !readout;
   const heroMode = hero != null && labels.length > 1;
   const lineColor = (label: string, i: number): string => seriesColor(t, label, i);
-  const labelInk = (): string => t.inkMuted;
-
-  const valueOnly = labels.length === 1;
-  const labelWidth = estimateEndLabelWidth(
-    labels
-      .map((l) => {
-        const lp = lastPoint(data, "period_date", l);
-        return lp ? { name: tx(l), value: fmt(lp.value, decimals) } : null;
-      })
-      .filter((e): e is { name: string; value: string } => e != null),
-    valueOnly,
-  );
+  const latest = periods.at(-1) ?? null;
+  const heading = focus
+    ? dateText(focus)
+    : latest
+      ? tx("Latest · {0}", { 0: dateText(latest) })
+      : undefined;
 
   const body = (
-    <>
+    <div ref={ref}>
       <ChartData
         table={wideToTable(
           data,
@@ -178,105 +175,60 @@ export default function TimeSeriesChart({
           labels.map((l) => ({ key: l, label: l })),
         )}
       />
-      {readout && <ChartReadout entries={labels.map((label, i) => {
-        const latest = lastPoint(data, "period_date", label);
-        return { key: label, name: tx(label), value: latest ? fmt(latest.value, decimals) : "—", color: lineColor(label, i), asOf: latest?.period, lagged: latest != null && latest.index < data.length - 1 };
-      })} active={active} pinned={pinned} onHover={setHovered} onPin={label => setPinned(p => p === label ? null : label)} />}
-      {/* Right-click is a pin/unpin gesture here — keep the browser menu out. */}
-      <div data-chart-plot="history" style={{ height: `var(--sector-chart-height, ${height}px)` }} onContextMenu={(e) => e.preventDefault()}>
-        <ResponsiveContainer width="100%" height="100%" onResize={handleResize}>
+      <ChartReadout
+        heading={heading}
+        focused={focus != null}
+        entries={labels.map((label, i) => {
+          const reading = plotReading(data, "period_date", label, focus);
+          return {
+            key: label,
+            name: tx(label),
+            value: reading ? fmt(reading.value, decimals) : "—",
+            color: lineColor(label, i),
+            note: reading?.lagged ? dateText(reading.period) : undefined,
+          };
+        })}
+        active={active}
+        pinned={pinned}
+        onHover={setHovered}
+        onPin={(label) => setPinned((p) => (p === label ? null : label))}
+      />
+      <div
+        data-chart-plot="history"
+        style={{ height: `var(--sector-chart-height, ${height}px)`, touchAction: "pan-y" }}
+        {...handlers}
+      >
+        <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={data}
-            margin={{
-              top: 10,
-              right: directLabels ? labelWidth : 20,
-              left: PLOT_MARGIN_LEFT,
-              bottom: directLabels || readout ? 8 : 30,
-            }}
+            margin={{ top: 10, right: 16, left: PLOT_MARGIN_LEFT, bottom: 4 }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke={t.grid} />
+            <CartesianGrid vertical={false} stroke={t.grid} />
             <XAxis
-              dataKey="period_date"
-              tick={{ fontSize: 14, fill: t.axis }}
-              minTickGap={40}
-              tickFormatter={(v) => tx(fmtTick(String(v)))}
-              axisLine={{ stroke: t.grid }}
-              tickLine={{ stroke: t.grid }}
+              dataKey="t"
+              type="number"
+              scale="time"
+              domain={["dataMin", "dataMax"]}
+              ticks={timeTicks.ticks.map(timeOf)}
+              interval={0}
+              axisLine={false}
+              tickLine={false}
+              tickMargin={12}
+              tick={{ fontFamily: SANS, fontSize: 12, fill: t.inkMuted }}
+              tickFormatter={(v) => tickText(periods[xs.indexOf(Number(v))] ?? "")}
             />
             <YAxis
               width={Y_AXIS_WIDTH}
-              tick={{ fontSize: 14, fill: t.axis }}
-              tickFormatter={(v) => fmt(v, 0)}
-              axisLine={{ stroke: t.grid }}
-              tickLine={{ stroke: t.grid }}
+              domain={scale.domain}
+              ticks={scale.ticks}
+              allowDataOverflow
+              axisLine={false}
+              tickLine={false}
+              tickMargin={9}
+              tick={{ fontFamily: SANS, fontSize: 12, fill: t.inkMuted }}
+              tickFormatter={(v) => fmt(v, tickDecimals(scale.step))}
             />
-            {tx(renderAnnotations(annotations, data, "period_date", t))}
-            {/* Nearest-series tooltip: one line's point, not every series at the
-                hovered date (see nearest-hover.tsx on why `shared` can't do this). */}
-            <Tooltip
-              cursor={crosshairCursor(t)}
-              content={(p) => (
-                <NearestSeriesTooltip
-                  active={p.active}
-                  payload={p.payload}
-                  label={tx(p.label)}
-                  coordinate={p.coordinate}
-                  formatValue={(v) => fmt(v, decimals)}
-                  formatLabel={(l) => fmtLabel(String(l))}
-                />
-              )}
-            />
-            {!labelsOn && !readout && (
-              <Legend
-                wrapperStyle={{ fontSize: 14 }}
-                content={({ payload }) => (
-                  <ul
-                    style={{
-                      display: "flex",
-                      flexWrap: "wrap",
-                      justifyContent: "center",
-                      gap: "2px 14px",
-                      listStyle: "none",
-                      margin: 0,
-                      padding: 0,
-                    }}
-                  >
-                    {(payload ?? []).map((it) => {
-                      const label = String(it.dataKey);
-                      return (
-                        <li
-                          key={label}
-                          onMouseEnter={() => setHovered(label)}
-                          onMouseLeave={() => setHovered(null)}
-                          onContextMenu={(e) => {
-                            e.preventDefault();
-                            setPinned((p) => (p === label ? null : label));
-                          }}
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 5,
-                            color: t.axis,
-                            opacity: active && active !== label ? 0.4 : 1,
-                            fontWeight: pinned === label ? 600 : 400,
-                            cursor: "default",
-                          }}
-                        >
-                          <span
-                            style={{
-                              display: "inline-block",
-                              width: 14,
-                              borderTop: `2px solid ${it.color ?? "currentColor"}`,
-                            }}
-                          />
-                          {tx(it.value)}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              />
-            )}
+            {renderAnnotations(annotations, data, "period_date", t, timeOf)}
             {labels.map((label, i) => (
               <Line
                 key={label}
@@ -293,7 +245,7 @@ export default function TimeSeriesChart({
                         : 1.75
                     : active === label
                       ? 2.75
-                      : 1.75
+                      : 2
                 }
                 strokeOpacity={active && active !== label ? 0.18 : 1}
                 dot={false}
@@ -302,40 +254,25 @@ export default function TimeSeriesChart({
                 isAnimationActive={false}
               />
             ))}
-            {directLabels && (
-              <EndLabelLayer
-                rows={data}
-                periodKey="period_date"
-                keys={labels}
-                labelFor={(l) => l}
-                colorFor={labelInk}
-                lineColorFor={(l) => lineColor(l, labels.indexOf(l))}
-                formatValue={(v) => fmt(v, decimals)}
-                heroKey={heroMode ? hero : null}
-                active={active}
-                pinned={pinned}
-                onHover={setHovered}
-                onPinToggle={(l) => setPinned((p) => (p === l ? null : l))}
-                valueOnly={valueOnly}
-              />
-            )}
-            {/* Single hover point on the nearest line. */}
-            <NearestActiveDot
-              rows={data}
-              periodKey="period_date"
-              keys={labels}
-              colorFor={(k) => lineColor(k, labels.indexOf(k))}
-            />
+            {focus && <ReferenceLine x={timeOf(focus)} {...crosshairCursor(t)} />}
+            {focus && labels.map((label, i) => {
+              const value = data.find((d) => d.period_date === focus)?.[label];
+              return typeof value === "number" ? (
+                <ReferenceDot key={`focus-${label}`} x={timeOf(focus)} y={value} r={4}
+                  fill={lineColor(label, i)} stroke={t.tooltipBg} strokeWidth={2}
+                  ifOverflow="visible" />
+              ) : null;
+            })}
           </LineChart>
         </ResponsiveContainer>
       </div>
-    </>
+    </div>
   );
 
   if (bare) return body;
   return (
     <ChartCard title={tx(title)} description={tx(description)} source={tx(source)} plain={plain}>
-      {tx(body)}
+      {body}
     </ChartCard>
   );
 }

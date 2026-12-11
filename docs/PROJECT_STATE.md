@@ -1781,8 +1781,8 @@ removed. Rationale:
 typography tokens (white cards `#FFFFFF`/`#26231C`, firmer borders `#D8D1C2`/
 `#3E382E`, cooler-crimson `--negative` `#B03246`/`#E7788A`, mono-caps reserved
 for eyebrows/kicker/index; `chart-theme.ts` tooltip lockstep) ✅; B: chart
-legibility — `chart-end-labels.tsx` direct end-of-line labels (collision-resolved,
-hover/pin isolation) + hero-vs-grey-context on by-group lines, legend only
+legibility — direct end-of-line labels (collision-resolved,
+hover/pin isolation; retired 2026-12-11 for the readout that follows the pointer) + hero-vs-grey-context on by-group lines, legend only
 <~500px, `annotations` prop, Sparkline baseline+min/max ✅; C: feed pages
 (/news ×2, /regulation, /earnings, /disclosures) on-system + token-based
 dark-safe news-tags ✅; D: Section spine on capital/profitability,

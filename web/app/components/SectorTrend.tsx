@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   CartesianGrid, Line, LineChart, ReferenceArea, ReferenceDot, ReferenceLine,
   ResponsiveContainer, XAxis, YAxis,
 } from "recharts";
 import { ChartCard } from "@/app/components/ui/chart-card";
 import { ChartData } from "@/app/components/ui/chart-csv";
+import { usePlotFocus } from "@/app/components/use-plot-focus";
 import { type ChartAnnotation } from "@/app/components/chart-end-labels";
 import { crosshairCursor, PLOT_MARGIN_LEFT, seriesColor, useChartTheme, Y_AXIS_WIDTH } from "@/app/lib/chart-theme";
 import { type FormatKind } from "@/app/lib/chart-format";
@@ -93,44 +94,8 @@ export default function SectorTrend({
   const [hovered, setHovered] = useState<string | null>(null);
   // The period under the cursor or finger. The readout follows it; nothing
   // floats over the plot, so the line next to the point stays visible.
-  const [focus, setFocus] = useState<string | null>(null);
-  // Pointer events, not Recharts' mouse/touch hooks: one path for mouse, pen
-  // and finger. The plot's edges come from its own gridline, so the period
-  // under the pointer is exact whatever width the y-axis took.
-  const touchHold = useRef(false);
-  const ownDown = useRef<Event | null>(null);
-  const focusFromPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const grid = event.currentTarget.querySelector<SVGLineElement>(".recharts-cartesian-grid-horizontal line");
-    const svg = grid?.ownerSVGElement;
-    if (!grid || !svg || wide.length === 0) return;
-    const box = svg.getBoundingClientRect();
-    const left = box.left + Number(grid.getAttribute("x1"));
-    const right = box.left + Number(grid.getAttribute("x2"));
-    const t = Math.min(1, Math.max(0, (event.clientX - left) / Math.max(1, right - left)));
-    setFocus(wide[Math.round(t * (wide.length - 1))]?.period ?? null);
-  };
-  const pointerHandlers = {
-    onPointerMove: focusFromPointer,
-    onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => {
-      touchHold.current = event.pointerType !== "mouse";
-      ownDown.current = event.nativeEvent;
-      focusFromPointer(event);
-    },
-    onPointerLeave: () => { if (!touchHold.current) setFocus(null); },
-  };
-  // A finger leaves the reading where it lifted; the next touch elsewhere clears it.
-  const plotsRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (focus == null || !touchHold.current) return;
-    const clear = (event: PointerEvent) => {
-      // The touch that set the reading reaches the document too, after its
-      // target may already have re-rendered away: skip that one event.
-      if (event === ownDown.current) return;
-      if (!plotsRef.current?.contains(event.target as Node)) { touchHold.current = false; setFocus(null); }
-    };
-    document.addEventListener("pointerdown", clear);
-    return () => document.removeEventListener("pointerdown", clear);
-  }, [focus]);
+  const periods = useMemo(() => wide.map((row) => row.period), [wide]);
+  const { focus, handlers: pointerHandlers, ref: plotsRef } = usePlotFocus(periods);
   const timeTicks = useMemo(() => sectorTimeTicks(wide.map((row) => row.period)), [wide]);
   const cadence = useMemo(() => sectorCadence(wide.map((row) => row.period)), [wide]);
   const readout = useMemo(() => {

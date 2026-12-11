@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import SectorTrend from "@/app/components/SectorTrend";
 import SectorBreakdown from "@/app/components/SectorBreakdown";
+import TimeSeriesChart from "@/app/components/TimeSeriesChart";
+import TrendChart from "@/app/components/TrendChart";
+import SmallMultiplesTrend from "@/app/components/SmallMultiplesTrend";
 import { ReportHeader, SectorGrid, SectorReport, SectorSection } from "@/app/components/sector-report";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +18,18 @@ function series(code: string, start: number, drift: number, wobble: number, n = 
     return { period, bank_type_code: code, value: Number((start + drift * i + wobble * Math.sin(i / 3)).toFixed(2)) };
   });
 }
+
+/** Synthetic weekday series from 2025-01-01: daily rates beside monthly ones. */
+function daily(start: number, drift: number, wobble: number, n = 300) {
+  const out: { period_date: string; value: number }[] = [];
+  const d = new Date(Date.UTC(2025, 0, 1));
+  for (let i = 0; out.length < n; i++) {
+    if (d.getUTCDay() % 6 !== 0) out.push({ period_date: d.toISOString().slice(0, 10), value: Number((start + drift * out.length + wobble * Math.sin(out.length / 20)).toFixed(2)) });
+    d.setUTCDate(d.getUTCDate() + 1);
+  }
+  return out;
+}
+const monthly = (rows: { period: string; value: number }[]) => rows.map((r) => ({ period_date: `${r.period}-01`, value: r.value }));
 
 export default function ChartKitReview() {
   // The kit is reviewed locally with synthetic data; it is not a public route.
@@ -44,6 +59,25 @@ export default function ChartKitReview() {
           references={[{ value: 12, label: "BDDK target" }]} />
         <SectorTrend mode="groups" data={groups.flatMap((g, i) => series(g, 15 + i * 2, 0.05 * (i - 2), 1 + i / 2))} seriesLabels={labels}
           yFormat="pct" decimals={1} title="Capital adequacy, group by group" deltaPeriods={12} deltaLabel="12m" />
+      </SectorSection>
+      <SectorSection id="series" title="Time series" description="Economy and rates charts: daily beside monthly, quarters.">
+        <SectorGrid columns={2} ratio="balanced">
+          <TimeSeriesChart title="Policy and loan rates" yFormat="pct" decimals={2} height={280} plain
+            series={{ "Policy rate": daily(47.5, -0.03, 0.2), "Commercial loan rate": monthly(series("x", 55, -0.25, 1.5, 14)) }}
+            source="% · TCMB EVDS" annotations={[{ period: "2025-03-20", label: "Rate cut" }]} />
+          <TimeSeriesChart title="USD/TRY" yFormat="fx" decimals={2} height={280} plain
+            series={{ "USD/TRY": daily(35.2, 0.025, 0.4) }} source="TRY per USD · TCMB EVDS" />
+          <TrendChart title="Deposit share by bank group" yFormat="pct" decimals={1} height={280} plain
+            data={groups.flatMap((g, i) => series(g, 20 + i * 4, 0.04 * (i - 2), 0.6))} seriesLabels={labels} source="% · BDDK" />
+          <TrendChart title="Net income, quarterly" yFormat="raw" decimals={0} height={280} plain zeroLine
+            data={series("10001", -20, 4, 30, 12).map((r) => ({ ...r, period: r.period }))} seriesLabels={{ "10001": "Sector" }} source="TRY bn · BDDK" />
+        </SectorGrid>
+      </SectorSection>
+      <SectorSection id="multiples" title="Small multiples" description="Bank page: one bank against its peer band.">
+        <SmallMultiplesTrend title="Profitability against peers" yFormat="pct" decimals={1} columns={3} independentScales
+          seriesLabels={{ ROE: "Return on equity", NIM: "Net interest margin", CAR: "Capital adequacy" }} bandLabel="deposit banks"
+          data={[...series("ROE", 30, -0.3, 3), ...series("NIM", 4, 0.03, 0.4), ...series("CAR", 17, 0.02, 0.6)]}
+          bands={Object.fromEntries(["ROE", "NIM", "CAR"].map((c, k) => [c, series(c, [28, 4.2, 16][k], 0, 0.5).map((r) => ({ period: r.period, lo: r.value * 0.85, mid: r.value, hi: r.value * 1.15 }))]))} />
       </SectorSection>
       <SectorSection id="breakdown" title="Breakdown" description="Ranking sorted largest first.">
         <SectorGrid>
