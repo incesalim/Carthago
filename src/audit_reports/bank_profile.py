@@ -348,6 +348,25 @@ _ACT_ANCHOR = _c(
     r"|Yurt\s*içi\s+şube\s*(?:\((?:\*|\d+)\))?\s+\d")
 
 
+# DENIZ 2024Q1/Q2's KPI table prints its date header on the first label's
+# line: "Şube Sayısı 31/03/2024 31/12/2023 Personel Sayısı 643 641 ATM Sayısı
+# 12.696 12.720 POS Sayısı 3.067 3.080". Every value sits one label late, so
+# "Personel Sayısı 643" read the branch count as staff. Move each value pair
+# back to the label above it, only for this exact date-header shape.
+_DATE = r"\d{2}[./]\d{2}[./]\d{4}"
+_KPI_SHIFTED = _c(
+    rf"(?P<l1>şube\s+say[ıi]s[ıi])\s+{_DATE}\s+{_DATE}\s+"
+    rf"(?P<l2>personel\s+say[ıi]s[ıi])\s+(?P<a1>{_D})\s+(?P<a2>{_D})\s+"
+    rf"(?P<l3>atm\s+say[ıi]s[ıi])\s+(?P<b1>{_D})\s+(?P<b2>{_D})\s+"
+    rf"(?P<l4>pos\s+say[ıi]s[ıi])\s+(?P<c1>{_D})\s+(?P<c2>{_D})")
+
+
+def _realign_kpi_table(text: str) -> str:
+    return _KPI_SHIFTED.sub(
+        lambda m: (f"{m['l1']} {m['a1']} {m['a2']} {m['l2']} {m['b1']} {m['b2']} "
+                   f"{m['l3']} {m['c1']} {m['c2']} {m['l4']}"), text)
+
+
 def _activity_report_block(pdf_path: str, start: int, end: int) -> str:
     """Text of the pages (start..end) that carry the interim activity report's
     'Branches and Personnel' disclosure. The activity report ('Ara Dönem Faaliyet
@@ -356,7 +375,7 @@ def _activity_report_block(pdf_path: str, start: int, end: int) -> str:
     Takasbank, TSKB, and new banks' early filings)."""
     blocks = []
     for i in range(start, end):
-        t = re.sub(r"[ \t]+", " ", _fitz_page_text(pdf_path, i) or "")
+        t = _realign_kpi_table(re.sub(r"[ \t]+", " ", _fitz_page_text(pdf_path, i) or ""))
         if _ACT_ANCHOR.search(t):
             blocks.append(t)
     return "\n".join(blocks)
