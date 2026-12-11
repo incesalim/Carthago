@@ -6,6 +6,15 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Redesign phase 6b: Data and methods (2026-12-11)
+
+New `/data` page, the reference layer's front door and a "More" nav item:
+each source with the latest period held and the date it was loaded (the same
+status the /pipeline graph reads), the metric registry's definitions with a
+link to each figure's home chapter (`MetricDef.home`, new), chart downloads
+and the public API with its live coverage, and links into the methodology
+notes. Methodology highlights it in the nav; the sector footer links it.
+
 ### Redesign phase 6a: bank page trends and descriptive reads (2026-12-11)
 
 The bank Desk gains the plan's six trend panels (ROE, NIM, NPL, cost/income,

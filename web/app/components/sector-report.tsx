@@ -125,6 +125,6 @@ export function SectorFooter() {
   const tx = useText();
   return <footer className={styles.footer}>
     <p>{tx("Sources: BDDK, BRSA financial statements, TCMB, TÜİK and KAP. Reporting dates and calculation bases are stated with the indicators. Scenarios are illustrative, not forecasts. Analytical information, not investment advice.")}</p>
-    <div><Link href="/methodology">{tx("Methodology")}</Link><Link href="/about">{tx("About")}</Link><Link href="/privacy">{tx("Privacy")}</Link></div>
+    <div><Link href="/data">{tx("Data and methods")}</Link><Link href="/methodology">{tx("Methodology")}</Link><Link href="/about">{tx("About")}</Link><Link href="/privacy">{tx("Privacy")}</Link></div>
   </footer>;
 }

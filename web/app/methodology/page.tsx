@@ -182,6 +182,7 @@ export default async function MethodologyPage() {
       </div>
 
       <footer className="mt-9 border-t border-border pt-3 font-mono text-[8.5px] uppercase leading-relaxed tracking-[0.04em] text-faint">
+        <Link href="/data" className="text-primary">{tx("Data and methods")}</Link> ·{" "}
         <Link href="/about" className="text-primary">{tx("About")}</Link> ·{" "}
         <Link href="/privacy" className="text-primary">{tx("Privacy")}</Link> ·{" "}
         <Link href="/" className="text-primary">{tx("Back to the dashboard")}</Link>

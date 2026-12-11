@@ -78,6 +78,8 @@ const SECTIONS: NavSection[] = [
     label: "More",
     items: [
       { href: "/regulation", label: "Regulation" },
+      // The reference layer's front door: sources, definitions, downloads, API.
+      { href: "/data", label: "Data and methods" },
       {
         href: "/news",
         label: "News",
@@ -92,7 +94,7 @@ const SECTIONS: NavSection[] = [
 
 /** Does `pathname` sit at or beneath `href`? The root only matches itself. */
 // The funding chapter's detail pages are off the menu; they mark their chapter.
-const NAV_ALIASES: Record<string, string> = { "/deposits": "/funding", "/liquidity": "/funding", "/market-risk": "/funding" };
+const NAV_ALIASES: Record<string, string> = { "/deposits": "/funding", "/liquidity": "/funding", "/market-risk": "/funding", "/methodology": "/data" };
 
 function covers(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
