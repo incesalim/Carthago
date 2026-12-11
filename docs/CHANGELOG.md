@@ -12,6 +12,11 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
 - **Bank page.** On the chapter frame: breadcrumb, title (the name once, no logo beside it), record line, and the bank's views as the chapter's pinned strip with the chart period at its right end. Tabs read Overview, Financials, Risk and capital, Ownership, News and filings; they stay on phones as one scrolling row.
 - **Readable on the page.** Text floors at 12px across the bank page and the desk components; the peer strips are HTML that fill their column (no fixed-width SVG with 8px labels and a scrollbar on phones) with a neutral track; flags print their rule in plain words, not pseudo-code; reconciliation reads "n of m statements reconcile; not yet: …"; ranks name their field ("15th of 37 reporting banks", "8th of 23 deposit banks") and are locale-aware; "(§4)" and the duplicate assets rank are gone. Tested in `bank-brief.test.ts` and `Register.test.tsx`.
 
+### 2026-12-11 — Fixes from a live read of the new panels
+
+- Funding, "Share of sector deposits by bank group": development and investment banks take no deposits, so their flat 0.0% line and row are dropped (`withoutEmptyGroups`, tested: a group that is only zero goes, an all-null group stays as a gap).
+- Rates, Transmission: the pass-through bars and the "Change since" chart each take the full width (bars in two columns), instead of a short bar card beside a tall chart with empty space under it.
+
 ### 2026-12-11 — Every line chart on the same interaction
 
 - `TrendChart`, `TimeSeriesChart` and `SmallMultiplesTrend` (Rates, Economy, Digital, Funds, Liquidity, the bank page, Asset quality) drop their floating tooltips and direct end labels for the kit's readout: names and latest values above the plot, following the cursor or finger to the period under it, with a crosshair and a dot per line. A finger keeps the reading after it lifts.
