@@ -6,6 +6,15 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Digital, Funds and News on the chapter frame (2026-12-11)
+
+`/digital`, `/funds` and `/news` open like the chapters: a breadcrumb, a plain
+description, the record line, a contents strip with the period control (Digital
+and Funds), Key indicators in one panel, each former numbered section as a
+sentence-case section whose charts sit in panels, a Related directory and the
+sector footer. The source details that the old mono-caps colophon carried stay
+in each page's record line and section notes.
+
 ### Compare, Ownership and Actions on the chapter frame; readable labels site-wide (2026-12-11)
 
 `/actions` (both the sector view and `?ticker=`) moves onto the frame: five
