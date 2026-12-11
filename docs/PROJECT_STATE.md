@@ -1451,6 +1451,15 @@ sector since the weekly bulletin began (2019-11), `lib/group-share.ts`. The
 chart's caption names the group whose share moved most over 52 published
 weeks, computed.
 
+**Policy-rate pass-through on Rates (2026-12-11).** `/rates` → Transmission
+opens with how much of the current policy cycle has reached bank rates: the
+cycle is found from the policy-rate steps (first move in the latest direction
+after the last move the other way; base = the rate just before it,
+`lib/pass-through.ts`), then TL deposit, commercial, consumer and housing
+rates (weekly new-business survey) are each compared with the policy move as
+a share, with a 100% line, beside a chart of every rate's change since the
+base. Nothing about the cycle is typed in.
+
 **Bilingual public UI (2026-08-31).**
 English/Turkish display copy, financial labels, deterministic reads, chart labels,
 accessible chart summaries and metadata use a request-scoped locale. The desktop
