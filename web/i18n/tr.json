@@ -4940,5 +4940,10 @@
   "quarterly": "çeyreklik",
   "sector and bank-group balance sheet, income statement, loans, deposits and published ratios": "sektör ve banka grubu bilançosu, gelir tablosu, krediler, mevduat ve yayımlanan oranlar",
   "the index: endpoints, the series code format and worked examples": "dizin: uç noktalar, seri kodu biçimi ve örnekler",
-  "the series catalogue, as JSON or CSV": "seri kataloğu, JSON veya CSV olarak"
+  "the series catalogue, as JSON or CSV": "seri kataloğu, JSON veya CSV olarak",
+  "At the median. The highest in the field is {0}%.": "Medyan düzeyinde. Bankalar arasında en yüksek değer %{0}.",
+  "{0} — at the median.": "{0} — medyan düzeyinde.",
+  " Real return {0}%.": " Reel getiri %{0}.",
+  "{0}. At the median margin.": "{0}. Medyan marj düzeyinde.",
+  "{0}. At the median.": "{0}. Medyan düzeyinde."
 }
