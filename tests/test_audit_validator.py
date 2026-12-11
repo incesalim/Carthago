@@ -2231,3 +2231,62 @@ def test_row_triplet_allows_one_printed_unit_in_a_million_tl_filing():
     # Two printed units is not rounding.
     row[0]["amount_total"] = 3_074_000.0
     assert v.check_row_triplets(row, unit_scale=1000).failed == 1
+
+
+def test_rounding_floor_follows_the_printed_unit():
+    """A filing in millions rounds every cell to 1,000 stored: an identity that
+    ties in the PDF must not fail on one printed unit, and a filing in thousands
+    keeps its old floor exactly."""
+    from src.audit_reports import validator as v
+    assert v._tol(10.0, base=3.0, rel=0.0) == 3.0
+    with v.printed_unit(1000):
+        assert v._tol(10.0, base=3.0, rel=0.0) == 3000.0
+        assert v._tol(10.0, base=1000.0, rel=0.0) == 5000.0
+        assert v._tol(10.0, base=2.0, rel=0.0) == 2000.0
+    with v.printed_unit(None):
+        assert v._tol(10.0, base=3.0, rel=0.0) == 3.0
+    assert v._tol(10.0, base=3.0, rel=0.0) == 3.0
+
+
+def test_cross_filing_outvoted_read_fails_and_agreeing_reads_pass():
+    from src.audit_reports.validator import check_cross_filing
+    # Q1 prints 133.58 for last year-end; Q4 itself and Q2 print 143.58 → Q1 misread.
+    fact = {"node": "liquidity.lcr_total [prior]", "ratio": True, "unit": 1,
+            "own": 133.58, "others": [("2025Q4 current", 143.58, 1), ("2026Q2 prior", 143.58, 1)]}
+    res = check_cross_filing([fact])
+    assert res.failed == 1 and res.failures[0]["check"] == "xfiling"
+    fact["own"] = 143.6  # printed to one decimal elsewhere: same fact
+    assert check_cross_filing([fact]).passed == 1
+    # Amounts: a filing in millions reprints a thousands figure rounded.
+    amt = {"node": "npl", "unit": 1000, "own": 1_234_000.0,
+           "others": [("2025Q4 closing", 1_234_321.0, 1)]}
+    assert check_cross_filing([amt]).passed == 1
+    amt["own"] = 1_334_000.0
+    assert check_cross_filing([amt]).failed == 1
+    # Nothing to compare with is not a pass.
+    assert check_cross_filing([{"node": "x", "own": 1.0, "others": [("a", None, 1)]}]).skipped == 1
+    assert check_cross_filing([{"node": "x", "own": None, "others": [("a", 1.0, 1)]}]).skipped == 1
+
+
+def test_cross_filing_facts_are_read_from_other_filings():
+    import sqlite3
+    from scripts.revalidate_audit_db import _xf_npl, _xf_ratio_lane
+    from src.audit_reports.schema import init_schema
+    conn = sqlite3.connect(":memory:")
+    init_schema(conn)
+    for period, ptype, lcr in [("2025Q4", "current", 140.0), ("2026Q1", "prior", 140.0),
+                               ("2026Q1", "current", 150.0), ("2026Q2", "prior", 141.0)]:
+        conn.execute("INSERT INTO bank_audit_liquidity(bank_ticker,period,kind,period_type,lcr_total)"
+                     " VALUES ('AKBNK',?,'consolidated',?,?)", (period, ptype, lcr))
+    facts = _xf_ratio_lane(conn, "bank_audit_liquidity", "liquidity", ("lcr_total",), (),
+                           "AKBNK", "2026Q2", "consolidated")
+    prior = next(f for f in facts if "prior" in f["node"])
+    assert prior["own"] == 141.0
+    assert ("2025Q4 current", 140.0, 1) in prior["others"]
+    assert ("2026Q1 prior", 140.0, 1) in prior["others"]
+    for period, op, cl in [("2025Q4", 10.0, 50.0), ("2026Q1", 50.0, 60.0), ("2026Q2", 55.0, 70.0)]:
+        conn.execute("INSERT INTO bank_audit_npl_movement(bank_ticker,period,kind,group_code,"
+                     "period_type,opening_balance,closing_balance) VALUES "
+                     "('AKBNK',?,'consolidated','V','current',?,?)", (period, op, cl))
+    npl = _xf_npl(conn, "AKBNK", "2026Q2", "consolidated")
+    assert npl[0]["own"] == 55.0 and ("2025Q4 closing", 50.0, 1) in npl[0]["others"]
