@@ -27,6 +27,8 @@ import {
  * is a footnote at its honest size, not a headline.
  */
 import { readAsOf } from "@/app/lib/as-of-server";
+import { shiftMonth } from "@/app/lib/as-of";
+import { metricChange } from "@/app/lib/overview";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
@@ -47,11 +49,9 @@ import {
 import { GlobalRangeSelector } from "@/app/components/range-context";
 import {
   ChartRow,
-  Movers,
   SecHead,
   Transmission,
   Vital,
-  type MoverRow,
   type TransmissionItem,
 } from "@/app/components/desk";
 import Attribution from "@/app/components/Attribution";
@@ -63,10 +63,7 @@ import SectorBreakdown from "@/app/components/SectorBreakdown";
 import { assetQualityBulletinDetail } from "@/app/lib/sector-bddk-detail";
 import SmallMultiplesTrend from "@/app/components/SmallMultiplesTrend";
 import StackedArea from "@/app/components/StackedArea";
-import Takeaway from "@/app/components/Takeaway";
-import { assetQualityInsights } from "@/app/lib/insights";
 import { seriesFinding } from "@/app/lib/chart-findings";
-import { withLlmHeadline } from "@/app/lib/read-headlines";
 import { cpiYoYByMonth } from "@/app/lib/real-terms";
 import {
   sectorStageShares,
@@ -335,34 +332,17 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
       ? rollNow.additions / rollPrev.additions
       : null;
 
-  // "The Read" — deterministic, from the same series the charts show.
-  const read = assetQualityInsights(
-    {
-      npl: nplSector,
-      coverage: covSector,
-      grossNpl: gross,
-      cardsNpl: consumerTrend.filter((r) => r.bank_type_code === "CARDS"),
-      smeNpl: commercialTrend.filter((r) => r.bank_type_code === "SME"),
-      stage2,
-      ladder,
-      roll: rollNow,
-      formationMultiple,
-    },
-    tx.locale,
-  );
-
-  // ---- movers — each segment's NPL ratio, 52w ago vs now --------------------
-  const moverRows: MoverRow[] = segs
-    .map((s) => ({
-      label: s.label,
-      note: s.key === "sme" ? "⊂ commercial" : undefined,
-      prev: s.base,
-      curr: s.now,
-      fmt: (v: number) => `${v.toFixed(2)}%`,
-      deltaDecimals: 2,
-      good: "down" as const, // a rising NPL ratio is bad
-    }))
-    .sort((a, b) => b.curr - b.prev - (a.curr - a.prev));
+  // ---- what changed — computed lines at the chapter's month ----------------
+  const chapterMonth = asOfView?.month ?? nplSector.at(-1)?.period.slice(0, 7) ?? "";
+  const compare12 = shiftMonth(chapterMonth, -12);
+  const changes = chapterMonth
+    ? [
+        metricChange("NPL ratio", nplSector, chapterMonth, compare12, 2, tx),
+        metricChange("Provision coverage", covSector, chapterMonth, compare12, 1, tx),
+        metricChange("Stage 2 share of loans", stage2, chapterMonth, compare12, 1, tx, false),
+        metricChange("SME NPL ratio", commercialTrend.filter((r) => r.bank_type_code === "SME"), chapterMonth, compare12, 2, tx, false),
+      ].filter((c): c is NonNullable<typeof c> => c != null)
+    : [];
 
   // A watchlist migration only ever ADDS provisions — Stage 2 → Stage 3 raises ECL
   // by construction, so these read "+" today. The sign still comes off the number.
@@ -378,8 +358,6 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
         </>
       ) : null,
   }));
-
-  const sectorAssessment = await withLlmHeadline("asset-quality", read, tx.locale);
 
   return (
     <SectorReport>
@@ -427,12 +405,12 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
       <SectorContents
         sections={[
           { id: "overview", label: "Key indicators" },
+          { id: "changes", label: "What changed" },
           { id: "npl", label: "Non-performing loans" },
           { id: "products", label: "Risk by loan type" },
-          { id: "sector-risk", label: "Manufacturing credit risk" },
           { id: "stages", label: "Credit stages" },
-          { id: "flows", label: "NPL flows and scenarios" },
-          { id: "bank-groups", label: "Bank groups" },
+          { id: "flows", label: "NPL formation and collections" },
+          { id: "reference", label: "More from the bulletin" },
           { id: "method", label: "Definitions and methodology" },
         ]}
         controls={<GlobalRangeSelector compact />}
@@ -562,44 +540,51 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
         </SectorMetrics>
       </SectorOpening>
 
+<SectorSection id="changes" title={tx("What changed")} description={tx("Computed from the published series for {0}.", { 0: monthLabel(chapterMonth) })}>
+        {changes.length === 0
+          ? <p className="text-[14px] text-muted-foreground">{tx("No published observations in the selected period.")}</p>
+          : <ul className="divide-y divide-hair border-y border-hair">
+              {changes.map((c) => <li key={c.label} className="py-2.5 text-[15px] leading-relaxed text-foreground">
+                <strong className="font-semibold">{c.label}</strong>{" "}{c.text}
+              </li>)}
+            </ul>}
+      </SectorSection>
 <SectorSection
         id="npl"
         title={tx("Non-performing loans")}
-        description={tx(
-          "Non-performing loan stock, ratios and provision coverage.",
-        )}
+        description={tx("The NPL ratio and provision coverage, sector and ownership groups.")}
       >
-        <SectorGrid columns={2} ratio="balanced">
-          <SectorTrend
-            data={gross}
-            seriesLabels={{ [WEEKLY_BANK_TYPES.SECTOR]: "Gross NPL" }}
-            description={tx(
-              stockNominalNow != null && stockRealNow != null
-                ? tx(
-                    "The stock is growing {0} y/y — {1} in real terms. The ratio is a slow summary of it.",
-                    { 0: fmtPct(stockNominalNow), 1: fmtPct(stockRealNow) },
-                  )
-                : "Reported NPL stock, BDDK weekly bulletin",
-            )}
-            source={tx("Source: BDDK weekly bulletin")}
-            yFormat="bn"
-            decimals={0}
-            title={tx("Gross NPL — Level (sector, TL bn · weekly)")}
-            height={320}
-            mode="trend"
-          />
-          <BarByBank
-            data={nplByBank}
-            labels={BANK_TYPE_LABELS}
-            title={tx("NPL by group · {0}", { 0: nplByBank[0]?.period ?? "" })}
-            format="pct"
-            decimals={2}
-            plain
-            height={320}
-          />
-        </SectorGrid>
-<Takeaway data={sectorAssessment} variant="report" />
-
+        <SectorTrend
+          data={nplAll}
+          seriesLabels={BANK_TYPE_LABELS}
+          metric="npl_ratio"
+          deltaPeriods={12}
+          deltaLabel="12m"
+          title={tx("NPL Ratio (%) — by group")}
+          height={190}
+          mode="groups"
+          description={
+            <>
+              <p className="text-[14px] leading-relaxed">
+                {tx(
+                  seriesFinding(
+                    nplSector,
+                    { noun: "The NPL ratio", decimals: 2 },
+                    tx.locale,
+                  ) ?? "NPL Ratio (%) — by group",
+                )}
+              </p>
+            </>
+          }
+        />
+        <SectorTrend deltaPeriods={12} deltaLabel="12m"
+          data={coverageAll}
+          seriesLabels={BANK_TYPE_LABELS}
+          metric="npl_coverage"
+          title={tx("Provisions / Gross NPL (%) — by group")}
+          height={190}
+          mode="groups"
+        />
       </SectorSection>
 <SectorSection
         id="products"
@@ -608,46 +593,21 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
           "Non-performing loans in consumer, credit card, commercial and SME portfolios.",
         )}
       >
-        <SectorBreakdown data={bulletin.retail.rows} mode="paired" format="pct" decimals={1} maxValue={100} totalLabel="Gross loans" totalFormat="bn"
-          series={[{ key: "loans", label: "Share of gross retail loans" }, { key: "npl", label: "Share of retail NPLs" }]}
-          title={tx("Retail lending and non-performing loan shares")}
-          description={tx("Housing, auto, general-purpose loans and retail cards share the same four-product universe. Gross loans include performing and non-performing balances; the small FX-indexed consumer category is excluded.")}
-          source={tx("Source: BDDK monthly bulletin · Table 4")} asOf={bulletin.retail.period} />
-        <SectorGrid ratio="balanced">
-<SectorPanel>
-<Vital
-          label={tx("SME NPL")}
-          value={sme ? sme.now.toFixed(2) : "—"}
-          unit="%"
-          series={(sme?.series ?? []).slice(-26) as TimeSeriesRow[]}
-          decimals={2}
-          observation={{
-            cadence: "weekly",
-            role: "early-warning",
-            asOf: sme?.series.at(-1)?.period,
-            window: "52w",
-            basis: "SME loan and NPL stock",
-          }}
-          note={
-            sme && attrib.memo ? (
-              <>
-                {tx(signedPp(sme.delta, 2))}
-                {tx(" in 52w — SME drove")}{" "}
-                <b className="font-semibold text-foreground">
-                  {tx(attrib.memo.share.toFixed(1))}%
-                </b>
-                {tx(" of all new bad loans")}
-              </>
-            ) : undefined
-          }
-        />
-</SectorPanel>
-<SectorBreakdown data={bulletin.sme.rows} mode="paired" format="pct" decimals={2} totalLabel="Gross loans" totalFormat="bn"
-              series={[{ key: "ratio", label: "NPL ratio by SME size" }, { key: "sector", label: "Total SME NPL ratio" }]}
-              title={tx("SME loan quality by business size")}
-              description={tx("Non-performing loans divided by performing plus non-performing loans. The comparison uses the total SME ratio from the same monthly table.")}
-              source={tx("Source: BDDK monthly bulletin · Table 6")} asOf={bulletin.sme.period} />
-</SectorGrid>
+        <SmallMultiplesTrend
+            data={consumerTrend}
+            seriesLabels={{
+              HOUSING: "Housing",
+              AUTO: "Auto",
+              GPL: "Gen. Purpose",
+              CARDS: "Retail Cards",
+            }}
+            title={tx("Consumer NPL Ratio by Product (%)")}
+            yFormat="pct"
+            decimals={2}
+            plain
+            columns={2}
+            height={165}
+          />
         <SectorGrid columns={2} ratio="wide-left">
           <SectorPanel>
             <SecHead
@@ -703,53 +663,7 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
               })}
             />
           </SectorPanel>
-          <SectorPanel>
-            <SecHead
-              title={tx("Period changes")}
-              meta={tx("NPL ratio · 52w")}
-              className="mb-2.5 mt-0"
-            />
-            <Movers from="52w ago" to="Now" rows={moverRows} />
-          </SectorPanel>
-        </SectorGrid>
-          <SmallMultiplesTrend
-            data={consumerTrend}
-            seriesLabels={{
-              HOUSING: "Housing",
-              AUTO: "Auto",
-              GPL: "Gen. Purpose",
-              CARDS: "Retail Cards",
-            }}
-            title={tx("Consumer NPL Ratio by Product (%)")}
-            yFormat="pct"
-            decimals={2}
-            plain
-            columns={2}
-            height={165}
-          />
-        <SectorGrid columns={2} ratio="balanced">
-          <StackedArea
-            data={cMix.map((r) => ({
-              period: r.period,
-              Housing: r.housing ?? 0,
-              Auto: r.auto ?? 0,
-              "Gen. Purpose": r.gpl ?? 0,
-              "Retail Cards": r.cards ?? 0,
-            }))}
-            series={[
-              { key: "Housing", label: "Housing" },
-              { key: "Auto", label: "Auto" },
-              { key: "Gen. Purpose", label: "Gen. Purpose" },
-              { key: "Retail Cards", label: "Retail Cards" },
-            ]}
-            title={tx("Consumer non-performing loan composition")}
-            description={tx("Sector · TL billion")}
-            yFormat="bn"
-            decimals={0}
-            plain
-            height={390}
-          />
-        <SectorTrend
+          <SectorTrend
           data={commercialTrend}
           seriesLabels={{
             SME: "SME",
@@ -796,16 +710,6 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
         />
         </SectorGrid>
       </SectorSection>
-<SectorSection id="sector-risk" title={tx("Manufacturing credit risk")}
-  description={tx("The distribution of non-performing loans across manufacturing subsectors.")}>
-  <SectorBreakdown data={bulletin.manufacturing.rows} mode="ranking" format="pct" decimals={1} totalLabel="NPL balance" totalFormat="bn"
-            series={[{ key: "share", label: "Share of manufacturing NPLs" }]}
-            title={tx("Manufacturing NPLs by subsector")}
-            description={tx("All 14 non-overlapping manufacturing subsectors. The share measures each subsector's contribution to manufacturing NPL balances, not its own NPL ratio.")}
-            source={tx("Source: BDDK monthly bulletin · Table 5")} asOf={bulletin.manufacturing.period} />
-  <p className="text-sm leading-relaxed text-muted-foreground">{tx("A large share of non-performing loans can reflect a large lending book. Product shares and SME ratios answer different questions; the gross-loan denominator is stated beside each chart.")}</p>
-  <Link href="/credit#economic-sectors" className="inline-block text-sm font-semibold text-primary">{tx("Explore the sectoral loan distribution")}</Link>
-</SectorSection>
 <SectorSection
         id="stages"
         title={tx("Credit stages")}
@@ -836,7 +740,7 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
                 <>
                   <p className="text-[19px] leading-snug tracking-tight text-foreground">
                     {tx(
-                      "Audited Stage 3 is {0} of loans. Including the Stage-2 watchlist, the problem book reaches {1} — {2}× the visible tip.",
+                      "Audited Stage 3 is {0} of loans; Stage 2 and Stage 3 together are {1}, {2}× Stage 3.",
                       {
                         0: fmtPct(ladder.stage3Share),
                         1: fmtPct(ladder.problemShare),
@@ -854,17 +758,6 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
                       },
                     )}
                   </p>
-                  {rollNow && formationMultiple && (
-                    <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">
-                      {tx(
-                        "Stage 2 is a watchlist, not an impaired-loan classification; lower coverage is therefore expected, not automatically a shortfall. The stronger warning is the flow: new NPL formation ran at {0}× last year's level and net formation was {1}.",
-                        {
-                          0: formationMultiple.toFixed(1),
-                          1: signed(rollNow.net, fmtBn),
-                        },
-                      )}
-                    </p>
-                  )}
                   <p className="mt-3 border-t border-hair pt-2.5 text-[13px] leading-relaxed text-faint">
                     {tx(
                       "Problem loans = Stage 2 + Stage 3, both from the same audited TFRS-9 filings. The {0}× multiple is {1} ÷ {2}; it never mixes in the monthly published ratio.",
@@ -888,7 +781,7 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
           data={stageShares}
           seriesLabels={STAGE_SHARE_LABELS}
           description={tx(
-            "Stage 2 is the watchlist the NPL ratio never prints.",
+            "Shares of gross loans by TFRS 9 stage, from audited quarterly filings.",
           )}
           yFormat="pct"
           decimals={1}
@@ -899,9 +792,9 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
       </SectorSection>
 <SectorSection
         id="flows"
-        title={tx("NPL flows and scenarios")}
+        title={tx("NPL formation and collections")}
         description={tx(
-          "New non-performing loans, collections and potential migration from Stage 2.",
+          "New non-performing loans and how they leave the book, from the audited roll-forward.",
         )}
       >
         <Vital
@@ -938,8 +831,7 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
             ) : undefined
           }
         />
-        <SectorGrid columns={2} ratio="balanced">
-          <SectorPanel>
+        <SectorPanel>
             <SecHead
               title={tx("NPL formation and collections")}
               meta={tx("audited NPL roll-forward · annual · ₺bn")}
@@ -969,6 +861,103 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
               </p>
             )}
           </SectorPanel>
+      </SectorSection>
+<SectorSection id="reference" title={tx("More from the bulletin")}
+        description={tx("The rest of this chapter's series: weekly stock, product and SME detail, manufacturing, and migration scenarios.")}>
+        <details className="group">
+          <summary className="cursor-pointer text-[14px] font-semibold text-primary">{tx("Show the reference series")}</summary>
+          <div className="mt-5 flex flex-col gap-6">
+        <SectorGrid columns={2} ratio="balanced">
+          <SectorTrend
+            data={gross}
+            seriesLabels={{ [WEEKLY_BANK_TYPES.SECTOR]: "Gross NPL" }}
+            description={tx(
+              stockNominalNow != null && stockRealNow != null
+                ? tx(
+                    "The stock grew {0} y/y, {1} in real terms.",
+                    { 0: fmtPct(stockNominalNow), 1: fmtPct(stockRealNow) },
+                  )
+                : "Reported NPL stock, BDDK weekly bulletin",
+            )}
+            source={tx("Source: BDDK weekly bulletin")}
+            yFormat="bn"
+            decimals={0}
+            title={tx("Gross NPL — Level (sector, TL bn · weekly)")}
+            height={320}
+            mode="trend"
+          />
+          <BarByBank
+            data={nplByBank}
+            labels={BANK_TYPE_LABELS}
+            title={tx("NPL by group · {0}", { 0: nplByBank[0]?.period ?? "" })}
+            format="pct"
+            decimals={2}
+            plain
+            height={320}
+          />
+        </SectorGrid>
+        <SectorBreakdown data={bulletin.retail.rows} mode="paired" format="pct" decimals={1} maxValue={100} totalLabel="Gross loans" totalFormat="bn"
+          series={[{ key: "loans", label: "Share of gross retail loans" }, { key: "npl", label: "Share of retail NPLs" }]}
+          title={tx("Retail lending and non-performing loan shares")}
+          description={tx("Housing, auto, general-purpose loans and retail cards share the same four-product universe. Gross loans include performing and non-performing balances; the small FX-indexed consumer category is excluded.")}
+          source={tx("Source: BDDK monthly bulletin · Table 4")} asOf={bulletin.retail.period} />
+        <SectorGrid ratio="balanced">
+<SectorPanel>
+<Vital
+          label={tx("SME NPL")}
+          value={sme ? sme.now.toFixed(2) : "—"}
+          unit="%"
+          series={(sme?.series ?? []).slice(-26) as TimeSeriesRow[]}
+          decimals={2}
+          observation={{
+            cadence: "weekly",
+            role: "early-warning",
+            asOf: sme?.series.at(-1)?.period,
+            window: "52w",
+            basis: "SME loan and NPL stock",
+          }}
+          note={
+            sme && attrib.memo ? (
+              <>
+                {tx(signedPp(sme.delta, 2))}
+                {tx(" in 52w — SME drove")}{" "}
+                <b className="font-semibold text-foreground">
+                  {tx(attrib.memo.share.toFixed(1))}%
+                </b>
+                {tx(" of all new bad loans")}
+              </>
+            ) : undefined
+          }
+        />
+</SectorPanel>
+<SectorBreakdown data={bulletin.sme.rows} mode="paired" format="pct" decimals={2} totalLabel="Gross loans" totalFormat="bn"
+              series={[{ key: "ratio", label: "NPL ratio by SME size" }, { key: "sector", label: "Total SME NPL ratio" }]}
+              title={tx("SME loan quality by business size")}
+              description={tx("Non-performing loans divided by performing plus non-performing loans. The comparison uses the total SME ratio from the same monthly table.")}
+              source={tx("Source: BDDK monthly bulletin · Table 6")} asOf={bulletin.sme.period} />
+</SectorGrid>
+        <SectorGrid columns={2} ratio="balanced">
+          <StackedArea
+            data={cMix.map((r) => ({
+              period: r.period,
+              Housing: r.housing ?? 0,
+              Auto: r.auto ?? 0,
+              "Gen. Purpose": r.gpl ?? 0,
+              "Retail Cards": r.cards ?? 0,
+            }))}
+            series={[
+              { key: "Housing", label: "Housing" },
+              { key: "Auto", label: "Auto" },
+              { key: "Gen. Purpose", label: "Gen. Purpose" },
+              { key: "Retail Cards", label: "Retail Cards" },
+            ]}
+            title={tx("Consumer non-performing loan composition")}
+            description={tx("Sector · TL billion")}
+            yFormat="bn"
+            decimals={0}
+            plain
+            height={390}
+          />
           <SectorPanel>
             <SecHead
               title={tx("Stage 2 migration scenarios")}
@@ -1015,43 +1004,15 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
             )}
           </SectorPanel>
         </SectorGrid>
-      </SectorSection>
-<SectorSection
-        id="bank-groups"
-        title={tx("Bank groups")}
-        description={tx("NPL by ownership group.")}
-      >
-        <SectorTrend
-          data={nplAll}
-          seriesLabels={BANK_TYPE_LABELS}
-          metric="npl_ratio"
-          deltaPeriods={12}
-          deltaLabel="12m"
-          title={tx("NPL Ratio (%) — by group")}
-          height={190}
-          mode="groups"
-          description={
-            <>
-              <p className="text-[14px] leading-relaxed">
-                {tx(
-                  seriesFinding(
-                    nplSector,
-                    { noun: "The NPL ratio", decimals: 2 },
-                    tx.locale,
-                  ) ?? "NPL Ratio (%) — by group",
-                )}
-              </p>
-            </>
-          }
-        />
-        <SectorTrend deltaPeriods={12} deltaLabel="12m"
-          data={coverageAll}
-          seriesLabels={BANK_TYPE_LABELS}
-          metric="npl_coverage"
-          title={tx("Provisions / Gross NPL (%) — by group")}
-          height={190}
-          mode="groups"
-        />
+        <SectorBreakdown data={bulletin.manufacturing.rows} mode="ranking" format="pct" decimals={1} totalLabel="NPL balance" totalFormat="bn"
+            series={[{ key: "share", label: "Share of manufacturing NPLs" }]}
+            title={tx("Manufacturing NPLs by subsector")}
+            description={tx("All 14 non-overlapping manufacturing subsectors. The share measures each subsector's contribution to manufacturing NPL balances, not its own NPL ratio.")}
+            source={tx("Source: BDDK monthly bulletin · Table 5")} asOf={bulletin.manufacturing.period} />
+  <p className="text-sm leading-relaxed text-muted-foreground">{tx("A large share of non-performing loans can reflect a large lending book. Product shares and SME ratios answer different questions; the gross-loan denominator is stated beside each chart.")}</p>
+  <Link href="/credit#economic-sectors" className="inline-block text-sm font-semibold text-primary">{tx("Explore the sectoral loan distribution")}</Link>
+          </div>
+        </details>
       </SectorSection>
 <SectorSection id="method" title={tx("Definitions and methodology")}>
         <SectorGrid columns={2} ratio="balanced">

@@ -120,3 +120,28 @@ export function whatChanged(d: ChangeInputs, tx: Translate): Change[] {
 
   return out.slice(0, 4);
 }
+
+const periodLabel = (p: string | null) => (p && /Q[1-4]$/.test(p) ? p : monthLabel(p));
+
+/**
+ * One chapter "What changed" line for a series already cut at `month`: a run
+ * of three or more rises or falls when `runs` (monthly series only, since the
+ * sentence says "months"), else the change against `compare`. Null when the
+ * operands are missing, so a line is left out rather than printed with a dash.
+ */
+export function metricChange(
+  label: string, rows: readonly Point[], month: string, compare: string, decimals: number, tx: Translate, runs = true,
+): Change | null {
+  const now = valueAt(rows, month);
+  if (now?.value == null) return null;
+  if (runs) {
+    const cut = rows.filter((r) => r.period <= now.period);
+    const up = streak(cut, "up");
+    const down = streak(cut, "down");
+    if (up >= 3) return { label: tx(label), text: tx("has risen for {0} months in a row, to {1}.", { 0: up, 1: pct(now.value, decimals) }) };
+    if (down >= 3) return { label: tx(label), text: tx("has fallen for {0} months in a row, to {1}.", { 0: down, 1: pct(now.value, decimals) }) };
+  }
+  const t = tile(rows, month, compare);
+  if (t.delta == null) return null;
+  return { label: tx(label), text: tx("is {0}, {1} against {2}.", { 0: pct(now.value, decimals), 1: signedPt(t.delta, decimals), 2: periodLabel(t.comparePeriod) }) };
+}

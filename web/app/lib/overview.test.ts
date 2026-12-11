@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createText } from "@/i18n/text";
-import { deltaNote, tile, whatChanged } from "./overview";
+import { deltaNote, metricChange, tile, whatChanged } from "./overview";
 
 const months = (start: number, values: (number | null)[]) =>
   values.map((value, i) => {
@@ -45,5 +45,21 @@ describe("what changed", () => {
     const [first] = whatChanged({ ...base, npl }, createText("tr"));
     expect(first.label).toBe("Takipteki kredi oranı");
     expect(first.text).not.toMatch(/months in a row/);
+  });
+});
+
+describe("metricChange", () => {
+
+  const m = (p: string, v: number) => ({ period: p, value: v });
+  it("reports a monthly run, else the change against the comparison month", () => {
+    const rising = [m("2025-01", 1), m("2025-02", 1.1), m("2025-03", 1.2), m("2025-04", 1.3)];
+    expect(metricChange("NPL ratio", rising, "2025-04", "2024-04", 2, en)?.text).toBe("has risen for 3 months in a row, to 1.30%.");
+    const flat = [m("2024-04", 2), m("2025-03", 2.5), m("2025-04", 2.5)];
+    expect(metricChange("NPL ratio", flat, "2025-04", "2024-04", 1, en)?.text).toBe("is 2.5%, +0.5 pp against Apr 2024.");
+  });
+  it("labels a quarterly comparison by its quarter and leaves out missing operands", () => {
+    const q = [m("2024Q2", 10), m("2025Q2", 12)];
+    expect(metricChange("Stage 2 share", q, "2025-06", "2024-06", 1, en, false)?.text).toBe("is 12.0%, +2.0 pp against 2024Q2.");
+    expect(metricChange("Stage 2 share", [m("2025Q2", 12)], "2025-06", "2024-06", 1, en, false)).toBeNull();
   });
 });

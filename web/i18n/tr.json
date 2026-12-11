@@ -4796,5 +4796,17 @@
   "Trailing 12-month ROE is {0}; deflated by {1} 12m-average CPI, it is {2} in real terms. The sector clears the inflation hurdle.": "Son 12 aylık özkaynak kârlılığı {0}. On iki aylık ortalama {1} TÜFE ile arındırıldığında reel getiri {2}; sektör enflasyon eşiğini aşıyor.",
   "loan book {0} real y/y (CPI only, FX excluded)": "kredi portföyü reel yıllık {0} (yalnızca TÜFE, kur etkisi hariç)",
   "needs 52 weeks of weekly NPL history": "52 haftalık takipteki kredi verisi gerekiyor",
-  "awaits the CPI print": "TÜFE verisi bekleniyor"
+  "awaits the CPI print": "TÜFE verisi bekleniyor",
+  "Audited Stage 3 is {0} of loans; Stage 2 and Stage 3 together are {1}, {2}× Stage 3.": "Denetimli üçüncü aşama kredilerin {0} kadarı; ikinci ve üçüncü aşama birlikte {1}, üçüncü aşamanın {2} katı.",
+  "Shares of gross loans by TFRS 9 stage, from audited quarterly filings.": "TFRS 9 aşamalarına göre brüt kredi payları, denetimli üç aylık tablolardan.",
+  "The stock grew {0} y/y, {1} in real terms.": "Stok yıllık {0}, reel olarak {1} büyüdü.",
+  "The NPL ratio and provision coverage, sector and ownership groups.": "Takipteki kredi oranı ve karşılık oranı, sektör ve sahiplik grupları.",
+  "New non-performing loans and how they leave the book, from the audited roll-forward.": "Yeni takipteki krediler ve portföyden çıkışları, denetimli hareket tablosundan.",
+  "More from the bulletin": "Bültenden diğer seriler",
+  "The rest of this chapter's series: weekly stock, product and SME detail, manufacturing, and migration scenarios.": "Bu bölümün diğer serileri: haftalık stok, ürün ve KOBİ ayrıntısı, imalat ve geçiş senaryoları.",
+  "Show the reference series": "Başvuru serilerini göster",
+  "Stage 2 share of loans": "İkinci aşama kredilerin payı",
+  "SME NPL ratio": "KOBİ takip oranı",
+  "The NPL ratio": "Takipteki kredi oranı",
+  "Deposit dollarization": "Mevduat dolarizasyonu"
 }
