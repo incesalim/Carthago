@@ -494,9 +494,13 @@ export function Movers({ from, to, rows }: { from: string; to: string; rows: Mov
       <tbody>
         {rows.map((r) => {
           const f = r.fmt ?? fmtDefault;
-          const d = r.curr != null && r.prev != null ? r.curr - r.prev : null;
+          const dec = r.deltaDecimals ?? 2;
+          const raw = r.curr != null && r.prev != null ? r.curr - r.prev : null;
+          // A change that rounds to nothing prints as an unsigned, uncoloured
+          // zero: "−0.00pp" in red reads as a fall that did not happen.
+          const d = raw != null && Number(Math.abs(raw).toFixed(dec)) === 0 ? 0 : raw;
           const tone =
-            d == null || r.good === "neutral" || Math.abs(d) < 1e-9
+            d == null || r.good === "neutral" || d === 0
               ? "text-foreground"
               : (r.good === "down" ? -d : d) >= 0
                 ? "text-positive"
@@ -517,7 +521,7 @@ export function Movers({ from, to, rows }: { from: string; to: string; rows: Mov
               </td>
               <td className={cn("border-b border-hair py-1.5 pl-2 text-right font-mono text-[12px] font-semibold", tone)}>
                 {tx(d != null
-                  ? `${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(r.deltaDecimals ?? 2)}${r.deltaUnit ?? "pp"}`
+                  ? `${d > 0 ? "+" : d < 0 ? "−" : ""}${Math.abs(d).toFixed(dec)}${r.deltaUnit ?? "pp"}`
                   : "—")}
               </td>
             </tr>

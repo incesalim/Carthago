@@ -8,11 +8,14 @@
  * re-declare a local dict.
  */
 
+// Typographic minus (U+2212), as the rest of the page prints it, and no sign
+// on a value that rounds to zero ("−0.0%" reads as a fall that did not happen).
 export const nf = (v: number, d: number, locale = "en-US") =>
   new Intl.NumberFormat(locale, {
     minimumFractionDigits: d,
     maximumFractionDigits: d,
-  }).format(v);
+    signDisplay: "negative",
+  }).format(v).replace("-", "−");
 
 /** "2026-01-01" → "2026-Q1" (quarterly period start at month 01/04/07/10). */
 export const fmtQuarter = (d: string) =>

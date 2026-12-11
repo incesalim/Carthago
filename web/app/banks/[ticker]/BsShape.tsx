@@ -138,7 +138,7 @@ export default function BsShape({
   if (assets.length === 0 && funding.length === 0) return null;
   return (
     <section className="mb-7">
-      <SecHead title={tx("The shape")} meta={tx(meta)} className="mb-2" />
+      <SecHead title={tx("Balance sheet composition")} meta={tx(meta)} className="mb-2" />
       {lead && (
         <p className="mb-3.5 max-w-[92ch] text-[12px] leading-relaxed text-foreground">{tx(lead)}</p>
       )}

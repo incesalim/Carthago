@@ -5,7 +5,7 @@
  * indirect holders, subsidiaries table) was retired in the redesign.
  */
 import { useText } from "@/i18n/use-text";
-import { holderShortName, isFreeFloatHolder, type KapOwnershipRow } from "@/app/lib/kap";
+import { holderShortName, isFreeFloatHolder, titleCaseTr, type KapOwnershipRow } from "@/app/lib/kap";
 import { Card } from "@/app/components/ui/card";
 
 const PCT = new Intl.NumberFormat("en-US", {
@@ -15,8 +15,9 @@ const PCT = new Intl.NumberFormat("en-US", {
 const fmtPct = (v: number | null | undefined): string =>
   v == null ? "—" : `${PCT.format(v)}%`;
 
+// KAP prints holders in capitals; the page reads them in title case.
 const holderLabel = (name: string | null): string =>
-  isFreeFloatHolder(name) ? "Other / free float" : name ?? "—";
+  isFreeFloatHolder(name) ? "Other / free float" : name ? titleCaseTr(name) : "—";
 
 /** Associates (İştirak) are excluded from the subsidiary chips — the mock shows
  *  core holdings, not minority sector-consortium stakes. */
@@ -28,7 +29,7 @@ export default function OwnershipSummary({ rows }: { rows: KapOwnershipRow[] }) 
   if (rows.length === 0) return null;
 
   const shareholders = rows.filter(
-    (r) => r.item === "shareholder" && !/^toplam$/i.test((r.holder ?? "").trim()),
+    (r) => r.item === "shareholder" && !/^toplam\b/i.test((r.holder ?? "").trim()),
   );
   const subsAll = rows.filter((r) => r.item === "subsidiary");
   const subsCore = subsAll.filter((r) => !isAssociate(r.relation));
@@ -44,7 +45,7 @@ export default function OwnershipSummary({ rows }: { rows: KapOwnershipRow[] }) 
       {shareholders.length > 0 && (
         <Card className="p-5">
           <div className="mb-4">
-            <div className="text-sm font-bold text-foreground">{tx("Shareholders ≥ 5%")}</div>
+            <div className="text-sm font-bold text-foreground">{tx("Shareholders with 5% or more")}</div>
             <div className="text-xs text-muted-foreground">{tx("KAP Genel Bilgi Formu")}</div>
           </div>
           <div className="space-y-3">
@@ -83,7 +84,7 @@ export default function OwnershipSummary({ rows }: { rows: KapOwnershipRow[] }) 
       {subNames.length > 0 && (
         <Card className="p-5">
           <div className="mb-4">
-            <div className="text-sm font-bold text-foreground">{tx("Subsidiaries & investments")}</div>
+            <div className="text-sm font-bold text-foreground">{tx("Subsidiaries and investments")}</div>
             <div className="text-xs text-muted-foreground">{tx("KAP Genel Bilgi Formu · §7")}</div>
           </div>
           <div className="flex flex-wrap gap-2">

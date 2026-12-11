@@ -276,7 +276,7 @@ export default function IncomeShape({
   return (
     <section className="mb-7">
       <SecHead
-        title={tx("The shape")}
+        title={tx("Income statement composition")}
         meta={tx("{0} as filed · year-to-date cumulative · TL", {0: periodLabel(active)})}
         className="mb-2"
       />

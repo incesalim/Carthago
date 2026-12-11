@@ -6,6 +6,18 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-11 — Bank page: key indicators inside the page column
+
+- The bank page's vitals now sit in the chapter key-indicators card (`SectorMetrics`) inside the page column; the old full-bleed `Vitals` band broke out of the column on wide screens and stretched each card around one number.
+- Every vital note is one plain, muted sentence (no amber or red emphasis). Ranks name their field: "2nd largest of the 37 banks that filed Q3 2026", so they no longer read against the Banks list's 38 (which also counts banks still on an earlier quarter).
+- The CAR note says "12% target ratio" (BDDK's target, not the statutory minimum).
+- Banks list: all five key indicators carry a quarterly sparkline (the three medians are now computed per quarter), and the median notes give the middle half of banks instead of repeating "Across 37 lending banks" three times. Takasbank's exclusion is said once.
+- Bank page: plain section names (What changed, How it earns, Funding and loan book, Balance sheet / Income statement composition); a change that rounds to zero prints "0.00pp" uncoloured instead of a red "−0.00pp"; CAR change at the same 1 decimal as the ratio; stage amounts with thousands separators (₺3,201bn); the audit-opinion badge no longer prints a raw "2026Q3" and is translated.
+- Bank Financials: statement tables in TL millions (were ten-digit TL thousands) with quarter headers ("Q3 2026", not "9/30/2026"); the first column is "Line item", left-aligned.
+- Bank Risk and capital: sentence-case tiles with plain, uncoloured notes; the capital block names the 12% as BDDK's target ratio and drops the amber CAR; a one-panel small multiple (the rate-shock trend) now spans its card instead of half of it.
+- Chart numbers use the typographic minus (−1.7%, not -1.7%), and a value that rounds to zero carries no sign.
+- Bank Ownership: KAP's "Diğer (Other)" row is read as free float and its "Toplam (Total)" row no longer draws a 100% bar; holder names in title case (T.C. and T.A.O kept). News and filings: sentence-case section names; the transcript QA count ("unresolved speaker markers") is no longer shown to readers.
+- Phone and Turkish: the Banks list keeps the bank column pinned while the figures scroll, hides the share bar and group-row gloss on a phone, and needs 600px instead of 820px; the earnings ladder puts label and value on one line with the bar under it, prints "%24,31" and "1,6 puan" in Turkish, and its notes and the stage rows are translated. Assets read "₺6.24 trn" as on the Banks list.
 ### Audit loans by currency: completeness check, extractor and validator (2026-12-11)
 
 - **Completeness check.** 93 partitions (67 of them 2026Q3) failed `capture_rows_missed` on `loans_currency`: the lane's anchors match almost every notes page ("TL" is in every preamble, "kredi" and "sektör" in most prose), so the capture called segment tables, the OCI statement and liquidity tables "currency rows the extractor missed". A captured row now has to sit on a page with a TL-side and FC-side header on one line, carry a BRSA sector label and 2–8 cells, the page has to name three distinct sectors, and non-cash pages are out (`source_capture._currency_sector_rows`). Measured on 195 filings (the 107 staged ones, the 60 failing 2026Q3 filings and the 25 other failing ones from BDDK): old capture flagged 192, new capture flags 1, which is real.

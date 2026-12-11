@@ -156,7 +156,8 @@ export default function Register({ rows, groups, latest, youngQuarters = 12 }: P
       v == null ? "text-faint" : v < 0 ? "text-negative" : "text-foreground";
     return (
       <tr key={r.ticker} className="group transition-colors duration-100 hover:bg-accent/60">
-        <td className="border-b border-hair py-2 pl-5 pr-3">
+        {/* Phone: the bank column stays put while the figures scroll under it. */}
+        <td className="border-b border-hair bg-card py-2 pl-5 pr-3 max-lg:sticky max-lg:left-0 max-lg:z-[1] max-sm:max-w-[168px] max-sm:pl-4">
           <Link href={`/banks/${r.ticker}`} className="flex items-center gap-3 outline-none focus-visible:underline" title={tx("Open {0}", {0: r.name})}>
             {rank != null && (
               <span className="w-5 shrink-0 text-right text-[12px] tabular-nums text-faint">{tx(rank)}</span>
@@ -192,7 +193,7 @@ export default function Register({ rows, groups, latest, youngQuarters = 12 }: P
         <td className={`${num} text-foreground`}>{tx(bn(r.assets))}</td>
         <td className="border-b border-hair px-3 py-2.5">
           <div className="flex items-center justify-end gap-2.5">
-            <span className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted">
+            <span className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted max-sm:hidden">
               <span
                 className="block h-full rounded-full bg-data"
                 style={{ width: `${((r.excluded ? 0 : (r.assets ?? 0)) / maxAssets) * 100}%` }}
@@ -219,10 +220,10 @@ export default function Register({ rows, groups, latest, youngQuarters = 12 }: P
     const med = "border-b border-border bg-background px-3 pb-2 pt-5 text-right text-[12px] tabular-nums text-muted-foreground";
     return (
       <tr key={`group-${code}`}>
-        <td className="border-b border-border bg-background pb-2 pl-5 pr-3 pt-5">
+        <td className="border-b border-border bg-background pb-2 pl-5 pr-3 pt-5 max-lg:sticky max-lg:left-0 max-lg:z-[1] max-sm:pl-4">
           <span className="text-[13px] font-semibold text-foreground">{tx(label)}</span>
           <span className="ml-2 text-[12px] text-muted-foreground">
-            {tx(list.length === 1 ? "1 bank" : "{0} banks", {0: list.length})}{" · "}{tx("total assets, median ratios")}
+            {tx(list.length === 1 ? "1 bank" : "{0} banks", {0: list.length})}<span className="max-sm:hidden">{" · "}{tx("total assets, median ratios")}</span>
           </span>
         </td>
         <td className={med}>{tx(bn(a))}</td>
@@ -287,10 +288,10 @@ export default function Register({ rows, groups, latest, youngQuarters = 12 }: P
       </div>
 
       <div className="max-lg:overflow-x-auto" role="region" tabIndex={0} aria-label={tx("Bank register — scrolls horizontally")}>
-        <table className="w-full min-w-[820px] border-collapse text-foreground">
+        <table className="w-full min-w-[600px] border-collapse text-foreground lg:min-w-[820px]">
           <thead>
             <tr>
-              <th className={`${head} pl-5 text-left text-muted-foreground`}>{tx("Bank")}</th>
+              <th className={`${head} pl-5 text-left text-muted-foreground max-lg:left-0 max-lg:z-20 max-sm:pl-4`}>{tx("Bank")}</th>
               {COLUMNS.map((c, i) => (
                 <th key={c.label} className={`${head} text-right ${i === COLUMNS.length - 1 ? "pr-5" : ""}`}>
                   <button

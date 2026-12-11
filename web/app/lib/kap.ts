@@ -44,12 +44,16 @@ export interface KapOwnershipRow {
  * free-float percentage is the separate `free_float` item, not this row.
  */
 export function isFreeFloatHolder(name: string | null): boolean {
-  const t = (name ?? "").trim().toLocaleUpperCase("tr-TR");
+  // KAP sometimes appends an English gloss: "Diğer (Other)".
+  const t = (name ?? "").replace(/\s*\([^)]*\)\s*$/, "").trim().toLocaleUpperCase("tr-TR");
   return t === "DİĞER" || t.includes("HALKA AÇIK") || t.includes("FREE FLOAT");
 }
 
+/** Conjunctions and articles stay lower case inside a name. */
+const SMALL_WORDS = new Set(["ve", "ile", "veya", "and", "of", "the", "for", "de", "da"]);
+
 /** Title-case, Turkish-aware (so İ/ı fold correctly). */
-function titleCaseTr(s: string): string {
+export function titleCaseTr(s: string): string {
   // Turkish casing only for a Turkish name: lower-casing "BANCO BILBAO" in
   // tr-TR maps I to dotless ı ("Bılbao"). A name with no Turkish letter at
   // all is cased in English.
@@ -58,7 +62,14 @@ function titleCaseTr(s: string): string {
     .toLocaleLowerCase(locale)
     .split(/\s+/)
     .filter(Boolean)
-    .map((w) => w.charAt(0).toLocaleUpperCase(locale) + w.slice(1))
+    // An abbreviation with dots ("T.C.", "T.A.O") stays in capitals.
+    .map((w, i) =>
+      /^(\p{L}\.)+\p{L}?\.?$/u.test(w)
+        ? w.toLocaleUpperCase(locale)
+        : i > 0 && SMALL_WORDS.has(w)
+          ? w
+          : w.charAt(0).toLocaleUpperCase(locale) + w.slice(1),
+    )
     .join(" ");
 }
 

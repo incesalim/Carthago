@@ -32,8 +32,8 @@ export function MarginBridgeChart({ rows, height = 250 }: { rows: BankMetricRow[
   return (
     <TimeSeriesChart
       series={{ "Loan yield": yieldSeries, "Deposit cost": costSeries }}
-      title={tx("Margin bridge — loan yield vs deposit cost (TTM, %)")}
-      description={tx("What the book earns against what the funding costs — the spread is the gap.")}
+      title={tx("Loan yield and deposit cost")}
+      description={tx("Interest earned on loans and paid on deposits, each over its average balance. The gap between the lines is the spread.")}
       source={tx("Source: audited P&L ÷ average balances, trailing twelve months")}
       yFormat="pct"
       xFormat="quarter"

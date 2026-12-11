@@ -75,7 +75,7 @@ import type { Metadata } from "next";
 import type { ReactElement } from "react";
 import Link from "next/link";
 import { Section, Stat } from "@/app/components/ui";
-import { SecHead, Vital, Vitals, type MoverRow } from "@/app/components/desk";
+import { Vital, type MoverRow } from "@/app/components/desk";
 import { cpiFromIndex, lastVal, monthLabel, signedPp, valAgo } from "@/app/lib/desk";
 import {
   PEER_FIELDS,
@@ -147,7 +147,7 @@ import BankNewsSection from "./BankNewsSection";
 import BsShape from "./BsShape";
 import IncomeShape from "./IncomeShape";
 import CopyTableButton from "@/app/components/CopyTableButton";
-import { ReportHeader, SectorFooter, SectorReport } from "@/app/components/sector-report";
+import { ReportHeader, SectorFooter, SectorMetrics, SectorReport } from "@/app/components/sector-report";
 import { GlobalRangeSelector } from "@/app/components/range-context";
 import SmallMultiplesTrend from "@/app/components/SmallMultiplesTrend";
 import {
@@ -194,7 +194,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 const NF = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
-const fmtTl = (v: number | null | undefined) => (v == null ? "--" : NF.format(v));
+// Filed in TL thousands, shown in TL millions: ten-digit cells were
+// unreadable and the last three digits are rounding at this scale.
+const fmtTl = (v: number | null | undefined) => (v == null ? "--" : NF.format(v / 1000));
 
 /** YoY-growth cell: signed percentage, one decimal. "--" when underivable. */
 const PF = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1, signDisplay: "exceptZero" });
@@ -213,26 +215,12 @@ const LENS_LABEL: Record<StatementMode, string> = {
   size: "Common-size",
 };
 const LENS_HINT: Record<StatementMode, string> = {
-  abs: "The figure as filed, TL thousands",
+  abs: "The figure as filed, in TL millions",
   yoy: "Nominal % vs the same quarter a year earlier",
   real: "That growth deflated by CPI — (1+nominal)/(1+CPI)−1, not a subtraction",
   size: "Every line as a % of total assets (balance sheet) or interest income (income statement), against the sector median",
 };
 
-/** "2025Q4" → "12/31/2025" (Yahoo-style period-end date). */
-function periodToDate(period: string): string {
-  const m = /^(\d{4})Q([1-4])$/.exec(period);
-  if (!m) return period;
-  const year = m[1];
-  const q = m[2];
-  const endDate: Record<string, string> = {
-    "1": `3/31/${year}`,
-    "2": `6/30/${year}`,
-    "3": `9/30/${year}`,
-    "4": `12/31/${year}`,
-  };
-  return endDate[q] ?? period;
-}
 
 /** One rendered table cell. The lens decides both the text AND its tone —
  *  a real-growth verdict is green/red, a common-size gap past ±5pp is amber. */
@@ -648,20 +636,23 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   const lcrSeries = perfSeries("lcr");
   const lcrNow = perfLatest?.lcr ?? null;
 
+  // The rank's field, named: the banks that filed this quarter (the Banks list
+  // also counts banks still on an earlier one).
+  const filedQuarter = perfLatest ? quarterText(perfLatest.period) : "";
   const vitalCells: (ReactElement | null)[] = [
     taNow != null ? (
       <Vital
         key="assets"
         label={tx("Total assets")}
-        value={taUseTrn ? (taTrn as number).toFixed(2) : (taNow / 1e6).toFixed(0)}
-        unit={taUseTrn ? "₺trn" : "₺bn"}
+        value={`₺${taUseTrn ? (taTrn as number).toFixed(2) : (taNow / 1e6).toFixed(0)}`}
+        unit={taUseTrn ? "trn" : "bn"}
         series={assetsSeries.slice(-8)}
         format="raw"
         decimals={taUseTrn ? 2 : 0}
         note={
           <>
-            {taYoY != null ? tx("{0}% y/y", {0: `${taYoY >= 0 ? "+" : "−"}${Math.abs(taYoY).toFixed(0)}`}) : tx("nominal, TL")}
-            {tx(assetsRank && tx(" · {0} of {1} reporting banks by assets", {0: ord(assetsRank.rank), 1: assetsRank.n}))}
+            {taYoY != null ? tx("{0}{1}% on a year earlier.", {0: taYoY >= 0 ? "+" : "−", 1: Math.abs(taYoY).toFixed(0)}) : tx("Nominal, TL.")}
+            {assetsRank && <>{" "}{tx("{0} largest of the {1} banks that filed {2}.", {0: ord(assetsRank.rank), 1: assetsRank.n, 2: filedQuarter})}</>}
           </>
         }
       />
@@ -675,14 +666,12 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         series={carSeries.slice(-8)}
         decimals={1}
         note={
-          carBuffer != null && carBuffer < 2 ? (
-            <em className="not-italic font-semibold text-warning">{tx("only ")}{tx(carBuffer.toFixed(1))}{tx("pp over the 12% minimum")}</em>
-          ) : (
-            <>
-              {tx(carBuffer != null && tx("{0}pp over the 12% minimum", {0: carBuffer.toFixed(1)}))}
-              {carQoq != null && tx(" · {0} q/q", {0: signedPp(carQoq, 1)})}
-            </>
-          )
+          // One voice for every note: plain, muted sentences. A colour on one
+          // note and not the next read as three styles in one band.
+          <>
+            {carBuffer != null && tx("{0}pp over the 12% target ratio.", {0: carBuffer.toFixed(1)})}
+            {carQoq != null && <>{" "}{tx("{0} on the quarter.", {0: signedPp(carQoq, 1)})}</>}
+          </>
         }
       />
     ) : null,
@@ -696,8 +685,8 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         decimals={1}
         note={
           at1T2 != null
-            ? tx("{0}pp of the CAR is AT1 / Tier-2", {0: at1T2.toFixed(1)})
-            : "core equity over risk-weighted assets"
+            ? tx("{0}pp of capital adequacy is AT1 and Tier 2.", {0: at1T2.toFixed(1)})
+            : tx("Core equity ÷ risk-weighted assets.")
         }
       />
     ) : null,
@@ -710,13 +699,10 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         series={nplSeries.slice(-8)}
         decimals={2}
         note={
-          nplQoq != null && nplQoq > 0.05 ? (
-            <em className="not-italic font-semibold text-negative">
-              {tx(signedPp(nplQoq))}{tx(" q/q · stage-3 / gross loans")}</em>
-          ) : (
-            <>
-              {nplQoq != null && tx("{0} q/q · ", {0: signedPp(nplQoq)})}{tx("stage-3 / gross loans")}</>
-          )
+          <>
+            {nplQoq != null && <>{tx("{0} on the quarter.", {0: signedPp(nplQoq)})}{" "}</>}
+            {tx("Stage 3 ÷ gross loans.")}
+          </>
         }
       />
     ) : null,
@@ -729,7 +715,9 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         series={roeSeries.slice(-8)}
         decimals={1}
         note={
-          <>{tx("trailing 4 quarters ÷ avg equity")}{tx(roeRank && ` · ${ord(roeRank.rank)} of ${roeRank.n}`)}
+          <>
+            {tx("Trailing four quarters ÷ average equity.")}
+            {roeRank && <>{" "}{tx("{0} of the {1} banks that filed {2}.", {0: ord(roeRank.rank), 1: roeRank.n, 2: filedQuarter})}</>}
           </>
         }
       />
@@ -743,19 +731,14 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         series={lcrSeries.slice(-8)}
         decimals={0}
         note={
-          lcrNow < 100 ? (
-            <em className="not-italic font-semibold text-warning">
-              {tx((lcrNow - 100).toFixed(0))}{tx("pp under the 100% minimum")}</em>
-          ) : (
-            tx("+{0}pp over the 100% minimum", {0: (lcrNow - 100).toFixed(0)})
-          )
+          lcrNow < 100
+            ? tx("{0}pp under the 100% minimum.", {0: (100 - lcrNow).toFixed(0)})
+            : tx("{0}pp over the 100% minimum.", {0: (lcrNow - 100).toFixed(0)})
         }
       />
     ) : null,
   ];
   const vitals = vitalCells.filter((c): c is ReactElement => c !== null);
-  const vitalCols: 3 | 4 | 5 | 6 =
-    vitals.length >= 6 ? 6 : vitals.length === 5 ? 5 : vitals.length === 4 ? 4 : 3;
 
   // ── The brief (lib/bank-brief.ts) ─────────────────────────────────────────
   // All of it computed from `heatmap` (the fleet panel this page already
@@ -801,20 +784,20 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   const pctOf = (v: number | null | undefined) => (v == null ? null : v * 100);
   const engineRows: EngineRow[] = gate.ready
     ? ([
-        { label: "Loan yield", note: "interest on loans ÷ avg gross loans", value: pctOf(perfLatest?.loan_yield), unit: "%", kind: "in", scale: 30 },
-        { label: "− Deposit cost", note: "interest on deposits ÷ avg deposits", value: pctOf(perfLatest?.deposit_cost), unit: "%", kind: "out", scale: 30 },
+        { label: "Loan yield", note: "Interest on loans ÷ average gross loans", value: pctOf(perfLatest?.loan_yield), unit: "%", kind: "in", scale: 30 },
+        { label: "− Deposit cost", note: "Interest on deposits ÷ average deposits", value: pctOf(perfLatest?.deposit_cost), unit: "%", kind: "out", scale: 30 },
         { label: "= Spread", value: pctOf(perfLatest?.spread), unit: "pp", kind: "total", scale: 30 },
-        { label: "Net interest margin", note: "TTM net interest ÷ avg assets", value: pctOf(perfLatest?.nim), unit: "%", kind: "sub", scale: 30 },
+        { label: "Net interest margin", note: "Net interest ÷ average assets", value: pctOf(perfLatest?.nim), unit: "%", kind: "sub", scale: 30 },
         { label: "Pre-provision profit / assets", value: pctOf(perfLatest?.ppop_ratio), unit: "%", kind: "sub", scale: 30 },
         { label: "− Cost of risk", value: pctOf(perfLatest?.cost_of_risk), unit: "%", kind: "sub", scale: 30 },
-        { label: "Cost / income", note: ciRank ? tx("{0} of {1} reporting banks", {0: ord(ciRank.rank), 1: ciRank.n}) : undefined, value: pctOf(perfLatest?.cost_income), unit: "%", kind: "sub", scale: 100 },
+        { label: "Cost / income", note: ciRank ? tx("{0} of {1} banks, lowest first", {0: ord(ciRank.rank), 1: ciRank.n}) : undefined, value: pctOf(perfLatest?.cost_income), unit: "%", kind: "sub", scale: 100 },
         { label: "= ROE (TTM)", value: roeNow, unit: "%", kind: "total", scale: 50 },
         // Only when the free-provision stock actually moved over the trailing year:
         // otherwise this restates reported ROE to the digit and says nothing.
         ...(roeFpGap != null && Math.abs(roeFpGap) >= 0.005
-          ? [{ label: "ROE ex free provision", note: "the discretionary provision swing added back", value: roeAdjNow, unit: "%", kind: "sub", scale: 50 }]
+          ? [{ label: "ROE ex free provision", note: "The change in free provisions added back", value: roeAdjNow, unit: "%", kind: "sub", scale: 50 }]
           : []),
-        { label: "÷ Inflation", note: "12-month-average CPI, deflated (1+g)/(1+π)−1", value: cpi12m, unit: "%", kind: "out", scale: 50 },
+        { label: "÷ Inflation", note: "12-month average CPI; real = (1+g)/(1+π)−1", value: cpi12m, unit: "%", kind: "out", scale: 50 },
         { label: "= Real return on equity", value: realRoe, unit: "%", kind: "total", scale: 50 },
       ].filter((r) => r.value != null) as EngineRow[])
     : [];
@@ -900,7 +883,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
             <tr key={label}>
               <td className="border-b border-hair py-1.5 text-[12px] text-foreground">{tx(label)}</td>
               <td className="border-b border-hair py-1.5 text-right font-mono text-[12px] font-semibold tabular-nums text-foreground">
-                {tx(amt != null ? `₺${(amt / 1e6).toFixed(amt / 1e6 >= 100 ? 0 : 1)}bn` : "—")}
+                {tx(amt != null ? `₺${amt / 1e6 >= 100 ? NF.format(amt / 1e6) : (amt / 1e6).toFixed(1)}bn` : "—")}
               </td>
               <td className="border-b border-hair py-1.5 pl-3 text-right font-mono text-[12px] text-faint">
                 {tx(amt != null && stages.total_amount
@@ -942,7 +925,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
             prev: carNow - carQoq,
             curr: carNow,
             fmt: (v: number) => `${v.toFixed(1)}%`,
-            deltaDecimals: 2,
+            deltaDecimals: 1,
             good: "up" as const,
           }
         : null,
@@ -1207,7 +1190,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
           ? statement === "bs"
             ? "% of total assets"
             : "% of interest income"
-          : "All numbers in TL thousands";
+          : "All numbers in TL millions";
 
   // Shared table header row. The lens decides the columns: period-end dates
   // (abs / yoy / size), plus the peer pair on a common-size balance sheet, or the
@@ -1225,7 +1208,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
 
   const periodHeaderRow = (
     <tr className="border-b border-foreground">
-      <th className={`${TH} pl-0 text-left`}>{tx("Breakdown")}</th>
+      <th className="py-2 pl-0 text-left text-[12px] font-normal text-faint">{tx("Line item")}</th>
       {isReal ? (
         <>
           <th className={TH}>{tx("Nominal y/y")}</th>
@@ -1240,7 +1223,8 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
           )}
           {periods.map((p) => (
             <th key={p} className={TH}>
-              {tx(periodToDate(p))}
+              {/* "2026Q3" → "Q3 2026" / "2026 3.Ç", as everywhere else on the page. */}
+              {tx(p)}
               {periodWarning(p) && (
                 <span title={tx(periodWarning(p)!)} className="ml-1 cursor-help text-amber-600">⚠</span>
               )}
@@ -1360,7 +1344,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
           id: "risk" as BankTab,
           h: "Risk and capital",
           p: hasCapital
-            ? "Foreign-currency position, interest-rate repricing within a year, and capital with its buffer over the 12% minimum."
+            ? "Foreign-currency position, interest-rate repricing within a year, and capital with its buffer over the 12% target ratio."
             : "Foreign-currency position and interest-rate repricing within a year.",
           go: "Audited notes",
         }]
@@ -1403,16 +1387,9 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
       <>
       {identityItems.length > 0 && <Identity items={identityItems} />}
 
-      {vitals.length >= 3 && (
-        <>
-          <SecHead
-            title={tx("The vitals")}
-            meta={tx("audited quarterly · this bank")}
-            className="mb-2.5 mt-6"
-          />
-          <Vitals cols={vitalCols}>{tx(vitals)}</Vitals>
-        </>
-      )}
+      {/* The chapter's key-indicators card: inside the page column, compact
+          cells, the same type as every chapter's indicators. */}
+      {vitals.length >= 3 && <SectorMetrics>{vitals}</SectorMetrics>}
 
       {/* ── The brief ─────────────────────────────────────────────────────
           Where this bank sits in the field, what moved, what the rules say,
@@ -1513,42 +1490,33 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         <div className="mb-8">
           <Section
             title={tx("Capital")}
-            description={tx("Audited §4 capital ratios · {0} · buffer vs the 12% regulatory minimum (incl. buffers). Ranks are among banks reporting the quarter.", {0: perfLatest.period})}
+            description={tx("Audited capital ratios at {0}. The 12% is BDDK's target ratio; ranks are among the {1} banks that filed the quarter.", {0: perfLatest.period, 1: rankOf("car")?.n ?? "—"})}
             contentClassName=""
           >
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Stat
-                label={tx("CAR")}
+                label={tx("Capital adequacy")}
                 value={perfLatest.car != null ? `${perfLatest.car.toFixed(1)}%` : "—"}
-                hint={tx(rankOf("car") ? tx("{0} of {1} reporting banks", {0: ord(rankOf("car")!.rank), 1: rankOf("car")!.n}) : undefined)}
-                tone={
-                  perfLatest.car == null
-                    ? "neutral"
-                    : perfLatest.car - 12 < 2
-                      ? "warning"
-                      : perfLatest.car - 12 >= 4
-                        ? "positive"
-                        : "neutral"
-                }
+                hint={tx(rankOf("car") ? tx("{0} of {1}", {0: ord(rankOf("car")!.rank), 1: rankOf("car")!.n}) : undefined)}
               />
               <Stat
-                label={tx("Buffer over minimum")}
+                label={tx("Buffer over the 12% target")}
                 value={perfLatest.car != null ? `${(perfLatest.car - 12).toFixed(1)}pp` : "—"}
-                hint={tx("CAR − 12%")}
+                hint={tx("Capital adequacy − 12%")}
               />
               <Stat
-                label={tx("CET1")}
+                label={tx("CET1 ratio")}
                 value={perfLatest.cet1 != null ? `${perfLatest.cet1.toFixed(1)}%` : "—"}
-                hint={tx(rankOf("cet1") ? tx("{0} of {1} reporting banks", {0: ord(rankOf("cet1")!.rank), 1: rankOf("cet1")!.n}) : undefined)}
+                hint={tx(rankOf("cet1") ? tx("{0} of {1}", {0: ord(rankOf("cet1")!.rank), 1: rankOf("cet1")!.n}) : undefined)}
               />
               <Stat
-                label={tx("AT1 / Tier-2 reliance")}
+                label={tx("AT1 and Tier 2")}
                 value={
                   perfLatest.car != null && perfLatest.cet1 != null
                     ? `${(perfLatest.car - perfLatest.cet1).toFixed(1)}pp`
                     : "—"
                 }
-                hint={tx("CAR − CET1")}
+                hint={tx("Capital adequacy − CET1")}
               />
             </div>
           </Section>
@@ -1831,7 +1799,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
           exist, so quiet banks don't get an empty section. */}
       {tab === "news" && hasBankNews && (
         <div className="mb-8 mt-6">
-          <Section title={tx("In the News")} contentClassName="">
+          <Section title={tx("In the news")} contentClassName="">
             <BankNewsSection items={bankNews} />
           </Section>
         </div>
@@ -1841,7 +1809,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
           Compact results/presentation list + recent KAP filings, side by side. */}
       {tab === "news" && (
         <div className="mb-8">
-          <Section title={tx("Earnings & Disclosures")} contentClassName="">
+          <Section title={tx("Results and disclosures")} contentClassName="">
             <EarningsDisclosures earnings={earnings} disclosures={kapItems} ticker={ticker} />
           </Section>
         </div>
