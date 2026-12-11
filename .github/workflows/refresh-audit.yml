@@ -49,6 +49,10 @@ on:
         description: "Preview one bank/quarter from existing PDFs; no D1, R2, or notification writes"
         type: boolean
         default: false
+      revalidate:
+        description: "Recompute every partition's validation with the current validators and push the verdicts that moved, even if no filing changed"
+        type: boolean
+        default: false
 
 # Read-only on git — the audit snapshot lives in R2, not git.
 permissions:
@@ -153,6 +157,9 @@ jobs:
           # Forwarded via env (never interpolated) so the dispatch input is one
           # quoted argument and can't inject shell. Validated YYYYQn by the route.
           PERIOD: ${{ inputs.period }}
+          # A validator change moves verdicts without moving any filing; this
+          # opens the same revalidate -> coverage -> push path a new filing does.
+          REVALIDATE: ${{ inputs.revalidate }}
         run: |
           args=(--db data/bank_audit.db --workers 16)
           [ -n "$BANK" ] && args+=(--only-bank "$BANK")
@@ -187,7 +194,8 @@ jobs:
           import json, os
           result = json.load(open("sync_result.json", encoding="utf-8"))
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-              out.write(f"changed={str(result['changed']).lower()}\n")
+              changed = result['changed'] or os.environ.get("REVALIDATE") == "true"
+              out.write(f"changed={str(changed).lower()}\n")
               out.write(f"new={result.get('scrape', {}).get('new', 0)}\n")
               out.write(f"extracted={result.get('extract', {}).get('ok', 0)}\n")
           print(f"handoff: changed={result['changed']} "

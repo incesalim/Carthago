@@ -146,3 +146,35 @@ def test_snapshot_pull_requires_actions_and_pinned_new_destination(source, monke
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
     with pytest.raises(ValueError, match="new destination"):
         pull_pinned_snapshot(source, "etag")
+
+
+def test_plausible_value_faults_mimic_real_misreads(source):
+    with disposable_database(source) as (conn, schema):
+        rows, _, _ = lane_rows(conn, PART, "liquidity")
+        faults, candidates = select_faults(rows, schema["bank_audit_liquidity"], 0)
+        by_op = {}
+        for f in faults:
+            by_op.setdefault(f.operator, []).append(f)
+        cur = next(r for r in rows if r["period_type"] == "current")
+        # prior-column grab: the current LCR takes the prior period's value
+        assert Fault("cell_prior", cur["_rowid_"], "lcr_total", 170) in by_op["cell_prior"]
+        # wrong-column grab: total takes the FC figure from the same row
+        assert Fault("cell_column", cur["_rowid_"], "lcr_total", 150) in by_op["cell_column"]
+        # neighbouring-row grab and one misread digit
+        assert Fault("cell_neighbor", cur["_rowid_"], "lcr_total", 170) in by_op["cell_neighbor"]
+        assert Fault("cell_digit", cur["_rowid_"], "lcr_total", 210) in by_op["cell_digit"]
+        assert {"cell_prior", "cell_column", "cell_neighbor", "cell_digit"} <= set(candidates)
+
+
+def test_digest_prints_escapes_for_the_job_log(source):
+    import io
+    from scripts.diagnostics.audit_extraction_gates import print_digest
+    with disposable_database(source) as (conn, schema):
+        baseline = revalidate_partition(conn, *PART)
+        record = audit_lane(conn, PART, "liquidity", baseline, schema, 0)
+    out = io.StringIO()
+    print_digest([record], out)
+    lines = out.getvalue().splitlines()
+    assert lines[0].startswith("LANE\tliquidity\t")
+    assert any(line.startswith("ESCAPED\tliquidity\tAKBNK|2026Q2|consolidated\tswap_periods")
+               for line in lines)

@@ -9,11 +9,8 @@
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { getNonBankData, SECTORS, type SectorLatest } from "@/app/lib/non-bank";
 import {
-  Section,
-  Stat,
   Table,
   TableHeader,
   TableBody,
@@ -23,15 +20,17 @@ import {
   TableCellNum,
   toneFor,
 } from "@/app/components/ui";
+import { ChartRow, Vital } from "@/app/components/desk";
 import {
-  ChartRow,
-  Colophon,
-  Depth,
-  DeskHeader,
-  SecHead,
-  Vital,
-  Vitals,
-} from "@/app/components/desk";
+  ReportDirectory,
+  ReportHeader,
+  SectorContents,
+  SectorFooter,
+  SectorMetrics,
+  SectorPanel,
+  SectorReport,
+  SectorSection,
+} from "@/app/components/sector-report";
 import { lastVal, monthLabel, signedPp, valAgo } from "@/app/lib/desk";
 import { GlobalRangeSelector } from "@/app/components/range-context";
 import StackedArea, { type StackPoint } from "@/app/components/StackedArea";
@@ -107,155 +106,139 @@ export default async function NonBankPage() {
 
   const stackLong = stackToLong(d.sectorAssetsStack);
 
+  const vitals = (
+    <>
+      <Vital
+        label={tx("Non-bank assets")}
+        value={`₺${nf(d.nbfiAssets / 1_000_000, 2)}`}
+        unit="trn"
+        series={totalAssets.slice(-13)}
+        format="trn"
+        decimals={2}
+        note={
+          assetsYoY != null
+            ? tx("{0}% on a year earlier. Leasing, factoring and financing combined.", { 0: `${assetsYoY >= 0 ? "+" : "−"}${nf(Math.abs(assetsYoY), 1)}` })
+            : tx("Leasing, factoring and financing combined.")
+        }
+      />
+      <Vital
+        label={tx("Share of banking assets")}
+        value={d.assetSharePct != null ? nf(d.assetSharePct, 2) : "—"}
+        unit="%"
+        series={assetShareSeries.slice(-13)}
+        decimals={2}
+        note={
+          assetShareD != null
+            ? tx("{0} over 12 months.", { 0: signedPp(assetShareD, 2) })
+            : tx("Non-bank assets ÷ banking plus non-bank assets.")
+        }
+      />
+      <Vital
+        label={tx("Share of system credit")}
+        value={d.creditSharePct != null ? nf(d.creditSharePct, 2) : "—"}
+        unit="%"
+        series={creditShareSeries.slice(-13)}
+        decimals={2}
+        note={tx("Lending book {0} against bank loans of {1}.", { 0: fmtTrn(d.nbfiCredit), 1: fmtTrn(d.bankCredit) })}
+      />
+      <Vital
+        label={tx("Largest segment")}
+        value={largestShare != null ? nf(largestShare, 0) : "—"}
+        unit="%"
+        note={largest ? tx("{0}: {1} of the sector’s assets.", { 0: tx(largest.label), 1: fmtBn(largest.assets) }) : undefined}
+      />
+      <Vital
+        label={tx("Fastest growth, y/y")}
+        value={fastest?.growthYoY != null ? nf(fastest.growthYoY, 1) : "—"}
+        unit="%"
+        note={fastest ? tx("{0}, assets against a year earlier.", { 0: tx(fastest.label) }) : undefined}
+      />
+    </>
+  );
+
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-6 lg:px-9">
-      <DeskHeader
-        title={tx("Non-Bank Financial Institutions")}
+    <SectorReport>
+      <ReportHeader
+        crumbs={[{ label: "Markets & Macro" }, { label: "Non-bank" }]}
+        title={tx("Non-bank lenders")}
+        description={tx("The BDDK-supervised companies that lend alongside banks: financial leasing, factoring and financing companies. How big they are, how fast they grow, and how much of the credit market they hold.")}
         record={
           d.hasData ? (
-            <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(d.asOfPeriod))}</b>{tx(" · monthly — leasing · factoring · financing")}</>
+            <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(d.asOfPeriod))}</b>{tx(" · BDDK monthly bulletin")}</>
           ) : undefined
         }
-        right="every figure computed from source series"
       />
 
       {!d.hasData ? (
-        <Section
-          className="mt-6"
+        <SectorSection
+          id="overview"
           title={tx("No data yet")}
-          description={tx("The non-bank sector tables haven't been populated in D1 yet — run the backfill to see the sector here.")}
+          description={tx("The non-bank sector figures have not been loaded yet. This page fills in once the first monthly bulletin is in.")}
         >
           <div />
-        </Section>
+        </SectorSection>
       ) : (
         <>
-          <SecHead title={tx("The vitals")} meta={tx("level · penetration · mix · momentum")} className="mb-2.5 mt-6" />
-          <Vitals cols={5}>
-            <Vital
-              label={tx("Non-bank assets")}
-              value={`₺${nf(d.nbfiAssets / 1_000_000, 2)}`}
-              unit="trn"
-              series={totalAssets.slice(-13)}
-              format="trn"
-              decimals={2}
-              note={
-                assetsYoY != null ? (
-                  <>
-                    {tx(assetsYoY >= 0 ? "+" : "−")}
-                    {tx(Math.abs(assetsYoY).toFixed(1))}{tx("% y/y — leasing + factoring + financing")}</>
-                ) : (
-                  "leasing + factoring + financing"
-                )
-              }
-            />
-            <Vital
-              label={tx("Share of banking assets")}
-              value={d.assetSharePct != null ? d.assetSharePct.toFixed(2) : "—"}
-              unit="%"
-              series={assetShareSeries.slice(-13)}
-              decimals={2}
-              note={
-                <>
-                  {tx(assetShareD != null ? tx("{0} over 12m — ", {0: signedPp(assetShareD, 2)}) : "")}
-                  <Link href="/non-bank/share-of-banking" className="font-semibold text-primary">{tx("/non-bank/share-of-banking")}</Link>
-                </>
-              }
-            />
-            <Vital
-              label={tx("Share of system credit")}
-              value={d.creditSharePct != null ? d.creditSharePct.toFixed(2) : "—"}
-              unit="%"
-              series={creditShareSeries.slice(-13)}
-              decimals={2}
-              note={
-                <>{tx("book ")}{tx(fmtTrn(d.nbfiCredit))}{tx(" vs bank loans ")}{tx(fmtTrn(d.bankCredit))}
-                </>
-              }
-            />
-            <Vital
-              label={tx("Largest segment")}
-              value={largestShare != null ? largestShare.toFixed(0) : "—"}
-              unit="%"
-              note={largest ? <>{tx(largest.label)} — {tx(fmtBn(largest.assets))}{tx(" of the sector’s assets")}</> : undefined}
-            />
-            <Vital
-              label={tx("Fastest growth, y/y")}
-              value={fastest?.growthYoY != null ? fastest.growthYoY.toFixed(1) : "—"}
-              unit="%"
-              note={fastest ? <>{tx(fastest.label)}{tx(" — assets vs a year earlier")}</> : undefined}
-            />
-          </Vitals>
+          <SectorContents
+            sections={[
+              { id: "overview", label: "Key indicators" },
+              { id: "size", label: "Size over time" },
+              { id: "sectors", label: "By sector" },
+              { id: "scope", label: "Scope and source" },
+            ]}
+            controls={<GlobalRangeSelector compact />}
+          />
+          <SectorMetrics>{vitals}</SectorMetrics>
 
-          <Depth action={<GlobalRangeSelector />}>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Stat
-                label={tx("Non-bank sector assets")}
-                value={fmtTrn(d.nbfiAssets)}
-                hint={tx("3 sectors · {0}", {0: d.asOfLabel})}
-                tone="neutral"
-              />
-              <Stat
-                label={tx("Share of banking assets")}
-                value={fmtPct(d.assetSharePct, 2)}
-                hint={tx("non-bank ÷ (banking + non-bank)")}
-                tone="neutral"
-              />
-              <Stat
-                label={tx("Lending book")}
-                value={fmtTrn(d.nbfiCredit)}
-                hint={tx("amortized-cost financing · {0}", {0: d.asOfLabel})}
-                tone="neutral"
-              />
-            </div>
-
-            <Section
-              index="01"
-              title={tx("Sector size over time")}
-              description={tx("Total assets of each non-bank sector, Million TL, stacked. Monthly, from 2020 (where the banking aggregate begins).")}
+          <SectorSection
+            id="size"
+            title={tx("Size over time")}
+            description={tx("Total assets of each sector, stacked. Monthly from 2020, where the banking aggregate begins.")}
+          >
+            <ChartRow
+              data={stackLong}
+              labels={Object.fromEntries(SECTORS.map((s) => [s.code, s.label]))}
+              deltaPeriods={12}
+              deltaLabel="12m"
+              fmt={(v) => `₺${nf(v / 1_000, 0)} bn`}
             >
-              <ChartRow
-                data={stackLong}
-                labels={Object.fromEntries(SECTORS.map((s) => [s.code, s.label]))}
-                deltaPeriods={12}
-                deltaLabel="12m"
-                fmt={(v) => `₺${nf(v / 1_000, 0)} bn`}
-              >
-                <StackedArea
-                  data={d.sectorAssetsStack}
-                  series={[
-                    { key: "leasing", label: "Financial leasing" },
-                    { key: "factoring", label: "Factoring" },
-                    { key: "financing", label: "Financing cos." },
-                  ]}
-                  title={tx("Non-bank sector assets (₺ bn, stacked)")}
-                  yFormat="bn"
-                  colorKeys
-                />
-              </ChartRow>
-            </Section>
+              <StackedArea
+                data={d.sectorAssetsStack}
+                series={[
+                  { key: "leasing", label: "Financial leasing" },
+                  { key: "factoring", label: "Factoring" },
+                  { key: "financing", label: "Financing cos." },
+                ]}
+                title={tx("Non-bank sector assets (₺ bn, stacked)")}
+                yFormat="bn"
+                colorKeys
+              />
+            </ChartRow>
+          </SectorSection>
 
-            <Section
-              index="02"
-              title={tx("By sector")}
-              description={tx("Snapshot at {0}. The lending book is the sector's amortized-cost financial assets (factoring receivables / lease receivables / financing loans). YoY is the change in total assets vs. a year earlier.", {0: d.asOfLabel})}
-            >
-              <Table wrapperClassName="rounded-[10px] border border-border bg-card">
+          <SectorSection
+            id="sectors"
+            title={tx("By sector")}
+            description={tx("Snapshot at {0}. The lending book is each sector's financial assets at amortized cost: lease receivables, factoring receivables and financing loans. Growth compares total assets with a year earlier.", { 0: d.asOfLabel })}
+          >
+            <SectorPanel>
+              <Table>
                 <TableHeader>
-                  <TableRow className="bg-muted/50">
+                  <TableRow>
                     <TableHead>{tx("Sector")}</TableHead>
                     <TableHead className="text-right">{tx("Assets (₺ bn)")}</TableHead>
                     <TableHead className="text-right">{tx("Lending book (₺ bn)")}</TableHead>
                     <TableHead className="text-right">{tx("Equity (₺ bn)")}</TableHead>
-                    <TableHead className="text-right">{tx("YoY assets")}</TableHead>
+                    <TableHead className="text-right">{tx("Assets, y/y")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {d.sectors.map((s: SectorLatest) => (
                     <TableRow key={s.code}>
                       <TableCell>{tx(s.label)}</TableCell>
-                      <TableCellNum>{tx(fmtBn(s.assets))}</TableCellNum>
-                      <TableCellNum>{tx(fmtBn(s.credit))}</TableCellNum>
-                      <TableCellNum>{tx(fmtBn(s.equity))}</TableCellNum>
+                      <TableCellNum>{fmtBn(s.assets)}</TableCellNum>
+                      <TableCellNum>{fmtBn(s.credit)}</TableCellNum>
+                      <TableCellNum>{fmtBn(s.equity)}</TableCellNum>
                       {/* Growth column: green genuinely means "good" here. */}
                       <TableCellNum
                         tone={
@@ -264,23 +247,35 @@ export default async function NonBankPage() {
                             : toneFor(s.growthYoY)
                         }
                       >
-                        {tx(fmtPct(s.growthYoY))}
+                        {fmtPct(s.growthYoY)}
                       </TableCellNum>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
-              <p className="text-xs text-muted-foreground">{tx("Want the penetration view?")}{" "}
-                <Link href="/non-bank/share-of-banking" className="text-primary hover:underline">{tx("Share of Banking →")}</Link>
-              </p>
-            </Section>
+            </SectorPanel>
+          </SectorSection>
 
-            <p className="text-xs text-muted-foreground">{tx("Scope: the three credit-substitution sectors. Asset-management (VYŞ) — a complement that buys NPLs from banks — and savings-finance are not included here. Source: BDDK monthly bulletin (BultenAylikBdmk); reconciles to FKB published sector totals.")}</p>
-          </Depth>
+          <SectorSection id="scope" title={tx("Scope and source")}>
+            <SectorPanel>
+              <div className="max-w-[72ch] space-y-3 text-[14px] leading-relaxed text-muted-foreground">
+                <p>{tx("This page covers the three sectors that substitute for bank credit. Asset-management companies, which buy problem loans from banks, and savings-finance companies are left out.")}</p>
+                <p>{tx("Figures come from the BDDK monthly bulletin for non-bank financial institutions and reconcile to the sector totals the Financial Institutions Association publishes.")}</p>
+              </div>
+            </SectorPanel>
+          </SectorSection>
         </>
       )}
 
-      <Colophon />
-    </main>
+      <ReportDirectory
+        title="Related"
+        links={[
+          { href: "/non-bank/share-of-banking", title: "Share of banking", description: "How much of bank business these lenders hold" },
+          { href: "/credit", title: "Credit", description: "The banks' own loan book" },
+          { href: "/funds", title: "Funds", description: "Mutual and pension fund assets" },
+        ]}
+      />
+      <SectorFooter />
+    </SectorReport>
   );
 }

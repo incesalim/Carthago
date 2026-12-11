@@ -30,6 +30,8 @@ Calibrated against the 2026-06 fleet dry-run (Phase 2 of the rework plan).
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
+from contextvars import ContextVar
 import re
 from dataclasses import dataclass, field
 
@@ -312,8 +314,31 @@ def check_sector_source_cells(rows: list[dict], source_lines: list[dict],
     return res
 
 
+#: Thousands of TL per printed unit for the filing being validated (1 = the
+#: filing prints thousands, 1000 = it prints millions). Set by
+#: revalidate_partition through `printed_unit()`. Every `base` floor below was
+#: calibrated as "a few printed units" on filings in thousands; once a bank
+#: prints millions, two separately rounded cells miss by 1,000 stored, and
+#: identities that tie exactly in the PDF failed on that rounding alone
+#: (Dec 2026 fault-injection run: ATBANK/ANADOLU/FIBA/KLNMA/COLENDI 2026Q2-Q3
+#: failing by exactly 1,000 or 2,000). Absolute floors above five units
+#: (100, 1000) are thousand-TL materiality floors, not unit counts, so the
+#: unit term is capped at five printed units.
+_PRINTED_UNIT: ContextVar[int] = ContextVar("printed_unit", default=1)
+
+
+@contextmanager
+def printed_unit(scale: int | None):
+    token = _PRINTED_UNIT.set(scale if scale and scale > 1 else 1)
+    try:
+        yield
+    finally:
+        _PRINTED_UNIT.reset(token)
+
+
 def _tol(expected: float, base: float, rel: float) -> float:
-    return max(base, abs(expected) * rel)
+    unit = _PRINTED_UNIT.get()
+    return max(base, abs(expected) * rel, min(base, 5.0) * unit if unit > 1 else 0.0)
 
 
 def check_row_triplets(rows: list[dict], unit_scale: int | None = None) -> ValidationResult:
@@ -3494,7 +3519,7 @@ def check_equity_change(eq_rows: list[dict],
             if not comp:
                 res.add_skip()
                 continue
-            tol = max(len(comp) * 3.0, abs(total) * 5e-5)
+            tol = max(_tol(total, base=len(comp) * 3.0, rel=5e-5), len(comp) * 3.0)
             if abs(sum(comp) - total) <= tol:
                 res.add_pass()
             else:
@@ -3638,4 +3663,85 @@ def check_equity_change(eq_rows: list[dict],
     else:
         res.add_skip()
 
+    return res
+
+
+# ===========================================================================
+# Cross-filing agreement (the same fact read from several filings)
+# ===========================================================================
+
+#: Ratio columns are printed to two decimals (sometimes one); a 0.06pp floor
+#: absorbs that, 0.2% covers a bank that prints whole numbers for large LCRs.
+_XF_RATIO_TOL = (0.06, 0.002)
+#: Largest gap between two printings of one fact that a bank's own restatement
+#: or comparative slip produced in the PDF-checked sample (ANADOLU 2024 opening
+#: cash, 1.96x). Wider than that is a misread.
+_XF_RESTATEMENT_FACTOR = 2.5
+
+
+def _xf_close(a: float, b: float, ratio: bool, unit: int) -> bool:
+    if ratio:
+        floor, rel = _XF_RATIO_TOL
+        return abs(a - b) <= max(floor, rel * max(abs(a), abs(b)))
+    # Two printings of one amount, possibly in different units (a filing in
+    # thousands restated by one in millions): each side rounds to half a unit.
+    return abs(a - b) <= max(3.0, 2.0 * unit, 1e-4 * max(abs(a), abs(b)))
+
+
+def check_cross_filing(facts: list[dict], check_name: str = "xfiling") -> ValidationResult:
+    """Every in-filing identity is blind to a figure read from the wrong row or
+    column when the figure it lands in has no sum to break: a single ratio, an
+    opening balance, the cash a statement opens with. The Dec 2026 fault run
+    passed 100% of misread LCRs, 64% of misread NPL opening balances, 80% of
+    misread cash-flow lines. But the same fact is printed again in other
+    filings: a year-end is the prior column of every next-year quarter, the
+    opening NPL and opening cash of a YTD table are last year's closing. Those
+    are independent reads from different PDFs.
+
+    Each fact: {"node", "own", "others": [(label, value, unit)], "ratio", "unit"}.
+    The partition's own read passes if any other read agrees with it. It fails
+    when it disagrees with every other read, because one of the two is wrong
+    (a genuine restatement is curated per fact upstream, never tolerated here
+    by width). With two or more other reads, the one that is outvoted is the
+    one that fails: only its own partition carries the error.
+    """
+    res = ValidationResult()
+    for f in facts:
+        own = f.get("own")
+        others = [(lbl, val, unit) for lbl, val, unit in f.get("others", []) if val is not None]
+        if own or any(o[1] for o in others):
+            # A stored 0 against a printed figure is the dash->0 artifact (SKBNK's
+            # 2023-2024 capital priors, ZIRAAT's 2022 ones): it is the zero that
+            # is wrong, and it fails in its own partition. Zeros never outvote or
+            # corroborate anything once a non-zero read of the fact exists.
+            others = [o for o in others if o[1] != 0]
+        if own is None or not others:
+            res.add_skip()
+            continue
+        ratio = bool(f.get("ratio"))
+        agree = [lbl for lbl, val, unit in others
+                 if _xf_close(own, val, ratio, max(unit or 1, f.get("unit") or 1))]
+        if agree:
+            res.add_pass()
+            continue
+        # Measured against the source PDFs (Dec 2026, 45 flagged facts): banks
+        # restate and mis-copy their own comparatives far more often than the
+        # extractor misreads them. KUVEYT 2025Q1 prints an opening NPL of
+        # 1,711,532 against its own 2024Q4 closing of 1,727,694; TSKB 2025Q4
+        # prints its prior CAR as 25,01 in both columns; ANADOLU's 2024 annual
+        # opens on half the cash its interims did. All are faithful reads and
+        # all are up to ~2x apart, so a disagreement of that size cannot gate a
+        # lane without failing filings that are stored exactly as printed. It
+        # SKIPS (never passes) and detect_cross_period reports it. A read off by
+        # more than that, or of the opposite sign, is not a restatement: a ratio
+        # read as an amount (YKBNK 2024Q1 NSFR 1,938,198 for 131,8), a filing
+        # in the wrong unit, a zero for a printed figure. Those fail.
+        val = sorted(v for _, v, _ in others)[len(others) // 2]
+        if own and val and (own > 0) == (val > 0) and max(abs(own), abs(val)) <= \
+                _XF_RESTATEMENT_FACTOR * min(abs(own), abs(val)):
+            res.add_skip()
+            continue
+        res.add_fail(check_name, f"{f['node']}: disagrees with "
+                     + ", ".join(f"{lb}={v:g}" for lb, v, _ in others[:4]),
+                     expected=val, actual=own)
     return res

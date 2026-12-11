@@ -17,6 +17,16 @@ history against the peer band. Uses the `/market-risk` sector rule per bank;
 `market-risk-shock.test.ts`; rendered on a preview page in light, dark and
 Turkish. Open: check on a live bank page after deploy.
 
+### 2026-12-11 — Rates on the chapter frame
+
+- `/rates` moves onto SectorReport: key indicators with plain-sentence notes (no route links or coloured verdicts), then Policy and funding (corridor and sterilization), Transmission (loan and deposit rates, deposit ladder, each with its side read), Spreads (TL and FC) and The lira. The duplicate KPI card row is gone. Chart titles and series names are sentence case.
+- The transmission sentence no longer names the cycle ("policy cuts reach deposit pricing first"); it states the policy rate's signed change on a year earlier.
+
+### 2026-12-11 — Non-bank, Share of banking and Products on the chapter frame
+
+- `/non-bank` and `/non-bank/share-of-banking` move onto SectorReport (header, contents, key indicators, sections in panels, Related, footer). The duplicate Stat row inside Depth is gone; vitals carry plain-sentence notes; a null segment share no longer draws as a zero bar.
+- `/products` (still unlisted) moves onto the frame. Findings are computed from the matrix only (hand-typed counts and dated narrative removed); internal attribute codes and the source-file path are no longer shown to readers; the method notes are rewritten in plain sentences. Matrix drawer labels lose their mono caps.
+
 ### Peer bands on the bank page's trends (2026-12-11)
 
 The six trend panels on a bank page now show the bank against its peers over
@@ -25,6 +35,29 @@ each quarter and a dashed median, from the fleet panel the page already loads
 (no new query). `SmallMultiplesTrend` takes optional `bands`; the CSV export
 adds the three peer columns. Tested in `bank-brief.test.ts`; rendered in light
 and dark on a preview page. Open: check on the live site after deploy.
+
+### Audit validators measured, rounding fixed, cross-filing checks (2026-12-11)
+
+Measured every audit validator by fault injection over the live snapshot
+(`audit-extraction-gates.yml`, now with realistic misreads: neighbouring row,
+wrong column, prior-period value, one misread digit; findings print to the job
+log). Balance sheet and off-balance catch 92–100% of cell faults; cash flow,
+liquidity ratios, credit quality, NPL movement, FX and loans by sector let
+55–100% through. Two validator changes:
+
+- Rounding floors follow the filing's printed unit, so a filing in millions no
+  longer fails an identity on a 1,000 rounding gap (ATBANK, ANADOLU, FIBA,
+  ALBRK, COLENDI 2026Q2–Q3).
+- Cross-filing agreement for capital, liquidity, NPL movement and cash flow:
+  the same year-end figure as printed by the bank's other filings. Misread-sized
+  disagreements fail (YKBNK 2024Q1 prior NSFR stored as 1,938,198; SKBNK and
+  ZIRAAT prior CET1/Tier 1 stored as 0; ICBCT 2023Q4 group IV opening);
+  restatement-sized ones skip, because 43 of 45 PDF-checked flags were the
+  bank's own comparatives, stored as printed. A whole-filing unit error is now
+  caught in these lanes (capital 100% → 12% escaped, cash flow and NPL → ~0%).
+
+`refresh-audit.yml` gained `revalidate=true` to apply a validator change to the
+whole corpus without a new filing.
 
 ### Regions page: banking by province (2026-12-11)
 
