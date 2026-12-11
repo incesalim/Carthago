@@ -8,8 +8,9 @@
  * unless the summary table (USD million). See METRICS.md § External balance.
  *
  * "The Desk" (web/DESIGN.md): a computed brief (record line + vitals band)
- * above the full report, which is carried over intact under <Depth>.
+ * above the full report, which follows as the page's sections.
  */
+import { ReportDirectory, ReportHeader, SectorContents, SectorFooter, SectorGrid, SectorMetrics, SectorOpening, SectorPanel, SectorReport, SectorSection } from "@/app/components/sector-report";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
@@ -17,7 +18,6 @@ import Link from "next/link";
 import { getBopData } from "@/app/lib/bop";
 import { getPortfolioFlowsData } from "@/app/lib/portfolio-flows";
 import {
-  Section,
   Stat,
   Table,
   TableHeader,
@@ -31,15 +31,10 @@ import {
 import { GlobalRangeSelector } from "@/app/components/range-context";
 import {
   ChartRow,
-  Colophon,
-  Depth,
-  DeskHeader,
   Flags,
   Movers,
-  SecHead,
   Transmission,
   Vital,
-  Vitals,
   type Flag,
   type MoverRow,
   type TransmissionItem,
@@ -202,7 +197,7 @@ export default async function BalanceOfPaymentsPage() {
       v: portNow != null ? `$${portNow.toFixed(1)}bn` : "—",
       effect: (
         <>{tx("Money that reprices daily. Its weekly counterpart sits on")}{" "}
-          <Link href="/economy" className="font-semibold text-primary">{tx("/economy")}</Link>{" "}{tx("as non-resident flows — the same investors, a far shorter lag.")}</>
+          <Link href="/economy" className="font-semibold text-primary">{tx("Economy")}</Link>{" "}{tx("as non-resident flows — the same investors, a far shorter lag.")}</>
       ),
     },
     {
@@ -282,23 +277,19 @@ export default async function BalanceOfPaymentsPage() {
   ];
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-6 lg:px-9">
-      <DeskHeader
-        title={tx("Balance of Payments")}
+    <SectorReport>
+      <ReportHeader
+        crumbs={[{ label: "Markets & Macro" }, { label: "Economy", href: "/economy" }, { label: "Balance of payments" }]}
+        title={tx("Balance of payments")}
+        description={tx("The current account and how it is financed, from TCMB balance-of-payments statistics: goods, services, income, portfolio and other flows, and non-resident holdings.")}
         record={
           <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(recP))}</b>{tx(" · vs")}{" "}
             {tx(monthLabel(prevP, false))}{tx(" · 12m rolling sums")}</>
         }
-        right="every figure computed from source series"
       />
-
-      {/* ── The vitals ─────────────────────────────────────────────────── */}
-      <SecHead
-        title={tx("The vitals")}
-        meta={tx("tcmb bpm6 · trailing-12-month sums, usd bn")}
-        className="mb-2.5 mt-6"
-      />
-      <Vitals cols={5}>
+      <SectorContents sections={[{"id": "overview", "label": "Overview"}, {"id": "record", "label": "Record"}, {"id": "flags", "label": "Monitoring"}, {"id": "current-account", "label": "Current account"}, {"id": "capital-inflows-and-financial-account", "label": "Capital inflows and financial account"}, {"id": "foreign-portfolio-flows-weekly-tcmb-secu", "label": "Foreign portfolio flows — weekly (TCMB securities statistics)"}, {"id": "trade-credits-deposits-and-errors", "label": "Trade credits, deposits and errors"}, {"id": "financing-of-the-current-account-deficit", "label": "Financing of the current-account deficit"}, {"id": "summary", "label": "Summary"}]} controls={<GlobalRangeSelector compact />} />
+      <SectorOpening>
+      <SectorMetrics>
         <Vital
           label={tx("Current account · 12m")}
           value={nSigned(d.ca12m)}
@@ -336,7 +327,7 @@ export default async function BalanceOfPaymentsPage() {
                   y/y ·{" "}
                 </>
               )}{tx("customs detail:")}{" "}
-              <Link href="/economy/foreign-trade" className="font-semibold text-primary">{tx("/economy/foreign-trade")}</Link>
+              <Link href="/economy/foreign-trade" className="font-semibold text-primary">{tx("Foreign trade")}</Link>
             </>
           }
         />
@@ -381,46 +372,35 @@ export default async function BalanceOfPaymentsPage() {
               )}{tx("net acquisition, + = reserves built")}</>
           }
         />
-      </Vitals>
+      </SectorMetrics>
+      <Takeaway data={read} variant="report" />
+      </SectorOpening>
 
-      {/* ── The Read ──────────────────────────────────────────────────── */}
-      <div className="mt-7">
-        <Takeaway data={read} variant="desk" />
-      </div>
-
-      {/* ── Movers | Transmission ─────────────────────────────────────── */}
-      <div className="mt-8 grid grid-cols-1 gap-x-9 gap-y-7 lg:grid-cols-[5fr_7fr]">
-        <div>
-          <SecHead
-            title={tx("The 12-month balances")}
-            meta={tx("consecutive rolling windows · one bop release")}
-            className="mb-2.5"
-          />
-          <Movers
+      <SectorSection id="record" title={tx("The record")}>
+        <SectorGrid ratio="wide-right">
+          <SectorPanel title={tx("The 12-month balances")} description={tx("Consecutive rolling windows from one balance-of-payments release.")}>
+            <Movers
             from={monthLabel(prevP, false)}
             to={monthLabel(recP ?? null, false)}
             rows={movers}
           />
-        </div>
-        <div>
-          <SecHead title={tx("Transmission")} meta={tx("the external account → the banks · computed")} className="mb-2.5" />
-          <Transmission items={transmission} />
-        </div>
-      </div>
+          </SectorPanel>
+          <SectorPanel title={tx("Transmission")} description={tx("How this reaches the banks, computed.")}>
+            <Transmission items={transmission} />
+          </SectorPanel>
+        </SectorGrid>
+      </SectorSection>
 
-      {/* ── Flags ─────────────────────────────────────────────────────── */}
-      <div className="mt-8">
-        <div>
-          <SecHead title={tx("Flags")} meta={tx("rules printed whether or not they fire")} className="mb-2.5" />
+      <SectorSection id="flags" title={tx("Monitoring")} description={tx("Each rule is printed whether or not it fires.")}>
+        <SectorPanel>
           <Flags
             flags={flagList}
             showCleared
+            variant="report"
             quietNote="Every financing rule below was tested against the current release and none tripped."
           />
-        </div>
-      </div>
-
-      <Depth action={<GlobalRangeSelector />}>
+        </SectorPanel>
+      </SectorSection>
         {/* Cover KPIs — mirror the report's three headline balances. */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Stat
@@ -446,8 +426,9 @@ export default async function BalanceOfPaymentsPage() {
         {/* "net tourism is the main services offset to the goods deficit" was a
             ranking over a services breakdown this page does not load. The
             definitional half is timeless and stays. */}
-        <Section
-          title={tx("Current Account")}
+        <SectorSection
+          id="current-account"
+          title={tx("Current account")}
           description={tx("Annualised (trailing-12-month) balances, USD bn. The core balance strips out the volatile gold and energy bills.")}
         >
           <Grid>
@@ -462,10 +443,11 @@ export default async function BalanceOfPaymentsPage() {
               yFormat="raw"
               decimals={1}          />
           </Grid>
-        </Section>
+        </SectorSection>
 
-        <Section
-          title={tx("Capital Inflows & Financial Account")}
+        <SectorSection
+          id="capital-inflows-and-financial-account"
+          title={tx("Capital inflows and financial account")}
           description={tx("Monthly financing flows on a net-incurrence-of-liabilities basis (inflows into Türkiye), USD bn. Bars stack above/below zero; Şekil 4 & 5 add the 12-month cumulative on the right axis.")}
         >
           <Grid>
@@ -515,10 +497,11 @@ export default async function BalanceOfPaymentsPage() {
               />
             </ChartCard>
           </Grid>
-        </Section>
+        </SectorSection>
 
-        <Section
-          title={tx("Foreign Portfolio Flows — Weekly (TCMB securities statistics)")}
+        <SectorSection
+          id="foreign-portfolio-flows-weekly-tcmb-secu"
+          title={tx("Foreign portfolio flows — weekly (TCMB securities statistics)")}
           description={tx("Non-residents' weekly net transactions in Borsa İstanbul equities and government domestic debt securities (GDDS / DİBS), net buy +, net sell −, and their total holdings. Week-ending Friday, USD. Source: TCMB «Yurt Dışı Yerleşikler Menkul Kıymet İstatistikleri» — the dataset behind the widely-cited weekly foreign-flows chart, and more timely than the monthly BoP portfolio line (Şekil 5) above.")}
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -561,10 +544,11 @@ export default async function BalanceOfPaymentsPage() {
               decimals={1}
             />
           </Grid>
-        </Section>
+        </SectorSection>
 
-        <Section
-          title={tx("Trade Credits, Deposits & Errors")}
+        <SectorSection
+          id="trade-credits-deposits-and-errors"
+          title={tx("Trade credits, deposits and errors")}
           description={tx("Annualised (trailing-12-month) flows, USD bn. Currency & deposits split into residents' asset acquisition abroad vs. liabilities incurred to non-residents.")}
         >
           <Grid>
@@ -592,10 +576,11 @@ export default async function BalanceOfPaymentsPage() {
               decimals={1}
             />
           </ChartRow>
-        </Section>
+        </SectorSection>
 
-        <Section
-          title={tx("Financing of the Current-Account Deficit")}
+        <SectorSection
+          id="financing-of-the-current-account-deficit"
+          title={tx("Financing of the current-account deficit")}
           description={tx("Şekil 10 · Monthly, USD bn. Identity: current account ≡ net foreign investment + (reserves − net errors). Net foreign investment = FDI + portfolio + other investment (net); the residual is reserve change less net errors.")}
         >
           <ChartCard title={tx("Şekil 10 · Financing of the Current Account (monthly, USD bn)")}>
@@ -611,9 +596,10 @@ export default async function BalanceOfPaymentsPage() {
               height={360}
             />
           </ChartCard>
-        </Section>
+        </SectorSection>
 
-        <Section
+        <SectorSection
+          id="summary"
           title={tx("Summary")}
           description={tx("Monthly and trailing-12-month cumulative balances, USD million — {0} vs. one year earlier.", {0: d.asOfLabel})}
         >
@@ -650,10 +636,13 @@ export default async function BalanceOfPaymentsPage() {
           <p className="text-xs text-muted-foreground">{tx("Source: TCMB (CBRT) balance-of-payments statistics via EVDS.")}{" "}
             <Link href="/economy" className="text-primary hover:underline">{tx("← Back to Economy")}</Link>
           </p>
-        </Section>
-      </Depth>
+        </SectorSection>
 
-      <Colophon>{tx("Compiled, not written — every figure computed from TCMB (CBRT) balance-of-payments statistics (BPM6 analytic & detailed presentation) and the TCMB non-resident securities statistics, via EVDS. 12-month figures are trailing rolling sums of the monthly source series. No forecasts. Analytical information, not investment advice.")}</Colophon>
-    </main>
+      <ReportDirectory
+        title="Related"
+        links={[{"href": "/economy", "title": "Economy", "description": "The whole backdrop on one page"}, {"href": "/economy/foreign-trade", "title": "Foreign trade", "description": "Exports, imports and the goods gap"}, {"href": "/funding", "title": "Funding and liquidity", "description": "Deposits, borrowing and the banks' liquidity"}]}
+      />
+      <SectorFooter />
+    </SectorReport>
   );
 }

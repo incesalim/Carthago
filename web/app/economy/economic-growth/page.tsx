@@ -9,6 +9,7 @@
  * and the calendar-adjusted production variant) is flagged in the page notes
  * — it would need a separate TÜİK Excel scraper.
  */
+import { ReportDirectory, ReportHeader, SectorContents, SectorFooter, SectorGrid, SectorMetrics, SectorOpening, SectorPanel, SectorReport, SectorSection } from "@/app/components/sector-report";
 import { localizeMetadata } from "@/i18n/metadata";
 import { useText } from "@/i18n/use-text";
 import { getText } from "@/i18n/server";
@@ -17,7 +18,6 @@ import Link from "next/link";
 import { getGrowthData, type GrowthTable } from "@/app/lib/growth";
 import { type BarRow } from "@/app/lib/bop";
 import {
-  Section,
   Stat,
   Table,
   TableHeader,
@@ -29,15 +29,10 @@ import {
   toneFor,
 } from "@/app/components/ui";
 import {
-  Colophon,
-  Depth,
-  DeskHeader,
   Flags,
   Movers,
-  SecHead,
   Transmission,
   Vital,
-  Vitals,
   type Flag,
   type MoverRow,
   type TransmissionItem,
@@ -350,22 +345,18 @@ export default async function EconomicGrowthPage() {
   ];
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-6 lg:px-9">
-      <DeskHeader
-        title={tx("Economic Growth")}
+    <SectorReport>
+      <ReportHeader
+        crumbs={[{ label: "Markets & Macro" }, { label: "Economy", href: "/economy" }, { label: "Economic growth" }]}
+        title={tx("Economic growth")}
+        description={tx("GDP from TÜİK's quarterly national accounts: growth, what contributed to it, and value added by sector, from chain-linked volume indices.")}
         record={
           <>{tx("Record ")}<b className="font-normal text-foreground">{tx(d.asOfLabel || "—")}</b>{tx(" · quarterly TÜİK national accounts · chain-linked volume, y/y from the index")}</>
         }
-        right="every figure computed from source series"
       />
-
-      {/* ── The vitals ─────────────────────────────────────────────────── */}
-      <SecHead
-        title={tx("The vitals")}
-        meta={tx("headline · level · what added · what subtracted")}
-        className="mb-2.5 mt-6"
-      />
-      <Vitals cols={5}>
+      <SectorContents sections={[{"id": "overview", "label": "Overview"}, {"id": "record", "label": "Record"}, {"id": "flags", "label": "Monitoring"}, {"id": "gdp-growth-and-contributions", "label": "GDP growth and contributions"}, {"id": "production-side", "label": "Production side"}, {"id": "expenditure-side", "label": "Expenditure side"}]} controls={<GlobalRangeSelector compact />} />
+      <SectorOpening>
+      <SectorMetrics>
         <Vital
           label={tx("GDP growth, y/y")}
           value={gdpNow != null ? gdpNow.toFixed(1) : "—"}
@@ -452,43 +443,31 @@ export default async function EconomicGrowthPage() {
             )
           }
         />
-      </Vitals>
+      </SectorMetrics>
+      <Takeaway data={read} variant="report" />
+      </SectorOpening>
 
-      {/* ── The Read ──────────────────────────────────────────────────── */}
-      <div className="mt-7">
-        <Takeaway data={read} variant="desk" />
-      </div>
+      <SectorSection id="record" title={tx("The record")}>
+        <SectorGrid ratio="wide-right">
+          <SectorPanel title={tx("The expenditure side")} description={tx("Y/y %, chain-linked volume, from one national-accounts release.")}>
+            <Movers from={prevQuarter} to={latestQuarter} rows={movers} />
+          </SectorPanel>
+          <SectorPanel title={tx("Transmission")} description={tx("How this reaches the banks, computed.")}>
+            <Transmission items={transmission} />
+          </SectorPanel>
+        </SectorGrid>
+      </SectorSection>
 
-      {/* ── Movers | Transmission ─────────────────────────────────────── */}
-      <div className="mt-8 grid grid-cols-1 gap-x-9 gap-y-7 lg:grid-cols-[5fr_7fr]">
-        <div>
-          <SecHead
-            title={tx("The expenditure side")}
-            meta={tx("y/y %, chain-volume · one national-accounts release")}
-            className="mb-2.5"
-          />
-          <Movers from={prevQuarter} to={latestQuarter} rows={movers} />
-        </div>
-        <div>
-          <SecHead title={tx("Transmission")} meta={tx("output → the banks · computed")} className="mb-2.5" />
-          <Transmission items={transmission} />
-        </div>
-      </div>
-
-      {/* ── Flags ─────────────────────────────────────────────────────── */}
-      <div className="mt-8">
-        <div>
-          <SecHead title={tx("Flags")} meta={tx("rules printed whether or not they fire")} className="mb-2.5" />
+      <SectorSection id="flags" title={tx("Monitoring")} description={tx("Each rule is printed whether or not it fires.")}>
+        <SectorPanel>
           <Flags
             flags={flagList}
             showCleared
+            variant="report"
             quietNote="Every growth rule below was tested against the latest national accounts and none tripped."
           />
-        </div>
-      </div>
-
-      {/* ── In depth — the evidence layer ──────────────────────────────── */}
-      <Depth action={<GlobalRangeSelector />}>
+        </SectorPanel>
+      </SectorSection>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Stat
             label={tx("GDP growth · y/y")}
@@ -511,8 +490,9 @@ export default async function EconomicGrowthPage() {
         {/* Five hardcoded numbers, a hardcoded quarter and three directional claims —
             all of them sitting in d.s2, which is the chart's own data prop one line
             below. The moment 2026-Q2 printed, the chart moved and the sentence did not. */}
-        <Section
-          title={tx("GDP Growth & Contributions")}
+        <SectorSection
+          id="gdp-growth-and-contributions"
+          title={tx("GDP growth and contributions")}
           description={tx(growthRead ?? "GDP growth and the expenditure contributions behind it, y/y.")}
         >
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -539,10 +519,11 @@ export default async function EconomicGrowthPage() {
               />
             </ChartCard>
           </div>
-        </Section>
+        </SectorSection>
 
-        <Section
-          title={tx("Production Side")}
+        <SectorSection
+          id="production-side"
+          title={tx("Production side")}
           description={
             tx(sectorRead ??
             "Gross value added by activity, y/y %. Figures use the unadjusted chain-volume index (see table note).")
@@ -566,10 +547,11 @@ export default async function EconomicGrowthPage() {
             table={d.prodTable}
             note="y/y from the unadjusted chain-volume index. TÜİK headlines a few sub-sectors (industry, manufacturing, services, public admin) on the calendar-adjusted series, which EVDS does not publish — those rows can differ by up to ~1.5 pp; the GDP total matches exactly."
           />
-        </Section>
+        </SectorSection>
 
-        <Section
-          title={tx("Expenditure Side")}
+        <SectorSection
+          id="expenditure-side"
+          title={tx("Expenditure side")}
           description={tx("Demand components, y/y %. Consumption-by-durability and investment-by-type come from TÜİK's national-accounts detail (not in EVDS); government and the aggregates from EVDS.")}
         >
           {d.hasTuik && (
@@ -616,15 +598,18 @@ export default async function EconomicGrowthPage() {
             table={d.expTable}
             note="Top-level expenditure aggregates from EVDS. The durable/semi/non-durable consumption (Şekil 5) and construction/machinery/other investment (Şekil 4) detail above is ingested from TÜİK's national-accounts Excel (chain-volume index, 2009=100; y/y derived)."
           />
-        </Section>
+        </SectorSection>
 
         <p className="text-xs text-muted-foreground">
           <Link href="/economy" className="text-primary hover:underline">{tx("← Economy")}</Link>{" "}{tx("· Source: TÜİK (TurkStat) quarterly national accounts via EVDS.")}{" "}
           <Link href="/economy/balance-of-payments" className="text-primary hover:underline">{tx("Balance of Payments →")}</Link>
         </p>
-      </Depth>
 
-      <Colophon>{tx("Compiled, not written — GDP growth, contributions and sectoral value added computed from TÜİK quarterly national accounts (chain-linked volume indices) via TCMB EVDS, plus the TÜİK national-accounts Excel detail for consumption and investment breakdowns. Contributions use the additive approximation; inventories are the residual. No forecasts. Analytical information, not investment advice.")}</Colophon>
-    </main>
+      <ReportDirectory
+        title="Related"
+        links={[{"href": "/economy", "title": "Economy", "description": "The whole backdrop on one page"}, {"href": "/credit", "title": "Credit", "description": "Loan growth, mix and FX share"}, {"href": "/asset-quality", "title": "Asset quality", "description": "Non-performing loans and provisions"}]}
+      />
+      <SectorFooter />
+    </SectorReport>
   );
 }
