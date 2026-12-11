@@ -11,7 +11,7 @@ import { ThemeToggle } from "./ui/theme-toggle";
 import LanguageSwitcher from "./LanguageSwitcher";
 
 type NavChild = { href: string; label: string };
-type NavItem = { href: string; label: string; children?: NavChild[] };
+type NavItem = { href: string; label: string; blurb?: string; children?: NavChild[] };
 type NavSection = { id: string; label: string; items: NavItem[] };
 
 const SECTIONS: NavSection[] = [
@@ -22,35 +22,35 @@ const SECTIONS: NavSection[] = [
       // FSR story order (spine S1→S7): size → credit → funding → liquidity →
       // asset quality → solvency → earnings. Digital lives under Markets &
       // Macro (structure/context, not a CAMELS vital — audit: relocate).
-      { href: "/", label: "Overview" },
-      { href: "/credit", label: "Credit" },
+      { href: "/", label: "Overview", blurb: "The sector at a glance, live" },
+      { href: "/credit", label: "Credit", blurb: "Loan growth, mix and FX share" },
       // Funding and liquidity merges Deposits, Liquidity and Market Risk's
       // repricing gap; the three old pages are its detail (reference) layer.
-      { href: "/funding", label: "Funding and liquidity" },
-      { href: "/asset-quality", label: "Asset Quality" },
-      { href: "/capital", label: "Capital" },
-      { href: "/profitability", label: "Profitability" },
+      { href: "/funding", label: "Funding and liquidity", blurb: "Deposits, loan/deposit and liquidity buffers" },
+      { href: "/asset-quality", label: "Asset Quality", blurb: "Problem loans, Stage 2 and coverage" },
+      { href: "/capital", label: "Capital", blurb: "Capital adequacy, CET1 and leverage" },
+      { href: "/profitability", label: "Profitability", blurb: "Returns, margins and costs" },
     ],
   },
   {
     id: "banks",
     label: "By Bank",
     items: [
-      { href: "/banks", label: "Banks" },
-      { href: "/cross-bank", label: "Compare" },
+      { href: "/banks", label: "Banks", blurb: "Every bank’s audited filings" },
+      { href: "/cross-bank", label: "Compare", blurb: "Banks side by side, metric by metric" },
       // /products is intentionally UNLISTED — reachable by direct URL, but kept
       // out of the nav, the sitemap and search (noindex). Don't re-add it here.
-      { href: "/ownership", label: "Ownership" },
-      { href: "/actions", label: "Actions" },
+      { href: "/ownership", label: "Ownership", blurb: "Shareholders and subsidiaries" },
+      { href: "/actions", label: "Actions", blurb: "Buybacks, issues and capital events" },
     ],
   },
   {
     id: "markets",
     label: "Markets & Macro",
     items: [
-      { href: "/rates", label: "Rates" },
-      { href: "/funds", label: "Funds" },
-      { href: "/digital", label: "Digital" },
+      { href: "/rates", label: "Rates", blurb: "Policy, loan and deposit rates" },
+      { href: "/funds", label: "Funds", blurb: "Mutual and pension funds" },
+      { href: "/digital", label: "Digital", blurb: "Digital and mobile banking" },
       {
         href: "/non-bank",
         label: "Non-Bank",
@@ -77,9 +77,9 @@ const SECTIONS: NavSection[] = [
     id: "more",
     label: "More",
     items: [
-      { href: "/regulation", label: "Regulation" },
+      { href: "/regulation", label: "Regulation", blurb: "Rules and what changed" },
       // The reference layer's front door: sources, definitions, downloads, API.
-      { href: "/data", label: "Data and methods" },
+      { href: "/data", label: "Data and methods", blurb: "Sources, definitions and the API" },
       {
         href: "/news",
         label: "News",
@@ -94,7 +94,7 @@ const SECTIONS: NavSection[] = [
 
 /** Does `pathname` sit at or beneath `href`? The root only matches itself. */
 // The funding chapter's detail pages are off the menu; they mark their chapter.
-const NAV_ALIASES: Record<string, string> = { "/deposits": "/funding", "/liquidity": "/funding", "/market-risk": "/funding", "/methodology": "/data" };
+const NAV_ALIASES: Record<string, string> = { "/deposits": "/funding", "/liquidity": "/funding", "/market-risk": "/funding", "/methodology": "/data", "/about": "/data", "/privacy": "/data" };
 
 function covers(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
@@ -165,59 +165,70 @@ function Brand() {
   );
 }
 
-/** One section's pages, laid out as columns in the open desktop panel. */
-function SectionPanel({
-  section,
-  pathname,
-  onNavigate,
-}: {
-  section: NavSection;
-  pathname: string;
-  onNavigate: () => void;
-}) {
+/**
+ * One section's pages, as the card that drops from its button. Plain pages
+ * form the first column, each with a line on what it holds; a page with
+ * sub-pages (Economy, Non-Bank, News) becomes a titled group in a second
+ * column, so the card stays a compact list rather than a full-width sheet.
+ */
+function MenuCard({ section, pathname, onNavigate }: { section: NavSection; pathname: string; onNavigate: () => void }) {
   const tx = useText();
   const active = bestMatch(pathname, section.items.flatMap(hrefsOf));
+  const pages = section.items.filter((i) => !i.children);
+  const groups = section.items.filter((i) => i.children);
   return (
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-x-8 gap-y-1">
-      {section.items.map((item) => (
-        <li key={item.href} className="flex flex-col">
-          {item.children ? (
-            <>
-              <span className="px-3 pb-1 pt-2 text-[15px] font-semibold text-foreground">{tx(item.label)}</span>
+    <div className={cn("grid gap-x-2 p-2", groups.length ? "w-[36rem] grid-cols-[1fr_13rem]" : "w-[22rem]")}>
+      <ul className="flex flex-col">
+        {pages.map((item) => {
+          const on = active === item.href;
+          return (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                aria-current={on ? "page" : undefined}
+                onClick={onNavigate}
+                className="group/item flex flex-col gap-0.5 rounded-md px-3 py-2.5 outline-none transition-colors duration-100 hover:bg-accent focus-visible:bg-accent"
+              >
+                <span className={cn("flex items-center gap-2 text-[14px] font-semibold leading-tight", on ? "text-primary" : "text-foreground")}>
+                  {tx(item.label)}
+                  {on && <span aria-hidden className="size-1.5 rounded-full bg-primary" />}
+                </span>
+                {item.blurb && <span className="text-[12.5px] leading-snug text-muted-foreground">{tx(item.blurb)}</span>}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {groups.length > 0 && (
+        <div className="flex flex-col gap-3 border-l border-hair py-1 pl-2">
+          {groups.map((g) => (
+            <div key={g.href} className="flex flex-col">
+              <span className="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">{tx(g.label)}</span>
               <ul className="flex flex-col">
-                {item.children.map((c) => (
-                  <li key={c.href}>
-                    <Link
-                      href={c.href}
-                      aria-current={active === c.href ? "page" : undefined}
-                      onClick={onNavigate}
-                      className={cn(
-                        "block rounded-md px-3 py-1.5 text-[14px] transition-colors hover:bg-accent",
-                        active === c.href ? "font-semibold text-primary" : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {tx(c.label)}
-                    </Link>
-                  </li>
-                ))}
+                {g.children!.map((c) => {
+                  const on = active === c.href;
+                  return (
+                    <li key={c.href}>
+                      <Link
+                        href={c.href}
+                        aria-current={on ? "page" : undefined}
+                        onClick={onNavigate}
+                        className={cn(
+                          "block rounded-md px-3 py-1.5 text-[13.5px] outline-none transition-colors duration-100 hover:bg-accent focus-visible:bg-accent",
+                          on ? "font-semibold text-primary" : "text-foreground",
+                        )}
+                      >
+                        {tx(c.label)}
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
-            </>
-          ) : (
-            <Link
-              href={item.href}
-              aria-current={active === item.href ? "page" : undefined}
-              onClick={onNavigate}
-              className={cn(
-                "block rounded-md px-3 py-2 text-[15px] font-semibold transition-colors hover:bg-accent",
-                active === item.href ? "text-primary" : "text-foreground",
-              )}
-            >
-              {tx(item.label)}
-            </Link>
-          )}
-        </li>
-      ))}
-    </ul>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -279,7 +290,7 @@ function SectionLinks({ items, rowActive, pathname, asof }: { items: readonly Se
                   href={SECTOR_HREFS.has(item.href) && asof ? `${item.href}?asof=${asof}` : item.href}
                   aria-current={active && pathname === item.href ? "page" : undefined}
                   className={cn(
-                    "shrink-0 whitespace-nowrap border-b-[3px] pb-2.5 pt-3 text-[14px] transition-colors",
+                    "flex shrink-0 items-center whitespace-nowrap border-b-2 pt-0.5 text-[13.5px] transition-colors duration-150",
                     active
                       ? "border-primary font-semibold text-foreground"
                       : "border-transparent font-medium text-muted-foreground hover:text-foreground",
@@ -298,24 +309,60 @@ function SectionLinksAsOf(props: { items: readonly SectionItem[]; rowActive: str
   return <SectionLinks {...props} asof={asof && /^\d{4}-\d{2}$/.test(asof) ? asof : null} />;
 }
 
+/** How long the pointer must rest on a section button before its menu opens,
+ *  and how long it may stray before the menu closes. Short enough to feel
+ *  immediate, long enough that sweeping across the bar opens nothing. */
+const OPEN_DELAY = 90;
+const CLOSE_DELAY = 180;
+
 export default function Nav() {
   const tx = useText();
   const pathname = usePathname() ?? "/";
   const here = locate(pathname);
   const [menu, setMenu] = React.useState<string | null>(null);
+  // Whether the open card appeared from nothing (fade in) or replaced another
+  // card (swap in place, no second animation).
+  const [fresh, setFresh] = React.useState(true);
   const [drawer, setDrawer] = React.useState(false);
-  const headerRef = React.useRef<HTMLElement>(null);
+  const chromeRef = React.useRef<HTMLDivElement>(null);
   const closeRef = React.useRef<HTMLButtonElement>(null);
+  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Close the panel and the drawer whenever the route changes (links, back/forward).
+  const clearTimer = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  const menuRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    menuRef.current = menu;
+  }, [menu]);
+  const show = React.useCallback((id: string | null) => {
+    setFresh(menuRef.current === null);
+    setMenu(id);
+  }, []);
+
+  // Close the menu and the drawer whenever the route changes.
   React.useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMenu(null);
     setDrawer(false);
   }, [pathname]);
 
-  // An open panel closes on Escape (focus returns to its trigger) or on a
-  // click anywhere outside the header.
+  // The header's height is published as --nav-h, so a page's own sticky
+  // toolbar docks directly under it instead of sliding beneath.
+  React.useEffect(() => {
+    const el = chromeRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty("--nav-h", `${el.offsetHeight}px`);
+    publish();
+    const ro = new ResizeObserver(publish);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // An open menu closes on Escape (focus returns to its button) or on a
+  // pointer press anywhere outside the header.
   React.useEffect(() => {
     if (!menu) return;
     const onKey = (e: KeyboardEvent) => {
@@ -324,7 +371,7 @@ export default function Nav() {
       setMenu(null);
     };
     const onPointer = (e: PointerEvent) => {
-      if (!headerRef.current?.contains(e.target as Node)) setMenu(null);
+      if (!chromeRef.current?.contains(e.target as Node)) setMenu(null);
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onPointer);
@@ -333,6 +380,8 @@ export default function Nav() {
       document.removeEventListener("pointerdown", onPointer);
     };
   }, [menu]);
+
+  React.useEffect(() => clearTimer, []);
 
   // Lock background scroll while the phone drawer is open; Escape closes it.
   React.useEffect(() => {
@@ -350,114 +399,125 @@ export default function Nav() {
     };
   }, [drawer]);
 
-  const open = SECTIONS.find((s) => s.id === menu) ?? null;
   const rowActive = here ? bestMatch(pathname, here.section.items.map((i) => i.href)) : null;
 
   return (
     <>
-      {/* The bar scrolls away on desktop — pages pin their own headers and
-          toolbars to top:0 there. On phones it stays, as the rail's mobile bar
-          did, so the menu button is always in reach. */}
-      <header ref={headerRef} className="relative z-30 border-b border-border bg-card max-lg:sticky max-lg:top-0">
-        <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center gap-4 px-4 sm:px-6 lg:gap-8 lg:px-9">
-          <Brand />
-          <nav aria-label={tx("Primary")} className="hidden h-full items-stretch gap-1 lg:flex">
-            {SECTIONS.map((s) => {
-              const current = here?.section.id === s.id;
-              const expanded = menu === s.id;
-              return (
-                <button
-                  key={s.id}
-                  id={`nav-trigger-${s.id}`}
-                  type="button"
-                  aria-expanded={expanded}
-                  aria-controls={`nav-panel-${s.id}`}
-                  onClick={() => setMenu(expanded ? null : s.id)}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 border-b-[3px] px-3 pt-[3px] text-[15px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                    current ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
-                    expanded && "text-foreground",
-                  )}
-                >
-                  {tx(s.label)}
-                  <ChevronDown aria-hidden className={cn("size-4 transition-transform", expanded && "rotate-180")} />
-                </button>
-              );
-            })}
-          </nav>
-          <div className="ml-auto flex items-center gap-1">
-            <LanguageSwitcher />
-            <ThemeToggle />
-            <button
-              type="button"
-              aria-label={tx("Open navigation menu")}
-              aria-expanded={drawer}
-              onClick={() => setDrawer(true)}
-              className="inline-flex size-10 items-center justify-center rounded-md text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
-            >
-              <Menu className="size-5" />
-            </button>
-          </div>
-        </div>
-
-        {open && (
-          // Dims the page under the open panel: on the dark theme panel and
-          // page are the same surface, and a shadow alone doesn't part them.
-          // Inside the header, so the outside-click handler doesn't see it —
-          // it closes the panel itself.
-          <div
-            aria-hidden
-            onClick={() => setMenu(null)}
-            className="absolute inset-x-0 top-full hidden h-screen bg-foreground/10 lg:block dark:bg-black/50"
-          />
-        )}
-        {open && (
-          <div
-            id={`nav-panel-${open.id}`}
-            role="region"
-            aria-labelledby={`nav-trigger-${open.id}`}
-            className="absolute inset-x-0 top-full hidden border-b border-border bg-card shadow-sheet lg:block"
-          >
-            <div className="mx-auto w-full max-w-[1440px] px-6 py-6">
-              <SectionPanel section={open} pathname={pathname} onNavigate={() => setMenu(null)} />
-            </div>
-          </div>
-        )}
-      </header>
-
-      {/* Where you are: the current section's pages, always visible. Replaces
-          the rail's expanded group. Routes outside the nav (about, methodology,
-          privacy, a bank's own page tabs) show no row. */}
-      {here && (
-        <nav aria-label={tx(here.section.label)} className="border-b border-border bg-card">
-          <div className="mx-auto flex w-full max-w-[1440px] gap-6 overflow-x-auto px-4 sm:px-6 lg:px-9">
-            <React.Suspense fallback={<SectionLinks items={here.section.items} rowActive={rowActive} pathname={pathname} asof={null} />}>
-              <SectionLinksAsOf items={here.section.items} rowActive={rowActive} pathname={pathname} />
-            </React.Suspense>
-          </div>
-          {here.item.children && (
-            <div className="border-t border-hair bg-background">
-              <div className="mx-auto flex w-full max-w-[1440px] gap-5 overflow-x-auto px-4 sm:px-6 lg:px-9">
-                {here.item.children.map((c) => (
-                  <Link
-                    key={c.href}
-                    href={c.href}
-                    aria-current={here.child === c.href ? "page" : undefined}
-                    className={cn(
-                      "shrink-0 whitespace-nowrap py-2 text-[13px] transition-colors",
-                      here.child === c.href
-                        ? "font-semibold text-primary"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
+      {/* One piece, pinned on every page and every screen: the bar and the
+          current section's row never scroll away and never change shape
+          between pages. Pages dock their own toolbars under it (--nav-h). */}
+      <div ref={chromeRef} className="sticky top-0 z-30">
+        <header className="border-b border-border bg-card">
+          <div className="mx-auto flex h-14 w-full max-w-[1440px] items-center gap-4 px-4 sm:px-6 lg:gap-8 lg:px-9">
+            <Brand />
+            <nav aria-label={tx("Primary")} className="hidden h-full items-stretch gap-0.5 lg:flex">
+              {SECTIONS.map((s) => {
+                const current = here?.section.id === s.id;
+                const expanded = menu === s.id;
+                return (
+                  <div
+                    key={s.id}
+                    className="relative flex"
+                    onPointerEnter={(e) => {
+                      if (e.pointerType !== "mouse") return;
+                      clearTimer();
+                      if (menu && menu !== s.id) show(s.id);
+                      else if (!menu) timer.current = setTimeout(() => show(s.id), OPEN_DELAY);
+                    }}
+                    onPointerLeave={(e) => {
+                      if (e.pointerType !== "mouse") return;
+                      clearTimer();
+                      timer.current = setTimeout(() => setMenu(null), CLOSE_DELAY);
+                    }}
                   >
-                    {tx(c.label)}
-                  </Link>
-                ))}
-              </div>
+                    <button
+                      id={`nav-trigger-${s.id}`}
+                      type="button"
+                      aria-expanded={expanded}
+                      aria-controls={`nav-menu-${s.id}`}
+                      onClick={() => {
+                        clearTimer();
+                        show(expanded ? null : s.id);
+                      }}
+                      className={cn(
+                        "relative inline-flex items-center gap-1 px-3 text-[14.5px] font-semibold outline-none transition-colors duration-150",
+                        "after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-sm after:transition-colors after:duration-150",
+                        current ? "text-foreground after:bg-primary" : "text-muted-foreground after:bg-transparent hover:text-foreground",
+                        expanded && "text-foreground",
+                        "focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                      )}
+                    >
+                      {tx(s.label)}
+                      <ChevronDown
+                        aria-hidden
+                        className={cn("size-3.5 opacity-60 transition-transform duration-200 ease-out", expanded && "rotate-180 opacity-100")}
+                      />
+                    </button>
+                    {expanded && (
+                      <div
+                        id={`nav-menu-${s.id}`}
+                        role="region"
+                        aria-labelledby={`nav-trigger-${s.id}`}
+                        className={cn(
+                          "absolute left-0 top-full z-40 pt-2",
+                          fresh && "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-150 motion-safe:ease-out",
+                        )}
+                      >
+                        <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sheet">
+                          <MenuCard section={s} pathname={pathname} onNavigate={() => setMenu(null)} />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </nav>
+            <div className="ml-auto flex items-center gap-1">
+              <LanguageSwitcher />
+              <ThemeToggle />
+              <button
+                type="button"
+                aria-label={tx("Open navigation menu")}
+                aria-expanded={drawer}
+                onClick={() => setDrawer(true)}
+                className="inline-flex size-10 items-center justify-center rounded-md text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+              >
+                <Menu className="size-5" />
+              </button>
             </div>
-          )}
-        </nav>
-      )}
+          </div>
+        </header>
+
+        {/* Where you are: the current section's pages, always visible. */}
+        {here && (
+          <nav aria-label={tx(here.section.label)} className="border-b border-border bg-card">
+            <div className="mx-auto flex h-11 w-full max-w-[1440px] items-stretch gap-6 overflow-x-auto px-4 [scrollbar-width:none] sm:px-6 lg:px-9">
+              <React.Suspense fallback={<SectionLinks items={here.section.items} rowActive={rowActive} pathname={pathname} asof={null} />}>
+                <SectionLinksAsOf items={here.section.items} rowActive={rowActive} pathname={pathname} />
+              </React.Suspense>
+            </div>
+            {here.item.children && (
+              <div className="border-t border-hair bg-background">
+                <div className="mx-auto flex h-9 w-full max-w-[1440px] items-center gap-5 overflow-x-auto px-4 [scrollbar-width:none] sm:px-6 lg:px-9">
+                  {here.item.children.map((c) => (
+                    <Link
+                      key={c.href}
+                      href={c.href}
+                      aria-current={here.child === c.href ? "page" : undefined}
+                      className={cn(
+                        "shrink-0 whitespace-nowrap text-[13px] transition-colors duration-150",
+                        here.child === c.href ? "font-semibold text-primary" : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {tx(c.label)}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+          </nav>
+        )}
+      </div>
 
       {/* Phone drawer */}
       {drawer && (

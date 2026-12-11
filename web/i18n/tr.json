@@ -4945,5 +4945,20 @@
   "{0} — at the median.": "{0} — medyan düzeyinde.",
   " Real return {0}%.": " Reel getiri %{0}.",
   "{0}. At the median margin.": "{0}. Medyan marj düzeyinde.",
-  "{0}. At the median.": "{0}. Medyan düzeyinde."
+  "{0}. At the median.": "{0}. Medyan düzeyinde.",
+  "The sector at a glance, live": "Sektöre canlı bir bakış",
+  "Loan growth, mix and FX share": "Kredi büyümesi, dağılımı ve YP payı",
+  "Deposits, loan/deposit and liquidity buffers": "Mevduat, kredi/mevduat ve likidite tamponları",
+  "Problem loans, Stage 2 and coverage": "Takipteki krediler, 2. aşama ve karşılıklar",
+  "Capital adequacy, CET1 and leverage": "Sermaye yeterliliği, ana sermaye ve kaldıraç",
+  "Returns, margins and costs": "Getiriler, marjlar ve giderler",
+  "Every bank’s audited filings": "Her bankanın denetimli finansal raporları",
+  "Banks side by side, metric by metric": "Bankalar yan yana, gösterge gösterge",
+  "Shareholders and subsidiaries": "Ortaklar ve iştirakler",
+  "Buybacks, issues and capital events": "Geri alımlar, ihraçlar ve sermaye işlemleri",
+  "Policy, loan and deposit rates": "Politika, kredi ve mevduat faizleri",
+  "Mutual and pension funds": "Yatırım ve emeklilik fonları",
+  "Digital and mobile banking": "Dijital ve mobil bankacılık",
+  "Rules and what changed": "Kurallar ve neyin değiştiği",
+  "Sources, definitions and the API": "Kaynaklar, tanımlar ve API"
 }

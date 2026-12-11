@@ -214,6 +214,11 @@
 
   html {
     -webkit-text-size-adjust: 100%;
+    /* The pinned header's height (Nav.tsx measures and publishes it; this is
+       the bar plus the section row before it does). Pages dock their own
+       sticky toolbars at top: var(--nav-h), and in-page anchors land below it. */
+    --nav-h: 102px;
+    scroll-padding-top: var(--nav-h);
   }
 
   body {
