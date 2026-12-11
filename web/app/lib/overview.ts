@@ -15,7 +15,9 @@ import { realRate } from "./real-terms";
 
 type Translate = (text: string, slots?: Record<string | number, unknown>) => string;
 
-export const pct = (v: number | null | undefined, d: number) => (v == null ? "—" : `${v.toFixed(d)}%`);
+// A true minus sign, as on the signed changes beside it ("−2.3%", not "-2.3%").
+export const pct = (v: number | null | undefined, d: number) =>
+  v == null ? "—" : `${v < 0 && Number(v.toFixed(d)) !== 0 ? "−" : ""}${Math.abs(v).toFixed(d)}%`;
 export const signedPt = (v: number, d: number) => `${v < 0 ? "−" : "+"}${Math.abs(v).toFixed(d)} pp`;
 
 export interface Tile {
@@ -121,7 +123,10 @@ export function whatChanged(d: ChangeInputs, tx: Translate): Change[] {
   return out.slice(0, 4);
 }
 
-const periodLabel = (p: string | null) => (p && /Q[1-4]$/.test(p) ? p : monthLabel(p));
+const periodLabel = (p: string | null) => {
+  const q = p ? /^(\d{4})Q([1-4])$/.exec(p) : null;
+  return q ? `Q${q[2]} ${q[1]}` : monthLabel(p);
+};
 
 /**
  * One chapter "What changed" line for a series already cut at `month`: a run

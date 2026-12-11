@@ -59,7 +59,7 @@ describe("metricChange", () => {
   });
   it("labels a quarterly comparison by its quarter and leaves out missing operands", () => {
     const q = [m("2024Q2", 10), m("2025Q2", 12)];
-    expect(metricChange("Stage 2 share", q, "2025-06", "2024-06", 1, en, false)?.text).toBe("is 12.0%, +2.0 pp against 2024Q2.");
+    expect(metricChange("Stage 2 share", q, "2025-06", "2024-06", 1, en, false)?.text).toBe("is 12.0%, +2.0 pp against Q2 2024.");
     expect(metricChange("Stage 2 share", [m("2025Q2", 12)], "2025-06", "2024-06", 1, en, false)).toBeNull();
   });
 });

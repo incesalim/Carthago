@@ -115,6 +115,19 @@ describe("engine", () => {
   it("skips a month it cannot form honestly", () => {
     expect(engine(p, [])).toHaveLength(0);
   });
+
+  it("uses trailing-twelve-month flows, so January does not reset", () => {
+    // 2025: 0.5trn of deposit interest a month. Jan 2026 pays 1trn alone; the
+    // YTD-annualized rate would jump to 12trn/yr, the TTM rate is 6.5trn.
+    const rows: PnlRow[] = [
+      pnl({ year: 2025, month: 1, dep_int: 0.5 * T, net: 0.1 * T }),
+      pnl({ year: 2025, month: 12, dep_int: 6 * T, net: 1.2 * T }),
+      pnl({ year: 2026, month: 1, dep_int: 1 * T, net: 0.1 * T }),
+    ];
+    const e = engine(rows, bs).find((x) => x.period === "2026-01")!;
+    expect(e.paidOnTime).toBeCloseTo(32.5, 1); // 6.5 ÷ 20
+    expect(engine(rows, bs).some((x) => x.period === "2025-01")).toBe(false);
+  });
 });
 
 describe("avgStock / costIncome", () => {

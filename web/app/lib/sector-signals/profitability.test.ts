@@ -6,8 +6,11 @@ const T = 1e6;
 const cpi = Array.from({ length: 30 }, (_, i) => ({ period_date: new Date(Date.UTC(2024, i, 1)).toISOString().slice(0, 10), value: 100 * Math.pow(1.2, i / 12) }));
 const june: PnlRow = { year: 2026, month: 6, dep_int: T, nii: 3 * T, prov: 0.5 * T, fees: T, opex: 3 * T, other: 0.1 * T, tax: 0.1 * T, net: 0.5 * T };
 const may: PnlRow = Object.fromEntries(Object.entries(june).map(([name, value]) => [name, name === "year" ? value : name === "month" ? 5 : value! * 5 / 6])) as unknown as PnlRow;
+// The prior year, so the funding engine can form trailing-twelve-month flows:
+// June 2026 TTM = June 2026 YTD + Dec 2025 − June 2025 = 2× the June YTD.
+const prior: PnlRow[] = [{ ...june, year: 2025 }, Object.fromEntries(Object.entries(june).map(([name, value]) => [name, name === "year" ? 2025 : name === "month" ? 12 : value! * 2])) as unknown as PnlRow];
 const input: ProfitabilitySignalInputs = {
-  roe: [{ period: "2026-06", value: 10 }], cpi, pnl: [may, june],
+  roe: [{ period: "2026-06", value: 10 }], cpi, pnl: [...prior, may, june],
   deposits: [{ year: 2026, month: 6, demand: 10 * T, time_dep: 10 * T, total_dep: 20 * T, equity: 5 * T }],
 };
 const read = (code: string, overrides: Partial<ProfitabilitySignalInputs> = {}) => evaluateProfitabilitySignals({ ...input, ...overrides }).find(row => row.id === `profitability:${code}`)!;
@@ -19,13 +22,13 @@ describe("profitability research signals", () => {
     expect(rows.every(row => row.state === "unavailable")).toBe(true);
   });
 
-  it("retains the annualized funding arithmetic and strict profit threshold", () => {
+  it("retains the trailing-twelve-month funding arithmetic and strict profit threshold", () => {
     const signal = read("free-funding");
     expect(signal.state).toBe("active");
     expect(signal.facts.find(f => f.key === "funding-value")?.value).toBeCloseTo(2);
     expect(signal.facts.find(f => f.key === "cost-profit-ratio")?.value).toBeCloseTo(2);
-    expect(read("free-funding", { pnl: [may, { ...june, dep_int: 0.5 * T }] }).state).toBe("clear");
-    expect(read("free-funding", { pnl: [may, { ...june, dep_int: null }] }).state).toBe("unavailable");
+    expect(read("free-funding", { pnl: [...prior, may, { ...june, dep_int: 0 }] }).state).toBe("clear"); // TTM 1trn: cost = profit, not above it
+    expect(read("free-funding", { pnl: [...prior, may, { ...june, dep_int: null }] }).state).toBe("unavailable");
   });
 
   it("uses same-month CPI for Fisher ROE and preserves separately dated latest readings", () => {
@@ -64,7 +67,7 @@ describe("profitability research signals", () => {
     const signal = read("savers-below-cpi");
     expect(signal.state).toBe("active");
     expect(signal.facts.find(f => f.key === "nominal-gap")?.value).toBeCloseTo(-10);
-    expect(read("savers-below-cpi", { pnl: [may, { ...june, dep_int: 3 * T }] }).state).toBe("clear");
+    expect(read("savers-below-cpi", { pnl: [...prior, may, { ...june, dep_int: 3 * T }] }).state).toBe("clear");
   });
 
   it("keeps the reconciliation tolerance and never zero-fills undisclosed components", () => {

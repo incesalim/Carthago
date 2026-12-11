@@ -19,7 +19,7 @@ import {
  */
 import { readAsOf } from "@/app/lib/as-of-server";
 import { shiftMonth } from "@/app/lib/as-of";
-import { metricChange } from "@/app/lib/overview";
+import { metricChange, pct } from "@/app/lib/overview";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
@@ -64,7 +64,7 @@ const DEPOSITS = "4.0.1";
 const LOANS = { category: "krediler", item_id: "1.0.1" };
 const DEMAND_PARTS = ["4.0.3", "4.0.6", "4.0.9"];
 
-const fmtPct = (v: number | null | undefined, d = 1) => (v == null ? "—" : `${v.toFixed(d)}%`);
+const fmtPct = (v: number | null | undefined, d = 1) => pct(v, d);
 
 function weekLabel(p: string | null | undefined, withYear = true): string {
   const m = p ? /^\d{4}-\d{2}-(\d{2})/.exec(p) : null;
@@ -178,7 +178,9 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
   // ---- what changed — computed lines at the chapter's month ----------------
   // Weekly and quarterly series: no "months in a row" runs, each line is the
   // change against the same month a year earlier.
-  const chapterMonth = asOf?.month ?? depSector.at(-1)?.period.slice(0, 7) ?? "";
+  // At the latest view the weekly bulletin runs past the monthly calendar that
+  // sets asOf.month, so the chapter month is the last weekly print's month.
+  const chapterMonth = (asOf && asOf.month !== asOf.latest ? asOf.month : null) ?? depSector.at(-1)?.period.slice(0, 7) ?? "";
   const compare12 = shiftMonth(chapterMonth, -12);
   const changes = chapterMonth
     ? [
@@ -330,7 +332,7 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
           />
           <SectorTrend
             data={yoyAll}
-            seriesLabels={WEEKLY_BANK_TYPE_LABELS}
+            seriesLabels={Object.fromEntries(growthCodes.map((c) => [c, WEEKLY_BANK_TYPE_LABELS[c]]))}
             metric="deposit_growth_52w"
             deltaPeriods={13}
             deltaLabel="13w"

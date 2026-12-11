@@ -574,7 +574,8 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
 <SectorSection id="leverage" title={tx("Leverage")} description={tx("Liabilities relative to equity, by ownership group.")}>
 <SectorTrend deltaPeriods={12} deltaLabel="12m" mode="groups"
 
-              data={lev}
+              // Shown as a multiple (×), the same unit as the Key indicators tile.
+              data={lev.map((r) => ({ ...r, value: r.value / 100 }))}
               seriesLabels={BANK_TYPE_LABELS}
               // Both halves were typed: a direction AND a ranking, next to the very
               // series that decides them. `lev` is this chart's own data prop.
@@ -588,9 +589,9 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
                     levTopLabel != null,
                     tx("Liabilities relative to equity are flat; highest for {0} banks", { 0: levTopLabel }),
                   ],
-                ) ?? "Liabilities ÷ equity — by group")}</span><span className="mt-1 block">{tx("liabilities ÷ equity, %, monthly · by ownership group")}</span></>}
-              yFormat="pct"
-              decimals={0}
+                ) ?? "Liabilities ÷ equity — by group")}</span><span className="mt-1 block">{tx("liabilities ÷ equity, ×, monthly · by ownership group")}</span></>}
+              yFormat="raw"
+              decimals={1}
               height={320}
                />
 </SectorSection>

@@ -14,7 +14,6 @@ import {
   ratioNim,
   ratioOpex,
   ratioFeesToRevenue,
-  leverage,
   evdsSeries,
   nimComponentsRaw,
   PRIMARY_BANK_TYPES,
@@ -72,7 +71,7 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
 
   const [
     roe, roa, nim,
-    opex, fees, lev,
+    opex, fees,
     cpiRaw, nimRows,
     pnl, depMix, feeCoverage,
   ] = await Promise.all([
@@ -83,7 +82,6 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
     ratioNim(PRIMARY_BANK_TYPES).then(ttmFromYtdAnnualized),
     ratioOpex(PRIMARY_BANK_TYPES).then(ttmFromYtdAnnualized),
     ratioFeesToRevenue(PRIMARY_BANK_TYPES),
-    leverage([BANK_TYPES.SECTOR]),
     // CPI 2025=100 — TP.FG.J0 (2003=100) died at the Jan-2026 TUIK rebase
     evdsSeries("TP.TUKFIY2025.GENEL", 10),
     nimComponentsRaw(),
@@ -135,7 +133,11 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
       roePlusCpi.push(r);
     }
   }
+  // CPI is published before the bulletin: stop it at the last ROE month so the
+  // chart does not run a month past its own subject.
+  const lastRoe = roe.filter((r) => r.bank_type_code === BANK_TYPES.SECTOR).at(-1)?.period;
   for (const c of cpiAvg) {
+    if (lastRoe && c.period > lastRoe) continue;
     roePlusCpi.push({ period: c.period, bank_type_code: "CPI", value: c.value });
   }
 
@@ -156,8 +158,6 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
   const yearAgo = (s: TimeSeriesRow[]) => s.at(-13)?.value ?? null;
   const fmtPct = (v: number | null | undefined, d = 1) =>
     v == null ? "—" : `${v.toFixed(d)}%`;
-  // leverage series = liabilities/equity (%); assets/equity = 1 + L/E.
-  const levX = latest(lev) != null ? 1 + (latest(lev) as number) / 100 : null;
 
   // ---- vitals — computed from the series above ------------------------------
   const roeNow = latest(sectorRows.roe);
@@ -168,7 +168,8 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
   const cpiAvgNow = cpiAvg.at(-1)?.value ?? null;
 
   const roeReal = realRate(roeNow, cpiAvgNow);
-  const roeDupont = roaNow != null && levX != null ? roaNow * levX : null;
+  const roaAgo = yearAgo(sectorRows.roa);
+  const roaDelta = roaNow != null && roaAgo != null ? roaNow - roaAgo : null;
   const nimExt = windowExtremes(sectorRows.nim, 24);
   const opexAgo = yearAgo(sectorRows.opex);
   const opexDelta = opexNow != null && opexAgo != null ? opexNow - opexAgo : null;
@@ -378,13 +379,7 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
           value={roaNow != null ? roaNow.toFixed(2) : "—"}
           unit="%"
           series={spark(sectorRows.roa)}
-          note={
-            roeDupont != null && levX != null ? (
-              <>× {tx(`${levX.toFixed(1)}×`)}{tx(" leverage ≈ ROE")}{" "}{tx(`${roeDupont.toFixed(1)}%`)}</>
-            ) : (
-              <>{tx("Leverage is unavailable; the ROE decomposition cannot be computed.")}</>
-            )
-          }
+          note={roaDelta != null ? <>{tx("{0} over 12m", { 0: signedPp(roaDelta, 2) })}</> : undefined}
         />
 <Vital
           label={tx("Net int. margin")}
@@ -394,7 +389,7 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
           note={
             nimExt != null && nimNow != null && nimNow - nimExt.min > 0.5 ? (
               <>{tx("Recovered from the {0}% low recorded in {1}.",
-                { 0: nimExt.min.toFixed(1), 1: monthLabel(nimExt.minPeriod, false) })}</>
+                { 0: nimExt.min.toFixed(1), 1: monthLabel(nimExt.minPeriod) })}</>
             ) : (
               <>{tx("within its 24m range")}</>
             )
@@ -407,13 +402,7 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
           series={spark(sectorRows.opex)}
           note={
             <>
-              <b
-                className={
-                  opexDelta != null && opexDelta <= 0
-                    ? "font-semibold text-positive"
-                    : "font-semibold text-negative"
-                }
-              >
+              <b className="font-semibold text-foreground">
                 {tx(opexDelta != null ? signedPp(opexDelta, 2) : "—")}
               </b>{" "}{tx("y/y cost intensity")}</>
           }
@@ -464,7 +453,7 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
 <div>
           <SecHead
             title={tx("Bank comparisons")}
-            meta={tx("roe, TTM · {0}", { 0: recMonth })}
+            meta={tx("ROE, TTM · {0}", { 0: recMonth })}
             href="/banks"
             hrefLabel={tx("by bank →")}
             className="mb-2.5"
@@ -775,7 +764,7 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
                 title={
                   tx("Demand deposits priced at the paid rate, against net profit")
                 }
-                description={tx("₺ trn, annualized, monthly · the demand book priced at the paid rate, vs net profit")}
+                description={tx("₺ trn, trailing 12 months, monthly · the demand book priced at the paid rate, vs net profit")}
                 source={
                   <div className="flex flex-wrap gap-x-4 gap-y-1">
                     <span>{tx("THE FREE BOOK")}{" "}

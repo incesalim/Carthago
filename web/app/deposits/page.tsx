@@ -845,7 +845,7 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
       >
         <SectorTrend
           data={yoyAll}
-          seriesLabels={WEEKLY_BANK_TYPE_LABELS}
+          seriesLabels={Object.fromEntries(growthCodes.map((c) => [c, WEEKLY_BANK_TYPE_LABELS[c]]))}
           metric="deposit_growth_52w"
           deltaPeriods={13}
           deltaLabel="13w"
