@@ -50,6 +50,11 @@ above changed. Tests:
 (production copy passes; the fresh read does not) and COLENDI 2026Q3
 liabilities.
 
+### 2026-12-11 — Fixes from a live read of the new panels
+
+- Funding, "Share of sector deposits by bank group": development and investment banks take no deposits, so their flat 0.0% line and row are dropped (`withoutEmptyGroups`, tested: a group that is only zero goes, an all-null group stays as a gap).
+- Rates, Transmission: the pass-through bars and the "Change since" chart each take the full width (bars in two columns), instead of a short bar card beside a tall chart with empty space under it.
+
 ### 2026-12-11 — Every line chart on the same interaction
 
 - `TrendChart`, `TimeSeriesChart` and `SmallMultiplesTrend` (Rates, Economy, Digital, Funds, Liquidity, the bank page, Asset quality) drop their floating tooltips and direct end labels for the kit's readout: names and latest values above the plot, following the cursor or finger to the period under it, with a crosshair and a dot per line. A finger keeps the reading after it lifts.

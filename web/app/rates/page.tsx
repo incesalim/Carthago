@@ -320,14 +320,14 @@ export default async function RatesPage() {
         }
       >
         {cycle && policyMove != null && pass.length > 0 && (
-          <SectorGrid columns={2} ratio="balanced">
+          <SectorGrid columns={1}>
             <SectorPanel
               title={tx(cycle.direction < 0 ? "How much of the easing has reached bank rates" : "How much of the tightening has reached bank rates")}
               description={tx("The policy rate is {0} since {1}, over {2} moves. Each bar is a bank rate's change over the same span as a share of that move.", {
                 0: pp(policyMove), 1: baseDate ?? "", 2: String(cycle.moves),
               })}
             >
-              <div className="mt-2 space-y-3" role="list">
+              <div className="mt-2 grid gap-x-10 gap-y-3 sm:grid-cols-2" role="list">
                 {pass.map((x) => {
                   const w = (Math.max(0, x.ratio) / passMax) * 100;
                   const ref = (100 / passMax) * 100;
