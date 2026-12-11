@@ -878,6 +878,112 @@ def _xf_cash_flow(conn, bank, period, kind):
     return facts
 
 
+# Equity-change failures that are the FILING's own arithmetic, each verified
+# 2026-12-11 against the printed page. Value-bound, not a lane skip: a failure is
+# waived only when its check, node, expected AND actual all equal the reviewed
+# entry, so a re-extraction that changes any operand fails again, and every
+# other check in the partition still runs. Waived checks count as skipped.
+# (NEVER for a dropped or misread cell: each entry says why the print is wrong.)
+_EQ_CURRENT_CLOSE = "current: closing = III+IV+…+XI (total_equity col)"
+_EQ_PRIOR_CLOSE = "prior: closing = III+IV+…+XI (total_equity col)"
+_EQ_OCI = "equity row IV total == OCI III (total comprehensive income)"
+_EQ_SOURCE_DEFECTS: dict[tuple[str, str, str], frozenset[tuple[str, str, float, float]]] = {
+    # ANADOLU 2025Q1 unco p.13 (and reprinted as 2026Q1's prior block, p.13):
+    # row III prints "-" under prior-period profit where row I prints 5,305,393,
+    # yet keeps the total 17,127,741 = I + II. Σ printed components 11,822,348 ≠
+    # 17,127,741, so the row does not foot and is not stored; closing 19,098,134
+    # = 17,127,741 + IV 1,970,393 holds on the printed totals.
+    ("ANADOLU", "2025Q1", "unconsolidated"): frozenset({
+        ("eq_col_chain", _EQ_CURRENT_CLOSE, 19098134.0, 1970393.0)}),
+    ("ANADOLU", "2026Q1", "unconsolidated"): frozenset({
+        ("eq_col_chain", _EQ_PRIOR_CLOSE, 19098134.0, 1970393.0)}),
+    # ATBANK 2023Q4 unco: equity IV foots (239,360 - 3,682 - 84,648 + 156,657 =
+    # 307,687) and closing = III + IV; the OCI statement prints its total
+    # "(307,687)" against I + II = +307,687 (see _OCI_SKIP).
+    ("ATBANK", "2023Q4", "unconsolidated"): frozenset({
+        ("eq_oci_cross", _EQ_OCI, -307687.0, 307687.0)}),
+    # EMLAK 2023Q3 cons p.16, prior block: closing components 1,026,915 + 33,186
+    # - 1,411 + 1,441,932 + 630,721 + 1,461,798 = 4,593,141 against the printed
+    # total 4,597,857, while the total column foots (1,728,750 + 2,862,835 +
+    # 6,302 - 30 = 4,597,857).
+    ("EMLAK", "2023Q3", "consolidated"): frozenset({
+        ("eq_row_sum", "prior row 'Dönem Sonu Bakiyesi (III+IV+…...+X+XI)': total ≠ Σ components",
+         4597857.0, 4593141.0)}),
+    # EMLAK 2024Q4 cons p.19 current block (reprinted as 2025Q4 cons prior,
+    # p.21): row 2.2 repeats row I's last five cells, row III prints 8,727,481
+    # (the period's profit) and total 7,797,831 ≠ I 10,432,245, and row IV
+    # prints its components but "-" for profit and both totals. The closing row
+    # 18,230,076 is the only consistent line; OCI III is 7,803,703.
+    ("EMLAK", "2024Q4", "consolidated"): frozenset({
+        ("eq_row_sum", "current row 'Muhasebe Politikasında Yapılan Değişikliklerin Etk': total ≠ Σ components",
+         10432245.0, 8582572.0),
+        ("eq_row_sum", "current row 'Yeni Bakiye (I+II)': total ≠ Σ components", 7797831.0, 10577154.0),
+        ("eq_row_sum", "current row 'Toplam Kapsamlı Gelir*': total ≠ Σ components", 0.0, -929650.0),
+        ("eq_col_chain", "current: III = I + II (total_equity col)", 7797831.0, 10432245.0),
+        ("eq_col_chain", _EQ_CURRENT_CLOSE, 18230076.0, 7797831.0),
+        ("eq_oci_cross", _EQ_OCI, 7803703.0, 0.0)}),
+    ("EMLAK", "2025Q4", "consolidated"): frozenset({
+        ("eq_row_sum", "prior row 'Muhasebe Politikasında Yapılan Değişikliklerin Etk': total ≠ Σ components",
+         10432245.0, 8582572.0),
+        ("eq_row_sum", "prior row 'Yeni Bakiye (I+II)': total ≠ Σ components", 7797831.0, 10577154.0),
+        ("eq_row_sum", "prior row 'Toplam Kapsamlı Gelir': total ≠ Σ components", 0.0, -929650.0),
+        ("eq_col_chain", "prior: III = I + II (total_equity col)", 7797831.0, 10432245.0),
+        ("eq_col_chain", _EQ_PRIOR_CLOSE, 18230076.0, 7797831.0)}),
+    # EMLAK 2024Q4 unco p.19: equity IV foots (-15,709 - 988,442 + 74,501 +
+    # 8,700,731 = 7,771,081), OCI foots (8,700,731 - 923,778 = 7,776,953); the
+    # two statements disagree on the not-reclassified OCI (-15,709 vs OCI 2.1
+    # -9,837), a 5,872 difference between the bank's own statements.
+    ("EMLAK", "2024Q4", "unconsolidated"): frozenset({
+        ("eq_oci_cross", _EQ_OCI, 7776953.0, 7771081.0)}),
+    # HAYATK 2023Q3 unco, prior block: row III prints 24,810 profit and
+    # total 1,524,810 although I is 1,500,000 and II is nil; 24,810 is row IV
+    # repeated. Closing 1,524,810 = I + IV.
+    ("HAYATK", "2023Q3", "unconsolidated"): frozenset({
+        ("eq_col_chain", "prior: III = I + II (total_equity col)", 1524810.0, 1500000.0),
+        ("eq_col_chain", _EQ_PRIOR_CLOSE, 1524810.0, 1549620.0)}),
+    # ICBCT 2023Q2 cons p.15: row IV components -1,323 + 32,411 + 1,478,869 =
+    # 1,509,957 (= OCI III) but the printed total is 1,517,054; the closing
+    # 4,646,722 = 3,137,238 + 1,509,957 - 473 uses the components' figure.
+    ("ICBCT", "2023Q2", "consolidated"): frozenset({
+        ("eq_row_sum", "current row 'Toplam Kapsamlı Gelir': total ≠ Σ components", 1517054.0, 1509957.0),
+        ("eq_col_chain", _EQ_CURRENT_CLOSE, 4646722.0, 4653819.0),
+        ("eq_oci_cross", _EQ_OCI, 1509957.0, 1517054.0)}),
+    # TOMK 2024Q1 unco p.14: the closing OCI cell prints 1,288 for (1,099) +
+    # (189) = (1,288), so components sum to 1,573,680 against 1,571,104 (a
+    # 2,576 = 2 × 1,288 sign slip). The OCI total prints 97,419 for I + II =
+    # -97,419 (see _OCI_SKIP).
+    ("TOMK", "2024Q1", "unconsolidated"): frozenset({
+        ("eq_row_sum", "current row 'Dönem Sonu Bakiyesi (III+IV……+X+XI)': total ≠ Σ components",
+         1571104.0, 1573680.0),
+        ("eq_oci_cross", _EQ_OCI, 97419.0, -97419.0)}),
+    # TOMK 2024Q2 unco p.14: row III prints "-" where row I prints (1,099) and
+    # a total of 1,669,622 = I + 1,099, so III ≠ I + II by 1,099 and the closing
+    # (printed 1,771,740) is 1,099 below III + IV + V.
+    ("TOMK", "2024Q2", "unconsolidated"): frozenset({
+        ("eq_col_chain", "current: III = I + II (total_equity col)", 1669622.0, 1668523.0),
+        ("eq_col_chain", _EQ_CURRENT_CLOSE, 1771740.0, 1772839.0)}),
+}
+
+
+def _waive_reviewed_failures(result: "v.ValidationResult",
+                             reviewed: frozenset[tuple[str, str, float, float]] | None
+                             ) -> "v.ValidationResult":
+    """Turn exactly-matching reviewed source-defect failures into skips."""
+    if not reviewed or not result.failed:
+        return result
+    kept = []
+    for failure in result.failures:
+        key = (failure["check"], failure["node"], failure["expected"], failure["actual"])
+        if key in reviewed:
+            result.failed -= 1
+            result.checked -= 1
+            result.skipped += 1
+        else:
+            kept.append(failure)
+    result.failures = kept
+    return result
+
+
 def revalidate_partition(conn, bank: str, period: str, kind: str) -> dict[str, "v.ValidationResult"]:
     """Recompute ALL validation checks for one partition from its STORED rows
     (no PDF re-read). Returns the per-statement results dict — the caller persists
@@ -1028,6 +1134,8 @@ def _revalidate_partition(conn, bank: str, period: str, kind: str) -> dict[str, 
     if (bank, period, kind) not in _CF_SKIP:
         results["cash_flow"].merge(v.check_cross_filing(
             _xf_cash_flow(conn, bank, period, kind), "xfiling_cash_flow"))
+    results["equity_change"] = _waive_reviewed_failures(
+        results["equity_change"], _EQ_SOURCE_DEFECTS.get((bank, period, kind)))
     return results
 
 

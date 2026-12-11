@@ -188,6 +188,9 @@ _CALENDAR_DATE_RX = re.compile(
     r'\b(?:0?[1-9]|[12]\d|3[01])([/.-])(?:0?[1-9]|1[0-2])\1(?:19|20)\d{2}\b'
 )
 _UNCLOSED_NEGATIVE_RX = re.compile(r'\((\d{1,3}(?:[.,]\d{3})+)(?=\s|$)')
+_UNGROUPED_PAREN_RX = re.compile(r'(?<!\S)\((\d{4,})\)(?!\S)')
+_DOUBLED_SEPARATOR_RX = re.compile(r'(\d)([.,])\2(\d{3})(?!\d)')
+_MIXED_SEPARATOR_RX = re.compile(r'(?<![\d.,])(\d{1,3})([.,])(\d{3}(?:(?!\2)[.,]\d{3})+)(?![\d.,])')
 
 
 def _mask_label_refs(text: str) -> str:
@@ -348,12 +351,55 @@ def _parse_row_tokens(line: str,
         unmasked = _tokens_of(base)
         if len(unmasked) != len(masked) and _try_fit(unmasked, n_cols) is not None:
             masked = unmasked
+    elif n_cols in (14, 16) and len(masked) == n_cols:
+        # The shifted read can also slip INSIDE the gate's rounding allowance.
+        # In Milyon TL a masked "(10)" or "(23)" is smaller than the 39-unit
+        # tolerance, so EMLAK 2026Q3's capital-increase row (3.973 / (10) /
+        # (3.963)) stored -3.963 under OCI and dropped the -10, and its prior
+        # profit distribution put (8.700) under prior-period profit. Prefer the
+        # unmasked reading only when it reconciles EXACTLY and the masked one
+        # does not; every exact or tied row keeps its established read.
+        unmasked = _tokens_of(base)
+        if len(unmasked) != len(masked):
+            masked_fit = _try_fit(masked, n_cols)
+            unmasked_fit = _try_fit(unmasked, n_cols)
+            if (masked_fit is not None and unmasked_fit is not None
+                    and _row_fit_residual(unmasked_fit, n_cols) == 0
+                    and _row_fit_residual(masked_fit, n_cols) > 0):
+                masked = unmasked
     if n_cols in (14, 16) and _UNCLOSED_NEGATIVE_RX.search(_value_region(base)):
         # A visibly printed opening parenthesis can lose its closing glyph
         # (ANADOLU/HALKB). Keep that negative sign only when the complete source
         # row, without padding or derived amounts, reconciles exactly and the
         # established read does not. A label reference cannot pass this gate.
         repaired = _tokens_of(_UNCLOSED_NEGATIVE_RX.sub(lambda m: '-' + m[1], base))
+        original_fit = _try_fit(masked, n_cols)
+        if (len(repaired) == n_cols and all(value is not None for value in repaired)
+                and _row_fit_residual(repaired, n_cols) == 0
+                and (original_fit is None or _row_fit_residual(original_fit, n_cols) > 0)):
+            masked = repaired
+    if n_cols in (14, 16) and (_UNGROUPED_PAREN_RX.search(base)
+                               or _DOUBLED_SEPARATOR_RX.search(base)
+                               or _MIXED_SEPARATOR_RX.search(base)):
+        # Two printing slips NUM_PAT cannot read as one amount: KLNMA 2022Q2
+        # prints the profit-distribution total as "(1000)" with no thousands
+        # separator (read as 100 and 0), and KLNMA 2023Q1 prints a closing
+        # reserve as "158..727" (read as 158 and 727), and TAKAS 2024Q4 prints
+        # "1,819.565" in a dot-grouped table (read as 1,819.565). Each drops
+        # or corrupts the row it sits on. Regroup only when the complete
+        # printed row then reconciles
+        # EXACTLY and the established read does not, as for the unclosed
+        # parenthesis above.
+        def _regroup(m: re.Match) -> str:
+            digits = m[1]
+            head = len(digits) % 3 or 3
+            groups = [digits[:head]] + [digits[i:i + 3] for i in range(head, len(digits), 3)]
+            return '(' + '.'.join(groups) + ')'
+        repaired_text = _UNGROUPED_PAREN_RX.sub(_regroup, base)
+        repaired_text = _DOUBLED_SEPARATOR_RX.sub(r'\1\2\3', repaired_text)
+        repaired_text = _MIXED_SEPARATOR_RX.sub(
+            lambda m: m[1] + m[3][3] + m[3], repaired_text)
+        repaired = _tokens_of(repaired_text)
         original_fit = _try_fit(masked, n_cols)
         if (len(repaired) == n_cols and all(value is not None for value in repaired)
                 and _row_fit_residual(repaired, n_cols) == 0
@@ -1086,6 +1132,25 @@ def _sparse_grid_closes(rows: list[tuple[str, list[float | None]]], n_cols: int 
     return True
 
 
+def _infer_blank_total(values: list[float | None], n_cols: int) -> list[float | None]:
+    """Fill a blank or dashed total-equity cell exactly as `_try_fit` does.
+
+    TAKAS leaves "total excluding minority" unprinted on every row and prints
+    only the grand total. With two independent operands on a consolidated-width
+    row (Σ components + minority == grand total, exactly), the total is the
+    components' sum; anything short of that leaves the row untouched.
+    """
+    if n_cols != 16 or len(values) != n_cols or values[13] not in (None, 0.0):
+        return values
+    components = sum(value for value in values[:13] if value is not None)
+    grand = values[15]
+    if grand is None or components == 0 or components + (values[14] or 0) != grand:
+        return values
+    repaired = list(values)
+    repaired[13] = components
+    return repaired
+
+
 def _fitz_sparse_page_grid(pdf_path: str, page_idx_0: int, n_cols: int = 16
                            ) -> tuple[list[str], dict[int, list[float | None]]] | None:
     """Read sparse tables using complete opening/closing rows as column anchors.
@@ -1135,6 +1200,24 @@ def _fitz_sparse_page_grid(pdf_path: str, page_idx_0: int, n_cols: int = 16
             buckets.append([word])
     for bucket in buckets:
         bucket.sort(key=lambda value: value[0])
+    # TAKAS 2022Q3's prior block sets a row's values ~3pt ABOVE its label's
+    # baseline ("(238) 655,999 655,761" over "IV. Toplam kapsamlı gelir").
+    # Join a purely numeric line to the label-only row line directly beneath
+    # it; the words keep their x positions, so the column edges still decide.
+    merged: list[list[tuple[float, float, float, str]]] = []
+    for bucket in buckets:
+        if merged:
+            previous = merged[-1]
+            text = ' '.join(word[3] for word in bucket)
+            marker, name = _eq_split(text)
+            if (all(_NUM_RX.fullmatch(word[3]) for word in previous)
+                    and not any(_NUM_RX.fullmatch(word[3]) for word in bucket)
+                    and (marker is not None or (name and _eq_is_closing(text)))
+                    and 0 < bucket[0][1] - previous[0][1] < 4.5):
+                merged[-1] = sorted(bucket + previous, key=lambda value: value[0])
+                continue
+        merged.append(bucket)
+    buckets = merged
     lines = [' '.join(word[3] for word in bucket) for bucket in buckets]
     # The formula/reference is the unambiguous continuation of these fixed rows,
     # even when the following value grid is sparse and cannot supply n_cols tokens.
@@ -1198,7 +1281,7 @@ def _fitz_sparse_page_grid(pdf_path: str, page_idx_0: int, n_cols: int = 16
         numeric = sorted((word for word in bucket if _NUM_RX.fullmatch(word[3])),
                          key=lambda word: word[0])
         if len(numeric) == n_cols:
-            values = [parse_num(word[3]) for word in numeric]
+            values = _infer_blank_total([parse_num(word[3]) for word in numeric], n_cols)
             if (all(value is not None for value in values)
                     and _row_fit_residual(values, n_cols) == 0):
                 complete_rows.append([word[2] for word in numeric])
@@ -1260,6 +1343,7 @@ def _fitz_sparse_page_grid(pdf_path: str, page_idx_0: int, n_cols: int = 16
                 return None
             values[column] = value
         if any(value is not None for value in values):
+            values = _infer_blank_total(values, n_cols)
             grid[index] = values
             source_rows.append((line, values))
         if marker is None:
