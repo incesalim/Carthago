@@ -5195,5 +5195,16 @@
   "Foreign-owned": "Yabancı sermayeli",
   "Loans, deposits and branches by province": "İllere göre krediler, mevduat ve şubeler",
   "BDDK divides this quarter's per-person figures by a population of {0} million, against up to {1} million in earlier quarters, apparently adults only. Compare provinces within this quarter, not with other quarters.": "BDDK bu çeyreğin kişi başı rakamlarını {0} milyonluk bir nüfusa bölüyor; önceki çeyreklerde bu {1} milyona kadar çıkıyordu. Yeni taban görünüşe göre yalnızca yetişkinleri kapsıyor. İlleri bu çeyrek içinde karşılaştırın, diğer çeyreklerle değil.",
-  "Point at or tap a province for its figure and rank.": "Rakamını ve sırasını görmek için bir ilin üzerine gelin ya da dokunun."
+  "Point at or tap a province for its figure and rank.": "Rakamını ve sırasını görmek için bir ilin üzerine gelin ya da dokunun.",
+  "This bank": "Bu banka",
+  "Middle half of {0}": "Orta yarı: {0}",
+  "Middle half of peers": "Benzer bankaların orta yarısı",
+  "Peer median": "Benzer bankaların medyanı",
+  "Peers, middle half": "Benzer bankalar, orta yarı",
+  "Audited quarterly filings. The grey band is the middle half of {0} each quarter; each panel has its own scale.": "Denetimli çeyreklik raporlar. Gri bant her çeyrekte {0} grubunun orta yarısını gösterir; her panelin kendi ölçeği vardır.",
+  "deposit banks": "mevduat bankaları",
+  "development & investment banks": "kalkınma ve yatırım bankaları",
+  "Peers, 25th percentile": "Benzer bankalar, 25. yüzdelik",
+  "Peers, median": "Benzer bankalar, medyan",
+  "Peers, 75th percentile": "Benzer bankalar, 75. yüzdelik"
 }

@@ -1426,6 +1426,14 @@ branch indicator uses a count, not people per branch, so it has no break.
 Per-person loans divide all cash loans; BDDK's own figure divides performing
 loans only.
 
+**Peer bands on the bank page's trends (2026-12-11).** Each of the six trend
+panels on `/banks/[ticker]` (ROE, NIM, NPL, cost/income, CAR, LCR) draws the
+middle half (25th–75th percentile) and median of the bank's licence class
+behind its own line, quarter by quarter (`peerBands` in `lib/bank-brief.ts`,
+the same peer boundary as "Where it stands": class, or all banks when the
+class has fewer than 8 reporting at the bank's latest quarter). The bank is
+left out of its own band; a quarter with fewer than 8 peers has no band.
+
 **Bilingual public UI (2026-08-31).**
 English/Turkish display copy, financial labels, deterministic reads, chart labels,
 accessible chart summaries and metadata use a request-scoped locale. The desktop
