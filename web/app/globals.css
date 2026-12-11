@@ -217,8 +217,11 @@
     /* The pinned header's height (Nav.tsx measures and publishes it; this is
        the bar plus the section row before it does). Pages dock their own
        sticky toolbars at top: var(--nav-h), and in-page anchors land below it. */
-    --nav-h: 102px;
+    --nav-h: 56px;
     scroll-padding-top: var(--nav-h);
+    /* The page grid: the header and every page share one left and right edge. */
+    --page-pad: clamp(20px, 2.5vw, 44px);
+    --page-max: 1560px;
   }
 
   body {
@@ -273,4 +276,13 @@
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.3),
     0 8px 28px -18px rgba(0, 0, 0, 0.5);
+}
+
+/* One container for the header rows and the page frame, so their left and
+   right edges line up at every width. */
+.page-shell {
+  width: 100%;
+  max-width: calc(var(--page-max) + 2 * var(--page-pad));
+  margin-inline: auto;
+  padding-inline: var(--page-pad);
 }

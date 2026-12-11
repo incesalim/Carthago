@@ -69,14 +69,18 @@ export default function SectorBreakdown({
     rows: data.map(row => [tx(row.label), ...values(row).map(v => finite(v) ? v : null),
       ...(totalLabel ? [finite(row.total) ? row.total : null] : [])]),
   };
-  return <ChartCard plain title={title} description={description} bodyClassName={styles.body}
-    source={<>{asOf && <p>{tx("Reporting period")}: {tx(asOf)}</p>}{source}</>}>
+  // A single-measure ranking reads largest first; the page's own period control
+  // already names the reporting period, so the card does not repeat it.
+  const rows = mode === "ranking" && series.length === 1
+    ? [...data].sort((a, b) => (finite(b.values[series[0].key]) ? b.values[series[0].key]! : -Infinity) - (finite(a.values[series[0].key]) ? a.values[series[0].key]! : -Infinity))
+    : data;
+  return <ChartCard plain title={title} description={description} bodyClassName={styles.body} source={source}>
     <ChartData table={table} />
     {series.length > 1 && <div className={styles.legend}>{series.map((s, i) =>
       <span key={s.key}><i style={{ background: color(i) }} />{tx(s.label)}</span>)}</div>}
     {!available ? <p className={styles.empty}>{tx("No data available for this breakdown.")}</p> :
       <div className={styles.rows} data-sector-breakdown={mode}>
-        {data.map(row => {
+        {rows.map(row => {
           const sum = total(row);
           const isComplete = complete(row);
           const denominator = row.total ?? sum;

@@ -58,6 +58,86 @@ export function sectorLatestValues(data: SectorTrendPoint[], codes: string[], de
   });
 }
 
+export type SectorCadence = "day" | "week" | "month" | "quarter" | "year";
+
+/** The series' publication rhythm, from the median gap between its periods. */
+export function sectorCadence(periods: string[]): SectorCadence {
+  const times = [...new Set(periods)].sort().map((p) => Date.parse(p.length === 7 ? `${p}-01` : p)).filter(Number.isFinite);
+  if (times.length < 2) return "month";
+  const gaps = times.slice(1).map((t, i) => (t - times[i]) / 86_400_000).sort((a, b) => a - b);
+  const median = gaps[Math.floor(gaps.length / 2)];
+  if (median <= 2) return "day";
+  if (median <= 10) return "week";
+  if (median <= 45) return "month";
+  if (median <= 120) return "quarter";
+  return "year";
+}
+
+/**
+ * Each series' value at a chosen period (the hovered one), or at its latest
+ * published period when `period` is null — with the change on the previous
+ * published observation and over `deltaPeriods`. A series with no value at the
+ * chosen period reads null there: the readout never borrows a neighbour.
+ */
+export function sectorValuesAt(
+  data: SectorTrendPoint[],
+  codes: string[],
+  period: string | null,
+  deltaPeriods?: number,
+  deltaBasis: "periods" | "published" = "periods",
+) {
+  return codes.map((code) => {
+    const rows = data.filter((row) => row.bank_type_code === code)
+      .toSorted((a, b) => a.period.localeCompare(b.period));
+    const finite = (row: SectorTrendPoint | undefined) => row != null && typeof row.value === "number" && Number.isFinite(row.value);
+    const index = period == null ? rows.findLastIndex(finite) : rows.findIndex((row) => row.period === period);
+    const current = index >= 0 && finite(rows[index]) ? rows[index] : undefined;
+    if (!current) return { code, value: null, period: period ?? null, delta: null, change: null };
+    const published = rows.filter(finite);
+    const pubIndex = published.findIndex((row) => row.period === current.period);
+    const previous = pubIndex > 0 ? published[pubIndex - 1] : undefined;
+    const prior = deltaPeriods != null && deltaPeriods > 0
+      ? (deltaBasis === "published" ? published[pubIndex - deltaPeriods] : rows[index - deltaPeriods])
+      : undefined;
+    const value = current.value as number;
+    return {
+      code,
+      value,
+      period: current.period,
+      delta: prior != null && finite(prior) ? value - (prior.value as number) : null,
+      change: previous ? value - (previous.value as number) : null,
+    };
+  });
+}
+
+/**
+ * Regular time ticks: the first period of each year (labelled "2024"), or of
+ * each quarter/month on short ranges, so every chart steps the same way
+ * instead of Recharts' evenly spaced but irregular dates.
+ */
+export function sectorTimeTicks(periods: string[]): { ticks: string[]; unit: "year" | "quarter" | "month" } {
+  const sorted = [...new Set(periods)].sort();
+  if (sorted.length < 2) return { ticks: sorted, unit: "month" };
+  const ym = (p: string) => Number(p.slice(0, 4)) * 12 + Number(p.slice(5, 7)) - 1;
+  const span = ym(sorted[sorted.length - 1]) - ym(sorted[0]);
+  const unit = span >= 24 ? "year" : span >= 6 ? "quarter" : "month";
+  const key = (p: string) => unit === "year" ? p.slice(0, 4) : unit === "quarter" ? `${p.slice(0, 4)}-${Math.floor((Number(p.slice(5, 7)) - 1) / 3)}` : p.slice(0, 7);
+  const firsts: string[] = [];
+  let last = "";
+  for (const p of sorted) {
+    const k = key(p);
+    if (k !== last) { firsts.push(p); last = k; }
+  }
+  // The first period only counts if it opens its bucket (Jan, a quarter's first month, …).
+  const opens = (p: string) => unit === "month" || (unit === "year" ? p.slice(5, 7) === "01" : (Number(p.slice(5, 7)) - 1) % 3 === 0);
+  let ticks = firsts.filter((p, i) => i > 0 || opens(p));
+  if (unit === "year" && ticks.length > 7) {
+    const step = Math.ceil(ticks.length / 6);
+    ticks = ticks.filter((p) => Number(p.slice(0, 4)) % step === 0);
+  }
+  return { ticks, unit };
+}
+
 function niceStep(value: number): number {
   const magnitude = 10 ** Math.floor(Math.log10(value));
   const fraction = value / magnitude;

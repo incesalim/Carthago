@@ -218,13 +218,14 @@ export default async function OverviewPage({
             title={tx("NPL ratio")} deltaPeriods={12} deltaLabel="12m" height={260} />
           <SectorTrend data={roeWithCpi} metric="roe" hero={BANK_TYPES.SECTOR}
             seriesLabels={{ [BANK_TYPES.SECTOR]: "Sector ROE", CPI: "CPI 12m avg" }}
-            title={tx(roeReal == null ? "Return on equity and inflation" : roeReal < 0 ? "Return on equity is below average inflation" : "Return on equity is above average inflation")}
+            title={tx("Return on equity and inflation")}
+            description={roeReal == null ? undefined : tx(roeReal < 0 ? "Sector ROE is below average inflation." : "Sector ROE is above average inflation.")}
             deltaPeriods={12} deltaLabel="12m" height={260} />
           <SectorTrend data={nim} metric="nim" seriesLabels={{ [BANK_TYPES.SECTOR]: "Sector" }}
             title={tx("Net interest margin")} deltaPeriods={12} deltaLabel="12m" height={260} />
           <SectorTrend data={ldr} metric="ldr" seriesLabels={{ [BANK_TYPES.SECTOR]: "Sector" }}
             title={tx("Loan / deposit")} deltaPeriods={12} deltaLabel="12m" height={260}
-            references={[{ value: 100, label: "100% reference" }]} />
+            references={[{ value: 100, label: "Loans equal deposits" }]} />
         </SectorGrid>
       </SectorSection>
 

@@ -6,6 +6,15 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-11 — Chart kit and type scale, redone together
+
+- **Type scale.** Page frame and charts share six sizes: 36 page title, 24 section heading and headline figure, 17 card and panel titles, 14 body, 13 labels, 12 axes, notes and sources. Axis ticks drop from 14 to 12px so they are the quietest text in a card; chart values use the sans face with tabular figures instead of mono.
+- **Interaction.** `SectorTrend` no longer floats a tooltip over the plot. The card's readout follows the pointer (mouse, pen or finger) and shows the hovered period, its value, the change on the previous period and over the stated window; a crosshair and dots mark the point. Focus comes from pointer events mapped through the plot's own gridline, so touch scrubbing works; a finger leaves the reading where it lifted. Single-series cards drop the legend line. Reference lines are labelled once, on the line. Group charts put each group's value and changes in its small multiple and drop the side rail. X axes tick year starts (or quarter starts on short ranges).
+- **Actions.** The four hover-only icon pills become two visible, labelled buttons: Download (a menu: PNG, CSV, copy image) and Expand.
+- **Frame.** Header rows and pages share one container (`.page-shell`, `--page-pad`, `--page-max`), so left and right edges line up. Only the main bar stays pinned; the section row scrolls with the page. Menu cards are one column; sections with sub-pages no longer list "Overview" twice.
+- **Smaller fixes.** Single-measure rankings sort largest first and stop repeating the reporting period; the home ROE card title is a metric name with the computed comparison as its description; "100% reference" lines read "Loans equal deposits". Turkish indicators print the percent sign first, and "pp" translates as "puan".
+- `app/lab/chart-kit` (development only) renders the kit with synthetic series for review.
+
 ### Rate shock on the bank page (2026-12-11)
 
 A bank's market-risk tab now answers "what happens to this bank if rates
