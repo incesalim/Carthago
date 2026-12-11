@@ -4808,5 +4808,13 @@
   "Stage 2 share of loans": "İkinci aşama kredilerin payı",
   "SME NPL ratio": "KOBİ takip oranı",
   "The NPL ratio": "Takipteki kredi oranı",
-  "Deposit dollarization": "Mevduat dolarizasyonu"
+  "Deposit dollarization": "Mevduat dolarizasyonu",
+  "Largest CAR − CET1 gap": "SYR ile çekirdek sermaye oranı arasındaki en büyük fark",
+  "Equity is growing faster than assets": "Özkaynaklar aktiflerden hızlı büyüyor",
+  "Assets are growing faster than equity": "Aktifler özkaynaklardan hızlı büyüyor",
+  "Liabilities relative to equity {0}; highest for {1} banks": "Yükümlülüklerin özkaynağa oranı {0}; en yüksek {1} bankalarında",
+  "Liabilities relative to equity are flat; highest for {0} banks": "Yükümlülüklerin özkaynağa oranı yatay; en yüksek {0} bankalarında",
+  "Liabilities relative to equity, by ownership group.": "Sahiplik gruplarına göre yükümlülüklerin özkaynağa oranı.",
+  "Risk-weighted asset density, by ownership group.": "Sahiplik gruplarına göre risk ağırlıklı varlık yoğunluğu.",
+  "The rest of this chapter's series: the capital bridge, audited composition, RWA by risk type, derivatives, and equity growth.": "Bu bölümün diğer serileri: sermaye köprüsü, denetimli bileşim, risk türüne göre RAV, türevler ve özkaynak büyümesi."
 }
