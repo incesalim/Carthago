@@ -6,6 +6,18 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### Regions page: banking by province (2026-12-11)
+
+`/regions` puts the FinTürk lane on the site: four key indicators, a province
+map with eight measures and five bank groups, and İstanbul/Ankara/İzmir shares
+of loans and deposits since 2007. Added to the Sector menu, sitemap and
+pipeline graph. Checked against the full 2007-12 → 2026-09 history in a local
+D1 (43,624 rows): 2026-09 sector loans sum to the national figure, and the
+page renders on desktop, phone, dark and Turkish. Found while checking: BDDK
+divided 2025's per-person figures by ~67.7m people instead of ~85m, unevenly
+by province; the page flags that quarter instead of charting a false break.
+Open: data appears after the Saturday refresh loads the history.
+
 ### Ownership: "Diğer (Other)" is no longer an entity (2026-12-11)
 
 The live read of `/ownership` showed "Diğer (Other)" as the most-shared

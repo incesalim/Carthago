@@ -30,6 +30,8 @@ const SECTIONS: NavSection[] = [
       { href: "/asset-quality", label: "Asset Quality", blurb: "Problem loans, Stage 2 and coverage" },
       { href: "/capital", label: "Capital", blurb: "Capital adequacy, CET1 and leverage" },
       { href: "/profitability", label: "Profitability", blurb: "Returns, margins and costs" },
+      // Cross-cut, not a CAMELS chapter: where the sector's balance sheet sits.
+      { href: "/regions", label: "Regions", blurb: "Loans, deposits and branches by province" },
     ],
   },
   {

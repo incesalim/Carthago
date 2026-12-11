@@ -150,6 +150,7 @@ export const PIPELINE_NODES: PipelineNode[] = [
   // ── Bulletin lane · pages ──────────────────────────────────────────────
   { id: "page-overview", kind: "page", layer: "page", lane: "bulletin", label: "Overview", sublabel: "/", href: "/" },
   { id: "page-credit", kind: "page", layer: "page", lane: "bulletin", label: "Credit", sublabel: "/credit", href: "/credit" },
+  { id: "page-regions", kind: "page", layer: "page", lane: "bulletin", label: "Regions", sublabel: "/regions · province map", href: "/regions" },
   { id: "page-deposits", kind: "page", layer: "page", lane: "bulletin", label: "Deposits", sublabel: "/deposits", href: "/deposits" },
   { id: "page-asset-quality", kind: "page", layer: "page", lane: "bulletin", label: "Asset Quality", sublabel: "/asset-quality", href: "/asset-quality" },
   { id: "page-capital", kind: "page", layer: "page", lane: "bulletin", label: "Capital", sublabel: "/capital", href: "/capital" },
@@ -314,6 +315,7 @@ export const PIPELINE_EDGES: PipelineEdge[] = [
   // D1 (bulletin) → pages
   { source: "store-d1-bulletin", target: "page-overview" },
   { source: "store-d1-bulletin", target: "page-credit" },
+  { source: "store-d1-finturk", target: "page-regions" },
   { source: "store-d1-bulletin", target: "page-deposits" },
   { source: "store-d1-bulletin", target: "page-asset-quality" },
   { source: "store-d1-bulletin", target: "page-capital" },
