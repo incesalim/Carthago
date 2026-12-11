@@ -4987,5 +4987,20 @@
   "Compare banks": "Bankaları karşılaştır",
   "Up to four banks side by side, each metric read against a peer frame you choose: where every bank sits, the frame's median and its spread. From the audited quarterly filings.": "En fazla dört banka yan yana; her ölçüt seçtiğiniz emsal grubuna göre okunur: her bankanın konumu, grubun medyanı ve dağılımı. Denetimli çeyreklik raporlardan.",
   "Record {0} · {1} of {2} banks reporting": "Kayıt {0} · {2} bankadan {1} tanesi raporladı",
-  "Majors ₺500bn+": "Büyükler ₺500 mlr+"
+  "Majors ₺500bn+": "Büyükler ₺500 mlr+",
+  "Who owns Türkiye's banks and what the banks own, from their KAP general information forms: shareholders with 5% or more, subsidiaries, and the stakes banks hold in each other.": "Türkiye'deki bankaların sahipleri ve bankaların sahip oldukları, KAP genel bilgi formlarından: %5 ve üzeri ortaklar, iştirakler ve bankaların birbirindeki payları.",
+  "Latest filing {0} · read weekly": "Son bildirim {0} · haftalık okunur",
+  "KAP general information forms": "KAP genel bilgi formları",
+  "{0} more appear only through stakes held in them.": "{0} banka yalnızca içlerindeki paylar üzerinden görünüyor.",
+  "Each bank's own fan is on its page.": "Her bankanın kendi ağı, banka sayfasında.",
+  "From the subsidiary tables of {0} of {1} banks.": "{1} bankadan {0} tanesinin iştirak tablolarından.",
+  "{0} alone links {1} banks.": "Yalnızca {0}, {1} bankayı birbirine bağlıyor.",
+  "Entities held by two or more banks.": "İki veya daha fazla bankanın pay sahibi olduğu kuruluşlar.",
+  "Largest: {0} in {1}, {2}%.": "En büyüğü: {0}, {1} içinde, %{2}.",
+  "Stakes one bank holds in another.": "Bir bankanın başka bir bankadaki payları.",
+  "Deposit banks in BDDK's foreign-owned group.": "BDDK'nın yabancı sermayeli grubundaki mevduat bankaları.",
+  "{0} banks are wholly owned by a single holder.": "{0} banka tek bir ortağa tamamen ait.",
+  "No shareholder rows extracted.": "Ortaklık satırı çıkarılamadı.",
+  "Banks sit on a circle, grouped by type. Entities shared by two or more banks sit inside (the Treasury, the wealth fund, BKM, Takasbank, KGF and others), and stakes between banks draw as arrows. Click a bank to see its own fan. A stake filed years ago stays until the structure changes.": "Bankalar türlerine göre gruplanarak bir çember üzerinde yer alır. İki veya daha fazla bankanın ortak olduğu kuruluşlar içeride durur (Hazine, Varlık Fonu, BKM, Takasbank, KGF ve diğerleri); bankalar arası paylar ok olarak çizilir. Bir bankaya tıklayınca kendi ağı açılır. Yıllar önce bildirilen bir pay, yapı değişene kadar kalır.",
+  "Size, returns, asset quality and capital, bank by bank": "Banka banka büyüklük, getiri, aktif kalitesi ve sermaye"
 }

@@ -6,9 +6,10 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
-### Compare on the chapter frame; readable labels site-wide (2026-12-11)
+### Compare and Ownership on the chapter frame; readable labels site-wide (2026-12-11)
 
-`/cross-bank` opens like a chapter ("Compare banks", Banks / Compare crumbs,
+`/ownership` follows the same frame: crumbs, Key indicators with plain-sentence
+notes, the network in a panel, and a Related directory. `/cross-bank` opens like a chapter ("Compare banks", Banks / Compare crumbs,
 the sector footer). The bank picker is a panel of toggle chips grouped by bank
 type, each pick wearing its colour; the peer frame is a segmented control
 beside it ("Their types" renamed "Same bank types"). The frame's medians sit in

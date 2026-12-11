@@ -13,20 +13,19 @@
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Section } from "@/app/components/ui";
 import OwnershipNetwork from "@/app/components/OwnershipNetwork";
 import { sectorOwnership } from "@/app/lib/kap";
 import { buildOwnershipGraph, trimLabel } from "@/app/lib/ownership-graph";
 import { bankSummaries } from "@/app/lib/audit";
+import { Vital } from "@/app/components/desk";
 import {
-  Colophon,
-  Depth,
-  DeskHeader,
-  SecHead,
-  Vital,
-  Vitals,
-} from "@/app/components/desk";
+  ReportDirectory,
+  ReportHeader,
+  SectorFooter,
+  SectorMetrics,
+  SectorReport,
+  SectorSection,
+} from "@/app/components/sector-report";
 import { monthLabel } from "@/app/lib/desk";
 
 export const dynamic = "force-dynamic";
@@ -107,43 +106,33 @@ export default async function OwnershipPage({ searchParams }: Props) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-6 lg:px-9">
-      <DeskHeader
-        title={tx("Ownership network")}
-        record={
-          <>{tx("Record ")}<b className="font-normal text-foreground">{tx(monthLabel(latestAsOf))}</b>{tx(" · latest KAP filing · re-scraped weekly")}</>
-        }
-        right="every figure computed from source series"
+    <SectorReport>
+      <ReportHeader
+        crumbs={[{ label: "Banks", href: "/banks" }, { label: "Ownership" }]}
+        title={tx("Ownership")}
+        description={tx("Who owns Türkiye's banks and what the banks own, from their KAP general information forms: shareholders with 5% or more, subsidiaries, and the stakes banks hold in each other.")}
+        record={tx("Latest filing {0} · read weekly", { 0: monthLabel(latestAsOf) })}
+        observations={[{ cadence: "weekly", asOf: monthLabel(latestAsOf), source: "KAP general information forms" }]}
       />
 
-      <SecHead
-        title={tx("The vitals")}
-        meta={tx("network · control · cross-holdings")}
-        className="mb-2.5 mt-6"
-      />
-      <Vitals cols={6}>
+      <SectorMetrics>
         <Vital
           label={tx("Banks filing KAP forms")}
           value={String(filed.length)}
-          note={
-            <>
-              {tx(hollow > 0 ? tx("+{0} linked by stakes only — ", {0: hollow}) : "")}{tx("per-bank fans on")}{" "}
-              <Link href="/banks" className="font-semibold text-primary">{tx("/banks")}</Link>
-            </>
-          }
+          note={tx(hollow > 0 ? tx("{0} more appear only through stakes held in them.", { 0: hollow }) : "Each bank's own fan is on its page.")}
         />
         <Vital
           label={tx("Subsidiaries mapped")}
           value={String(totalSubs)}
-          note={tx("§7 grids filed by {0} of {1} banks", {0: banksWithSubs, 1: filed.length})}
+          note={tx("From the subsidiary tables of {0} of {1} banks.", { 0: banksWithSubs, 1: filed.length })}
         />
         <Vital
           label={tx("Shared entities")}
           value={String(graph.sharedHolders.length)}
           note={
             topShared
-              ? tx("{0} alone links {1} banks", {0: trimLabel(topShared.label, 26), 1: topSharedBanks})
-              : "entities held by ≥2 banks"
+              ? tx("{0} alone links {1} banks.", { 0: trimLabel(topShared.label, 26), 1: topSharedBanks })
+              : "Entities held by two or more banks."
           }
         />
         <Vital
@@ -151,14 +140,14 @@ export default async function OwnershipPage({ searchParams }: Props) {
           value={String(graph.bankEdges.length)}
           note={
             maxEdge
-              ? tx("largest: {0} → {1}, {2}%", {0: nameOf(maxEdge.from), 1: nameOf(maxEdge.to), 2: maxEdge.pct.toFixed(1)})
-              : "bank-to-bank arrows on the graph"
+              ? tx("Largest: {0} in {1}, {2}%.", { 0: nameOf(maxEdge.from), 1: nameOf(maxEdge.to), 2: maxEdge.pct.toFixed(1) })
+              : "Stakes one bank holds in another."
           }
         />
         <Vital
           label={tx("Foreign-owned banks")}
           value={String(foreignOwned)}
-          note={<>{tx("BDDK’s Yabancı group — foreign-capital deposit banks")}</>}
+          note={tx("Deposit banks in BDDK's foreign-owned group.")}
         />
         <Vital
           label={tx("Largest single stake")}
@@ -166,30 +155,39 @@ export default async function OwnershipPage({ searchParams }: Props) {
           unit="%"
           note={
             wholly > 0
-              ? tx("{0} banks are wholly owned by a single holder", {0: wholly})
+              ? tx("{0} banks are wholly owned by a single holder.", { 0: wholly })
               : maxStake
                 ? `${trimLabel(maxStake.holder, 20)} in ${maxStake.bank}`
-                : "no shareholder rows extracted"
+                : "No shareholder rows extracted."
           }
         />
-      </Vitals>
+      </SectorMetrics>
 
-      <Depth>
-        <Section
-          index="01"
-          title={tx("The network")}
-          description={tx("Banks on a circle grouped by BDDK type; entities shared across ≥2 banks sit inside (Treasury, TVF, BKM, Takasbank, KGF, …); bank-to-bank stakes draw as arrows. Click a bank for its radial fan. Stakes filed years ago persist until the structure changes.")}
-        >
+      <SectorSection
+        id="network"
+        title={tx("The network")}
+        description={tx("Banks sit on a circle, grouped by type. Entities shared by two or more banks sit inside (the Treasury, the wealth fund, BKM, Takasbank, KGF and others), and stakes between banks draw as arrows. Click a bank to see its own fan. A stake filed years ago stays until the structure changes.")}
+      >
+        <div className="rounded-[10px] border border-border bg-card p-5">
           <OwnershipNetwork
             graph={graph}
             assets={assets}
             initialFocus={sp.focus?.toUpperCase()}
             initialView={sp.view}
           />
-        </Section>
-      </Depth>
+        </div>
+      </SectorSection>
 
-      <Colophon />
-    </main>
+      <ReportDirectory
+        title="Related"
+        links={[
+          { href: "/banks", title: "Banks", description: "Size, returns, asset quality and capital, bank by bank" },
+          { href: "/cross-bank", title: "Compare", description: "Banks side by side, metric by metric" },
+          { href: "/actions", title: "Actions", description: "Buybacks, issues and capital events" },
+        ]}
+      />
+
+      <SectorFooter />
+    </SectorReport>
   );
 }
