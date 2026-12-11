@@ -1434,6 +1434,16 @@ the same peer boundary as "Where it stands": class, or all banks when the
 class has fewer than 8 reporting at the bank's latest quarter). The bank is
 left out of its own band; a quarter with fewer than 8 peers has no band.
 
+**Rate shock on the bank page (2026-12-11).** The market-risk tab of
+`/banks/[ticker]` adds "If rates move": the first-order 12-month change in net
+interest income from a parallel shift (−5 to +5 points, chosen by the reader),
+in ₺ and as % of regulatory capital, beside its licence class's median, with
+the contribution of each ≤1y repricing bucket and the quarterly history of
+the +1 point figure against the peer band. Same rule as `/market-risk`'s
+sector scenario (`rateShockRows` in `lib/market-risk.ts`: Σ gap × Δr × (1 −
+bucket midpoint)), from `bank_audit_repricing` and `bank_audit_capital`; the
+panel states its assumptions. Fetched only when that tab is open.
+
 **Bilingual public UI (2026-08-31).**
 English/Turkish display copy, financial labels, deterministic reads, chart labels,
 accessible chart summaries and metadata use a request-scoped locale. The desktop

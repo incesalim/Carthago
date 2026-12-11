@@ -188,24 +188,37 @@ export function peerBands(
   scale: number,
   minField = 8,
 ): { universe: string; rows: PeerBandRow[] } | null {
-  const own = panel.filter((r) => r.bank_ticker === ticker).sort((a, b) => a.period.localeCompare(b.period));
+  return peerBandsOf(
+    panel.map((r) => ({ bank_ticker: r.bank_ticker, period: r.period, value: r[key] == null ? null : (r[key] as number) * scale })),
+    ticker,
+    minField,
+  );
+}
+
+/** `peerBands` over any per-bank, per-quarter value (e.g. a computed sensitivity). */
+export function peerBandsOf(
+  rows: { bank_ticker: string; period: string; value: number | null }[],
+  ticker: string,
+  minField = 8,
+): { universe: string; rows: PeerBandRow[] } | null {
+  const own = rows.filter((r) => r.bank_ticker === ticker).sort((a, b) => a.period.localeCompare(b.period));
   if (!own.length) return null;
-  const peersAt = (period: string, inClass: boolean) =>
-    panel
-      .filter((r) => r.period === period && r.bank_ticker !== ticker && r[key] != null)
-      .filter((r) => !inClass || peerClassOf(r.bank_ticker) === cls)
-      .map((r) => (r[key] as number) * scale);
   const cls = peerClassOf(ticker);
+  const peersAt = (period: string, inClass: boolean) =>
+    rows
+      .filter((r) => r.period === period && r.bank_ticker !== ticker && r.value != null)
+      .filter((r) => !inClass || peerClassOf(r.bank_ticker) === cls)
+      .map((r) => r.value as number);
   const latest = own[own.length - 1].period;
   const useClass = cls != null && peersAt(latest, true).length >= minField;
-  const rows = own.map(({ period }) => {
+  const out = own.map(({ period }) => {
     const v = peersAt(period, useClass).sort((a, b) => a - b);
     return v.length < minField
       ? { period, lo: null, mid: null, hi: null, n: v.length }
       : { period, lo: quantileOf(v, 0.25), mid: quantileOf(v, 0.5), hi: quantileOf(v, 0.75), n: v.length };
   });
-  if (!rows.some((r) => r.mid != null)) return null;
-  return { universe: useClass ? PEER_CLASS_LABEL[cls!] : "all banks", rows };
+  if (!out.some((r) => r.mid != null)) return null;
+  return { universe: useClass ? PEER_CLASS_LABEL[cls!] : "all banks", rows: out };
 }
 
 /** A rank becomes a phrase — this is the whole "prose engine". */
