@@ -34,6 +34,7 @@
  * `lib/bank-financials.ts` + `lib/pl-shape.ts`; both reconcile to the filing.
  */
 import { localizeMetadata } from "@/i18n/metadata";
+import { formatNumberLabel } from "@/i18n/format";
 /**
  * /banks/[ticker] — per-bank drill-down.
  *
@@ -128,7 +129,7 @@ import { LDR_AUDITED } from "@/app/lib/ldr";
 import { newsByTicker, pressNewsByBank } from "@/app/lib/news";
 import { earningsByTicker } from "@/app/lib/earnings";
 import { callsByTicker, TRANSCRIPT_BANKS } from "@/app/lib/transcripts";
-import { bankOwnership, holderShortName, isFreeFloatHolder } from "@/app/lib/kap";
+import { bankOwnership, holderShortName, largestDisclosedShareholder } from "@/app/lib/kap";
 import { heatmapPanel } from "@/app/lib/heatmap";
 import { evdsSeries } from "@/app/lib/metrics";
 import { marketSharePanel, bankShareSeries } from "@/app/lib/market-share";
@@ -959,25 +960,25 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   const loc = tx.locale === "tr" ? "tr-TR" : "en-US";
   if (profile?.branches_total) identityItems.push({ k: "Branches", v: profile.branches_total.toLocaleString(loc) });
   if (profile?.personnel) identityItems.push({ k: "Staff", v: profile.personnel.toLocaleString(loc) });
-  // Largest disclosed NAMED shareholder — the same rows the Ownership section
-  // reads (item = "shareholder"), minus the "Toplam" total line AND the
-  // "Diğer / free float" residual. The residual is the biggest row for any
-  // dispersed-ownership bank, and picking by size alone crowned Akbank's owner
-  // as "DİĞER 59.3%" while Sabancı Holding sat one tab away at 40.8%.
-  const holderRows = ownership.filter(
-    (r) => r.item === "shareholder" && !/^(toplam|total)\b/i.test((r.holder ?? "").trim()),
-  );
-  const topHolder = holderRows
-    .filter((r) => !isFreeFloatHolder(r.holder))
-    .sort((a, b) => (b.ratio_pct ?? 0) - (a.ratio_pct ?? 0))[0];
-  const freeFloatResidual = holderRows.find((r) => isFreeFloatHolder(r.holder));
+  // Largest disclosed NAMED shareholder, read through the same split the
+  // Ownership tab uses: the "Toplam" total and the "Diğer" residual never
+  // rank (the residual is the biggest row for a dispersed bank and once
+  // crowned Akbank's owner as "Diğer 55.8%" beside Sabancı Holding's 40.8%),
+  // and it is never presented as free float. A tie names every tied holder.
+  const largest = largestDisclosedShareholder(ownership);
+  const shareFmt = (v: number) => formatNumberLabel(`${v.toFixed(1)}%`, tx.locale);
   identityItems.push({
-    k: "Owner",
-    v: topHolder?.holder
-      ? `${holderShortName(topHolder.holder)}${topHolder.ratio_pct != null ? ` ${topHolder.ratio_pct.toFixed(1)}%` : ""}`
-      : freeFloatResidual
-        ? tx("free float{0}", {0: freeFloatResidual.ratio_pct != null ? ` ${freeFloatResidual.ratio_pct.toFixed(1)}%` : ""})
-        : "— not filed to KAP",
+    k: "Largest disclosed shareholder",
+    v: largest
+      ? largest.holders.length === 1
+        ? `${holderShortName(largest.holders[0].holder)} ${shareFmt(largest.ratioPct)}`
+        : tx("{0}, {1} each", {
+            0: largest.holders.map((r) => holderShortName(r.holder)).join(" · "),
+            1: shareFmt(largest.ratioPct),
+          })
+      : ownership.some((r) => r.item === "shareholder")
+        ? tx("No shareholder named in the filing")
+        : tx("No KAP shareholder data on file"),
   });
   void cpiYoY;
 
@@ -1350,7 +1351,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         }]
       : []),
     ...(hasOwnership
-      ? [{ id: "ownership" as BankTab, h: "Ownership", p: "Shareholders with 5% or more, and the bank's subsidiaries, from its KAP company profile.", go: "KAP" }]
+      ? [{ id: "ownership" as BankTab, h: "Ownership", p: "Disclosed shareholders and subsidiaries, from the bank's KAP company profile.", go: "KAP" }]
       : []),
     ...(hasBankNews || earnings.length > 0 || kapItems.length > 0
       ? [{

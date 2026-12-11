@@ -36,40 +36,46 @@ export interface KapOwnershipRow {
   relation: string | null;
 }
 
-/**
- * A "free float / other" catch-all holder (Turkish "DİĞER" / "HALKA AÇIK").
- * It is the residual of the shareholder grid, not an owner — anything picking
- * "the owner" must skip it (the /banks Desk once crowned Akbank's owner as
- * "DİĞER 59.3%" while Sabancı Holding sat at 40.8%). The AUTHORITATIVE
- * free-float percentage is the separate `free_float` item, not this row.
- */
-export function isFreeFloatHolder(name: string | null): boolean {
-  // KAP sometimes appends an English gloss: "Diğer (Other)".
-  const t = (name ?? "").replace(/\s*\([^)]*\)\s*$/, "").trim().toLocaleUpperCase("tr-TR");
-  return t === "DİĞER" || t.includes("HALKA AÇIK") || t.includes("FREE FLOAT");
-}
+// Grid-label readers (total / residual rows, ranking) live in a pure module
+// so client components can use them without pulling in the D1 client.
+export {
+  disclosedShareholders,
+  foldGridLabel,
+  isResidualHolder,
+  isTotalRow,
+  largestDisclosedShareholder,
+  type DisclosedShareholders,
+} from "./kap-labels";
 
 /** Conjunctions and articles stay lower case inside a name. */
 const SMALL_WORDS = new Set(["ve", "ile", "veya", "and", "of", "the", "for", "de", "da"]);
 
-/** Title-case, Turkish-aware (so İ/ı fold correctly). */
+/** Initialisms KAP prints in capitals that must stay in capitals
+ *  ("ZİRAAT PORTFÖY BIST LİKİT…" is not "Bıst"). Compared on the filed word. */
+const KEEP_CAPS = new Set([
+  "BIST", "KAP", "BES", "TMSF", "TVF", "KOBİ", "ETF", "HSBC", "ING", "BNP", "BNPP", "TEB", "QNB",
+  "ICBC", "ADQ", "NBD", "UK", "USA", "LLC", "LLP", "PJSC", "OJSC", "PLC", "RSC", "NV", "BV", "AG", "CO",
+]);
+
+/** Title-case, Turkish-aware (so İ/ı fold correctly). Only an all-capitals
+ *  name is recased: a name filed in mixed case ("HSBC Middle East Holdings
+ *  B.V.") already carries its own casing and is returned as filed. */
 export function titleCaseTr(s: string): string {
+  const words = s.split(/\s+/).filter(Boolean);
+  if (/\p{Ll}/u.test(s)) return words.join(" ");
   // Turkish casing only for a Turkish name: lower-casing "BANCO BILBAO" in
   // tr-TR maps I to dotless ı ("Bılbao"). A name with no Turkish letter at
   // all is cased in English.
   const locale = /[ÇĞİÖŞÜçğıöşü]/.test(s) ? "tr-TR" : "en-US";
-  return s
-    .toLocaleLowerCase(locale)
-    .split(/\s+/)
-    .filter(Boolean)
-    // An abbreviation with dots ("T.C.", "T.A.O") stays in capitals.
-    .map((w, i) =>
-      /^(\p{L}\.)+\p{L}?\.?$/u.test(w)
-        ? w.toLocaleUpperCase(locale)
-        : i > 0 && SMALL_WORDS.has(w)
-          ? w
-          : w.charAt(0).toLocaleUpperCase(locale) + w.slice(1),
-    )
+  return words
+    .map((filed, i) => {
+      const w = filed.toLocaleLowerCase(locale);
+      // An abbreviation with dots ("T.C.", "T.A.O") stays in capitals.
+      if (/^(\p{L}\.)+\p{L}?\.?$/u.test(w) || KEEP_CAPS.has(filed.replace(/[.,;:]+$/, ""))) return filed;
+      if (i > 0 && SMALL_WORDS.has(w)) return w;
+      // Each part of a hyphenated name is a word ("Samruk-Kazyna").
+      return w.replace(/(^|-)(\p{L})/gu, (_, sep: string, c: string) => sep + c.toLocaleUpperCase(locale));
+    })
     .join(" ");
 }
 
