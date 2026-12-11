@@ -1799,7 +1799,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
           exist, so quiet banks don't get an empty section. */}
       {tab === "news" && hasBankNews && (
         <div className="mb-8 mt-6">
-          <Section title={tx("In the News")} contentClassName="">
+          <Section title={tx("In the news")} contentClassName="">
             <BankNewsSection items={bankNews} />
           </Section>
         </div>
@@ -1809,7 +1809,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
           Compact results/presentation list + recent KAP filings, side by side. */}
       {tab === "news" && (
         <div className="mb-8">
-          <Section title={tx("Earnings & Disclosures")} contentClassName="">
+          <Section title={tx("Results and disclosures")} contentClassName="">
             <EarningsDisclosures earnings={earnings} disclosures={kapItems} ticker={ticker} />
           </Section>
         </div>

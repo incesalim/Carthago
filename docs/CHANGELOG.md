@@ -16,6 +16,7 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
 - Bank Financials: statement tables in TL millions (were ten-digit TL thousands) with quarter headers ("Q3 2026", not "9/30/2026"); the first column is "Line item", left-aligned.
 - Bank Risk and capital: sentence-case tiles with plain, uncoloured notes; the capital block names the 12% as BDDK's target ratio and drops the amber CAR; a one-panel small multiple (the rate-shock trend) now spans its card instead of half of it.
 - Chart numbers use the typographic minus (−1.7%, not -1.7%), and a value that rounds to zero carries no sign.
+- Bank Ownership: KAP's "Diğer (Other)" row is read as free float and its "Toplam (Total)" row no longer draws a 100% bar; holder names in title case (T.C. and T.A.O kept). News and filings: sentence-case section names; the transcript QA count ("unresolved speaker markers") is no longer shown to readers.
 
 ### 2026-12-11 — Banks list and bank page on the chapter frame
 
