@@ -427,6 +427,16 @@ def _merge_wrapped_labels(lines: list[str]) -> list[str]:
                 out.append(cur_s + " " + nxt)
                 i += 2
                 continue
+        # TSKB 2026Q3 English: "Exchange rate differences of non-performing" /
+        # "loans - - -". Only the FX row, and only a bare "loans" + three cells.
+        if (i + 1 < len(lines)
+                and not re.search(r"\d", cur_s)
+                and _match_row_label(cur_s) == "fx_diff"
+                and re.fullmatch(r"loans?\s+" + _THREE_NUMS_TAIL.pattern,
+                                 lines[i + 1].strip(), re.IGNORECASE)):
+            out.append(cur_s + " " + lines[i + 1].strip())
+            i += 2
+            continue
         # A closing / provision / net balance label whose numbers wrapped to the
         # NEXT line (QNBFB 2025Q3: "Current Period End Balance\n7,875,160 …",
         # "Provision (-)\n5,721,521 …") — the label row carried no figures so the

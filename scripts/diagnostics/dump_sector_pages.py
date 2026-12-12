@@ -1,17 +1,19 @@
-"""Read-only: show the NPL capture of TSKB 2026Q3 unco (branch diagnostic)."""
-import sys, os, tempfile
+"""Read-only: full load + revalidate named R2 PDFs in a scratch db (branch diagnostic)."""
+import sys, os, sqlite3, tempfile
 sys.path.insert(0, os.getcwd())
-import fitz
-from src.audit_reports import r2_storage
-from src.audit_reports.extractor import extract
-from src.audit_reports.source_capture import capture_pdf
-t, p, k = "TSKB", "2026Q3", "unconsolidated"
-dest = os.path.join(tempfile.gettempdir(), f"{t}_{p}_{k}.pdf")
-r2_storage.download_to(r2_storage.make_key(t, p, k), dest)
-rep = extract(dest, only={"npl_movement"})
-c = capture_pdf(dest, report=rep, lanes=["npl_movement"])["npl_movement"]
-print("PAGES", c.source_pages)
-for l in c.lines:
-    print(f"LINE p{l.source_page} {l.line_order:3d} d={int(l.is_data_row)} k={l.mapped_key} | {l.line_text[:150]}")
-for r in getattr(rep, "npl_movement", []) or []:
-    print("ROW", r)
+from src.audit_reports import r2_storage, schema, loader
+from scripts.revalidate_audit_db import revalidate_partition
+for t, p, k in [("GARAN", "2026Q3", "unconsolidated"), ("TSKB", "2026Q3", "consolidated"),
+                ("TSKB", "2026Q3", "unconsolidated")]:
+    dest = os.path.join(tempfile.gettempdir(), f"{t}_{p}_{k}.pdf")
+    r2_storage.download_to(r2_storage.make_key(t, p, k), dest)
+    db = tempfile.mktemp(suffix=".db")
+    with sqlite3.connect(db) as c:
+        schema.init_schema(c)
+    loader.load_pdf(db, t, p, k, dest)
+    with sqlite3.connect(db) as c:
+        res = revalidate_partition(c, t, p, k)
+    print(f"RESULT {t} {p} {k} " + " ".join(f"{n}:{r.passed}/{r.failed}" for n, r in res.items()))
+    for n, r in res.items():
+        for f in r.failures[:5]:
+            print(f"FAIL {t} {p} {k} {n} {f}")
