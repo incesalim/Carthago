@@ -287,6 +287,17 @@
   padding-inline: var(--page-pad);
 }
 
+/* Chart kit: on a wide card (1000px and up) the readout stands beside the
+   plot instead of above it, so a full-width line chart keeps a chart's
+   proportions (about 2.6:1) rather than running as a 4:1 ribbon. */
+.chart-split { container-type: inline-size; }
+@container (min-width: 1000px) {
+  .chart-split > [data-chart-split] { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 0 32px; align-items: start; }
+  .chart-split > [data-chart-split] > [data-chart-readout] { grid-column: 2; grid-row: 1; margin: 0; padding: 2px 0 0 24px; border-left: 1px solid var(--border); }
+  .chart-split > [data-chart-split] > [data-chart-readout] [role="group"] { flex-direction: column; flex-wrap: nowrap; row-gap: 16px; }
+  .chart-split > [data-chart-split] > [data-chart-plot] { grid-column: 1; grid-row: 1; height: max(var(--sector-chart-height, 320px), 360px) !important; }
+}
+
 /* Chart kit: isolating a series (legend or rail hover) eases the other lines
    down instead of cutting them, so the eye can follow the change. */
 .recharts-line-curve { transition: stroke-opacity 160ms ease-out, stroke-width 160ms ease-out; }

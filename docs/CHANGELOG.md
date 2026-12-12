@@ -14,7 +14,9 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
 - `SectorTrend`: beside a rail the plot takes the rail's height (320–440px)
   instead of a 320px strip over an empty band; a full-width card with one to
   three series puts its readout beside the plot from 1000px, so the plot is
-  about 2.6:1, not a 3.9:1 ribbon.
+  about 2.6:1, not a 3.9:1 ribbon. `TimeSeriesChart` and `TrendChart` do the
+  same from a 1000px card (`.chart-split` in globals.css): Economy's reserves
+  chart was 1514×320.
 - Report text one step up: reading text 15px, secondary lines and readout
   labels 14px, readout notes 13px. DESIGN.md gains a "Measure and proportion"
   section.

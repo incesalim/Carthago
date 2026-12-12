@@ -191,7 +191,7 @@ export default function TrendChart({
 
   return (
     <ChartCard title={tx(title)} description={tx(description)} source={tx(source)} plain={plain}>
-      <div ref={ref}>
+      <div ref={ref} className="chart-split">
       <ChartData
         table={wideToTable(
           wide,
@@ -199,6 +199,7 @@ export default function TrendChart({
           codes.map((c) => ({ key: c, label: seriesLabels[c] })),
         )}
       />
+      <div data-chart-split>
       <ChartReadout
         heading={heading}
         focused={focus != null}
@@ -323,6 +324,7 @@ export default function TrendChart({
             })}
           </ComposedChart>
         </ResponsiveContainer>
+      </div>
       </div>
       </div>
     </ChartCard>

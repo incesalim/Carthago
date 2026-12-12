@@ -193,7 +193,8 @@ mark to its content, as a well-made financial page does:
 - **A line chart keeps a chart's proportions**, about 1.8:1 to 2.8:1 for the
   plot. Never a full-width 4:1 ribbon: on a full-width card the readout or rail
   stands beside the plot (`SectorTrend` does this from a 900px card with a
-  rail, from 1000px with one to three series), and beside a rail the plot takes
+  rail, from 1000px with one to three series; `TimeSeriesChart` and
+  `TrendChart` from a 1000px card via `.chart-split`), and beside a rail the plot takes
   the rail's height, 320–440px, instead of leaving an empty band under it.
 - **A bar list caps its track** (`Attribution` at 880px), so a value is never
   a screen-width away from its label.
