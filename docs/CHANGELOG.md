@@ -6,6 +6,21 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-12 — Bank page to Compare (overhaul brief, section 4)
+
+- Bank page header: ticker, institution type, latest quarter and reporting
+  basis on the record line, and a "Compare with peers" link that opens
+  /cross-bank with the bank already picked (`?banks=AKBNK`). The generic
+  description line is gone.
+- Compare keeps its state in the URL: `banks`, `frame`, `q` (quarter), `view`
+  and `m` (over-time metric), defaults left out, invalid values dropped. Back
+  and shared links reopen the same matchup.
+- The board reads the latest quarter every pick filed, at or before the one
+  chosen, and says so when it steps back. A Quarter control covers the last
+  twelve quarters.
+- On a phone the scorecard shows two picks' columns on a narrower grid with
+  the metric name on its own line; every pick stays a dot on each axis.
+
 ### 2026-12-12 — Banks list: phone header no longer covers the first group
 
 - Below lg the register sits in a horizontal scroller, which is the sticky

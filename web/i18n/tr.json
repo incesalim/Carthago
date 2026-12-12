@@ -5592,5 +5592,12 @@
   "Show": "Göster",
   "Stage 2 and provisions": "2. aşama ve karşılıklar",
   "Interest rates": "Faiz oranları",
-  "Search": "Ara"
+  "Search": "Ara",
+  "Compare with peers": "Emsallerle karşılaştır",
+  "Audited quarterly filings, consolidated": "Denetimli çeyreklik raporlar, konsolide",
+  "Audited quarterly filings, bank-only": "Denetimli çeyreklik raporlar, solo",
+  "{0} against its peer frame. Add up to three banks to compare.": "{0} emsal grubuna karşı. Karşılaştırmak için en fazla üç banka ekleyin.",
+  "Read at {0}, the latest quarter every bank in the matchup filed.": "Karşılaştırılan bankaların hepsinin raporladığı son çeyrek olan {0} esas alındı.",
+  "A phone shows the first two picks’ columns. Every pick is still a dot on each axis.": "Telefonda ilk iki seçimin sütunları gösterilir. Her seçim yine her eksende bir nokta olarak yer alır.",
+  "Spread": "Fark"
 }

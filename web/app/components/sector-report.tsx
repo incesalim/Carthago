@@ -60,9 +60,11 @@ export function SectorHeader({ sector, record, observations, asOf }: {
 /** The chapter header for a page outside the sector catalogue (/banks): the
  *  same breadcrumb, title, description and record line, so every report page
  *  opens the same way. */
-export function ReportHeader({ crumbs, title, description, record, observations }: {
+export function ReportHeader({ crumbs, title, description, record, observations, action }: {
   crumbs: { label: string; href?: string }[];
   title: string;
+  /** One route onward from the title, e.g. a bank page's Compare link. */
+  action?: ReactNode;
   /** Optional: a page whose title says what it is needs no generic line under it. */
   description?: string;
   record?: ReactNode;
@@ -77,7 +79,7 @@ export function ReportHeader({ crumbs, title, description, record, observations 
         {c.href ? <Link href={c.href}>{tx(c.label)}</Link> : <span>{tx(c.label)}</span>}
       </span>)}
     </div>}
-    <h1>{tx(title)}</h1>
+    {action ? <div className={styles.titleRow}><h1>{tx(title)}</h1>{action}</div> : <h1>{tx(title)}</h1>}
     {description && <p className={styles.description}>{tx(description)}</p>}
     {record && <div className={styles.record}>{tx(record)}</div>}
     {observations && <div className={styles.observations}>
