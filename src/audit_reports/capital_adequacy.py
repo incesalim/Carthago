@@ -429,6 +429,28 @@ def _repair_displaced_rows(current: dict, prior: dict, lines: list[str]) -> None
                 and abs(cet1 + candidate - tier1) <= max(1, abs(tier1) * 1e-6)):
             vals["additional_tier1_capital"] = candidate
 
+    # TSKB 2022Q1 / 2023Q1 consolidated (BDDK Turkish copy): the AT1 amount is
+    # printed on the all-caps section heading ("İLAVE ANA SERMAYE 2.916.300")
+    # while the before-deductions and total rows print nil for that column.
+    # Take a heading figure only when it closes CET1 + AT1 = printed Tier1
+    # exactly and the AT1 deductions row shows nothing for that column.
+    heading: list[float | None] = []
+    for line in rows:
+        if (re.match(r"^(?:İLAVE\s+ANA\s+SERMAYE|ADDITIONAL\s+TIER\s*(?:I|1)\s+CAPITAL)"
+                     r"\s+[-\d(]", line) and (v := values(line))):
+            heading = v
+            break
+    for col, vals in enumerate((current, prior)):
+        cet1, tier1 = vals.get("cet1_capital"), vals.get("tier1_capital")
+        d = deductions[col] if col < len(deductions) else None
+        if (vals.get("additional_tier1_capital") not in (None, 0) or cet1 is None
+                or tier1 is None or d not in (None, 0)):
+            continue
+        hits = [h for h in heading if h and h > 0
+                and abs(cet1 + h - tier1) <= max(1, abs(tier1) * 1e-6)]
+        if len(hits) == 1:
+            vals["additional_tier1_capital"] = hits[0]
+
     for i, line in enumerate(rows):
         # EMLAK 2025Q1: final capital is on the ÖZKAYNAK heading, RWA is on
         # Total Capital, and the RWA-labelled row is blank. Ratios are aligned.
