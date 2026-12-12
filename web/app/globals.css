@@ -286,3 +286,10 @@
   margin-inline: auto;
   padding-inline: var(--page-pad);
 }
+
+/* Chart kit: isolating a series (legend or rail hover) eases the other lines
+   down instead of cutting them, so the eye can follow the change. */
+.recharts-line-curve { transition: stroke-opacity 160ms ease-out, stroke-width 160ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .recharts-line-curve { transition: none; }
+}

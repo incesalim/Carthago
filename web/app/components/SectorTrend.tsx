@@ -178,9 +178,12 @@ export default function SectorTrend({
         dataKey={heroCode} name={name(heroCode)} type="linear" stroke={theme.contextActive} strokeWidth={1.5}
         strokeOpacity={0.48} strokeDasharray="4 4" connectNulls={false} dot={false} activeDot={false} isAnimationActive={false} />}
       {visibleCodes.map((code) => {
-        const opacity = selected && selected !== code ? 0.24 : 1;
+        // A small multiple draws one series per plot: pointing at a facet's
+        // title must not fade the other five plots (it did, every time the
+        // pointer crossed a title on its way between charts).
+        const opacity = !small && selected && selected !== code ? 0.24 : 1;
         return <Line key={code} dataKey={code} name={name(code)} type="linear"
-          stroke={color(code)} strokeWidth={code === heroCode || selected === code ? 3 : 2}
+          stroke={color(code)} strokeWidth={code === heroCode || (!small && selected === code) ? 3 : 2}
           strokeOpacity={opacity} strokeLinecap="round" strokeLinejoin="round"
           connectNulls={false} isAnimationActive={false} onClick={() => toggle(code)}
           dot={<EndPoint lastIndex={lastIndexes.get(code) ?? -1} color={color(code)} background={theme.tooltipBg} opacity={opacity} />}

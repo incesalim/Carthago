@@ -6,6 +6,16 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-12 — Charts hold steady when the pointer moves between them
+
+- Small multiples: moving from one plot to the next crossed a gap or a facet
+  title, which cleared the reading (every value snapped back to the latest
+  period, then forward again) and faded the other five plots. The reading now
+  holds while the pointer stays inside the chart, and a facet title no longer
+  fades the other plots (`use-plot-focus.ts`, `SectorTrend.tsx`).
+- Isolating a series eases the other lines down over 160ms instead of
+  cutting them (none under reduced motion).
+
 ### 2026-12-12 — Bank page to Compare (overhaul brief, section 4)
 
 - Bank page header: ticker, institution type, latest quarter and reporting
