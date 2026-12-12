@@ -72,7 +72,11 @@ export default function RelatedLendingPanel({
     );
   }
   if (rankLabel && field > 1) {
-    parts.push(tx("It is {0} highest of the {1} banks whose note could be read for {2}.", { 0: rankLabel, 1: field, 2: quarter }));
+    parts.push(
+      rankLabel === "1st" || rankLabel === "1."
+        ? tx("It is the highest of the {0} banks whose note could be read for {1}.", { 0: field, 1: quarter })
+        : tx("It is {0} highest of the {1} banks whose note could be read for {2}.", { 0: rankLabel, 1: field, 2: quarter }),
+    );
   }
 
   const parties = PARTIES.map((p) => ({ ...p, v: latest[p.key] })).filter((p) => p.v != null) as Array<

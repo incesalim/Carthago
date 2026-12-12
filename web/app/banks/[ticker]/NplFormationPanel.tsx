@@ -73,7 +73,11 @@ export default function NplFormationPanel({
     );
   }
   if (rankLabel && field > 1) {
-    parts.push(tx("It is {0} fastest of the {1} banks that filed {2}.", { 0: rankLabel, 1: field, 2: quarter }));
+    parts.push(
+      rankLabel === "1st" || rankLabel === "1."
+        ? tx("It is the fastest of the {0} banks that filed {1}.", { 0: field, 1: quarter })
+        : tx("It is {0} fastest of the {1} banks that filed {2}.", { 0: rankLabel, 1: field, 2: quarter }),
+    );
   }
 
   const trend = rows.map((r) => ({ period: r.period, bank_type_code: "FORM", value: r.rate }));
