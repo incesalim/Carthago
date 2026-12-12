@@ -221,7 +221,7 @@
     scroll-padding-top: var(--nav-h);
     /* The page grid: the header and every page share one left and right edge. */
     --page-pad: clamp(20px, 2.5vw, 44px);
-    --page-max: 1560px;
+    --page-max: 1280px;
   }
 
   body {

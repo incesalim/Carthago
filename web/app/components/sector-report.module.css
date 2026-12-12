@@ -1,9 +1,8 @@
 /* Sector workspace: shared frame and compact source header. */
-.report { --sector-chart-height:320px; --sector-chart-facet-height:180px; width:100%; min-height:100vh; margin-inline:auto; padding:32px var(--page-pad) 40px; background:var(--background); font:14px/1.6 var(--font-sans); }
+.report { --sector-chart-height:320px; --sector-chart-facet-height:180px; width:100%; min-height:100vh; margin-inline:auto; padding:32px var(--page-pad) 40px; background:var(--background); font:15px/1.6 var(--font-sans); }
 .report > * { max-width:var(--page-max); margin-inline:auto; }
-/* A chapter's body sits under the front frame: same 1280px column, so the
-   charts below the opening never run wider than the opening itself. */
-.report[data-chapter] { --page-max:1280px; }
+/* Every report uses the site column (--page-max, 1280px): the same width as
+   the front frame and the header, so nothing below runs wider than the opening. */
 .header { position:relative; padding-bottom:20px; display:flex; flex-direction:column; align-items:flex-start; }
 .breadcrumb { display:flex; align-items:center; gap:10px; margin-bottom:12px; font-size:12px; font-weight:500; color:var(--muted-foreground);  }
 .breadcrumb a { color:var(--primary); }
@@ -68,12 +67,12 @@
 .panel,.report [data-chart-card] { padding:22px; background:var(--card); border:1px solid var(--border); border-radius:10px; box-shadow:none; min-width:0; }
 .panelHeader { margin-bottom:20px; }
 .panelHeader h3 { font-size:17px; line-height:1.4; font-weight:600; letter-spacing:-.02em; }
-.panelHeader p { margin-top:6px; color:var(--muted-foreground); font-size:13px; }
+.panelHeader p { margin-top:6px; color:var(--muted-foreground); font-size:14px; }
 .panel > [data-chart-card] { padding:0; border:0; border-radius:0; }
 .section { margin-top:34px; scroll-margin-top:64px; }
 .sectionHeader { display:flex; flex-direction:column; gap:6px; margin-bottom:16px; }
 .sectionHeader h2 { font-size:24px; line-height:1.3; font-weight:650; letter-spacing:-.025em; }
-.sectionDescription { max-width:98ch; color:var(--muted-foreground); font-size:14px; line-height:1.6; }
+.sectionDescription { max-width:80ch; color:var(--muted-foreground); font-size:15px; line-height:1.6; }
 .sectionBody { display:flex; flex-direction:column; gap:20px; min-width:0; }
 .sectionBody > * { min-width:0; margin-top:0; }
 
@@ -93,7 +92,7 @@
 .report [data-section-head] > span { font:13px/1.5 var(--font-sans); text-transform:none; letter-spacing:0; }
 .report [data-chart-header] { min-height:0; margin-bottom:20px; }
 .report [data-chart-title] { font-size:17px; line-height:1.4; font-weight:600; letter-spacing:-.02em; }
-.report [data-chart-title] + div { margin-top:6px; font:14px/1.6 var(--font-sans); text-transform:none; letter-spacing:0; }
+.report [data-chart-title] + div { margin-top:6px; font:15px/1.55 var(--font-sans); text-transform:none; letter-spacing:0; }
 .report [data-chart-source],.report [data-chart-source] :global(.font-mono) { font:13px/1.6 var(--font-sans); text-transform:none; letter-spacing:0; }
 .report [data-chart-source] { margin-top:16px; padding-top:12px; }
 .report [data-chart-source] details { margin-top:8px; }
@@ -154,9 +153,6 @@
 }
 @container chart (min-width:1100px) {
   .report [data-small-multiples][data-columns="3"] { grid-template-columns:repeat(3,minmax(0,1fr)); }
-}
-@media (min-width:1600px) {
-  .metricsGrid:has(> [data-vital]:nth-child(6):last-child) { grid-template-columns:repeat(6,minmax(0,1fr)); }
 }
 @media (max-width:1250px) {
   .metricsGrid { grid-template-columns:repeat(2,minmax(0,1fr)); }

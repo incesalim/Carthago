@@ -30,7 +30,7 @@ export function ChartReadout({ entries, heading, focused = false, active, pinned
   if (!reserveNote && entries.some((entry) => entry.note)) setReserveNote(true);
   return <div data-chart-readout className="mb-3">
     {heading && <div aria-live="polite"
-      className={`mb-1.5 text-[13px] leading-5 tabular-nums ${focused ? "text-foreground" : "text-muted-foreground"}`}>
+      className={`mb-1.5 text-[14px] leading-5 tabular-nums ${focused ? "text-foreground" : "text-muted-foreground"}`}>
       {heading}
     </div>}
     <div className="flex flex-wrap gap-x-7 gap-y-2" role="group" aria-label={tx("Values")}>
@@ -40,14 +40,14 @@ export function ChartReadout({ entries, heading, focused = false, active, pinned
         onFocus={() => onHover(entry.key)} onBlur={() => onHover(null)}
         className="min-w-0 cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
         style={{ opacity: active && active !== entry.key ? 0.45 : 1 }}>
-        {!single && <span className="flex items-center gap-2 text-[13px] leading-5 text-muted-foreground">
+        {!single && <span className="flex items-center gap-2 text-[14px] leading-5 text-muted-foreground">
           <span aria-hidden="true" className="h-0.5 w-4 shrink-0 rounded-full" style={{ background: entry.color }} />
           {entry.name}
         </span>}
         <span className={`${single ? "text-[24px] leading-8" : "ml-6 text-[17px] leading-6"} block font-medium tabular-nums text-foreground`}>
           {entry.value}
         </span>
-        {(entry.note || reserveNote) && <span className={`${single ? "" : "ml-6"} block text-[12px] leading-4 text-muted-foreground`} aria-hidden={entry.note ? undefined : true}>{entry.note || "\u00a0"}</span>}
+        {(entry.note || reserveNote) && <span className={`${single ? "" : "ml-6"} block text-[13px] leading-[18px] text-muted-foreground`} aria-hidden={entry.note ? undefined : true}>{entry.note || "\u00a0"}</span>}
       </button>)}
     </div>
   </div>;

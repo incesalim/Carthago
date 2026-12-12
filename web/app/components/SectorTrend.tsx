@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import {
   CartesianGrid, Line, LineChart, ReferenceArea, ReferenceDot, ReferenceLine,
   ResponsiveContainer, XAxis, YAxis,
@@ -227,7 +227,7 @@ export default function SectorTrend({
               })()}
               <div className={styles.facetPlot} data-chart-plot="facet" style={{ height: "var(--sector-chart-height, 180px)" }} {...pointerHandlers}>{plot([code], true)}</div>
             </section>)}
-          </div> : <div className={styles.plot} data-chart-plot="history" style={{ height: `var(--sector-chart-height, ${height ?? 320}px)` }} {...pointerHandlers}>{plot(codes)}</div>}
+          </div> : <div className={styles.plot} data-chart-plot="history" style={{ "--plot-fallback": `${height ?? 320}px` } as CSSProperties} {...pointerHandlers}>{plot(codes)}</div>}
         </div>
         {groups ? null : <aside className={styles.rail} aria-label={tx("Values")} aria-live="polite" data-single={single || undefined}>
           <div className={styles.railHeading} data-focus={focus != null || undefined}>

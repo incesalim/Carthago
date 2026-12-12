@@ -7,7 +7,7 @@ import { Skeleton } from "@/app/components/ui";
 
 export default function Loading() {
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8 space-y-8">
+    <main className="mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6 lg:px-8 space-y-8">
       {/* Header */}
       <div className="flex items-end justify-between gap-3">
         <div className="space-y-2">
