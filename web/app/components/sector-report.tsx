@@ -63,20 +63,22 @@ export function SectorHeader({ sector, record, observations, asOf }: {
 export function ReportHeader({ crumbs, title, description, record, observations }: {
   crumbs: { label: string; href?: string }[];
   title: string;
-  description: string;
+  /** Optional: a page whose title says what it is needs no generic line under it. */
+  description?: string;
   record?: ReactNode;
   observations?: ObservationMeta[];
 }) {
   const tx = useText();
   return <header className={styles.header}>
-    <div className={styles.breadcrumb}>
+    {/* A lone crumb that repeats the title is noise; it shows from depth two. */}
+    {!(crumbs.length === 1 && crumbs[0].label === title) && <div className={styles.breadcrumb}>
       {crumbs.map((c, i) => <span key={c.label} className="contents">
         {i > 0 && <span aria-hidden="true">/</span>}
         {c.href ? <Link href={c.href}>{tx(c.label)}</Link> : <span>{tx(c.label)}</span>}
       </span>)}
-    </div>
+    </div>}
     <h1>{tx(title)}</h1>
-    <p className={styles.description}>{tx(description)}</p>
+    {description && <p className={styles.description}>{tx(description)}</p>}
     {record && <div className={styles.record}>{tx(record)}</div>}
     {observations && <div className={styles.observations}>
       {observations.map((item, i) => <div key={i}>

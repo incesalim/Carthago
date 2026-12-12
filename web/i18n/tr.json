@@ -5584,5 +5584,13 @@
   "It is the highest of the {0} banks whose note could be read for {1}.": "{1} için dipnotu okunabilen {0} banka arasında en yüksek oran.",
   "It is the fastest of the {0} banks that filed {1}.": "{1} için rapor veren {0} banka arasında en hızlısı.",
   "The staging ladder": "Aşama merdiveni",
-  "Stage 2 and Stage 3 together, the problem book, against the Stage 3 share alone.": "İkinci ve üçüncü aşama birlikte, yani sorunlu krediler, yalnızca üçüncü aşama payına karşı."
+  "Stage 2 and Stage 3 together, the problem book, against the Stage 3 share alone.": "İkinci ve üçüncü aşama birlikte, yani sorunlu krediler, yalnızca üçüncü aşama payına karşı.",
+  "Search banks and measures": "Banka veya gösterge ara",
+  "Search results": "Arama sonuçları",
+  "No bank, measure or page matches “{0}”.": "“{0}” ile eşleşen banka, gösterge veya sayfa yok.",
+  "Markets": "Piyasalar",
+  "Show": "Göster",
+  "Stage 2 and provisions": "2. aşama ve karşılıklar",
+  "Interest rates": "Faiz oranları",
+  "Search": "Ara"
 }

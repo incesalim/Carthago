@@ -430,23 +430,27 @@ it — no rail, no sheet. Pages start directly with `<main>` and set their own
 measure (`max-w-*`); a page that wants a full-bleed band simply leaves that band
 unconstrained.
 
-`Nav.tsx` is two pieces:
+`Nav.tsx` is one bar (2026-12-12, overhaul direction A):
 
-- **The top bar** (56px): the brand, four section buttons (Sector, By Bank,
-  Markets & Macro, More) and the language and theme controls. The current
-  section carries a 3px ultramarine underline. A section button opens a
-  **menu card** anchored under it, never a full-width sheet: each page with a
-  one-line `blurb` of what it holds, and pages with sub-pages (Non-Bank,
-  Economy, News) as titled groups in a second column. The card opens on a
-  90ms hover rest or a click, fades in over 150ms with a 4px rise (none under
-  reduced motion), swaps in place when the pointer moves to another section,
-  and closes 180ms after the pointer leaves, when the page scrolls, on Escape (focus returns to its
-  button), on an outside press and on navigation. Nothing dims the page.
-- **The page row** (44px): the current section's pages under the bar, with a
-  second row for an item that has sub-pages. It replaces the rail's open
-  group, so the reader always sees where they are.
+- **The masthead** (60px): the mark, five routes (Sector, Banks, Compare,
+  Markets, More), the search box and the language and theme controls. Compare
+  is one page and links straight to it; the other four open a **menu card**
+  anchored under the button, never a full-width sheet: each page with a
+  one-line `blurb`, pages with sub-pages listed beneath their name. The current
+  route carries a 3px ultramarine underline. The card opens on a 90ms hover
+  rest or a click, fades in over 150ms with a 4px rise (none under reduced
+  motion), swaps in place when the pointer moves to another button, and
+  closes 180ms after the pointer leaves, when the page scrolls, on Escape
+  (focus returns to its button), on an outside press and on navigation.
+- **Search** is always visible: on a desktop at the right of the bar ("/"
+  focuses it), on a phone between the mark and the menu button, with results
+  as a full-width sheet under the bar. Banks by ticker, name or alias in either
+  spelling; measures by their common names (NPL/TGA, CAR/SYR…) to their
+  chapter; pages by title (`lib/site-search.ts`).
+- There is **no per-section page row** any more. An item with sub-pages
+  (Economy, Non-bank, News) keeps one sub-page row under the bar.
 
-Bar and row are **one pinned piece on every page and every screen** (2026-12-11).
+The bar is **pinned on every page and every screen**; a sub-page row scrolls with the page.
 `Nav.tsx` publishes its height as `--nav-h`; a page's own sticky toolbar docks
 at `top: var(--nav-h)` (the sector toolbar, `PageHeader`, the bank tabs), and
 `html` sets `scroll-padding-top` to it so anchors land below. Pin at most one

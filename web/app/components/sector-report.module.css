@@ -193,6 +193,9 @@
   /* A phone reads the page top to bottom: the topic strip gives way so the
      first figures land on the first screen; the period control stays. */
   .contents { display:none; }
+  .report { padding-top:16px; }
+  .header { padding-bottom:14px; }
+  .header h1 { font-size:32px; }
   .toolbar { justify-content:flex-end; margin-top:8px; padding:0; background:none; border:0; box-shadow:none; }
   .description { font-size:15px; }
   .metricsGrid [data-vital-label] { min-height:42px; }
