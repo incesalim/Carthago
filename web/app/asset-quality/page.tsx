@@ -164,7 +164,7 @@ const fmtBn = (v: number) => `₺${Math.round(v).toLocaleString("en-US")}bn`;
 export default async function AssetQualityPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   // The journey reads its own series uncut (it needs the months after the view
   // date), so start it before the request's "Data as of" cut is set.
-  const journeyP = Promise.all([loadFrontSeries({ coverage: true }), loadProvisionAmounts(), loadStagePanel()]);
+  const journeyP = Promise.all([loadFrontSeries({ measures: ["npl", "cov"] }), loadProvisionAmounts(), loadStagePanel()]);
   // "Data as of": set the month for this request before anything else is read.
   const asOfView = await readAsOf(searchParams);
   const tx = await getText();

@@ -40,6 +40,8 @@ export const UI = {
     weeklyNote: "Weekly bulletin. Nominal: not adjusted for inflation.",
     ttmNote: "Trailing 12 months, from BDDK's year-to-date ratio.",
     ldrExcluded: "Development & investment banks are not shown: they take no deposits, so the ratio is not defined.",
+    noDeposits: "Development & investment banks are not shown: they take no deposits.",
+    weeklyShareNote: "Weekly bulletin. A share of two published balances.",
     measures: "Six measures", yoyS: "y/y", mom: "m/m", wow: "w/w",
     whoMoved: "Who moved?", byGroup: "by bank group", vsPrevSub: "against the previous period", vsYearSub: "against a year earlier",
     vsPrev: "Previous period", vsYear: "Year earlier", measure: "Measure",
@@ -62,6 +64,8 @@ export const UI = {
     weeklyNote: "Haftalık bülten. Nominal: enflasyondan arındırılmamıştır.",
     ttmNote: "Son 12 ay; BDDK'nın yılbaşından bu yana oranından hesaplanır.",
     ldrExcluded: "Kalkınma ve yatırım bankaları gösterilmez: mevduat toplamadıkları için oran tanımsızdır.",
+    noDeposits: "Kalkınma ve yatırım bankaları gösterilmez: mevduat toplamazlar.",
+    weeklyShareNote: "Haftalık bülten. Yayımlanan iki bakiyenin oranı.",
     measures: "Altı gösterge", yoyS: "yıllık", mom: "aylık", wow: "haftalık",
     whoMoved: "Kim ayrıştı?", byGroup: "banka grubuna göre", vsPrevSub: "önceki döneme kıyasla", vsYearSub: "bir yıl öncesine kıyasla",
     vsPrev: "Önceki dönem", vsYear: "Bir yıl önce", measure: "Gösterge",
@@ -111,13 +115,16 @@ export function changeLine(a: Analysis, l: Locale): ReactNode {
   </>;
 }
 
+/** Why a group is missing from a measure: development & investment banks take no deposits. */
+const excludedNote = (m: Analysis["m"], l: Locale) => (!m.excludes?.includes("devinv") ? "" : m.id === "ldr" ? UI[l].ldrExcluded : UI[l].noDeposits);
+
 export function Lead({ a, l, path, q, range, links, pin, pinnable }: {
   a: Analysis; l: Locale; path: string; q: Query; range: "2y" | "3y" | "all";
   links: ReactNode; pin?: string | null; pinnable?: boolean;
 }) {
   const t = UI[l], m = a.m;
   const hl = headline(a, l);
-  const note = m.id === "npl" ? t.nplNote : m.freq === "W" ? t.weeklyNote : m.ttm ? t.ttmNote : m.id === "ldr" ? t.ldrExcluded : "";
+  const note = [m.id === "npl" ? t.nplNote : m.freq === "W" ? (m.unit === "percent" ? t.weeklyShareNote : t.weeklyNote) : m.ttm ? t.ttmNote : "", excludedNote(m, l)].filter(Boolean).join(" ");
   const gs = groupSentence(a, l);
   const streakOn = a.streak.n >= STREAK_MIN[m.freq];
   const pinSec = pin ? a.sec.findIndex((r) => r.period === pin) : -1;
@@ -187,14 +194,14 @@ export function Band({ items, label }: { items: BandItem[]; label: string }) {
   </nav>;
 }
 
-export function measureBandItems(analyses: Analysis[], current: string, l: Locale, cmp: "yoy" | "prev", hrefFor: (id: string) => string): BandItem[] {
+export function measureBandItems(analyses: Analysis[], current: string, l: Locale, cmp: "yoy" | "prev", hrefFor: (id: string) => string, short = false): BandItem[] {
   const t = UI[l];
   return analyses.map((a) => {
     const m = a.m;
     const chg = a.empty ? null : cmp === "prev" ? a.mom : a.yoy;
     const sparkFrom = windowStart(a.sec.length, m.freq, "2y");
     return {
-      key: m.id, label: m.label[l], value: a.empty || !a.last ? "—" : pct(a.last.value, m.dp, l),
+      key: m.id, label: (short ? m.short ?? m.label : m.label)[l], value: a.empty || !a.last ? "—" : pct(a.last.value, m.dp, l),
       change: chg == null ? "" : `${pp(chg, m.chgDp, l)} ${cmp === "prev" ? (m.freq === "W" ? t.wow : t.mom) : t.yoyS}`,
       date: a.last ? periodShort(a.last.period, m.freq, l) : "", href: hrefFor(m.id), current: m.id === current,
       spark: a.empty ? undefined : a.sec.slice(sparkFrom),
@@ -272,8 +279,8 @@ export function WhoMoved({ a, l, path, q, open, metricSwitch }: {
   const ticks = niceTicks(lo, hi, 4).filter((v) => v >= lo && v <= hi);
   const secX = xs(sector.now as number);
   const notes: string[] = [t.coverageNote];
-  if (excluded.some((g) => g.reason === "undefined")) notes.push(t.ldrExcluded);
-  if (m.freq === "W") notes.push(t.weeklyNote);
+  if (excluded.some((g) => g.reason === "undefined")) notes.push(excludedNote(m, l));
+  if (m.freq === "W") notes.push(m.unit === "percent" ? t.weeklyShareNote : t.weeklyNote);
   if (m.ttm) notes.push(t.ttmNote);
   const row = (g: GroupMove, isSector: boolean) => {
     const isOpen = open === g.group;
@@ -356,8 +363,9 @@ export interface DrawerSpec {
 export function measureSpec(a: Analysis, l: Locale, asof: string | null): DrawerSpec | null {
   const t = UI[l], m = a.m;
   if (a.empty || !a.last) return null;
-  const code = m.code.replace("{c}", m.freq === "W" ? WEEKLY_CODE.sector : MONTHLY_CODE.sector);
-  const api = `/api/v1/series?series=${code}`;
+  const sec = m.freq === "W" ? WEEKLY_CODE.sector : MONTHLY_CODE.sector;
+  const codes = (m.parts ? [...m.parts.num, m.parts.den] : [m.code]).map((c) => c.replace("{c}", sec));
+  const nNum = m.parts?.num.length ?? 1;
   return {
     title: m.metric[l],
     dl: [
@@ -369,13 +377,13 @@ export function measureSpec(a: Analysis, l: Locale, asof: string | null): Drawer
       [t.period, periodLong(a.last.period, m.freq, l)],
       [t.coverage, t.sectorCoverage],
       [t.sourceTable, m.table[l]],
-      [t.seriesCode, <span key="c"><code>{code}</code> · <a href={api} rel="noopener">{t.openApi}</a></span>],
+      [t.seriesCode, <span key="c">{codes.map((code, i) => <span key={code}>{i > 0 && (i === nNum ? " ÷ " : " + ")}<code>{code}</code> · <a href={`/api/v1/series?series=${code}`} rel="noopener">{t.openApi}</a></span>)}</span>],
       [t.original, <a key="o" href={m.original} rel="noopener">{m.original.replace("https://", "")}</a>],
     ],
     head: [t.period, m.metric[l]],
     rows: a.sec.slice(-13).reverse().map((r) => [periodShort(r.period, m.freq, l), pct(r.value, m.dp, l)]),
     csvName: `carthago-${m.id}-sector${asof ? `-asof-${asof}` : ""}.csv`,
-    csv: [`period,${m.id === "credit" ? "loans_yoy_pct" : `${m.id}_pct`}`, ...a.sec.map((r) => `${r.period},${r.value == null ? "" : r.value.toFixed(4)}`)].join("\n"),
+    csv: [`period,${m.id === "credit" ? "loans_yoy_pct" : m.unit === "percentChange" ? `${m.id}_yoy_pct` : `${m.id}_pct`}`, ...a.sec.map((r) => `${r.period},${r.value == null ? "" : r.value.toFixed(4)}`)].join("\n"),
   };
 }
 

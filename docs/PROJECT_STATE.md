@@ -1413,6 +1413,19 @@ the old opening, "What changed", group trends and stage-share trend are gone.
 The front frame reads its series uncut (`uncut()` in `lib/front-data.ts`) and
 cuts them itself.
 
+**Capital, Profitability, Credit and Funding on the front frame (2026-12-12).**
+Each opens with `components/front/ChapterJourney.tsx` (spec per chapter in
+`components/front/chapters.ts`): dateline, a computed lead, a band of the
+chapter's measures that switches the lead, "Who moved?" on the lead, and
+sources. Capital: CAR (lead), RWA density, plus audited CET1 and Tier 1 in the
+band. Profitability: ROE, ROA, NIM, operating costs/assets (trailing 12
+months). Credit: weekly loan growth, lira loan growth, FX share of loans.
+Funding: weekly deposit growth, FX share of deposits, loan/deposit, weekly
+demand share (4.0.3+4.0.6+4.0.9 ÷ 4.0.1, the same basis as the chart below).
+`loadFrontSeries({ measures })` loads only the measures asked for (`LOADERS`).
+The old header, key indicators and "What changed" are gone; every other
+section stays below on the report frame.
+
 **Live overview home with "Data as of" (2026-12-10; superseded by the front page above on 2026-12-12).** `/` is a one-month
 overview: `?asof=YYYY-MM` reads the sector as it stood that month and
 `?cmp=prev` compares with the month before instead of a year ago

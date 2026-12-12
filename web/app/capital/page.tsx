@@ -1,8 +1,12 @@
-import { SectorReport, SectorHeader, SectorContents, SectorMetrics, SectorSection, SectorDirectory, SectorFooter, SectorOpening, SectorGrid, SectorPanel } from "@/app/components/sector-report";
+import { SectorContents, SectorSection, SectorDirectory, SectorFooter, SectorGrid, SectorPanel } from "@/app/components/sector-report";
+import { ChapterJourney, parseChapter } from "@/app/components/front/ChapterJourney";
+import { CHAPTERS } from "@/app/components/front/chapters";
+import { loadFrontSeries } from "@/app/lib/front-data";
+import { asLocale, pct, quarterShort } from "@/app/lib/findings";
+import fs from "@/app/components/front/front.module.css";
+import rs from "@/app/components/sector-report.module.css";
 /** Capital adequacy, audited composition, bank comparisons and balance-sheet risk. */
 import { readAsOf } from "@/app/lib/as-of-server";
-import { shiftMonth } from "@/app/lib/as-of";
-import { metricChange } from "@/app/lib/overview";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
@@ -84,10 +88,14 @@ function quarterLabel(p: string | null | undefined): string {
   return m ? `Q${m[2]} ${m[1]}` : p ?? "—";
 }
 
-export default async function CapitalPage({ searchParams }: { searchParams: Promise<{ asof?: string }> }) {
-  // "Data as of": set the month for this request before anything is read.
+export default async function CapitalPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  // The opening reads its own series uncut (it needs the months after the view
+  // date), so start it before the request's "Data as of" cut is set.
+  const journeyP = loadFrontSeries({ measures: CHAPTERS.capital.measures });
+  // "Data as of": set the month for this request before anything else is read.
   const asOf = await readAsOf(searchParams);
   const tx = await getText();
+  const l = asLocale(tx.locale);
   const sector = [BANK_TYPES.SECTOR];
   const groups = PRIMARY_BANK_TYPES.filter((c) => c !== BANK_TYPES.SECTOR);
 
@@ -108,6 +116,9 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
     capitalBulletinDetail(),
     capitalRoom(),
   ]);
+  const frontSeries = await journeyP;
+  const latestMonth = asOf?.latest ?? frontSeries.latest ?? "";
+  const view = parseChapter(await searchParams, CHAPTERS.capital, frontSeries.months, latestMonth);
 
   // ---- the step, not the drift --------------------------------------------
   // Capital adequacy did not ease — it STEPPED: −2.92pp between Dec 2025 and Jan
@@ -118,7 +129,6 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
   // against the slope measured AFTER the break.
   const carSector = carAll.filter((r) => r.bank_type_code === BANK_TYPES.SECTOR);
   const carNow = carSector.at(-1)?.value ?? null;
-  const buffer = carNow != null ? carNow - CAR_TARGET : null;
 
   const step = detectStep(carSector, { window: 13, k: 3 });
   const breakPeriod = step?.isBreak ? step.period : null;
@@ -154,9 +164,6 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
 
   const t1Ago = valAgo(t1Series, 4); // 4 audited quarters ≈ a year
   const t1Delta4q = t1Now != null && t1Ago != null ? t1Now - t1Ago : null;
-  const rwaAgo = valAgo(rwaSector, 12);
-  const rwaDrift = rwaNow != null && rwaAgo != null ? rwaNow - rwaAgo : null;
-  const levX = levNow != null ? 1 + levNow / 100 : null; // assets/equity = 1 + L/E
 
   // Two chart titles used to TYPE a direction and a ranking ("Gearing keeps
   // climbing — the state banks lean hardest"; "a foreign-bank story") next to the
@@ -172,8 +179,6 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
   const derivTop = leaderOf(offBsDeriv, { exclude: groupOnly });
   const derivTopLabel = derivTop ? (BANK_TYPE_LABELS[derivTop.code] ?? "").toLowerCase() : null;
 
-  const recMonth = monthLabel(carSector.at(-1)?.period);
-  const vsMonth = monthLabel(carSector.at(-2)?.period, false);
   const auditQ = quarterLabel(cet1Series.at(-1)?.period);
 
   // ---- what the buffer is made of -----------------------------------------
@@ -308,101 +313,19 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
     },
   ];
 
-  // ---- what changed — computed lines at the chapter's month ----------------
-  const chapterMonth = asOf?.month ?? carSector.at(-1)?.period.slice(0, 7) ?? "";
-  const compare12 = shiftMonth(chapterMonth, -12);
-  const changes = chapterMonth
-    ? [
-        metricChange("Capital adequacy", carSector, chapterMonth, compare12, 1, tx),
-        metricChange("CET1 (audited)", cet1Series, chapterMonth, compare12, 1, tx, false),
-        metricChange("Risk-weighted asset density", rwaSector, chapterMonth, compare12, 1, tx),
-        metricChange("Equity growth, y/y", equityYoYSec, chapterMonth, compare12, 1, tx),
-      ].filter((c): c is NonNullable<typeof c> => c != null)
-    : [];
 
   return (
-    <SectorReport>
-<SectorHeader asOf={asOf} sector="capital" record={<>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(recMonth)}</b>{tx(" · vs ")}{tx(vsMonth)}
-          </>} observations={[
-          {
-            cadence: "monthly",
-            role: "current",
-            asOf: carSector.at(-1)?.period,
-            window: "13m context",
-            basis: "BDDK published sector ratios",
-          },
-          {
-            cadence: "quarterly",
-            role: "audited",
-            asOf: auditQ,
-            basis: "sum of reporting banks' BRSA filings",
-          },
-        ]} />
-<SectorContents sections={[{id: "overview", label: "Key indicators"}, {id: "changes", label: "What changed"}, {id: "adequacy", label: "Capital adequacy"}, ...(room ? [{id: "room", label: "Room to grow"}] : []), {id: "composition", label: "Capital composition"}, {id: "risk-weights", label: "Risk-weighted assets"}, {id: "leverage", label: "Leverage"}, {id: "banks", label: "Capital by bank"}, {id: "reference", label: "More from the bulletin"}]} controls={<GlobalRangeSelector compact />} />
-<SectorOpening>
-<SectorMetrics><Vital
-          label={tx("Capital adequacy")}
-          value={carNow != null ? carNow.toFixed(1) : "—"}
-          unit="%"
-          series={carSector.slice(-13)}
-          decimals={1}
-          note={
-            <>{buffer != null
-              ? tx("CAR is {0}pp above the 12% target{1}.",
-                { 0: buffer.toFixed(1), 1: drift != null ? tx("; annualized drift is {0}", { 0: signedPp(drift, 1) }) : "" })
-              : tx("The current CAR buffer is unavailable.")}</>
-          }
-        />
-<Vital
-          label={tx("Equity growth, y/y")}
-          value={eqG != null ? eqG.toFixed(1) : "—"}
-          unit="%"
-          series={equityYoYSec.slice(-13)}
-          decimals={1}
-          note={
-            <>{genGap != null ? (
-              <b className={genGap >= 0 ? "font-semibold text-positive" : "font-semibold text-negative"}>
-                {tx(
-                  genGap >= 0
-                    ? "Equity growth is {0}pp above asset growth."
-                    : "Equity growth is {0}pp below asset growth.",
-                  { 0: Math.abs(genGap).toFixed(1) },
-                )}
-              </b>
-            ) : tx("Asset-growth comparison is unavailable.")} {" "}
-              <Go href="/profitability">{tx("Profitability detail")}</Go>
-            </>
-          }
-        />
-<Vital
-          label={tx("Risk-weighted asset density")}
-          value={rwaNow != null ? rwaNow.toFixed(1) : "—"}
-          unit="%"
-          series={rwaSector.slice(-13)}
-          decimals={1}
-          note={<>{tx(rwaDrift != null ? tx("{0} over 12m", { 0: signedPp(rwaDrift, 1) }) : "—")}{tx(" · RWA net / gross")}</>}
-        />
-<Vital
-          label={tx("Liabilities / equity")}
-          value={levNow != null ? (levNow / 100).toFixed(1) : "—"}
-          unit={levNow != null ? "×" : undefined}
-          series={levSector.slice(-13).map((r) => ({ ...r, value: r.value / 100 }))}
-          format="raw"
-          decimals={1}
-          note={levX != null
-            ? <>≈ {tx(`${levX.toFixed(1)}×`)}{tx(" assets / equity")}</>
-            : <>{tx("The current bulletin does not provide this ratio.")}</>}
-        /></SectorMetrics>
-</SectorOpening>
-<SectorSection id="changes" title={tx("What changed")} description={tx("Computed from the published series for {0}.", { 0: monthLabel(chapterMonth) })}>
-        {changes.length === 0
-          ? <p className="text-[14px] text-muted-foreground">{tx("No published observations in the selected period.")}</p>
-          : <ul className="divide-y divide-hair border-y border-hair">
-              {changes.map((c) => <li key={c.label} className="py-2.5 text-[15px] leading-relaxed text-foreground">
-                <strong className="font-semibold">{c.label}</strong>{" "}{c.text}
-              </li>)}
-            </ul>}
-      </SectorSection>
+    <main>
+      <div className={fs.front} style={{ minHeight: 0 }}>
+        <ChapterJourney spec={CHAPTERS.capital} fs={frontSeries} l={l} view={view} latest={latestMonth}
+          extraBand={[
+            { key: "cet1", label: l === "tr" ? "Ana sermaye oranı" : "CET1 ratio", value: pct(cet1Now, 1, l), change: "", date: cet1Series.at(-1) ? quarterShort(cet1Series.at(-1)!.period, l) : "", source: l === "tr" ? "Çeyreklik · denetlenmiş tablolar" : "Quarterly · audited statements", href: "#composition" },
+            { key: "t1", label: l === "tr" ? "Birinci kuşak sermaye oranı" : "Tier 1 ratio", value: pct(t1Now, 1, l), change: "", date: t1Series.at(-1) ? quarterShort(t1Series.at(-1)!.period, l) : "", source: l === "tr" ? "Çeyreklik · denetlenmiş tablolar" : "Quarterly · audited statements", href: "#composition" },
+          ]}
+          extraSources={cet1Series.length ? [{ date: quarterShort(cet1Series.at(-1)!.period, l), label: l === "tr" ? "Denetlenmiş banka finansalları" : "Audited bank financials", detail: l === "tr" ? "Sermaye yeterliliği tabloları, bankalar toplamı" : "Capital adequacy tables, summed across banks", href: "/banks" }] : []} />
+      </div>
+      <div data-sector-report className={rs.report} style={{ minHeight: 0 }}>
+<SectorContents sections={[{id: "adequacy", label: "Capital adequacy"}, ...(room ? [{id: "room", label: "Room to grow"}] : []), {id: "composition", label: "Capital composition"}, {id: "risk-weights", label: "Risk-weighted assets"}, {id: "leverage", label: "Leverage"}, {id: "banks", label: "Capital by bank"}, {id: "reference", label: "More from the bulletin"}]} controls={<GlobalRangeSelector compact />} />
 
 <SectorSection id="adequacy" title={tx("Capital adequacy")} description={tx("Published sector ratios, changes over time and bank-group comparisons.")}>
 <SectorTrend mode="groups" references={[{ value: CAR_TARGET, label: tx("BDDK target") }, { value: CAR_LEGAL_MIN, label: tx("Statutory minimum") }]}
@@ -724,6 +647,7 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
 
 <SectorDirectory sector="capital" asOf={asOf} />
 <SectorFooter />
-    </SectorReport>
+      </div>
+    </main>
   );
 }
