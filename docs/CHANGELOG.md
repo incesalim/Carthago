@@ -64,6 +64,7 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
 - New table `bank_audit_note_summary` (migration `0058`) and its own publication lane `notes` (`TABLE_SETS["notes"]`, snapshot `state/bank_audit_notes.db.gz`), so the audit snapshot is never written by it.
 - `scripts/build_note_summaries.py` reduces the deposit-maturity, deposit-insurance and risk-group graduated lanes (local only until now) to a few figures per filing: deposits by maturity bucket off the grand-total row (refused unless the bands meet the total within 0.5%), saving deposits inside / above the insurance limit, risk-group closing loans by party and cash / non-cash, risk-group deposits. A partition is rewritten only when its values change. Tested.
 - `build-note-summaries.yml` (manual) rebuilds the document tables from the R2 capture ledger, mints the three notes and summarises; `publish` defaults to off. No publish run yet.
+- First preview run (2026-12-12, no writes): 1,039 filings summarised (deposit maturity 655 kept / 124 refused, insurance 580, risk group 1,003), but the R2 ledger's latest quarter was 2026Q2: refresh-audit captures new filings into a run-local ledger only. The job now captures any extracted filing the ledger lacks into its local copy before summarising, and prints per-bank figures for review.
 
 ### 2026-12-12 — Bank page: new bad loans against peers
 

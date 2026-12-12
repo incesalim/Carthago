@@ -6,7 +6,8 @@ run-name: ${{ inputs.publish && 'Build audit note summaries (publish)' || 'Build
 # group — to a few figures per filing (bank_audit_note_summary) for the site.
 #
 # The fleet capture ledger (R2 state/bank_audit_capture.db.gz, built by
-# backfill-document-capture.yml) → build_document_tables → the three
+# backfill-document-capture.yml), topped up locally with any filing it lacks
+# → build_document_tables → the three
 # graduation builders → build_note_summaries.py. Nothing but the small
 # summary table reaches D1, and only the filings whose values changed: the
 # notes lane DB keeps derived_at and push_to_d1's partition digests between
@@ -83,6 +84,23 @@ jobs:
               gz.unlink()
               print(f"{key}: {size/1e6:.1f} MB → data/{name} {(data / name).stat().st_size/1e6:.1f} MB")
           PY
+
+      - name: Capture filings the stored ledger lacks (local only)
+        # The R2 ledger is a fleet build; refresh-audit captures each new
+        # filing into a run-local ledger it discards. So every filing the audit
+        # DB has extracted but the ledger lacks is captured here, into the local
+        # copy only: no --push, no --upload-ledger, and the manifest it writes
+        # lands in the local audit DB, which this workflow never publishes.
+        run: |
+          python scripts/build_note_summaries.py --list-missing \
+            --audit-db data/bank_audit.db --capture-db data/bank_audit_capture.db > data/missing.tsv
+          echo "filings to capture, by period:"; awk -F'\t' '{n=split($2,a,","); print "  " $1 ": " n}' data/missing.tsv
+          while IFS=$'\t' read -r period banks; do
+            [ -z "$period" ] && continue
+            python scripts/backfill_document_capture.py --from-r2 --no-jsonl \
+              --audit-db data/bank_audit.db --capture-db data/bank_audit_capture.db \
+              --period "$period" --bank "$banks"
+          done < data/missing.tsv
 
       - name: Derive the document tables and mint the three notes
         run: |
