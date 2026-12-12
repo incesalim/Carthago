@@ -78,10 +78,16 @@ export async function loadFrontSeries(opts: { coverage?: boolean } = {}): Promis
 export const upTo = (pts: readonly Pt[] | undefined, month: string | null): Pt[] =>
   !pts ? [] : month == null ? [...pts] : pts.filter((r) => r.period.slice(0, 7) <= month);
 
-/** One measure's analysis with every group cut at `month`. */
+/**
+ * One measure's analysis with every group cut at `month`. On the latest view a
+ * weekly measure is not cut: the weekly bulletin runs ahead of the monthly one,
+ * and its newest week, labelled with its own date, is the freshest figure we
+ * hold. A historical view cuts it at the month like everything else.
+ */
 export function analyseAt(fs: FrontSeries, id: string, month: string | null, cmp: Compare): Analysis {
   const m = MEASURES[id];
+  const at = m.freq === "W" && month === fs.latest ? null : month;
   const cut: Partial<Record<GroupId, Pt[]>> = {};
-  for (const g of GROUPS) cut[g] = upTo(fs.by[id]?.[g], month);
+  for (const g of GROUPS) cut[g] = upTo(fs.by[id]?.[g], at);
   return analyse(m, cut, cmp, upTo(fs.cpiAvg, month));
 }
