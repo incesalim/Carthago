@@ -55,8 +55,16 @@
 .leadFig { grid-area: c; margin: 0; padding-left: 8px; display: flex; flex-direction: column; min-width: 0; }
 
 /* ── chart (LeadChart) ────────────────────────────────────── */
-.chartTop { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px; min-height: 28px; }
-.readout { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; font-size: 14px; font-variant-numeric: tabular-nums; }
+.chartTop { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 6px; min-height: 28px; container-type: inline-size; }
+.readout { display: flex; align-items: baseline; gap: 2px 12px; flex-wrap: wrap; font-size: 14px; line-height: 22px; font-variant-numeric: tabular-nums; }
+/* The focused readout (date, value, change, reference, pin) is longer than the
+   resting one (title, cadence). Where it can wrap, the row always reserves two
+   lines, so moving the pointer never pushes the plot down. */
+@container (max-width: 640px) { .readout { height: 50px; align-content: flex-end; } }
+.readout > * { line-height: 22px; }
+/* On wide screens the range buttons overlay the right end of this row: keep
+   the readout clear of them. */
+@media (min-width: 768px) { .chartTop { padding-right: 132px; } }
 .roTitle { font-weight: 600; }
 .roFreq, .roDate, .roDelta, .roRef { color: var(--muted-foreground); }
 .roVal { font-weight: 700; font-size: 15px; }
