@@ -79,7 +79,7 @@ export default function ChartKitReview() {
       </SectorSection>
       <SectorSection id="bank" title="Bank page parts" description="Tabs strip, identity line and the peer strips.">
         <BankTabs ticker="GARAN" active="desk" controls={<GlobalRangeSelector compact />} />
-        <Identity items={[{ k: "Branches", v: "812" }, { k: "Staff", v: "18,240" }, { k: "Owner", v: "BBVA 85.97%" }]} />
+        <Identity items={[{ k: "Branches", v: "812" }, { k: "Staff", v: "18,240" }, { k: "Largest disclosed shareholder", v: "BBVA 86.0%" }]} />
         <WhereItStands ctx={{ buffer: 4.6, realRoe: -2, filings: 40 }}
           stats={PEER_FIELDS.map((spec, i) => ({ spec, stat: { value: [16.6, 2.4, 26.7, 6.76, 38][i], median: [17.9, 2.9, 24.1, 5.2, 41][i], min: 0, max: [40, 9, 60, 20, 150][i], rank: [15, 8, 8, 6, 10][i], n: 23, universe: "deposit banks" } }))} />
       </SectorSection>

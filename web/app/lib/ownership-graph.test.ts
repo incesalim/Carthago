@@ -18,7 +18,7 @@ describe("buildOwnershipGraph — residual 'Diğer' rows", () => {
     const aaa = g.banks.find((b) => b.ticker === "AAA")!;
     expect(aaa.subs[0].isOther).toBe(true);
     expect(aaa.subs[0].label).toBe("Other subsidiaries");
-    expect(aaa.holders[0].label).toBe("Other / free float");
+    expect(aaa.holders[0].label).toBe("Other shareholders, not named");
   });
 
   it("still links a real entity held by two banks", () => {

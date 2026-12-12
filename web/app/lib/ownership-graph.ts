@@ -13,6 +13,7 @@
  * VAKFI") would otherwise be mistaken for the bank itself.
  */
 import type { KapOwnershipRow, KapOwnershipRowWithBank } from "./kap";
+import { isResidualHolder, isTotalRow } from "./kap-labels";
 import { BANK_NAMES, BANK_TYPE_BY_TICKER } from "./bank_names";
 
 // ---------------------------------------------------------------------------
@@ -141,12 +142,11 @@ const ENTITY_TO_TICKER: Record<string, string> = {
   "ARAP-TÜRK BANKASI A.Ş": "ATBANK",
 };
 
-// "Toplam", and the labelled form "Toplam (total)" some KAP forms carry.
-const isToplam = (h: string | null) => /^(toplam|total)\b/i.test((h ?? "").trim());
-// "Diğer", and the labelled form "Diğer (Other)" — the residual row, not an
-// entity. Left in, it became a "shared entity" linking a dozen banks.
-const isDiger = (h: string | null) =>
-  /^(DİĞER|DIĞER|OTHER)(\s*\(.*\))?$/.test((h ?? "").trim().toLocaleUpperCase("tr-TR"));
+// The grid's "Toplam" line and its "Diğer" residual, matched through the one
+// shared reader in kap.ts (Turkish/ASCII spellings, English glosses). Left
+// in, the residual became a "shared entity" linking a dozen banks.
+const isToplam = isTotalRow;
+const isDiger = isResidualHolder;
 
 // ---------------------------------------------------------------------------
 // Per-bank node building (shared by OwnershipRadial and the sector graph)
@@ -154,7 +154,7 @@ const isDiger = (h: string | null) =>
 
 function rowToLeaf(r: KapOwnershipRow, kind: "holder" | "sub"): GraphLeaf {
   const other = isDiger(r.holder);
-  const otherLabel = kind === "holder" ? "Other / free float" : "Other subsidiaries";
+  const otherLabel = kind === "holder" ? "Other shareholders, not named" : "Other subsidiaries";
   return {
     id: `${r.item}:${r.seq}`,
     kind,
