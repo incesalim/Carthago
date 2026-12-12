@@ -22,6 +22,11 @@ side tables.
   card the height of the chart, 300px wide, 14px text, not a 12px list
   floating on the page.
 - DESIGN.md: layout rules added to "Measure and proportion".
+- Follow-up after the live check: four facets still split 3 + 1 (a span rule
+  out-ranked the four-panel override), and stretched cards left a blank band
+  under the shorter chart. Now the line chart in a stretched card fills its
+  height (`TimeSeriesChart`, `TrendChart`, `StackedArea`, compact
+  `SectorTrend`), and five facets split their last row 3 + 2.
 
 ### 2026-12-12 — Proportions, second pass
 

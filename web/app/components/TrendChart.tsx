@@ -1,5 +1,7 @@
 "use client";
 
+import type React from "react";
+
 /**
  * Multi-series time-series line/area chart.
  * Designed for showing one metric over time, optionally split by bank type.
@@ -220,7 +222,7 @@ export default function TrendChart({
       />
       <div
         data-chart-plot="history"
-        style={{ height: `var(--sector-chart-height, ${height}px)`, touchAction: "pan-y" }}
+        style={{ "--plot-h": `${height}px`, height: "var(--sector-chart-height, var(--plot-h))", touchAction: "pan-y" } as React.CSSProperties}
         {...handlers}
       >
         <ResponsiveContainer width="100%" height="100%">

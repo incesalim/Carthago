@@ -1,5 +1,7 @@
 "use client";
 
+import type React from "react";
+
 /**
  * Multi-series line chart for irregular time-series (e.g. EVDS daily series
  * with non-bank-code identification). Simpler than TrendChart since we
@@ -196,7 +198,7 @@ export default function TimeSeriesChart({
       />
       <div
         data-chart-plot="history"
-        style={{ height: `var(--sector-chart-height, ${height}px)`, touchAction: "pan-y" }}
+        style={{ "--plot-h": `${height}px`, height: "var(--sector-chart-height, var(--plot-h))", touchAction: "pan-y" } as React.CSSProperties}
         {...handlers}
       >
         <ResponsiveContainer width="100%" height="100%">
