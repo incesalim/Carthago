@@ -32,7 +32,11 @@
 .facet { min-width: 0; }
 .facetName { flex: 1; }
 .facetValue { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-.facetNote { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 2px 0 0 21px; font-size: 13px; line-height: 1.45; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+/* One line, always: a note that wrapped at some periods and not others moved
+   every plot under it as the pointer crossed them. */
+.facetNote { display: flex; flex-wrap: nowrap; gap: 0 12px; min-height: 1.45em; margin: 2px 0 0 21px; overflow: hidden; font-size: 13px; line-height: 1.45; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.facetNote > span { white-space: nowrap; }
+.facetNote > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .facetTitle { display: flex; width: 100%; gap: 9px; align-items: baseline; font-size: 14px; line-height: 1.5; font-weight: 600; color: var(--foreground); text-align: left; cursor: pointer; }
 .facetTitle[aria-pressed="true"] .facetName { text-decoration: underline; text-underline-offset: 4px; }
 .facetTitle .keyMark { align-self: center; }

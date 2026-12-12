@@ -213,11 +213,16 @@ export default function SectorTrend({
                 {(() => { const at = readout.find((row) => row.code === code); return <strong className={styles.facetValue}>{at?.value == null ? "—" : formatValue(at.value)}</strong>; })()}
               </button>
               {(() => {
+                // The note line is always there, empty or not: at a period
+                // with no prior one to compare (the first in range) it used to
+                // vanish and every plot below jumped up a line, then back down.
                 const at = readout.find((row) => row.code === code);
-                if (!at || (at.change == null && at.delta == null)) return null;
-                return <p className={styles.facetNote}>
-                  {at.change != null && deltaPeriods !== 1 && <span>{changeText(at.change)}</span>}
-                  {deltaPeriods != null && at.delta != null && <span>{deltaText(at.delta)}</span>}
+                const change = at?.change != null && deltaPeriods !== 1 ? changeText(at.change) : null;
+                const delta = deltaPeriods != null && at?.delta != null ? deltaText(at.delta) : null;
+                return <p className={styles.facetNote} aria-hidden={!change && !delta ? true : undefined}>
+                  {change && <span>{change}</span>}
+                  {delta && <span>{delta}</span>}
+                  {!change && !delta && <span>{"\u00a0"}</span>}
                 </p>;
               })()}
               <div className={styles.facetPlot} data-chart-plot="facet" style={{ height: "var(--sector-chart-height, 180px)" }} {...pointerHandlers}>{plot([code], true)}</div>
@@ -248,11 +253,14 @@ export default function SectorTrend({
                   style={{ left: `${(reference.value - scale.domain[0]) / (scale.domain[1] - scale.domain[0]) * 100}%`, borderColor: theme.warning }} />)}
                 {entry.value != null && <i className={styles.dot} style={{ left: `${(entry.value - scale.domain[0]) / (scale.domain[1] - scale.domain[0]) * 100}%`, background: color(entry.code) }} />}
               </span>}
-              {(showChange || deltaPeriods != null || lagged) && <span className={styles.entryNote}>
+              {/* Always rendered, so the rail keeps its height as the pointer
+                  crosses a period with nothing to compare against. */}
+              <span className={styles.entryNote}>
                 {showChange && <span>{changeText(entry.change as number)}</span>}
                 {deltaPeriods != null && entry.delta != null && <span>{deltaText(entry.delta)}</span>}
                 {lagged && <span>{tx(entry.period as string)}</span>}
-              </span>}
+                {!showChange && !(deltaPeriods != null && entry.delta != null) && !lagged && <span aria-hidden="true">{"\u00a0"}</span>}
+              </span>
             </button>;
             })}
           </div>

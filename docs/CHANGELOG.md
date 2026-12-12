@@ -6,6 +6,15 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-12 — Charts no longer jump as the pointer crosses the first periods
+
+- Small multiples: the change line under each facet title ("+1.3 pp on the
+  week · +2.4 pp over 13 weeks") vanished at a period with nothing to compare
+  against, so every plot jumped up a line and back. The line is now always
+  there (empty when there is nothing to say) and never wraps.
+- Rail and readout notes (a lagging series' own date) keep their line once
+  one has shown, so the plot under a readout holds still.
+
 ### 2026-12-12 — Credit vs the economy, the lending survey, and ROE against inflation
 
 From the TCMB report review (Financial Stability Report, Nov 2026; Inflation

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useText } from "@/i18n/use-text";
 
 /**
@@ -22,6 +23,11 @@ export function ChartReadout({ entries, heading, focused = false, active, pinned
 }) {
   const tx = useText();
   const single = entries.length === 1;
+  // A note (a series' own date when it lags) comes and goes as the pointer
+  // moves; once one has shown, every entry keeps the line, so the plot under
+  // the readout never jumps up and down.
+  const [reserveNote, setReserveNote] = useState(false);
+  if (!reserveNote && entries.some((entry) => entry.note)) setReserveNote(true);
   return <div data-chart-readout className="mb-3">
     {heading && <div aria-live="polite"
       className={`mb-1.5 text-[13px] leading-5 tabular-nums ${focused ? "text-foreground" : "text-muted-foreground"}`}>
@@ -41,7 +47,7 @@ export function ChartReadout({ entries, heading, focused = false, active, pinned
         <span className={`${single ? "text-[24px] leading-8" : "ml-6 text-[17px] leading-6"} block font-medium tabular-nums text-foreground`}>
           {entry.value}
         </span>
-        {entry.note && <span className={`${single ? "" : "ml-6"} block text-[12px] leading-4 text-muted-foreground`}>{entry.note}</span>}
+        {(entry.note || reserveNote) && <span className={`${single ? "" : "ml-6"} block text-[12px] leading-4 text-muted-foreground`} aria-hidden={entry.note ? undefined : true}>{entry.note || "\u00a0"}</span>}
       </button>)}
     </div>
   </div>;
