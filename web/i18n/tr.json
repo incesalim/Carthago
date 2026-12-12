@@ -5529,5 +5529,21 @@
   "From {0} to {1} capital moved {2} and risk-weighted assets {3}, so the room widened.": "{0} ile {1} arasında sermaye {2}, risk ağırlıklı varlıklar {3} değişti; alan genişledi.",
   "From {0} to {1} capital moved {2} and risk-weighted assets {3}; at that pace the ratio would take more than three years to reach 12%.": "{0} ile {1} arasında sermaye {2}, risk ağırlıklı varlıklar {3} değişti; bu hızla oranın %12'ye inmesi üç yıldan uzun sürer.",
   "From {0} to {1} capital moved {2} and risk-weighted assets {3}; at that pace the ratio would reach 12% in about {4} quarters.": "{0} ile {1} arasında sermaye {2}, risk ağırlıklı varlıklar {3} değişti; bu hızla oran yaklaşık {4} çeyrekte %12'ye iner.",
-  "Ranks {0} of {1} by room, most first.": "Alana göre {1} banka arasında {0}. sırada (en geniş önce)."
+  "Ranks {0} of {1} by room, most first.": "Alana göre {1} banka arasında {0}. sırada (en geniş önce).",
+  "New bad loans": "Yeni takipteki krediler",
+  "How fast performing loans turn non-performing, from the bank's audited bad-loan roll-forward.": "Canlı kredilerin ne hızla takibe düştüğü; bankanın denetlenmiş takipteki kredi hareket tablosundan.",
+  "New bad loans, annualised": "Yeni takipteki krediler, yıllık",
+  "Collections against new bad loans": "Tahsilatın yeni takibe oranı",
+  "In the year to {0}, {1} booked {2} of loans as newly non-performing, an annualised {3} of its average loan book.": "{1}, yılbaşından {0} sonuna kadar {2} krediyi yeni takibe aldı; yıllık bazda ortalama kredi stokunun {3} kadarı.",
+  "Over the same months it collected {0} from bad loans and wrote off or sold {1}.": "Aynı dönemde takipteki kredilerden {0} tahsil etti, {1} aktiften sildi ya da sattı.",
+  "Over the same months it collected {0} from bad loans.": "Aynı dönemde takipteki kredilerden {0} tahsil etti.",
+  "Sector asset quality": "Sektör aktif kalitesi",
+  "How it has moved": "Nasıl değişti",
+  "Year-to-date flows each quarter, annualised.": "Her çeyrekte yılbaşından bu yana akımlar, yıllıklandırılmış.",
+  "New bad loans, annualised, % of loans": "Yeni takipteki krediler, yıllık, kredilere oranı",
+  "New bad loans are the additions to groups III, IV and V in the audited roll-forward, excluding moves between those groups. The flows run from January, so a Q1 figure is multiplied by four and a Q3 figure by four thirds; the loan book is the average of the prior year end and the quarter end. Collections include repayments on older bad loans, so they can exceed the new ones.": "Yeni takipteki krediler, denetlenmiş hareket tablosunda III, IV ve V. gruplara girişlerdir; bu gruplar arasındaki aktarımlar hariçtir. Akımlar ocaktan başladığı için 1. çeyrek rakamı dört ile, 3. çeyrek rakamı dörtte üç ile çarpılır; kredi stoku önceki yıl sonu ile çeyrek sonunun ortalamasıdır. Tahsilatlar eski takipteki kredilerin geri ödemelerini de içerdiğinden yeni girişleri aşabilir.",
+  "That is faster than the median for {0}, {1}.": "Bu, {0} medyanının ({1}) üzerinde.",
+  "That is slower than the median for {0}, {1}.": "Bu, {0} medyanının ({1}) altında.",
+  "That matches the median for {0}, {1}.": "Bu, {0} medyanıyla ({1}) aynı.",
+  "It is {0} fastest of the {1} banks that filed {2}.": "{2} için rapor veren {1} banka arasında hızda {0} sırada."
 }

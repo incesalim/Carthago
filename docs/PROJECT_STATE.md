@@ -1444,6 +1444,16 @@ sector scenario (`rateShockRows` in `lib/market-risk.ts`: Σ gap × Δr × (1 �
 bucket midpoint)), from `bank_audit_repricing` and `bank_audit_capital`; the
 panel states its assumptions. Fetched only when that tab is open.
 
+**New bad loans on the bank page (2026-12-12).** The Risk & Capital tab adds,
+after the Capital block, the bank's bad-loan formation rate: additions to
+groups III–V in the audited NPL roll-forward (`bank_audit_npl_movement`, YTD,
+annualised ×4/q) over average gross loans (staging total at the prior year end
+and the quarter end, `bank_audit_stages`), with the peer median and middle-half
+band (`peerBandsOf`), its rank in the latest quarter's field, collections
+against new NPLs, and write-offs plus sales (`lib/npl-formation.ts`, gated on
+both `npl_movement` and `stages` validation). Asset quality's sector
+roll-forward is unchanged.
+
 **Room to grow on Capital (2026-12-12).** `/capital#room` adds, for the latest
 audited quarter, the extra risk-weighted assets each bank's capital carries
 before its total capital ratio reaches BDDK's 12% target (total capital ÷ 12%
