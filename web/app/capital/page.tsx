@@ -354,7 +354,9 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
           referenceLabel={step?.isBreak ? `${step.delta.toFixed(2)}pp` : undefined}
         />
 <SectorGrid ratio="wide-left">
-<div className="min-w-0 space-y-5 lg:col-span-2">{split && step?.isBreak ? (
+{/* A four-bar waterfall needs no 1,200px: it takes the wide column and
+    the levels and the attribution note stand beside it. */}
+<div className={`min-w-0 lg:col-span-2 ${split && step?.isBreak ? "grid items-start gap-x-8 gap-y-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]" : ""}`}>{split && step?.isBreak ? (
               <StepWaterfall
                 fromLabel={monthLabel(carSector.at(-13)?.period ?? null)}
                 toLabel={monthLabel(carSector.at(-1)?.period ?? null)}
@@ -397,7 +399,7 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
                 decimals={1}
               />
             )}
-{step?.isBreak && split && (
+{step?.isBreak && split && <div className="min-w-0 lg:pt-12 lg:[&_[data-levels]]:grid-cols-2">
             <Levels
               items={[
                 {
@@ -412,9 +414,8 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
                 },
               ]}
             />
-          )}
 {step?.isBreak && (
-            <p className="mt-4 max-w-[96ch] text-[13px] leading-relaxed text-muted-foreground">
+            <p className="mt-4 max-w-[96ch] text-[14px] leading-relaxed text-muted-foreground">
               <b className="font-semibold text-foreground">{tx("Not attributed.")}</b>{tx(" The step is in the data, not in the explanation: no rule in our regulation window covers it, and RWA density")}{" "}
               {rwaHeld ? (
                 <>{tx("barely moved (")}{tx(fmtPct(rwaNow))}{tx("), so it arrived through the capital numerator rather than the risk mix")}</>
@@ -422,7 +423,7 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
                 <>
                   {tx(rwaStepMove)} {tx(signedPp(rwaStepDelta ?? 0, 1))}{tx(" in the same month, so the risk mix moved with it")}</>
               )}{tx(".")}</p>
-          )}</div>
+          )}</div>}</div>
 </SectorGrid>
 </SectorSection>
 {room && (
