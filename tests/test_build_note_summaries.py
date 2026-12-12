@@ -102,3 +102,15 @@ def test_write_moves_derived_at_only_for_changed_partitions():
     res = ns.write(out, {a: rows[a]}, now="t3")
     assert res["gone"] == [b] and res["changed"] == 0
     assert out.execute("SELECT COUNT(*) FROM bank_audit_note_summary").fetchone()[0] == 2
+
+
+def test_missing_captures_lists_extracted_filings_the_ledger_lacks():
+    audit = sqlite3.connect(":memory:")
+    audit.execute("CREATE TABLE bank_audit_extractions (bank_ticker, period, kind, success)")
+    audit.executemany("INSERT INTO bank_audit_extractions VALUES (?,?,?,?)", [
+        ("AAA", "2026Q2", "unconsolidated", 1), ("AAA", "2026Q3", "unconsolidated", 1),
+        ("BBB", "2026Q3", "consolidated", 1), ("CCC", "2026Q3", "unconsolidated", 0)])
+    cap = sqlite3.connect(":memory:")
+    cap.execute("CREATE TABLE bank_audit_document_pages (bank_ticker, period, kind, page)")
+    cap.execute("INSERT INTO bank_audit_document_pages VALUES ('AAA', '2026Q2', 'unconsolidated', 1)")
+    assert ns.missing_captures(audit, cap) == {"2026Q3": ["AAA", "BBB"]}

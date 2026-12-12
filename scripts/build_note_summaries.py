@@ -101,6 +101,8 @@ def deposit_maturity(tab: sqlite3.Connection, out: Rows, report: dict) -> None:
                 buckets[metric] = buckets.get(metric, 0.0) + (bands[band] or 0.0)
         if not buckets or total <= 0 or abs(sum(buckets.values()) - total) > TOTAL_TOLERANCE * total:
             report["refused"][src] += 1
+            report["refused_keys"].append((key, f"bands {sum(buckets.values()):,.0f} vs total {total:,.0f} "
+                                                f"{sorted(bands)}"))
             continue
         out[key]["dep_total"] = (total, src)
         for metric, v in buckets.items():
@@ -169,7 +171,7 @@ def risk_group(tab: sqlite3.Connection, out: Rows, report: dict) -> None:
 
 def summarise(tab: sqlite3.Connection) -> tuple[Rows, dict]:
     out: Rows = defaultdict(dict)
-    report = {"kept": defaultdict(int), "refused": defaultdict(int), "missing": []}
+    report = {"kept": defaultdict(int), "refused": defaultdict(int), "missing": [], "refused_keys": []}
     deposit_maturity(tab, out, report)
     deposit_insurance(tab, out, report)
     risk_group(tab, out, report)
@@ -211,12 +213,64 @@ def write(conn: sqlite3.Connection, rows: Rows, now: str | None = None) -> dict:
     return {"changed": changed, "unchanged": unchanged, "gone": gone}
 
 
+def missing_captures(audit: sqlite3.Connection, capture: sqlite3.Connection) -> dict[str, list[str]]:
+    """{period: [banks]} extracted in the audit DB but absent from the capture
+    ledger. The R2 ledger is a fleet build; refresh-audit captures new filings
+    into a run-local ledger only, so a new quarter has to be captured here."""
+    have = set(capture.execute("SELECT DISTINCT bank_ticker, period, kind FROM bank_audit_document_pages"))
+    want = audit.execute("SELECT DISTINCT bank_ticker, period, kind FROM bank_audit_extractions WHERE success = 1")
+    out: dict[str, set[str]] = defaultdict(set)
+    for b, p, k in want:
+        if (b, p, k) not in have:
+            out[p].add(b)
+    return {p: sorted(bs) for p, bs in sorted(out.items())}
+
+
+def _share(m: dict[str, tuple[float, str]], num: str, den: str) -> str:
+    if num not in m or den not in m or not m[den][0]:
+        return "—"
+    return f"{m[num][0] / m[den][0] * 100:.1f}%"
+
+
+def print_latest(rows: Rows, kind: str = "unconsolidated") -> None:
+    """Per-bank figures at each bank's latest summarised quarter, for review."""
+    latest: dict[str, str] = {}
+    for b, p, k in rows:
+        if k == kind and p > latest.get(b, ""):
+            latest[b] = p
+    print("bank      period  dep_total(bn)  demand  <=1m(incl.demand)  insured  rg_cash_loans(bn)  rg_noncash(bn)")
+    for b in sorted(latest):
+        m = rows[(b, latest[b], kind)]
+        tot = m.get("dep_total", (None,))[0]
+        short = None
+        if tot:
+            short = (m.get("dep_demand", (0,))[0] + m.get("dep_m1", (0,))[0]) / tot * 100
+        cov, exc = m.get("ins_saving_covered", (None,))[0], m.get("ins_saving_exceeding", (None,))[0]
+        ins = f"{cov / (cov + exc) * 100:.1f}%" if cov is not None and exc is not None and cov + exc else "—"
+        cash = m.get("rg_loans_cash", (None,))[0]
+        non = m.get("rg_loans_noncash", (None,))[0]
+        print(f"{b:<9} {latest[b]}  {'' if tot is None else f'{tot / 1e6:,.1f}':>13}  "
+              f"{_share(m, 'dep_demand', 'dep_total'):>6}  {'—' if short is None else f'{short:.1f}%':>17}  {ins:>7}  "
+              f"{'—' if cash is None else f'{cash / 1e6:,.2f}':>17}  {'—' if non is None else f'{non / 1e6:,.2f}':>14}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tables-db", default=str(TABLES_DB))
     ap.add_argument("--out-db", default=str(NOTES_DB))
     ap.add_argument("--write", action="store_true", help="store into --out-db (default: report only)")
+    ap.add_argument("--list-missing", action="store_true",
+                    help="print PERIOD<TAB>BANK,BANK for filings the capture ledger lacks, then exit")
+    ap.add_argument("--audit-db", default=str(REPO / "data" / "bank_audit.db"))
+    ap.add_argument("--capture-db", default=str(REPO / "data" / "bank_audit_capture.db"))
     args = ap.parse_args()
+
+    if args.list_missing:
+        audit = sqlite3.connect(f"file:{args.audit_db}?mode=ro", uri=True)
+        capture = sqlite3.connect(f"file:{args.capture_db}?mode=ro", uri=True)
+        for period, banks in missing_captures(audit, capture).items():
+            print(f"{period}\t{','.join(banks)}")
+        return 0
 
     tab = sqlite3.connect(f"file:{args.tables_db}?mode=ro", uri=True)
     rows, report = summarise(tab)
@@ -235,6 +289,9 @@ def main() -> int:
         latest = periods[-1]
         banks = sorted({b for b, p, k in rows if p == latest and k == "unconsolidated"})
         print(f"latest period {latest}: {len(banks)} banks (unconsolidated)")
+    print_latest(rows)
+    for key, why in report["refused_keys"][:40]:
+        print("  refused:", "|".join(key), why)
     if report["missing"]:
         return 1
     if not args.write:
