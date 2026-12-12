@@ -46,6 +46,7 @@ import {
   PICK_COLORS,
   writeCompareQuery,
   type BoardBank,
+  type CompareQuery,
   type FrameKey,
 } from "./picks";
 import { ScrollX } from "@/app/components/ui/scroll-x";
@@ -62,6 +63,8 @@ interface Props {
   period: string;
   /** Market-share + concentration block, server-rendered and slotted under the grid. */
   marketShare?: ReactNode;
+  /** The matchup parsed from the URL on the server, so the first paint matches. */
+  initial?: CompareQuery;
 }
 
 /** Deposit-bank majors. Panel assets are THOUSAND-TL, so ₺500bn = 500e6. */
@@ -92,6 +95,16 @@ interface Col {
   q3: number;
 }
 
+/** A formatted value without its unit word, for the phone's narrow Δ column
+ *  (the unit is the row's, printed beside it). */
+const bareValue = (text: string) => text.replace(/(%|pp| bn| trn)$/, "");
+/** "₺3,880 bn" → ["₺3,880", "bn"], so a phone can stack the unit under the
+ *  number instead of letting the line break wherever it falls. */
+const splitMoney = (text: string): [string, string | null] => {
+  const m = /^(.*) (bn|trn)$/.exec(text);
+  return m ? [m[1], m[2]] : [text, null];
+};
+
 /** Position (0..100) of `v` on an axis running lo→hi, log-scaled for size. */
 function axisPos(v: number, lo: number, hi: number, log?: boolean): number {
   if (hi === lo) return 50;
@@ -107,16 +120,20 @@ function leftOf(p: number): string {
   return `calc(6px + ${p}% - ${(p / 100) * 12}px)`;
 }
 
-function BenchWrap({ narrow, label, children }: { narrow: boolean; label: string; children: ReactNode }) {
-  if (!narrow) return <>{children}</>;
+/** The bench open on a desktop, behind one control on a phone. Both are in
+ *  the markup and CSS picks one, so the first paint is already right. */
+function BenchWrap({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <details className="group">
+    <>
+    <div className="max-sm:hidden">{children}</div>
+    <details className="group sm:hidden">
       <summary className="mx-5 mb-4 mt-3 flex h-9 cursor-pointer list-none items-center justify-between rounded-md border border-border bg-background px-3 text-[13px] font-medium text-foreground [&::-webkit-details-marker]:hidden">
         {label}
         <span aria-hidden className="text-muted-foreground transition-transform group-open:rotate-180">▾</span>
       </summary>
       {children}
     </details>
+    </>
   );
 }
 
@@ -127,6 +144,7 @@ export default function CompareBoard({
   panel,
   period,
   marketShare,
+  initial,
 }: Props) {
   const tx = useText();
   const defaultPicks = useMemo(() => {
@@ -134,13 +152,13 @@ export default function CompareBoard({
     const seed = DEFAULT_PICKS.filter((t) => known.has(t));
     return seed.length ? seed : banks.slice(0, MAX_PICKS).map((b) => b.ticker);
   }, [banks]);
-  const [picks, setPicks] = useState<string[]>(defaultPicks);
-  const [frame, setFrame] = useState<FrameKey>("all");
+  const [picks, setPicks] = useState<string[]>(initial?.picks ?? defaultPicks);
+  const [frame, setFrame] = useState<FrameKey>(initial?.frame ?? "all");
   /** The quarter the reader asked for; the board reads the latest quarter at
    *  or before it that every pick has filed. */
-  const [quarter, setQuarter] = useState(period);
-  const [view, setView] = useState<ViewKind>("snapshot");
-  const [metricKey, setMetricKey] = useState<MetricKey>(DEFAULT_METRIC);
+  const [quarter, setQuarter] = useState(initial?.quarter ?? period);
+  const [view, setView] = useState<ViewKind>(initial?.view ?? "snapshot");
+  const [metricKey, setMetricKey] = useState<MetricKey>((initial?.metric as MetricKey | undefined) ?? DEFAULT_METRIC);
   const [restored, setRestored] = useState(false);
   /** A phone holds two picks' columns; every pick stays a dot on the axis. */
   const [narrow, setNarrow] = useState(false);
@@ -451,8 +469,8 @@ export default function CompareBoard({
             </div>
           </div>
         </div>
-        {narrow && (
-          <div className="flex flex-wrap gap-1.5 px-5 pt-4">
+        {(
+          <div className="flex flex-wrap gap-1.5 px-5 pt-4 sm:hidden">
             {picks.map((t, i) => (
               <button
                 key={t}
@@ -472,7 +490,7 @@ export default function CompareBoard({
         )}
         {/* A phone keeps the 37-bank bench behind one control, so the
             scorecard is not five screens down. */}
-        <BenchWrap narrow={narrow} label={tx("Add or change banks")}>
+        <BenchWrap label={tx("Add or change banks")}>
         <div className="grid gap-x-8 gap-y-5 px-5 py-5 sm:grid-cols-2 lg:grid-cols-5">
           {benchGroups.map((g) => (
             <div key={g.code} className="min-w-0">
@@ -651,9 +669,10 @@ export default function CompareBoard({
         }
       >
       <div className="rounded-[10px] border border-border bg-card px-5 pb-4 pt-3">
-      {narrow && picks.length > 2 && (
+      {narrow && (
         <p className="mb-2 text-[12px] text-muted-foreground">
-          {tx("A phone shows the first two picks’ columns. Every pick is still a dot on each axis.")}
+          {tx("Differences are in each row’s unit (points for ratios).")}{" "}
+          {picks.length > 2 && tx("A phone shows the first two picks’ columns. Every pick is still a dot on each axis.")}
         </p>
       )}
       <ScrollX label={tx("Scorecard — scrolls horizontally")}>
@@ -758,14 +777,18 @@ export default function CompareBoard({
                       tail = (
                         <span className={tone}>
                           {tx(d > 0 ? "+" : d < 0 ? "−" : "")}
-                          {tx(formatMetricValue(Math.abs(d), m.unit, m.decimals).replace("%", "pp"))}
+                          {narrow
+                            ? tx(bareValue(formatMetricValue(Math.abs(d), m.unit, m.decimals)))
+                            : tx(formatMetricValue(Math.abs(d), m.unit, m.decimals).replace("%", "pp"))}
                         </span>
                       );
                     }
                   } else if (pickVals.length >= 2) {
                     tail = (
                       <span className="text-muted-foreground">
-                        {tx(formatMetricValue(
+                        {narrow
+                          ? tx(bareValue(formatMetricValue(Math.max(...pickVals) - Math.min(...pickVals), m.unit, m.decimals)))
+                          : tx(formatMetricValue(
                           Math.max(...pickVals) - Math.min(...pickVals),
                           m.unit,
                           m.decimals,
@@ -893,7 +916,13 @@ export default function CompareBoard({
                               className="text-[14px] font-semibold tabular-nums leading-tight"
                               style={{ color: v == null ? "var(--faint)" : PICK_COLORS[i] }}
                             >
-                              {tx(formatMetricValue(v, m.unit, m.decimals))}
+                              {(() => {
+                                const text = formatMetricValue(v, m.unit, m.decimals);
+                                const [num, unit] = narrow ? splitMoney(text) : [text, null];
+                                return unit
+                                  ? <>{tx(num)}<span className="block text-[11.5px] font-normal">{tx(unit)}</span></>
+                                  : tx(text);
+                              })()}
                             </div>
                             <div className="mt-0.5 text-[11.5px] tabular-nums leading-snug text-faint">
                               {tx(v == null ? "not filed" : `${r}/${c.n}`)}
@@ -902,7 +931,7 @@ export default function CompareBoard({
                         );
                       })}
 
-                      <div className="pl-3 text-right text-[13px] tabular-nums">
+                      <div className="whitespace-nowrap pl-3 text-right text-[13px] tabular-nums max-sm:pl-1">
                         {tx(tail)}
                       </div>
                     </div>

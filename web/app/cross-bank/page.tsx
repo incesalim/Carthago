@@ -28,7 +28,7 @@ import {
 import { ReportHeader, SectorFooter, SectorReport } from "@/app/components/sector-report";
 import CompareBoard from "./CompareBoard";
 import MarketShareSection from "./MarketShareSection";
-import type { BoardBank } from "./picks";
+import { parseCompareQuery, type BoardBank } from "./picks";
 import type { PanelCell } from "./HeatmapOverTime";
 
 export const dynamic = "force-dynamic";
@@ -65,8 +65,11 @@ function quarterLabel(p: string | null | undefined): string {
   return m ? `Q${m[2]} ${m[1]}` : p || "—";
 }
 
-export default async function CrossBankPage() {
+type QueryValue = string | string[] | undefined;
+
+export default async function CrossBankPage({ searchParams }: { searchParams: Promise<Record<string, QueryValue>> }) {
   const tx = await getText();
+  const sp = await searchParams;
   const [period, sharePanel] = await Promise.all([
     latestCommonPeriod(),
     marketSharePanel(),
@@ -106,6 +109,17 @@ export default async function CrossBankPage() {
     raw: KEYS.map((k) => r[k]),
   }));
 
+  // The matchup in the URL is read here too, so the first paint already shows
+  // the reader's banks (a bank page's "Compare with peers" hands one over)
+  // instead of the default four swapping out after load.
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(sp)) if (typeof v === "string") qs.set(k, v);
+  const initial = parseCompareQuery(qs.toString(), {
+    tickers: new Set(banks.map((b) => b.ticker)),
+    periods: new Set(periods.filter((p) => !period || p <= period)),
+    metrics: new Set<string>(KEYS),
+  });
+
   const reporting = period
     ? new Set(panel.filter((r) => r.period === period).map((r) => r.bank_ticker)).size
     : 0;
@@ -126,6 +140,7 @@ export default async function CrossBankPage() {
           periods={periods}
           panel={panelCells}
           period={period}
+          initial={initial}
           marketShare={
             <MarketShareSection league={league} hhi={hhiLatest} period={period} />
           }

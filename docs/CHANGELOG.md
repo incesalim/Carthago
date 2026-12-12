@@ -24,6 +24,14 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
   bodies).
 - `SmallMultiplesTrend` takes optional per-panel `limits`: a dashed step line,
   with the panel reading the value against it ("Cap 3.5% · 0.4 pp above").
+### 2026-12-12 — Compare: right on first paint, no wrapped values on a phone
+
+- The server reads the matchup from the URL too, so a bank page's "Compare
+  with peers" paints that bank at once instead of the default four swapping
+  out after load. The phone's chips and collapsed bench are CSS, not JS.
+- Phone scorecard: money values stack the unit under the number, and the Δ
+  column prints the bare number in the row's unit (a note says so), so no
+  value breaks across lines.
 
 ### 2026-12-12 — Charts hold steady when the pointer moves between them
 
