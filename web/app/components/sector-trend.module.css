@@ -63,6 +63,10 @@
 @container (min-width: 540px) {
   .facets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* Two across: an odd last panel takes the row rather than sitting alone. */
+@container (min-width: 540px) and (max-width: 1099px) {
+  .facets > .facet:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 @container (min-width: 900px) {
   .layout:not([data-compact]):not([data-sector-trend-mode="groups"]) { grid-template-columns: minmax(0, 1fr) minmax(270px, .38fr); gap: 28px; }
   .layout:not([data-compact]) .rail { border-top: 0; border-left: 1px solid var(--border); padding-top: 3px; padding-left: 24px; }
@@ -86,6 +90,8 @@
 @container (min-width: 1100px) {
   .layout[data-sector-trend-mode="groups"] { grid-template-columns: minmax(0, 1fr); }
   .layout[data-sector-trend-mode="groups"] .facets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Two or four panels go two across (taller), never three with one left over. */
+  .layout[data-sector-trend-mode="groups"] .facets:is([data-count="2"], [data-count="4"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); --sector-chart-facet-height: 220px; }
 }
 @container (max-width: 420px) {
   .entryValue { font-size: 16px; }

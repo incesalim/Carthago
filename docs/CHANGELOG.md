@@ -6,6 +6,23 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-12 — Page layout: no lone cards, no holes, rows of one height
+
+Salim, on Credit after the proportions pass: the layout still looked broken.
+A whole-page audit (every grid row at 1920px, every chapter) found cards left
+alone in two- or three-column rows, rows of uneven card heights and floating
+side tables.
+
+- Report grids: cards in a row stretch to one height (source line at the
+  foot); a lone last card takes the full row.
+- `SectorTrend` facets: two or four panels go two across at 220px, never three
+  across with one left over; an odd last panel in a two-across grid spans the row.
+- `StackedArea`: on a wide card its legend stands beside the plot.
+- `ChartRow` (chart + "The read" table on Rates and Economy): the table is a
+  card the height of the chart, 300px wide, 14px text, not a 12px list
+  floating on the page.
+- DESIGN.md: layout rules added to "Measure and proportion".
+
 ### 2026-12-12 — Proportions, second pass
 
 - Capital: the four-bar 12-month waterfall (1234×280) now takes the wide

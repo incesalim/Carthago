@@ -295,6 +295,7 @@
   .chart-split > [data-chart-split] { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 0 32px; align-items: start; }
   .chart-split > [data-chart-split] > [data-chart-readout] { grid-column: 2; grid-row: 1; margin: 0; padding: 2px 0 0 24px; border-left: 1px solid var(--border); }
   .chart-split > [data-chart-split] > [data-chart-readout] [role="group"] { flex-direction: column; flex-wrap: nowrap; row-gap: 16px; }
+  .chart-split > [data-chart-split] > [data-chart-legend] { grid-column: 2; grid-row: 1; flex-direction: column; flex-wrap: nowrap !important; margin: 0 !important; padding: 2px 0 0 24px !important; border-left: 1px solid var(--border); }
   .chart-split > [data-chart-split] > [data-chart-plot] { grid-column: 1; grid-row: 1; height: max(var(--sector-chart-height, 320px), 360px) !important; }
 }
 

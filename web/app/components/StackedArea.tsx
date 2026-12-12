@@ -178,7 +178,8 @@ export default function StackedArea({
       <ChartData
         table={wideToTable(filtered, { key: "period", label: "Period" }, shown)}
       />
-      <ul style={{ display: "flex", flexWrap: "wrap", gap: "8px 20px", listStyle: "none", margin: "0 0 16px", padding: 0, fontSize: 14 }}>
+      <div className="chart-split"><div data-chart-split>
+      <ul data-chart-legend style={{ display: "flex", flexWrap: "wrap", gap: "8px 20px", listStyle: "none", margin: "0 0 16px", padding: 0, fontSize: 14 }}>
         {shown.map((s, i) => (
           <li key={s.key} style={{ display: "inline-flex", alignItems: "center", gap: 6, color: t.axis }}>
             <span aria-hidden style={{ width: 10, height: 10, flex: "none", background: colorAt(i) }} />
@@ -226,6 +227,7 @@ export default function StackedArea({
           </AreaChart>
         </ResponsiveContainer>
       </div>
+      </div></div>
     </ChartCard>
   );
 }

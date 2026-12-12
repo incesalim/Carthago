@@ -201,6 +201,11 @@ mark to its content, as a well-made financial page does:
 - **Reading text is 15px**, secondary lines and readout labels 14px, notes and
   sources 13px, axis ticks 13px. Nothing a reader needs is set smaller.
 - Six key figures take three columns, two rows; prose stops at 80ch.
+- **Look at the whole page, not the chart.** No card alone in a row meant for
+  two or three (a lone last card takes the row), no blank half-rows, and cards
+  in a row share one height. Panels in a set divide evenly: two or four go two
+  across, never three with one left over. A side table is a card the height of
+  its chart. Check by screenshot at desktop width before calling a page done.
 
 ### Sector chart dimensions
 

@@ -203,7 +203,7 @@ export default function SectorTrend({
           {groups && <div className={styles.railHeading} data-focus={focus != null || undefined} aria-live="polite">
             <span>{focus ? tx(focus) : latestPeriod ? tx("Latest · {0}", { 0: tx(latestPeriod) }) : "—"}</span>
           </div>}
-          {groups ? <div className={styles.facets}>
+          {groups ? <div className={styles.facets} data-count={codes.length}>
             {codes.map((code) => <section className={styles.facet} key={code} data-hero={code === heroCode || undefined}>
               <button className={styles.facetTitle} type="button" aria-pressed={pinned === code}
                 onMouseEnter={() => setHovered(code)} onMouseLeave={() => setHovered(null)}

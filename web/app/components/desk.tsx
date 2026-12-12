@@ -882,21 +882,21 @@ export function ChartRow({
   }
 
   return (
-    <div data-chart-row className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-      {children && <div className="lg:col-span-2">{children}</div>}
-      <div className="lg:pt-1">
-        <h5 className="mb-1 text-[12px] font-semibold text-muted-foreground">
+    <div data-chart-row className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+      {children && <div className="min-w-0">{children}</div>}
+      <div data-chart-read className="rounded-[10px] border border-border bg-card p-5">
+        <h5 className="mb-2 text-[14px] font-semibold text-muted-foreground">
           {tx(keys.length > 1 ? tx("Latest · {0} · Δ {1}", {0: latestPeriod ?? "", 1: deltaLabel}) : tx("The read · {0}", {0: latestPeriod ?? ""}))}
         </h5>
         <table className="w-full border-collapse">
           <tbody>
             {rows.map((r) => (
               <tr key={r.name}>
-                <td className="border-b border-hair py-1.5 text-[12px] text-foreground">{tx(r.name)}</td>
-                <td className="border-b border-hair py-1.5 text-right font-mono text-[12px] font-semibold text-foreground">
+                <td className="border-b border-hair py-2 text-[14px] text-foreground">{tx(r.name)}</td>
+                <td className="border-b border-hair py-2 text-right text-[14px] font-semibold tabular-nums text-foreground">
                   {tx(r.value)}
                 </td>
-                <td className="w-16 border-b border-hair py-1.5 text-right font-mono text-[12px] text-faint">
+                <td className="w-20 border-b border-hair py-2 text-right text-[13px] tabular-nums text-muted-foreground">
                   {tx(r.delta)}
                 </td>
               </tr>
