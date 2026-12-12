@@ -154,11 +154,8 @@
 .mvRow[data-sector="true"] .mvDot[data-k="now"] { background: var(--foreground); }
 .mvNums { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; font-size: 16px; }
 .mvChg { font-weight: 600; white-space: nowrap; }
-.mvTrend { padding: 8px 0 16px 18px; border-bottom: 1px solid var(--hair); }
-.mvTrend svg { display: block; width: 100%; max-width: 560px; height: auto; }
-.mvKey { display: flex; gap: 16px; margin: 4px 0 0; font-size: 13px; color: var(--muted-foreground); }
-.mvKey span::before { content: ""; display: inline-block; width: 14px; height: 2px; margin-right: 6px; vertical-align: middle; background: var(--chart-1); }
-.mvKey span + span::before { background: var(--context); }
+/* The expanded group row uses the frame's own chart, full row width. */
+.mvTrend { padding: 12px 0 20px; border-bottom: 1px solid var(--hair); }
 .mvLegend { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin-top: 12px; font-size: 13px; color: var(--muted-foreground); }
 .mvLegend > span { display: inline-flex; align-items: center; gap: 6px; }
 .mvHint { margin-left: auto; }
@@ -281,7 +278,6 @@
   .mvLink { top: 14px; } .mvDot { top: 9px; }
   .mvSecRef { top: 2px; bottom: 2px; }
   .mvHint { margin-left: 0; width: 100%; }
-  .mvTrend { padding-left: 0; }
   .fi { grid-template-columns: minmax(0, 1fr) auto; }
   .fiK { grid-column: 1 / -1; }
   .fiH { font-size: 16px; }
