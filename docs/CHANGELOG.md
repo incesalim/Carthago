@@ -24,6 +24,12 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
   bodies).
 - `SmallMultiplesTrend` takes optional per-panel `limits`: a dashed step line,
   with the panel reading the value against it ("Cap 3.5% · 0.4 pp above").
+### 2026-12-12 — Compare scorecard fits a tablet
+
+- Below 1024px the scorecard uses the stacked layout (metric name over its
+  row), so at 768px every pick's column is on screen instead of behind a
+  sideways scroll. Phones still show two picks' columns.
+
 ### 2026-12-12 — Compare: right on first paint, no wrapped values on a phone
 
 - The server reads the matchup from the URL too, so a bank page's "Compare

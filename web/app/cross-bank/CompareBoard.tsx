@@ -162,6 +162,9 @@ export default function CompareBoard({
   const [restored, setRestored] = useState(false);
   /** A phone holds two picks' columns; every pick stays a dot on the axis. */
   const [narrow, setNarrow] = useState(false);
+  /** Below lg the scorecard stacks each metric's name over its row, so a
+   *  tablet sees every pick without scrolling sideways. */
+  const [compact, setCompact] = useState(false);
 
   // Picks, frame, quarter and the grid's view live in the URL, so a bank page
   // can hand its bank over (?banks=AKBNK), Back returns to the same matchup
@@ -190,10 +193,12 @@ export default function CompareBoard({
   }, [restored, picks, defaultPicks, frame, quarter, period, view, metricKey]);
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 639px)");
-    const on = () => setNarrow(mq.matches);
+    const mqc = window.matchMedia("(max-width: 1023px)");
+    const on = () => { setNarrow(mq.matches); setCompact(mqc.matches); };
     on();
     mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
+    mqc.addEventListener("change", on);
+    return () => { mq.removeEventListener("change", on); mqc.removeEventListener("change", on); };
   }, []);
 
   /** Which quarters each bank filed. */
@@ -395,6 +400,8 @@ export default function CompareBoard({
   const shown = narrow ? picks.slice(0, 2) : picks;
   const gridCols = narrow
     ? `minmax(128px,1fr) repeat(${shown.length}, 58px) 52px`
+    : compact
+    ? `minmax(200px,1fr) repeat(${shown.length}, 82px) 72px`
     : `minmax(190px,1.3fr) minmax(230px,2.1fr) repeat(${shown.length}, minmax(74px,0.62fr)) minmax(78px,0.6fr)`;
 
   const benchGroups = useMemo(() => {
@@ -669,20 +676,20 @@ export default function CompareBoard({
         }
       >
       <div className="rounded-[10px] border border-border bg-card px-5 pb-4 pt-3">
-      {narrow && (
+      {compact && (
         <p className="mb-2 text-[12px] text-muted-foreground">
           {tx("Differences are in each row’s unit (points for ratios).")}{" "}
-          {picks.length > 2 && tx("A phone shows the first two picks’ columns. Every pick is still a dot on each axis.")}
+          {narrow && picks.length > 2 && tx("A phone shows the first two picks’ columns. Every pick is still a dot on each axis.")}
         </p>
       )}
       <ScrollX label={tx("Scorecard — scrolls horizontally")}>
-        <div className={narrow ? "min-w-0" : "min-w-[820px]"}>
+        <div className={compact ? "min-w-0" : "min-w-[820px]"}>
           {/* header */}
           <div
             className="grid items-end border-b border-border pb-1.5"
             style={{ gridTemplateColumns: gridCols }}
           >
-            {!narrow && <div className="text-[12px] font-medium text-faint">{tx("Metric")}</div>}
+            {!compact && <div className="text-[12px] font-medium text-faint">{tx("Metric")}</div>}
             <div className="text-[12px] font-medium text-faint">{tx("Where they sit in the frame")}</div>
             {shown.map((t, i) => (
               <div key={t} className="pl-2.5 text-right">
@@ -698,7 +705,7 @@ export default function CompareBoard({
               </div>
             ))}
             <div className="pl-3 text-right text-[12px] font-medium text-faint">
-              {narrow ? (picks.length === 2 ? "Δ" : tx("Spread")) : tx(picks.length === 2 ? `Δ ${picks[0]}−${picks[1]}` : "Set spread")}
+              {compact ? (picks.length === 2 ? "Δ" : tx("Spread")) : tx(picks.length === 2 ? `Δ ${picks[0]}−${picks[1]}` : "Set spread")}
             </div>
           </div>
 
@@ -777,7 +784,7 @@ export default function CompareBoard({
                       tail = (
                         <span className={tone}>
                           {tx(d > 0 ? "+" : d < 0 ? "−" : "")}
-                          {narrow
+                          {compact
                             ? tx(bareValue(formatMetricValue(Math.abs(d), m.unit, m.decimals)))
                             : tx(formatMetricValue(Math.abs(d), m.unit, m.decimals).replace("%", "pp"))}
                         </span>
@@ -786,7 +793,7 @@ export default function CompareBoard({
                   } else if (pickVals.length >= 2) {
                     tail = (
                       <span className="text-muted-foreground">
-                        {narrow
+                        {compact
                           ? tx(bareValue(formatMetricValue(Math.max(...pickVals) - Math.min(...pickVals), m.unit, m.decimals)))
                           : tx(formatMetricValue(
                           Math.max(...pickVals) - Math.min(...pickVals),
@@ -803,7 +810,7 @@ export default function CompareBoard({
                       className="grid items-center border-b border-hair py-2.5"
                       style={{ gridTemplateColumns: gridCols }}
                     >
-                      <div className={narrow ? "pb-1" : "pr-3.5"} style={narrow ? { gridColumn: "1 / -1" } : undefined}>
+                      <div className={compact ? "pb-1" : "pr-3.5"} style={compact ? { gridColumn: "1 / -1" } : undefined}>
                         <div className="text-[13.5px] font-medium leading-tight text-foreground">
                           {tx(m.label)}
                           <span className="ml-1 font-normal text-faint" title={tx(dirNote)}>
@@ -918,7 +925,7 @@ export default function CompareBoard({
                             >
                               {(() => {
                                 const text = formatMetricValue(v, m.unit, m.decimals);
-                                const [num, unit] = narrow ? splitMoney(text) : [text, null];
+                                const [num, unit] = compact ? splitMoney(text) : [text, null];
                                 return unit
                                   ? <>{tx(num)}<span className="block text-[11.5px] font-normal">{tx(unit)}</span></>
                                   : tx(text);
