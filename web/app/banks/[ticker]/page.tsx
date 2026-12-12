@@ -173,7 +173,7 @@ import {
   indentLevel,
   type StandardLine,
 } from "@/app/lib/standard_lines";
-import { bankDisplayName, BANK_TYPE_BY_TICKER, isPeerExcluded } from "@/app/lib/bank_names";
+import { bankDisplayName, BANK_TYPE_BADGE_LABELS, BANK_TYPE_BY_TICKER, isPeerExcluded } from "@/app/lib/bank_names";
 import { notFound } from "next/navigation";
 
 /** '2026Q3' → 'Q3 2026'. */
@@ -818,6 +818,8 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   const prevPeriod = perfRows[perfRows.length - 2]?.period ?? null;
 
   // Where it stands — this bank as a dot on each metric's field distribution.
+  // Compare reads the bank-only panel; offer it only when this bank is on it.
+  const inComparePanel = perfRows.length > 0;
   const peerStats = perfLatest
     ? PEER_FIELDS.map((spec) => ({ spec, stat: peerStat(heatmap, ticker, perfLatest.period, spec) }))
         .filter((x): x is { spec: (typeof PEER_FIELDS)[number]; stat: NonNullable<ReturnType<typeof peerStat>> } => x.stat != null)
@@ -1422,8 +1424,17 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
       <ReportHeader
         crumbs={[{ label: "Banks", href: "/banks" }, { label: bankDisplayName(ticker) }]}
         title={bankDisplayName(ticker)}
-        description="Audited quarterly filings: where the bank stands among its peers, its statements, risk and capital, ownership and disclosures."
-        record={allPeriods[0] ? <>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(quarterText(allPeriods[0]))}</b>{" · "}{tx(ticker)}</> : undefined}
+        action={inComparePanel ? (
+          <Link href={`/cross-bank?banks=${encodeURIComponent(ticker)}`}>
+            {tx("Compare with peers")}<span aria-hidden="true">→</span>
+          </Link>
+        ) : undefined}
+        record={<>
+          {tx(ticker)}
+          {BANK_TYPE_BY_TICKER[ticker] && <>{" · "}{tx(BANK_TYPE_BADGE_LABELS[BANK_TYPE_BY_TICKER[ticker]] ?? "Other")}</>}
+          {allPeriods[0] && <>{" · "}{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(quarterText(allPeriods[0]))}</b></>}
+          {" · "}{tx(tab === "financials" && kind === "consolidated" ? "Audited quarterly filings, consolidated" : "Audited quarterly filings, bank-only")}
+        </>}
       />
       <BankTabs ticker={ticker} active={tab} hide={hiddenTabs} query={finQuery} controls={<GlobalRangeSelector compact />} />
 

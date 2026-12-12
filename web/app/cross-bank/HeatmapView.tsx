@@ -8,8 +8,8 @@
  * two answers to the same question.
  */
 import { useText } from "@/i18n/use-text";
-import { useMemo, useState } from "react";
-import type { MetricDef } from "@/app/lib/heatmap";
+import { useMemo } from "react";
+import type { MetricDef, MetricKey } from "@/app/lib/heatmap";
 import type { BoardBank } from "./picks";
 import HeatmapGrid from "./HeatmapGrid";
 import HeatmapOverTime, { type PanelCell } from "./HeatmapOverTime";
@@ -25,9 +25,15 @@ interface Props {
   /** Tickers picked on the scorecard — pinned to the top of the grid. */
   picks: string[];
   frameLabel: string;
+  /** Snapshot or over time, and the over-time metric: held by the board so
+   *  both live in the URL. */
+  view: ViewKind;
+  onView: (v: ViewKind) => void;
+  metricKey: MetricKey;
+  onMetric: (k: MetricKey) => void;
 }
 
-type ViewKind = "snapshot" | "time";
+export type ViewKind = "snapshot" | "time";
 
 export default function HeatmapView({
   metrics,
@@ -37,9 +43,12 @@ export default function HeatmapView({
   period,
   picks,
   frameLabel,
+  view,
+  onView,
+  metricKey,
+  onMetric,
 }: Props) {
   const tx = useText();
-  const [view, setView] = useState<ViewKind>("snapshot");
 
   const inFrame = useMemo(() => new Set(banks.map((b) => b.ticker)), [banks]);
   const framedPanel = useMemo(
@@ -61,7 +70,7 @@ export default function HeatmapView({
     <button
       key={kind}
       type="button"
-      onClick={() => setView(kind)}
+      onClick={() => onView(kind)}
       aria-pressed={view === kind}
       className={`border-b-[1.5px] pb-0.5 text-[13px] transition-colors ${
         view === kind
@@ -90,6 +99,8 @@ export default function HeatmapView({
           banks={banks}
           periods={periods}
           panel={framedPanel}
+          metricKey={metricKey}
+          onMetric={onMetric}
         />
       )}
     </div>

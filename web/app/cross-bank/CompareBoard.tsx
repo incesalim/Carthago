@@ -22,11 +22,12 @@
  * "rank" is defined in exactly one place.
  */
 import { useText } from "@/i18n/use-text";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   METRIC_FAMILIES,
   type MetricDef,
   type MetricFamily,
+  type MetricKey,
 } from "@/app/lib/heatmap";
 import {
   formatMetricValue,
@@ -36,9 +37,17 @@ import {
 } from "@/app/lib/heatmap-normalize";
 import { Depth, Vital } from "@/app/components/desk";
 import { SectorMetrics, SectorSection } from "@/app/components/sector-report";
-import HeatmapView from "./HeatmapView";
+import HeatmapView, { type ViewKind } from "./HeatmapView";
 import type { PanelCell } from "./HeatmapOverTime";
-import { MAX_PICKS, PICK_COLORS, type BoardBank } from "./picks";
+import {
+  latestCommonQuarter,
+  MAX_PICKS,
+  parseCompareQuery,
+  PICK_COLORS,
+  writeCompareQuery,
+  type BoardBank,
+  type FrameKey,
+} from "./picks";
 import { ScrollX } from "@/app/components/ui/scroll-x";
 
 interface Props {
@@ -60,7 +69,8 @@ const MAJORS_MIN = 500e6;
 
 const DEFAULT_PICKS = ["AKBNK", "GARAN", "ISCTR", "YKBNK"];
 
-type FrameKey = "all" | "types" | "majors";
+const DEFAULT_METRIC: MetricKey = "npl_ratio";
+
 const FRAME_LABELS: Record<FrameKey, string> = {
   all: "All banks",
   types: "Same bank types",
@@ -97,6 +107,19 @@ function leftOf(p: number): string {
   return `calc(6px + ${p}% - ${(p / 100) * 12}px)`;
 }
 
+function BenchWrap({ narrow, label, children }: { narrow: boolean; label: string; children: ReactNode }) {
+  if (!narrow) return <>{children}</>;
+  return (
+    <details className="group">
+      <summary className="mx-5 mb-4 mt-3 flex h-9 cursor-pointer list-none items-center justify-between rounded-md border border-border bg-background px-3 text-[13px] font-medium text-foreground [&::-webkit-details-marker]:hidden">
+        {label}
+        <span aria-hidden className="text-muted-foreground transition-transform group-open:rotate-180">▾</span>
+      </summary>
+      {children}
+    </details>
+  );
+}
+
 export default function CompareBoard({
   metrics,
   banks,
@@ -106,12 +129,76 @@ export default function CompareBoard({
   marketShare,
 }: Props) {
   const tx = useText();
-  const [picks, setPicks] = useState<string[]>(() => {
+  const defaultPicks = useMemo(() => {
     const known = new Set(banks.map((b) => b.ticker));
     const seed = DEFAULT_PICKS.filter((t) => known.has(t));
     return seed.length ? seed : banks.slice(0, MAX_PICKS).map((b) => b.ticker);
-  });
+  }, [banks]);
+  const [picks, setPicks] = useState<string[]>(defaultPicks);
   const [frame, setFrame] = useState<FrameKey>("all");
+  /** The quarter the reader asked for; the board reads the latest quarter at
+   *  or before it that every pick has filed. */
+  const [quarter, setQuarter] = useState(period);
+  const [view, setView] = useState<ViewKind>("snapshot");
+  const [metricKey, setMetricKey] = useState<MetricKey>(DEFAULT_METRIC);
+  const [restored, setRestored] = useState(false);
+  /** A phone holds two picks' columns; every pick stays a dot on the axis. */
+  const [narrow, setNarrow] = useState(false);
+
+  // Picks, frame, quarter and the grid's view live in the URL, so a bank page
+  // can hand its bank over (?banks=AKBNK), Back returns to the same matchup
+  // and a shared link opens it.
+  useEffect(() => {
+    const q = parseCompareQuery(window.location.search, {
+      tickers: new Set(banks.map((b) => b.ticker)),
+      periods: new Set(periods.filter((p) => p <= period)),
+      metrics: new Set(metrics.map((m) => m.key)),
+    });
+    /* eslint-disable react-hooks/set-state-in-effect */
+    if (q.picks) setPicks(q.picks);
+    if (q.frame) setFrame(q.frame);
+    if (q.quarter) setQuarter(q.quarter);
+    if (q.view) setView(q.view);
+    if (q.metric) setMetricKey(q.metric as MetricKey);
+    setRestored(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [banks, periods, period, metrics]);
+  useEffect(() => {
+    if (!restored) return;
+    const qs = writeCompareQuery(window.location.search, {
+      picks, defaultPicks, frame, quarter, latest: period, view, metric: metricKey, defaultMetric: DEFAULT_METRIC,
+    });
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`);
+  }, [restored, picks, defaultPicks, frame, quarter, period, view, metricKey]);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const on = () => setNarrow(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+
+  /** Which quarters each bank filed. */
+  const filed = useMemo(() => {
+    const m = new Map<string, Set<string>>();
+    for (const c of panel) {
+      let s = m.get(c.ticker);
+      if (!s) m.set(c.ticker, (s = new Set()));
+      s.add(c.period);
+    }
+    return m;
+  }, [panel]);
+  /** The quarter the board reads: the latest every pick filed, at or before
+   *  the one asked for. */
+  const readAt = useMemo(
+    () => latestCommonQuarter(filed, picks, periods, quarter) ?? quarter,
+    [filed, picks, periods, quarter],
+  );
+  /** The last twelve quarters the reader can step back to. */
+  const quarterOptions = useMemo(
+    () => periods.filter((p) => p <= period).slice(-12).reverse(),
+    [periods, period],
+  );
 
   const byTicker = useMemo(
     () => new Map(banks.map((b) => [b.ticker, b])),
@@ -121,9 +208,9 @@ export default function CompareBoard({
   /** Snapshot raw values at the record quarter, per ticker. */
   const snapshot = useMemo(() => {
     const m = new Map<string, (number | null)[]>();
-    for (const c of panel) if (c.period === period) m.set(c.ticker, c.raw);
+    for (const c of panel) if (c.period === readAt) m.set(c.ticker, c.raw);
     return m;
-  }, [panel, period]);
+  }, [panel, readAt]);
 
   /** The peer frame: the set every axis, median and rank is computed over.
    *  The picks are ALWAYS in it — you cannot compare a bank against a set it
@@ -202,6 +289,7 @@ export default function CompareBoard({
     if (ci < 0) return [];
     const inFrame = new Set(frameBanks.map((b) => b.ticker));
     return periods
+      .filter((p) => p <= readAt)
       .map((p) => {
         const vals = panel
           .filter((c) => c.period === p && inFrame.has(c.ticker))
@@ -286,7 +374,10 @@ export default function CompareBoard({
   const nameOf = (t: string) => byTicker.get(t)?.name ?? t;
 
   // ---- render --------------------------------------------------------------
-  const gridCols = `minmax(190px,1.3fr) minmax(230px,2.1fr) repeat(${picks.length}, minmax(74px,0.62fr)) minmax(78px,0.6fr)`;
+  const shown = narrow ? picks.slice(0, 2) : picks;
+  const gridCols = narrow
+    ? `minmax(128px,1fr) repeat(${shown.length}, 58px) 52px`
+    : `minmax(190px,1.3fr) minmax(230px,2.1fr) repeat(${shown.length}, minmax(74px,0.62fr)) minmax(78px,0.6fr)`;
 
   const benchGroups = useMemo(() => {
     const out: { code: string; label: string; rows: BoardBank[] }[] = [];
@@ -314,10 +405,30 @@ export default function CompareBoard({
               {tx("Banks in the matchup")}
             </h2>
             <p className="mt-0.5 text-[13px] text-muted-foreground">
-              {tx("Pick up to four. The peer frame sets every axis, median and rank below.")}
+              {picks.length === 1
+                ? tx("{0} against its peer frame. Add up to three banks to compare.", { 0: nameOf(picks[0]) })
+                : tx("Pick up to four. The peer frame sets every axis, median and rank below.")}
             </p>
+            {readAt !== quarter && (
+              <p className="mt-1 text-[13px] text-foreground">
+                {tx("Read at {0}, the latest quarter every bank in the matchup filed.", { 0: readAt })}
+              </p>
+            )}
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
+            <label className="inline-flex items-center gap-2 text-[13px] text-muted-foreground">
+              {tx("Quarter")}
+              <select
+                value={quarter}
+                onChange={(e) => setQuarter(e.target.value)}
+                className="h-8 rounded-md border border-border bg-background px-2 text-[13px] font-medium text-foreground"
+              >
+                {quarterOptions.map((p) => (
+                  <option key={p} value={p}>{tx(p)}</option>
+                ))}
+              </select>
+            </label>
+            <div className="flex flex-wrap items-center gap-2.5">
             <span id="frame-label" className="text-[13px] text-muted-foreground">{tx("Measured against")}</span>
             <div role="group" aria-labelledby="frame-label" className="inline-flex flex-wrap rounded-md border border-border bg-background p-0.5">
               {(Object.keys(FRAME_LABELS) as FrameKey[]).map((k) => (
@@ -337,8 +448,31 @@ export default function CompareBoard({
                 </button>
               ))}
             </div>
+            </div>
           </div>
         </div>
+        {narrow && (
+          <div className="flex flex-wrap gap-1.5 px-5 pt-4">
+            {picks.map((t, i) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => togglePick(t)}
+                disabled={picks.length === 1}
+                aria-label={tx("Drop {0} from the matchup", { 0: nameOf(t) })}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium text-foreground disabled:cursor-default"
+                style={{ borderColor: PICK_COLORS[i], background: `color-mix(in srgb, ${PICK_COLORS[i]} 9%, var(--card))` }}
+              >
+                <span aria-hidden className="inline-block size-2 shrink-0 rounded-full" style={{ background: PICK_COLORS[i] }} />
+                {tx(nameOf(t))}
+                {picks.length > 1 && <span aria-hidden className="text-muted-foreground">×</span>}
+              </button>
+            ))}
+          </div>
+        )}
+        {/* A phone keeps the 37-bank bench behind one control, so the
+            scorecard is not five screens down. */}
+        <BenchWrap narrow={narrow} label={tx("Add or change banks")}>
         <div className="grid gap-x-8 gap-y-5 px-5 py-5 sm:grid-cols-2 lg:grid-cols-5">
           {benchGroups.map((g) => (
             <div key={g.code} className="min-w-0">
@@ -385,6 +519,7 @@ export default function CompareBoard({
             </div>
           ))}
         </div>
+        </BenchWrap>
       </section>
 
       {/* ---- the vitals, over the frame ---- */}
@@ -516,16 +651,21 @@ export default function CompareBoard({
         }
       >
       <div className="rounded-[10px] border border-border bg-card px-5 pb-4 pt-3">
+      {narrow && picks.length > 2 && (
+        <p className="mb-2 text-[12px] text-muted-foreground">
+          {tx("A phone shows the first two picks’ columns. Every pick is still a dot on each axis.")}
+        </p>
+      )}
       <ScrollX label={tx("Scorecard — scrolls horizontally")}>
-        <div className="min-w-[820px]">
+        <div className={narrow ? "min-w-0" : "min-w-[820px]"}>
           {/* header */}
           <div
             className="grid items-end border-b border-border pb-1.5"
             style={{ gridTemplateColumns: gridCols }}
           >
-            <div className="text-[12px] font-medium text-faint">{tx("Metric")}</div>
+            {!narrow && <div className="text-[12px] font-medium text-faint">{tx("Metric")}</div>}
             <div className="text-[12px] font-medium text-faint">{tx("Where they sit in the frame")}</div>
-            {picks.map((t, i) => (
+            {shown.map((t, i) => (
               <div key={t} className="pl-2.5 text-right">
                 <div
                   className="text-[12.5px] font-semibold"
@@ -539,7 +679,7 @@ export default function CompareBoard({
               </div>
             ))}
             <div className="pl-3 text-right text-[12px] font-medium text-faint">
-              {tx(picks.length === 2 ? `Δ ${picks[0]}−${picks[1]}` : "Set spread")}
+              {narrow ? (picks.length === 2 ? "Δ" : tx("Spread")) : tx(picks.length === 2 ? `Δ ${picks[0]}−${picks[1]}` : "Set spread")}
             </div>
           </div>
 
@@ -640,7 +780,7 @@ export default function CompareBoard({
                       className="grid items-center border-b border-hair py-2.5"
                       style={{ gridTemplateColumns: gridCols }}
                     >
-                      <div className="pr-3.5">
+                      <div className={narrow ? "pb-1" : "pr-3.5"} style={narrow ? { gridColumn: "1 / -1" } : undefined}>
                         <div className="text-[13.5px] font-medium leading-tight text-foreground">
                           {tx(m.label)}
                           <span className="ml-1 font-normal text-faint" title={tx(dirNote)}>
@@ -744,7 +884,7 @@ export default function CompareBoard({
                       </div>
 
                       {/* the picks' values */}
-                      {picks.map((t, i) => {
+                      {shown.map((t, i) => {
                         const v = snapshot.get(t)?.[ci] ?? null;
                         const r = c.ranks.get(t);
                         return (
@@ -785,9 +925,13 @@ export default function CompareBoard({
           banks={frameBanks}
           periods={periods}
           panel={panel}
-          period={period}
+          period={readAt}
           picks={picks}
           frameLabel={FRAME_LABELS[frame]}
+          view={view}
+          onView={setView}
+          metricKey={metricKey}
+          onMetric={setMetricKey}
         />
         {tx(marketShare)}
       </Depth>

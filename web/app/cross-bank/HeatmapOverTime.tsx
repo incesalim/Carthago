@@ -38,6 +38,9 @@ interface Props {
   /** Quarters ascending, e.g. ["2022Q1", …, "2026Q1"]. */
   periods: string[];
   panel: PanelCell[];
+  /** The metric on the grid — held by the board so it lives in the URL. */
+  metricKey: MetricKey;
+  onMetric: (k: MetricKey) => void;
 }
 
 /** "2025Q4" → "Q4 ’25" compact column label. */
@@ -61,9 +64,8 @@ const SCALE_LABELS: Record<ScaleMode, string> = {
   period: "Per quarter",
 };
 
-export default function HeatmapOverTime({ metrics, banks, periods, panel }: Props) {
+export default function HeatmapOverTime({ metrics, banks, periods, panel, metricKey, onMetric }: Props) {
   const tx = useText();
-  const [metricKey, setMetricKey] = useState<MetricKey>("npl_ratio");
   const [scaleMode, setScaleMode] = useState<ScaleMode>("panel");
   const metric = metrics.find((m) => m.key === metricKey) ?? metrics[0];
   const ci = metrics.findIndex((m) => m.key === metric.key);
@@ -111,7 +113,7 @@ export default function HeatmapOverTime({ metrics, banks, periods, panel }: Prop
         <select
           id="heatmap-metric"
           value={metricKey}
-          onChange={(e) => setMetricKey(e.target.value as MetricKey)}
+          onChange={(e) => onMetric(e.target.value as MetricKey)}
           className="border-b border-border bg-transparent pb-0.5 text-[13px] text-foreground"
         >
           {metrics.map((m) => (

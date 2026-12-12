@@ -115,7 +115,6 @@ export default async function CrossBankPage() {
       <ReportHeader
         crumbs={[{ label: "Banks", href: "/banks" }, { label: "Compare" }]}
         title={tx("Compare banks")}
-        description={tx("Up to four banks side by side, each metric read against a peer frame you choose: where every bank sits, the frame's median and its spread. From the audited quarterly filings.")}
         record={tx("Record {0} · {1} of {2} banks reporting", { 0: quarterLabel(period), 1: reporting, 2: banks.length })}
         observations={[{ cadence: "quarterly", asOf: quarterLabel(period), source: "BRSA quarterly reports, solo" }]}
       />
