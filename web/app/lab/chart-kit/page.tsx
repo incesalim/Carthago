@@ -33,6 +33,14 @@ function daily(start: number, drift: number, wobble: number, n = 300) {
   }
   return out;
 }
+/** Synthetic weekly growth rates from 2025-08-22. */
+function weekly(code: string, level: number, wobble: number, n = 68) {
+  return Array.from({ length: n }, (_, i) => ({
+    period: new Date(Date.UTC(2025, 7, 22 + 7 * i)).toISOString().slice(0, 10),
+    bank_type_code: code,
+    value: Number((level + wobble * Math.sin(i / 4)).toFixed(2)),
+  }));
+}
 const monthly = (rows: { period: string; value: number }[]) => rows.map((r) => ({ period_date: `${r.period}-01`, value: r.value }));
 
 export default function ChartKitReview() {
@@ -88,6 +96,10 @@ export default function ChartKitReview() {
           seriesLabels={{ ROE: "Return on equity", NIM: "Net interest margin", CAR: "Capital adequacy" }} bandLabel="deposit banks"
           data={[...series("ROE", 30, -0.3, 3), ...series("NIM", 4, 0.03, 0.4), ...series("CAR", 17, 0.02, 0.6)]}
           bands={Object.fromEntries(["ROE", "NIM", "CAR"].map((c, k) => [c, series(c, [28, 4.2, 16][k], 0, 0.5).map((r) => ({ period: r.period, lo: r.value * 0.85, mid: r.value, hi: r.value * 1.15 }))]))} />
+        <SmallMultiplesTrend title="Growth against a cap" yFormat="pct" decimals={1} columns={2} zeroLine oneInk
+          seriesLabels={{ A: "Capped series A", B: "Capped series B" }} limitLabel="Cap" valueLabel="8-week growth"
+          data={["A", "B"].flatMap((c, k) => weekly(c, [3.2, 4.4][k], [0.6, 1.2][k]))}
+          limits={Object.fromEntries(["A", "B"].map((c, k) => [c, weekly(c, 0, 0).map((r, i) => ({ period: r.period, value: [i < 20 ? 4 : i < 50 ? 3 : 3.5, i < 30 ? 5 : 5.5][k] }))]))} />
       </SectorSection>
       <SectorSection id="breakdown" title="Breakdown" description="Ranking sorted largest first.">
         <SectorGrid>

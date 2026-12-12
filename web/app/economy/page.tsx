@@ -62,6 +62,8 @@ import { fmtQuarter } from "@/app/lib/chart-format";
 import Takeaway from "@/app/components/Takeaway";
 import { ReportDirectory, ReportHeader, SectorContents, SectorFooter, SectorGrid, SectorMetrics, SectorOpening, SectorPanel, SectorReport, SectorSection } from "@/app/components/sector-report";
 import TimeSeriesChart from "@/app/components/TimeSeriesChart";
+import SectorTrend from "@/app/components/SectorTrend";
+import { corporateFxPosition, latestOf } from "@/app/lib/external-position";
 import BopFlowChart, { type BarSeries } from "@/app/components/BopFlowChart";
 import { ChartCard } from "@/app/components/ui/chart-card";
 
@@ -116,10 +118,15 @@ const bn = (v: number | null, d = 1) => (v == null ? "—" : `${v < 0 ? "−" : 
 
 export default async function EconomyPage() {
   const tx = await getText();
-  const [d, flows] = await Promise.all([
+  const [d, flows, corpFx] = await Promise.all([
     getEconomyData(),
     getPortfolioFlowsData(),
+    corporateFxPosition(),
   ]);
+  const corpNet = latestOf(corpFx, "net");
+  const corpShort = latestOf(corpFx, "shortNet");
+  const corpPosition = corpFx.filter((r) => r.bank_type_code === "net" || r.bank_type_code === "shortNet");
+  const corpGross = corpFx.filter((r) => r.bank_type_code === "assets" || r.bank_type_code === "liabilities");
 
   // ---- the brief's computed vitals ------------------------------------------
   // Every cell below is derived from a series this page already fetches.
@@ -403,7 +410,7 @@ export default async function EconomyPage() {
           <>{tx("Latest data: ")}{tx(monthLabel(d.cpiYoY.at(-1)?.period_date))}{" "}{tx("· monthly EVDS · GDP quarterly (")}{tx(gdpQuarter ? fmtQuarter(gdpQuarter) : "—")}{tx(") · reserves weekly")}</>
         }
       />
-      <SectorContents sections={[{"id": "overview", "label": "Overview"}, {"id": "record", "label": "Record"}, {"id": "flags", "label": "Monitoring"}, {"id": "growth-activity", "label": "Growth"}, {"id": "labor-market", "label": "Jobs"}, {"id": "inflation-monetary-policy", "label": "Inflation and policy"}, {"id": "policy-transmission", "label": "Transmission"}, {"id": "lira-external-balance", "label": "Lira and external"}, {"id": "reserves-the-external-buffer", "label": "Reserves"}, {"id": "non-resident-flows", "label": "Flows"}, {"id": "residents-currency-preference", "label": "FX deposits"}, {"id": "fiscal-stance", "label": "Budget"}, {"id": "a-published-baseline-scored", "label": "Baseline"}]} controls={<GlobalRangeSelector compact />} />
+      <SectorContents sections={[{"id": "overview", "label": "Overview"}, {"id": "record", "label": "Record"}, {"id": "flags", "label": "Monitoring"}, {"id": "growth-activity", "label": "Growth"}, {"id": "labor-market", "label": "Jobs"}, {"id": "inflation-monetary-policy", "label": "Inflation and policy"}, {"id": "policy-transmission", "label": "Transmission"}, {"id": "lira-external-balance", "label": "Lira and external"}, ...(corpPosition.length > 0 ? [{"id": "corporate-fx", "label": "Companies' FX"}] : []), {"id": "reserves-the-external-buffer", "label": "Reserves"}, {"id": "non-resident-flows", "label": "Flows"}, {"id": "residents-currency-preference", "label": "FX deposits"}, {"id": "fiscal-stance", "label": "Budget"}, {"id": "a-published-baseline-scored", "label": "Baseline"}]} controls={<GlobalRangeSelector compact />} />
 
       <SectorOpening>
       <SectorMetrics
@@ -762,6 +769,44 @@ export default async function EconomyPage() {
             />
           </Grid>
         </SectorSection>
+
+        {corpPosition.length > 0 && (
+        <SectorSection
+          id="corporate-fx"
+          title={tx("Companies' currency exposure")}
+          description={tx("Non-financial companies borrow in foreign currency far more than they hold it. Most of that gap is long-term debt; what a sharp lira move tests first is the short-term position, assets and liabilities due within a year.")}
+        >
+          <SectorGrid columns={2}>
+            <SectorTrend
+              data={corpPosition}
+              seriesLabels={{ net: "Net FX position", shortNet: "Short-term net FX position" }}
+              title={tx("Companies' net FX position")}
+              description={corpNet && corpShort
+                ? tx("{0}: net {1}, short-term {2}.", { 0: monthLabel(corpNet.period), 1: bn(corpNet.value), 2: bn(corpShort.value) })
+                : undefined}
+              source={tx("Source: TCMB, FX assets and liabilities of non-financial companies (EVDS) · monthly · USD bn")}
+              yFormat="raw"
+              decimals={0}
+              zeroLine
+              hero="net"
+              deltaPeriods={12}
+              deltaLabel="12m"
+              height={280}
+            />
+            <SectorTrend
+              data={corpGross}
+              seriesLabels={{ assets: "FX assets", liabilities: "FX liabilities" }}
+              title={tx("Companies' FX assets and liabilities")}
+              description={tx("Assets are mainly deposits at home and abroad, export receivables and direct investment abroad; liabilities are mainly loans from domestic and foreign lenders and import payables.")}
+              source={tx("Source: TCMB (EVDS) · monthly · USD bn")}
+              yFormat="raw"
+              decimals={0}
+              hero="liabilities"
+              height={280}
+            />
+          </SectorGrid>
+        </SectorSection>
+        )}
 
         {/* ── NEW: the buffer that finances the deficit ─────────────────── */}
         {/* This section used to draw a third line, "net excluding swaps", and a

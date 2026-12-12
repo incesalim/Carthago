@@ -694,16 +694,290 @@ export function parseGrowthCaps(body: string | null | undefined): GrowthCap[] {
   return out;
 }
 
-/** The caps as stated by the most recent release that states them. */
-export function deriveGrowthCaps(items: NewsItem[]): GrowthCaps | null {
-  const sorted = [...items].sort((a, b) => b.published_at.localeCompare(a.published_at));
-  for (const it of sorted) {
-    const caps = parseGrowthCaps(it.body_text);
-    if (caps.length >= 2) {
-      return { caps, decidedAt: it.published_at.slice(0, 10), url: it.url, title: it.title };
+/**
+ * The 8-week regime. TCMB moved loan growth from four-week to eight-week cycles
+ * on 16 August 2025 (MPC summary, 18 September 2025). A cap stated before then
+ * limits a different window and is not comparable, so the timeline starts here.
+ */
+export const CAP_REGIME_START = "2025-08-15";
+
+export type CapKey = "gpl" | "vehicle" | "overdraft" | "sme" | "nonsme" | "fx";
+
+export interface CapChange {
+  key: CapKey;
+  /** The ratio the instrument says it replaced; null when it introduces a cap. */
+  prev: number | null;
+  next: number;
+  date: string;
+  url: string;
+  title: string;
+}
+
+export interface CapStep {
+  from: string;
+  value: number;
+  url: string;
+  title: string;
+}
+
+function capKey(raw: string): CapKey | null {
+  const s = raw.toLowerCase();
+  if (/overdraft/.test(s)) return "overdraft";
+  if (/non-sme/.test(s)) return "nonsme";
+  if (/\bsmes?\b/.test(s)) return "sme";
+  if (/foreign currency|\bfx\b/.test(s)) return "fx";
+  if (/general[- ]purpose/.test(s)) return "gpl";
+  if (/vehicle/.test(s)) return "vehicle";
+  return null;
+}
+
+const CAP_TABLE_ROW_RE = /^\|\s*([^|]+?)\s*\|\s*%?([\d.]+)\s*%?\s*\|\s*%?([\d.]+)\s*%?\s*\|/gm;
+// "The growth limit for SME loans has been raised from 4.5% to 5%." A label never
+// contains a full stop, but a ratio can (4.5%), so the label is bounded, not the ratio.
+const CAP_FROM_TO_RE =
+  /growth limit for ([^.;:]{3,120}?) (?:has been|have been|was|were) (?:raised|reduced|lowered|increased|cut|revised) from ([\d.]+)% to ([\d.]+)%/gi;
+const CAP_TO_FROM_RE =
+  /growth limit for ([^.;:]{3,120}?) (?:has been|have been|was|were) (?:raised|reduced|lowered|increased|cut|revised) to ([\d.]+)% from ([\d.]+)%/gi;
+const CAP_INTRODUCED_RE =
+  /growth limit of ([\d.]+)% (?:has been|was) introduced for ([^.;:]{3,120})/gi;
+
+/**
+ * Every cap change one TCMB document states, in any of the three shapes TCMB
+ * uses: the press release's table, the press release's bullets, and the MPC
+ * summary's run-on sentence. "General purpose and vehicle loans" is one clause
+ * that sets two caps.
+ */
+export function parseCapChanges(item: Pick<NewsItem, "published_at" | "url" | "title" | "body_text">): CapChange[] {
+  const body = item.body_text;
+  if (!body || !/growth limit/i.test(body)) return [];
+  const date = item.published_at.slice(0, 10);
+  const out: CapChange[] = [];
+  const push = (label: string, prev: number | null, next: number) => {
+    if (!Number.isFinite(next) || (prev != null && !Number.isFinite(prev))) return;
+    const s = label.toLowerCase();
+    const keys: CapKey[] =
+      /general[- ]purpose/.test(s) && /vehicle/.test(s) ? ["gpl", "vehicle"] : [capKey(label)].filter((k): k is CapKey => k != null);
+    for (const key of keys) {
+      if (out.some((c) => c.key === key)) continue;
+      out.push({ key, prev, next, date, url: item.url, title: item.title });
+    }
+  };
+
+  if (/growth limits?\s*\(for eight weeks\)/i.test(body)) {
+    for (const m of body.matchAll(CAP_TABLE_ROW_RE)) push(m[1], Number(m[2]), Number(m[3]));
+  }
+  for (const m of body.matchAll(CAP_FROM_TO_RE)) push(m[1], Number(m[2]), Number(m[3]));
+  for (const m of body.matchAll(CAP_TO_FROM_RE)) push(m[1], Number(m[3]), Number(m[2]));
+  for (const m of body.matchAll(CAP_INTRODUCED_RE)) push(m[2], null, Number(m[1]));
+  for (const c of parseGrowthCaps(body)) {
+    // The summary's clause form reuses the existing, regression-tested reader.
+    const s = c.label;
+    if (s === "General-purpose & vehicle") {
+      push("general purpose and vehicle loans", c.prev, c.next);
+    } else {
+      const key = s === "TL loans to non-SMEs" ? "non-SME" : s === "TL loans to SMEs" ? "SMEs" : s === "Consumer overdraft" ? "overdraft" : s === "FX loans" ? "foreign currency" : s;
+      push(key, c.prev, c.next);
     }
   }
-  return null;
+  return out;
+}
+
+/**
+ * Cap changes in the 8-week regime, oldest first. An MPC summary restates the
+ * press release weeks later; a change already stated in the previous 60 days is
+ * the same decision, not a new one, and keeps the earlier (decision) date.
+ */
+export function capChanges(items: NewsItem[]): CapChange[] {
+  const docs = items
+    .filter((it) => it.source === "tcmb" && it.published_at.slice(0, 10) >= CAP_REGIME_START)
+    .sort((a, b) => a.published_at.localeCompare(b.published_at));
+  const out: CapChange[] = [];
+  for (const it of docs) {
+    for (const c of parseCapChanges(it)) {
+      const dup = out.some(
+        (o) =>
+          o.key === c.key &&
+          o.next === c.next &&
+          (o.prev === c.prev || c.prev == null || o.prev == null) &&
+          Date.parse(c.date) - Date.parse(o.date) <= 60 * 86_400_000,
+      );
+      if (!dup) out.push(c);
+    }
+  }
+  return out;
+}
+
+/**
+ * Each cap as a step function from the regime start. Before a cap's first
+ * change in the regime, it stood at the "former ratio" that change states.
+ */
+export function capTimelines(changes: CapChange[]): Map<CapKey, CapStep[]> {
+  const out = new Map<CapKey, CapStep[]>();
+  for (const c of changes) {
+    const steps = out.get(c.key) ?? [];
+    if (steps.length === 0 && c.prev != null && c.date > CAP_REGIME_START) {
+      steps.push({ from: CAP_REGIME_START, value: c.prev, url: c.url, title: c.title });
+    }
+    steps.push({ from: c.date, value: c.next, url: c.url, title: c.title });
+    out.set(c.key, steps);
+  }
+  return out;
+}
+
+export function capAt(steps: CapStep[] | undefined, date: string): number | null {
+  if (!steps) return null;
+  let v: number | null = null;
+  for (const s of steps) if (s.from <= date) v = s.value;
+  return v;
+}
+
+const CAP_LABEL: Record<CapKey, string> = {
+  gpl: "General-purpose",
+  vehicle: "Vehicle",
+  overdraft: "Consumer overdraft",
+  sme: "TL loans to SMEs",
+  nonsme: "TL loans to non-SMEs",
+  fx: "FX loans",
+};
+
+/**
+ * The caps in force, each with the ratio it replaced, read from every TCMB
+ * document since the 8-week regime began. Reading only the latest document that
+ * restates all of them went stale the day TCMB published a change as a table:
+ * the November 2026 release raised four caps and the page kept June's.
+ */
+export function deriveGrowthCaps(items: NewsItem[]): GrowthCaps | null {
+  const changes = capChanges(items);
+  if (changes.length === 0) return null;
+  const timelines = capTimelines(changes);
+  const caps: GrowthCap[] = [];
+  const order: CapKey[] = ["gpl", "vehicle", "overdraft", "sme", "nonsme", "fx"];
+  const current = (k: CapKey) => {
+    const steps = timelines.get(k);
+    if (!steps || steps.length === 0) return null;
+    const last = steps[steps.length - 1];
+    const prevStep = steps.length > 1 ? steps[steps.length - 2] : null;
+    const change = [...changes].reverse().find((c) => c.key === k);
+    return { next: last.value, prev: prevStep?.value ?? change?.prev ?? last.value };
+  };
+  const gpl = current("gpl");
+  const veh = current("vehicle");
+  const merged = gpl && veh && gpl.next === veh.next && gpl.prev === veh.prev;
+  for (const k of order) {
+    const c = current(k);
+    if (!c) continue;
+    if (merged && k === "vehicle") continue;
+    caps.push({ label: merged && k === "gpl" ? "General-purpose & vehicle" : CAP_LABEL[k], prev: c.prev, next: c.next });
+  }
+  const latest = changes[changes.length - 1];
+  return { caps, decidedAt: latest.date, url: latest.url, title: latest.title };
+}
+
+// ─────────────────────────────────────────────────────────── cap tracker
+
+export type CapTrackCode = "gplveh" | "sme" | "nonsme" | "fx";
+
+export interface CapTracker {
+  data: { period: string; bank_type_code: CapTrackCode; value: number | null }[];
+  limits: Record<CapTrackCode, { period: string; value: number | null }[]>;
+  latest: string | null;
+}
+
+/**
+ * Sector loan growth over eight weeks, set against each cap.
+ *
+ * Rolling: balance at week t over the balance 56 days earlier, paired by DATE.
+ * TCMB counts fixed eight-week cycles bank by bank; the rolling sector figure is
+ * the pace, not the compliance test. Commercial balances include the exempt
+ * loans (export, investment, agriculture, tradesmen, KOSGEB, CGF), so those
+ * panels can run above the line without any bank breaching it. Consumer
+ * general-purpose and vehicle loans carry no such exemption.
+ *
+ * Weekly bulletin, sector (10001), TL column:
+ *   general-purpose & vehicle = 1.0.6 İhtiyaç − 1.0.23 KMH (memo item inside İhtiyaç) + 1.0.5 Taşıt
+ *   SMEs = 1.0.11 · non-SMEs = 1.0.12 − 1.0.11
+ * FX loans = 1.0.1 FX column ÷ USD/TRY on the same date, so the lira's fall is not
+ * read as growth (EUR loans still move with EUR/USD).
+ * Overdraft is capped on LIMITS, which the bulletin does not publish; it is left out.
+ */
+export async function capTracker(items: NewsItem[]): Promise<CapTracker> {
+  const empty: CapTracker = { data: [], limits: { gplveh: [], sme: [], nonsme: [], fx: [] }, latest: null };
+  const since = new Date(Date.parse(CAP_REGIME_START) - 70 * 86_400_000).toISOString().slice(0, 10);
+  const [rows, usd] = await Promise.all([
+    cachedAll<{ period_date: string; item_id: string; currency: string; value: number | null }>(
+      `SELECT period_date, item_id, currency, value
+         FROM weekly_series
+        WHERE bank_type_code = '10001'
+          AND ((currency = 'TL' AND item_id IN ('1.0.5', '1.0.6', '1.0.23', '1.0.11', '1.0.12'))
+            OR (currency = 'FX' AND item_id = '1.0.1'))
+          AND period_date >= ?
+        ORDER BY period_date`,
+      [since],
+    ),
+    cachedAll<{ period_date: string; value: number | null }>(
+      `SELECT period_date, value FROM evds_series
+        WHERE code = 'TP.DK.USD.A' AND value IS NOT NULL AND period_date >= ?
+        ORDER BY period_date`,
+      [since],
+    ),
+  ]);
+  if (rows.length === 0) return empty;
+
+  const byDate = new Map<string, Map<string, number | null>>();
+  for (const r of rows) {
+    const d = r.period_date.slice(0, 10);
+    if (!byDate.has(d)) byDate.set(d, new Map());
+    byDate.get(d)!.set(`${r.item_id}:${r.currency}`, r.value);
+  }
+  const usdRows = usd.map((u) => ({ d: u.period_date.slice(0, 10), v: u.value as number }));
+  // The rate on the bulletin's Friday, or the last published one within four days.
+  const usdOn = (d: string): number | null => {
+    let v: number | null = null;
+    for (const u of usdRows) {
+      if (u.d > d) break;
+      if (Date.parse(d) - Date.parse(u.d) <= 4 * 86_400_000) v = u.v;
+    }
+    return v;
+  };
+  const level = (d: string, code: CapTrackCode): number | null => {
+    const m = byDate.get(d);
+    if (!m) return null;
+    const g = (k: string) => m.get(k) ?? null;
+    switch (code) {
+      case "gplveh": {
+        const a = g("1.0.6:TL"), b = g("1.0.23:TL"), c = g("1.0.5:TL");
+        return a != null && b != null && c != null ? a - b + c : null;
+      }
+      case "sme":
+        return g("1.0.11:TL");
+      case "nonsme": {
+        const a = g("1.0.12:TL"), b = g("1.0.11:TL");
+        return a != null && b != null ? a - b : null;
+      }
+      case "fx": {
+        const a = g("1.0.1:FX"), r = usdOn(d);
+        return a != null && r != null && r > 0 ? a / r : null;
+      }
+    }
+  };
+
+  const timelines = capTimelines(capChanges(items));
+  const capKeyOf: Record<CapTrackCode, CapKey> = { gplveh: "gpl", sme: "sme", nonsme: "nonsme", fx: "fx" };
+  const codes: CapTrackCode[] = ["gplveh", "sme", "nonsme", "fx"];
+  const dates = [...byDate.keys()].sort().filter((d) => d >= CAP_REGIME_START);
+  const out = empty;
+  for (const d of dates) {
+    const base = new Date(Date.parse(d) - 56 * 86_400_000).toISOString().slice(0, 10);
+    for (const code of codes) {
+      const now = level(d, code);
+      const then = level(base, code);
+      const value = now != null && then != null && then > 0 ? (100 * now) / then - 100 : null;
+      out.data.push({ period: d, bank_type_code: code, value });
+      out.limits[code].push({ period: d, value: capAt(timelines.get(capKeyOf[code]), d) });
+    }
+  }
+  out.latest = dates.at(-1) ?? null;
+  return out;
 }
 
 // ─────────────────────────────────────────────────────────── the changelog

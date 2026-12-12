@@ -30,6 +30,7 @@ import { signed } from "@/app/lib/prose";
 import {
   bankNames,
   buildChangelog,
+  capTracker,
   classifyInstrument,
   decisionLags,
   deriveCorridor,
@@ -51,6 +52,7 @@ import {
 import Archive, { type ArchiveRow } from "./Archive";
 import PolicyPath from "./PolicyPath";
 import ReserveRatio from "./ReserveRatio";
+import SmallMultiplesTrend from "@/app/components/SmallMultiplesTrend";
 
 export const dynamic = "force-dynamic";
 
@@ -110,6 +112,7 @@ export default async function RegulationPage() {
   const corridor = deriveCorridor(feed);
   const reserves = deriveReserves(feed);
   const caps = deriveGrowthCaps(feed);
+  const tracker = await capTracker(feed);
   const path = derivePolicyPath(feed);
   const changes = rateChanges(path);
   const held = meetingsHeld(path);
@@ -338,7 +341,7 @@ export default async function RegulationPage() {
               <p className="mb-2 text-[12px] leading-relaxed text-muted-foreground">{tx("The caps apply to a ")}<b className="font-semibold text-foreground">{tx("restricted base")}</b>{tx(": export, investment, agriculture, tradesmen, KOSGEB and CGF loans are exempt, and the limits are enforced ")}<b className="font-semibold text-foreground">{tx("bank by bank")}</b>.
               </p>
               <p className="mb-2 text-[12px] leading-relaxed text-muted-foreground">
-                <b className="font-semibold text-foreground">{tx("Sector loan growth is therefore not comparable with these limits.")}</b>{" "}{tx("Compared directly, sector growth exceeds them in most weeks — a consequence of the exempt base, not a breach.")}</p>
+                <b className="font-semibold text-foreground">{tx("Sector growth below is the pace, not the compliance test.")}</b>{" "}{tx("Commercial balances include the exempt loans, so those panels can run above a cap without any bank breaching it. Consumer general-purpose and vehicle loans have no exemption and come closest.")}</p>
               <p className="text-[12px] leading-relaxed">
                 <a
                   href={caps.url}
@@ -351,6 +354,30 @@ export default async function RegulationPage() {
               </p>
             </div>
           </div>
+          {tracker.data.some((d) => d.value != null) && (
+            <div className="mt-4">
+              <SmallMultiplesTrend
+                title={tx("Loan growth against the caps")}
+                description={tx("Sector balances over the last eight weeks, rolling, against the cap in force on each date. TCMB tests fixed eight-week cycles bank by bank, so a sector reading above the line is not a breach.")}
+                source={tx("Source: BDDK weekly bulletin, sector, week ending {0}; caps from TCMB macroprudential press releases since the eight-week regime began on 16 August 2025. General-purpose & vehicle = general-purpose less overdraft plus vehicle; non-SME = commercial and other less SME; FX loans converted at the same day's USD/TRY. The overdraft cap applies to limits, which are not published, so it is not charted.", { 0: tracker.latest ? longDate(tracker.latest) : "—" })}
+                data={tracker.data}
+                limits={tracker.limits}
+                limitLabel="Cap"
+                valueLabel="8-week growth"
+                seriesLabels={{
+                  gplveh: "General-purpose & vehicle (consumer, TL)",
+                  sme: "TL loans to SMEs",
+                  nonsme: "TL loans to non-SMEs",
+                  fx: "FX loans, in US dollars",
+                }}
+                yFormat="pct"
+                decimals={1}
+                zeroLine
+                columns={2}
+                oneInk
+              />
+            </div>
+          )}
         </SectorSection>
       )}
 

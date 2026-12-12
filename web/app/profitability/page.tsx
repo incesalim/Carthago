@@ -41,7 +41,9 @@ import {
 } from "@/app/components/desk";
 import { monthLabel, signedPct, signedPp, streak, valAgo, windowExtremes } from "@/app/lib/desk";
 import { firstClaim } from "@/app/lib/prose";
-import { realRate } from "@/app/lib/real-terms";
+import { realRate, cpiYoYByMonth } from "@/app/lib/real-terms";
+import { heatmapPanel } from "@/app/lib/heatmap";
+import { ROE_BAND_LABELS, roeVsInflation, type RoeBand } from "@/app/lib/roe-distribution";
 import { bridge, costIncomeTtm, engine, ttmFromYtdAnnualized } from "@/app/lib/profitability";
 import { GlobalRangeSelector } from "@/app/components/range-context";
 
@@ -74,6 +76,7 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
     opex, fees,
     cpiRaw, nimRows,
     pnl, depMix, feeCoverage,
+    bankPanel, cpiByMonth,
   ] = await Promise.all([
     // Table 15 publishes these YTD-annualized; trailing twelve months removes
     // the January restart before any chart, tile or m/m change is formed.
@@ -90,7 +93,29 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
     sectorPnl(),
     sectorDepositMix(),
     feeOperatingCostCoverage(),
+    // Per-bank TTM ROE from the audited filings, for the asset-weighted
+    // distribution against inflation (TCMB FSR, chart IV.5.2).
+    heatmapPanel(),
+    cpiYoYByMonth(12),
   ]);
+
+  const roeDist = roeVsInflation(bankPanel, cpiByMonth);
+  const roeLatest = roeDist.quarters.at(-1);
+  const roeYearAgo = roeLatest
+    ? roeDist.quarters.find((q) => q.period === `${Number(roeLatest.period.slice(0, 4)) - 1}${roeLatest.period.slice(4)}`)
+    : undefined;
+  const qLabel = (p: string) => tx("Q{0} {1}", { 0: p.slice(5), 1: p.slice(0, 4) });
+  const roeBandOrder: RoeBand[] = ["loss", "belowCpi", "aboveCpi", "wellAbove"];
+  const roeRows = [roeYearAgo, roeLatest].filter((q) => q != null).map((q) => ({
+    id: q.period,
+    label: tx("{0} · CPI {1}%", { 0: qLabel(q.period), 1: q.cpi.toFixed(1) }),
+    values: Object.fromEntries(q.bands.map((b) => [b.band, b.share])),
+  }));
+  const roeBelow = roeLatest
+    ? roeLatest.bands.filter((b) => b.band === "loss" || b.band === "belowCpi")
+    : [];
+  const roeBelowShare = roeBelow.reduce((s, b) => s + b.share, 0);
+  const roeBelowBanks = roeBelow.reduce((s, b) => s + b.banks, 0);
 
   const nimDatasets = buildNimDatasets(nimRows);
   const monthlyProfit = monthlyNetProfit(pnl);
@@ -461,6 +486,20 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
           <Standings groups={standings} />
         </div>
 </SectorPanel>
+{roeLatest && roeRows.length > 0 && (<SectorBreakdown data={roeRows} mode="composition" percent format="pct" decimals={0}
+  series={roeBandOrder.map((key) => ({ key, label: ROE_BAND_LABELS[key] }))}
+  title={tx("Bank assets by return on equity against inflation")}
+  description={tx("Banks' assets grouped by each bank's trailing-twelve-month ROE against annual CPI at the quarter end. In {0}, {1} of {2} banks, holding {3}% of assets, earned below inflation.", {
+    0: qLabel(roeLatest.period), 1: roeBelowBanks, 2: roeLatest.banks, 3: roeBelowShare.toFixed(0),
+  })}
+  source={tx("Source: banks' audited BRSA filings (unconsolidated), TCMB EVDS CPI · Takasbank excluded")}
+  asOf={roeLatest.period} />)}
+{roeDist.trend.length > 0 && (<SectorTrend data={roeDist.trend}
+  seriesLabels={{ below: "Earning less than inflation", loss: "Loss-making" }}
+  title={tx("Asset share with ROE under inflation")}
+  description={tx("Asset-weighted share of banks whose ROE is below annual CPI, losses included, each quarter. A sector average can look healthy while a large part of the balance sheet loses value in real terms.")}
+  source={tx("Source: banks' audited BRSA filings, TCMB EVDS CPI · quarterly")}
+  yFormat="pct" decimals={0} hero="below" height={260} />)}
 </SectorSection>
 <SectorSection id="income" title={tx("Income statement")} description={tx("Monthly income and expenses, derived from year-to-date reported figures.")}>
 <SectorTrend data={monthlyProfit} seriesLabels={{ [BANK_TYPES.SECTOR]: "Monthly net profit" }}
