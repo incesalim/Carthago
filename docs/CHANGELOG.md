@@ -53,6 +53,11 @@ data it already holds.
 - `SmallMultiplesTrend` takes optional per-panel `limits`: a dashed step line,
   with the panel reading the value against it ("Cap 3.5% · 0.4 pp above").
 
+### 2026-12-12 — Compare metric definitions in Turkish
+
+- The scorecard's metric families and definition lines (e.g. "stage-3 ÷
+  total loans (audited)") had no Turkish; 22 keys added to tr.json.
+
 ### 2026-12-12 — Compare scorecard fits a tablet
 
 - Below 1024px the scorecard uses the stacked layout (metric name over its
