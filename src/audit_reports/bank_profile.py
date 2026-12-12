@@ -192,10 +192,14 @@ _NOTE8 = _c(
 _PS_TR_SPLIT = _c(
     rf"yurt\s*içi\s+çalışan\s+say[ıi]s[ıi]\s+(?P<dom>{_D}).{{0,40}}?"
     rf"yurt\s*dışı\s+çalışan\s+say[ıi]s[ıi]\s+(?P<for>{_D})")
-# Label-before: "personel sayısı 1.333 (…)", "çalışan sayısı 403 (…)".
-_PS_TR_LABEL = _c(rf"(?:personel|çalışan)\s+say[ıi]s[ıi](?:\s+ise)?\s+(?P<n>{_D})")
+# Label-before: "personel sayısı 1.333 (…)", "çalışan sayısı 403 (…)";
+# COLENDI: "çalışan sayımız 182'dir".
+_PS_TR_LABEL = _c(rf"(?:personel|çalışan)\s+say[ıi](?:s[ıi]|m[ıi]z)(?:\s+ise)?\s+(?P<n>{_D})")
 # Number-before: "3.121 (…) personeli", "toplam 1.631 çalışanı".
-_PS_TR_PERSONELI = _c(rf"(?P<n>{_D})\s*{_PAREN}\s+personel(?:i|e)?\b")
+# Not a statement line that starts with the word: "Beklenen Zarar Karşılıkları
+# Giderleri … 333,960 / Personel Giderleri …" (SKBNK 2022Q4 TR) read as staff.
+_PS_TR_PERSONELI = _c(rf"(?P<n>{_D})\s*{_PAREN}\s+personel(?:i|e)?\b"
+                      r"(?!\s*(?:gider|temett|pay\b|kredi|ve\s+hizmet))")
 _PS_TR_CALISAN = _c(rf"(?:toplam\s+)?(?P<n>{_D})\s*{_PAREN}\s+çalışan(?:ı|ları)?\b")
 # English.
 _PS_EN_COUNT = _c(rf"\b(?P<n>{_D})\s*{_PAREN}\s+(?:employees|personnel|staff\s+members)\b")

@@ -206,6 +206,23 @@ def test_sector_capture_distinguishes_percentage_ranges_from_unknown_amount_rows
     assert all(row.mapped_key == 'unknown' for row in capture.data_rows)
 
 
+def test_sector_capture_ignores_other_tables_when_the_filing_prints_no_sector_table():
+    # GARAN / TSKB 2026Q3 interim English reports: the sector+stage anchor lands
+    # on loan-type and off-balance tables; the parser found no sector row.
+    lines = ["Loans to Financial Sector 52,528 - - -",
+             "Working Capital Loans 188,238 13,533 274 2,619",
+             "Commitments for Letter of Credit 9.155 6.038"]
+    empty = SimpleNamespace(loans_by_sector=[])
+    capture = _capture_lane(_FakeDoc(lines), [""], "loans_by_sector", (1,), empty)
+    assert len(capture.lines) == len(lines)
+    assert capture.data_rows == ()
+    # Without an extraction, or with three named sectors, rows stay data rows.
+    assert len(_capture_lane(_FakeDoc(lines), [""], "loans_by_sector", (1,), None).data_rows) == 2
+    sectors = ["Tarım 10 20 30", "İmalat Sanayi 10 20 30", "İnşaat 10 20 30", "Mystery 1 2 3"]
+    kept = _capture_lane(_FakeDoc(sectors), [""], "loans_by_sector", (1,), empty)
+    assert len(kept.data_rows) == 4
+
+
 def test_npl_capture_bounds_movements_but_keeps_unknown_movement_rows():
     capture = _capture_lane(_FakeDoc([
         "Cash flows 1 2 3",

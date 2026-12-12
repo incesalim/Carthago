@@ -87,7 +87,15 @@ def test_incomplete_disclosure_boundaries_keep_conservative_evidence(missing):
         for page in filing['pages']:
             page['lines'] = [line for line in page['lines'] if not line.startswith(marker)]
     result = capture(filing)
-    assert any(row.mapped_key == 'unknown' and 'Provisions' in row.line_text for row in result.data_rows)
+    provisions = [row for row in result.data_rows if 'Provisions' in row.line_text]
+    if missing == 'closing_boundary':
+        assert provisions and all(row.mapped_key == 'unknown' for row in provisions)
+    else:
+        # The surviving "4.2.7 Movements in value adjustments and provisions"
+        # caption is itself a closing boundary: its rows are not sector rows,
+        # and every printed sector row is still kept.
+        assert provisions == []
+        assert len(result.data_rows) == 40
     assert len(result.lines) == sum(len(p['lines']) for p in filing['pages'])
 
 

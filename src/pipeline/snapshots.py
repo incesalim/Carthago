@@ -24,6 +24,7 @@ CURRENT_KEYS = {
     "audit": "state/bank_audit.db.gz",
     "analyst": "state/analyst.db.gz",
     "capture": "state/bank_audit_capture.db.gz",
+    "notes": "state/bank_audit_notes.db.gz",
 }
 
 

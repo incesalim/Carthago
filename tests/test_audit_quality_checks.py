@@ -302,6 +302,16 @@ def test_ecl_flags_vanished_rows():
     assert any("F 2026Q1" in i and "missing" in i for i in issues)
 
 
+def test_ecl_english_expected_losses_label_is_ecl():
+    # SKBNK/YKBNK English copies print "Expected Losses (-)"; SKBNK 2022Q4 unco
+    # now reads BDDK's Turkish copy ("Beklenen Zarar Karşılıkları (-)"). The
+    # neighbouring English quarter must not read as a dropped ECL row.
+    c = _conn()
+    _big_bank_quarter(c, "K", "2022Q4", [("Beklenen Zarar Karşılıkları (-)", -1_610_480)])
+    _big_bank_quarter(c, "K", "2023Q1", [("Expected Losses (-)", -1_699_150)])
+    assert q._ecl_sanity(c) == []
+
+
 def _tomk_legacy_ecl_quarters(c):
     _big_bank_quarter(c, "TOMK", "2024Q1", [("Beklenen Zarar Karşılıkları (-)", 0)])
     _big_bank_quarter(c, "TOMK", "2024Q2", [("Özel Karşılıklar (-)", 0)])

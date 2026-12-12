@@ -16,7 +16,7 @@
 import { cachedAll } from "./db";
 
 /** The validation statements the scorecard and sector aggregates read. */
-export type GatedStatement = "stages" | "liquidity" | "capital" | "profit_loss" | "assets";
+export type GatedStatement = "stages" | "liquidity" | "capital" | "profit_loss" | "assets" | "npl_movement";
 
 /** SQL fragment for a `WHERE` on a bank_audit_* table aliased `alias`: true when
  *  that row's partition does NOT fail `statement`. Pure string — the statement

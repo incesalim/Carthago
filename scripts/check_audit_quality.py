@@ -488,6 +488,7 @@ def _ecl_sanity(conn: sqlite3.Connection, *,
         "SELECT bank_ticker, period, kind, item_name, amount_total "
         "FROM bank_audit_balance_sheet WHERE statement='assets' AND ("
         "  replace(upper(item_name),' ','') LIKE '%EXPECTEDCREDITLOSS%'"
+        "  OR replace(upper(item_name),' ','') LIKE '%EXPECTEDLOSS%'"
         "  OR replace(upper(item_name),' ','') LIKE '%BEKLENENZARAR%')"
     ).fetchall()
     totals: dict[tuple, float] = {}
