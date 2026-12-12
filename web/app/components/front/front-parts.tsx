@@ -234,7 +234,7 @@ function GroupTrend({ g, sector, a, l }: { g: GroupMove; sector?: GroupMove; a: 
   return <div className={s.mvTrend}>
     <FrontChart series={series} freq={m.freq} dp={m.dp} locale={l}
       title={`${name} · ${m.metric[l]}`} freqLabel={m.freq === "W" ? t.weekly : t.monthly} source={m.table[l]}
-      height={240} compactHeight={190} endLabels={series.length > 1 ? "side" : "dot"} />
+      height={210} compactHeight={180} endLabels={series.length > 1 ? "side" : "dot"} />
   </div>;
 }
 

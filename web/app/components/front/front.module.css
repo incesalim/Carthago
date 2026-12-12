@@ -154,8 +154,10 @@
 .mvRow[data-sector="true"] .mvDot[data-k="now"] { background: var(--foreground); }
 .mvNums { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; font-size: 16px; }
 .mvChg { font-weight: 600; white-space: nowrap; }
-/* The expanded group row uses the frame's own chart, full row width. */
-.mvTrend { padding: 12px 0 20px; border-bottom: 1px solid var(--hair); }
+/* The expanded group row uses the frame's own chart, sized to the dot scale's
+   column rather than the whole row, so it lines up with the dots above it. */
+.mvTrend { display: grid; grid-template-columns: 220px minmax(0, 1fr) 150px; column-gap: 24px; padding: 12px 0 20px; border-bottom: 1px solid var(--hair); }
+.mvTrend > * { grid-column: 2; min-width: 0; }
 .mvLegend { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin-top: 12px; font-size: 13px; color: var(--muted-foreground); }
 .mvLegend > span { display: inline-flex; align-items: center; gap: 6px; }
 .mvHint { margin-left: auto; }
@@ -275,6 +277,7 @@
   .mvName { grid-area: name; font-size: 15px; }
   .mvNums { grid-area: nums; gap: 14px; font-size: 15px; }
   .mvPlot { grid-area: plot; height: 30px; margin: 0 6px; }
+  .mvTrend { display: block; }
   .mvLink { top: 14px; } .mvDot { top: 9px; }
   .mvSecRef { top: 2px; bottom: 2px; }
   .mvHint { margin-left: 0; width: 100%; }
