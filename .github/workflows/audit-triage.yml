@@ -80,47 +80,5 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Fetch audit SQLite snapshot from R2 + decompress
-        run: |
-          python - <<'PY'
-          import gzip, shutil, pathlib, sys
-          from src.audit_reports import r2_storage
-          gz = pathlib.Path("data/bank_audit.db.gz")
-          db = pathlib.Path("data/bank_audit.db")
-          gz.parent.mkdir(parents=True, exist_ok=True)
-          if not r2_storage.exists("state/bank_audit.db.gz"):
-              sys.exit("No audit snapshot in R2 — nothing to triage.")
-          size = r2_storage.download_to("state/bank_audit.db.gz", gz)
-          print(f"Pulled state/bank_audit.db.gz from R2 ({size/1e6:.1f} MB)")
-          with gzip.open(gz, "rb") as s, open(db, "wb") as d:
-              shutil.copyfileobj(s, d)
-          print(f"Decompressed to {db.stat().st_size/1e6:.1f} MB")
-          PY
-
-      # Resolve the scope explicitly. An empty workflow_dispatch input arrives as
-      # "" and a bare `--statement ""` would select nothing at all, silently, and
-      # report a clean run over zero partitions.
-      - name: Resolve scope
-        id: scope
-        run: |
-          ARGS=""
-          if [ -n "${{ inputs.statement }}" ]; then ARGS="$ARGS --statement ${{ inputs.statement }}"; fi
-          if [ -n "${{ inputs.bank }}" ]; then ARGS="$ARGS --bank ${{ inputs.bank }}"; fi
-          if [ "${{ inputs.limit }}" != "0" ] && [ -n "${{ inputs.limit }}" ]; then ARGS="$ARGS --limit ${{ inputs.limit }}"; fi
-          if [ "${{ inputs.render }}" = "true" ]; then ARGS="$ARGS --render"; fi
-          echo "args=$ARGS" >> "$GITHUB_OUTPUT"
-          echo "Resolved scope: ${ARGS:-ALL failing partitions}"
-
-      - name: Triage failing partitions
-        run: python scripts/triage_partitions.py ${{ steps.scope.outputs.args }}
-
-      - name: Cross-period watch
-        run: python scripts/watch_cross_period.py
-
-      - name: Publish reports
-        uses: actions/upload-artifact@v4
-        with:
-          name: audit-triage
-          path: docs/knowledge/triage/
-          if-no-files-found: error
-          retention-days: 30
+      - name: Dump sector pages (read-only diagnostic, branch only)
+        run: python scripts/diagnostics/dump_sector_pages.py
