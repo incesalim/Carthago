@@ -1864,8 +1864,8 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
       )}
 
       {/* ── Ownership ─────────────────────────────────────────────────────
-          Simplified KAP view (design mock): ≥5% shareholder bars + §7
-          subsidiary chips. */}
+          KAP view: disclosed-shareholder bars (residual last, never called
+          free float) + §7 subsidiary chips. */}
       {tab === "ownership" && hasOwnership && (
         <div className="mb-8 mt-6">
           <Section title={tx("Ownership")} contentClassName="">
