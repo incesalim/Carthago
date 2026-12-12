@@ -1,9 +1,5 @@
 import {
-  SectorReport,
-  SectorHeader,
   SectorContents,
-  SectorMetrics,
-  SectorOpening,
   SectorGrid,
   SectorPanel,
   SectorSection,
@@ -27,15 +23,12 @@ import {
  * is a footnote at its honest size, not a headline.
  */
 import { readAsOf } from "@/app/lib/as-of-server";
-import { shiftMonth } from "@/app/lib/as-of";
-import { metricChange } from "@/app/lib/overview";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ratioNpl,
-  ratioCoverage,
   consumerNplMix,
   consumerNplRatios,
   commercialNplRatios,
@@ -63,15 +56,11 @@ import SectorBreakdown from "@/app/components/SectorBreakdown";
 import { assetQualityBulletinDetail } from "@/app/lib/sector-bddk-detail";
 import SmallMultiplesTrend from "@/app/components/SmallMultiplesTrend";
 import StackedArea from "@/app/components/StackedArea";
-import { seriesFinding } from "@/app/lib/chart-findings";
 import { cpiYoYByMonth } from "@/app/lib/real-terms";
 import {
-  sectorStageShares,
-  STAGE_SHARE_LABELS,
   provisionMigrationScenarios,
   stageLadder,
   nplRollForwardAnnual,
-  problemBookCoverage,
 } from "@/app/lib/credit-risk";
 import {
   impliedRatio,
@@ -80,8 +69,14 @@ import {
   NPL_ITEMS,
   LOAN_ITEMS,
 } from "@/app/lib/asset-quality";
-import { deflate, growthSeries, risingRun } from "@/app/lib/series";
+import { deflate, growthSeries } from "@/app/lib/series";
 import Waterline from "./Waterline";
+import { Journey, parseJourney } from "./Journey";
+import { asLocale } from "@/app/lib/findings";
+import { loadFrontSeries } from "@/app/lib/front-data";
+import { loadProvisionAmounts, loadStagePanel } from "@/app/lib/aq-journey";
+import fs from "@/app/components/front/front.module.css";
+import rs from "@/app/components/sector-report.module.css";
 import FormationBars from "./FormationBars";
 
 export const dynamic = "force-dynamic";
@@ -165,12 +160,19 @@ function weekLabel(p: string | null | undefined): string {
   return m ? `${m[1]} ${monthLabel(p)}` : monthLabel(p);
 }
 const fmtBn = (v: number) => `₺${Math.round(v).toLocaleString("en-US")}bn`;
-const fmtTrnFromBn = (bn: number) => `₺${(bn / 1000).toFixed(2)}trn`;
 
-export default async function AssetQualityPage({ searchParams }: { searchParams: Promise<{ asof?: string }> }) {
-  // "Data as of": set the month for this request before anything is read.
+export default async function AssetQualityPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  // The journey reads its own series uncut (it needs the months after the view
+  // date), so start it before the request's "Data as of" cut is set.
+  const journeyP = Promise.all([loadFrontSeries({ coverage: true }), loadProvisionAmounts(), loadStagePanel()]);
+  // "Data as of": set the month for this request before anything else is read.
   const asOfView = await readAsOf(searchParams);
   const tx = await getText();
+  const l = asLocale(tx.locale);
+  const [frontSeries, prov, stagePanel] = await journeyP;
+  const journey = { fs: frontSeries, prov, stages: stagePanel };
+  const latestMonth = asOfView?.latest ?? frontSeries.latest ?? "";
+  const view = parseJourney(await searchParams, frontSeries.months, latestMonth);
   const sector = [WEEKLY_BANK_TYPES.SECTOR];
   const groups = PRIMARY_BANK_TYPES.filter((c) => c !== SECTOR);
   const nplW = (item: string) => weeklySeries(NPL, item, "TOTAL", sector, 156);
@@ -180,7 +182,6 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
   const [
     nplAll,
     nplByBank,
-    coverageAll,
     gross,
     loansTotal,
     stockHousing,
@@ -198,16 +199,13 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
     cMix,
     cRatios,
     commRatios,
-    stageShares,
     migration,
     ladder,
     roll,
-    problemCov,
     bulletin,
   ] = await Promise.all([
     ratioNpl(PRIMARY_BANK_TYPES),
     latestPerBank(ratioNpl, groups),
-    ratioCoverage(PRIMARY_BANK_TYPES),
     nplW(NPL_ITEMS.TOTAL),
     loanW(LOAN_ITEMS.TOTAL),
     nplW(NPL_ITEMS.HOUSING),
@@ -225,11 +223,9 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
     consumerNplMix(),
     consumerNplRatios(),
     commercialNplRatios(),
-    sectorStageShares(),
     provisionMigrationScenarios(),
     stageLadder(),
     nplRollForwardAnnual(),
-    problemBookCoverage(),
     assetQualityBulletinDetail(),
   ]);
   const cpiYoY = await cpiYoYByMonth();
@@ -238,9 +234,6 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
   const commercialTrend = commercialToTrendRows(commRatios);
 
   const nplSector = nplAll.filter((r) => r.bank_type_code === SECTOR);
-  const covSector = coverageAll.filter((r) => r.bank_type_code === SECTOR);
-  const stage2 = stageShares.filter((r) => r.bank_type_code === "STAGE2");
-  const stage3 = stageShares.filter((r) => r.bank_type_code === "STAGE3");
 
   const asOf = gross.filter((r) => r.value != null).at(-1)?.period ?? null;
 
@@ -263,7 +256,6 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
     .filter((r) => r.value != null)
     .at(-1)?.period;
   const impliedPeriod = impliedSeries.at(-1)?.period;
-  const publishedRun = risingRun(nplSector);
 
   // ---- segments -------------------------------------------------------------
   const segs = asOf
@@ -332,17 +324,6 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
       ? rollNow.additions / rollPrev.additions
       : null;
 
-  // ---- what changed — computed lines at the chapter's month ----------------
-  const chapterMonth = asOfView?.month ?? nplSector.at(-1)?.period.slice(0, 7) ?? "";
-  const compare12 = shiftMonth(chapterMonth, -12);
-  const changes = chapterMonth
-    ? [
-        metricChange("NPL ratio", nplSector, chapterMonth, compare12, 2, tx),
-        metricChange("Provision coverage", covSector, chapterMonth, compare12, 1, tx),
-        metricChange("Stage 2 share of loans", stage2, chapterMonth, compare12, 1, tx, false),
-        metricChange("SME NPL ratio", commercialTrend.filter((r) => r.bank_type_code === "SME"), chapterMonth, compare12, 2, tx, false),
-      ].filter((c): c is NonNullable<typeof c> => c != null)
-    : [];
 
   // A watchlist migration only ever ADDS provisions — Stage 2 → Stage 3 raises ECL
   // by construction, so these read "+" today. The sign still comes off the number.
@@ -360,232 +341,21 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
   }));
 
   return (
-    <SectorReport>
-      <SectorHeader asOf={asOfView}
-        sector="asset-quality"
-        record={
-          <>
-            {tx("Latest data: ")}
-            <b className="font-normal text-foreground">
-              {tx(monthLabel(nplSector.at(-1)?.period))}
-            </b>{" "}
-            {tx("· stock to W/E ")}
-            {tx(asOf ? weekLabel(asOf) : "—")}
-            {tx(" · stages quarterly")}
-          </>
-        }
-        observations={[
-          {
-            cadence: "quarterly",
-            role: "audited",
-            asOf: ladder?.period,
-            basis: "same-bank TFRS-9 staging ladder",
-          },
-          {
-            cadence: "monthly",
-            role: "current",
-            asOf: publishedPeriod,
-            basis: "BDDK published NPL ratio",
-          },
-          {
-            cadence: "weekly",
-            role: "early-warning",
-            asOf,
-            window: "52w",
-            basis: "stock and segment signals",
-          },
-          {
-            cadence: "annual",
-            role: "audited",
-            asOf: rollNow?.year,
-            basis: "NPL roll-forward",
-          },
-        ]}
-      />
+    <main>
+      <div className={fs.front} style={{ minHeight: 0 }}>
+        <Journey data={journey} l={l} view={view} latest={latestMonth} />
+      </div>
+      <div data-sector-report className={rs.report} style={{ minHeight: 0 }}>
       <SectorContents
         sections={[
-          { id: "overview", label: "Key indicators" },
-          { id: "changes", label: "What changed" },
-          { id: "npl", label: "Non-performing loans" },
           { id: "products", label: "Risk by loan type" },
-          { id: "stages", label: "Credit stages" },
+          { id: "ladder", label: "The staging ladder" },
           { id: "flows", label: "NPL formation and collections" },
           { id: "reference", label: "More from the bulletin" },
           { id: "method", label: "Definitions and methodology" },
         ]}
         controls={<GlobalRangeSelector compact />}
       />
-      <SectorOpening>
-        <SectorMetrics>
-          <Vital
-            label={tx("Published NPL ratio")}
-            value={publishedNow != null ? publishedNow.toFixed(2) : "—"}
-            unit="%"
-            series={nplSector.slice(-24)}
-            decimals={2}
-            observation={{
-              cadence: "monthly",
-              role: "current",
-              asOf: publishedPeriod,
-              basis: "BDDK published ratio",
-            }}
-            note={
-              publishedRun >= 3 ? (
-                <>
-                  <em className="font-semibold not-italic text-negative">
-                    {tx(publishedRun)}
-                    {tx(" straight monthly rises")}
-                  </em>{" "}
-                  {tx("— BDDK published basis")}
-                </>
-              ) : (
-                "BDDK published basis"
-              )
-            }
-          />
-          <Vital
-            label={tx("Stage 2 + Stage 3 loans")}
-            value={ladder ? ladder.problemShare.toFixed(1) : "—"}
-            unit="%"
-            series={stage2.map((r, i) => ({
-              period: r.period,
-              value: (r.value ?? 0) + (stage3[i]?.value ?? 0),
-            }))}
-            decimals={1}
-            observation={{
-              cadence: "quarterly",
-              role: "audited",
-              asOf: ladder?.period,
-              basis: "TFRS-9 Stage 2 + Stage 3",
-            }}
-            note={
-              ladder ? (
-                <>
-                  <em className="font-semibold not-italic text-negative">
-                    {tx(ladder.multipleOfPrinted.toFixed(1))}×
-                  </em>{" "}
-                  {tx("the audited Stage-3 share — ")}
-                  {tx(fmtTrnFromBn(ladder.problemBn))}
-                  {tx(" of loans (")}
-                  {tx(ladder.period)})
-                </>
-              ) : undefined
-            }
-          />
-          <Vital
-            label={tx("Stage 2 + Stage 3 provision coverage")}
-            value={ladder ? ladder.problemCov.toFixed(1) : "—"}
-            unit="%"
-            // The coverage series, NOT the Stage-2 share: the value is provisions
-            // over the problem book (~70%), and this sparkline used to draw a share
-            // of gross loans (~10%) — a different quantity on a different axis.
-            series={problemCov.map((r) => ({
-              period: r.period,
-              value: r.value,
-            }))}
-            decimals={1}
-            observation={{
-              cadence: "quarterly",
-              role: "audited",
-              asOf: ladder?.period,
-              basis: "same-bank problem-loan book",
-            }}
-            note={
-              ladder ? (
-                <>
-                  {tx("Stage 2 at ")}
-                  <b className="font-semibold text-foreground">
-                    {tx(fmtPct(ladder.cov2))}
-                  </b>
-                  {tx(" vs Stage 3 at ")}
-                  <b className="font-semibold text-foreground">
-                    {tx(fmtPct(ladder.cov3))}
-                  </b>{" "}
-                  — {tx(fmtBn(ladder.provisionsBn))}
-                  {tx(" of provisions")}
-                </>
-              ) : undefined
-            }
-          />
-          <Vital
-            label={tx("NPL stock, real y/y — CPI only (FX excluded)")}
-            value={stockRealNow != null ? stockRealNow.toFixed(1) : "—"}
-            unit="%"
-            series={(stockRealYoY as TimeSeriesRow[]).slice(-26)}
-            decimals={1}
-            observation={{
-              cadence: "weekly",
-              role: "early-warning",
-              asOf: stockRealYoY.at(-1)?.period,
-              window: "52w real",
-              basis: "weekly stock; CPI-deflated only — not the constant-FX credit measure",
-            }}
-            note={
-              stockRealNow != null && loanRealNow != null ? (
-                <>
-                  {tx("loan book {0} real y/y (CPI only, FX excluded)", { 0: fmtPct(loanRealNow) })}{" · "}
-                  <Link href="/credit" className="font-semibold text-primary">
-                    {tx("Credit, real, constant FX")}
-                  </Link>
-                </>
-              ) : stockNominalNow == null ? (
-                // The weekly stock needs 52 weeks behind it before a y/y exists;
-                // at an early "Data as of" month that, not CPI, is what is missing.
-                tx("needs 52 weeks of weekly NPL history")
-              ) : (
-                tx("awaits the CPI print")
-              )
-            }
-          />
-        </SectorMetrics>
-      </SectorOpening>
-
-<SectorSection id="changes" title={tx("What changed")} description={tx("Computed from the published series for {0}.", { 0: monthLabel(chapterMonth) })}>
-        {changes.length === 0
-          ? <p className="text-[14px] text-muted-foreground">{tx("No published observations in the selected period.")}</p>
-          : <ul className="divide-y divide-hair border-y border-hair">
-              {changes.map((c) => <li key={c.label} className="py-2.5 text-[15px] leading-relaxed text-foreground">
-                <strong className="font-semibold">{c.label}</strong>{" "}{c.text}
-              </li>)}
-            </ul>}
-      </SectorSection>
-<SectorSection
-        id="npl"
-        title={tx("Non-performing loans")}
-        description={tx("The NPL ratio and provision coverage, sector and ownership groups.")}
-      >
-        <SectorTrend
-          data={nplAll}
-          seriesLabels={BANK_TYPE_LABELS}
-          metric="npl_ratio"
-          deltaPeriods={12}
-          deltaLabel="12m"
-          title={tx("NPL ratio by bank group")}
-          height={190}
-          mode="groups"
-          description={
-            <>
-              <p className="text-[14px] leading-relaxed">
-                {tx(
-                  seriesFinding(
-                    nplSector,
-                    { noun: "The NPL ratio", decimals: 2 },
-                    tx.locale,
-                  ) ?? "NPL ratio by bank group",
-                )}
-              </p>
-            </>
-          }
-        />
-        <SectorTrend deltaPeriods={12} deltaLabel="12m"
-          data={coverageAll}
-          seriesLabels={BANK_TYPE_LABELS}
-          metric="npl_coverage"
-          title={tx("Provision coverage by bank group")}
-          height={190}
-          mode="groups"
-        />
-      </SectorSection>
 <SectorSection
         id="products"
         title={tx("Risk by loan type")}
@@ -712,10 +482,10 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
         </SectorGrid>
       </SectorSection>
 <SectorSection
-        id="stages"
-        title={tx("Credit stages")}
+        id="ladder"
+        title={tx("The staging ladder")}
         description={tx(
-          "TFRS 9 credit stages and provisions, based on quarterly financial statements.",
+          "Stage 2 and Stage 3 together, the problem book, against the Stage 3 share alone.",
         )}
       >
         <SectorGrid columns={2} ratio="wide-left">
@@ -778,18 +548,6 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
             </div>
           </SectorPanel>
         </SectorGrid>
-        <SectorTrend
-          data={stageShares}
-          seriesLabels={STAGE_SHARE_LABELS}
-          description={tx(
-            "Shares of gross loans by TFRS 9 stage, from audited quarterly filings.",
-          )}
-          yFormat="pct"
-          decimals={1}
-          title={tx("TFRS-9 staging — % of gross loans (audited quarterly)")}
-          height={320}
-          mode="trend"
-        />
       </SectorSection>
 <SectorSection
         id="flows"
@@ -1066,6 +824,7 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
 
       <SectorDirectory sector="asset-quality" asOf={asOfView} />
       <SectorFooter />
-    </SectorReport>
+      </div>
+    </main>
   );
 }

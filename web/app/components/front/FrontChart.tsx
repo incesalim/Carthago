@@ -1,0 +1,219 @@
+"use client";
+
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useRouter } from "next/navigation";
+import { pct, pp, periodShort, quarterShort, type Locale, type Pt } from "@/app/lib/findings";
+import s from "./front.module.css";
+
+/**
+ * The front frame's figure: one SVG line chart with the readout ABOVE the plot
+ * (no floating tooltip, PR 150), direct labels instead of a legend, the solid
+ * current dot and hollow year-earlier dot, and an optional pinned month.
+ *
+ * Pinning is navigation: a click, tap or Enter puts `?pin=` in the URL and the
+ * server renders every compatible chart and table at that month. Clicking the
+ * latest point or the pinned point again removes the pin. The readout rests on
+ * the pinned month when there is one, otherwise on the chart's title.
+ */
+
+type F = "M" | "W" | "Q";
+export interface ChartSeries { id: string; pts: Pt[]; kind: "hero" | "ink"; label?: string }
+
+export interface FrontChartProps {
+  series: ChartSeries[];
+  freq: F;
+  dp: number;
+  locale: Locale;
+  title: string;
+  freqLabel: string;
+  source: string;
+  height: number;
+  compactHeight: number;
+  yearAgo?: string | null;
+  streakBase?: string | null;
+  streakLabel?: string;
+  reference?: { pts: Pt[]; label: string } | null;
+  /** "dot": date and value beside the last point (one series); "side": series names at the right edge. */
+  endLabels?: "dot" | "side";
+  /** Period on this chart's axis to mark as pinned. */
+  pin?: string | null;
+  /** Make the chart pinnable: the URL path and the query without `pin`. */
+  pinBase?: { path: string; query: string; quarterEnd?: boolean } | null;
+  pinnedLabel?: string;
+  pinHint?: string;
+  zeroBase?: boolean;
+  extraByIndex?: string[];
+}
+
+const fmtP = (p: string, f: F, l: Locale) => (f === "Q" ? quarterShort(p, l) : periodShort(p, f === "W" ? "W" : "M", l));
+const qEnd = (q: string) => `${q.slice(0, 4)}-${String(Number(q.slice(5)) * 3).padStart(2, "0")}`;
+
+function niceTicks(lo: number, hi: number, n: number) {
+  const span = hi - lo || 1, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map((x) => x * mag).find((x) => span / x <= n + 0.5) ?? mag * 10;
+  const out: number[] = [];
+  for (let t = Math.floor(lo / step) * step; t <= hi + step * 1e-3; t += step) out.push(Number(t.toFixed(6)));
+  return out;
+}
+const tickDp = (ticks: number[]) => { const st = ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) : 1; return st >= 1 ? 0 : st >= 0.1 ? 1 : 2; };
+
+export function FrontChart(p: FrontChartProps) {
+  const box = useRef<HTMLDivElement | null>(null);
+  const [W, setW] = useState(720);
+  const router = useRouter();
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setW(Math.max(280, Math.round(el.clientWidth))));
+    ro.observe(el);
+    setW(Math.max(280, Math.round(el.clientWidth)));
+    return () => ro.disconnect();
+  }, []);
+
+  const l = p.locale;
+  const pts0 = p.series[0]?.pts ?? [];
+  const n = pts0.length;
+  const pinIdx = p.pin ? pts0.findIndex((r) => r.period === p.pin) : -1;
+  const idle = pinIdx >= 0 ? pinIdx : n - 1;
+  const [focus, setFocus] = useState<number | null>(null);
+  const fi = focus ?? idle;
+
+  if (!n) return <div ref={box} className={s.chartBox} />;
+  const compact = W < 560;
+  const H = compact ? p.compactHeight : p.height;
+  const side = p.endLabels === "side";
+  const padL = compact ? 36 : 46, padR = side ? (compact ? 92 : 112) : 14, padT = p.streakBase ? 28 : 18, padB = 26;
+  const refPts = p.reference?.pts.filter((r) => r.value != null && r.period >= pts0[0].period && r.period <= pts0[n - 1].period) ?? [];
+  const vals = [...p.series.flatMap((q) => q.pts.map((r) => r.value)), ...refPts.map((r) => r.value)].filter((v): v is number => v != null);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const pad = (hi - lo) * 0.12 || 1;
+  lo -= pad; hi += pad;
+  if (p.zeroBase || (lo < 0 && Math.min(...vals) >= 0)) lo = 0;
+  const ticks = niceTicks(lo, hi, compact ? 3 : 4);
+  lo = Math.min(lo, ticks[0]); hi = Math.max(hi, ticks[ticks.length - 1]);
+  const x = (i: number) => padL + (i / Math.max(1, n - 1)) * (W - padL - padR);
+  const y = (v: number) => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
+  const idxOf = (period: string | null | undefined) => (period ? pts0.findIndex((r) => r.period === period) : -1);
+  const path = (arr: Pt[]) => arr.map((r, i) => (r.value == null ? null : `${i && arr[i - 1].value != null ? "L" : "M"}${x(i).toFixed(1)},${y(r.value).toFixed(1)}`)).filter(Boolean).join("");
+  const refPath = refPts.map((r, i) => { const j = idxOf(r.period); return j < 0 ? null : `${i ? "L" : "M"}${x(j).toFixed(1)},${y(r.value as number).toFixed(1)}`; }).filter(Boolean).join("");
+
+  const sbIdx = idxOf(p.streakBase);
+  const yaIdx = idxOf(p.yearAgo);
+  const last = pts0[n - 1];
+  const hero = p.series[0];
+
+  const toIdx = (ev: PointerEvent<SVGSVGElement>) => {
+    const r = ev.currentTarget.getBoundingClientRect();
+    const px = ((ev.clientX - r.left) / r.width) * W;
+    return Math.max(0, Math.min(n - 1, Math.round(((px - padL) / (W - padL - padR)) * (n - 1))));
+  };
+  const pinTo = (i: number) => {
+    if (!p.pinBase) return;
+    const q = new URLSearchParams(p.pinBase.query);
+    const unpin = i === n - 1 || i === pinIdx;
+    if (unpin) q.delete("pin"); else q.set("pin", p.pinBase.quarterEnd ? qEnd(pts0[i].period) : pts0[i].period.slice(0, 7));
+    const qs = q.toString();
+    setFocus(null);
+    router.push(`${p.pinBase.path}${qs ? `?${qs}` : ""}`, { scroll: false });
+  };
+  const onKey = (ev: KeyboardEvent<SVGSVGElement>) => {
+    const k = ev.key;
+    if (k === "ArrowLeft") setFocus(Math.max(0, fi - 1));
+    else if (k === "ArrowRight") setFocus(Math.min(n - 1, fi + 1));
+    else if (k === "Home") setFocus(0);
+    else if (k === "End") setFocus(n - 1);
+    else if (k === "Escape") setFocus(null);
+    else if ((k === "Enter" || k === " ") && p.pinBase) pinTo(fi);
+    else return;
+    ev.preventDefault();
+  };
+
+  // readout
+  const atRest = fi === n - 1 && pinIdx !== n - 1;
+  const r = pts0[fi];
+  const refAt = refPts.find((q) => q.period === r.period);
+  const readout = atRest
+    ? <><span className={s.roTitle}>{p.title}</span><span className={s.roFreq}>{p.freqLabel}</span></>
+    : <>
+        {fi === pinIdx && <span className={s.roPin}>{p.pinnedLabel}</span>}
+        <span className={s.roDate}>{fmtP(r.period, p.freq, l)}</span>
+        {p.series.map((q) => <span key={q.id} className={s.roVal} data-s={q.id}>{p.series.length > 1 ? `${q.label} ` : ""}{pct(q.pts[fi]?.value, p.dp, l)}</span>)}
+        {p.series.length === 1 && r.value != null && last.value != null && <span className={s.roDelta}>{pp(last.value - r.value, p.dp, l)} → {fmtP(last.period, p.freq, l)}</span>}
+        {refAt && p.reference && <span className={s.roRef}>{p.reference.label} {pct(refAt.value, 1, l)}</span>}
+        {p.extraByIndex?.[fi] && <span className={s.roRef}>{p.extraByIndex[fi]}</span>}
+      </>;
+
+  // x ticks: first period of each year
+  const xTicks = pts0.map((q, i) => {
+    const first = p.freq === "M" ? q.period.slice(5, 7) === "01" : p.freq === "Q" ? q.period.slice(5) === "1" : i > 0 && q.period.slice(0, 4) !== pts0[i - 1].period.slice(0, 4);
+    return first ? i : -1;
+  }).filter((i) => i >= 0);
+
+  // end labels for the side layout, nudged apart
+  const ends = side ? p.series.map((q) => ({ q, yv: y(q.pts[n - 1]?.value ?? 0) })).sort((a, b) => a.yv - b.yv) : [];
+  for (let i = 1; i < ends.length; i++) if (ends[i].yv - ends[i - 1].yv < 34) ends[i].yv = ends[i - 1].yv + 34;
+
+  return <div ref={box} className={s.chartBox}>
+    <div className={s.chartTop}><div className={s.readout} aria-live="polite">{readout}</div></div>
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className={s.svg} role="img" tabIndex={0}
+      aria-label={`${p.title}, ${fmtP(pts0[0].period, p.freq, l)} – ${fmtP(last.period, p.freq, l)}`}
+      onPointerMove={(e) => setFocus(toIdx(e))}
+      onPointerDown={(e) => setFocus(toIdx(e))}
+      onPointerLeave={(e) => { if (e.pointerType === "mouse") setFocus(null); }}
+      onClick={() => pinTo(fi)}
+      onKeyDown={onKey}>
+      {ticks.filter((t) => t >= lo - 1e-9 && t <= hi + 1e-9).map((t) => <g key={t}>
+        <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} className={s.grid} />
+        <text x={padL - 8} y={y(t) + 4} className={s.tick} textAnchor="end">{pct(t, tickDp(ticks), l)}</text>
+      </g>)}
+      {xTicks.map((i) => <g key={i}>
+        <line x1={x(i)} x2={x(i)} y1={H - padB} y2={H - padB + 5} className={s.axis} />
+        <text x={x(i)} y={H - 6} className={s.tick} textAnchor="middle">{pts0[i].period.slice(0, 4)}</text>
+      </g>)}
+      <line x1={padL} x2={W - padR} y1={H - padB} y2={H - padB} className={s.axis} />
+      {sbIdx >= 0 && <rect x={x(sbIdx)} y={padT - 8} width={x(n - 1) - x(sbIdx)} height={H - padT - padB + 8} className={s.band} />}
+      {refPath && <path d={refPath} className={s.ref} />}
+      {refPts.length > 0 && p.reference && (() => {
+        const lr = refPts[refPts.length - 1], j = idxOf(lr.period);
+        if (j < 0) return null;
+        return <text x={x(j) - 4} y={y(lr.value as number) + ((lr.value as number) > (last.value ?? 0) ? -8 : 16)} className={s.refLabel} textAnchor="end">{p.reference.label} {pct(lr.value, 1, l)}</text>;
+      })()}
+      {p.series.map((q) => <path key={q.id} d={path(q.pts)} className={`${q.kind === "hero" ? s.hero : s.inkLine}`} />)}
+      {pinIdx >= 0 && <line x1={x(pinIdx)} x2={x(pinIdx)} y1={padT - 6} y2={H - padB} className={s.pinLine} />}
+      {pinIdx >= 0 && p.series.map((q) => q.pts[pinIdx]?.value != null && <rect key={q.id} x={x(pinIdx) - 4} y={y(q.pts[pinIdx].value as number) - 4} width={8} height={8} className={s.pinDot} />)}
+      {sbIdx >= 0 && hero.pts[sbIdx].value != null && <>
+        <circle cx={x(sbIdx)} cy={y(hero.pts[sbIdx].value as number)} r={3.5} className={s.markTick} />
+        <text x={x(sbIdx) + 6} y={padT - 12} className={s.markLabel}>{p.streakLabel} · {fmtP(pts0[sbIdx].period, p.freq, l)}</text>
+      </>}
+      {yaIdx >= 0 && hero.pts[yaIdx].value != null && (() => {
+        const v = hero.pts[yaIdx].value as number, cx = x(yaIdx), cy = y(v);
+        const nxt = hero.pts[Math.min(n - 1, yaIdx + 2)].value ?? v;
+        const right = cx < W - 150, up = nxt >= v ? !right : right;
+        return <>
+          <circle cx={cx} cy={cy} r={5} className={s.dotPrior} />
+          <text x={right ? cx + 9 : cx - 9} y={up ? cy - 11 : cy + 19} className={s.dotLabel} textAnchor={right ? "start" : "end"}>
+            <tspan className={s.dlDate}>{fmtP(pts0[yaIdx].period, p.freq, l)}  </tspan><tspan className={s.dlVal}>{pct(v, p.dp, l)}</tspan>
+          </text>
+        </>;
+      })()}
+      {p.series.map((q) => q.pts[n - 1]?.value != null && <circle key={q.id} cx={x(n - 1)} cy={y(q.pts[n - 1].value as number)} r={5.5} className={q.kind === "hero" ? s.dotNow : s.dotInk} />)}
+      {!side && last.value != null && (() => {
+        const before = hero.pts[Math.max(0, n - 3)].value ?? last.value;
+        const rising = last.value >= before;
+        return <text x={x(n - 1) - 10} y={rising ? y(last.value) - 4 : y(last.value) + 18} className={s.dotLabel} textAnchor="end">
+          <tspan className={s.dlDate}>{fmtP(last.period, p.freq, l)}  </tspan><tspan className={s.dlValNow}>{pct(last.value, p.dp, l)}</tspan>
+        </text>;
+      })()}
+      {ends.map((e) => <g key={e.q.id}>
+        <text x={x(n - 1) + 10} y={e.yv - 2} className={`${s.endLabel} ${e.q.kind === "hero" ? s.endS2 : ""}`}>{e.q.label}</text>
+        <text x={x(n - 1) + 10} y={e.yv + 14} className={`${s.endVal} ${e.q.kind === "hero" ? s.endS2 : ""}`}>{pct(e.q.pts[n - 1]?.value, p.dp, l)}</text>
+      </g>)}
+      {focus != null && focus !== pinIdx && focus !== n - 1 && <>
+        <line x1={x(focus)} x2={x(focus)} y1={padT - 6} y2={H - padB} className={s.focusLine} />
+        {hero.pts[focus]?.value != null && <circle cx={x(focus)} cy={y(hero.pts[focus].value as number)} r={4.5} className={s.focusDot} />}
+      </>}
+    </svg>
+    <p className={s.chartSrc}>{p.source} · carthago.app</p>
+    {p.pinBase && p.pinHint && <p className={s.pinHint}>{p.pinHint}</p>}
+  </div>;
+}
