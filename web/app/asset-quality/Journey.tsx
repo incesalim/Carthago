@@ -62,7 +62,7 @@ const W = {
       ["Audited bank financials", "Solo statements, credit-quality stage tables"],
     ],
     next: "Continue",
-    nextLinks: [["Compare banks on the NPL ratio", "/cross-bank?metric=npl"], ["Stage 2 by bank, on each bank's page", "/banks"], ["Risk by loan type, NPL formation and the reference series", "#products"]],
+    nextLinks: [["Compare banks on the NPL ratio", "/cross-bank?view=time&m=npl_ratio"], ["Stage 2 by bank, on each bank's page", "/banks"], ["Risk by loan type, NPL formation and the reference series", "#products"]],
     provSrcTitle: "Provisions by stage (balance sheet)", stgSrcTitle: "Loans and provisions by stage (audited)",
     provDef: "Expected-credit-loss provisions by stage and gross non-performing loans, from the sector balance sheet. Coverage = Stage 3 provisions ÷ gross NPLs.",
     stgDef: "Stage 2 and Stage 3 loans and their provisions from each bank's audited solo statements, summed. Share = stage loans ÷ gross loans of the same banks. Coverage = stage provisions ÷ stage loans, on banks that report both.",
@@ -112,7 +112,7 @@ const W = {
       ["Denetlenmiş banka finansalları", "Solo tablolar, kredi kalitesi aşama tabloları"],
     ],
     next: "Devam",
-    nextLinks: [["Bankaları takipteki kredi oranında karşılaştır", "/cross-bank?metric=npl"], ["Banka sayfalarında bankaya göre ikinci aşama", "/banks"], ["Kredi türüne göre risk, takibe giriş ve referans seriler", "#products"]],
+    nextLinks: [["Bankaları takipteki kredi oranında karşılaştır", "/cross-bank?view=time&m=npl_ratio"], ["Banka sayfalarında bankaya göre ikinci aşama", "/banks"], ["Kredi türüne göre risk, takibe giriş ve referans seriler", "#products"]],
     provSrcTitle: "Aşamalara göre karşılıklar (bilanço)", stgSrcTitle: "Aşamalara göre krediler ve karşılıklar (denetlenmiş)",
     provDef: "Sektör bilançosundan aşamalara göre beklenen zarar karşılıkları ve brüt takipteki alacaklar. Karşılık oranı = üçüncü aşama karşılıklar ÷ brüt takipteki alacaklar.",
     stgDef: "Her bankanın denetlenmiş solo tablolarından ikinci ve üçüncü aşama krediler ile karşılıkları, toplanmış. Oran = aşama kredileri ÷ aynı bankaların brüt kredileri. Karşılık oranı = aşama karşılıkları ÷ aşama kredileri; ikisini birlikte açıklayan bankalarla.",
@@ -211,7 +211,7 @@ export function Journey({ data, l, view, latest }: { data: JourneyData; l: Local
     <Lead a={aNpl} l={l} path={PATH} q={q} range={range} pin={pin} pinnable
       links={<>
         <SourceLink href={hrefWith(PATH, q, { src: "npl" })} l={l} />
-        <Link href={`/cross-bank?metric=npl${asof ? `&asof=${asof}` : ""}`}>{w.nextLinks[0][0]}</Link>
+        <Link href="/cross-bank?view=time&m=npl_ratio">{w.nextLinks[0][0]}</Link>
       </>} />
     <Band items={band} label={w.band} />
     <WhoMoved a={aMoved} l={l} path={PATH} q={q} open={open} metricSwitch={metricSwitch} />
@@ -230,7 +230,7 @@ export function Journey({ data, l, view, latest }: { data: JourneyData; l: Local
       <div className={s.nextCol}>
         <h2 className={s.secTitle}>{w.next}</h2>
         <ul className={s.list}>{w.nextLinks.map(([label, href]) => <li key={href} className={s.next}>
-          <Link href={href.startsWith("#") ? href : `${href}${asof ? `${href.includes("?") ? "&" : "?"}asof=${asof}` : ""}`}>{label}<span aria-hidden="true"> →</span></Link>
+          <Link href={href.startsWith("#") || href.startsWith("/cross-bank") ? href : `${href}${asof ? `${href.includes("?") ? "&" : "?"}asof=${asof}` : ""}`}>{label}<span aria-hidden="true"> →</span></Link>
         </li>)}</ul>
       </div>
     </section>

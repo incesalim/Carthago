@@ -206,10 +206,17 @@ export interface Measure {
   table: L2;
   deriv?: L2;
   code: string; // {c} = group code
+  /** A derived share: Σ num ÷ den, all published series ({c} = group code). */
+  parts?: { num: string[]; den: string };
   original: string;
+  /** /cross-bank over-time metric for the same concept on audited bank data. */
+  compare?: string;
+  /** Shorter label for a chapter's band, where the chapter name is already said. */
+  short?: L2;
 }
 
 const BDDK_MONTHLY = "https://www.bddk.org.tr/BultenAylik";
+const BDDK_WEEKLY = "https://www.bddk.org.tr/BultenHaftalik";
 const TTM_DERIV: L2 = {
   en: "BDDK publishes a year-to-date ratio. Trailing 12 months = December of last year + (this year's annualised YTD − last year's annualised YTD for the same month) × month ÷ 12.",
   tr: "BDDK yılbaşından bu yana oran yayımlar. Son 12 ay = geçen yılın Aralık değeri + (bu yılın yıllıklandırılmış oranı − geçen yılın aynı ayının yıllıklandırılmış oranı) × ay ÷ 12.",
@@ -226,7 +233,8 @@ export const MEASURES: Record<string, Measure> = {
     den: { en: "Total loans in the week 52 weeks earlier (matched by date)", tr: "52 hafta önceki haftanın toplam kredileri (tarihle eşlenir)" },
     table: { en: "BDDK weekly bulletin, loans table, item 1.0.1 (total)", tr: "BDDK haftalık bülten, krediler tablosu, kalem 1.0.1 (toplam)" },
     deriv: { en: "Carthago computes the change from the published balance: this week ÷ the week a year earlier − 1, matching weeks by date.", tr: "Carthago değişimi yayımlanan bakiyeden hesaplar: bu hafta ÷ bir yıl önceki hafta − 1; haftalar tarihle eşlenir." },
-    code: "BDDK.WLOAN.I1_0_1.{c}.TOT", original: "https://www.bddk.org.tr/BultenHaftalik",
+    code: "BDDK.WLOAN.I1_0_1.{c}.TOT", original: BDDK_WEEKLY,
+    short: { en: "Loan growth, all", tr: "Kredi büyümesi, toplam" },
   },
   npl: {
     id: "npl", freq: "M", dp: 2, chgDp: 2, yoyMin: 0.1, analysis: "/asset-quality", unit: "percent",
@@ -238,7 +246,7 @@ export const MEASURES: Record<string, Measure> = {
     den: { en: "Total cash loans (Toplam nakdi krediler), as BDDK defines it", tr: "BDDK'nın tanımladığı toplam nakdi krediler" },
     table: { en: "BDDK monthly bulletin, Table 15 (ratios), row 1", tr: "BDDK aylık bülten, Tablo 15 (rasyolar), satır 1" },
     deriv: { en: "Published by BDDK as a ratio, and printed as published. Its denominator is not the balance-sheet line Krediler (Table 1, item 10), so the two balance-sheet amounts do not reproduce it.", tr: "BDDK oran olarak yayımlar; yayımlandığı gibi gösterilir. Paydası bilançodaki Krediler kalemi (Tablo 1, kalem 10) değildir; bu iki bilanço tutarı oranı vermez." },
-    code: "BDDK.T15.I001.{c}.VAL", original: BDDK_MONTHLY,
+    code: "BDDK.T15.I001.{c}.VAL", original: BDDK_MONTHLY, compare: "npl_ratio",
   },
   car: {
     id: "car", freq: "M", dp: 1, chgDp: 1, yoyMin: 0.5, analysis: "/capital", unit: "percent",
@@ -249,7 +257,8 @@ export const MEASURES: Record<string, Measure> = {
     num: { en: "Regulatory capital (Yasal özkaynak)", tr: "Yasal özkaynak" },
     den: { en: "Total risk-weighted items (Risk ağırlıklı kalemler toplamı)", tr: "Risk ağırlıklı kalemler toplamı" },
     table: { en: "BDDK monthly bulletin, Table 15 (ratios)", tr: "BDDK aylık bülten, Tablo 15 (rasyolar)" },
-    code: "BDDK.T15.I030.{c}.VAL", original: BDDK_MONTHLY,
+    code: "BDDK.T15.I030.{c}.VAL", original: BDDK_MONTHLY, compare: "car",
+    short: { en: "Capital adequacy", tr: "Sermaye yeterliliği" },
   },
   nim: {
     id: "nim", freq: "M", dp: 2, chgDp: 2, yoyMin: 0.25, analysis: "/profitability", unit: "percent", ttm: true,
@@ -261,7 +270,8 @@ export const MEASURES: Record<string, Measure> = {
     den: { en: "Average total assets (Ortalama toplam aktifler)", tr: "Ortalama toplam aktifler" },
     table: { en: "BDDK monthly bulletin, Table 15 (ratios)", tr: "BDDK aylık bülten, Tablo 15 (rasyolar)" },
     deriv: TTM_DERIV,
-    code: "BDDK.T15.I012.{c}.VAL", original: BDDK_MONTHLY,
+    code: "BDDK.T15.I012.{c}.VAL", original: BDDK_MONTHLY, compare: "nim",
+    short: { en: "Net interest margin", tr: "Net faiz marjı" },
   },
   roe: {
     id: "roe", freq: "M", dp: 1, chgDp: 1, yoyMin: 2, analysis: "/profitability", unit: "percent", ttm: true, cpiRef: true,
@@ -273,7 +283,7 @@ export const MEASURES: Record<string, Measure> = {
     den: { en: "Average shareholders' equity (Ortalama özkaynaklar)", tr: "Ortalama özkaynaklar" },
     table: { en: "BDDK monthly bulletin, Table 15 (ratios), row 9", tr: "BDDK aylık bülten, Tablo 15 (rasyolar), satır 9" },
     deriv: { en: `${TTM_DERIV.en} Inflation reference: 12-month average of annual CPI inflation (TÜİK, via TCMB EVDS).`, tr: `${TTM_DERIV.tr} Enflasyon referansı: yıllık TÜFE enflasyonunun 12 aylık ortalaması (TÜİK, TCMB EVDS üzerinden).` },
-    code: "BDDK.T15.I009.{c}.VAL", original: BDDK_MONTHLY,
+    code: "BDDK.T15.I009.{c}.VAL", original: BDDK_MONTHLY, compare: "roe",
   },
   ldr: {
     id: "ldr", freq: "M", dp: 1, chgDp: 1, yoyMin: 2, analysis: "/funding", unit: "percent", excludes: ["devinv"],
@@ -296,7 +306,109 @@ export const MEASURES: Record<string, Measure> = {
     den: { en: "Non-performing loans, gross (Takipteki alacaklar; Table 1, item 11)", tr: "Brüt takipteki alacaklar (Tablo 1, kalem 11)" },
     table: { en: "BDDK monthly bulletin, Table 15 (ratios), row 2", tr: "BDDK aylık bülten, Tablo 15 (rasyolar), satır 2" },
     deriv: { en: "Checked on 11 December 2026: Table 1 item 15 ÷ item 11 reproduces this ratio in every month from January 2022 to October 2026, to within 0.03 points.", tr: "11 Aralık 2026'da kontrol edildi: Tablo 1 kalem 15 ÷ kalem 11, Ocak 2022–Ekim 2026 arasındaki her ayda bu oranı 0,03 puan farkla verir." },
-    code: "BDDK.T15.I002.{c}.VAL", original: BDDK_MONTHLY,
+    code: "BDDK.T15.I002.{c}.VAL", original: BDDK_MONTHLY, compare: "npl_coverage",
+  },
+  rwa: {
+    id: "rwa", freq: "M", dp: 1, chgDp: 1, yoyMin: 1, analysis: "/capital", unit: "percent",
+    label: { en: "Risk weights", tr: "Risk ağırlıkları" },
+    short: { en: "RWA density", tr: "RAV yoğunluğu" },
+    metric: { en: "Risk-weighted asset density", tr: "Risk ağırlıklı varlık yoğunluğu" },
+    subj: { en: "risk-weighted asset density", tr: "risk ağırlıklı varlık yoğunluğu" },
+    def: { en: "Total risk-weighted items, net, as a share of total risk-weighted items, gross, as BDDK publishes it. A lower figure means the book carries lighter risk weights.", tr: "BDDK'nın yayımladığı biçimiyle net risk ağırlıklı kalemler toplamının brüt risk ağırlıklı kalemler toplamına oranı. Düşük oran, portföyün daha hafif risk ağırlıkları taşıdığını gösterir." },
+    num: { en: "Total risk-weighted items, net (Risk ağırlıklı kalemler toplamı, net)", tr: "Risk ağırlıklı kalemler toplamı (net)" },
+    den: { en: "Total risk-weighted items, gross (Risk ağırlıklı kalemler toplamı, brüt)", tr: "Risk ağırlıklı kalemler toplamı (brüt)" },
+    table: { en: "BDDK monthly bulletin, Table 15 (ratios), row 31", tr: "BDDK aylık bülten, Tablo 15 (rasyolar), satır 31" },
+    code: "BDDK.T15.I031.{c}.VAL", original: BDDK_MONTHLY,
+  },
+  roa: {
+    id: "roa", freq: "M", dp: 2, chgDp: 2, yoyMin: 0.3, analysis: "/profitability", unit: "percent", ttm: true,
+    label: { en: "ROA", tr: "Aktif kârlılığı" },
+    short: { en: "Return on assets", tr: "Aktif kârlılığı" },
+    metric: { en: "Return on assets, trailing 12 months", tr: "Aktif kârlılığı, son 12 ay" },
+    subj: { en: "return on assets", tr: "aktif kârlılığı" },
+    def: { en: "Net profit over the last twelve months as a share of average total assets.", tr: "Son on iki aydaki net kârın ortalama toplam aktiflere oranı." },
+    num: { en: "Net profit for the period (Dönem net kârı)", tr: "Dönem net kârı (zararı)" },
+    den: { en: "Average total assets (Ortalama toplam aktifler)", tr: "Ortalama toplam aktifler" },
+    table: { en: "BDDK monthly bulletin, Table 15 (ratios), row 8", tr: "BDDK aylık bülten, Tablo 15 (rasyolar), satır 8" },
+    deriv: TTM_DERIV,
+    code: "BDDK.T15.I008.{c}.VAL", original: BDDK_MONTHLY, compare: "roa",
+  },
+  opex: {
+    id: "opex", freq: "M", dp: 2, chgDp: 2, yoyMin: 0.2, analysis: "/profitability", unit: "percent", ttm: true,
+    label: { en: "Operating costs", tr: "Faaliyet giderleri" },
+    short: { en: "Operating costs / assets", tr: "Faaliyet giderleri / aktifler" },
+    metric: { en: "Operating expenses to average assets, trailing 12 months", tr: "Faaliyet giderlerinin ortalama aktiflere oranı, son 12 ay" },
+    subj: { en: "operating costs relative to assets", tr: "faaliyet giderlerinin aktiflere oranı" },
+    def: { en: "Operating expenses over the last twelve months as a share of average total assets.", tr: "Son on iki aydaki faaliyet giderlerinin ortalama toplam aktiflere oranı." },
+    num: { en: "Operating expenses (İşletme giderleri)", tr: "İşletme giderleri" },
+    den: { en: "Average total assets (Ortalama toplam aktifler)", tr: "Ortalama toplam aktifler" },
+    table: { en: "BDDK monthly bulletin, Table 15 (ratios), row 15", tr: "BDDK aylık bülten, Tablo 15 (rasyolar), satır 15" },
+    deriv: TTM_DERIV,
+    code: "BDDK.T15.I015.{c}.VAL", original: BDDK_MONTHLY,
+  },
+  creditTl: {
+    id: "creditTl", freq: "W", dp: 1, chgDp: 1, yoyMin: 2, analysis: "/credit", unit: "percentChange",
+    label: { en: "Lira loan growth", tr: "TL kredi büyümesi" },
+    short: { en: "Loan growth, lira", tr: "Kredi büyümesi, TL" },
+    metric: { en: "Turkish lira loans, change on a year earlier", tr: "TL krediler, yıllık değişim" },
+    subj: { en: "lira loan growth", tr: "TL kredi büyümesi" },
+    def: { en: "Turkish lira loans outstanding at all banks, compared with the same week a year earlier. Nominal.", tr: "Tüm bankaların TL kredi bakiyesi, bir yıl önceki aynı haftayla karşılaştırılır. Nominaldir." },
+    num: { en: "Turkish lira loans this week (Krediler, 1.0.1, TL)", tr: "Bu haftaki TL krediler (Krediler, 1.0.1, TP)" },
+    den: { en: "Turkish lira loans in the week 52 weeks earlier (matched by date)", tr: "52 hafta önceki haftanın TL kredileri (tarihle eşlenir)" },
+    table: { en: "BDDK weekly bulletin, loans table, item 1.0.1 (Turkish lira)", tr: "BDDK haftalık bülten, krediler tablosu, kalem 1.0.1 (TP)" },
+    deriv: { en: "Carthago computes the change from the published balance: this week ÷ the week a year earlier − 1, matching weeks by date.", tr: "Carthago değişimi yayımlanan bakiyeden hesaplar: bu hafta ÷ bir yıl önceki hafta − 1; haftalar tarihle eşlenir." },
+    code: "BDDK.WLOAN.I1_0_1.{c}.TL", original: BDDK_WEEKLY,
+  },
+  fxLoans: {
+    id: "fxLoans", freq: "W", dp: 1, chgDp: 1, yoyMin: 1, analysis: "/credit", unit: "percent",
+    label: { en: "FX share of loans", tr: "Kredilerde YP payı" },
+    metric: { en: "Foreign-currency loans, share of total loans", tr: "Yabancı para kredilerin toplam kredilere oranı" },
+    subj: { en: "the foreign-currency share of loans", tr: "kredilerde yabancı para payı" },
+    def: { en: "Foreign-currency loans, valued in lira as published, as a share of total loans. A weaker lira raises it without any new lending.", tr: "Yayımlandığı gibi TL karşılığıyla yabancı para kredilerin toplam kredilere oranı. TL'nin değer kaybı, yeni kredi olmadan da oranı yükseltir." },
+    num: { en: "Foreign-currency loans (Krediler, 1.0.1, FX)", tr: "Yabancı para krediler (Krediler, 1.0.1, YP)" },
+    den: { en: "Total loans (Krediler, 1.0.1, TL + FX)", tr: "Toplam krediler (Krediler, 1.0.1, TP + YP)" },
+    table: { en: "BDDK weekly bulletin, loans table, item 1.0.1", tr: "BDDK haftalık bülten, krediler tablosu, kalem 1.0.1" },
+    deriv: { en: "Carthago divides the two published balances for the same week.", tr: "Carthago aynı haftanın iki yayımlanmış bakiyesini böler." },
+    code: "BDDK.WLOAN.I1_0_1.{c}.FX", parts: { num: ["BDDK.WLOAN.I1_0_1.{c}.FX"], den: "BDDK.WLOAN.I1_0_1.{c}.TOT" }, original: BDDK_WEEKLY,
+  },
+  deposits: {
+    id: "deposits", freq: "W", dp: 1, chgDp: 1, yoyMin: 2, analysis: "/funding", unit: "percentChange", excludes: ["devinv"],
+    label: { en: "Deposit growth", tr: "Mevduat büyümesi" },
+    metric: { en: "Total deposits, change on a year earlier", tr: "Toplam mevduat, yıllık değişim" },
+    subj: { en: "deposit growth", tr: "mevduat büyümesi" },
+    def: { en: "Total deposits at all banks, lira and foreign-currency together as published in lira, compared with the same week a year earlier. Nominal. Development and investment banks take no deposits.", tr: "Tüm bankalardaki toplam mevduat (TP ve YP birlikte, yayımlandığı gibi TL cinsinden), bir yıl önceki aynı haftayla karşılaştırılır. Nominaldir. Kalkınma ve yatırım bankaları mevduat kabul etmez." },
+    num: { en: "Total deposits this week (Mevduat, 4.0.1, TL + FX)", tr: "Bu haftaki toplam mevduat (Mevduat, 4.0.1, TP + YP)" },
+    den: { en: "Total deposits in the week 52 weeks earlier (matched by date)", tr: "52 hafta önceki haftanın toplam mevduatı (tarihle eşlenir)" },
+    table: { en: "BDDK weekly bulletin, deposits table, item 4.0.1 (total)", tr: "BDDK haftalık bülten, mevduat tablosu, kalem 4.0.1 (toplam)" },
+    deriv: { en: "Carthago computes the change from the published balance: this week ÷ the week a year earlier − 1, matching weeks by date.", tr: "Carthago değişimi yayımlanan bakiyeden hesaplar: bu hafta ÷ bir yıl önceki hafta − 1; haftalar tarihle eşlenir." },
+    code: "BDDK.WDEP.I4_0_1.{c}.TOT", original: BDDK_WEEKLY,
+  },
+  fxDeposits: {
+    id: "fxDeposits", freq: "W", dp: 1, chgDp: 1, yoyMin: 1, analysis: "/funding", unit: "percent", excludes: ["devinv"],
+    label: { en: "FX share of deposits", tr: "Mevduatta YP payı" },
+    metric: { en: "Foreign-currency deposits, share of total deposits", tr: "Yabancı para mevduatın toplam mevduata oranı" },
+    subj: { en: "the foreign-currency share of deposits", tr: "mevduatta yabancı para payı" },
+    def: { en: "Foreign-currency deposits, valued in lira as published, as a share of total deposits. A weaker lira raises it without any new saving in foreign currency.", tr: "Yayımlandığı gibi TL karşılığıyla yabancı para mevduatın toplam mevduata oranı. TL'nin değer kaybı, yeni döviz birikimi olmadan da oranı yükseltir." },
+    num: { en: "Foreign-currency deposits (Mevduat, 4.0.1, FX)", tr: "Yabancı para mevduat (Mevduat, 4.0.1, YP)" },
+    den: { en: "Total deposits (Mevduat, 4.0.1, TL + FX)", tr: "Toplam mevduat (Mevduat, 4.0.1, TP + YP)" },
+    table: { en: "BDDK weekly bulletin, deposits table, item 4.0.1", tr: "BDDK haftalık bülten, mevduat tablosu, kalem 4.0.1" },
+    deriv: { en: "Carthago divides the two published balances for the same week.", tr: "Carthago aynı haftanın iki yayımlanmış bakiyesini böler." },
+    code: "BDDK.WDEP.I4_0_1.{c}.FX", parts: { num: ["BDDK.WDEP.I4_0_1.{c}.FX"], den: "BDDK.WDEP.I4_0_1.{c}.TOT" }, original: BDDK_WEEKLY,
+  },
+  demand: {
+    id: "demand", freq: "W", dp: 1, chgDp: 1, yoyMin: 1, analysis: "/funding", unit: "percent", excludes: ["devinv"],
+    label: { en: "Demand deposits", tr: "Vadesiz mevduat" },
+    short: { en: "Demand deposit share", tr: "Vadesiz mevduat payı" },
+    metric: { en: "Demand deposits, share of total deposits", tr: "Vadesiz mevduatın toplam mevduata oranı" },
+    subj: { en: "the demand-deposit share", tr: "vadesiz mevduat payı" },
+    def: { en: "Deposits withdrawable on demand, from individuals, businesses and official and other bodies together, as a share of total deposits.", tr: "Gerçek kişilerin, ticari kuruluşların ve resmi ve diğer kuruluşların vadesiz mevduatı toplamının toplam mevduata oranı." },
+    num: { en: "Demand deposits (Mevduat, items 4.0.3 + 4.0.6 + 4.0.9)", tr: "Vadesiz mevduat (Mevduat, kalem 4.0.3 + 4.0.6 + 4.0.9)" },
+    den: { en: "Total deposits (Mevduat, 4.0.1)", tr: "Toplam mevduat (Mevduat, 4.0.1)" },
+    table: { en: "BDDK weekly bulletin, deposits table, items 4.0.1 to 4.0.9", tr: "BDDK haftalık bülten, mevduat tablosu, kalem 4.0.1–4.0.9" },
+    deriv: { en: "Carthago adds the three published demand lines and divides by total deposits for the same week.", tr: "Carthago yayımlanan üç vadesiz kalemi toplar ve aynı haftanın toplam mevduatına böler." },
+    code: "BDDK.WDEP.I4_0_3.{c}.TOT",
+    parts: { num: ["BDDK.WDEP.I4_0_3.{c}.TOT", "BDDK.WDEP.I4_0_6.{c}.TOT", "BDDK.WDEP.I4_0_9.{c}.TOT"], den: "BDDK.WDEP.I4_0_1.{c}.TOT" },
+    original: BDDK_WEEKLY,
   },
 };
 /** The six measures of the front page, in band order. */

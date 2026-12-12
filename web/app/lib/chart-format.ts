@@ -21,7 +21,9 @@ export const nf = (v: number, d: number, locale = "en-US") =>
 export const fmtQuarter = (d: string) =>
   `${String(d).slice(0, 4)}-Q${Math.floor((Number(String(d).slice(5, 7)) - 1) / 3) + 1}`;
 
-export type FormatKind = "pct" | "trn" | "bn" | "raw" | "rate" | "fx";
+const ppSign = (v: number, d: number) => (Math.abs(v) < 0.5 * 10 ** -d ? "" : v < 0 ? "−" : "+");
+
+export type FormatKind = "pct" | "trn" | "bn" | "raw" | "rate" | "fx" | "pp";
 
 export const formatters: Record<FormatKind, (v: number, d: number) => string> = {
   pct: (v, d) => `${nf(v, d)}%`,
@@ -31,6 +33,8 @@ export const formatters: Record<FormatKind, (v: number, d: number) => string> = 
   // rate = a plain number that is semantically an interest rate (call-site clarity).
   rate: (v, d) => nf(v, d),
   fx: (v, d) => `₺${nf(v, d)}`,
+  // pp = a change in a percentage, signed; a value that rounds to zero carries no sign.
+  pp: (v, d) => `${ppSign(v, d)}${nf(Math.abs(v), d)} pp`,
 };
 
 /** Display-only formatters; input units remain the same in both languages. */
@@ -44,5 +48,6 @@ export function createFormatters(locale: string): typeof formatters {
     raw: number,
     rate: number,
     fx: (v, d) => `₺${number(v, d)}`,
+    pp: (v, d) => `${ppSign(v, d)}${number(Math.abs(v), d)} puan`,
   };
 }
