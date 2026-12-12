@@ -326,7 +326,7 @@
           "2022Q1": "https://sekerbank.com.tr/docs/default-source/english_doc/1605unconsolidated.pdf",
           "2022Q2": "https://www.sekerbank.com.tr/uploads/1/8797935f-739e-4327-8044-d9845dfa8aff.pdf",
           "2022Q3": "https://www.sekerbank.com.tr/uploads/431/231152b3-9c15-4f51-b1df-dd0acaf9a22b.pdf",
-          "2022Q4": "https://www.sekerbank.com.tr/uploads/1/438/d5d94c81-057a-4012-b2a6-b75713743702.pdf",
+          "2022Q4": "https://www.bddk.org.tr/BdrUyg/Home/DosyaIndir?raporUrl=~%2FDosya%2FBDREki-059-SOLO-2022-12.zip",
           "2023Q1": "https://www.sekerbank.com.tr/uploads/1/438/5278ed3e-b0c0-4b12-844c-c5b4247cbb9b.pdf",
           "2023Q2": "https://www.sekerbank.com.tr/uploads/1/438/9c51ab60-f2a9-48d2-afeb-53a1e27eb2d5.pdf",
           "2023Q3": "https://www.sekerbank.com.tr/uploads/443/b5259aaf-c470-4f44-843b-64bb68f74fbd.pdf",
@@ -341,6 +341,17 @@
           "2025Q4": "https://www.sekerbank.com.tr/uploads/438/SKBNK-31122025-Unconsolidated.pdf",
           "2026Q1": "https://www.sekerbank.com.tr/uploads/438/SKBNK-31032026-Unconsolidated.pdf",
           "2026Q2": "https://www.sekerbank.com.tr/uploads/438/SKBNK-30062026-Unconsolidated-062026.pdf"
+        }
+      },
+      "_source_url_history": {
+        "unconsolidated": {
+          "2022Q4": {
+            "previous_url": "https://www.sekerbank.com.tr/uploads/1/438/d5d94c81-057a-4012-b2a6-b75713743702.pdf",
+            "replacement_listing_url": "https://www.bddk.org.tr/BdrUyg/",
+            "replacement_link_text": "BDDK registry zip (Turkish)",
+            "reviewed_on": "2026-12-12",
+            "note": "The bank's English translation was stored before; its capital table loses the AT1 and Tier 2 rows, so the prior column read zero RWA. BDDK's Turkish copy of the same filing reads and validates. Switched at Salim's request (2026-12-12). npl_movement and loans_by_sector rows stay from the English copy, which validates for those tables."
+          }
         }
       }
     },

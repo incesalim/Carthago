@@ -1444,6 +1444,18 @@ sector scenario (`rateShockRows` in `lib/market-risk.ts`: Σ gap × Δr × (1 �
 bucket midpoint)), from `bank_audit_repricing` and `bank_audit_capital`; the
 panel states its assumptions. Fetched only when that tab is open.
 
+**Room to grow on Capital (2026-12-12).** `/capital#room` adds, for the latest
+audited quarter, the extra risk-weighted assets each bank's capital carries
+before its total capital ratio reaches BDDK's 12% target (total capital ÷ 12%
+− RWA, in ₺ and % of RWA), the sector total over banks with both ends, and
+capital against RWA growth over the last two quarters with "at that pace, 12%
+in" (`lib/capital-room.ts`, from `bank_audit_capital`, validation-gated). Two
+quarters, not a year, because BDDK's January 2026 RWA change steps every
+bank's ratio down at once. Against 12%, not a bank-specific requirement: the
+stored buffer fields cover one quarter and miss D-SIB surcharges. The bank
+page's Risk & Capital tab prints the same as one sentence under its capital
+figures.
+
 **Bank-group shares in Credit and Funding (2026-12-11).** Credit's "Bank
 groups" section adds each ownership group's share of sector loans, and Funding
 gains a "Bank groups" section with the same for deposits: weekly levels ÷ the

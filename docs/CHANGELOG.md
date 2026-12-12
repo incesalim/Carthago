@@ -20,6 +20,9 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
 - **TSKB AT1 on the section heading (Turkish copies).** 2022Q1 and 2023Q1 print the AT1 amount on the "İLAVE ANA SERMAYE" heading and nil on the total row. The heading figure is taken only when CET1 + AT1 equals the printed Tier 1 exactly and AT1 shows no deductions: 2,916,300 and 3,816,000.
 - **NPL footnote markers in parentheses.** TSKB prints "Kayıttan Düşülen (-) (1) - - 84.611". The source-cell check now treats "(1)" as a footnote marker when the disclosure carries the matching "(1) …" note, as it already did for a bare "1".
 - **ALBRK 2025Q1 unco (filing misprint).** Rows 11.2 and 11.3 print totals of 13,072 for components of 13,702. Row XI and the closing row foot on the components. `_EQ_SOURCE_DEFECTS` waives exactly those two failures.
+- **TSKB 2022Q1 cons cash flow is no longer waived.** The English copy prints V as 5,027,208 against I+II+III+IV = 5,011,183, which is why it sat in `_CF_SKIP`. The Turkish copy prints 5,011,183 and foots, so the waiver is removed and the statement is validated (2 checks pass).
+- **SKBNK 2022Q4 unco capital (also switched).** The English copy drops the AT1 and Tier-2 rows, so the prior column read zero RWA. The Turkish copy reads CET1 2,873,826 / Tier 1 2,890,059 for 2021Q4, matching the three later 2022 filings. Its NPL and sector tables stay from the English copy, which validates for those.
+- **Not switched: GARAN 2026Q3 unco, TSKB 2026Q3 cons/unco.** BDDK's Turkish 2026Q3 copies carry no loans-by-sector table at all. The banks' English copies do, and their sector failure is a parse gap, so the English copies stay.
 - **Measured.** A full load, capture and revalidate of the 7 Turkish copies passes every statement, except TSKB 2022Q1 NPL: its "Satılan" group-V cell is blank in the filing. Those NPL rows stay from the English copy, because `--require-passing` keeps them. Old vs new capital over 241 filings changes only TSKB 2022Q1 and 2023Q1 (Turkish copies).
 
 ### Stage provisions, sector stage coverage, KLNMA capital and balance sheet, VAKBN off-balance, KLNMA FX (2026-12-12)
@@ -54,6 +57,12 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
 - **HAYATK 2026Q2–Q3 (4).** "Satılan (-) 1 - - (65)": the "1" is a footnote marker ("1 65 TL tutarındaki …"). The source check now accepts a bare digit between label and cells when the disclosure prints a note starting with that digit.
 - **GARAN 2023Q4, ALBRK 2026Q3, HSBC 2026Q1, KLNMA 2022Q1–Q2, TSKB 2026Q3.** The capture no longer calls a III/IV/V table a movement table on a lone "Diğer" row (GARAN's collateral table). It also drops nil rows it cannot trace: ALBRK's label-less "- - -", and HSBC's all-nil categories under a sale row whose V cell is blank. KLNMA's "Kayıttan Silinen" is now a write-off label.
 - **Measured.** Full load + capture + revalidate per filing: 30 of the 35 failing partitions pass. Old vs new over 193 other filings: extracted rows change only in HALKB's three and ING 2026Q3. Capture changes in 10 filings, all of them the untraceable nil rows or the GARAN-style stock table. ISCTR's five partitions remain: its table leaves cells blank, and the source check has no blank-cell state yet.
+
+### 2026-12-12 — Capital: room to grow at the 12% target
+
+- `/capital` gains a "Room to grow" section: per bank, the extra risk-weighted assets its capital could carry before the total capital ratio reaches BDDK's 12% target, capital vs RWA growth over the last two quarters, and how many quarters that pace would take to reach 12%. Sorted tightest first; the sector sum over the 35 banks with both quarters (Q3 2026: ₺12.7trn, 35% of today's RWA). `lib/capital-room.ts`, tested.
+- The bank page's Risk & Capital tab adds one computed sentence under the capital figures, with its rank and a link to the full list.
+- Measured against: the two-quarter window avoids the January 2026 RWA rule change (a year-on-year window shows RWA outgrowing capital at almost every bank, e.g. ZIRAAT +52% vs +30%). Not built on the per-bank buffer fields: they exist for one quarter (23 of 38 banks) and carry no D-SIB surcharge.
 
 ### 2026-12-11 — Bank page: key indicators inside the page column
 
