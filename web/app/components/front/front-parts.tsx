@@ -4,7 +4,7 @@ import {
   GROUP_LABEL, MONTHLY_CODE, WEEKLY_CODE, groupSentence, headline, monthLong, monthShort, periodLong, periodShort, pct, pp, windowStart,
   STREAK_MIN, type Analysis, type GroupMove, type Locale, type Pt,
 } from "@/app/lib/findings";
-import { FrontChart } from "./FrontChart";
+import { FrontChart, type ChartSeries } from "./FrontChart";
 import { DrawerKeys, MonthSelect } from "./client-bits";
 import s from "./front.module.css";
 
@@ -220,28 +220,21 @@ function niceTicks(lo: number, hi: number, n = 4) {
 const tickDp = (ticks: number[]) => { const st = ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) : 1; return st >= 1 ? 0 : st >= 0.1 ? 1 : 2; };
 
 function GroupTrend({ g, sector, a, l }: { g: GroupMove; sector?: GroupMove; a: Analysis; l: Locale }) {
-  const m = a.m;
+  const m = a.m, t = UI[l];
   const n = m.freq === "W" ? 104 : 24;
-  const gs = (g.series ?? []).slice(-n), ss = (sector?.series ?? []).slice(-n);
+  const gs = (g.series ?? []).slice(-n);
   if (gs.length < 2) return null;
-  const W = 520, H = 120, padL = 40, padR = 8, padT = 12, padB = 20;
-  const v = [...gs, ...ss].map((r) => r.value).filter((q): q is number => q != null);
-  const lo0 = Math.min(...v), hi0 = Math.max(...v), pad = (hi0 - lo0) * 0.1 || 0.5;
-  const ticks = niceTicks(lo0 - pad, hi0 + pad, 3);
-  const lo = Math.min(lo0 - pad, ticks[0]), hi = Math.max(hi0 + pad, ticks[ticks.length - 1]);
-  const x = (i: number, len: number) => padL + (i / Math.max(1, len - 1)) * (W - padL - padR);
-  const y = (q: number) => padT + (1 - (q - lo) / (hi - lo)) * (H - padT - padB);
-  const d = (arr: Pt[]) => arr.map((r, i) => (r.value == null ? "" : `${i ? "L" : "M"}${x(i, arr.length).toFixed(1)},${y(r.value).toFixed(1)}`)).join("");
-  const lastV = gs[gs.length - 1].value as number;
+  // Same axis as the group: the sector line is matched to the group's periods.
+  const secBy = new Map((sector?.series ?? []).map((r) => [r.period, r.value]));
+  const ss: Pt[] = gs.map((r) => ({ period: r.period, value: secBy.get(r.period) ?? null }));
+  const name = GROUP_LABEL[g.group][l];
+  const series: ChartSeries[] = g.group === "sector" || !sector
+    ? [{ id: "g", pts: gs, kind: "hero" }]
+    : [{ id: "g", pts: gs, kind: "hero", label: name }, { id: "sec", pts: ss, kind: "ink", label: GROUP_LABEL.sector[l] }];
   return <div className={s.mvTrend}>
-    <svg viewBox={`0 0 ${W} ${H}`} className={s.svg} role="img" aria-label={`${GROUP_LABEL[g.group][l]} · ${m.metric[l]}`} style={{ cursor: "default" }}>
-      {ticks.filter((q) => q >= lo && q <= hi).map((q) => <g key={q}><line x1={padL} x2={W - padR} y1={y(q)} y2={y(q)} className={s.grid} /><text x={padL - 6} y={y(q) + 4} className={s.tick} textAnchor="end">{pct(q, tickDp(ticks), l)}</text></g>)}
-      {gs.map((r, i) => ((m.freq === "M" && r.period.slice(5, 7) === "01") || (m.freq === "W" && i > 0 && r.period.slice(0, 4) !== gs[i - 1].period.slice(0, 4))) ? <text key={r.period} x={x(i, gs.length)} y={H - 4} className={s.tick} textAnchor="middle">{r.period.slice(0, 4)}</text> : null)}
-      {g.group !== "sector" && ss.length > 1 && <path d={d(ss)} className={s.ctx} />}
-      <path d={d(gs)} className={`${s.hero} ${s.thin}`} />
-      <circle cx={x(gs.length - 1, gs.length)} cy={y(lastV)} r={3.5} className={s.dotNow} />
-    </svg>
-    <p className={s.mvKey}><span>{GROUP_LABEL[g.group][l]}</span>{g.group !== "sector" && <span>{GROUP_LABEL.sector[l]}</span>}</p>
+    <FrontChart series={series} freq={m.freq} dp={m.dp} locale={l}
+      title={`${name} · ${m.metric[l]}`} freqLabel={m.freq === "W" ? t.weekly : t.monthly} source={m.table[l]}
+      height={210} compactHeight={180} endLabels={series.length > 1 ? "side" : "dot"} />
   </div>;
 }
 
