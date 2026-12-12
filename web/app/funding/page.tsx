@@ -14,7 +14,7 @@ import rs from "@/app/components/sector-report.module.css";
  * on the three detail pages, which are this chapter's reference layer.
  */
 import { readAsOf } from "@/app/lib/as-of-server";
-import { groupShares, shareMove } from "@/app/lib/group-share";
+import { groupShares, shareChange, shareMove } from "@/app/lib/group-share";
 import { signed } from "@/app/lib/prose";
 import { pct } from "@/app/lib/overview";
 import { localizeMetadata } from "@/i18n/metadata";
@@ -201,7 +201,6 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
             metric="deposit_growth_52w"
             deltaPeriods={13}
             deltaLabel="13w"
-            zeroLine
             title={tx("Deposit growth by bank group")}
             description={tx("deposit growth 52w, %, weekly · development and investment banks excluded")}
             height={320}
@@ -383,30 +382,27 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
       <SectorSection
         id="bank-groups"
         title={tx("Bank groups")}
-        description={tx("Who holds the sector's deposits: each ownership group's share, weekly since the bulletin began. Development and investment banks take no deposits and are left out.")}
+        description={tx("Which ownership groups are gaining or losing the sector's deposits, weekly. Development and investment banks take no deposits and are left out.")}
       >
         <SectorGrid columns={1}>
           <SectorTrend
-            data={depShares}
-            seriesLabels={depShareLabels}
-            title={tx("Share of sector deposits by bank group")}
-            description={
-              depShareMover
-                ? tx("{0} banks' share moved most over 52 weeks: {1} pp, to {2}.", {
-                    0: tx(WEEKLY_BANK_TYPE_LABELS[depShareMover.c]),
-                    1: signed(depShareMover.m.now - depShareMover.m.then, (x) => x.toFixed(1)),
-                    2: fmtPct(depShareMover.m.now),
-                  })
-                : tx("Each group's deposits as a share of the sector, weekly.")
-            }
-            yFormat="pct"
-            decimals={1}
-            hero={WEEKLY_BANK_TYPES.STATE}
-            deltaPeriods={52}
-            deltaLabel="52w"
-            height={240}
-            mode="trend"
-          />
+                data={shareChange(depShares)}
+                seriesLabels={depShareLabels}
+                title={tx("Who gained share of sector deposits")}
+                description={<>{depShareMover
+                    ? tx("{0} banks' share moved most over 52 weeks: {1} pp, to {2}.", {
+                        0: tx(WEEKLY_BANK_TYPE_LABELS[depShareMover.c]),
+                        1: signed(depShareMover.m.now - depShareMover.m.then, (x) => x.toFixed(1)),
+                        2: fmtPct(depShareMover.m.now),
+                      })
+                    : null}{" "}{(() => { const now = Object.keys(depShareLabels).map((c) => { const m = shareMove(depShares, c, 0); return m ? `${tx(WEEKLY_BANK_TYPE_LABELS[c])} ${fmtPct(m.now)}` : null; }).filter(Boolean).join(", "); return now ? tx("Each group's share of the sector against the same week a year earlier, in percentage points. Shares now: {0}.", { 0: now }) : null; })()}</>}
+                yFormat="pp"
+                decimals={1}
+                hero={WEEKLY_BANK_TYPES.STATE}
+                zeroLine
+                height={380}
+                plain
+              />
         </SectorGrid>
       </SectorSection>
 

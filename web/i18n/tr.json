@@ -5699,5 +5699,12 @@
   "{0}: ${1}bn long term, ${2}bn short term, by original maturity.": "{0}: orijinal vadeye göre {1} milyar $ uzun vadeli, {2} milyar $ kısa vadeli.",
   "Source: TCMB private sector external loans and debt securities by borrower (EVDS) · quarterly · USD bn": "Kaynak: TCMB özel sektörün yurt dışından sağladığı kredi ve borç senetleri, borçlu dağılımı (EVDS) · çeyreklik · milyar ABD doları",
   "Bank assets by return on equity against inflation": "Özkaynak kârlılığına göre banka aktifleri, enflasyona karşı",
-  "Asset share with ROE under inflation": "Özkaynak kârlılığı enflasyonun altında kalan aktiflerin payı"
+  "Asset share with ROE under inflation": "Özkaynak kârlılığı enflasyonun altında kalan aktiflerin payı",
+  "percentage points of annual loan growth, by loan type": "yıllık kredi büyümesine katkı, kredi türüne göre, puan",
+  "₺{0}trn book, {1} on the year": "₺{0} trilyon bakiye, yıllık {1}",
+  "The rows add up to the sector's growth. SME loans are part of commercial loans: drawn inside its bar, not added to it.": "Satırların toplamı sektör büyümesini verir. KOBİ kredileri ticari kredilerin bir parçasıdır: onun çubuğunun içinde gösterilir, ayrıca eklenmez.",
+  "Who gained share of sector loans": "Sektör kredilerinde kim pay kazandı",
+  "Who gained share of sector deposits": "Sektör mevduatında kim pay kazandı",
+  "Each group's share of the sector against the same week a year earlier, in percentage points. Shares now: {0}.": "Her grubun sektördeki payının bir yıl önceki aynı haftaya göre değişimi, puan. Güncel paylar: {0}.",
+  "Which ownership groups are gaining or losing the sector's deposits, weekly. Development and investment banks take no deposits and are left out.": "Hangi sahiplik gruplarının sektör mevduatında pay kazandığı ya da kaybettiği, haftalık. Kalkınma ve yatırım bankaları mevduat toplamaz ve dışarıda bırakılır."
 }
