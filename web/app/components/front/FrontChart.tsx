@@ -176,14 +176,47 @@ export function FrontChart(p: FrontChartProps) {
       {refPts.length > 0 && p.reference && (() => {
         const lr = refPts[refPts.length - 1], j = idxOf(lr.period);
         if (j < 0) return null;
-        return <text x={x(j) - 4} y={y(lr.value as number) + ((lr.value as number) > (last.value ?? 0) ? -8 : 16)} className={s.refLabel} textAnchor="end">{p.reference.label} {pct(lr.value, 1, l)}</text>;
+        // The reference label sits beside its line, on whichever side keeps it
+        // clear of the year-ago and latest labels (boxes estimated from text length).
+        const text = `${p.reference.label} ${pct(lr.value, 1, l)}`;
+        const rx = x(j) - 4, ry = y(lr.value as number), w = text.length * 7.2;
+        const boxes: [number, number, number, number][] = [];
+        if (yaIdx >= 0 && hero.pts[yaIdx].value != null) {
+          const v = hero.pts[yaIdx].value as number, cx = x(yaIdx), cy = y(v);
+          const nxt = hero.pts[Math.min(n - 1, yaIdx + 2)].value ?? v;
+          const right = cx < W - 150, up = nxt >= v ? !right : right;
+          const ty = up ? cy - 11 : cy + 19, tw = 120;
+          boxes.push([right ? cx - 6 : cx - 9 - tw, ty - 14, right ? cx + 9 + tw : cx + 6, ty + 4]);
+        }
+        if (last.value != null) {
+          const ly = y(last.value);
+          boxes.push([x(n - 1) - 130, ly - 22, x(n - 1) + 6, ly + 22]);
+        }
+        const clear = (ty: number) => !boxes.some(([x0, y0, x1, y1]) => rx - w < x1 && rx > x0 && ty - 13 < y1 && ty + 3 > y0);
+        const pref = (lr.value as number) > (last.value ?? 0) ? [ry - 8, ry + 16] : [ry + 16, ry - 8];
+        const ty = pref.find(clear);
+        if (ty != null) return <text x={rx} y={ty} className={s.refLabel} textAnchor="end">{text}</text>;
+        // Crowded at the end: name the line where it runs furthest from the
+        // measure instead (its value is in the readout above the plot).
+        let bj = -1, gap = 0;
+        for (const r of refPts) {
+          const k = idxOf(r.period), hv = k >= 0 ? hero.pts[k]?.value : null;
+          if (k < 0 || hv == null || x(k) > W - padR - 160 || x(k) < padL + 100) continue;
+          const g = Math.abs(y(r.value as number) - y(hv));
+          if (g > gap) { gap = g; bj = k; }
+        }
+        if (bj < 0) return null;
+        const rv = refPts.find((r) => idxOf(r.period) === bj)?.value as number, hv = hero.pts[bj].value as number;
+        return <text x={x(bj)} y={rv >= hv ? y(rv) - 14 : y(rv) + 22} className={s.refLabel} textAnchor="middle">{p.reference.label}</text>;
       })()}
       {p.series.map((q) => <path key={q.id} d={path(q.pts)} className={`${q.kind === "hero" ? s.hero : s.inkLine}`} />)}
       {pinIdx >= 0 && <line x1={x(pinIdx)} x2={x(pinIdx)} y1={padT - 6} y2={H - padB} className={s.pinLine} />}
       {pinIdx >= 0 && p.series.map((q) => q.pts[pinIdx]?.value != null && <rect key={q.id} x={x(pinIdx) - 4} y={y(q.pts[pinIdx].value as number) - 4} width={8} height={8} className={s.pinDot} />)}
       {sbIdx >= 0 && hero.pts[sbIdx].value != null && <>
         <circle cx={x(sbIdx)} cy={y(hero.pts[sbIdx].value as number)} r={3.5} className={s.markTick} />
-        <text x={x(sbIdx) + 6} y={padT - 12} className={s.markLabel}>{p.streakLabel} · {fmtP(pts0[sbIdx].period, p.freq, l)}</text>
+        {x(sbIdx) > W - padR - 220
+          ? <text x={x(n - 1)} y={padT - 12} className={s.markLabel} textAnchor="end">{p.streakLabel} · {fmtP(pts0[sbIdx].period, p.freq, l)}</text>
+          : <text x={x(sbIdx) + 6} y={padT - 12} className={s.markLabel}>{p.streakLabel} · {fmtP(pts0[sbIdx].period, p.freq, l)}</text>}
       </>}
       {yaIdx >= 0 && hero.pts[yaIdx].value != null && (() => {
         const v = hero.pts[yaIdx].value as number, cx = x(yaIdx), cy = y(v);

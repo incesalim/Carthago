@@ -311,7 +311,7 @@ export const MEASURES: Record<string, Measure> = {
   rwa: {
     id: "rwa", freq: "M", dp: 1, chgDp: 1, yoyMin: 1, analysis: "/capital", unit: "percent",
     label: { en: "Risk weights", tr: "Risk ağırlıkları" },
-    short: { en: "RWA density", tr: "RAV yoğunluğu" },
+    short: { en: "RWA density", tr: "Risk ağırlığı yoğunluğu" },
     metric: { en: "Risk-weighted asset density", tr: "Risk ağırlıklı varlık yoğunluğu" },
     subj: { en: "risk-weighted asset density", tr: "risk ağırlıklı varlık yoğunluğu" },
     def: { en: "Total risk-weighted items, net, as a share of total risk-weighted items, gross, as BDDK publishes it. A lower figure means the book carries lighter risk weights.", tr: "BDDK'nın yayımladığı biçimiyle net risk ağırlıklı kalemler toplamının brüt risk ağırlıklı kalemler toplamına oranı. Düşük oran, portföyün daha hafif risk ağırlıkları taşıdığını gösterir." },
