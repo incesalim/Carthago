@@ -962,6 +962,14 @@ _EQ_SOURCE_DEFECTS: dict[tuple[str, str, str], frozenset[tuple[str, str, float, 
     ("TOMK", "2024Q2", "unconsolidated"): frozenset({
         ("eq_col_chain", "current: III = I + II (total_equity col)", 1669622.0, 1668523.0),
         ("eq_col_chain", _EQ_CURRENT_CLOSE, 1771740.0, 1772839.0)}),
+    # ALBRK 2025Q1 unco p.16 (BDDK Turkish copy): row 11.2 components 3,865,701
+    # + (3,879,403) = (13,702) and row 11.3 prints 13,702, but both totals print
+    # 13,072 (digits transposed). Row XI foots on the components (3,865,701 +
+    # 13,702 - 4,310,448 = -431,045) and the closing row foots.
+    ("ALBRK", "2025Q1", "unconsolidated"): frozenset({
+        ("eq_row_sum", "current row 'Yedeklere Aktarılan Tutarlar': total ≠ Σ components",
+         -13072.0, -13702.0),
+        ("eq_row_sum", "current row 'Diğer': total ≠ Σ components", 13072.0, 13702.0)}),
 }
 
 
