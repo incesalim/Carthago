@@ -10,6 +10,10 @@ Status: **ACTIVE — "Front Page", adopted 2026-11-30.** Rollout is phased:
    and four registry-captioned trends. PR 109's opening block and chapters
    were not merged; *The opening block* and *Chapters* below remain the
    reference for the chapter pages.
+   **Rebuilt 2026-12-12 on direction A (white front page):** one computed
+   finding leads with its chart and source; a band of measures; "Who moved?";
+   findings and releases. Shared frame in `app/components/front/`; Asset
+   Quality is the first chapter on it.
 3. **Sector pages**: the eight sector routes move from the 2026-09-13
    workspace to chapters. Mocked up on real data before any build (asset
    quality first), because the canvas only designed the home page.

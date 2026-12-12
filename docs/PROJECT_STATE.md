@@ -1391,7 +1391,29 @@ plan (live overview with a "Data as of" period, then chapters); the draft home
 in PR 109 was not merged. Contract: [web/DESIGN.md](../web/DESIGN.md).
 The mobile app takes the new colours; its type is unchanged.
 
-**Live overview home with "Data as of" (2026-12-10).** `/` is a one-month
+**Front page and Asset Quality journey, direction A (2026-12-12).** `/` now
+leads with one computed finding (`web/app/lib/findings.ts`: streak, extreme,
+CPI comparison or year-on-year move, in that priority, EN and TR), its figure,
+a pinnable SVG chart (`components/front/FrontChart.tsx`, readout above the
+plot, no recharts) and a source drawer; a band of six measures (weekly loan
+growth, NPL, CAR, NIM and ROE as trailing 12 months, loan/deposit) switches the
+lead; "Who moved?" compares the six BDDK groups as prior/current dots; other
+findings and the releases in view follow. The URL is the view: `m`, `asof`,
+`cmp=prev`, `range`, `g`, `src`, `pin` (a pinned month moves readouts, tables
+and "Who moved?", never the headlines, and is always before the view month).
+Balance-sheet structure, the operating network, the directory and footer stay
+below on the report frame. `/asset-quality` opens with the same frame: NPL
+ratio lead, a four-measure band (NPL, coverage, audited Stage 2 share and Stage
+2 coverage), "Who moved?" on NPL or coverage, provisions with the Table 1
+arithmetic (item 15 ÷ item 11 reproduces Table 15 coverage; item 10 does not
+reproduce the NPL ratio), the audited stage table summed across banks with a
+matched panel for year-on-year claims (`lib/aq-journey.ts`), and sources. The
+loan-type, staging-ladder, formation, reference and method sections stay below;
+the old opening, "What changed", group trends and stage-share trend are gone.
+The front frame reads its series uncut (`uncut()` in `lib/front-data.ts`) and
+cuts them itself.
+
+**Live overview home with "Data as of" (2026-12-10; superseded by the front page above on 2026-12-12).** `/` is a one-month
 overview: `?asof=YYYY-MM` reads the sector as it stood that month and
 `?cmp=prev` compares with the month before instead of a year ago
 (`web/app/lib/as-of.ts`, bar in `components/DataAsOf.tsx`). Every series is cut
