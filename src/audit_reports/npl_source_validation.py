@@ -50,10 +50,13 @@ def check_source_cells(rows, source_lines, scale):
     original_text = {(line['source_page'], line['line_order']): line['line_text'] for line in source_lines}
     # Footnote markers printed as a bare digit between label and cells
     # (HAYATK "Satılan (-) 1 - - (65)" with the note "1 65 TL tutarındaki ...").
-    note_digits = {m[1] for line in source_lines
+    # TSKB's Turkish copies print the marker in parentheses ("Kayıttan Düşülen
+    # (-) (1) - - 84.611" over the note "(1) 31 Mart 2022 itibarıyla, ...").
+    note_digits = {m[1] or m[2] for line in source_lines
                    if not line.get('is_data_row')
                    and (line['source_page'], line['line_order']) in selected
-                   and (m := re.match(r'^\s*([1-9])\s+\S.*[^\W\d_]{3,}', line['line_text']))}
+                   and (m := re.match(r'^\s*(?:([1-9])\s+|(\([1-9]\))\s*)\S.*[^\W\d_]{3,}',
+                                      line['line_text']))}
     stored = {(row['period_type'], row['group_code']): row for row in rows}
     printed, categories = {}, {}
     periods = MovementPeriods()

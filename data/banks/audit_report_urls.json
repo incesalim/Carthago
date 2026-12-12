@@ -381,12 +381,23 @@
           "2024Q2": "https://www.albaraka.com.tr/documents/yatirimci-iliskileri/bagimsiz-denetim-raporlari/konsolide-olmayan/08.08.2024-en.pdf",
           "2024Q3": "https://www.albaraka.com.tr/documents/yatirimci-iliskileri/bagimsiz-denetim-raporlari/konsolide-olmayan/albaraka-turk-30.09.2024-ing-solo-imzasiz.pdf",
           "2024Q4": "https://www.albaraka.com.tr/documents/yatirimci-iliskileri/bagimsiz-denetim-raporlari/albaraka-turk-31.12.2024-ing-solo-imzasiz.pdf",
-          "2025Q1": "https://www.albaraka.com.tr/documents/investor-relations/independent-audit-reports/unconsolidated/31.03.2025-solo-imzasiz-en.pdf",
+          "2025Q1": "https://www.bddk.org.tr/BdrUyg/Home/DosyaIndir?raporUrl=~%2FDosya%2FBDREki-203-SOLO-2025-03.zip",
           "2025Q2": "https://www.albaraka.com.tr/documents/investor-relations/independent-audit-reports/unconsolidated/albaraka-turk-30.06.2025-ing-solo_final-imzasiz.pdf",
           "2025Q3": "https://www.albaraka.com.tr/documents/investor-relations/independent-audit-reports/unconsolidated/albaraka-turk-30.09.2025-ing-solo-final.pdf",
           "2025Q4": "https://www.albaraka.com.tr/documents/yatirimci-iliskileri/bagimsiz-denetim-raporlari/konsolide-olmayan/2026-2030/albaraka-turk-31.12.2025-eng-solo.pdf",
           "2026Q1": "https://www.albaraka.com.tr/documents/yatirimci-iliskileri/bagimsiz-denetim-raporlari/konsolide-olmayan/2026-2030/albaraka-turk-31.03.2026_unconsolidated-financial-statements.pdf",
           "2026Q2": "https://www.bddk.org.tr/BdrUyg/Home/DosyaIndir?raporUrl=~%2FDosya%2FBDREki-203-SOLO-2026-06.zip"
+        }
+      },
+      "_source_url_history": {
+        "unconsolidated": {
+          "2025Q1": {
+            "previous_url": "https://www.albaraka.com.tr/documents/investor-relations/independent-audit-reports/unconsolidated/31.03.2025-solo-imzasiz-en.pdf",
+            "replacement_listing_url": "https://www.bddk.org.tr/BdrUyg/",
+            "replacement_link_text": "BDDK registry zip (Turkish)",
+            "reviewed_on": "2026-12-12",
+            "note": "The bank's English translation was stored before. Its equity-change table does not read on the English layout; BDDK's Turkish copy of the same filing parses and foots. Switched at Salim's request (2026-12-12). Rows 11.2/11.3 print totals 13,072 for components 13,702 (transposed digits; reviewed in revalidate_audit_db._EQ_SOURCE_DEFECTS)."
+          }
         }
       }
     },
@@ -491,17 +502,17 @@
       "_note": "Requires User-Agent + Referer headers.",
       "urls": {
         "consolidated": {
-          "2022Q1": "https://www.tskb.com.tr/uploads/file/5002-1-tskb-kons-en-31032022-final.pdf",
+          "2022Q1": "https://www.bddk.org.tr/BdrUyg/Home/DosyaIndir?raporUrl=~%2FDosya%2FBDREki-014-KONSOLIDE-2022-03.zip",
           "2022Q2": "https://www.tskb.com.tr/uploads/file/tskb-consolidated-30062022.pdf",
           "2022Q3": "https://www.tskb.com.tr/uploads/file/september-2022-consolidated-report.pdf",
           "2022Q4": "https://www.tskb.com.tr/uploads/file/december-2022-consolidated-audit-report.pdf",
-          "2023Q1": "https://www.tskb.com.tr/uploads/file/march-2023-consolidated-report.pdf",
+          "2023Q1": "https://www.bddk.org.tr/BdrUyg/Home/DosyaIndir?raporUrl=~%2FDosya%2FBDREki-014-KONSOLIDE-2023-03.zip",
           "2023Q2": "https://www.tskb.com.tr/uploads/file/june-2023-consolidated-report.pdf",
-          "2023Q3": "https://www.tskb.com.tr/uploads/file/september-2023-consolidated-audit-report.pdf",
+          "2023Q3": "https://www.bddk.org.tr/BdrUyg/Home/DosyaIndir?raporUrl=~%2FDosya%2FBDREki-014-KONSOLIDE-2023-09.zip",
           "2023Q4": "https://www.tskb.com.tr/uploads/file/december-2023-consolidated-report-1.pdf",
-          "2024Q1": "https://www.tskb.com.tr/uploads/file/march-2024-consolidated-report.pdf",
-          "2024Q2": "https://www.tskb.com.tr/uploads/file/june-2024-consolidated-report.pdf",
-          "2024Q3": "https://www.tskb.com.tr/uploads/file/tskb-30092024-konsolide-ingilizce-report.pdf",
+          "2024Q1": "https://www.bddk.org.tr/BdrUyg/Home/DosyaIndir?raporUrl=~%2FDosya%2FBDREki-014-KONSOLIDE-2024-03.zip",
+          "2024Q2": "https://www.bddk.org.tr/BdrUyg/Home/DosyaIndir?raporUrl=~%2FDosya%2FBDREki-014-KONSOLIDE-2024-06.zip",
+          "2024Q3": "https://www.bddk.org.tr/BdrUyg/Home/DosyaIndir?raporUrl=~%2FDosya%2FBDREki-014-KONSOLIDE-2024-09.zip",
           "2024Q4": "https://www.tskb.com.tr/uploads/file/tskb-31122024-consolidated-report-eng.pdf",
           "2025Q1": "https://www.tskb.com.tr/uploads/file/tskb-consolidated-financial-report-31032025.pdf",
           "2025Q2": "https://www.tskb.com.tr/uploads/file/tskb-consolidated-report-ingilizce-30062025.pdf",
@@ -529,6 +540,52 @@
           "2025Q4": "https://www.tskb.com.tr/uploads/file/tskb-solo-ingilizce-31122025.pdf",
           "2026Q1": "https://www.tskb.com.tr/uploads/file/tskb-bank-only-31032026.pdf",
           "2026Q2": "https://www.tskb.com.tr/uploads/file/tskb-solo-30062026.pdf"
+        }
+      },
+      "_source_url_history": {
+        "consolidated": {
+          "2022Q1": {
+            "previous_url": "https://www.tskb.com.tr/uploads/file/5002-1-tskb-kons-en-31032022-final.pdf",
+            "replacement_listing_url": "https://www.bddk.org.tr/BdrUyg/",
+            "replacement_link_text": "BDDK registry zip (Turkish)",
+            "reviewed_on": "2026-12-12",
+            "note": "The bank's English translation was stored before. Its equity-change table does not read on the English layout; BDDK's Turkish copy of the same filing parses and foots. Switched at Salim's request (2026-12-12). npl_movement rows stay from the English copy: the Turkish copy leaves the 'Satılan' group-V cell blank, so its NPL table cannot be certified."
+          },
+          "2023Q1": {
+            "previous_url": "https://www.tskb.com.tr/uploads/file/march-2023-consolidated-report.pdf",
+            "replacement_listing_url": "https://www.bddk.org.tr/BdrUyg/",
+            "replacement_link_text": "BDDK registry zip (Turkish)",
+            "reviewed_on": "2026-12-12",
+            "note": "The bank's English translation was stored before. Its equity-change table does not read on the English layout; BDDK's Turkish copy of the same filing parses and foots. Switched at Salim's request (2026-12-12)."
+          },
+          "2023Q3": {
+            "previous_url": "https://www.tskb.com.tr/uploads/file/september-2023-consolidated-audit-report.pdf",
+            "replacement_listing_url": "https://www.bddk.org.tr/BdrUyg/",
+            "replacement_link_text": "BDDK registry zip (Turkish)",
+            "reviewed_on": "2026-12-12",
+            "note": "The bank's English translation was stored before. Its equity-change table does not read on the English layout; BDDK's Turkish copy of the same filing parses and foots. Switched at Salim's request (2026-12-12)."
+          },
+          "2024Q1": {
+            "previous_url": "https://www.tskb.com.tr/uploads/file/march-2024-consolidated-report.pdf",
+            "replacement_listing_url": "https://www.bddk.org.tr/BdrUyg/",
+            "replacement_link_text": "BDDK registry zip (Turkish)",
+            "reviewed_on": "2026-12-12",
+            "note": "The bank's English translation was stored before. Its equity-change table does not read on the English layout; BDDK's Turkish copy of the same filing parses and foots. Switched at Salim's request (2026-12-12)."
+          },
+          "2024Q2": {
+            "previous_url": "https://www.tskb.com.tr/uploads/file/june-2024-consolidated-report.pdf",
+            "replacement_listing_url": "https://www.bddk.org.tr/BdrUyg/",
+            "replacement_link_text": "BDDK registry zip (Turkish)",
+            "reviewed_on": "2026-12-12",
+            "note": "The bank's English translation was stored before. Its equity-change table does not read on the English layout; BDDK's Turkish copy of the same filing parses and foots. Switched at Salim's request (2026-12-12)."
+          },
+          "2024Q3": {
+            "previous_url": "https://www.tskb.com.tr/uploads/file/tskb-30092024-konsolide-ingilizce-report.pdf",
+            "replacement_listing_url": "https://www.bddk.org.tr/BdrUyg/",
+            "replacement_link_text": "BDDK registry zip (Turkish)",
+            "reviewed_on": "2026-12-12",
+            "note": "The bank's English translation was stored before. Its equity-change table does not read on the English layout; BDDK's Turkish copy of the same filing parses and foots. Switched at Salim's request (2026-12-12)."
+          }
         }
       }
     },

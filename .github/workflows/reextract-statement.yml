@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       statement:
-        description: "Statement lane to re-extract (e.g. oci, equity_change)"
+        description: "Statement lane to re-extract (e.g. oci, equity_change); comma-separated runs each in turn"
         type: string
         required: true
         default: "oci"
@@ -50,6 +50,10 @@ on:
         default: true
       dry_run:
         description: "Pull the live snapshot and re-extract locally only; skip D1 and snapshot writes"
+        type: boolean
+        default: false
+      replace_source:
+        description: "First replace the named partitions' R2 PDFs with their reviewed configured URL (scripts/replace_audit_source.py; needs partitions)"
         type: boolean
         default: false
 
@@ -92,6 +96,15 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Replace source PDFs (reviewed URL changes only)
+        if: ${{ inputs.replace_source }}
+        env:
+          PARTITIONS: ${{ inputs.partitions }}
+          DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          [ -n "$PARTITIONS" ] || { echo "replace_source needs explicit partitions" >&2; exit 1; }
+          python scripts/replace_audit_source.py --partitions "$PARTITIONS" $DRY
+
       - name: Re-extract (→ inline-validate → push table + validation → snapshot)
         # Inputs forwarded via env (never interpolated into the command line) so a
         # dispatch input is one quoted argument and can't inject shell.
@@ -106,15 +119,23 @@ jobs:
           REQUIRE_PASSING: ${{ inputs.require_passing && '--require-passing' || '' }}
           DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
         run: |
-          args=(--statement "$STATEMENT" --banks "$BANKS" --pull-snapshot)
-          [ -n "$PERIODS" ] && args+=(--periods "$PERIODS")
-          [ -n "$PARTITIONS" ] && args+=(--partitions "$PARTITIONS")
-          [ -n "$KIND" ] && args+=(--kind "$KIND")
-          [ -n "$ONLY_FAILING" ] && args+=("$ONLY_FAILING")
-          [ -n "$FORCE" ] && args+=("$FORCE")
-          [ -n "$REQUIRE_PASSING" ] && args+=("$REQUIRE_PASSING")
-          [ -n "$DRY" ] && args+=("$DRY")
-          python scripts/reextract_statement.py "${args[@]}"
+          # Each lane pulls the snapshot the previous lane pushed.
+          IFS=',' read -ra lanes <<< "$STATEMENT"
+          for lane in "${lanes[@]}"; do
+            lane="${lane// /}"
+            [ -n "$lane" ] || continue
+            echo "::group::$lane"
+            args=(--statement "$lane" --banks "$BANKS" --pull-snapshot)
+            [ -n "$PERIODS" ] && args+=(--periods "$PERIODS")
+            [ -n "$PARTITIONS" ] && args+=(--partitions "$PARTITIONS")
+            [ -n "$KIND" ] && args+=(--kind "$KIND")
+            [ -n "$ONLY_FAILING" ] && args+=("$ONLY_FAILING")
+            [ -n "$FORCE" ] && args+=("$FORCE")
+            [ -n "$REQUIRE_PASSING" ] && args+=("$REQUIRE_PASSING")
+            [ -n "$DRY" ] && args+=("$DRY")
+            python scripts/reextract_statement.py "${args[@]}"
+            echo "::endgroup::"
+          done
 
       - name: Refresh coverage matrix (/admin)
         if: ${{ !inputs.dry_run }}
