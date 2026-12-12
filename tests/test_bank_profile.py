@@ -318,3 +318,19 @@ def test_upsert_roundtrip_and_idempotent():
 def test_is_empty():
     assert BankProfile().is_empty()
     assert not BankProfile(personnel=100).is_empty()
+
+
+def test_ps_statement_line_word_is_not_a_staff_count():
+    # SKBNK 2022Q4 (Turkish copy): the P&L breakdown puts "333,960" right before
+    # "Personel Giderleri"; the staff count is the "3,427 çalışanı" sentence.
+    assert _personnel("Beklenen Zarar Karşılıkları Giderleri 334,011 (51) 333,960\n"
+                      "Personel Giderleri 665,345 1,948 667,293\n"
+                      "Bankanın yurt içinde 238 şubesi ve 3,427 çalışanı bulunmaktadır.") == 3427
+    # COLENDI 2026Q3: "77 (166) Personel Giderleri" in the income statement.
+    assert _personnel("Diğer 77 (166) Personel Giderleri 1,234") is None
+
+
+def test_ps_calisan_sayimiz():
+    # COLENDI 2026Q3: "çalışan sayımız 182'dir. (31 Aralık 2025: 98)".
+    assert _personnel("30 Eylül 2026 tarihi itibarıyla çalışan sayımız 182’dir. "
+                      "(31 Aralık 2025: 98).") == 182
