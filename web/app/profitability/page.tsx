@@ -356,7 +356,7 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
       <div className={fs.front} style={{ minHeight: 0 }}>
         <ChapterJourney spec={CHAPTERS.profitability} fs={frontSeries} l={l} view={view} latest={latestMonth} />
       </div>
-      <div data-sector-report className={rs.report} style={{ minHeight: 0 }}>
+      <div data-sector-report data-chapter className={rs.report} style={{ minHeight: 0 }}>
 <SectorContents sections={[{id: "returns", label: "Returns"}, {id: "income", label: "Income statement"}, {id: "margins", label: "Margins and costs"}, ...(E ? [{id: "funding-cost", label: "Funding cost"}] : []), {id: "reference", label: "More from the bulletin"}]} controls={<GlobalRangeSelector compact />} />
 
 <SectorSection id="returns" title={tx("Returns")} description={tx("Return on equity, return on assets and comparison with inflation.")}>

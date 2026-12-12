@@ -161,7 +161,7 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
       <div className={fs.front} style={{ minHeight: 0 }}>
         <ChapterJourney spec={CHAPTERS.funding} fs={frontSeries} l={l} view={view} latest={latestMonth} />
       </div>
-      <div data-sector-report className={rs.report} style={{ minHeight: 0 }}>
+      <div data-sector-report data-chapter className={rs.report} style={{ minHeight: 0 }}>
 <SectorContents
         sections={[
           { id: "deposits", label: "Deposit growth" },

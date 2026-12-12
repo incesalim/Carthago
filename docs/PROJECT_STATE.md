@@ -1425,6 +1425,7 @@ demand share (4.0.3+4.0.6+4.0.9 ÷ 4.0.1, the same basis as the chart below).
 `loadFrontSeries({ measures })` loads only the measures asked for (`LOADERS`).
 The old header, key indicators and "What changed" are gone; every other
 section stays below on the report frame.
+The body under each chapter opening (the `data-chapter` report on /asset-quality, /capital, /profitability, /credit, /funding) uses the frame's 1280px column instead of the 1560px workstation width, and the sector report's secondary chart text moved up a step (ticks, notes, legends 12→13px, descriptions and rail names 13→14px).
 
 **Live overview home with "Data as of" (2026-12-10; superseded by the front page above on 2026-12-12).** `/` is a one-month
 overview: `?asof=YYYY-MM` reads the sector as it stood that month and
