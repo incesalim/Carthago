@@ -4,7 +4,7 @@ import re
 
 from .extractor import parse_amount
 from .npl_disclosure import MovementPeriods, disclosure_lines, row_text
-from .npl_movement import _EN_MONTHS, _OUTFLOW_KEYS, _TR_MONTHS, _tr_lower, outflow_cells
+from .npl_movement import _EN_MONTHS, _OUTFLOW_KEYS, _TR_MONTHS, _tr_lower, other_cells, outflow_cells
 
 _MONTH_RX = re.compile(rf'(?:{_TR_MONTHS}|{_EN_MONTHS}),?')
 
@@ -110,16 +110,19 @@ def check_source_cells(rows, source_lines, scale):
         except (KeyError, TypeError, IndexError, ValueError):
             res.add_fail('npl_source_cell_reference', node, 1, 0)
             continue
-        outflows = (dict(zip((c['group_code'] for c in cells),
-                             outflow_cells([parse_amount(c['text']) for c in cells])))
-                    if key in _OUTFLOW_KEYS else {})
+        amounts = [parse_amount(c['text']) for c in cells]
+        outflows = (dict(zip((c['group_code'] for c in cells), outflow_cells(amounts)))
+                    if key in _OUTFLOW_KEYS else
+                    dict(zip((c['group_code'] for c in cells),
+                             other_cells(row_text(text, following), amounts)))
+                    if key == 'other_movement' else {})
         for cell in cells:
             group = cell['group_code']
             amount = parse_amount(cell['text'])
             if key is None:
                 categories.setdefault((period_type, group, parent), []).append(amount)
                 continue
-            canonical = (outflows[group] if key in _OUTFLOW_KEYS
+            canonical = (outflows[group] if key in _OUTFLOW_KEYS or key == 'other_movement'
                          else abs(amount) if key == 'provision' else amount)
             facts = printed.setdefault((period_type, group), {})
             if key in facts:

@@ -478,6 +478,26 @@ def _stage_col_x(lines: list[list[tuple[float, float, str]]]
     return s1, s2, s3, ecl
 
 
+# Column-header words that can share a baseline with the first sector row:
+# SKBNK 2022Q4 reads "Sektörler/Karşı Taraflar (İkinci Aşama) (Üçüncü Aşama)
+# Karşılıkları Tarım 57,248 …" because the header cells end on Tarım's line.
+_HEADER_PREFIX_RX = re.compile(
+    r"^(?:(?:Sektörler\s*/\s*Karşı\s+Taraflar|Sectors?\s*/\s*Counterpart\w*"
+    r"|\(\s*(?:Birinci|İkinci|Üçüncü)\s+Aşama\s*\)|\(\s*Stage\s+(?:1|2|3|I{1,3})\s*\)"
+    r"|Karşılıkları|Provisions)\s*)+", re.IGNORECASE)
+
+
+def _strip_header_prefix(label: str) -> str:
+    """Drop header words in front of a sector label, only when what follows
+    starts with a known sector label."""
+    m = _HEADER_PREFIX_RX.match(label)
+    if not m or m.end() >= len(label):
+        return label
+    rest = label[m.end():].lstrip()
+    low = rest.lower()
+    return rest if any(low.startswith(lbl) for lbl, _ in _SECTOR_LABELS_SORTED) else label
+
+
 def _extract_section_xy(page_idx: int, lines: list[list[tuple[float, float, str]]]
                         ) -> list[SectorRow] | None:
     """Column-aware extraction: align each row's numbers to the Stage 2 / Stage 3
@@ -513,6 +533,7 @@ def _extract_section_xy(page_idx: int, lines: list[list[tuple[float, float, str]
         # VAKIFK/ANADOLU/TFKB number their sector rows "1 Tarım" / "2.2 İmalat"
         # — a bare index with NO trailing dot, which the rules above leave intact.
         clean = re.sub(r"^\d+(?:\.\d+)*\s+", "", clean)
+        clean = _strip_header_prefix(clean)
         sector_key = None
         for lbl, key in _SECTOR_LABELS_SORTED:
             if clean.lower().startswith(lbl):
@@ -643,6 +664,7 @@ def _extract_section(page_idx: int, text: str,
         candidate = label_part
         candidate = re.sub(r"\(\*+\)\s*$", "", candidate).strip()
         candidate = re.sub(r"\(\d+\)\s*$", "", candidate).strip()
+        candidate = _strip_header_prefix(candidate)
         # Match against the known-label table (case-insensitive).
         sector_key = None
         for lbl, key in _SECTOR_LABELS_SORTED:

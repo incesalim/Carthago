@@ -220,6 +220,18 @@ _ROW_LABELS_SORTED = sorted(_ROW_LABELS, key=lambda kv: -len(kv[0]))
 _OUTFLOW_KEYS = {"transfers_out", "collections", "write_offs", "sold"}
 
 
+_MINUS_LABEL_RX = re.compile(r"\(\s*-\s*\)")
+
+
+def other_cells(label: str, values):
+    """``other_movement`` is signed. SKBNK 2022Q4 prints "Diğer (-) - - 15,010":
+    an outflow label over unsigned magnitudes, which closes group V only as
+    −15,010. Under a "(-)" label the cells are outflow magnitudes, negated."""
+    if not _MINUS_LABEL_RX.search(label):
+        return tuple(values)
+    return tuple(None if v is None else (-v or 0.0) for v in outflow_cells(values))
+
+
 def outflow_cells(values):
     """The III/IV/V cells of an outflow row as the magnitudes the roll-forward
     subtracts.
@@ -427,6 +439,16 @@ def _merge_wrapped_labels(lines: list[str]) -> list[str]:
                 out.append(cur_s + " " + nxt)
                 i += 2
                 continue
+        # TSKB 2026Q3 English: "Exchange rate differences of non-performing" /
+        # "loans - - -". Only the FX row, and only a bare "loans" + three cells.
+        if (i + 1 < len(lines)
+                and not re.search(r"\d", cur_s)
+                and _match_row_label(cur_s) == "fx_diff"
+                and re.fullmatch(r"loans?\s+" + _THREE_NUMS_TAIL.pattern,
+                                 lines[i + 1].strip(), re.IGNORECASE)):
+            out.append(cur_s + " " + lines[i + 1].strip())
+            i += 2
+            continue
         # A closing / provision / net balance label whose numbers wrapped to the
         # NEXT line (QNBFB 2025Q3: "Current Period End Balance\n7,875,160 …",
         # "Provision (-)\n5,721,521 …") — the label row carried no figures so the
@@ -581,6 +603,8 @@ def _extract_from_block(page_idx: int, text: str) -> list[NplGroupRow]:
             n3, n4, n5 = outflow_cells((n3, n4, n5))
         elif key == "provision":
             n3, n4, n5 = (abs(x) if x is not None else None for x in (n3, n4, n5))
+        elif key == "other_movement":
+            n3, n4, n5 = other_cells(line_stripped[:m.start()], (n3, n4, n5))
         setattr(cur["III"], key, n3)
         setattr(cur["IV"],  key, n4)
         setattr(cur["V"],   key, n5)

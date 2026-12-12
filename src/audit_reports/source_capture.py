@@ -619,6 +619,62 @@ def _currency_sector_rows(page_text: str, lines: list[str]) -> set[int]:
     return rows if len(named) >= 3 else set()
 
 
+_PROVISION_NOTE_RX = re.compile(
+    r"Değer\s+Ayarlamaları\s+ve\s+Kredi\s+Karşılıkları\s+Değişimine"
+    r"|(?:information\s+on\s+)?(?:movements?|changes?)\s+in\s+value\s+adjustments"
+    r"\s+and\s+(?:loan\s+)?provisions", re.IGNORECASE)
+
+
+_SECTOR_CAPTION_RX = re.compile(r"sekt[öo]r|sector", re.IGNORECASE)
+
+
+def _provision_note_rows(lines: list[str]) -> frozenset[int]:
+    """Line numbers inside the provision-movement note, up to the next caption
+    that names sectors."""
+    start = next((order for order, line in enumerate(lines, 1)
+                  if _PROVISION_NOTE_RX.search(line)), None)
+    if start is None:
+        return frozenset()
+    rows: set[int] = set()
+    for order in range(start + 1, len(lines) + 1):
+        line = lines[order - 1]
+        if _SECTOR_CAPTION_RX.search(line) and len(_numeric_tail(line)) < 2:
+            break
+        rows.add(order)
+    return frozenset(rows)
+
+
+def _cash_sector_heading(text: str) -> bool:
+    """A cash-loan sector heading on the page; the non-cash concentration note
+    ("Information on sectoral risk concentration of non-cash loans") is a
+    different table, and a heading answered nil prints none."""
+    from .loans_by_sector import (_HEADING_PATTERNS, _NONCASH_HINTS, _WRONG_TABLE_HINTS,
+                                  _is_nil_declared_note)
+
+    if _is_nil_declared_note(text):
+        return False
+    for line in text.splitlines():
+        if (any(rx.search(line) for rx in _HEADING_PATTERNS)
+                and not _NONCASH_HINTS.search(line) and not _WRONG_TABLE_HINTS.search(line)):
+            return True
+    return False
+
+
+def _names_three_sectors(lines: list[str]) -> bool:
+    """Whether a page carries value rows for at least three named BRSA sectors."""
+    from .loans_by_sector import _LABEL_RX, _SECTOR_LABELS
+
+    keys = {_fold(label): key for label, key in _SECTOR_LABELS}
+    named: set[str] = set()
+    for line in lines:
+        match = _LABEL_RX.match(_ROW_NUMBER_PREFIX_RX.sub("", line).strip())
+        if match and len(_numeric_tail(line)) >= 2:
+            key = keys.get(_fold(match["label"]))
+            if key not in (None, "other", "total"):
+                named.add(key)
+    return len(named) >= 3
+
+
 def _equity_table_page(lines: list[str]) -> bool:
     """Recognize the wide equity matrix, not a TOC or an audit-opinion mention."""
     text = _fold(" ".join(lines))
@@ -678,6 +734,20 @@ def _capture_lane(
                       for page, tokens in retained_tokens.items()}
     sector_lines = (_sector_disclosure_lines(retained_lines)
                     if lane == "loans_by_sector" else None)
+    # GARAN / TSKB 2026Q3 interim reports print no sector table ("not prepared
+    # in compliance with Article 25"); the broad sector+stage anchor then lands
+    # on loan-type, off-balance and interest tables and flags their rows as
+    # missed sector cells. Only after a full extraction found no sector row, no
+    # selected page carries a sector-table heading, and no line anywhere in the
+    # selection names three BRSA sectors, is there no sector table to capture.
+    # A capture-only run (report=None) keeps the conservative classification.
+    no_sector_table = False
+    if lane == "loans_by_sector" and report is not None and sector_lines is None:
+        no_sector_table = (not _report_pages(report, lane)
+                           and not any(_cash_sector_heading(texts[page - 1])
+                                       for page in pages if 1 <= page <= len(texts))
+                           and not any(_names_three_sectors(lines)
+                                       for lines in retained_lines.values()))
     currency_rows = ({page: _currency_sector_rows(texts[page - 1], retained_lines[page])
                       for page in pages} if lane == "loans_currency" else None)
     npl_notes = []
@@ -703,6 +773,13 @@ def _capture_lane(
             npl_rows, context_mappings = _npl_table_rows([
                 " ".join(t for _, _, t in row) for row in npl_corrected])
         equity_page = lane != "equity_change" or _equity_table_page(page_lines)
+        # SKBNK 2022Q4 prints the provision-movement note ("Değer Ayarlamaları ve
+        # Kredi Karşılıkları Değişimine İlişkin Bilgiler": 3.Aşama Karşılık …)
+        # straight under the sector table. Its rows are not sector rows.
+        # The note ends at the next sector caption (ATBANK prints "Sektörlere
+        # göre nakdi kredi dağılımı" right after it on the same page).
+        provision_rows = (_provision_note_rows(page_lines)
+                          if lane == "loans_by_sector" else frozenset())
         for order, text in enumerate(page_lines, 1):
             clean = _SPACE_RX.sub(" ", text).strip()
             table_text = (" ".join(t for _, _, t in npl_corrected[order - 1])
@@ -741,6 +818,8 @@ def _capture_lane(
                 is_data = False
             if lane == "loans_by_sector":
                 if sector_lines is not None and (page_number, order) not in sector_lines:
+                    is_data = False
+                if no_sector_table or order in provision_rows:
                     is_data = False
                 tail = _numeric_tail(clean)
                 # A policy-page depreciation range (ING: %13 - %33) is two
