@@ -293,3 +293,6 @@
 .rangeRow { display: flex; justify-content: flex-end; margin-bottom: -28px; position: relative; z-index: 1; pointer-events: none; }
 .rangeRow > * { pointer-events: auto; }
 @media (max-width: 767px) { .rangeRow { margin-bottom: 6px; } }
+
+/* Narrow phones (360px): a wide table scrolls inside its column, never the page. */
+.sxScroll { overflow-x: auto; max-width: 100%; }

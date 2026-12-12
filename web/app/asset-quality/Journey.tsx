@@ -283,14 +283,14 @@ function Provisions({ aCov, prov, fs, month, focus, pin, l, q, range }: {
           <div className={`${s.arRow} ${s.arEq}`}><span><span className={s.arSym} aria-hidden="true">=</span>{w.arith[2]}</span><b>{pct((f.ecl3 / f.npl) * 100, 1, l)}</b></div>
           {covAtFocus != null && <p className={s.arCheck}>{w.arithCheck(pct(covAtFocus, 2, l))}</p>}
         </div> : null}
-        {f && <table className={s.sxTable}>
+        {f && <div className={s.sxScroll}><table className={s.sxTable}>
           <caption>{w.amounts}</caption>
           <thead><tr><th scope="col" /><th scope="col">{monthShort(focus, l)}</th><th scope="col">{fy ? monthShort(fy.period, l) : w.yearEarlier}</th><th scope="col">{w.chgPct}</th></tr></thead>
           <tbody>{rowsK.map((k, i) => <tr key={k} data-ref={k === "loans" ? "true" : undefined}>
             <th scope="row">{w.amountRows[i]}</th>
             <td>{bn(f[k], 1000, l)}</td><td>{fy ? bn(fy[k], 1000, l) : "—"}</td><td>{fy ? pctChg(growth(f[k], fy[k]), l) : "—"}</td>
           </tr>)}</tbody>
-        </table>}
+        </table></div>}
         <p className={s.sxNote}>{w.loansNote}</p>
         <div className={s.sxLinks}>
           <SourceLink href={hrefWith(PATH, q, { src: "prov" })} l={l} />
@@ -333,7 +333,7 @@ function Stages({ qs, q0, qYear, fq, fs, pin, l, q }: {
           pinnedLabel={t.pinned} extraByIndex={qs.map((r) => w.banksIn(r.n))} />
       </div>
       <div className={s.sxSide}>
-        <table className={s.sxTable}>
+        <div className={s.sxScroll}><table className={s.sxTable}>
           <caption>{w.atMonth(quarterLong(fq.period, l))} · {w.banksIn(fq.n)}</caption>
           <thead><tr>{w.stgCols.map((c, i) => <th key={i} scope="col">{c}</th>)}</tr></thead>
           <tbody>
@@ -341,7 +341,7 @@ function Stages({ qs, q0, qYear, fq, fs, pin, l, q }: {
             <tr><th scope="row">{w.s3}</th>{cell(bn(fq.s3, 1e6, l))}{cell(pct(share(fq.s3, fq.tot3), 1, l))}{cell(bn(fq.e3, 1e6, l))}{cell(pct(c3, 1, l), fq.n3e < fq.n ? w.covOf(fq.n3e, fq.n) : null)}</tr>
             <tr data-ref="true"><th scope="row">{w.gross}</th>{cell(bn(fq.tot, 1e6, l))}<td /><td /><td /></tr>
           </tbody>
-        </table>
+        </table></div>
         <p className={s.sxNote}>{w.stgCovNote} {w.panelNote(qs[0].n, q0.n)}</p>
         <div className={s.sxLinks}><SourceLink href={hrefWith(PATH, q, { src: "stg" })} l={l} /></div>
       </div>
