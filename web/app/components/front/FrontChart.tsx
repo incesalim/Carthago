@@ -101,6 +101,18 @@ export function FrontChart(p: FrontChartProps) {
   const yaIdx = idxOf(p.yearAgo);
   const last = pts0[n - 1];
   const hero = p.series[0];
+  // While the pointer is on the plot, a label that its focus line would cross
+  // steps aside (the readout above the plot carries the value meanwhile).
+  const fx = focus != null && focus !== pinIdx && focus !== n - 1 ? x(focus) : null;
+  const clearOf = (x0: number, x1: number) => fx == null || fx < x0 - 6 || fx > x1 + 6;
+  const tw = (t: string) => t.length * 7;
+  // The streak label runs along the top edge; other labels keep out of its box.
+  const sbIdx0 = idxOf(p.streakBase);
+  const sbW = tw(p.streakLabel ?? "");
+  const sbAtEnd = sbIdx0 >= 0 && x(sbIdx0) + 6 + sbW > W - padR;
+  const sbBox: [number, number, number, number] | null = sbIdx0 >= 0 && p.streakLabel
+    ? [sbAtEnd ? x(n - 1) - sbW : x(sbIdx0) + 6, padT - 26, sbAtEnd ? x(n - 1) : x(sbIdx0) + 6 + sbW, padT - 8] : null;
+  const hitsStreak = (x0: number, y0: number, x1: number, y1: number) => !!sbBox && x0 < sbBox[2] && x1 > sbBox[0] && y0 < sbBox[3] && y1 > sbBox[1];
 
   const toIdx = (ev: PointerEvent<SVGSVGElement>) => {
     const r = ev.currentTarget.getBoundingClientRect();
@@ -180,7 +192,7 @@ export function FrontChart(p: FrontChartProps) {
         // clear of the year-ago and latest labels (boxes estimated from text length).
         const text = `${p.reference.label} ${pct(lr.value, 1, l)}`;
         const rx = x(j) - 4, ry = y(lr.value as number), w = text.length * 7.2;
-        const boxes: [number, number, number, number][] = [];
+        const boxes: [number, number, number, number][] = sbBox ? [sbBox] : [];
         if (yaIdx >= 0 && hero.pts[yaIdx].value != null) {
           const v = hero.pts[yaIdx].value as number, cx = x(yaIdx), cy = y(v);
           const nxt = hero.pts[Math.min(n - 1, yaIdx + 2)].value ?? v;
@@ -195,7 +207,7 @@ export function FrontChart(p: FrontChartProps) {
         const clear = (ty: number) => !boxes.some(([x0, y0, x1, y1]) => rx - w < x1 && rx > x0 && ty - 13 < y1 && ty + 3 > y0);
         const pref = (lr.value as number) > (last.value ?? 0) ? [ry - 8, ry + 16] : [ry + 16, ry - 8];
         const ty = pref.find(clear);
-        if (ty != null) return <text x={rx} y={ty} className={s.refLabel} textAnchor="end">{text}</text>;
+        if (ty != null) return clearOf(rx - w, rx) ? <text x={rx} y={ty} className={s.refLabel} textAnchor="end">{text}</text> : null;
         // Crowded at the end: name the line where it runs furthest from the
         // measure instead (its value is in the readout above the plot).
         let bj = -1, gap = 0;
@@ -207,32 +219,43 @@ export function FrontChart(p: FrontChartProps) {
         }
         if (bj < 0) return null;
         const rv = refPts.find((r) => idxOf(r.period) === bj)?.value as number, hv = hero.pts[bj].value as number;
-        return <text x={x(bj)} y={rv >= hv ? y(rv) - 14 : y(rv) + 22} className={s.refLabel} textAnchor="middle">{p.reference.label}</text>;
+        const bw = tw(p.reference.label);
+        if (!clearOf(x(bj) - bw / 2, x(bj) + bw / 2)) return null;
+        let ly = rv >= hv ? y(rv) - 14 : y(rv) + 22;
+        if (hitsStreak(x(bj) - bw / 2, ly - 13, x(bj) + bw / 2, ly + 3)) ly = rv >= hv ? y(rv) + 22 : y(rv) - 14;
+        return <text x={x(bj)} y={ly} className={s.refLabel} textAnchor="middle">{p.reference.label}</text>;
       })()}
       {p.series.map((q) => <path key={q.id} d={path(q.pts)} className={`${q.kind === "hero" ? s.hero : s.inkLine}`} />)}
       {pinIdx >= 0 && <line x1={x(pinIdx)} x2={x(pinIdx)} y1={padT - 6} y2={H - padB} className={s.pinLine} />}
       {pinIdx >= 0 && p.series.map((q) => q.pts[pinIdx]?.value != null && <rect key={q.id} x={x(pinIdx) - 4} y={y(q.pts[pinIdx].value as number) - 4} width={8} height={8} className={s.pinDot} />)}
       {sbIdx >= 0 && hero.pts[sbIdx].value != null && <>
         <circle cx={x(sbIdx)} cy={y(hero.pts[sbIdx].value as number)} r={3.5} className={s.markTick} />
-        {x(sbIdx) > W - padR - 220
-          ? <text x={x(n - 1)} y={padT - 12} className={s.markLabel} textAnchor="end">{p.streakLabel} · {fmtP(pts0[sbIdx].period, p.freq, l)}</text>
-          : <text x={x(sbIdx) + 6} y={padT - 12} className={s.markLabel}>{p.streakLabel} · {fmtP(pts0[sbIdx].period, p.freq, l)}</text>}
+        {(() => {
+          const lbl = p.streakLabel ?? "", w = tw(lbl);
+          const atEnd = x(sbIdx) + 6 + w > W - padR;
+          // Sits above the top of the focus line, so it never needs to step aside.
+          return <text x={atEnd ? x(n - 1) : x(sbIdx) + 6} y={padT - 12} className={s.markLabel} textAnchor={atEnd ? "end" : "start"}>{lbl}</text>;
+        })()}
       </>}
       {yaIdx >= 0 && hero.pts[yaIdx].value != null && (() => {
         const v = hero.pts[yaIdx].value as number, cx = x(yaIdx), cy = y(v);
         const nxt = hero.pts[Math.min(n - 1, yaIdx + 2)].value ?? v;
         const right = cx < W - 150, up = nxt >= v ? !right : right;
+        const w = tw(`${fmtP(pts0[yaIdx].period, p.freq, l)}  ${pct(v, p.dp, l)}`);
+        const show = clearOf(right ? cx + 9 : cx - 9 - w, right ? cx + 9 + w : cx - 9);
         return <>
           <circle cx={cx} cy={cy} r={5} className={s.dotPrior} />
-          <text x={right ? cx + 9 : cx - 9} y={up ? cy - 11 : cy + 19} className={s.dotLabel} textAnchor={right ? "start" : "end"}>
+          {show && <text x={right ? cx + 9 : cx - 9} y={up ? cy - 11 : cy + 19} className={s.dotLabel} textAnchor={right ? "start" : "end"}>
             <tspan className={s.dlDate}>{fmtP(pts0[yaIdx].period, p.freq, l)}  </tspan><tspan className={s.dlVal}>{pct(v, p.dp, l)}</tspan>
-          </text>
+          </text>}
         </>;
       })()}
       {p.series.map((q) => q.pts[n - 1]?.value != null && <circle key={q.id} cx={x(n - 1)} cy={y(q.pts[n - 1].value as number)} r={5.5} className={q.kind === "hero" ? s.dotNow : s.dotInk} />)}
       {!side && last.value != null && (() => {
         const before = hero.pts[Math.max(0, n - 3)].value ?? last.value;
         const rising = last.value >= before;
+        const w = tw(`${fmtP(last.period, p.freq, l)}  ${pct(last.value, p.dp, l)}`);
+        if (!clearOf(x(n - 1) - 10 - w, x(n - 1) - 10)) return null;
         return <text x={x(n - 1) - 10} y={rising ? y(last.value) - 4 : y(last.value) + 18} className={s.dotLabel} textAnchor="end">
           <tspan className={s.dlDate}>{fmtP(last.period, p.freq, l)}  </tspan><tspan className={s.dlValNow}>{pct(last.value, p.dp, l)}</tspan>
         </text>;
@@ -242,7 +265,7 @@ export function FrontChart(p: FrontChartProps) {
         <text x={x(n - 1) + 10} y={e.yv + 14} className={`${s.endVal} ${e.q.kind === "hero" ? s.endS2 : ""}`}>{pct(e.q.pts[n - 1]?.value, p.dp, l)}</text>
       </g>)}
       {focus != null && focus !== pinIdx && focus !== n - 1 && <>
-        <line x1={x(focus)} x2={x(focus)} y1={padT - 6} y2={H - padB} className={s.focusLine} />
+        <line x1={x(focus)} x2={x(focus)} y1={padT - 2} y2={H - padB} className={s.focusLine} />
         {hero.pts[focus]?.value != null && <circle cx={x(focus)} cy={y(hero.pts[focus].value as number)} r={4.5} className={s.focusDot} />}
       </>}
     </svg>

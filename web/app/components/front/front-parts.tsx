@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import {
   GROUP_LABEL, MONTHLY_CODE, WEEKLY_CODE, groupSentence, headline, monthLong, monthShort, periodLong, periodShort, pct, pp, windowStart,
-  STREAK_MIN, type Analysis, type GroupMove, type Locale, type Pt,
+  STREAK_MIN, trAbl, type Analysis, type GroupMove, type Locale, type Pt,
 } from "@/app/lib/findings";
 import { FrontChart, type ChartSeries } from "./FrontChart";
 import { DrawerKeys, MonthSelect } from "./client-bits";
@@ -34,7 +34,7 @@ export const UI = {
     MONTHS: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
     prevMonth: "Previous month", nextMonth: "Next month",
     source: "Source and definition", onMonth: "on the month", onWeek: "on the week", onYear: "on the year",
-    weekly: "weekly", monthly: "monthly", quarterly: "quarterly", streakStart: "Streak begins", inflationAvg: "Inflation, 12-month average",
+    weekly: "weekly", monthly: "monthly", quarterly: "quarterly", streakRun: (n: number, up: boolean, w: boolean, since: string) => `${up ? "Up" : "Down"} ${n} ${w ? "weeks" : "months"} in a row · since ${since}`, inflationAvg: "Inflation, 12-month average",
     range: "Range", all: "All",
     nplNote: "The stock of non-performing loans as a share of all loans, not the rate of new defaults.",
     weeklyNote: "Weekly bulletin. Nominal: not adjusted for inflation.",
@@ -58,7 +58,7 @@ export const UI = {
     MONTHS: ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"],
     prevMonth: "Önceki ay", nextMonth: "Sonraki ay",
     source: "Kaynak ve tanım", onMonth: "aylık", onWeek: "haftalık", onYear: "yıllık",
-    weekly: "haftalık", monthly: "aylık", quarterly: "çeyreklik", streakStart: "Seri başlangıcı", inflationAvg: "Enflasyon, 12 aylık ortalama",
+    weekly: "haftalık", monthly: "aylık", quarterly: "çeyreklik", streakRun: (n: number, up: boolean, w: boolean, since: string) => `${n} ${w ? "haftadır" : "aydır"} üst üste ${up ? "yükseliş" : "düşüş"} · ${since}'${trAbl(since.slice(-4))} beri`, inflationAvg: "Enflasyon, 12 aylık ortalama",
     range: "Aralık", all: "Tümü",
     nplNote: "Takipteki kredi stokunun toplam kredilere oranı; yeni temerrüt oranı değildir.",
     weeklyNote: "Haftalık bülten. Nominal: enflasyondan arındırılmamıştır.",
@@ -157,7 +157,7 @@ export function Lead({ a, l, path, q, range, links, pin, pinnable }: {
         title={m.metric[l]} freqLabel={m.freq === "W" ? t.weekly : t.monthly} source={m.table[l]}
         height={330} compactHeight={200}
         yearAgo={a.year?.period ?? null}
-        streakBase={streakOn ? a.sec[a.streak.baseIdx]?.period : null} streakLabel={t.streakStart}
+        streakBase={streakOn ? a.sec[a.streak.baseIdx]?.period : null} streakLabel={streakOn ? t.streakRun(a.streak.n, a.streak.dir > 0, m.freq === "W", periodShort(a.sec[a.streak.baseIdx].period, m.freq, l)) : undefined}
         reference={a.cpi ? { pts: a.cpi.series, label: t.inflationAvg } : null}
         pin={pinSec >= 0 ? pin : null}
         pinBase={pinnable ? { path, query: queryWithout(q, "pin") } : null}
