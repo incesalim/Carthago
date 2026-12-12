@@ -116,7 +116,7 @@ jobs:
         # partition digests in the notes DB skip anything already in D1.
         run: >
           python scripts/push_to_d1.py --db data/bank_audit_notes.db --hours 168
-          --only-tables bank_audit_note_summary --lane notes --skip-unchanged-partitions
+          --table-set notes --lane notes --skip-unchanged-partitions
 
       - name: Save the notes snapshot to R2
         if: inputs.publish

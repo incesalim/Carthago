@@ -716,7 +716,7 @@ def fetch_recent(conn: sqlite3.Connection, table: str, hours: int,
         where = f"WHERE captured_at >= datetime('now', '-{hours} hours')"
     elif table == "bank_audit_validation":
         where = f"WHERE validated_at >= datetime('now', '-{hours} hours')"
-    elif table in ("bank_audit_pl_roles", "bank_audit_coverage"):
+    elif table in ("bank_audit_pl_roles", "bank_audit_coverage", "bank_audit_note_summary"):
         # Derived alongside validation (revalidate_audit_db / apply_overrides
         # rebuild both for a partition together), so it windows on its own stamp.
         #
@@ -1122,7 +1122,7 @@ def stamp_spine_sync(tables: set[str] | None) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--lane", choices=["bulletin", "audit", "analyst"])
+    parser.add_argument("--lane", choices=["bulletin", "audit", "analyst", "notes"])
     parser.add_argument("--hours", type=int, default=48,
                         help="Sync rows updated in the last N hours (default 48)")
     parser.add_argument("--dry-run", action="store_true",
@@ -1219,7 +1219,8 @@ def main() -> int:
     if allowed_tables:
         try:
             lane = owner(allowed_tables, args.lane)
-            known_sources = {"bddk_data.db": "bulletin", "bank_audit.db": "audit", "analyst.db": "analyst"}
+            known_sources = {"bddk_data.db": "bulletin", "bank_audit.db": "audit", "analyst.db": "analyst",
+                             "bank_audit_notes.db": "notes"}
             if db.name in known_sources and known_sources[db.name] != lane:
                 raise ValueError(f"{db.name} belongs to {known_sources[db.name]}, not {lane}")
         except ValueError as exc:
