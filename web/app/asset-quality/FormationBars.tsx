@@ -54,7 +54,7 @@ export default function FormationBars({
   }));
 
   return (
-    <div data-npl-formation>
+    <div data-npl-formation className="max-w-[820px]">
       <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-muted-foreground">
         <span className="flex items-center gap-1.5">
           <span

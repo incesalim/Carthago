@@ -6,6 +6,17 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-12 — Proportions, second pass
+
+- Capital: the four-bar 12-month waterfall (1234×280) now takes the wide
+  column, with the levels and the attribution note beside it.
+- Two-across small multiples on a full-width card: panels 220px tall, not
+  605×180 strips.
+- Profitability, NIM components: the group and period selectors move under the
+  heading (they squeezed the title into a four-line column); the stacked bars
+  keep their own 380px instead of the 320px history height.
+- Asset quality: the NPL formation bars cap at 820px (eight bars ran 1234px).
+
 ### 2026-12-12 — One 1280px column, charts with a chart's proportions, larger text
 
 - The site column (`--page-max`) is 1280px everywhere, not 1560px: the header,

@@ -72,8 +72,10 @@ export default function NimComponentsSection({ datasets, dataThrough }: Props) {
           ? tx("Full-year interest income/expense over 13-month average assets; the trailing bar annualizes {0} YTD — actuals, not a forecast.", {0: dataThrough ?? "the current year"})
           : "Trailing-12-month interest income/expense over 13-month average total assets.")
       }
-      action={
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
+    >
+      {/* The selectors sit under the heading, not beside it: in the header's
+          action slot their ten buttons squeezed the title into a narrow column. */}
+      <div className="mb-4 flex min-w-0 max-w-full flex-wrap items-center gap-x-6 gap-y-2">
           <div role="group" aria-label={tx("Bank group")} className="flex max-w-full flex-wrap items-center gap-0.5 border-b border-hair">
             {tx(NIM_GROUPS.map((g) =>
               pill(g.key === groupKey, g.label, () => setGroupKey(g.key)),
@@ -83,9 +85,7 @@ export default function NimComponentsSection({ datasets, dataThrough }: Props) {
             {tx(pill(view === "annual", "Annual", () => setView("annual")))}
             {tx(pill(view === "monthly", "Monthly TTM", () => setView("monthly")))}
           </div>
-        </div>
-      }
-    >
+      </div>
       {data && data.length > 0 ? (
         <NimComponentsChart data={data} series={series} mode={view} />
       ) : (

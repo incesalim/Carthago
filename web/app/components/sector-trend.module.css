@@ -70,7 +70,7 @@
      a fixed 320px strip with an empty band under it. The chart is lifted out
      of flow so its own drawn height never feeds back into the row. */
   .layout:not([data-compact]):not([data-sector-trend-mode="groups"]) .histories { display: flex; flex-direction: column; }
-  .layout:not([data-compact]):not([data-sector-trend-mode="groups"]) .plot { flex: 1 0 auto; height: auto; min-height: var(--sector-chart-height, var(--plot-fallback, 320px)); max-height: 440px; }
+  .layout:not([data-compact]):not([data-sector-trend-mode="groups"]) .plot { flex: 1 0 auto; height: auto; min-height: var(--sector-chart-height, var(--plot-fallback, 320px)); max-height: 480px; }
   .layout:not([data-compact]):not([data-sector-trend-mode="groups"]) .plot > :global(.recharts-responsive-container) { position: absolute; inset: 0; }
 }
 /* A full-width card with one to three series: the readout stands beside the
