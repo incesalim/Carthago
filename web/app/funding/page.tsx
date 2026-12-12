@@ -1,14 +1,10 @@
-import {
-  SectorReport,
-  SectorHeader,
-  SectorContents,
-  SectorMetrics,
-  SectorOpening,
-  SectorGrid,
-  SectorSection,
-  SectorDirectory,
-  SectorFooter,
-} from "@/app/components/sector-report";
+import { SectorContents, SectorGrid, SectorSection, SectorDirectory, SectorFooter } from "@/app/components/sector-report";
+import { ChapterJourney, parseChapter } from "@/app/components/front/ChapterJourney";
+import { CHAPTERS } from "@/app/components/front/chapters";
+import { loadFrontSeries } from "@/app/lib/front-data";
+import { asLocale } from "@/app/lib/findings";
+import fs from "@/app/components/front/front.module.css";
+import rs from "@/app/components/sector-report.module.css";
 /**
  * Funding and liquidity — the chapter that merges Deposits, Liquidity and the
  * repricing gap from Market Risk (redesign plan, phase 5). It keeps seven
@@ -18,10 +14,9 @@ import {
  * on the three detail pages, which are this chapter's reference layer.
  */
 import { readAsOf } from "@/app/lib/as-of-server";
-import { groupShares, shareMove } from "@/app/lib/group-share";
+import { groupShares, shareChange, shareMove } from "@/app/lib/group-share";
 import { signed } from "@/app/lib/prose";
-import { shiftMonth } from "@/app/lib/as-of";
-import { metricChange, pct } from "@/app/lib/overview";
+import { pct } from "@/app/lib/overview";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
@@ -41,9 +36,7 @@ import {
 } from "@/app/lib/metrics";
 import { sectorLiquidityRatios, AUDIT_LIQUIDITY_LABELS } from "@/app/lib/audit-ratios";
 import { repricingGap1y } from "@/app/lib/market-risk";
-import { Vital } from "@/app/components/desk";
 import { lastVal, monthLabel } from "@/app/lib/desk";
-import { LDR_WEEKLY_TL } from "@/app/lib/ldr";
 import { GlobalRangeSelector } from "@/app/components/range-context";
 import SectorTrend from "@/app/components/SectorTrend";
 import { bankExternalBorrowing, latestOf } from "@/app/lib/external-position";
@@ -69,11 +62,6 @@ const DEMAND_PARTS = ["4.0.3", "4.0.6", "4.0.9"];
 
 const fmtPct = (v: number | null | undefined, d = 1) => pct(v, d);
 
-function weekLabel(p: string | null | undefined, withYear = true): string {
-  const m = p ? /^\d{4}-\d{2}-(\d{2})/.exec(p) : null;
-  return m ? `${m[1]} ${monthLabel(p, withYear)}` : monthLabel(p, withYear);
-}
-
 /** Demand deposits as a share of total deposits, paired by date and group. */
 function demandShare(total: WeeklyRow[], parts: WeeklyRow[][]): TimeSeriesRow[] {
   const demand = new Map<string, number>();
@@ -86,25 +74,6 @@ function demandShare(total: WeeklyRow[], parts: WeeklyRow[][]): TimeSeriesRow[] 
       ? []
       : [{ period: r.period, bank_type_code: r.bank_type_code, value: (d * 100) / r.value }];
   });
-}
-
-/** Trailing ~year of points (sparkline window for weekly and daily cadences). */
-function lastYearWindow<T extends { period: string }>(s: T[]): T[] {
-  const last = s.at(-1)?.period;
-  if (!last) return s;
-  const d = new Date(last);
-  d.setUTCDate(d.getUTCDate() - 364);
-  const cut = d.toISOString().slice(0, 10);
-  return s.filter((r) => r.period >= cut);
-}
-
-/** '2026Q1' or '2026-03…' → 'Q1 2026'. */
-function quarterLabel(p: string | null | undefined): string {
-  if (!p) return "latest quarter";
-  const q = /^(\d{4})Q([1-4])$/.exec(p);
-  if (q) return `Q${q[2]} ${q[1]}`;
-  const m = /^(\d{4})-(\d{2})/.exec(p);
-  return m ? `Q${Math.ceil(Number(m[2]) / 3)} ${m[1]}` : "latest quarter";
 }
 
 const DETAIL_PAGES = [
@@ -125,10 +94,14 @@ const DETAIL_PAGES = [
   },
 ];
 
-export default async function FundingPage({ searchParams }: { searchParams: Promise<{ asof?: string }> }) {
-  // "Data as of": set the month for this request before anything is read.
+export default async function FundingPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  // The opening reads its own series uncut (it needs the months after the view
+  // date), so start it before the request's "Data as of" cut is set.
+  const journeyP = loadFrontSeries({ measures: CHAPTERS.funding.measures });
+  // "Data as of": set the month for this request before anything else is read.
   const asOf = await readAsOf(searchParams);
   const tx = await getText();
+  const l = asLocale(tx.locale);
   const all = Object.values(WEEKLY_BANK_TYPES);
   const sector = [WEEKLY_BANK_TYPES.SECTOR];
   // Development & investment banks take almost no deposits, so their deposit
@@ -148,6 +121,9 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
     // Every group's deposits since the weekly bulletin began (2019-11), for shares.
     weeklySeries(MEVDUAT, DEPOSITS, "TOTAL", all, 380),
   ]);
+  const frontSeries = await journeyP;
+  const latestMonth = asOf?.latest ?? frontSeries.latest ?? "";
+  const view = parseChapter(await searchParams, CHAPTERS.funding, frontSeries.months, latestMonth);
   const [cpiYoY, extBorrowing] = await Promise.all([cpiYoYByMonth(), bankExternalBorrowing()]);
   const rollBanks = latestOf(extBorrowing.rollover, "banks");
   const extShort = latestOf(extBorrowing.debt, "short");
@@ -169,75 +145,25 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
 
   const yoySector = yoyAll.filter((r) => r.bank_type_code === WEEKLY_BANK_TYPES.SECTOR);
   const realVsNominal = nominalVsReal(yoySector, cpiYoY);
-  const realSeries = realVsNominal.filter((r) => r.bank_type_code === "REAL");
   const dShare = demandShare(depSector, demandParts);
-  const dollSector = dollarization.filter((r) => r.bank_type_code === "SECTOR");
-  const tlLdrPub = tlLtd.filter((r) => r.bank_type_code === "PUBLIC");
-  const tlLdrPriv = tlLtd.filter((r) => r.bank_type_code === "PRIVATE");
-  const lcrS = liqRatios.filter((r) => r.bank_type_code === "LCR");
-  const nsfrS = liqRatios.filter((r) => r.bank_type_code === "NSFR");
   // APIFON3 is million TL; the chart's "bn" format divides by 1000.
   const netFunding = (evds["TP.APIFON3"] ?? []).map((r) => ({
     period: r.period_date,
     bank_type_code: "NETFUND",
     value: r.value,
   }));
-  const netFundingBn = netFunding.map((r) => ({ period: r.period, value: r.value / 1000 }));
 
-  const depYoYNow = lastVal(yoySector);
-  const realNow = lastVal(realSeries);
-  const dollNow = lastVal(dollSector);
-  const dShareNow = lastVal(dShare);
-  const pubNow = lastVal(tlLdrPub);
-  const privNow = lastVal(tlLdrPriv);
-  const lcrNow = lastVal(lcrS);
-  const nsfrNow = lastVal(nsfrS);
-  const fundNow = lastVal(netFundingBn);
   const gapNow = lastVal(gap1y);
-  const auditQ = quarterLabel(lcrS.at(-1)?.period ?? liqRatios.at(-1)?.period);
-  const recWeek = weekLabel(depSector.at(-1)?.period);
 
-  // ---- what changed — computed lines at the chapter's month ----------------
-  // Weekly and quarterly series: no "months in a row" runs, each line is the
-  // change against the same month a year earlier.
-  // At the latest view the weekly bulletin runs past the monthly calendar that
-  // sets asOf.month, so the chapter month is the last weekly print's month.
-  const chapterMonth = (asOf && asOf.month !== asOf.latest ? asOf.month : null) ?? depSector.at(-1)?.period.slice(0, 7) ?? "";
-  const compare12 = shiftMonth(chapterMonth, -12);
-  const changes = chapterMonth
-    ? [
-        metricChange("Deposit growth, 52w", yoySector, chapterMonth, compare12, 1, tx, false),
-        metricChange("FC share of deposits", dollSector, chapterMonth, compare12, 1, tx, false),
-        metricChange("Demand share", dShare, chapterMonth, compare12, 1, tx, false),
-        metricChange("TL loan / deposit, private banks", tlLdrPriv, chapterMonth, compare12, 1, tx, false),
-        metricChange("LCR", lcrS, chapterMonth, compare12, 0, tx, false),
-      ].filter((c): c is NonNullable<typeof c> => c != null)
-    : [];
 
   return (
-    <SectorReport>
-      <SectorHeader
-        asOf={asOf}
-        sector="funding"
-        record={
-          <>
-            {tx("Latest data: ")}
-            <b className="font-normal text-foreground">{tx("week ending {0}", { 0: recWeek })}</b>
-            {" · "}
-            {tx(auditQ)}
-            {tx(" filings + weekly")}
-          </>
-        }
-        observations={[
-          { cadence: "weekly", role: "current", asOf: depSector.at(-1)?.period, window: "52w context", basis: "BDDK weekly bulletin" },
-          { cadence: "daily", role: "current", asOf: netFundingBn.at(-1)?.period, basis: "TCMB net funding balance" },
-          { cadence: "quarterly", role: "audited", asOf: auditQ, basis: "BRSA LCR, NSFR and repricing filings" },
-        ]}
-      />
-      <SectorContents
+    <main>
+      <div className={fs.front} style={{ minHeight: 0 }}>
+        <ChapterJourney spec={CHAPTERS.funding} fs={frontSeries} l={l} view={view} latest={latestMonth} />
+      </div>
+      <div data-sector-report className={rs.report} style={{ minHeight: 0 }}>
+<SectorContents
         sections={[
-          { id: "overview", label: "Key indicators" },
-          { id: "changes", label: "What changed" },
           { id: "deposits", label: "Deposit growth" },
           { id: "mix", label: "Currency and maturity" },
           { id: "loan-deposit", label: "Loan-to-deposit" },
@@ -249,93 +175,8 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
         ]}
         controls={<GlobalRangeSelector compact />}
       />
-      <SectorOpening>
-        <SectorMetrics>
-          <Vital
-            label={tx("Deposit growth, 52w")}
-            value={depYoYNow != null ? depYoYNow.toFixed(1) : "—"}
-            unit="%"
-            series={lastYearWindow(yoySector)}
-            decimals={1}
-            note={realNow != null ? <>{tx("{0} in real terms", { 0: fmtPct(realNow) })}</> : undefined}
-            observation={{ cadence: "weekly", role: "current", asOf: yoySector.at(-1)?.period, window: "52w context", basis: "BDDK weekly bulletin, sector" }}
-          />
-          <Vital
-            label={tx("FC share of deposits")}
-            value={dollNow != null ? dollNow.toFixed(1) : "—"}
-            unit="%"
-            series={lastYearWindow(dollSector)}
-            decimals={1}
-            observation={{ cadence: "weekly", role: "current", asOf: dollSector.at(-1)?.period, window: "52w context", basis: "FX deposits ÷ total deposits, sector" }}
-          />
-          <Vital
-            label={tx("Demand share")}
-            value={dShareNow != null ? dShareNow.toFixed(1) : "—"}
-            unit="%"
-            series={lastYearWindow(dShare)}
-            decimals={1}
-            observation={{ cadence: "weekly", role: "current", asOf: dShare.at(-1)?.period, window: "52w context", basis: "Demand deposits ÷ total deposits, sector" }}
-          />
-          <Vital
-            label={tx("{0} — private", { 0: LDR_WEEKLY_TL.label })}
-            value={privNow != null ? privNow.toFixed(1) : "—"}
-            unit="%"
-            series={lastYearWindow(tlLdrPriv)}
-            decimals={1}
-            note={pubNow != null ? <>{tx("Public banks {0}", { 0: fmtPct(pubNow) })}</> : undefined}
-            observation={{ cadence: "weekly", role: "current", asOf: tlLdrPriv.at(-1)?.period, window: "52w context", basis: LDR_WEEKLY_TL.basis }}
-          />
-          <Vital
-            label={tx("LCR")}
-            value={lcrNow != null ? lcrNow.toFixed(0) : "—"}
-            unit="%"
-            series={lcrS.slice(-13)}
-            decimals={0}
-            note={nsfrNow != null ? <>{tx("NSFR {0} · audited {1}", { 0: fmtPct(nsfrNow, 0), 1: auditQ })}</> : undefined}
-            observation={{ cadence: "quarterly", role: "audited", asOf: lcrS.at(-1)?.period, basis: "BRSA filings, asset-weighted median of reporting banks" }}
-          />
-          <Vital
-            label={tx("Net CBRT funding")}
-            value={fundNow != null ? fundNow.toFixed(0) : "—"}
-            unit={tx.locale === "tr" ? "milyar ₺" : "₺bn"}
-            series={lastYearWindow(netFundingBn)}
-            format="raw"
-            decimals={0}
-            note={
-              fundNow != null ? (
-                <>
-                  {tx(
-                    fundNow >= 0
-                      ? "The system has a TL surplus; banks place the excess at the CBRT."
-                      : "The system has a TL shortage; banks borrow from the CBRT.",
-                  )}
-                </>
-              ) : undefined
-            }
-            observation={{ cadence: "daily", role: "current", asOf: netFundingBn.at(-1)?.period, basis: "TCMB net funding balance" }}
-          />
-        </SectorMetrics>
-      </SectorOpening>
 
-      <SectorSection
-        id="changes"
-        title={tx("What changed")}
-        description={tx("Computed from the weekly bulletin for {0}.", { 0: monthLabel(chapterMonth) })}
-      >
-        {changes.length === 0 ? (
-          <p className="text-[14px] text-muted-foreground">{tx("No published observations in the selected period.")}</p>
-        ) : (
-          <ul className="divide-y divide-hair border-y border-hair">
-            {changes.map((c) => (
-              <li key={c.label} className="py-2.5 text-[15px] leading-relaxed text-foreground">
-                <strong className="font-semibold">{c.label}</strong> {c.text}
-              </li>
-            ))}
-          </ul>
-        )}
-      </SectorSection>
-
-      <SectorSection
+<SectorSection
         id="deposits"
         title={tx("Deposit growth")}
         description={tx("Deposit growth over 52 weeks, nominal and deflated by CPI, and by bank group.")}
@@ -360,7 +201,6 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
             metric="deposit_growth_52w"
             deltaPeriods={13}
             deltaLabel="13w"
-            zeroLine
             title={tx("Deposit growth by bank group")}
             description={tx("deposit growth 52w, %, weekly · development and investment banks excluded")}
             height={320}
@@ -542,30 +382,27 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
       <SectorSection
         id="bank-groups"
         title={tx("Bank groups")}
-        description={tx("Who holds the sector's deposits: each ownership group's share, weekly since the bulletin began. Development and investment banks take no deposits and are left out.")}
+        description={tx("Which ownership groups are gaining or losing the sector's deposits, weekly. Development and investment banks take no deposits and are left out.")}
       >
         <SectorGrid columns={1}>
           <SectorTrend
-            data={depShares}
-            seriesLabels={depShareLabels}
-            title={tx("Share of sector deposits by bank group")}
-            description={
-              depShareMover
-                ? tx("{0} banks' share moved most over 52 weeks: {1} pp, to {2}.", {
-                    0: tx(WEEKLY_BANK_TYPE_LABELS[depShareMover.c]),
-                    1: signed(depShareMover.m.now - depShareMover.m.then, (x) => x.toFixed(1)),
-                    2: fmtPct(depShareMover.m.now),
-                  })
-                : tx("Each group's deposits as a share of the sector, weekly.")
-            }
-            yFormat="pct"
-            decimals={1}
-            hero={WEEKLY_BANK_TYPES.STATE}
-            deltaPeriods={52}
-            deltaLabel="52w"
-            height={240}
-            mode="trend"
-          />
+                data={shareChange(depShares)}
+                seriesLabels={depShareLabels}
+                title={tx("Who gained share of sector deposits")}
+                description={<>{depShareMover
+                    ? tx("{0} banks' share moved most over 52 weeks: {1} pp, to {2}.", {
+                        0: tx(WEEKLY_BANK_TYPE_LABELS[depShareMover.c]),
+                        1: signed(depShareMover.m.now - depShareMover.m.then, (x) => x.toFixed(1)),
+                        2: fmtPct(depShareMover.m.now),
+                      })
+                    : null}{" "}{(() => { const now = Object.keys(depShareLabels).map((c) => { const m = shareMove(depShares, c, 0); return m ? `${tx(WEEKLY_BANK_TYPE_LABELS[c])} ${fmtPct(m.now)}` : null; }).filter(Boolean).join(", "); return now ? tx("Each group's share of the sector against the same week a year earlier, in percentage points. Shares now: {0}.", { 0: now }) : null; })()}</>}
+                yFormat="pp"
+                decimals={1}
+                hero={WEEKLY_BANK_TYPES.STATE}
+                zeroLine
+                height={380}
+                plain
+              />
         </SectorGrid>
       </SectorSection>
 
@@ -591,6 +428,7 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
 
       <SectorDirectory sector="funding" asOf={asOf} />
       <SectorFooter />
-    </SectorReport>
+      </div>
+    </main>
   );
 }

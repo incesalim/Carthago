@@ -1,4 +1,4 @@
-.attribution { min-width: 0; container-type: inline-size; }
+.attribution { min-width: 0; max-width: 880px; container-type: inline-size; }
 .row, .total { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 16px; padding: 15px 0; border-bottom: 1px solid var(--hair); }
 .label { min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--foreground); }
 .bar { position: relative; display: block; grid-column: 1 / -1; grid-row: 2; height: 14px; }

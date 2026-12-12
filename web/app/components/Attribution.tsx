@@ -64,7 +64,8 @@ export default function Attribution({
     <div data-attribution className={styles.attribution}>
       {sorted.map((r) => {
         const width = Math.abs(r.value) / span * 100;
-        const negative = r.value < 0;
+        // A contribution that prints as zero is not a fall: no red, no minus.
+        const negative = r.value < 0 && /[1-9]/.test(fmtValue(r.value));
         const nest = nested && nested.of === r.key ? nested : null;
         // A subset can contribute more than its parent if the remaining book
         // contracts. Only a contribution genuinely inside the parent is nested

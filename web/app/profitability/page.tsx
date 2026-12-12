@@ -1,8 +1,12 @@
-import { SectorReport, SectorHeader, SectorContents, SectorMetrics, SectorSection, SectorDirectory, SectorFooter, SectorOpening, SectorGrid, SectorPanel } from "@/app/components/sector-report";
+import { SectorContents, SectorSection, SectorDirectory, SectorFooter, SectorGrid, SectorPanel } from "@/app/components/sector-report";
+import { ChapterJourney, parseChapter } from "@/app/components/front/ChapterJourney";
+import { CHAPTERS } from "@/app/components/front/chapters";
+import { loadFrontSeries } from "@/app/lib/front-data";
+import { asLocale } from "@/app/lib/findings";
+import fs from "@/app/components/front/front.module.css";
+import rs from "@/app/components/sector-report.module.css";
 /** Returns, margin components, monthly income and the cost of deposit funding. */
 import { readAsOf } from "@/app/lib/as-of-server";
-import { shiftMonth } from "@/app/lib/as-of";
-import { metricChange } from "@/app/lib/overview";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
@@ -39,7 +43,7 @@ import {
   type StandingsGroup,
   type TransmissionItem,
 } from "@/app/components/desk";
-import { monthLabel, signedPct, signedPp, streak, valAgo, windowExtremes } from "@/app/lib/desk";
+import { monthLabel, signedPct, signedPp, streak, valAgo } from "@/app/lib/desk";
 import { firstClaim } from "@/app/lib/prose";
 import { realRate, cpiYoYByMonth } from "@/app/lib/real-terms";
 import { heatmapPanel } from "@/app/lib/heatmap";
@@ -66,10 +70,14 @@ const Go = ({ href, children }: { href: string; children: ReactNode }) => (
   </Link>
 );
 
-export default async function ProfitabilityPage({ searchParams }: { searchParams: Promise<{ asof?: string }> }) {
-  // "Data as of": set the month for this request before anything is read.
+export default async function ProfitabilityPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  // The opening reads its own series uncut (it needs the months after the view
+  // date), so start it before the request's "Data as of" cut is set.
+  const journeyP = loadFrontSeries({ measures: CHAPTERS.profitability.measures });
+  // "Data as of": set the month for this request before anything else is read.
   const asOf = await readAsOf(searchParams);
   const tx = await getText();
+  const l = asLocale(tx.locale);
 
   const [
     roe, roa, nim,
@@ -98,6 +106,9 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
     heatmapPanel(),
     cpiYoYByMonth(12),
   ]);
+  const frontSeries = await journeyP;
+  const latestMonth = asOf?.latest ?? frontSeries.latest ?? "";
+  const view = parseChapter(await searchParams, CHAPTERS.profitability, frontSeries.months, latestMonth);
 
   const roeDist = roeVsInflation(bankPanel, cpiByMonth);
   const roeLatest = roeDist.quarters.at(-1);
@@ -186,18 +197,11 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
 
   // ---- vitals — computed from the series above ------------------------------
   const roeNow = latest(sectorRows.roe);
-  const roaNow = latest(sectorRows.roa);
   const nimNow = latest(sectorRows.nim);
-  const opexNow = latest(sectorRows.opex);
   const feesNow = latest(sectorRows.fees);
   const cpiAvgNow = cpiAvg.at(-1)?.value ?? null;
 
   const roeReal = realRate(roeNow, cpiAvgNow);
-  const roaAgo = yearAgo(sectorRows.roa);
-  const roaDelta = roaNow != null && roaAgo != null ? roaNow - roaAgo : null;
-  const nimExt = windowExtremes(sectorRows.nim, 24);
-  const opexAgo = yearAgo(sectorRows.opex);
-  const opexDelta = opexNow != null && opexAgo != null ? opexNow - opexAgo : null;
   const feesAgo = yearAgo(sectorRows.fees);
   const feesDelta = feesNow != null && feesAgo != null ? feesNow - feesAgo : null;
   const cpiFallStreak = streak(cpiAvg, "down");
@@ -205,7 +209,6 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
   const cpiDelta12 = cpiAvgNow != null && cpiAgo != null ? cpiAvgNow - cpiAgo : null;
 
   const recMonth = monthLabel(sectorRows.roe.at(-1)?.period);
-  const vsMonth = monthLabel(sectorRows.roe.at(-2)?.period, false);
   const spark = (s: TimeSeriesRow[]) => s.slice(-13);
 
   // ---- the engine: what the deposits the sector doesn't pay for are worth ---
@@ -347,101 +350,15 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
     },
   ];
 
-  // ---- what changed — computed lines at the chapter's month ----------------
-  const chapterMonth = asOf?.month ?? sectorRows.roe.at(-1)?.period.slice(0, 7) ?? "";
-  const compare12 = shiftMonth(chapterMonth, -12);
-  const changes = chapterMonth
-    ? [
-        metricChange("ROE, TTM", sectorRows.roe, chapterMonth, compare12, 1, tx),
-        metricChange("Net interest margin", sectorRows.nim, chapterMonth, compare12, 2, tx),
-        metricChange("Cost / income", ci, chapterMonth, compare12, 1, tx),
-        metricChange("CPI, 12m-avg", cpiAvg, chapterMonth, compare12, 1, tx),
-      ].filter((c): c is NonNullable<typeof c> => c != null)
-    : [];
 
   return (
-    <SectorReport>
-<SectorHeader asOf={asOf} sector="profitability" record={<>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(recMonth)}</b>{tx(" · vs ")}{tx(vsMonth)}
-          </>} observations={[
-          {
-            cadence: "monthly",
-            role: "current",
-            asOf: sectorRows.roe.at(-1)?.period,
-            window: "trailing 12 months, from published YTD ratios",
-            basis: "BDDK published sector ratios",
-          },
-          {
-            cadence: "monthly",
-            role: "current",
-            asOf: br?.period,
-            window: "month alone, de-cumulated",
-            basis: "reported P&L reconciled before display",
-          },
-        ]} />
-<SectorContents sections={[{id: "overview", label: "Key indicators"}, {id: "changes", label: "What changed"}, {id: "returns", label: "Returns"}, {id: "income", label: "Income statement"}, {id: "margins", label: "Margins and costs"}, ...(E ? [{id: "funding-cost", label: "Funding cost"}] : []), {id: "reference", label: "More from the bulletin"}]} controls={<GlobalRangeSelector compact />} />
-<SectorOpening>
-<SectorMetrics><Vital
-          label={tx("ROE, TTM")}
-          value={roeNow != null ? roeNow.toFixed(1) : "—"}
-          unit="%"
-          series={spark(sectorRows.roe)}
-          decimals={1}
-          note={
-            <>{tx("Fisher-deflated ≈")}{" "}
-              <em
-                className={
-                  roeReal != null && roeReal < 0
-                    ? "not-italic font-semibold text-negative"
-                    : "not-italic font-semibold text-positive"
-                }
-              >
-                {tx(roeReal != null ? signedPct(roeReal, 1) : "—")}{tx(" real")}</em>
-            </>
-          }
-        />
-<Vital
-          label={tx("ROA, TTM")}
-          value={roaNow != null ? roaNow.toFixed(2) : "—"}
-          unit="%"
-          series={spark(sectorRows.roa)}
-          note={roaDelta != null ? <>{tx("{0} over 12m", { 0: signedPp(roaDelta, 2) })}</> : undefined}
-        />
-<Vital
-          label={tx("Net int. margin")}
-          value={nimNow != null ? nimNow.toFixed(2) : "—"}
-          unit="%"
-          series={spark(sectorRows.nim)}
-          note={
-            nimExt != null && nimNow != null && nimNow - nimExt.min > 0.5 ? (
-              <>{tx("Recovered from the {0}% low recorded in {1}.",
-                { 0: nimExt.min.toFixed(1), 1: monthLabel(nimExt.minPeriod) })}</>
-            ) : (
-              <>{tx("within its 24m range")}</>
-            )
-          }
-        />
-<Vital
-          label={tx("OPEX / avg assets")}
-          value={opexNow != null ? opexNow.toFixed(2) : "—"}
-          unit="%"
-          series={spark(sectorRows.opex)}
-          note={
-            <>
-              <b className="font-semibold text-foreground">
-                {tx(opexDelta != null ? signedPp(opexDelta, 2) : "—")}
-              </b>{" "}{tx("y/y cost intensity")}</>
-          }
-        /></SectorMetrics>
-</SectorOpening>
-<SectorSection id="changes" title={tx("What changed")} description={tx("Computed from the published series for {0}.", { 0: monthLabel(chapterMonth) })}>
-        {changes.length === 0
-          ? <p className="text-[14px] text-muted-foreground">{tx("No published observations in the selected period.")}</p>
-          : <ul className="divide-y divide-hair border-y border-hair">
-              {changes.map((c) => <li key={c.label} className="py-2.5 text-[15px] leading-relaxed text-foreground">
-                <strong className="font-semibold">{c.label}</strong>{" "}{c.text}
-              </li>)}
-            </ul>}
-      </SectorSection>
+    <main>
+      <div className={fs.front} style={{ minHeight: 0 }}>
+        <ChapterJourney spec={CHAPTERS.profitability} fs={frontSeries} l={l} view={view} latest={latestMonth} />
+      </div>
+      <div data-sector-report className={rs.report} style={{ minHeight: 0 }}>
+<SectorContents sections={[{id: "returns", label: "Returns"}, {id: "income", label: "Income statement"}, {id: "margins", label: "Margins and costs"}, ...(E ? [{id: "funding-cost", label: "Funding cost"}] : []), {id: "reference", label: "More from the bulletin"}]} controls={<GlobalRangeSelector compact />} />
+
 <SectorSection id="returns" title={tx("Returns")} description={tx("Return on equity, return on assets and comparison with inflation.")}>
 {cpiAvg.length > 0 && (<SectorTrend mode="trend" deltaBasis="published" deltaFromFullHistory deltaPeriods={12} deltaLabel="12m"
 
@@ -834,6 +751,7 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
 
 <SectorDirectory sector="profitability" asOf={asOf} />
 <SectorFooter />
-    </SectorReport>
+      </div>
+    </main>
   );
 }

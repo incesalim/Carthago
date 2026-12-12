@@ -66,6 +66,7 @@ const UNIT: Record<FormatKind, string | null> = {
   bn: "₺ billion",
   fx: null,
   raw: null,
+  pp: "pp",
 };
 
 type Translate = (text: string) => string;

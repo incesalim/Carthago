@@ -1,4 +1,10 @@
-import { SectorReport, SectorHeader, SectorContents, SectorMetrics, SectorOpening, SectorGrid, SectorPanel, SectorSection, SectorDirectory, SectorFooter } from "@/app/components/sector-report";
+import { SectorContents, SectorGrid, SectorPanel, SectorSection, SectorDirectory, SectorFooter } from "@/app/components/sector-report";
+import { ChapterJourney, parseChapter } from "@/app/components/front/ChapterJourney";
+import { CHAPTERS } from "@/app/components/front/chapters";
+import { loadFrontSeries } from "@/app/lib/front-data";
+import { asLocale } from "@/app/lib/findings";
+import fs from "@/app/components/front/front.module.css";
+import rs from "@/app/components/sector-report.module.css";
 /**
  * Credit analysis: currency-adjusted momentum, allocation and product detail.
  * Weekly activity and monthly structural snapshots retain their own dates.
@@ -28,11 +34,9 @@ import {
   SecHead,
   Vital,
 } from "@/app/components/desk";
-import { lastVal, monthLabel, signedPp, valAgo } from "@/app/lib/desk";
-import { metricChange } from "@/app/lib/overview";
-import { shiftMonth } from "@/app/lib/as-of";
+import { lastVal, monthLabel, signedPp } from "@/app/lib/desk";
 import { claim, runPhrase, signed } from "@/app/lib/prose";
-import { groupShares, shareMove } from "@/app/lib/group-share";
+import { groupShares, shareChange, shareMove } from "@/app/lib/group-share";
 import {
   annualizeGrowth,
   contributions,
@@ -133,10 +137,14 @@ function combineWeekly(parts: { code: string; rows: Pt[] }[]): TimeSeriesRow[] {
   );
 }
 
-export default async function CreditPage({ searchParams }: { searchParams: Promise<{ asof?: string }> }) {
-  // "Data as of": set the month for this request before anything is read.
+export default async function CreditPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  // The opening reads its own series uncut (it needs the months after the view
+  // date), so start it before the request's "Data as of" cut is set.
+  const journeyP = loadFrontSeries({ measures: CHAPTERS.credit.measures });
+  // "Data as of": set the month for this request before anything else is read.
   const asOf = await readAsOf(searchParams);
   const tx = await getText();
+  const l = asLocale(tx.locale);
   const [economy, survey] = await Promise.all([creditToGdp(), lendingSurvey()]);
   const qLabel = (ym: string | null) => (ym ? tx("Q{0} {1}", { 0: Math.ceil(Number(ym.slice(5, 7)) / 3), 1: ym.slice(0, 4) }) : "—");
   const all = Object.values(WEEKLY_BANK_TYPES);
@@ -190,6 +198,9 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
     // Every group's level since the weekly bulletin began (2019-11), for shares.
     weeklySeries(KREDI, TOTAL, "TOTAL", all, 380),
   ]);
+  const frontSeries = await journeyP;
+  const latestMonth = asOf?.latest ?? frontSeries.latest ?? "";
+  const view = parseChapter(await searchParams, CHAPTERS.credit, frontSeries.months, latestMonth);
   const [cpiYoY, usdTry] = await Promise.all([cpiYoYByMonth(), evdsSeries("TP.DK.USD.A", 4)]);
 
   const fxShare = computeFxShare(tlSec, fxSec);
@@ -300,17 +311,9 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
 
 
   // ---- the vitals — every figure computed from the series above -------------
-  const recWeek = weekLabel(loansSector.at(-1)?.period);
-  const vsWeek = weekLabel(loansSector.at(-2)?.period, false);
 
-  const yoyNow = lastVal(yoySector);
-  const mom4Now = lastVal(mom4Sector);
   const realFxNow = bridge.realFxAdj;
-  const fxAdj13Now = lastVal(fxAdj13w);
 
-  const fxShareNow = lastVal(fxShare);
-  const fxShare52 = valAgo(fxShare, 52);
-  const fxShareDelta = fxShareNow != null && fxShare52 != null ? fxShareNow - fxShare52 : null;
 
   const stateNow = lastVal(yoyState);
   const privNow = lastVal(yoyPrivate);
@@ -355,94 +358,15 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
   const realWeek = weekLabel(bridge.asOfReal, false);
   const headlinePct = bridge.nominal != null ? `${bridge.nominal.toFixed(1)}%` : "the headline";
 
-  // ---- what changed — computed lines at the chapter's month ----------------
-  // Weekly series, so no "months in a row" runs: each line is the change
-  // against the last week of the same month a year earlier.
-  // At the latest view the weekly bulletin runs past the monthly calendar that
-  // sets asOf.month, so the chapter month is the last weekly print's month.
-  const chapterMonth = (asOf && asOf.month !== asOf.latest ? asOf.month : null) ?? loansSector.at(-1)?.period.slice(0, 7) ?? "";
-  const compare12 = shiftMonth(chapterMonth, -12);
-  const changes = chapterMonth
-    ? [
-        metricChange("Loan growth, 52w", yoySector, chapterMonth, compare12, 1, tx, false),
-        metricChange("FX-adjusted momentum, 13w ann.", fxAdj13w, chapterMonth, compare12, 1, tx, false),
-        metricChange("Real, constant-FX growth, 52w", realFxAdjSeries, chapterMonth, compare12, 1, tx, false),
-        metricChange("FX share of loans", fxShare, chapterMonth, compare12, 1, tx, false),
-      ].filter((c): c is NonNullable<typeof c> => c != null)
-    : [];
 
   return (
-    <SectorReport>
-<SectorHeader asOf={asOf} sector="credit" record={<>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx("week ending {0}", { 0: recWeek })}</b>{tx(" · vs ")}{tx(vsWeek)}
-          </>} observations={[
-          {
-            cadence: "weekly",
-            role: "current",
-            asOf: loansSector.at(-1)?.period,
-            window: "13w annualized and 52w",
-            basis: "BDDK sector lending, constant FX where stated",
-          },
-          {
-            cadence: "monthly",
-            role: "structure",
-            asOf: structure.sectorDistribution.asOf,
-            basis: "Monthly sector allocation, maturity, SME and non-cash lending",
-          },
-        ]} />
-<SectorContents sections={[{id: "overview", label: "Key indicators"}, {id: "changes", label: "What changed"}, {id: "growth", label: "Credit momentum"}, {id: "contributions", label: "Growth contributions"}, {id: "bank-groups", label: "Bank groups"}, {id: "retail", label: "Retail lending"}, {id: "sme", label: "SME loans"}, {id: "real-growth", label: "Real growth"}, {id: "economy", label: "Credit and the economy"}, {id: "survey", label: "What banks report"}, {id: "reference", label: "More from the bulletin"}]} controls={<GlobalRangeSelector compact />} />
-<SectorOpening><SectorMetrics><Vital
-          label={tx("FX-adjusted momentum, 13w ann.")}
-          observation={{ cadence: "weekly", asOf: fxAdj13w.at(-1)?.period }}
-          value={
-            fxAdj13Now != null
-              ? `${fxAdj13Now < 0 ? "−" : ""}${Math.abs(fxAdj13Now).toFixed(1)}`
-              : "—"
-          }
-          unit="%"
-          series={fxAdj13w.slice(-26)}
-          decimals={1}
-          note={tx(fxAdj13Now != null ? "Exchange-rate valuation effects excluded." : "awaits a 13-week comparison base")}
-        />
-<Vital
-          label={tx("Nominal growth, 52w (FX included)")}
-          value={yoyNow != null ? yoyNow.toFixed(1) : "—"}
-          unit="%"
-          series={yoySector.slice(-26)}
-          decimals={1}
-          note={
-            mom4Now != null && yoyNow != null ? (
-              <>{tx("4w momentum ")}{tx(fmtPct(mom4Now))}{tx(" ann. — ")}{tx(signedPp(mom4Now - yoyNow, 1))}{tx(" vs the 52w pace,")}{" "}
-                {tx(mom4Now > yoyNow ? "accelerating" : "cooling")}
-              </>
-            ) : undefined
-          }
-        />
-<Vital label={tx("Real, constant-FX growth, 52w")} observation={{ cadence: "weekly", asOf: bridge.asOfReal, basis: "Currency and price effects removed; published CPI only." }} value={realFxNow != null ? realFxNow.toFixed(1) : "—"} unit="%" series={realFxAdjSeries.slice(-26)} decimals={1} />
-<Vital
-          label={tx("FX share of loans")}
-          value={fxShareNow != null ? fxShareNow.toFixed(1) : "—"}
-          unit="%"
-          series={fxShare.slice(-26)}
-          decimals={1}
-          note={
-            <>
-              {tx(fxShareDelta != null
-                ? tx("{0} over 52w", { 0: signedPp(fxShareDelta, 1) })
-                : "share of the total book")}{" "}
-              <Link href="/funding" className="font-semibold text-primary">{tx("Funding and liquidity")}</Link>
-            </>
-          }
-        /></SectorMetrics>
-</SectorOpening>
-<SectorSection id="changes" title={tx("What changed")} description={tx("Computed from the weekly bulletin for {0}.", { 0: monthLabel(chapterMonth) })}>
-        {changes.length === 0
-          ? <p className="text-[14px] text-muted-foreground">{tx("No published observations in the selected period.")}</p>
-          : <ul className="divide-y divide-hair border-y border-hair">
-              {changes.map((c) => <li key={c.label} className="py-2.5 text-[15px] leading-relaxed text-foreground">
-                <strong className="font-semibold">{c.label}</strong>{" "}{c.text}
-              </li>)}
-            </ul>}
-      </SectorSection>
+    <main>
+      <div className={fs.front} style={{ minHeight: 0 }}>
+        <ChapterJourney spec={CHAPTERS.credit} fs={frontSeries} l={l} view={view} latest={latestMonth} />
+      </div>
+      <div data-sector-report className={rs.report} style={{ minHeight: 0 }}>
+<SectorContents sections={[{id: "growth", label: "Credit momentum"}, {id: "contributions", label: "Growth contributions"}, {id: "bank-groups", label: "Bank groups"}, {id: "retail", label: "Retail lending"}, {id: "sme", label: "SME loans"}, {id: "real-growth", label: "Real growth"}, {id: "economy", label: "Credit and the economy"}, {id: "survey", label: "What banks report"}, {id: "reference", label: "More from the bulletin"}]} controls={<GlobalRangeSelector compact />} />
+
 <SectorSection id="growth" title={tx("Credit momentum")} description={tx("Currency-adjusted lending momentum, sector and public and private banks.")}>
 <SectorGrid columns={1}>
 <SectorTrend data={momentumByGroup} seriesLabels={{
@@ -458,7 +382,7 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
         <SectorPanel>
           <SecHead
             title={tx("Where the {0} came from", { 0: headlinePct })}
-            meta={tx("contribution to sector growth · 52w · pp of the headline")}
+            meta={tx("percentage points of annual loan growth, by loan type")}
             className="mb-2.5"
           />
           <Attribution
@@ -466,14 +390,14 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
               key: c.key,
               label: c.label,
               value: c.pp,
-              meta: tx("₺{0}trn · {1}%", { 0: (c.level / 1_000_000).toFixed(2), 1: c.growth.toFixed(1) }),
+              meta: tx("₺{0}trn book, {1} on the year", { 0: (c.level / 1_000_000).toFixed(2), 1: `${c.growth < 0 ? "−" : ""}${Math.abs(c.growth).toFixed(1)}%` }),
             }))}
             sum={attrib.sumPp}
             nested={
               smeContrib ? { of: "commercial", label: "SME", value: smeContrib.pp } : undefined
             }
-            fmtValue={(v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}pp`}
-            reconciliation="contributions reconcile to the headline — SME is a cut of commercial, not an addition"
+            fmtValue={(v) => `${Math.abs(v) < 0.05 ? "" : v > 0 ? "+" : "−"}${Math.abs(v).toFixed(1)} pp`}
+            reconciliation="The rows add up to the sector's growth. SME loans are part of commercial loans: drawn inside its bar, not added to it."
             totalMeta={
               lastVal(loansSector) != null
                 ? tx("₺{0}trn book", { 0: ((lastVal(loansSector) as number) / 1_000_000).toFixed(2) })
@@ -509,28 +433,24 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
                 deltaPeriods={13}
                 deltaLabel="13w"
                 height={160}
-                zeroLine
                 plain
               />
 <SectorTrend
-                data={loanShares}
+                data={shareChange(loanShares)}
                 seriesLabels={shareLabels}
-                title={tx("Share of sector loans by bank group")}
-                description={
-                  loanShareMover
+                title={tx("Who gained share of sector loans")}
+                description={<>{loanShareMover
                     ? tx("{0} banks' share moved most over 52 weeks: {1} pp, to {2}.", {
                         0: tx(WEEKLY_BANK_TYPE_LABELS[loanShareMover.c]),
                         1: signed(loanShareMover.m.now - loanShareMover.m.then, (x) => x.toFixed(1)),
                         2: fmtPct(loanShareMover.m.now),
                       })
-                    : tx("Each group's loans as a share of the sector, weekly.")
-                }
-                yFormat="pct"
+                    : null}{" "}{(() => { const now = Object.keys(shareLabels).map((c) => { const m = shareMove(loanShares, c, 0); return m ? `${tx(WEEKLY_BANK_TYPE_LABELS[c])} ${fmtPct(m.now)}` : null; }).filter(Boolean).join(", "); return now ? tx("Each group's share of the sector against the same week a year earlier, in percentage points. Shares now: {0}.", { 0: now }) : null; })()}</>}
+                yFormat="pp"
                 decimals={1}
                 hero={WEEKLY_BANK_TYPES.STATE}
-                deltaPeriods={52}
-                deltaLabel="52w"
-                height={200}
+                zeroLine
+                height={440}
                 plain
               />
 </SectorSection>
@@ -742,7 +662,6 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
               title={tx("Total Credit YoY — Public vs Private")}
               yFormat="pct"
               decimals={1}
-              zeroLine
               plain
             />
 <SectorTrend height={280}
@@ -754,7 +673,6 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
               title={tx("TL Loans YoY — Public vs Private")}
               yFormat="pct"
               decimals={1}
-              zeroLine
               plain
             />
 </SectorGrid>
@@ -901,6 +819,7 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
       </SectorSection>
 <SectorDirectory sector="credit" asOf={asOf} />
 <SectorFooter />
-</SectorReport>
+  </div>
+    </main>
   );
 }

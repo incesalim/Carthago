@@ -122,7 +122,7 @@ export default function SectorTrend({
     // A change that rounds to zero carries no sign.
     const sign = Math.abs(value) < 0.5 * 10 ** -decimals ? "" : value < 0 ? "−" : "+";
     const signed = `${sign}${formatters.raw(Math.abs(value), decimals)}`;
-    return yFormat === "pct" || yFormat === "rate" ? tx("{0} pp", { 0: signed })
+    return yFormat === "pct" || yFormat === "rate" || yFormat === "pp" ? tx("{0} pp", { 0: signed })
       : `${sign}${formatters[yFormat](Math.abs(value), decimals)}`;
   };
   const single = codes.length === 1;
