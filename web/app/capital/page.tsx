@@ -26,6 +26,8 @@ import { CAR_TARGET, CAR_LEGAL_MIN } from "@/app/lib/capital-thresholds";
 import { BANK_NAMES } from "@/app/lib/bank_names";
 import BarByBank from "@/app/components/BarByBank";
 import CapitalByBank from "./CapitalByBank";
+import CapitalRoom from "./CapitalRoom";
+import { capitalRoom } from "@/app/lib/capital-room";
 import StepWaterfall from "./StepWaterfall";
 import SectorBalanceBridge from "@/app/components/SectorBalanceBridge";
 import SectorBreakdown from "@/app/components/SectorBreakdown";
@@ -91,7 +93,7 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
 
   const [
     carAll, carByBank, equity, equityYoYSec, lev,
-    rwa, offBsDeriv, capRatios, assetsYoYSec, byBankCap, bulletin,
+    rwa, offBsDeriv, capRatios, assetsYoYSec, byBankCap, bulletin, room,
   ] = await Promise.all([
     ratioCar(PRIMARY_BANK_TYPES),
     latestPerBank(ratioCar, groups),
@@ -104,6 +106,7 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
     totalAssetsYoY(sector),
     perBankCapital(),
     capitalBulletinDetail(),
+    capitalRoom(),
   ]);
 
   // ---- the step, not the drift --------------------------------------------
@@ -335,7 +338,7 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
             basis: "sum of reporting banks' BRSA filings",
           },
         ]} />
-<SectorContents sections={[{id: "overview", label: "Key indicators"}, {id: "changes", label: "What changed"}, {id: "adequacy", label: "Capital adequacy"}, {id: "composition", label: "Capital composition"}, {id: "risk-weights", label: "Risk-weighted assets"}, {id: "leverage", label: "Leverage"}, {id: "banks", label: "Capital by bank"}, {id: "reference", label: "More from the bulletin"}]} controls={<GlobalRangeSelector compact />} />
+<SectorContents sections={[{id: "overview", label: "Key indicators"}, {id: "changes", label: "What changed"}, {id: "adequacy", label: "Capital adequacy"}, ...(room ? [{id: "room", label: "Room to grow"}] : []), {id: "composition", label: "Capital composition"}, {id: "risk-weights", label: "Risk-weighted assets"}, {id: "leverage", label: "Leverage"}, {id: "banks", label: "Capital by bank"}, {id: "reference", label: "More from the bulletin"}]} controls={<GlobalRangeSelector compact />} />
 <SectorOpening>
 <SectorMetrics><Vital
           label={tx("Capital adequacy")}
@@ -499,6 +502,13 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
           )}</div>
 </SectorGrid>
 </SectorSection>
+{room && (
+<SectorSection id="room" title={tx("Room to grow")} description={tx("How much more risk each bank's capital can carry before its ratio reaches BDDK's 12% target, and who is using that room up. Audited {0}.", { 0: tx(room.period) })}>
+<SectorPanel>
+<CapitalRoom summary={room} />
+</SectorPanel>
+</SectorSection>
+)}
 <SectorSection id="composition" title={tx("Capital composition")} description={tx("Monthly regulatory capital and the quarterly capital structure of reporting banks.")}>
 <SectorGrid ratio="balanced">
 <StackedArea

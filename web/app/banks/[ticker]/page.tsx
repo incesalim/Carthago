@@ -134,6 +134,8 @@ import { evdsSeries } from "@/app/lib/metrics";
 import { marketSharePanel, bankShareSeries } from "@/app/lib/market-share";
 import { bankMarketRiskDetail, rateShockPanel, type RateShockRow } from "@/app/lib/market-risk";
 import RateShockPanel from "./RateShockPanel";
+import CapitalRoomNote from "./CapitalRoomNote";
+import { capitalRoom } from "@/app/lib/capital-room";
 import { BankTabs, bankTabHref, type BankTab } from "./BankTabs";
 import { bankPeriodWindow } from "./period-window";
 import { queryChoice, type QueryValue } from "@/app/lib/query-params";
@@ -449,7 +451,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   const { periods, currentPeriod, queryPeriods, balanceSheetPeriods } = bankPeriodWindow(allPeriods, view);
   const latestOrd = periods[0] ? ordOf(periods[0]) : null;
 
-  const [bsPivot, bsNames, plPivot, plRows, plRoles, cfPivot, kapItems, profile, stages, validation, ownership, heatmap, sharePanel, earnings, calls, mrDetail, bankNews, cpiRaw, sectorShares, shockPanel] =
+  const [bsPivot, bsNames, plPivot, plRows, plRoles, cfPivot, kapItems, profile, stages, validation, ownership, heatmap, sharePanel, earnings, calls, mrDetail, bankNews, cpiRaw, sectorShares, shockPanel, roomSummary] =
     await Promise.all([
       balanceSheetMultiPeriod(ticker, kind, balanceSheetPeriods),
       balanceSheetLineNames(ticker, kind, periods),
@@ -497,6 +499,8 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
       // Rate sensitivity for the market-risk tab, fleet-wide (for the peer
       // band); one cached select per kind, only when that tab is open.
       tab === "risk" ? rateShockPanel(kind) : Promise.resolve([] as RateShockRow[]),
+      // Room to grow at the 12% target, fleet-wide for the field size.
+      tab === "risk" ? capitalRoom(kind) : Promise.resolve(null),
     ]);
 
   // Profitability & margins section inputs — this bank's rows, oldest→newest.
@@ -1519,6 +1523,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
                 hint={tx("Capital adequacy − CET1")}
               />
             </div>
+            {roomSummary && <CapitalRoomNote summary={roomSummary} ticker={ticker} bankName={bankDisplayName(ticker)} />}
           </Section>
         </div>
       )}
