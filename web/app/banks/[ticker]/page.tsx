@@ -138,6 +138,9 @@ import CapitalRoomNote from "./CapitalRoomNote";
 import { capitalRoom } from "@/app/lib/capital-room";
 import { formationForBank, nplFormation, type FormationRow } from "@/app/lib/npl-formation";
 import NplFormationPanel from "./NplFormationPanel";
+import { depositProfiles, relatedLendingRows, type DepositProfileRow, type RelatedLendingRow } from "@/app/lib/note-summary";
+import DepositProfilePanel from "./DepositProfilePanel";
+import RelatedLendingPanel from "./RelatedLendingPanel";
 import { BankTabs, bankTabHref, type BankTab } from "./BankTabs";
 import { bankPeriodWindow } from "./period-window";
 import { queryChoice, type QueryValue } from "@/app/lib/query-params";
@@ -453,7 +456,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   const { periods, currentPeriod, queryPeriods, balanceSheetPeriods } = bankPeriodWindow(allPeriods, view);
   const latestOrd = periods[0] ? ordOf(periods[0]) : null;
 
-  const [bsPivot, bsNames, plPivot, plRows, plRoles, cfPivot, kapItems, profile, stages, validation, ownership, heatmap, sharePanel, earnings, calls, mrDetail, bankNews, cpiRaw, sectorShares, shockPanel, roomSummary, formationPanel] =
+  const [bsPivot, bsNames, plPivot, plRows, plRoles, cfPivot, kapItems, profile, stages, validation, ownership, heatmap, sharePanel, earnings, calls, mrDetail, bankNews, cpiRaw, sectorShares, shockPanel, roomSummary, formationPanel, depositPanel, relatedPanel] =
     await Promise.all([
       balanceSheetMultiPeriod(ticker, kind, balanceSheetPeriods),
       balanceSheetLineNames(ticker, kind, periods),
@@ -504,6 +507,8 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
       // Room to grow at the 12% target, fleet-wide for the field size.
       tab === "risk" ? capitalRoom(kind) : Promise.resolve(null),
       tab === "risk" ? nplFormation(kind) : Promise.resolve([] as FormationRow[]),
+      tab === "risk" ? depositProfiles(kind) : Promise.resolve([] as DepositProfileRow[]),
+      tab === "ownership" ? relatedLendingRows(kind) : Promise.resolve([] as RelatedLendingRow[]),
     ]);
 
   // Profitability & margins section inputs — this bank's rows, oldest→newest.
@@ -530,6 +535,37 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   const formationBand = formation
     ? peerBandsOf(formationPanel.map((r) => ({ bank_ticker: r.bank_ticker, period: r.period, value: r.rate })), ticker)
     : null;
+  // Deposit maturity (risk tab) and risk-group lending (ownership tab), from
+  // the audit-note summaries: this bank's rows, its peers' band on the
+  // headline share, and its place in its latest quarter.
+  const placeIn = <T extends { bank_ticker: string; period: string }>(rows: T[], period: string, value: (r: T) => number | null) => {
+    const field = rows.filter((r) => r.period === period && value(r) != null).sort((a, b) => (value(b) as number) - (value(a) as number));
+    const rank = field.findIndex((r) => r.bank_ticker === ticker) + 1;
+    return { rankLabel: rank > 0 ? ordinal(rank, tx.locale) : null, field: field.length };
+  };
+  const depositOwn = depositPanel.filter((r) => r.bank_ticker === ticker);
+  const depositLatest = depositOwn.at(-1) ?? null;
+  const bandFor = <T extends { bank_ticker: string; period: string }>(rows: T[], value: (r: T) => number | null) =>
+    peerBandsOf(rows.map((r) => ({ bank_ticker: r.bank_ticker, period: r.period, value: value(r) })), ticker);
+  const depositBand = depositLatest ? bandFor(depositPanel, (r) => r.withinMonth) : null;
+  const depositPeer = (() => {
+    if (!depositLatest || !depositBand) return null;
+    const midAt = (value: (r: DepositProfileRow) => number | null) =>
+      bandFor(depositPanel, value)?.rows.find((b) => b.period === depositLatest.period) ?? null;
+    const keys = ["demand", "upTo1m", "m1to3", "m3to12", "over1y"] as const;
+    const mids = keys.map((k) => midAt((r) => r[k])?.mid ?? null);
+    if (mids.some((m) => m == null)) return null;
+    const ins = midAt((r) => r.insured);
+    return {
+      demand: mids[0]!, upTo1m: mids[1]!, m1to3: mids[2]!, m3to12: mids[3]!, over1y: mids[4]!,
+      insured: ins?.mid ?? null, n: midAt((r) => r.demand)?.n ?? 0,
+    };
+  })();
+  const depositPlace = depositLatest ? placeIn(depositPanel, depositLatest.period, (r) => r.withinMonth) : null;
+  const relatedOwn = relatedPanel.filter((r) => r.bank_ticker === ticker);
+  const relatedLatest = relatedOwn.at(-1) ?? null;
+  const relatedBand = relatedLatest ? bandFor(relatedPanel, (r) => r.pctLoans) : null;
+  const relatedPlace = relatedLatest ? placeIn(relatedPanel, relatedLatest.period, (r) => r.pctLoans) : null;
   // Market-risk (CAMELS S) section inputs.
   const hasMarketRisk =
     (!!perfLatest &&
@@ -1552,6 +1588,21 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         </div>
       )}
 
+      {/* ── How quickly deposits can leave (audited deposit-maturity note) ── */}
+      {tab === "risk" && depositLatest && (
+        <div className="mb-8">
+          <DepositProfilePanel
+            bankName={bankDisplayName(ticker)}
+            rows={depositOwn}
+            peerLatest={depositPeer}
+            rankLabel={depositPlace?.rankLabel ?? null}
+            field={depositPlace?.field ?? 0}
+            band={depositBand?.rows ?? null}
+            universe={depositBand?.universe ?? null}
+          />
+        </div>
+      )}
+
       {/* ── Financials ────────────────────────────────────────────────────
           The page's core: the SHAPE layer (composition / waterfall / flow) above
           the standardized BS / IS / CF tables, with the lens + statement controls. */}
@@ -1819,6 +1870,17 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
           <Section title={tx("Ownership")} contentClassName="">
             <OwnershipSummary rows={ownership} />
           </Section>
+          {relatedLatest && (
+            <RelatedLendingPanel
+              bankName={bankDisplayName(ticker)}
+              rows={relatedOwn}
+              peerMid={relatedBand?.rows.find((b) => b.period === relatedLatest.period)?.mid ?? null}
+              rankLabel={relatedPlace?.rankLabel ?? null}
+              field={relatedPlace?.field ?? 0}
+              band={relatedBand?.rows ?? null}
+              universe={relatedBand?.universe ?? null}
+            />
+          )}
         </div>
       )}
 
