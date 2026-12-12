@@ -178,7 +178,10 @@ export default function Register({ rows, groups, latest, youngQuarters = 12, cap
   };
 
   // The header stays under the site bar while the 45 rows scroll past it.
-  const head = "sticky top-[var(--nav-h)] z-10 whitespace-nowrap border-b border-border bg-card px-3 pb-2.5 pt-3 align-bottom text-[12px] font-medium";
+  // Below lg the table sits in a horizontal scroller, which becomes the
+  // sticky container: an offset there pushed the header down over the first
+  // group row, so it pins at 0 (sticky only for the left-pinned Bank cell).
+  const head = "sticky top-0 lg:top-[var(--nav-h)] z-10 whitespace-nowrap border-b border-border bg-card px-3 pb-2.5 pt-3 align-bottom text-[12px] font-medium";
   const num = "border-b border-hair px-3 py-2.5 text-right text-[13px] tabular-nums";
 
   /** A bank row: a plain function, so a re-sort reorders rows instead of

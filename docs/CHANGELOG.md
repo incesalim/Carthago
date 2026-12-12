@@ -6,6 +6,12 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-12 — Banks list: phone header no longer covers the first group
+
+- Below lg the register sits in a horizontal scroller, which is the sticky
+  container there; the header's site-bar offset pushed it down over the State
+  group row. It now pins at 0 below lg and under the site bar on desktop.
+
 ### 2026-12-12 — Masthead and search (overhaul direction A)
 
 - One 60px masthead: the mark, five routes (Sector, Banks, Compare, Markets, More; Compare links straight to its page), a search box and the language switch. The per-section link row under the bar is gone; its pages are in each menu, and sector links still carry `?asof`. A page with sub-pages (Economy, Non-bank, News) keeps its one sub-page row.
