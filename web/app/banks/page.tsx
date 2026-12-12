@@ -24,7 +24,7 @@ import {
 } from "@/app/lib/bank_names";
 import { Vital } from "@/app/components/desk";
 import { median, quantile } from "@/app/lib/heatmap-normalize";
-import { SectorReport, ReportHeader, SectorMetrics, SectorSection, ReportDirectory, SectorFooter } from "@/app/components/sector-report";
+import { SectorReport, ReportHeader, SectorMetrics, ReportDirectory, SectorFooter } from "@/app/components/sector-report";
 import Register, { type RegisterRow } from "./Register";
 
 export const dynamic = "force-dynamic";
@@ -172,12 +172,17 @@ export default async function BanksPage() {
       <ReportHeader
         crumbs={[{ label: "Banks" }]}
         title="Banks"
-        description="Every bank in Türkiye, from its audited quarterly filings: size, returns, asset quality and capital, ranked within its ownership group."
         record={<>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(quarterLabel(through))}</b>{" · "}{late.length > 0
           ? tx("{0} of {1} banks have filed it; still on an earlier quarter: {2}", { 0: filed.length, 1: rows.length, 2: late.map((r) => r.name).join(", ") })
           : tx("all {0} banks have filed it", { 0: rows.length })}</>}
-        observations={[{ cadence: "quarterly", asOf: quarterLabel(through), source: "BRSA quarterly reports, solo" }]}
       />
+
+
+      {/* The list comes first: a reader looking for a bank finds the box
+          within the first screen; the aggregates follow. */}
+      <section id="register" aria-label={tx("All banks")}>
+        <Register rows={rows} groups={groups} latest={through} maxPeriods={maxPeriods} youngQuarters={YOUNG_QUARTERS} caption={tx("Ratios at {0}. Group rows show the group’s total assets and its median ratios, so each bank reads against its own peers.", { 0: quarterLabel(record) })} />
+      </section>
 
       <SectorMetrics>
         <Vital
@@ -227,13 +232,6 @@ export default async function BanksPage() {
         />
       </SectorMetrics>
 
-      <SectorSection
-        id="register"
-        title="All banks"
-        description={tx("Ratios at {0}. Group rows show the group’s total assets and its median ratios, so each bank reads against its own peers.", { 0: quarterLabel(record) })}
-      >
-        <Register rows={rows} groups={groups} latest={through} maxPeriods={maxPeriods} youngQuarters={YOUNG_QUARTERS} />
-      </SectorSection>
 
       <ReportDirectory
         title="Related"
