@@ -1,0 +1,136 @@
+name: Build audit note summaries
+run-name: ${{ inputs.publish && 'Build audit note summaries (publish)' || 'Build audit note summaries (preview)' }}
+
+# Reduces three locally minted audit notes — deposits by maturity band,
+# deposits inside / above the insurance limit, loans to the bank's own risk
+# group — to a few figures per filing (bank_audit_note_summary) for the site.
+#
+# The fleet capture ledger (R2 state/bank_audit_capture.db.gz, built by
+# backfill-document-capture.yml) → build_document_tables → the three
+# graduation builders → build_note_summaries.py. Nothing but the small
+# summary table reaches D1, and only the filings whose values changed: the
+# notes lane DB keeps derived_at and push_to_d1's partition digests between
+# runs (state/bank_audit_notes.db.gz). The audit snapshot is read, never
+# written. Manual only; run it after a capture backfill picks up new filings.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Push changed filings to D1 and save the notes snapshot (off = preview, no writes)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bddk-audit
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Audit notes → summaries → D1
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      PYTHONIOENCODING: utf-8
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Resolved scope
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          if [ "$PUBLISH" = "true" ]; then
+            echo "PUBLISH: changed filings go to D1 bank_audit_note_summary; notes snapshot saved to R2"
+          else
+            echo "PREVIEW: report only — no D1, no R2 writes"
+          fi
+
+      - name: Fetch the capture ledger, the audit snapshot and the notes snapshot
+        run: |
+          python - <<'PY'
+          import gzip, shutil, pathlib
+          from src.audit_reports import r2_storage
+          from src.pipeline.snapshots import CURRENT_KEYS
+          data = pathlib.Path("data"); data.mkdir(exist_ok=True)
+          wanted = {"capture": "bank_audit_capture.db", "audit": "bank_audit.db", "notes": "bank_audit_notes.db"}
+          for lane, name in wanted.items():
+              key = CURRENT_KEYS[lane]
+              if not r2_storage.exists(key):
+                  if lane == "notes":
+                      print(f"{key}: none yet — first run starts an empty notes DB")
+                      continue
+                  raise SystemExit(f"{key} is missing from R2")
+              gz = data / (name + ".gz")
+              size = r2_storage.download_to(key, gz)
+              with gzip.open(gz, "rb") as s, open(data / name, "wb") as d:
+                  shutil.copyfileobj(s, d)
+              gz.unlink()
+              print(f"{key}: {size/1e6:.1f} MB → data/{name} {(data / name).stat().st_size/1e6:.1f} MB")
+          PY
+
+      - name: Derive the document tables and mint the three notes
+        run: |
+          python scripts/graduations/build_document_tables.py \
+            --capture-db data/bank_audit_capture.db --out-db data/bank_audit_tables.db
+          rm data/bank_audit_capture.db
+          python scripts/graduations/build_deposit_maturity_full.py \
+            --tables-db data/bank_audit_tables.db --audit-db data/bank_audit.db --write
+          python scripts/graduations/build_deposit_insurance_full.py --tables-db data/bank_audit_tables.db --write
+          python scripts/graduations/build_risk_group_full.py --tables-db data/bank_audit_tables.db --write
+
+      - name: Summarise
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          args=(--tables-db data/bank_audit_tables.db --out-db data/bank_audit_notes.db)
+          [ "$PUBLISH" = "true" ] && args+=(--write)
+          python scripts/build_note_summaries.py "${args[@]}"
+
+      - name: Setup Node (for wrangler)
+        if: inputs.publish
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Push changed filings to D1
+        if: inputs.publish
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        # derived_at moves only for partitions whose values changed, and the
+        # partition digests in the notes DB skip anything already in D1.
+        run: >
+          python scripts/push_to_d1.py --db data/bank_audit_notes.db --hours 168
+          --only-tables bank_audit_note_summary --lane notes --skip-unchanged-partitions
+
+      - name: Save the notes snapshot to R2
+        if: inputs.publish
+        # After the D1 push succeeds, so the snapshot carries its confirmed digests.
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from src.pipeline.snapshots import publish_snapshot
+          publish_snapshot(Path("data/bank_audit_notes.db"), "notes")
+          PY
+
+      - name: Notify on failure
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python scripts/notify.py "❌ ${{ github.workflow }} failed — ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
