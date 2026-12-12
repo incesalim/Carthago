@@ -89,9 +89,16 @@
 }
 @container (min-width: 1100px) {
   .layout[data-sector-trend-mode="groups"] { grid-template-columns: minmax(0, 1fr); }
-  .layout[data-sector-trend-mode="groups"] .facets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Three across on a six-track grid, so a short last row (five panels: 3 + 2)
+     splits the full width instead of leaving a hole. */
+  .layout[data-sector-trend-mode="groups"] .facets { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .layout[data-sector-trend-mode="groups"] .facets > .facet { grid-column: span 2; }
+  .layout[data-sector-trend-mode="groups"] .facets > .facet:nth-last-child(-n+2):nth-child(3n+1),
+  .layout[data-sector-trend-mode="groups"] .facets > .facet:nth-last-child(-n+2):nth-child(3n+1) + .facet { grid-column: span 3; }
+  .layout[data-sector-trend-mode="groups"] .facets > .facet:last-child:nth-child(3n+1) { grid-column: span 6; }
   /* Two or four panels go two across (taller), never three with one left over. */
   .layout[data-sector-trend-mode="groups"] .facets:is([data-count="2"], [data-count="4"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); --sector-chart-facet-height: 220px; }
+  .layout[data-sector-trend-mode="groups"] .facets:is([data-count="2"], [data-count="4"]) > .facet { grid-column: auto; }
 }
 @container (max-width: 420px) {
   .entryValue { font-size: 16px; }
