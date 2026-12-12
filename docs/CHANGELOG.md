@@ -6,6 +6,13 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-11 — Bank ownership: residual and total rows read once, never as free float
+
+- **Raw labels (D1, read-only).** The shareholder grid carries four aggregate spellings: `TOPLAM` (18 banks), `Toplam (Total)` (12), `Diğer (Other)` (12), `Diğer` (6). The bank page, the Ownership tab and the `/ownership` graph each had their own regex for them; they now share one reader, `web/app/lib/kap-labels.ts` (`isTotalRow`, `isResidualHolder`, `disclosedShareholders`, `largestDisclosedShareholder`), which folds Turkish and ASCII spellings, whitespace and an English gloss, and matches exactly so a genuine name ("Diğer Holding A.Ş.", "TOTAL S.A.") is never dropped.
+- **Not free float.** The "Diğer" row is what the named holders leave of 100%. It is now "Other shareholders, not named" with a note that it is not a measure of free float (the earlier entry today read it *as* free float; that framing is withdrawn). `kap_ownership` holds no `free_float` item rows at present, so the site shows no free-float figure.
+- **Bank page.** "Owner" is now "Largest disclosed shareholder", ranked by disclosed share: the residual and total never rank, a missing ratio is unknown rather than 0, a 0% holder is never crowned, and holders tied at the top are all named. A totals-only or residual-only grid says no shareholder is named; a bank with no KAP rows says so without claiming it did not file.
+- **Ownership tab.** "Disclosed shareholders" (KAP's grid also names index funds below 5%, and the non-listed form names every holder), with the KAP filing date; holders largest first (PASHA files its 71.7% holder last); a missing ratio prints "—" with no bar; a positive share under 0.05% prints "<0.1%", not "0.0%"; Turkish figures read "%40,8". Holder names keep initialisms in capitals (BIST, HSBC, LLC) and a name filed in mixed case keeps its own casing.
+
 ### TSKB and ALBRK equity tables: BDDK's Turkish copies replace the English ones (2026-12-12)
 
 - **Source switch (7 filings).** TSKB consolidated 2022Q1, 2023Q1, 2023Q3, 2024Q1, 2024Q2, 2024Q3 and ALBRK 2025Q1 unconsolidated were stored as the banks' English translations, whose equity-change tables do not read. At Salim's request `audit_report_urls.json` now points them at BDDK's registry zips, with the previous URL under `_source_url_history`.
