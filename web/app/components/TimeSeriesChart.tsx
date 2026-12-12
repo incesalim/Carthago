@@ -167,7 +167,7 @@ export default function TimeSeriesChart({
       : undefined;
 
   const body = (
-    <div ref={ref}>
+    <div ref={ref} className="chart-split">
       <ChartData
         table={wideToTable(
           data,
@@ -175,6 +175,7 @@ export default function TimeSeriesChart({
           labels.map((l) => ({ key: l, label: l })),
         )}
       />
+      <div data-chart-split>
       <ChartReadout
         heading={heading}
         focused={focus != null}
@@ -265,6 +266,7 @@ export default function TimeSeriesChart({
             })}
           </LineChart>
         </ResponsiveContainer>
+      </div>
       </div>
     </div>
   );

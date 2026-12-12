@@ -6,6 +6,21 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-12 — One 1280px column, charts with a chart's proportions, larger text
+
+- The site column (`--page-max`) is 1280px everywhere, not 1560px: the header,
+  bank pages, Compare, Economy and every report now line up with the front
+  frame. Six key figures sit three to a row.
+- `SectorTrend`: beside a rail the plot takes the rail's height (320–440px)
+  instead of a 320px strip over an empty band; a full-width card with one to
+  three series puts its readout beside the plot from 1000px, so the plot is
+  about 2.6:1, not a 3.9:1 ribbon. `TimeSeriesChart` and `TrendChart` do the
+  same from a 1000px card (`.chart-split` in globals.css): Economy's reserves
+  chart was 1514×320.
+- Report text one step up: reading text 15px, secondary lines and readout
+  labels 14px, readout notes 13px. DESIGN.md gains a "Measure and proportion"
+  section.
+
 ### 2026-12-12 — Charts no longer jump as the pointer crosses the first periods
 
 - Small multiples: the change line under each facet title ("+1.3 pp on the

@@ -2,9 +2,9 @@
 .body { width: 100%; max-width: none; container-type: inline-size; }
 .layout { display: grid; gap: 24px; min-width: 0; }
 .histories { min-width: 0; }
-.plot { height: var(--sector-chart-height, var(--sector-plot-height, 340px)); min-width: 0; }
+.plot { position: relative; height: var(--sector-chart-height, var(--plot-fallback, 320px)); min-width: 0; }
 .rail { min-width: 0; border-top: 1px solid var(--border); padding-top: 18px; }
-.railHeading { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin-bottom: 8px; font-size: 14px; line-height: 1.5; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.railHeading { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin-bottom: 8px; font-size: 15px; line-height: 1.5; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .railHeading[data-focus] { color: var(--foreground); font-weight: 500; }
 .entries { display: grid; grid-template-columns: 1fr; }
 .entry { min-width: 0; width: 100%; padding: 13px 0 11px; border-bottom: 1px solid var(--hair); text-align: left; cursor: pointer; transition: opacity 120ms; }
@@ -13,13 +13,13 @@
 .entry:focus-visible, .facetTitle:focus-visible, .reset:focus-visible { outline: 2px solid var(--foreground); outline-offset: 4px; border-radius: 2px; }
 .entryHeading { display: flex; gap: 9px; align-items: baseline; }
 .keyMark { display: inline-block; flex: 0 0 12px; width: 12px; height: 3px; align-self: center; border-radius: 1px; }
-.entryName { flex: 1; font-size: 14px; line-height: 1.4; color: var(--foreground); overflow-wrap: anywhere; }
+.entryName { flex: 1; font-size: 15px; line-height: 1.4; color: var(--foreground); overflow-wrap: anywhere; }
 .entryValue { flex-shrink: 0; font-size: 17px; line-height: 1.4; font-weight: 600; font-family: var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: -.01em; color: var(--foreground); white-space: nowrap; }
 .entry[data-hero] .entryName, .entry[data-hero] .entryValue { font-weight: 700; }
 .dotTrack { display: block; position: relative; height: 1px; margin: 13px 5px 7px 21px; background: var(--border); }
 .dot { position: absolute; top: -4px; width: 9px; height: 9px; border-radius: 50%; transform: translateX(-50%); }
 .referenceTick { position: absolute; top: -4px; height: 9px; border-left: 1px dashed; }
-.entryNote { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 9px 0 0 21px; font-size: 13px; line-height: 1.45; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.entryNote { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 9px 0 0 21px; font-size: 14px; line-height: 1.45; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .railScale { display: flex; justify-content: space-between; margin: 12px 0 0 21px; font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .reset { margin: 14px 0 0 21px; font-size: 14px; color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .references { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-bottom: 12px; font-size: 13px; line-height: 1.5; color: var(--muted-foreground); }
@@ -37,7 +37,7 @@
 .facetNote { display: flex; flex-wrap: nowrap; gap: 0 12px; min-height: 1.45em; margin: 2px 0 0 21px; overflow: hidden; font-size: 13px; line-height: 1.45; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .facetNote > span { white-space: nowrap; }
 .facetNote > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.facetTitle { display: flex; width: 100%; gap: 9px; align-items: baseline; font-size: 14px; line-height: 1.5; font-weight: 600; color: var(--foreground); text-align: left; cursor: pointer; }
+.facetTitle { display: flex; width: 100%; gap: 9px; align-items: baseline; font-size: 15px; line-height: 1.5; font-weight: 600; color: var(--foreground); text-align: left; cursor: pointer; }
 .facetTitle[aria-pressed="true"] .facetName { text-decoration: underline; text-underline-offset: 4px; }
 .facetTitle .keyMark { align-self: center; }
 .facetPlot { height: var(--sector-chart-facet-height, 192px); margin-top: 4px; }
@@ -66,6 +66,22 @@
 @container (min-width: 900px) {
   .layout:not([data-compact]):not([data-sector-trend-mode="groups"]) { grid-template-columns: minmax(0, 1fr) minmax(270px, .38fr); gap: 28px; }
   .layout:not([data-compact]) .rail { border-top: 0; border-left: 1px solid var(--border); padding-top: 3px; padding-left: 24px; }
+  /* Beside a rail the plot takes the rail's height (within bounds) instead of
+     a fixed 320px strip with an empty band under it. The chart is lifted out
+     of flow so its own drawn height never feeds back into the row. */
+  .layout:not([data-compact]):not([data-sector-trend-mode="groups"]) .histories { display: flex; flex-direction: column; }
+  .layout:not([data-compact]):not([data-sector-trend-mode="groups"]) .plot { flex: 1 0 auto; height: auto; min-height: var(--sector-chart-height, var(--plot-fallback, 320px)); max-height: 440px; }
+  .layout:not([data-compact]):not([data-sector-trend-mode="groups"]) .plot > :global(.recharts-responsive-container) { position: absolute; inset: 0; }
+}
+/* A full-width card with one to three series: the readout stands beside the
+   plot, not above it, so the plot keeps a chart's proportions (about 2.6:1)
+   rather than running the card's whole width as a 4:1 ribbon. */
+@container (min-width: 1000px) {
+  .layout[data-compact] { grid-template-columns: minmax(0, 1fr) 232px; gap: 32px; align-items: start; }
+  .layout[data-compact] .rail { grid-column: 2; grid-row: 1; padding: 2px 0 0 24px; border-left: 1px solid var(--border); }
+  .layout[data-compact] .entries { flex-direction: column; flex-wrap: nowrap; gap: 20px; }
+  .layout[data-compact] .entry { width: 100%; }
+  .layout[data-compact] .plot { height: max(var(--sector-chart-height, 320px), 360px); }
 }
 @container (min-width: 1100px) {
   .layout[data-sector-trend-mode="groups"] { grid-template-columns: minmax(0, 1fr); }

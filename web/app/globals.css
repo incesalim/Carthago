@@ -221,7 +221,7 @@
     scroll-padding-top: var(--nav-h);
     /* The page grid: the header and every page share one left and right edge. */
     --page-pad: clamp(20px, 2.5vw, 44px);
-    --page-max: 1560px;
+    --page-max: 1280px;
   }
 
   body {
@@ -285,6 +285,17 @@
   max-width: calc(var(--page-max) + 2 * var(--page-pad));
   margin-inline: auto;
   padding-inline: var(--page-pad);
+}
+
+/* Chart kit: on a wide card (1000px and up) the readout stands beside the
+   plot instead of above it, so a full-width line chart keeps a chart's
+   proportions (about 2.6:1) rather than running as a 4:1 ribbon. */
+.chart-split { container-type: inline-size; }
+@container (min-width: 1000px) {
+  .chart-split > [data-chart-split] { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 0 32px; align-items: start; }
+  .chart-split > [data-chart-split] > [data-chart-readout] { grid-column: 2; grid-row: 1; margin: 0; padding: 2px 0 0 24px; border-left: 1px solid var(--border); }
+  .chart-split > [data-chart-split] > [data-chart-readout] [role="group"] { flex-direction: column; flex-wrap: nowrap; row-gap: 16px; }
+  .chart-split > [data-chart-split] > [data-chart-plot] { grid-column: 1; grid-row: 1; height: max(var(--sector-chart-height, 320px), 360px) !important; }
 }
 
 /* Chart kit: isolating a series (legend or rail hover) eases the other lines

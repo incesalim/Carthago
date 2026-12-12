@@ -183,6 +183,25 @@ edge), both from `chart-theme.ts`. Never hand a value y-axis a hard-coded width:
 them. A CATEGORY y-axis (BarByBank's bank names) is content, not scale furniture —
 it keeps its own explicit width.
 
+### Measure and proportion (2026-12-12)
+
+One column for the whole site: `--page-max` is 1280px, the width of the front
+frame, so the header, the openings and every report below them share one left
+and right edge. Wider screens get margin, not wider charts. Inside it, size each
+mark to its content, as a well-made financial page does:
+
+- **A line chart keeps a chart's proportions**, about 1.8:1 to 2.8:1 for the
+  plot. Never a full-width 4:1 ribbon: on a full-width card the readout or rail
+  stands beside the plot (`SectorTrend` does this from a 900px card with a
+  rail, from 1000px with one to three series; `TimeSeriesChart` and
+  `TrendChart` from a 1000px card via `.chart-split`), and beside a rail the plot takes
+  the rail's height, 320–440px, instead of leaving an empty band under it.
+- **A bar list caps its track** (`Attribution` at 880px), so a value is never
+  a screen-width away from its label.
+- **Reading text is 15px**, secondary lines and readout labels 14px, notes and
+  sources 13px, axis ticks 13px. Nothing a reader needs is set smaller.
+- Six key figures take three columns, two rows; prose stops at 80ch.
+
 ### Sector chart dimensions
 
 The sector workspace sets one plot-height contract: full-width histories 320px,
@@ -309,8 +328,8 @@ profitability starts with returns and margins; market risk separates currency
 positions, repricing and scenarios. Use the financial terms themselves, never
 internal Now/Drivers/Evidence labels. Cross-links belong after the analysis.
 
-Use 32–36px page titles, 22–24px chapter headings, 17–18px chart titles, 13–15px
-explanatory copy and 12px source notes. Familjen Grotesk carries prose and headline
+Use 32–36px page titles, 22–24px chapter headings, 17–18px chart titles, 14–15px
+explanatory copy and 13px source notes. Familjen Grotesk carries prose and headline
 figures; compact data comparisons take tabular figures. Normal chart axes use 14px,
 constrained facets 12px. Full series names and exact values belong in HTML outside
 the plot. Do not shrink or truncate them to make a chart fit. Use 20–24px panel
