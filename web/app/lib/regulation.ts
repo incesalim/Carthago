@@ -886,7 +886,8 @@ export interface CapTracker {
 /**
  * Sector loan growth over eight weeks, set against each cap.
  *
- * Rolling: balance at week t over the balance 56 days earlier, paired by DATE.
+ * Rolling: balance at week t over the print nearest 56 days earlier (±3 days,
+ * for holiday-shifted weeks), paired by DATE.
  * TCMB counts fixed eight-week cycles bank by bank; the rolling sector figure is
  * the pace, not the compliance test. Commercial balances include the exempt
  * loans (export, investment, agriculture, tradesmen, KOSGEB, CGF), so those
@@ -964,13 +965,26 @@ export async function capTracker(items: NewsItem[]): Promise<CapTracker> {
   const timelines = capTimelines(capChanges(items));
   const capKeyOf: Record<CapTrackCode, CapKey> = { gplveh: "gpl", sme: "sme", nonsme: "nonsme", fx: "fx" };
   const codes: CapTrackCode[] = ["gplveh", "sme", "nonsme", "fx"];
-  const dates = [...byDate.keys()].sort().filter((d) => d >= CAP_REGIME_START);
+  const allDates = [...byDate.keys()].sort();
+  const dates = allDates.filter((d) => d >= CAP_REGIME_START);
+  // Holidays move a print a day or two (2026-03-19, 04-30, 05-26), so the
+  // base is the print nearest to 56 days back, within three days either way.
+  const baseFor = (d: string): string | null => {
+    const target = Date.parse(d) - 56 * 86_400_000;
+    let best: string | null = null;
+    let gap = 3.5 * 86_400_000;
+    for (const c of allDates) {
+      const g = Math.abs(Date.parse(c) - target);
+      if (g < gap) { gap = g; best = c; }
+    }
+    return best;
+  };
   const out = empty;
   for (const d of dates) {
-    const base = new Date(Date.parse(d) - 56 * 86_400_000).toISOString().slice(0, 10);
+    const base = baseFor(d);
     for (const code of codes) {
       const now = level(d, code);
-      const then = level(base, code);
+      const then = base == null ? null : level(base, code);
       const value = now != null && then != null && then > 0 ? (100 * now) / then - 100 : null;
       out.data.push({ period: d, bank_type_code: code, value });
       out.limits[code].push({ period: d, value: capAt(timelines.get(capKeyOf[code]), d) });

@@ -39,6 +39,7 @@ data it already holds.
 - /regulation#caps now charts sector loan growth over a rolling eight weeks
   against the cap in force on each date: consumer general-purpose & vehicle,
   TL SME, TL non-SME and FX loans (in US dollars). Weekly bulletin, sector;
+  the base is the print nearest 56 days back (±3 days, for holiday weeks);
   overdraft is left out because its cap applies to limits, which BDDK does
   not publish. Mirrors TCMB FSR (Nov 2026) Table IV.1.1 and charts IV.1.5–6.
 - The caps table was stale: it read only the latest MPC summary that

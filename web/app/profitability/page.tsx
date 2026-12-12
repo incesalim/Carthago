@@ -411,8 +411,8 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
   })}
   source={tx("Source: banks' audited BRSA filings (unconsolidated), TCMB EVDS CPI · Takasbank excluded")}
   asOf={roeLatest.period} />)}
-{roeDist.trend.length > 0 && (<SectorTrend data={roeDist.trend}
-  seriesLabels={{ below: "Earning less than inflation", loss: "Loss-making" }}
+{roeDist.trend.length > 0 && (<SectorTrend data={roeDist.trend.filter((r) => r.bank_type_code === "below")}
+  seriesLabels={{ below: "Earning less than inflation" }}
   title={tx("Asset share with ROE under inflation")}
   description={tx("Asset-weighted share of banks whose ROE is below annual CPI, losses included, each quarter. A sector average can look healthy while a large part of the balance sheet loses value in real terms.")}
   source={tx("Source: banks' audited BRSA filings, TCMB EVDS CPI · quarterly")}
