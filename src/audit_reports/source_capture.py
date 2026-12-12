@@ -619,6 +619,22 @@ def _currency_sector_rows(page_text: str, lines: list[str]) -> set[int]:
     return rows if len(named) >= 3 else set()
 
 
+def _cash_sector_heading(text: str) -> bool:
+    """A cash-loan sector heading on the page; the non-cash concentration note
+    ("Information on sectoral risk concentration of non-cash loans") is a
+    different table, and a heading answered nil prints none."""
+    from .loans_by_sector import (_HEADING_PATTERNS, _NONCASH_HINTS, _WRONG_TABLE_HINTS,
+                                  _is_nil_declared_note)
+
+    if _is_nil_declared_note(text):
+        return False
+    for line in text.splitlines():
+        if (any(rx.search(line) for rx in _HEADING_PATTERNS)
+                and not _NONCASH_HINTS.search(line) and not _WRONG_TABLE_HINTS.search(line)):
+            return True
+    return False
+
+
 def _names_three_sectors(lines: list[str]) -> bool:
     """Whether a page carries value rows for at least three named BRSA sectors."""
     from .loans_by_sector import _LABEL_RX, _SECTOR_LABELS
@@ -702,10 +718,8 @@ def _capture_lane(
     # A capture-only run (report=None) keeps the conservative classification.
     no_sector_table = False
     if lane == "loans_by_sector" and report is not None and sector_lines is None:
-        from .loans_by_sector import _page_has_sector_heading
-
         no_sector_table = (not _report_pages(report, lane)
-                           and not any(_page_has_sector_heading(texts[page - 1])
+                           and not any(_cash_sector_heading(texts[page - 1])
                                        for page in pages if 1 <= page <= len(texts))
                            and not any(_names_three_sectors(lines)
                                        for lines in retained_lines.values()))
