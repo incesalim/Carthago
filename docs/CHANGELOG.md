@@ -6,6 +6,12 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-12 — Masthead and search (overhaul direction A)
+
+- One 60px masthead: the mark, five routes (Sector, Banks, Compare, Markets, More; Compare links straight to its page), a search box and the language switch. The per-section link row under the bar is gone; its pages are in each menu, and sector links still carry `?asof`. A page with sub-pages (Economy, Non-bank, News) keeps its one sub-page row.
+- Search (`lib/site-search.ts`, `components/search/SiteSearch.tsx`) finds banks by ticker, name, alias, Turkish or unaccented spelling; measures by their common names in both languages (NPL/TGA, CAR/SYR, ROE, NIM, LDR, LCR, inflation/TÜFE…) and sends them to their chapter; pages by title. Combobox keyboard model, "/" to focus. On a phone the box sits in the bar and the results open as a full-width sheet; language and theme move into the menu.
+- Banks list: the list and its filter come first (filter within 200px of the top on a 390px phone), the key indicators after it; on a phone the table shows the bank and one figure chosen from a menu; filter, arrangement, sort and that figure are kept in the URL so Back returns to the same list. `ReportHeader` takes an optional description and drops a lone crumb that repeats the title.
+
 ### TSKB and ALBRK equity tables: BDDK's Turkish copies replace the English ones (2026-12-12)
 
 - **Source switch (7 filings).** TSKB consolidated 2022Q1, 2023Q1, 2023Q3, 2024Q1, 2024Q2, 2024Q3 and ALBRK 2025Q1 unconsolidated were stored as the banks' English translations, whose equity-change tables do not read. At Salim's request `audit_report_urls.json` now points them at BDDK's registry zips, with the previous URL under `_source_url_history`.

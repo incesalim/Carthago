@@ -24,7 +24,7 @@
  * plain elements so a re-sort never remounts the table and jumps the page.
  */
 import { useText } from "@/i18n/use-text";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { median } from "@/app/lib/heatmap-normalize";
 import { normalizeSearchText } from "@/app/lib/search-text";
@@ -60,6 +60,8 @@ interface Props {
   maxPeriods?: number;
   /** Fewer quarters than this marks a bank as new: its ratios can be extreme. */
   youngQuarters?: number;
+  /** One line on what the figures are, printed above the footnote. */
+  caption?: string;
 }
 
 type SortKey = "assets" | "roe" | "npl" | "nim" | "car";
@@ -92,12 +94,45 @@ const quarter = (p: string) => {
   return m ? `Q${m[2]} ${m[1]}` : p;
 };
 
-export default function Register({ rows, groups, latest, youngQuarters = 12 }: Props) {
+export default function Register({ rows, groups, latest, youngQuarters = 12, caption }: Props) {
   const tx = useText();
   const [query, setQuery] = useState("");
   const [grouped, setGrouped] = useState(true);
   const [sortKey, setSortKey] = useState<SortKey>("assets");
   const [sortDir, setSortDir] = useState<-1 | 1>(-1);
+  // Phone: the bank and ONE figure, switchable (index into COLUMNS).
+  const [phoneCol, setPhoneCol] = useState(0);
+  const [restored, setRestored] = useState(false);
+
+  // The reader's filter, arrangement, sort and phone figure live in the URL,
+  // so Back and a shared link return to the same list.
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    const q = sp.get("q");
+    const sk = sp.get("sort") as SortKey | null;
+    const col = Number(sp.get("col"));
+    /* eslint-disable react-hooks/set-state-in-effect */
+    if (q) setQuery(q);
+    if (sp.get("view") === "size") setGrouped(false);
+    if (sk && COLUMNS.some((c) => c.key === sk)) setSortKey(sk);
+    if (sp.get("dir") === "asc") setSortDir(1);
+    if (Number.isInteger(col) && col > 0 && col < COLUMNS.length) setPhoneCol(col);
+    setRestored(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+  useEffect(() => {
+    if (!restored) return;
+    const sp = new URLSearchParams(window.location.search);
+    const set = (k: string, v: string | null) => (v ? sp.set(k, v) : sp.delete(k));
+    set("q", query.trim() || null);
+    set("view", grouped ? null : "size");
+    set("sort", sortKey === "assets" ? null : sortKey);
+    set("dir", sortDir === 1 ? "asc" : null);
+    set("col", phoneCol ? String(phoneCol) : null);
+    const qs = sp.toString();
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`);
+  }, [restored, query, grouped, sortKey, sortDir, phoneCol]);
+  const onPhone = (i: number) => (i === phoneCol ? "" : "max-sm:hidden");
 
   // Share and concentration are over the LENDING banks only — counting a CCP's
   // custody balances as market share would be a category error.
@@ -157,7 +192,7 @@ export default function Register({ rows, groups, latest, youngQuarters = 12 }: P
     return (
       <tr key={r.ticker} className="group transition-colors duration-100 hover:bg-accent/60">
         {/* Phone: the bank column stays put while the figures scroll under it. */}
-        <td className="border-b border-hair bg-card py-2 pl-5 pr-3 max-lg:sticky max-lg:left-0 max-lg:z-[1] max-sm:max-w-[168px] max-sm:pl-4">
+        <td className="border-b border-hair bg-card py-2 pl-5 pr-3 max-lg:sticky max-lg:left-0 max-lg:z-[1] max-sm:pl-4">
           <Link href={`/banks/${r.ticker}`} className="flex items-center gap-3 outline-none focus-visible:underline" title={tx("Open {0}", {0: r.name})}>
             {rank != null && (
               <span className="w-5 shrink-0 text-right text-[12px] tabular-nums text-faint">{tx(rank)}</span>
@@ -190,8 +225,8 @@ export default function Register({ rows, groups, latest, youngQuarters = 12 }: P
             </span>
           </Link>
         </td>
-        <td className={`${num} text-foreground`}>{tx(bn(r.assets))}</td>
-        <td className="border-b border-hair px-3 py-2.5">
+        <td className={`${num} text-foreground ${onPhone(0)}`}>{tx(bn(r.assets))}</td>
+        <td className={`border-b border-hair px-3 py-2.5 ${onPhone(1)}`}>
           <div className="flex items-center justify-end gap-2.5">
             <span className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted max-sm:hidden">
               <span
@@ -204,10 +239,10 @@ export default function Register({ rows, groups, latest, youngQuarters = 12 }: P
             </span>
           </div>
         </td>
-        <td className={`${num} ${tone(r.roe)}`}>{tx(p1(r.roe))}</td>
-        <td className={`${num} ${tone(r.npl)}`}>{tx(p2(r.npl))}</td>
-        <td className={`${num} ${tone(r.nim)}`}>{tx(p2(r.nim))}</td>
-        <td className={`${num} pr-5 ${tone(r.car)}`}>{tx(pts(r.car))}</td>
+        <td className={`${num} ${tone(r.roe)} ${onPhone(2)}`}>{tx(p1(r.roe))}</td>
+        <td className={`${num} ${tone(r.npl)} ${onPhone(3)}`}>{tx(p2(r.npl))}</td>
+        <td className={`${num} ${tone(r.nim)} ${onPhone(4)}`}>{tx(p2(r.nim))}</td>
+        <td className={`${num} pr-5 ${tone(r.car)} ${onPhone(5)}`}>{tx(pts(r.car))}</td>
       </tr>
     );
   };
@@ -226,12 +261,12 @@ export default function Register({ rows, groups, latest, youngQuarters = 12 }: P
             {tx(list.length === 1 ? "1 bank" : "{0} banks", {0: list.length})}<span className="max-sm:hidden">{" · "}{tx("total assets, median ratios")}</span>
           </span>
         </td>
-        <td className={med}>{tx(bn(a))}</td>
-        <td className={med}>{tx(total ? ((a / total) * 100).toFixed(1) : "—")}</td>
-        <td className={med}>{tx(p1(m("roe")))}</td>
-        <td className={med}>{tx(p2(m("npl")))}</td>
-        <td className={med}>{tx(p2(m("nim")))}</td>
-        <td className={`${med} pr-5`}>{tx(pts(m("car")))}</td>
+        <td className={`${med} ${onPhone(0)}`}>{tx(bn(a))}</td>
+        <td className={`${med} ${onPhone(1)}`}>{tx(total ? ((a / total) * 100).toFixed(1) : "—")}</td>
+        <td className={`${med} ${onPhone(2)}`}>{tx(p1(m("roe")))}</td>
+        <td className={`${med} ${onPhone(3)}`}>{tx(p2(m("npl")))}</td>
+        <td className={`${med} ${onPhone(4)}`}>{tx(p2(m("nim")))}</td>
+        <td className={`${med} pr-5 ${onPhone(5)}`}>{tx(pts(m("car")))}</td>
       </tr>
     );
   };
@@ -242,7 +277,7 @@ export default function Register({ rows, groups, latest, youngQuarters = 12 }: P
     // No overflow clip on the card: it would trap the sticky header. Phones
     // scroll the table sideways inside its own region instead.
     <div className="rounded-[10px] border border-border bg-card">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-t-[10px] border-b border-border px-5 py-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-t-[10px] border-b border-border px-5 py-3 max-sm:px-4">
         <div role="group" aria-label={tx("Arrange banks")} className="inline-flex rounded-md border border-border bg-background p-0.5">
           {(
             [
@@ -274,7 +309,24 @@ export default function Register({ rows, groups, latest, youngQuarters = 12 }: P
         <span className="text-[13px] text-muted-foreground">
           {tx(query.trim() ? tx("{0} of {1} banks", {0: hits.length, 1: rows.length}) : tx("{0} banks", {0: rows.length}))}
         </span>
-        <label className="ml-auto flex h-8 w-full items-center gap-2 rounded-md border border-border bg-background px-2.5 transition-colors focus-within:border-primary sm:w-56">
+        <label className="sm:hidden flex items-center gap-2 text-[13px] text-muted-foreground">
+          {tx("Show")}
+          <select
+            value={phoneCol}
+            onChange={(e) => {
+              const i = Number(e.target.value);
+              setPhoneCol(i);
+              setSortKey(COLUMNS[i].key);
+              setSortDir(COLUMNS[i].key === "npl" ? 1 : -1);
+            }}
+            className="h-8 rounded-md border border-border bg-background px-2 text-[13px] font-medium text-foreground"
+          >
+            {COLUMNS.map((c, i) => (
+              <option key={c.label} value={i}>{tx(c.label)}{c.unit ? ` (${tx(c.unit)})` : ""}</option>
+            ))}
+          </select>
+        </label>
+        <label className="ml-auto flex h-10 w-full items-center gap-2 rounded-md border border-border bg-background px-2.5 transition-colors focus-within:border-primary max-sm:order-first sm:h-8 sm:w-56">
           <Search aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
           <input
             type="search"
@@ -282,18 +334,18 @@ export default function Register({ rows, groups, latest, youngQuarters = 12 }: P
             onChange={(e) => setQuery(e.target.value)}
             placeholder={tx("Find a bank")}
             aria-label={tx("Find a bank")}
-            className="w-full bg-transparent text-[13px] text-foreground placeholder:text-faint focus:outline-none"
+            className="w-full bg-transparent text-[14px] text-foreground placeholder:text-faint focus:outline-none sm:text-[13px]"
           />
         </label>
       </div>
 
       <div className="max-lg:overflow-x-auto" role="region" tabIndex={0} aria-label={tx("Bank register — scrolls horizontally")}>
-        <table className="w-full min-w-[600px] border-collapse text-foreground lg:min-w-[820px]">
+        <table className="w-full border-collapse text-foreground sm:min-w-[600px] lg:min-w-[820px]">
           <thead>
             <tr>
               <th className={`${head} pl-5 text-left text-muted-foreground max-lg:left-0 max-lg:z-20 max-sm:pl-4`}>{tx("Bank")}</th>
               {COLUMNS.map((c, i) => (
-                <th key={c.label} className={`${head} text-right ${i === COLUMNS.length - 1 ? "pr-5" : ""}`}>
+                <th key={c.label} className={`${head} text-right ${i === COLUMNS.length - 1 ? "pr-5" : ""} ${onPhone(i)} max-sm:pr-4`}>
                   <button
                     type="button"
                     onClick={() => clickSort(c.key)}
@@ -333,7 +385,7 @@ export default function Register({ rows, groups, latest, youngQuarters = 12 }: P
         </table>
       </div>
 
-      <p className="border-t border-border px-5 py-3 text-[12px] leading-relaxed text-muted-foreground">{tx("Click a column to rank, a bank to open it. Shares are of the lending banks’ combined assets; Takasbank, a clearing house, holds member collateral and takes no share. A bank that has not filed {0} shows dashes and, in amber, the last quarter it filed. Banks marked New have under three years of filings, so their ratios can be extreme.", {0: quarter(latest)})}</p>
+      <p className="border-t border-border px-5 py-3 text-[12px] leading-relaxed text-muted-foreground">{caption && <>{caption}{" "}</>}{tx("Click a column to rank, a bank to open it. Shares are of the lending banks’ combined assets; Takasbank, a clearing house, holds member collateral and takes no share. A bank that has not filed {0} shows dashes and, in amber, the last quarter it filed. Banks marked New have under three years of filings, so their ratios can be extreme.", {0: quarter(latest)})}</p>
     </div>
   );
 }
