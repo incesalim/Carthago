@@ -6,6 +6,25 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-12 — Regulation: loan growth against the caps; caps read from every TCMB release
+
+- /regulation#caps now charts sector loan growth over a rolling eight weeks
+  against the cap in force on each date: consumer general-purpose & vehicle,
+  TL SME, TL non-SME and FX loans (in US dollars). Weekly bulletin, sector;
+  overdraft is left out because its cap applies to limits, which BDDK does
+  not publish. Mirrors TCMB FSR (Nov 2026) Table IV.1.1 and charts IV.1.5–6.
+- The caps table was stale: it read only the latest MPC summary that
+  restates every cap in prose, so the 11 Nov 2026 release (a table raising
+  four caps) was invisible and the page kept June's ratios. Caps are now
+  parsed from every TCMB document since the eight-week regime began
+  (16 Aug 2025) in all three forms TCMB uses (table, bullets, summary
+  clause), restatements within 60 days are de-duplicated, and each cap runs
+  back to the regime start at the "former ratio" its first change states
+  (`capChanges`, `capTimelines` in `lib/regulation.ts`, tests on the real
+  bodies).
+- `SmallMultiplesTrend` takes optional per-panel `limits`: a dashed step line,
+  with the panel reading the value against it ("Cap 3.5% · 0.4 pp above").
+
 ### 2026-12-12 — Charts hold steady when the pointer moves between them
 
 - Small multiples: moving from one plot to the next crossed a gap or a facet

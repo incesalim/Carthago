@@ -80,6 +80,13 @@ interface Props {
   /** One entity's different measures (a bank's ROE, NIM, CAR): draw every
    *  panel in the hero ink, since a colour per panel would mean nothing. */
   oneInk?: boolean;
+  /** Per panel code, a limit by period (a regulatory cap, a floor): a dashed
+   *  step line, and the panel reads the value against it instead of a change. */
+  limits?: Record<string, { period: string; value: number | null }[]>;
+  /** Names the limit in the key and the panel readout, e.g. "Cap". */
+  limitLabel?: string;
+  /** Names the line in the key when limits are drawn, e.g. "8-week growth". */
+  valueLabel?: string;
 }
 
 const GROUP_ORDER = ["Sector", "State", "Private", "Domestic", "Foreign", "Participation", "Dev & Inv"];
@@ -117,6 +124,9 @@ export default function SmallMultiplesTrend({
   bands,
   bandLabel,
   oneInk = false,
+  limits,
+  limitLabel = "Limit",
+  valueLabel = "Value",
 }: Props) {
   const tx = useText();
   const t = useChartTheme();
@@ -132,6 +142,7 @@ export default function SmallMultiplesTrend({
   const codes = [...originalCodes].sort((a, b) => rank(a) - rank(b));
   const grouped = groupSmallMultipleRows(filtered, codes).map((group) => {
     const byPeriod = new Map((bands?.[group.code] ?? []).map((b) => [b.period, b]));
+    const limitBy = new Map((limits?.[group.code] ?? []).map((l) => [l.period, l.value]));
     return {
       ...group,
       rows: group.rows.map((row) => {
@@ -140,11 +151,13 @@ export default function SmallMultiplesTrend({
           ...row,
           band: b?.lo != null && b?.hi != null ? ([b.lo, b.hi] as [number, number]) : null,
           mid: b?.mid ?? null,
+          limit: limitBy.get(row.period) ?? null,
         };
       }),
     };
   });
   const hasBands = grouped.some((group) => group.rows.some((row) => row.band != null));
+  const hasLimits = grouped.some((group) => group.rows.some((row) => row.limit != null));
 
   // Every panel runs on the same periods, so one focus lines up across them;
   // a period a group did not report is a gap in its line, never a zero.
@@ -154,7 +167,7 @@ export default function SmallMultiplesTrend({
   );
   const aligned = grouped.map((group) => {
     const byPeriod = new Map(group.rows.map((row) => [row.period, row]));
-    return periods.map((period) => byPeriod.get(period) ?? { period, value: null, band: null, mid: null });
+    return periods.map((period) => byPeriod.get(period) ?? { period, value: null, band: null, mid: null, limit: null });
   });
   const { focus, handlers, ref } = usePlotFocus(periods);
   const calendar = isoPeriods(periods);
@@ -167,7 +180,7 @@ export default function SmallMultiplesTrend({
   const values = grouped.flatMap((group) => group.rows.flatMap((row) => row.value == null ? [] : [row.value]));
   // Nice, evenly stepped ticks from the kit's scale; the band counts too.
   const scaleOf = (rows: typeof grouped[number]["rows"][]) =>
-    sectorTrendScale(rows.flat().flatMap((row) => [row.value, ...(row.band ?? [])]), [], zeroLine);
+    sectorTrendScale(rows.flat().flatMap((row) => [row.value, ...(row.band ?? []), row.limit]), [], zeroLine);
   const shared = scaleOf(grouped.map((group) => group.rows));
 
   return (
@@ -180,7 +193,14 @@ export default function SmallMultiplesTrend({
     >
       <ChartData
         table={
-          hasBands
+          hasLimits
+            ? {
+                columns: ["Period", "Series", "Value", limitLabel],
+                rows: grouped.flatMap((group) =>
+                  group.rows.map((row) => [row.period, tx(seriesLabels[group.code]), row.value, row.limit]),
+                ),
+              }
+            : hasBands
             ? {
                 columns: ["Period", "Group", "Value", "Peers, 25th percentile", "Peers, median", "Peers, 75th percentile"],
                 rows: grouped.flatMap((group) =>
@@ -209,6 +229,18 @@ export default function SmallMultiplesTrend({
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block w-4 border-t border-dashed" style={{ borderColor: t.reference }} />
             {tx("Peer median")}
+          </span>
+        </div>
+      )}
+      {hasLimits && (
+        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted-foreground" aria-hidden="true">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-0.5 w-4 rounded bg-foreground" />
+            {tx(valueLabel)}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: t.reference }} />
+            {tx(limitLabel)}
           </span>
         </div>
       )}
@@ -247,7 +279,13 @@ export default function SmallMultiplesTrend({
                     {current?.value != null ? tx(fmt(current.value, decimals)) : "—"}
                   </div>
                   <div className="text-[12px] leading-4 text-muted-foreground">
-                    {focus != null && current?.band
+                    {hasLimits
+                      ? current?.limit != null
+                        ? <>{tx("{0} {1}", { 0: tx(limitLabel), 1: fmt(current.limit, decimals) })}{current.value != null && (
+                            <> · {tx(current.value > current.limit ? "{0} above" : "{0} below", { 0: yFormat === "pct" ? tx("{0} pp", { 0: formatters.raw(Math.abs(current.value - current.limit), decimals) }) : fmt(Math.abs(current.value - current.limit), decimals) })}</>
+                          )}</>
+                        : "—"
+                      : focus != null && current?.band
                       ? tx("Peers {0}–{1}", { 0: fmt(current.band[0], decimals), 1: fmt(current.band[1], decimals) })
                       : delta == null ? "—" : <>{formatChange(delta)} · {tx(deltaLabel)}</>}
                   </div>
@@ -313,6 +351,20 @@ export default function SmallMultiplesTrend({
                         stroke={t.reference}
                         strokeWidth={1}
                         strokeDasharray="3 3"
+                        dot={false}
+                        activeDot={false}
+                        connectNulls={false}
+                        isAnimationActive={false}
+                      />
+                    )}
+                    {hasLimits && (
+                      <Line
+                        type="stepAfter"
+                        dataKey="limit"
+                        name="limit"
+                        stroke={t.reference}
+                        strokeWidth={1.5}
+                        strokeDasharray="4 3"
                         dot={false}
                         activeDot={false}
                         connectNulls={false}

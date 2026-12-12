@@ -27,6 +27,11 @@ import {
   parsePolicyRate,
   parseReserveChanges,
   parseGrowthCaps,
+  parseCapChanges,
+  capChanges,
+  capTimelines,
+  capAt,
+  deriveGrowthCaps,
   parseTerminated,
   rateChanges,
   reserveCellLabel,
@@ -460,5 +465,75 @@ describe("loan growth caps", () => {
         body_text: "The Committee reviewed the inflation outlook.",
       }),
     ).toBe("other");
+  });
+});
+
+// ── cap changes across documents (bodies verbatim from D1, read 2026-12-12) ──
+const doc = (published_at: string, title: string, body_text: string): NewsItem =>
+  ({ source: "tcmb", external_id: published_at, published_at, ticker: null, category: null, title, summary: null, url: `https://tcmb.example/${published_at.slice(0, 10)}`, language: "en", body_text }) as unknown as NewsItem;
+
+const PR_2026_01_31 = doc("2026-01-31T00:00:00+00:00", "Press Release on Macroprudential Framework",
+  "Taking into account the developments in foreign currency loans and overdraft accounts, the Central Bank of the Republic of Türkiye has made the following changes in the reserve requirement practice to support the tight monetary policy stance and strengthen macro financial stability:\n\n- The eight-week growth limit for foreign currency loans has been reduced to 0.5% from 1%,\n- An eight-week growth limit of 2% has been introduced for overdraft account limits allocated to consumers.\n\nFor further information, please send an e-mail to basin@tcmb.gov.tr.");
+const PR_2026_05_23 = doc("2026-05-23T00:00:00+00:00", "Press Release on Macroprudential Framework",
+  "In view of loan growth developments, the Central Bank of the Republic of Türkiye has introduced the following changes in the reserve requirements practice to support the tight monetary policy stance and strengthen macrofinancial stability.\n\n| Growth Limits (For Eight Weeks) | Former Ratio | New Ratio |\n| --- | --- | --- |\n| General purpose loans extended to consumers | 4% | 3% |\n| Vehicle loans extended to consumers | 4% | 3% |\n| Overdraft account limits extended to consumers | 2% | 1% |\n| Turkish lira loans extended to SMEs | 5% | 4.5% |\n| Turkish lira loans extended to non-SME enterprises | 3% | 2% |\n\nFor further information, please send an e-mail to basin@tcmb.gov.tr.");
+const SUMMARY_2026_06_18 = doc("2026-06-18T00:00:00+00:00", "Summary of the Monetary Policy Committee Meeting", MPC_SUMMARY_CAPS);
+const PR_2026_10_01 = doc("2026-10-01T00:00:00+00:00", "Press Release on Macroprudential Framework",
+  "The Central Bank of the Republic of Türkiye has made the following changes in the reserve requirement practice to support macrofinancial stability and banks’ liquidity management.\n\n- The growth limit for SME loans has been raised from 4.5% to 5%.\n- The ratios for maintaining TRY required reserves in blocked accounts have been lowered.");
+const SUMMARY_2026_10_30 = doc("2026-10-30T00:00:00+00:00", "Summary of the Monetary Policy Committee Meeting",
+  "6. To support macrofinancial stability and banks’ liquidity management, the Central Bank of the Republic of Türkiye (CBRT) has made changes to the reserve requirement framework based on loan growth. Accordingly, the exemptions from growth limits for general-purpose loans and FX loans have been revised, and the eight-week growth limit for SME loans has been raised from 4.5% to 5%.\n\n7. The gross international reserves of the CBRT have decreased by USD 9.6 billion.");
+const PR_2026_11_11 = doc("2026-11-11T00:00:00+00:00", "Press Release on Macroprudential Framework",
+  "The Central Bank of the Republic of Türkiye has made the following changes in the reserve requirement framework to support macrofinancial stability and the monetary transmission mechanism.\n\n- The CBRT has decided to provide remuneration in Turkish lira for required reserves.\n- Loan growth limits have been changed as follows.\n\n| Growth Limits (For Eight Weeks) | Former Ratio | New Ratio |\n| --- | --- | --- |\n| General purpose loans extended to consumers | 3% | 3.5% |\n| Vehicle loans extended to consumers | 3% | 3.5% |\n| Turkish lira loans extended to SMEs | 5% | 5.5% |\n| Turkish lira loans extended to non-SME enterprises | 2% | 2.5% |\n\nFor further information, please send an e-mail to basin@tcmb.gov.tr.");
+const PRE_REGIME = doc("2025-03-01T00:00:00+00:00", "Press Release on Macroprudential Framework",
+  "- The growth limit for foreign currency loans has been reduced from 1% to 0.5%.");
+const FEED = [PR_2026_11_11, SUMMARY_2026_10_30, PR_2026_10_01, SUMMARY_2026_06_18, PR_2026_05_23, PR_2026_01_31, PRE_REGIME];
+
+describe("loan growth caps across documents", () => {
+  it("reads the press release table, including the 4.5% decimal", () => {
+    const c = parseCapChanges(PR_2026_05_23);
+    expect(c.map((x) => [x.key, x.prev, x.next])).toEqual([
+      ["gpl", 4, 3], ["vehicle", 4, 3], ["overdraft", 2, 1], ["sme", 5, 4.5], ["nonsme", 3, 2],
+    ]);
+  });
+
+  it("reads bullets in both word orders and an introduced cap", () => {
+    expect(parseCapChanges(PR_2026_01_31).map((x) => [x.key, x.prev, x.next])).toEqual([
+      ["fx", 1, 0.5], ["overdraft", null, 2],
+    ]);
+    expect(parseCapChanges(PR_2026_10_01).map((x) => [x.key, x.prev, x.next])).toEqual([["sme", 4.5, 5]]);
+  });
+
+  it("does not read a revised exemption as a cap", () => {
+    expect(parseCapChanges(SUMMARY_2026_10_30).map((x) => x.key)).toEqual(["sme"]);
+  });
+
+  it("drops the summary's restatement of a release and the pre-regime caps", () => {
+    const changes = capChanges(FEED);
+    expect(changes.filter((c) => c.key === "sme").map((c) => [c.date, c.next])).toEqual([
+      ["2026-05-23", 4.5], ["2026-10-01", 5], ["2026-11-11", 5.5],
+    ]);
+    expect(changes.some((c) => c.date < "2025-08-15")).toBe(false);
+  });
+
+  // REGRESSION: the page read caps only from the latest document restating all
+  // four in prose, and kept June's caps after the November table raised them.
+  it("states the caps in force after the November 2026 table", () => {
+    const caps = deriveGrowthCaps(FEED)!;
+    expect(caps.decidedAt).toBe("2026-11-11");
+    expect(caps.caps).toEqual([
+      { label: "General-purpose & vehicle", prev: 3, next: 3.5 },
+      { label: "Consumer overdraft", prev: 2, next: 1 },
+      { label: "TL loans to SMEs", prev: 5, next: 5.5 },
+      { label: "TL loans to non-SMEs", prev: 2, next: 2.5 },
+      { label: "FX loans", prev: 1, next: 0.5 },
+    ]);
+  });
+
+  it("backs each cap to the regime start with the former ratio it replaced", () => {
+    const t = capTimelines(capChanges(FEED));
+    expect(capAt(t.get("gpl"), "2025-09-05")).toBe(4);
+    expect(capAt(t.get("gpl"), "2026-06-05")).toBe(3);
+    expect(capAt(t.get("gpl"), "2026-12-04")).toBe(3.5);
+    expect(capAt(t.get("fx"), "2025-12-26")).toBe(1);
+    expect(capAt(t.get("overdraft"), "2025-12-26")).toBeNull();
   });
 });
