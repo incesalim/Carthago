@@ -682,7 +682,7 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
 <SectorTrend data={economy.flow} seriesLabels={{ total: "All loans", households: "Households", firms: "Firms" }} hero="total"
   title={tx("New credit as a share of GDP")}
   description={tx("Change in loans over the last four quarters ÷ nominal GDP over the same four quarters. Currency-adjusted: the FX book's change is measured in dollars.")}
-  source={tx("Source: BDDK weekly bulletin, sector, quarter-end week · TÜİK GDP at current prices via TCMB EVDS · TCMB USD/TRY. Latest: {0}. Bank loans only.", { 0: qLabel(economy.latest) })}
+  source={tx("Source: BDDK weekly bulletin, sector, quarter-end week · TÜİK GDP at current prices via TCMB EVDS · TCMB USD/TRY. Latest: {0}. Bank loans only. Gaps: no weekly print near the quarter end four quarters earlier (the bulletin has holes in 2023).", { 0: qLabel(economy.latest) })}
   yFormat="pct" decimals={1} zeroLine deltaPeriods={4} deltaLabel="4q" plain />
 <SectorTrend data={economy.stock} seriesLabels={{ households: "Households", firms: "Firms" }}
   title={tx("Bank loans as a share of GDP")}
