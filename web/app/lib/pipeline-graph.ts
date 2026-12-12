@@ -124,6 +124,7 @@ export const PIPELINE_NODES: PipelineNode[] = [
   { id: "wf-backfill-audit", kind: "workflow", layer: "ingestion", lane: "audit", label: "backfill-audit", sublabel: "manual · full re-extract (5-bank chunks)", workflowFile: "backfill-audit.yml" },
   { id: "wf-audit-source-capture", kind: "workflow", layer: "ingestion", lane: "audit", label: "backfill source capture", sublabel: "manual · preserve omitted rows; facts unchanged", workflowFile: "backfill-audit-source-capture.yml" },
   { id: "wf-document-capture", kind: "workflow", layer: "ingestion", lane: "audit", label: "backfill document capture", sublabel: "manual · every table's rows/cols/cells + linked notes; facts unchanged", workflowFile: "backfill-document-capture.yml" },
+  { id: "wf-note-summaries", kind: "workflow", layer: "ingestion", lane: "audit", label: "audit note summaries", sublabel: "manual · capture ledger → deposit maturity, insurance, risk-group loans per filing", workflowFile: "build-note-summaries.yml" },
   { id: "wf-purge-partition", kind: "workflow", layer: "ingestion", lane: "audit", label: "purge-partition", sublabel: "manual · remove a known-wrong partition (keeps the PDF)", workflowFile: "purge-partition.yml" },
   { id: "wf-audit-triage", kind: "workflow", layer: "ingestion", lane: "audit", label: "audit-triage", sublabel: "manual · read-only · why a partition fails (writes nothing)", workflowFile: "audit-triage.yml" },
   { id: "wf-measure-fp", kind: "workflow", layer: "ingestion", lane: "audit", label: "measure-free-provision", sublabel: "manual · read-only · classifier diff vs stored (writes nothing)", workflowFile: "measure-free-provision.yml" },
@@ -136,6 +137,7 @@ export const PIPELINE_NODES: PipelineNode[] = [
   { id: "store-d1-audit-fin", kind: "store", layer: "storage", lane: "audit", label: "D1 · bank_audit financials", sublabel: "balance_sheet · profit_loss · oci · cash_flow · equity_change", statusKey: "audit:balance_sheet" },
   { id: "store-d1-audit-credit", kind: "store", layer: "storage", lane: "audit", label: "D1 · bank_audit credit", sublabel: "credit_quality · stages · npl_movement · loans_by_sector", statusKey: "audit:stages" },
   { id: "store-d1-audit-reg", kind: "store", layer: "storage", lane: "audit", label: "D1 · bank_audit §4", sublabel: "capital · liquidity · fx_position · repricing", statusKey: "audit:capital" },
+  { id: "store-d1-audit-notes", kind: "store", layer: "storage", lane: "audit", label: "D1 · bank_audit_note_summary", sublabel: "deposit maturity · insurance · risk-group loans, per filing" },
   { id: "store-d1-audit-spine", kind: "store", layer: "storage", lane: "audit", label: "D1 · coverage spine", sublabel: "coverage · expected · validation · source-capture manifest", statusKey: "audit:coverage" },
 
   // ── Shared · infra & ops ───────────────────────────────────────────────
@@ -308,6 +310,9 @@ export const PIPELINE_EDGES: PipelineEdge[] = [
   // R2 snapshots (push side)
   { source: "wf-refresh-data", target: "store-r2-snap", kind: "snapshot" },
   { source: "wf-refresh-audit", target: "store-r2-snap", kind: "snapshot" },
+  { source: "store-r2-snap", target: "wf-note-summaries" },
+  { source: "wf-note-summaries", target: "store-d1-audit-notes" },
+  { source: "wf-note-summaries", target: "store-r2-snap", kind: "snapshot" },
   { source: "wf-audit-source-capture", target: "store-r2-snap", kind: "snapshot" },
   { source: "wf-presentations", target: "store-r2-snap", kind: "snapshot" },
   { source: "wf-transcripts", target: "store-r2-snap", kind: "snapshot" },
