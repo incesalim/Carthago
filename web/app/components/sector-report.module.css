@@ -64,6 +64,21 @@
    row instead of leaving a hole beside it. */
 .grid > [data-chart-card],.grid > .panel { display:flex; flex-direction:column; }
 .grid > [data-chart-card] > [data-chart-source] { margin-top:auto; }
+/* …and a line chart fills that height, so a card stretched to its neighbour
+   carries no blank band under the plot. Each level from the card body down to
+   the plot becomes a flex column; the plot keeps its contract height as a
+   minimum, and the drawing is lifted out of flow so it never feeds back. */
+.grid > [data-chart-card] > [data-chart-body] { flex:1 1 auto; display:flex; flex-direction:column; }
+.grid > [data-chart-card] > [data-chart-body] > :global(.chart-split) { flex:1 1 auto; display:flex; flex-direction:column; }
+.grid > [data-chart-card] > [data-chart-body] > [data-sector-trend-mode="trend"] { flex:1 1 auto; }
+.grid > [data-chart-card] > [data-chart-body] > [data-sector-trend-mode="trend"][data-compact] { grid-template-rows:auto minmax(0,1fr); }
+.grid > [data-chart-card] > [data-chart-body] > [data-sector-trend-mode="trend"] > :first-child { display:flex; flex-direction:column; }
+@container chart (max-width:999px) {
+  .grid > [data-chart-card] > [data-chart-body] > :global(.chart-split) > [data-chart-split] { flex:1 1 auto; display:flex; flex-direction:column; }
+  .grid > [data-chart-card] > [data-chart-body] > :global(.chart-split) > [data-chart-split] > [data-chart-plot] { flex:1 1 auto; height:auto !important; min-height:var(--sector-chart-height, var(--plot-h, 280px)); position:relative; }
+  .grid > [data-chart-card] > [data-chart-body] > [data-sector-trend-mode="trend"] > :first-child > [data-chart-plot] { flex:1 1 auto; height:auto; min-height:var(--sector-chart-height, var(--plot-fallback, 280px)); }
+  .grid > [data-chart-card] [data-chart-plot="history"] > :global(.recharts-responsive-container) { position:absolute; inset:0; }
+}
 .grid:not([data-columns="1"]):not([data-columns="3"]) > :last-child:nth-child(odd),
 .grid[data-columns="3"] > :last-child:nth-child(3n+1) { grid-column:1/-1; }
 .grid[data-columns="3"] { grid-template-columns:repeat(3,minmax(0,1fr)); }

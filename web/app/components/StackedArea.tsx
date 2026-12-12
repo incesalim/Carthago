@@ -1,5 +1,7 @@
 "use client";
 
+import type React from "react";
+
 /**
  * Stacked composition chart.
  *
@@ -187,7 +189,7 @@ export default function StackedArea({
           </li>
         ))}
       </ul>
-      <div data-chart-plot="history" style={{ height: `var(--sector-chart-height, ${height}px)` }}>
+      <div data-chart-plot="history" style={{ "--plot-h": `${height}px`, height: "var(--sector-chart-height, var(--plot-h))" } as React.CSSProperties}>
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={filtered} stackOffset={percentStack ? "expand" : "none"}
                      margin={{ top: 10, right: 20, left: PLOT_MARGIN_LEFT, bottom: 4 }}>
