@@ -6,6 +6,11 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-12 — Compare metric definitions in Turkish
+
+- The scorecard's metric families and definition lines (e.g. "stage-3 ÷
+  total loans (audited)") had no Turkish; 22 keys added to tr.json.
+
 ### 2026-12-12 — Compare scorecard fits a tablet
 
 - Below 1024px the scorecard uses the stacked layout (metric name over its
