@@ -107,6 +107,19 @@ function leftOf(p: number): string {
   return `calc(6px + ${p}% - ${(p / 100) * 12}px)`;
 }
 
+function BenchWrap({ narrow, label, children }: { narrow: boolean; label: string; children: ReactNode }) {
+  if (!narrow) return <>{children}</>;
+  return (
+    <details className="group">
+      <summary className="mx-5 mb-4 mt-3 flex h-9 cursor-pointer list-none items-center justify-between rounded-md border border-border bg-background px-3 text-[13px] font-medium text-foreground [&::-webkit-details-marker]:hidden">
+        {label}
+        <span aria-hidden className="text-muted-foreground transition-transform group-open:rotate-180">▾</span>
+      </summary>
+      {children}
+    </details>
+  );
+}
+
 export default function CompareBoard({
   metrics,
   banks,
@@ -438,6 +451,28 @@ export default function CompareBoard({
             </div>
           </div>
         </div>
+        {narrow && (
+          <div className="flex flex-wrap gap-1.5 px-5 pt-4">
+            {picks.map((t, i) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => togglePick(t)}
+                disabled={picks.length === 1}
+                aria-label={tx("Drop {0} from the matchup", { 0: nameOf(t) })}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium text-foreground disabled:cursor-default"
+                style={{ borderColor: PICK_COLORS[i], background: `color-mix(in srgb, ${PICK_COLORS[i]} 9%, var(--card))` }}
+              >
+                <span aria-hidden className="inline-block size-2 shrink-0 rounded-full" style={{ background: PICK_COLORS[i] }} />
+                {tx(nameOf(t))}
+                {picks.length > 1 && <span aria-hidden className="text-muted-foreground">×</span>}
+              </button>
+            ))}
+          </div>
+        )}
+        {/* A phone keeps the 37-bank bench behind one control, so the
+            scorecard is not five screens down. */}
+        <BenchWrap narrow={narrow} label={tx("Add or change banks")}>
         <div className="grid gap-x-8 gap-y-5 px-5 py-5 sm:grid-cols-2 lg:grid-cols-5">
           {benchGroups.map((g) => (
             <div key={g.code} className="min-w-0">
@@ -484,6 +519,7 @@ export default function CompareBoard({
             </div>
           ))}
         </div>
+        </BenchWrap>
       </section>
 
       {/* ---- the vitals, over the frame ---- */}
