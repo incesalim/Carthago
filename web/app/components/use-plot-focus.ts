@@ -50,8 +50,25 @@ export function usePlotFocus(periods: readonly string[], xs?: readonly number[])
       ownDown.current = event.nativeEvent;
       fromPointer(event);
     },
-    onPointerLeave: () => { if (!touchHold.current) setFocus(null); },
+    // Moving from one small multiple to the next crosses a gap or a facet
+    // title. Leaving a plot for somewhere else inside `ref` keeps the reading,
+    // so the readout and every facet hold steady instead of snapping back to
+    // the latest period and forward again; leaving `ref` clears it (below).
+    onPointerLeave: (event: ReactPointerEvent<HTMLElement>) => {
+      if (touchHold.current) return;
+      const to = event.relatedTarget;
+      if (to instanceof Node && ref.current?.contains(to)) return;
+      setFocus(null);
+    },
   };
+
+  useEffect(() => {
+    const box = ref.current;
+    if (focus == null || !box) return;
+    const leave = (event: PointerEvent) => { if (event.pointerType === "mouse" || !touchHold.current) setFocus(null); };
+    box.addEventListener("pointerleave", leave);
+    return () => box.removeEventListener("pointerleave", leave);
+  }, [focus]);
 
   useEffect(() => {
     if (focus == null || !touchHold.current) return;
