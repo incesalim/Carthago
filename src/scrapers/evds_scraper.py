@@ -220,6 +220,30 @@ SERIES: list[Series] = [
     Series("TP.ODEAYRSUNUM6.Q143", "Currency & Deposits — net liab. incurred (USD m)", "macro", evds.FREQ_MONTHLY),
     Series("TP.ODEAYRSUNUM6.Q204", "Reserve Assets (USD m)",                         "macro", evds.FREQ_MONTHLY),
 
+    # ------------------------------------------------------------------
+    # External balance sheet of the private sector — TCMB Financial
+    # Stability Report charts (Nov 2026). Codes and latest values read from
+    # EVDS3 tables on 2026-12-12.
+    # bie_fdvy: non-financial companies' FX assets / liabilities, monthly,
+    # USD million (2026-09: 194,090 / 404,301 / net −210,211; short-term
+    # net +12,706).
+    Series("TP.FDVY01", "Non-financial firms — FX assets (USD m)",           "macro", evds.FREQ_MONTHLY),
+    Series("TP.FDVY12", "Non-financial firms — FX liabilities (USD m)",      "macro", evds.FREQ_MONTHLY),
+    Series("TP.FDVY37", "Non-financial firms — net FX position (USD m)",     "macro", evds.FREQ_MONTHLY),
+    Series("TP.FDVY40", "Non-financial firms — short-term net FX position (USD m)", "macro", evds.FREQ_MONTHLY),
+    # bie_oderoll: external debt rollover ratios, monthly, percent
+    # (2026-10: banks 115.06, other sectors 151.17; incl. bonds 112.37 / 151.57).
+    Series("TP.ODEROLL.K1", "Rollover ratio — banks, loans (%)",              "macro", evds.FREQ_MONTHLY),
+    Series("TP.ODEROLL.K2", "Rollover ratio — other sectors, loans (%)",      "macro", evds.FREQ_MONTHLY),
+    Series("TP.ODEROLL.K3", "Rollover ratio — banks, incl. bonds (%)",        "macro", evds.FREQ_MONTHLY),
+    Series("TP.ODEROLL.K4", "Rollover ratio — other sectors, incl. bonds (%)", "macro", evds.FREQ_MONTHLY),
+    # bie_brutdborcozel: private sector external loans and debt securities
+    # by borrower, quarterly, USD million. Banks total = short + long term
+    # (2026Q3: 72,290.37 = 4,388.98 + 67,901.39).
+    Series("TP.BRUTDBORCOZEL.G3",  "Banks' external loans and bonds — total (USD m)",      "macro", evds.FREQ_QUARTERLY),
+    Series("TP.BRUTDBORCOZEL.G17", "Banks' external loans and bonds — short term (USD m)", "macro", evds.FREQ_QUARTERLY),
+    Series("TP.BRUTDBORCOZEL.G30", "Banks' external loans and bonds — long term (USD m)",  "macro", evds.FREQ_QUARTERLY),
+
     # Fiscal — Treasury general budget, cash based (monthly, TL thousand)
     Series("TP.KB.GEN34", "General Budget Primary Balance (TL thousand)", "macro", evds.FREQ_MONTHLY),
     Series("TP.KB.GEN35", "General Budget Balance (TL thousand)",         "macro", evds.FREQ_MONTHLY),

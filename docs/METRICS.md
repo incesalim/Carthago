@@ -468,8 +468,29 @@ The survey has 128 series (`TP.BKEA.S001`–`S128`); 41 are ingested, since
 
 ⚠️ **Sign convention is not in the metadata.** The labels stored in
 `evds_series.label` name the question and do not say which direction is
-positive. Read it off TCMB's own survey table before charting or describing a
-value as tightening or easing. Ingested, not yet charted.
+positive. Checked 2026-12-12 against three episodes whose direction is not in
+doubt: corporate standards `S001` −38.7 in 2018-Q3 (currency crisis), consumer
+standards `S058` −47.2 in 2023-Q3 (macroprudential tightening) and −30.0 in
+2018-Q3, corporate demand `S024` −12.7 in 2018-Q3. **Positive = standards eased
+/ demand rose.** Charted on /credit#survey (S001, S058, S024, S094) since
+2026-12-12.
+
+### Private sector external balance sheet (`bie_fdvy`, `bie_oderoll`, `bie_brutdborcozel`)
+Added 2026-12-12 for the charts TCMB's Financial Stability Report leads its
+external-risk chapter with. Codes and values read from EVDS3 tables that day.
+
+| Label | EVDS code | Notes |
+|---|---|---|
+| Non-financial firms — FX assets / liabilities | `TP.FDVY01` / `TP.FDVY12` | Monthly, USD million. 2026-09: 194,090 / 404,301. |
+| Non-financial firms — net FX position | `TP.FDVY37` | Monthly, USD million. 2026-09: −210,211. |
+| Non-financial firms — short-term net FX position | `TP.FDVY40` | Monthly, USD million. 2026-09: +12,706. |
+| Rollover ratio — banks / other sectors, loans | `TP.ODEROLL.K1` / `K2` | Monthly, percent. 2026-10: 115.06 / 151.17. `K3`/`K4` add bonds. |
+| Banks' external loans and bonds — total / short / long term | `TP.BRUTDBORCOZEL.G3` / `G17` / `G30` | Quarterly, USD million, by original maturity. 2026-Q3: 72,290.37 = 4,388.98 + 67,901.39. |
+
+Read by `web/app/lib/external-position.ts`: /economy#corporate-fx and
+/funding#external. The sections stay hidden until the Saturday EVDS run has
+loaded the rows. No chart-spec entry yet: add one once the rows are in D1,
+so the healthcheck does not fail on a series that has not arrived.
 
 ### CPI & inflation derived
 - `TP.FG.J0` — Consumer Price Index (2003=100, monthly). Raw index value.

@@ -6,6 +6,34 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-12 — Credit vs the economy, the lending survey, and ROE against inflation
+
+From the TCMB report review (Financial Stability Report, Nov 2026; Inflation
+Report 2026-IV): three charts TCMB publishes that the site could compute from
+data it already holds.
+
+- /credit#economy: new credit over four quarters as a share of four-quarter
+  nominal GDP (total, households, firms), with FX loans valued at the
+  quarter-end rate so a lira move is not counted as lending; and household and
+  firm loan stocks as a share of GDP. Weekly bulletin items 1.0.1/1.0.2/1.0.12
+  at the last print of each quarter (null when none falls in its last 21 days),
+  EVDS TP.GSYIH20.BY.B1GQ and TP.DK.USD.A. `lib/credit-economy.ts`.
+- /credit#survey: TCMB Bank Loan Tendency Survey (TP.BKEA S001, S058, S024,
+  S094), already in D1 and charted nowhere. Positive = easing / stronger demand.
+- /profitability#returns: banks' assets grouped by each bank's TTM ROE against
+  annual CPI (loss / below CPI / up to 10 pp above / more), latest quarter and a
+  year earlier, plus the asset share below inflation over time. Takasbank
+  excluded; a quarter counts once four in five of the usual banks have filed.
+  `lib/roe-distribution.ts`.
+- New EVDS series (`evds_scraper.py`, METRICS.md): non-financial companies' FX
+  position (`TP.FDVY01/12/37/40`), external debt rollover ratios
+  (`TP.ODEROLL.K1–K4`), banks' external loans and bonds by maturity
+  (`TP.BRUTDBORCOZEL.G3/G17/G30`). /economy#corporate-fx and /funding#external
+  chart them once the Saturday EVDS run loads the rows; until then the
+  sections are hidden.
+- Lending survey sign checked against 2018-Q3 and 2023-Q3: positive = eased
+  standards / stronger demand (METRICS.md).
+
 ### 2026-12-12 — Regulation: loan growth against the caps; caps read from every TCMB release
 
 - /regulation#caps now charts sector loan growth over a rolling eight weeks
@@ -24,6 +52,7 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
   bodies).
 - `SmallMultiplesTrend` takes optional per-panel `limits`: a dashed step line,
   with the panel reading the value against it ("Cap 3.5% · 0.4 pp above").
+
 ### 2026-12-12 — Compare scorecard fits a tablet
 
 - Below 1024px the scorecard uses the stacked layout (metric name over its
