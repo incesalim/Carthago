@@ -619,6 +619,21 @@ def _currency_sector_rows(page_text: str, lines: list[str]) -> set[int]:
     return rows if len(named) >= 3 else set()
 
 
+def _names_three_sectors(lines: list[str]) -> bool:
+    """Whether a page carries value rows for at least three named BRSA sectors."""
+    from .loans_by_sector import _LABEL_RX, _SECTOR_LABELS
+
+    keys = {_fold(label): key for label, key in _SECTOR_LABELS}
+    named: set[str] = set()
+    for line in lines:
+        match = _LABEL_RX.match(_ROW_NUMBER_PREFIX_RX.sub("", line).strip())
+        if match and len(_numeric_tail(line)) >= 2:
+            key = keys.get(_fold(match["label"]))
+            if key not in (None, "other", "total"):
+                named.add(key)
+    return len(named) >= 3
+
+
 def _equity_table_page(lines: list[str]) -> bool:
     """Recognize the wide equity matrix, not a TOC or an audit-opinion mention."""
     text = _fold(" ".join(lines))
@@ -678,6 +693,22 @@ def _capture_lane(
                       for page, tokens in retained_tokens.items()}
     sector_lines = (_sector_disclosure_lines(retained_lines)
                     if lane == "loans_by_sector" else None)
+    # GARAN / TSKB 2026Q3 interim reports print no sector table ("not prepared
+    # in compliance with Article 25"); the broad sector+stage anchor then lands
+    # on loan-type, off-balance and interest tables and flags their rows as
+    # missed sector cells. Only after a full extraction found no sector row, no
+    # selected page carries a sector-table heading, and no line anywhere in the
+    # selection names three BRSA sectors, is there no sector table to capture.
+    # A capture-only run (report=None) keeps the conservative classification.
+    no_sector_table = False
+    if lane == "loans_by_sector" and report is not None and sector_lines is None:
+        from .loans_by_sector import _page_has_sector_heading
+
+        no_sector_table = (not _report_pages(report, lane)
+                           and not any(_page_has_sector_heading(texts[page - 1])
+                                       for page in pages if 1 <= page <= len(texts))
+                           and not any(_names_three_sectors(lines)
+                                       for lines in retained_lines.values()))
     currency_rows = ({page: _currency_sector_rows(texts[page - 1], retained_lines[page])
                       for page in pages} if lane == "loans_currency" else None)
     npl_notes = []
@@ -741,6 +772,8 @@ def _capture_lane(
                 is_data = False
             if lane == "loans_by_sector":
                 if sector_lines is not None and (page_number, order) not in sector_lines:
+                    is_data = False
+                if no_sector_table:
                     is_data = False
                 tail = _numeric_tail(clean)
                 # A policy-page depreciation range (ING: %13 - %33) is two
