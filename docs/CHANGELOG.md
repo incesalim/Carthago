@@ -51,6 +51,12 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
 - **GARAN 2023Q4, ALBRK 2026Q3, HSBC 2026Q1, KLNMA 2022Q1–Q2, TSKB 2026Q3.** The capture no longer calls a III/IV/V table a movement table on a lone "Diğer" row (GARAN's collateral table). It also drops nil rows it cannot trace: ALBRK's label-less "- - -", and HSBC's all-nil categories under a sale row whose V cell is blank. KLNMA's "Kayıttan Silinen" is now a write-off label.
 - **Measured.** Full load + capture + revalidate per filing: 30 of the 35 failing partitions pass. Old vs new over 193 other filings: extracted rows change only in HALKB's three and ING 2026Q3. Capture changes in 10 filings, all of them the untraceable nil rows or the GARAN-style stock table. ISCTR's five partitions remain: its table leaves cells blank, and the source check has no blank-cell state yet.
 
+### 2026-12-12 — Capital: room to grow at the 12% target
+
+- `/capital` gains a "Room to grow" section: per bank, the extra risk-weighted assets its capital could carry before the total capital ratio reaches BDDK's 12% target, capital vs RWA growth over the last two quarters, and how many quarters that pace would take to reach 12%. Sorted tightest first; the sector sum over the 35 banks with both quarters (Q3 2026: ₺12.7trn, 35% of today's RWA). `lib/capital-room.ts`, tested.
+- The bank page's Risk & Capital tab adds one computed sentence under the capital figures, with its rank and a link to the full list.
+- Measured against: the two-quarter window avoids the January 2026 RWA rule change (a year-on-year window shows RWA outgrowing capital at almost every bank, e.g. ZIRAAT +52% vs +30%). Not built on the per-bank buffer fields: they exist for one quarter (23 of 38 banks) and carry no D-SIB surcharge.
+
 ### 2026-12-11 — Bank page: key indicators inside the page column
 
 - The bank page's vitals now sit in the chapter key-indicators card (`SectorMetrics`) inside the page column; the old full-bleed `Vitals` band broke out of the column on wide screens and stretched each card around one number.
