@@ -136,6 +136,8 @@ import { bankMarketRiskDetail, rateShockPanel, type RateShockRow } from "@/app/l
 import RateShockPanel from "./RateShockPanel";
 import CapitalRoomNote from "./CapitalRoomNote";
 import { capitalRoom } from "@/app/lib/capital-room";
+import { formationForBank, nplFormation, type FormationRow } from "@/app/lib/npl-formation";
+import NplFormationPanel from "./NplFormationPanel";
 import { BankTabs, bankTabHref, type BankTab } from "./BankTabs";
 import { bankPeriodWindow } from "./period-window";
 import { queryChoice, type QueryValue } from "@/app/lib/query-params";
@@ -451,7 +453,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   const { periods, currentPeriod, queryPeriods, balanceSheetPeriods } = bankPeriodWindow(allPeriods, view);
   const latestOrd = periods[0] ? ordOf(periods[0]) : null;
 
-  const [bsPivot, bsNames, plPivot, plRows, plRoles, cfPivot, kapItems, profile, stages, validation, ownership, heatmap, sharePanel, earnings, calls, mrDetail, bankNews, cpiRaw, sectorShares, shockPanel, roomSummary] =
+  const [bsPivot, bsNames, plPivot, plRows, plRoles, cfPivot, kapItems, profile, stages, validation, ownership, heatmap, sharePanel, earnings, calls, mrDetail, bankNews, cpiRaw, sectorShares, shockPanel, roomSummary, formationPanel] =
     await Promise.all([
       balanceSheetMultiPeriod(ticker, kind, balanceSheetPeriods),
       balanceSheetLineNames(ticker, kind, periods),
@@ -501,6 +503,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
       tab === "risk" ? rateShockPanel(kind) : Promise.resolve([] as RateShockRow[]),
       // Room to grow at the 12% target, fleet-wide for the field size.
       tab === "risk" ? capitalRoom(kind) : Promise.resolve(null),
+      tab === "risk" ? nplFormation(kind) : Promise.resolve([] as FormationRow[]),
     ]);
 
   // Profitability & margins section inputs — this bank's rows, oldest→newest.
@@ -520,6 +523,12 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   const shockRows = shockPanel.filter((r) => r.bank_ticker === ticker);
   const shockBand = shockRows.length
     ? peerBandsOf(shockPanel.map((r) => ({ bank_ticker: r.bank_ticker, period: r.period, value: r.pctCapital })), ticker)
+    : null;
+  // New bad loans (risk tab): this bank's formation history, its rank in the
+  // latest quarter, and the peers' band on the same rate.
+  const formation = formationForBank(formationPanel, ticker);
+  const formationBand = formation
+    ? peerBandsOf(formationPanel.map((r) => ({ bank_ticker: r.bank_ticker, period: r.period, value: r.rate })), ticker)
     : null;
   // Market-risk (CAMELS S) section inputs.
   const hasMarketRisk =
@@ -1525,6 +1534,21 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
             </div>
             {roomSummary && <CapitalRoomNote summary={roomSummary} ticker={ticker} bankName={bankDisplayName(ticker)} />}
           </Section>
+        </div>
+      )}
+
+      {/* ── New bad loans (audited NPL roll-forward) ──────────────────────
+          Formation rate against peers; after the Capital block on the same tab. */}
+      {tab === "risk" && formation && (
+        <div className="mb-8">
+          <NplFormationPanel
+            bankName={bankDisplayName(ticker)}
+            rows={formation.own}
+            rankLabel={formation.rank > 0 ? ord(formation.rank) : null}
+            field={formation.field}
+            band={formationBand?.rows ?? null}
+            universe={formationBand?.universe ?? null}
+          />
         </div>
       )}
 
