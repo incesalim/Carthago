@@ -36,9 +36,10 @@ import {
 } from "@/app/lib/metrics";
 import { sectorLiquidityRatios, AUDIT_LIQUIDITY_LABELS } from "@/app/lib/audit-ratios";
 import { repricingGap1y } from "@/app/lib/market-risk";
-import { lastVal } from "@/app/lib/desk";
+import { lastVal, monthLabel } from "@/app/lib/desk";
 import { GlobalRangeSelector } from "@/app/components/range-context";
 import SectorTrend from "@/app/components/SectorTrend";
+import { bankExternalBorrowing, latestOf } from "@/app/lib/external-position";
 import { cpiYoYByMonth, nominalVsReal, REAL_TERMS_LABELS } from "@/app/lib/real-terms";
 
 export const dynamic = "force-dynamic";
@@ -123,7 +124,11 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
   const frontSeries = await journeyP;
   const latestMonth = asOf?.latest ?? frontSeries.latest ?? "";
   const view = parseChapter(await searchParams, CHAPTERS.funding, frontSeries.months, latestMonth);
-  const cpiYoY = await cpiYoYByMonth();
+  const [cpiYoY, extBorrowing] = await Promise.all([cpiYoYByMonth(), bankExternalBorrowing()]);
+  const rollBanks = latestOf(extBorrowing.rollover, "banks");
+  const extShort = latestOf(extBorrowing.debt, "short");
+  const extLong = latestOf(extBorrowing.debt, "long");
+  const hasExternal = extBorrowing.rollover.length > 0 || extBorrowing.debt.length > 0;
 
   // Each bank group's share of sector deposits; the finding names the group
   // whose share moved most over 52 published weeks.
@@ -163,6 +168,7 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
           { id: "mix", label: "Currency and maturity" },
           { id: "loan-deposit", label: "Loan-to-deposit" },
           { id: "buffers", label: "Liquidity buffers" },
+          ...(hasExternal ? [{ id: "external", label: "External borrowing" }] : []),
           { id: "repricing", label: "Repricing gap" },
           { id: "bank-groups", label: "Bank groups" },
           { id: "reference", label: "More detail" },
@@ -309,6 +315,50 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
           />
         </SectorGrid>
       </SectorSection>
+
+      {hasExternal && (
+      <SectorSection
+        id="external"
+        title={tx("External borrowing")}
+        description={tx("Banks fund part of their FX lending abroad, through syndicated loans, eurobonds and other borrowing. How much of what falls due is replaced, and how long the remaining debt runs, is the funding test TCMB's Financial Stability Report watches.")}
+      >
+        <SectorGrid columns={2}>
+          {extBorrowing.rollover.length > 0 && (
+            <SectorTrend
+              data={extBorrowing.rollover}
+              seriesLabels={{ banks: "Banks", other: "Other sectors" }}
+              title={tx("External debt rollover ratio")}
+              description={rollBanks
+                ? tx("Banks {0}% in {1}. Above 100, new external borrowing more than replaced the debt that matured.", { 0: rollBanks.value.toFixed(0), 1: monthLabel(rollBanks.period) })
+                : undefined}
+              source={tx("Source: TCMB external debt rollover ratios (EVDS), loans · monthly · %")}
+              yFormat="pct"
+              decimals={0}
+              references={[{ value: 100, label: tx("100%") }]}
+              hero="banks"
+              height={280}
+              mode="trend"
+            />
+          )}
+          {extBorrowing.debt.length > 0 && (
+            <SectorTrend
+              data={extBorrowing.debt}
+              seriesLabels={{ long: "Long term", short: "Short term" }}
+              title={tx("Banks' external loans and bonds")}
+              description={extShort && extLong
+                ? tx("{0}: ${1}bn long term, ${2}bn short term, by original maturity.", { 0: tx("Q{0} {1}", { 0: String(Math.ceil(Number(extLong.period.slice(5, 7)) / 3)), 1: extLong.period.slice(0, 4) }), 1: extLong.value.toFixed(1), 2: extShort.value.toFixed(1) })
+                : undefined}
+              source={tx("Source: TCMB private sector external loans and debt securities by borrower (EVDS) · quarterly · USD bn")}
+              yFormat="raw"
+              decimals={0}
+              hero="long"
+              height={280}
+              mode="trend"
+            />
+          )}
+        </SectorGrid>
+      </SectorSection>
+      )}
 
       <SectorSection
         id="repricing"

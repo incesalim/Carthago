@@ -57,6 +57,8 @@ import { seriesFinding } from "@/app/lib/chart-findings";
 import { cpiYoYByMonth, nominalVsReal, REAL_TERMS_LABELS } from "@/app/lib/real-terms";
 import Attribution from "@/app/components/Attribution";
 import Bridge from "./Bridge";
+import SmallMultiplesTrend from "@/app/components/SmallMultiplesTrend";
+import { creditToGdp, lendingSurvey } from "@/app/lib/credit-economy";
 
 export const dynamic = "force-dynamic";
 
@@ -143,6 +145,8 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
   const asOf = await readAsOf(searchParams);
   const tx = await getText();
   const l = asLocale(tx.locale);
+  const [economy, survey] = await Promise.all([creditToGdp(), lendingSurvey()]);
+  const qLabel = (ym: string | null) => (ym ? tx("Q{0} {1}", { 0: Math.ceil(Number(ym.slice(5, 7)) / 3), 1: ym.slice(0, 4) }) : "—");
   const all = Object.values(WEEKLY_BANK_TYPES);
   const sector = [WEEKLY_BANK_TYPES.SECTOR];
   const groups = all.filter((c) => c !== WEEKLY_BANK_TYPES.SECTOR);
@@ -361,7 +365,7 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
         <ChapterJourney spec={CHAPTERS.credit} fs={frontSeries} l={l} view={view} latest={latestMonth} />
       </div>
       <div data-sector-report className={rs.report} style={{ minHeight: 0 }}>
-<SectorContents sections={[{id: "growth", label: "Credit momentum"}, {id: "contributions", label: "Growth contributions"}, {id: "bank-groups", label: "Bank groups"}, {id: "retail", label: "Retail lending"}, {id: "sme", label: "SME loans"}, {id: "real-growth", label: "Real growth"}, {id: "reference", label: "More from the bulletin"}]} controls={<GlobalRangeSelector compact />} />
+<SectorContents sections={[{id: "growth", label: "Credit momentum"}, {id: "contributions", label: "Growth contributions"}, {id: "bank-groups", label: "Bank groups"}, {id: "retail", label: "Retail lending"}, {id: "sme", label: "SME loans"}, {id: "real-growth", label: "Real growth"}, {id: "economy", label: "Credit and the economy"}, {id: "survey", label: "What banks report"}, {id: "reference", label: "More from the bulletin"}]} controls={<GlobalRangeSelector compact />} />
 
 <SectorSection id="growth" title={tx("Credit momentum")} description={tx("Currency-adjusted lending momentum, sector and public and private banks.")}>
 <SectorGrid columns={1}>
@@ -596,6 +600,33 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
             />
 </SectorGrid>
 </SectorSection>
+{economy.flow.some((p) => p.value != null) && (
+<SectorSection id="economy" title={tx("Credit and the economy")} description={tx("Bank lending set against the size of the economy, quarterly.")}>
+<SectorGrid>
+<SectorTrend data={economy.flow} seriesLabels={{ total: "All loans", households: "Households", firms: "Firms" }} hero="total"
+  title={tx("New credit as a share of GDP")}
+  description={tx("Change in loans over the last four quarters ÷ nominal GDP over the same four quarters. Currency-adjusted: the FX book's change is measured in dollars.")}
+  source={tx("Source: BDDK weekly bulletin, sector, quarter-end week · TÜİK GDP at current prices via TCMB EVDS · TCMB USD/TRY. Latest: {0}. Bank loans only.", { 0: qLabel(economy.latest) })}
+  yFormat="pct" decimals={1} zeroLine deltaPeriods={4} deltaLabel="4q" plain />
+<SectorTrend data={economy.stock} seriesLabels={{ households: "Households", firms: "Firms" }}
+  title={tx("Bank loans as a share of GDP")}
+  description={tx("Outstanding loans at quarter end ÷ nominal GDP over the last four quarters. Households = consumer loans and retail cards; firms = commercial and other loans, FX at the current rate.")}
+  source={tx("Source: BDDK weekly bulletin, sector · TÜİK GDP via TCMB EVDS. Latest: {0}. Excludes non-bank lenders and firms' borrowing abroad, which TCMB's household and corporate debt measures include.", { 0: qLabel(economy.latest) })}
+  yFormat="pct" decimals={1} deltaPeriods={4} deltaLabel="4q" plain />
+</SectorGrid>
+</SectorSection>
+)}
+{survey.data.some((p) => p.value != null) && (
+<SectorSection id="survey" title={tx("What banks report")} description={tx("TCMB's quarterly Bank Loan Tendency Survey: how banks say their credit standards and their customers' demand changed over the last three months.")}>
+<SmallMultiplesTrend
+  data={survey.data}
+  seriesLabels={{ stdFirms: "Credit standards, firms", stdConsumer: "Credit standards, consumer loans", demFirms: "Loan demand, firms", demConsumer: "Loan demand, consumer loans" }}
+  title={tx("Credit standards and loan demand")}
+  description={tx("Net share of banks. Above zero: standards eased or demand rose; below zero: standards tightened or demand fell. Consumer loans exclude housing and vehicle loans.")}
+  source={tx("Source: TCMB Bank Loan Tendency Survey via EVDS (TP.BKEA.S001, S058, S024, S094). Latest survey quarter: {0}.", { 0: qLabel(survey.latest) })}
+  yFormat="pct" decimals={1} zeroLine deltaPeriods={4} deltaLabel="4q" columns={2} oneInk />
+</SectorSection>
+)}
 <SectorSection id="reference" title={tx("More from the bulletin")}
         description={tx("The rest of this chapter's series: the 4-week pace, the CPI-only real growth line, group detail, credit by activity and maturity, retail card and overdraft detail, SME detail, and non-cash lending.")}>
         <details className="group">
