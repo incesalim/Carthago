@@ -228,6 +228,48 @@ def fetch_baseline(conn: sqlite3.Connection) -> dict | None:
     return {"year": row[0], "title": row[1], "content": row[2]}
 
 
+def feed_window_days(floor_days: int, baseline: dict | None,
+                     today: datetime | None = None) -> int:
+    """Look-back for the update feed: never shorter than `floor_days`, and long
+    enough to reach back to 1 November of the year before the baseline's
+    policy year.
+
+    A fixed 330-day window silently drops a rule that is still in force once
+    its release is 330 days old, unless the baseline restates it — and the
+    baseline is only re-pinned by hand once a year. On 2026-11-01 that took out
+    ANO2025-59 (2 December 2025), the source of the precious-metal and other
+    FX-liability reserve ratios, and the FX loan cap (31 January 2026) would
+    have followed on 2026-12-28. Anchoring to the baseline keeps every release
+    since the baseline was written in the feed until the next one is pinned."""
+    if not baseline or not baseline.get("year"):
+        return floor_days
+    today = today or datetime.now(timezone.utc)
+    anchor = datetime(int(baseline["year"]) - 1, 11, 1, tzinfo=timezone.utc)
+    return max(floor_days, (today - anchor).days + 1)
+
+
+def carry_over(name: str, prev_sections: dict[str, list[dict]],
+               items_by_id: dict[str, dict]) -> list[dict]:
+    """Last week's bullets for a section whose fresh draft will not validate —
+    but only for a MANDATORY section, and only the bullets whose citations
+    still resolve in this week's feed and still state their figures.
+
+    Without that audit the fallback re-published the same bullets forever: the
+    TL Deposit Share section came back empty from the model every week from
+    2026-09-27, so four figure-less bullets citing an unrelated FX
+    reserve-requirement release were carried for eleven weeks, and once that
+    release aged out of the feed the citation gate failed the whole briefing.
+    An optional section with nothing current is left out instead."""
+    if name in briefing_facts.OPTIONAL_SECTIONS or not prev_sections.get(name):
+        return []
+    kept, _, _ = strip_unsupported(prev_sections[name], items_by_id)
+    kept = [b for b in kept if b.get("source_ids")]
+    # Last week's text predates any rule change since: a bullet that now
+    # asserts a superseded value is stripped exactly as a fresh one would be.
+    stale = set(briefing_facts.stale_bare_indexes(kept))
+    return [b for i, b in enumerate(kept) if i not in stale]
+
+
 # "Annex 1: Monetary Policy Decisions Made in YYYY" is a DATED CHANGELOG, not a
 # statement of the regime — its own Table 5 lists the SME growth limit at 2.5%
 # (January 2025) and the FX limit falling 1.5% → 1% → 0.5% across three entries.
@@ -425,9 +467,12 @@ def notify_briefing(categories: list[dict], models: set[str], item_count: int,
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--delta-days", type=int, default=330,
-                    help="Look-back for the UPDATE feed layered on the baseline "
-                         "(default 330). The baseline carries the cumulative "
-                         "year-start regime; this only needs recent revisions.")
+                    help="Minimum look-back for the UPDATE feed layered on the "
+                         "baseline (default 330). The window is extended back to "
+                         "1 November of the year before the baseline's policy "
+                         "year when that is longer (feed_window_days), so a rule "
+                         "set after the baseline never ages out before the next "
+                         "baseline is pinned.")
     ap.add_argument("--body-cap", type=int, default=3000,
                     help="Max chars per item body (default 3000).")
     ap.add_argument("--cat-retries", type=int, default=2,
@@ -452,8 +497,9 @@ def main() -> int:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(str(DB_PATH)) as conn:
         init_schema(conn)
-        items = fetch_input(conn, args.delta_days, args.body_cap)
         baseline = fetch_baseline(conn)
+        window_days = feed_window_days(args.delta_days, baseline)
+        items = fetch_input(conn, window_days, args.body_cap)
         prev = conn.execute(
             "SELECT input_hash FROM briefing_input_state WHERE id = 1"
         ).fetchone()
@@ -466,7 +512,14 @@ def main() -> int:
     # header, so that section has always been fed by 2025 releases and nothing
     # else. Superseded duplicates are handled by the ONE VALUE PER RULE prompt
     # rule instead, which costs no coverage.
-    print(f"[briefing] {len(items)} update items in last {args.delta_days}d", flush=True)
+    print(f"[briefing] {len(items)} update items in last {window_days}d"
+          + (f" (anchored to the {baseline['year']} baseline; floor {args.delta_days}d)"
+             if window_days != args.delta_days else ""), flush=True)
+    # The checklist the gates below repair against, brought up to the newest
+    # instrument in the feed (briefing_facts.refresh_facts — a frozen list
+    # rejected correct briefings from 2026-11-11 and stripped correct bullets).
+    for line in briefing_facts.refresh_facts(items):
+        print(f"[briefing] checklist: {line}", flush=True)
     if baseline:
         print(f"[briefing] baseline: {baseline['title']} ({len(baseline['content'])} chars)", flush=True)
     elif args.require_baseline:
@@ -569,8 +622,8 @@ def main() -> int:
                 models.add(r_model) if r_model else None
                 providers.add(r_provider) if r_provider else None
                 print(f"[briefing] {name}: clean on retry", flush=True)
-            elif prev_sections.get(name):
-                kept, conflicts = prev_sections[name], []
+            elif carried := carry_over(name, prev_sections, items_by_id):
+                kept, conflicts = carried, []
                 stale_sections.append(name)
                 print(f"[briefing] {name}: still contradicting — KEEPING LAST "
                       f"WEEK'S {len(kept)} bullets", flush=True)
@@ -688,11 +741,13 @@ def main() -> int:
         # the missing-facts retry never fires for a section with no checklist
         # facts — without this the section just vanishes and the publication
         # gate rejects the whole briefing.
-        if not kept and prev_sections.get(name):
-            kept = prev_sections[name]
+        if not kept and (carried := carry_over(name, prev_sections, items_by_id)):
+            kept = carried
             stale_sections.append(name)
             print(f"[briefing] {name}: EMPTY draft — KEEPING LAST WEEK'S "
                   f"{len(kept)} bullets", flush=True)
+        elif not kept and name in briefing_facts.OPTIONAL_SECTIONS:
+            print(f"[briefing] {name}: empty — optional section, left out", flush=True)
 
         dropped = max(0, len(bullets) - len(kept))
         print(f"[briefing] {name}: {len(kept)} bullets"
@@ -728,7 +783,8 @@ def main() -> int:
     produced = {c["name"] for c in categories}
     if prev_sections:
         regressed = sorted(n for n, b in prev_sections.items()
-                           if b and n not in produced)
+                           if b and n not in produced
+                           and n not in briefing_facts.OPTIONAL_SECTIONS)
         if regressed:
             msg = ("⚠️ Regulation briefing LOST a section that had content last run: "
                    + ", ".join(regressed))
@@ -748,7 +804,7 @@ def main() -> int:
                VALUES (?, ?, ?, ?, ?, ?, ?)""",
             (
                 datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                args.delta_days,
+                window_days,
                 len(items),
                 ",".join(sorted(models)),
                 PROMPT_VERSION,

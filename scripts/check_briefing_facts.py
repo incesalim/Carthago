@@ -43,7 +43,7 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.stdout.reconfigure(encoding="utf-8")
 
 from src.news.briefing_citations import audit_citations, fetch_feed_items  # noqa: E402
-from src.news.briefing_facts import FACTS, score  # noqa: E402
+from src.news.briefing_facts import FACTS, refresh_facts, score  # noqa: E402
 
 DB_PATH = REPO_ROOT / "data" / "bddk_data.db"
 
@@ -112,6 +112,17 @@ def main() -> int:
         payload, window_days = load_d1(), None
     else:
         payload, window_days = load_local()
+    # Score against TODAY's rules, read from the same feed the generator used
+    # (refresh_facts). The frozen 2026-08-16 list failed every correct briefing
+    # from 2026-11-11 on. --d1 mode has no window to rebuild the feed with, so
+    # it scores against the hand-verified values and says so.
+    if window_days:
+        with sqlite3.connect(str(DB_PATH)) as conn:
+            feed = fetch_feed_items(conn, window_days, _BODY_CAP)
+        for line in refresh_facts(feed):
+            print(f"[facts] checklist: {line}")
+    else:
+        print("[facts] checklist: hand-verified values (no feed window to refresh from)")
     res = score(payload)
     # Citations are auditable only against the local feed (the same news_items
     # the generator read); --d1 fetches just the briefing row, so it skips them.

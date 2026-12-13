@@ -1,6 +1,44 @@
 # Regulation tab — scheduled follow-ups & operational notes
 
-_Last updated: 2026-08-16_
+_Last updated: 2026-12-13_
+
+## FIXED (G): the gate froze the page for seven weeks (2026-11-01 → 2026-12-13)
+
+**Symptom.** `summarize-regulations.yml` failed every Sunday from 2026-11-01
+to 2026-12-13 at the publication gate, so `/regulation`'s "What changed" kept
+the 2026-10-25 briefing: SME cap 5% (5.5% since 2026-11-11), consumer caps 3%
+(3.5%), "repo auctions active" (suspended again 2026-11-26) — on the same page
+whose parsed caps table already showed the new values. Three causes, none of
+them the model:
+
+1. **The fact checklist never moved.** `FACTS` held the hand-verified values
+   of 2026-08-16. After the 2026-10-22 cut and the 2026-11-11 cap changes a
+   correct briefing scored 46%. Worse, the repair gates used the frozen list:
+   the 2026-11-01 run stripped the correct "5% for SME loans" bullet as
+   superseded and its pointed retry restored 4.5%. **Fix:**
+   `briefing_facts.refresh_facts()` re-derives the corridor, the six loan caps
+   and the repo-auction status from the feed on every run (generator and
+   checker alike); RR facts keep the hand values.
+2. **A fixed 330-day feed window.** ANO2025-59 (2 December 2025) aged out on
+   2026-11-01, taking the precious-metal and other-FX-liability reserve ratios
+   with it; the FX loan cap (31 January 2026) would have followed on
+   2026-12-28. **Fix:** `feed_window_days()` reaches back to 1 November of the
+   year before the baseline year (floor 330 days) until the next baseline is
+   pinned.
+3. **The empty-draft fallback carried a bad section forever.** TL Deposit
+   Share came back empty from the model every week since 2026-09-27 (no
+   TL-share release in the feed since 2025), so four figure-less bullets citing
+   ANO2025-59 — an FX reserve-requirement release that says nothing about TL
+   share — were re-published each week until their citation aged out and the
+   citation gate failed the briefing. **Fix:** TL Deposit Share and Other
+   Regulatory Actions are optional (`OPTIONAL_SECTIONS`): an empty draft leaves
+   them out. Mandatory sections still fall back to last week, but only bullets
+   whose citations resolve in this week's feed and assert no superseded value
+   (`carry_over()`).
+
+**Still manual:** the 2027 baseline. TCMB publishes "Monetary Policy for 2027"
+in late December; dispatch this workflow with `baseline_url`/`baseline_year`
+once it is out.
 
 ## FIXED (E): the fact checklist could see a bad briefing but not stop it
 
