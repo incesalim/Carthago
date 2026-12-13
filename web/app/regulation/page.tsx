@@ -180,6 +180,10 @@ export default async function RegulationPage() {
 
   const consumerCap = caps?.caps.find((c) => c.label === "General-purpose & vehicle") ?? caps?.caps[0];
   const anchor = feed[0]?.published_at.slice(0, 10) ?? null;
+  // The reserve change's maintenance date stays in the instrument after it has
+  // passed; "binds" and the Ahead table are only for a date still to come.
+  const today = new Date().toISOString().slice(0, 10);
+  const bindsAhead = reserves?.bindsOn != null && reserves.bindsOn >= today;
   const lastRule = feed.find((it) => {
     const k = kindOf.get(it);
     return k === "rule" || k === "rate";
@@ -197,7 +201,7 @@ export default async function RegulationPage() {
               <>{tx(" · last rule change ")}<b className="font-normal text-foreground">{tx(shortDate(lastRule))}</b></>
             )}
             {reserves?.bindsOn && (
-              <>{tx(" · reserve ratios bind ")}<b className="font-normal text-foreground">{tx(shortDate(reserves.bindsOn))}</b></>
+              <>{tx(bindsAhead ? " · reserve ratios bind " : " · reserve ratios in force since ")}<b className="font-normal text-foreground">{tx(shortDate(reserves.bindsOn))}</b></>
             )}
           </>
         }
@@ -212,7 +216,7 @@ export default async function RegulationPage() {
           note={
             corridor ? (
               <>
-                {held > 0 && <>{tx("Held ")}<b className="font-semibold text-foreground">{tx(held)}{tx(" meetings")}</b>. </>}
+                {held > 0 && <>{tx("Held ")}<b className="font-semibold text-foreground">{tx(held)}{tx(held === 1 ? " meeting" : " meetings")}</b>. </>}
                 {lastChange && <>{tx("Last change ")}{tx(longDate(lastChange.date))}.</>}
                 {evds && !reconciled && (
                   <span className="font-semibold text-negative">{tx(" EVDS reports ")}{tx(pct(evds.value))}%.</span>
@@ -273,7 +277,11 @@ export default async function RegulationPage() {
                 {reserves.bindsOn && (
                   <>
                     {" "}
-                    <span className="font-semibold text-warning">{tx("Binds ")}{tx(longDate(reserves.bindsOn))}.</span>
+                    {bindsAhead ? (
+                      <span className="font-semibold text-warning">{tx("Binds ")}{tx(longDate(reserves.bindsOn))}.</span>
+                    ) : (
+                      <span className="text-muted-foreground">{tx("In force since ")}{tx(longDate(reserves.bindsOn))}.</span>
+                    )}
                   </>
                 )}
               </>
@@ -472,7 +480,7 @@ export default async function RegulationPage() {
           <div className="mt-2 flex flex-wrap gap-4 border-t border-hair pt-1.5 font-mono text-[11.5px] text-faint">
             <span>{tx("Changes ")}<b className="font-semibold text-foreground">{tx(changes.length)}</b></span>
             {corridor && <span>{tx("Now ")}<b className="font-semibold text-foreground">{tx(pct(corridor.policy))}%</b></span>}
-            {held > 0 && <span>{tx("Held ")}<b className="font-semibold text-foreground">{tx(held)}{tx(" meetings")}</b></span>}
+            {held > 0 && <span>{tx("Held ")}<b className="font-semibold text-foreground">{tx(held)}{tx(held === 1 ? " meeting" : " meetings")}</b></span>}
           </div>
         </SectorPanel>
 
@@ -556,7 +564,7 @@ export default async function RegulationPage() {
         <SectorPanel title={tx("What binds next")} description={tx("Dates the instruments themselves state.")}>
           <table className="w-full border-collapse">
             <tbody>
-              {reserves?.bindsOn && (
+              {bindsAhead && reserves?.bindsOn && (
                 <tr>
                   <td className="border-b border-hair py-1.5 pr-3 font-mono text-[10.5px] font-semibold whitespace-nowrap text-foreground">
                     {tx(shortDate(reserves.bindsOn))}

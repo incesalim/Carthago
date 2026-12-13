@@ -111,7 +111,7 @@ FACTS: list[dict] = [
     dict(id="policy_rate", section="Monetary Policy Stance", value="37",
          keywords=[r"policy rate|one-week repo|week repo"], stale="38",
          source="tcmb:ANO2026-24 (2026-06-11)",
-         hint="the current policy rate (one-week repo auction rate) "
+         hint="the current policy rate, i.e. the one-week repo auction rate "
               "(latest Press Release on Interest Rates)"),
     dict(id="on_lending", section="Monetary Policy Stance", value="40",
          keywords=[r"lending"], stale="41",
@@ -136,15 +136,198 @@ FACTS: list[dict] = [
 ]
 
 
-# The sections a healthy briefing produces. UNSOURCED_CATEGORIES (CARs, Credit
-# Cards) are deliberately skipped upstream and are not expected here.
+# The sections a healthy briefing MUST produce: the ones whose rules the
+# checklist asserts, which are re-announced often enough that the feed always
+# carries a source for them. UNSOURCED_CATEGORIES (CARs, Credit Cards) are
+# skipped upstream.
+#
+# "Regulations for TL Deposit Share" and "Other Regulatory Actions" are
+# OPTIONAL since 2026-12-13. Both used to be mandatory, and that is what kept a
+# wrong TL-share section on the page for eleven weeks: the model returned it
+# empty every week from 2026-09-27 (its last TL-share release is from 2025),
+# the empty-draft fallback re-published four figure-less bullets that cited an
+# FX reserve-requirement release, and when that release aged out of the feed
+# window the citation gate failed the whole briefing every week from
+# 2026-11-01. An empty optional section is now simply left out.
 EXPECTED_SECTIONS = [
     "Monetary Policy Stance",
-    "Regulations for TL Deposit Share",
     "Loan Growth Caps",
     "Regulations on RRs",
+]
+OPTIONAL_SECTIONS = [
+    "Regulations for TL Deposit Share",
     "Other Regulatory Actions",
 ]
+
+
+# --- refreshing the checklist from the feed ------------------------------------
+#
+# FACTS above is the hand-verified state of 2026-08-16, and until 2026-12-13
+# nothing ever updated it. TCMB kept moving: SME cap 4.5% → 5% (2026-10-01),
+# policy rate 37% → 36% (2026-10-22), four loan caps raised (2026-11-11), repo
+# auctions resumed (2026-08-23) and suspended again (2026-11-26). Against the
+# frozen list a CORRECT briefing scored 46%, the gate rejected it, and worse,
+# the generator's repair machinery worked against the truth: the 2026-11-01 run
+# STRIPPED the correct "5% for SME loans" bullet as "superseded" (5 was the
+# frozen stale value) and its pointed retry pulled 4.5% back in.
+#
+# So the facts that TCMB revises by press release are re-derived on every run
+# from the same feed the model reads. The parsing is deliberately narrow — two
+# fixed TCMB phrasings for the corridor, the "Former Ratio | New Ratio" table
+# and three prose shapes for the loan caps, suspend/resume for repo auctions —
+# and anything it cannot read keeps the hand value. It stays an independent
+# measurement: the value comes from the instrument's own text, never from the
+# model, and the retry hint still never names it.
+
+_N = r"(\d+(?:\.\d+)?)"
+_POLICY_RE = re.compile(
+    r"policy rate \(the one-week repo auction rate\)\s+(?:from\s+" + _N
+    + r"\s*(?:percent|%)\s+to|at)\s+" + _N + r"\s*(?:percent|%)", re.I)
+_ON_MOVE_RE = re.compile(
+    r"overnight (lending|borrowing) rate\s+from\s+" + _N
+    + r"\s*(?:percent|%)\s+to\s+" + _N + r"\s*(?:percent|%)", re.I)
+_ON_HOLD_RE = re.compile(
+    r"overnight lending rate and the overnight borrowing rate at\s+" + _N
+    + r"\s*(?:percent|%)\s+and\s+" + _N + r"\s*(?:percent|%)", re.I)
+
+# Narrowest first: "non-SME" contains "SME".
+_CAP_LABELS: list[tuple[str, re.Pattern]] = [
+    ("loan_nonsme", re.compile(r"non-?SME", re.I)),
+    ("loan_sme", re.compile(r"\bSMEs?\b", re.I)),
+    ("loan_general", re.compile(r"general[- ]purpose", re.I)),
+    ("loan_vehicle", re.compile(r"\bvehicle\b", re.I)),
+    ("loan_overdraft", re.compile(r"overdraft", re.I)),
+    ("loan_fx", re.compile(r"(?:foreign[- ]currency|\bFX\b|\bFC\b)\s+loans?", re.I)),
+]
+_TABLE_ROW_RE = re.compile(
+    r"^\|\s*([^|]+?)\s*\|\s*%?" + _N + r"\s*%\s*\|\s*%?" + _N + r"\s*%\s*\|", re.M)
+_FROM_TO_RE = re.compile(r"from\s+" + _N + r"\s*%\s+to\s+" + _N + r"\s*%", re.I)
+_TO_FROM_RE = re.compile(r"to\s+" + _N + r"\s*%\s+from\s+" + _N + r"\s*%", re.I)
+_INTRODUCED_RE = re.compile(r"limit of\s+" + _N + r"\s*%\s+has been introduced", re.I)
+
+_REPO_ACTIVE_KEYWORDS = [r"resum|\bactive\b|reinstat|restart|"
+                         r"(?:are|is) (?:being |again )?(?:conducted|held)"]
+
+
+def _fmt(v: str) -> str:
+    return f"{float(v):g}"
+
+
+def _cap_label(text: str) -> str | None:
+    hits = [fid for fid, rx in _CAP_LABELS if rx.search(text)]
+    # "non-SME" also matches the SME pattern; the list order resolves that.
+    if "loan_nonsme" in hits:
+        hits = [h for h in hits if h != "loan_sme"]
+    return hits[0] if len(hits) == 1 else None
+
+
+def _observations(items: list[dict]) -> list[tuple[str, str | None, str, dict]]:
+    """(fact_id, previous value or None, current value, item) in the order the
+    instruments were published, oldest first."""
+    out: list[tuple[str, str | None, str, dict]] = []
+    for it in sorted(items, key=lambda x: x.get("date") or ""):
+        title = it.get("title") or ""
+        body = it.get("body") or ""
+        if re.search(r"Press Release on Interest Rates", title, re.I):
+            m = _POLICY_RE.search(body)
+            if m:
+                out.append(("policy_rate", m.group(1), m.group(2), it))
+            for m in _ON_MOVE_RE.finditer(body):
+                fid = "on_lending" if m.group(1).lower() == "lending" else "on_borrowing"
+                out.append((fid, m.group(2), m.group(3), it))
+            m = _ON_HOLD_RE.search(body)
+            if m:
+                out.append(("on_lending", None, m.group(1), it))
+                out.append(("on_borrowing", None, m.group(2), it))
+        elif re.search(r"Macroprudential Framework", title, re.I) \
+                and re.search(r"growth limit", body, re.I):
+            for m in _TABLE_ROW_RE.finditer(body):
+                fid = _cap_label(m.group(1))
+                if fid:
+                    out.append((fid, m.group(2), m.group(3), it))
+            for sent in re.split(r"(?<=[.;,])\s+|\n+", body):
+                if "|" in sent or not re.search(r"growth limit", sent, re.I):
+                    continue
+                fid = _cap_label(sent)
+                if not fid:
+                    continue
+                if m := _FROM_TO_RE.search(sent):
+                    out.append((fid, m.group(1), m.group(2), it))
+                elif m := _TO_FROM_RE.search(sent):
+                    out.append((fid, m.group(2), m.group(1), it))
+                elif m := _INTRODUCED_RE.search(sent):
+                    out.append((fid, None, m.group(1), it))
+        elif re.search(r"Liquidity Management", title, re.I) \
+                and re.search(r"one-week repo auctions", body, re.I):
+            # Resumption first: "resume the auctions that were suspended on
+            # March 1" names both, and it is a resumption.
+            if re.search(r"\bresum", body, re.I):
+                out.append(("repo_suspended", None, "active", it))
+            elif re.search(r"\bsuspend", body, re.I):
+                out.append(("repo_suspended", None, "suspended", it))
+    return out
+
+
+def refresh_facts(items: list[dict], facts: list[dict] | None = None) -> list[str]:
+    """Bring the checklist up to the newest instrument in `items` (the briefing
+    feed: dicts with id/date/title/body). Mutates `facts` (default: FACTS) in
+    place, so the generator's gates and the checker score against today's
+    rules, and returns one line per fact that moved, for the run log."""
+    facts = FACTS if facts is None else facts
+    by_id = {f["id"]: f for f in facts}
+    state: dict[str, dict] = {}
+    for fid, prev, cur, it in _observations(items):
+        if fid not in by_id:
+            continue
+        s = state.get(fid) or {"value": None, "stale": None}
+        if fid == "repo_suspended":
+            s = {"value": cur, "stale": None}
+        else:
+            cur_n = _fmt(cur)
+            if prev is not None and _fmt(prev) != cur_n:
+                s = {"value": cur_n, "stale": _fmt(prev)}
+            elif s["value"] is not None and s["value"] != cur_n:
+                s = {"value": cur_n, "stale": s["value"]}
+            else:
+                s = {"value": cur_n, "stale": s["stale"]}
+        s["item"] = it
+        state[fid] = s
+
+    changed: list[str] = []
+    for fid, s in state.items():
+        f = by_id[fid]
+        it = s["item"]
+        src = f"{it['id']} ({it.get('date', '')})"
+        if fid == "repo_suspended":
+            active = s["value"] == "active"
+            before = (f["source"], tuple(f.get("keywords") or ()))
+            f["source"] = f"{src} — one-week repo auctions {'resumed' if active else 'suspended'}"
+            if active:
+                f["keywords"] = list(_REPO_ACTIVE_KEYWORDS)
+            f["hint"] = ("the CURRENT status of one-week repo auctions "
+                         f"({it['id']}, {it.get('title', '')}, and any later "
+                         "release that changes it)")
+            if (f["source"], tuple(f.get("keywords") or ())) != before:
+                changed.append(f"{fid}: {s['value']} per {src}")
+            continue
+        old = (f["value"], f["stale"])
+        f["value"] = s["value"]
+        if s["stale"] is not None:
+            f["stale"] = s["stale"]
+        if f["stale"] == f["value"]:
+            f["stale"] = None
+        f["source"] = src
+        # Re-point the hint at the instrument that set the value — naming the
+        # rule and where it lives, never the value. An id or date that happens
+        # to contain the value would leak it, so fall back to the title alone.
+        rule = f["hint"].split(" (", 1)[0]
+        hint = f"{rule} ({it['id']}, {it.get('title', '')})"
+        if _num_present(hint, f["value"]):
+            hint = f"{rule} (the latest {it.get('title', 'release')})"
+        f["hint"] = hint
+        if (f["value"], f["stale"]) != old:
+            changed.append(f"{fid}: {old[0]} → {f['value']} (superseded {f['stale']}) per {src}")
+    return changed
 
 
 # Tokenise numbers and compare NUMERICALLY. The first version matched the value
@@ -189,17 +372,18 @@ def _is_stale_bare(fact: dict, bullet_text: str) -> bool:
     return False
 
 
-def score(payload: dict) -> dict:
+def score(payload: dict, facts: list[dict] | None = None) -> dict:
     """Score a full briefing payload ({"categories": [{name, bullets}]}).
     Returns results per fact, counts, score, missing sections. Verbatim the
     checker's semantics — the CLI in scripts/check_briefing_facts.py and the
     generator's gate both call THIS, so they can never disagree."""
+    facts = FACTS if facts is None else facts
     cats = {c.get("name", ""): c for c in payload.get("categories", [])}
     all_bullets = [b.get("text", "")
                    for c in payload.get("categories", []) for b in c.get("bullets", [])]
     all_text = "\n".join(all_bullets)
     results = []
-    for f in FACTS:
+    for f in facts:
         # Prefer the fact's own section, but fall back to the whole briefing:
         # a correct figure filed under a neighbouring heading is a categorisation
         # problem, not a missing fact, and the two deserve different verdicts.
@@ -243,32 +427,35 @@ def score(payload: dict) -> dict:
     # which of two printed caps applies, which is worse than a missing bullet.
     good = counts["PASS"] + counts["MISFILED"]
     return {"results": results, "counts": counts,
-            "score": good / len(FACTS) if FACTS else 0.0,
+            "score": good / len(facts) if facts else 0.0,
             "missing_sections": missing_sections,
             "sections": {n: len(c.get("bullets", [])) for n, c in cats.items()}}
 
 
 # --- the generator's gate ----------------------------------------------------
 
-def stale_bare_indexes(bullets: list[dict]) -> list[int]:
+def stale_bare_indexes(bullets: list[dict], facts: list[dict] | None = None) -> list[int]:
     """Indexes of bullets that assert a superseded value for a curated fact
     without its current value. Deterministically strippable: the checker would
     score each one CONTRADICTED (or STALE) — a reader cannot tell which cap
     applies, so a wrong bullet must not ship, whichever section it sits in."""
+    facts = FACTS if facts is None else facts
     out: list[int] = []
     for i, b in enumerate(bullets):
         text = b.get("text", "")
-        if any(_is_stale_bare(f, text) for f in FACTS):
+        if any(_is_stale_bare(f, text) for f in facts):
             out.append(i)
     return out
 
 
-def section_missing_facts(section_name: str, bullets: list[dict]) -> list[dict]:
+def section_missing_facts(section_name: str, bullets: list[dict],
+                          facts: list[dict] | None = None) -> list[dict]:
     """Curated facts belonging to `section_name` whose current value does not
     appear in these bullets — the omissions a pointed retry should repair."""
+    facts = FACTS if facts is None else facts
     text = "\n".join(b.get("text", "") for b in bullets)
     out: list[dict] = []
-    for f in FACTS:
+    for f in facts:
         if f["section"] != section_name:
             continue
         relevant = _relevance(f)

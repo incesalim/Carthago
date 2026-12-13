@@ -12,6 +12,7 @@ helpers the generator now repairs with.
 
 from __future__ import annotations
 
+import copy
 import sys
 from pathlib import Path
 
@@ -21,7 +22,9 @@ if str(REPO) not in sys.path:
 
 from src.news.briefing_facts import (  # noqa: E402
     FACTS,
+    OPTIONAL_SECTIONS,
     _num_present,
+    refresh_facts,
     retry_addendum,
     score,
     section_missing_facts,
@@ -158,6 +161,150 @@ def test_retry_addendum_escalates_on_the_second_attempt():
 def test_missing_section_detection_survives_the_refactor():
     payload = _payload()
     payload["categories"] = [c for c in payload["categories"]
-                             if c["name"] != "Regulations for TL Deposit Share"]
+                             if c["name"] != "Loan Growth Caps"]
     res = score(payload)
-    assert res["missing_sections"] == ["Regulations for TL Deposit Share"]
+    assert res["missing_sections"] == ["Loan Growth Caps"]
+
+
+def test_optional_sections_may_be_empty():
+    """TL Deposit Share has had no release in the feed since 2025; an honest
+    empty section must not fail the gate (it did, every week from 2026-11-01)."""
+    payload = _payload()
+    payload["categories"] = [c for c in payload["categories"]
+                             if c["name"] not in OPTIONAL_SECTIONS]
+    assert score(payload)["missing_sections"] == []
+
+
+# --- refreshing the checklist from the feed (2026-12-13) -------------------
+#
+# The production feed as of 2026-12-13, trimmed to the sentences that carry
+# the rules. Against the frozen 2026-08-16 values a correct briefing of this
+# week scored 46% and was rejected.
+
+FEED_2026_12 = [
+    {"id": "tcmb:ANO2026-53", "date": "2026-12-10", "title": "Press Release on Interest Rates",
+     "body": "The Monetary Policy Committee (the Committee) has decided to keep the policy rate "
+             "(the one-week repo auction rate) at 36 percent. The Committee has also maintained "
+             "the Central Bank overnight lending rate and the overnight borrowing rate at 39 "
+             "percent and 34.5 percent, respectively."},
+    {"id": "tcmb:ANO2026-52", "date": "2026-11-26", "title": "Press Release on Macroprudential Framework",
+     "body": "The CBRT has decided to raise the remuneration rate applied to required reserves "
+             "maintained for Turkish lira deposits from 86% to 90% of the CBRT's weighted "
+             "average funding cost."},
+    {"id": "tcmb:ANO2026-51", "date": "2026-11-26", "title": "Press Release on Turkish Lira Liquidity Management",
+     "body": "The Central Bank of the Republic of Türkiye (CBRT) has decided to temporarily "
+             "suspend one-week repo auctions conducted as part of its open market operations."},
+    {"id": "tcmb:ANO2026-49", "date": "2026-11-11", "title": "Press Release on Macroprudential Framework",
+     "body": "- Loan growth limits have been changed as follows.\n\n"
+             "| Growth Limits (For Eight Weeks) | Former Ratio | New Ratio |\n"
+             "| --- | --- | --- |\n"
+             "| General purpose loans extended to consumers | 3% | 3.5% |\n"
+             "| Vehicle loans extended to consumers | 3% | 3.5% |\n"
+             "| Turkish lira loans extended to SMEs | 5% | 5.5% |\n"
+             "| Turkish lira loans extended to non-SME enterprises | 2% | 2.5% |\n"},
+    {"id": "tcmb:ANO2026-45", "date": "2026-10-22", "title": "Press Release on Interest Rates",
+     "body": "The Monetary Policy Committee (the Committee) has decided to reduce the policy rate "
+             "(the one-week repo auction rate) from 37 percent to 36 percent. The Committee has "
+             "also lowered the Central Bank overnight lending rate from 40 percent to 39 percent "
+             "and the overnight borrowing rate from 35.5 percent to 34.5 percent."},
+    {"id": "tcmb:ANO2026-43", "date": "2026-10-01", "title": "Press Release on Macroprudential Framework",
+     "body": "- The growth limit for SME loans has been raised from 4.5% to 5%.\n"
+             "- The ratios for maintaining TRY required reserves in blocked accounts have been lowered."},
+    {"id": "tcmb:ANO2026-35", "date": "2026-08-23", "title": "Press Release on Turkish Lira Liquidity Management",
+     "body": "The CBRT decided to resume the one-week repo auctions that were suspended on March 1, 2026."},
+    {"id": "tcmb:ANO2026-21", "date": "2026-05-23", "title": "Press Release on Macroprudential Framework",
+     "body": "In view of loan growth developments, the CBRT has introduced the following changes.\n\n"
+             "| Growth Limits (For Eight Weeks) | Former Ratio | New Ratio |\n"
+             "| --- | --- | --- |\n"
+             "| General purpose loans extended to consumers | 4% | 3% |\n"
+             "| Vehicle loans extended to consumers | 4% | 3% |\n"
+             "| Overdraft account limits extended to consumers | 2% | 1% |\n"
+             "| Turkish lira loans extended to SMEs | 5% | 4.5% |\n"
+             "| Turkish lira loans extended to non-SME enterprises | 3% | 2% |\n"},
+    {"id": "tcmb:ANO2026-11", "date": "2026-03-01", "title": "Press Release on Turkish Lira Liquidity Management",
+     "body": "Considering the developments in financial markets, it has been decided to suspend "
+             "the one-week repo auctions for a period of time."},
+    {"id": "tcmb:ANO2026-06", "date": "2026-01-31", "title": "Press Release on Macroprudential Framework",
+     "body": "- The eight-week growth limit for foreign currency loans has been reduced to 0.5% from 1%,\n"
+             "- An eight-week growth limit of 2% has been introduced for overdraft account limits "
+             "allocated to consumers."},
+]
+
+
+def _fresh(items):
+    facts = copy.deepcopy(FACTS)
+    refresh_facts(items, facts)
+    return {f["id"]: f for f in facts}, facts
+
+
+def test_refresh_reads_todays_rules_from_the_instruments():
+    by_id, _ = _fresh(FEED_2026_12)
+    want = {"policy_rate": ("36", "37"), "on_lending": ("39", "40"),
+            "on_borrowing": ("34.5", "35.5"), "loan_general": ("3.5", "3"),
+            "loan_vehicle": ("3.5", "3"), "loan_sme": ("5.5", "5"),
+            "loan_nonsme": ("2.5", "2"), "loan_fx": ("0.5", "1")}
+    for fid, (value, stale) in want.items():
+        assert (by_id[fid]["value"], by_id[fid]["stale"]) == (value, stale), fid
+    # Introduced at 2% (January), cut to 1% (May): the later table wins.
+    assert (by_id["loan_overdraft"]["value"], by_id["loan_overdraft"]["stale"]) == ("1", "2")
+    # Not parsed from the feed: keeps the hand-verified value.
+    assert by_id["rr_fx_short"]["value"] == "32"
+    assert by_id["loan_sme"]["source"].startswith("tcmb:ANO2026-49")
+
+
+def test_refresh_does_not_touch_the_module_list_when_given_a_copy():
+    before = copy.deepcopy(FACTS)
+    _fresh(FEED_2026_12)
+    assert FACTS == before
+
+
+def test_refreshed_hints_still_never_leak_the_value():
+    _, facts = _fresh(FEED_2026_12)
+    for f in facts:
+        if f["value"] is not None:
+            assert not _num_present(retry_addendum([f], 2), f["value"]), f["id"]
+
+
+def test_the_2026_11_01_failure_a_correct_cap_is_no_longer_stripped():
+    """With the frozen list, 5% was the SME cap's 'superseded' value, so the
+    2026-11-01 run stripped the correct bullet and its retry pulled 4.5% back.
+    Refreshed to the 2026-10-01 release, 5% is current and 4.5% is stale."""
+    oct_feed = [it for it in FEED_2026_12 if it["date"] <= "2026-10-01"]
+    _, facts = _fresh(oct_feed)
+    correct = [{"text": "Eight-week growth limit for TL SME loans: 5%."}]
+    outdated = [{"text": "Eight-week growth limit for TL SME loans: 4.5%."}]
+    assert stale_bare_indexes(correct, facts) == []
+    assert stale_bare_indexes(outdated, facts) == [0]
+
+
+def test_a_correct_december_briefing_passes_the_refreshed_checklist():
+    _, facts = _fresh(FEED_2026_12)
+    payload = _payload(
+        loan=["Eight-week growth limits: general-purpose loans 3.5%, raised from 3%.",
+              "Vehicle loans 3.5%, raised from 3%.",
+              "Overdraft account limits 1%.",
+              "TL loans to SMEs 5.5%, raised from 5%.",
+              "TL loans to non-SME enterprises 2.5%, raised from 2%.",
+              "Foreign currency loans 0.5%."],
+        mpc=["The policy rate (one-week repo auction rate) was held at 36 percent.",
+             "The overnight lending rate is 39 percent and the overnight borrowing rate 34.5 percent.",
+             "One-week repo auctions were suspended again on 26 November 2026."],
+    )
+    res = score(payload, facts)
+    assert res["score"] == 1.0, [r for r in res["results"] if r["verdict"] != "PASS"]
+
+
+def test_repo_status_follows_the_latest_liquidity_release():
+    resumed_feed = [it for it in FEED_2026_12 if it["date"] <= "2026-10-22"]
+    _, facts = _fresh(resumed_feed)
+    active = [{"text": "One-week repo auctions are active again; they were resumed on 23 August 2026."}]
+    suspended = [{"text": "One-week repo auctions remain suspended."}]
+    assert section_missing_facts("Monetary Policy Stance", active, facts) \
+        == [f for f in section_missing_facts("Monetary Policy Stance", active, facts)
+            if f["id"] != "repo_suspended"]
+    assert "repo_suspended" in {
+        f["id"] for f in section_missing_facts("Monetary Policy Stance", suspended, facts)}
+    # And on today's feed the suspension is the current fact again.
+    _, facts = _fresh(FEED_2026_12)
+    assert "repo_suspended" not in {
+        f["id"] for f in section_missing_facts("Monetary Policy Stance", suspended, facts)}
