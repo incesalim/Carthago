@@ -117,15 +117,15 @@ export function ChapterJourney({ spec, fs, l, view, latest, extraBand = [], extr
     rows.push({ date: a.last ? periodShort(a.last.period, a.m.freq, l) : monthShort(month, l), label: a.m.freq === "W" ? w.weekly : w.monthly, detail: a.m.table[l].replace(/^BDDK (monthly|weekly) bulletin, |^BDDK (aylık|haftalık) bülten, /, ""), href: a.m.original });
   }
   rows.push(...extraSources);
-  const cmpMetric = MEASURES[m].compare;
 
   return <>
     <Dateline path={path} q={q} months={fs.months} month={month} latest={latest} l={l} pin={pin}
       crumbs={[{ href: asof ? `/?asof=${asof}` : "/", label: w.sector }, { label: spec.crumb[l] }]} />
     <Lead a={lead} l={l} path={path} q={q} range={range} pin={pin} pinnable={lead.m.freq === "M"}
-      links={<>
-        <SourceLink href={hrefWith(path, q, { src: m })} l={l} />
-        {cmpMetric && <Link href={compareHref(cmpMetric)}>{w.compare(lead.m.metric[l])}</Link>}
+      alts={analyses}
+      links={(x) => <>
+        <SourceLink href={hrefWith(path, q, { src: x.m.id })} l={l} />
+        {MEASURES[x.m.id].compare && <Link href={compareHref(MEASURES[x.m.id].compare!)}>{w.compare(x.m.metric[l])}</Link>}
       </>} />
     <Band items={band} label={spec.band[l]} />
     <WhoMoved a={moved} l={l} path={path} q={q} open={open} metricSwitch={metricSwitch} />

@@ -184,7 +184,6 @@ export default async function FrontPage({
   const srcA = q.src ? analyses.find((a) => a.m.id === q.src) : undefined;
   const isLatest = month === latest;
   const network = operatingNetworkViews(operatingNetwork);
-  const m = lead.m;
 
   return (
     <main>
@@ -195,9 +194,10 @@ export default async function FrontPage({
       <div className={s.front} style={{ minHeight: 0 }}>
         <Dateline path="/" q={q} months={fs.months} month={month} latest={latest} l={l} pin={pin} />
         <Lead a={lead} l={l} path="/" q={q} range={range} pin={pin} pinnable={monthly}
-          links={<>
-            <SourceLink href={hrefWith("/", q, { src: m.id })} l={l} />
-            <Link href={`${m.analysis}${viewQ}`}>{h.chapter(m.label[l])}</Link>
+          alts={analyses}
+          links={(x) => <>
+            <SourceLink href={hrefWith("/", q, { src: x.m.id })} l={l} />
+            <Link href={`${x.m.analysis}${viewQ}`}>{h.chapter(x.m.label[l])}</Link>
           </>} />
         <Band items={measureBandItems(analyses, mId, l, cmp, hrefFor)} label={t.measures} />
         <WhoMoved a={moved} l={l} path="/" q={q} open={open} />

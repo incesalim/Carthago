@@ -118,24 +118,20 @@ export function changeLine(a: Analysis, l: Locale): ReactNode {
 /** Why a group is missing from a measure: development & investment banks take no deposits. */
 const excludedNote = (m: Analysis["m"], l: Locale) => (!m.excludes?.includes("devinv") ? "" : m.id === "ldr" ? UI[l].ldrExcluded : UI[l].noDeposits);
 
-export function Lead({ a, l, path, q, range, links, pin, pinnable }: {
-  a: Analysis; l: Locale; path: string; q: Query; range: "2y" | "3y" | "all";
-  links: ReactNode; pin?: string | null; pinnable?: boolean;
-}) {
+/** The text column of the lead for one measure: kicker, headline, figure, lede, links.
+ *  `ghost` renders an invisible, inert copy that only holds space (see Lead). */
+function LeadText({ a, l, links, ghost }: { a: Analysis; l: Locale; links: ReactNode; ghost?: boolean }) {
   const t = UI[l], m = a.m;
   const hl = headline(a, l);
   const note = [m.id === "npl" ? t.nplNote : m.freq === "W" ? (m.unit === "percent" ? t.weeklyShareNote : t.weeklyNote) : m.ttm ? t.ttmNote : "", excludedNote(m, l)].filter(Boolean).join(" ");
   const gs = groupSentence(a, l);
-  const streakOn = a.streak.n >= STREAK_MIN[m.freq];
-  const pinSec = pin ? a.sec.findIndex((r) => r.period === pin) : -1;
-  const yi = a.year ? a.sec.indexOf(a.year) : -1;
-  const must = [yi, pinSec].filter((i) => i >= 0);
-  const from = windowStart(a.sec.length, m.freq, range, must.length ? Math.min(...must) : undefined);
-  const pts = a.sec.slice(from);
-  return <section className={`${s.grid12} ${s.lead}`} aria-labelledby="front-headline">
-    <p className={s.kicker}>{m.label[l]}</p>
-    <h1 className={s.headline} id="front-headline" data-kind={hl.kind}>{hl.text}</h1>
-    {a.last && <div className={s.lf}>
+  const g = ghost ? ` ${s.ghost}` : "";
+  return <>
+    <p className={`${s.kicker}${g}`}>{m.label[l]}</p>
+    {ghost
+      ? <p className={`${s.headline}${g}`}>{hl.text}</p>
+      : <h1 className={s.headline} id="front-headline" data-kind={hl.kind}>{hl.text}</h1>}
+    {a.last && <div className={`${s.lf}${g}`}>
       <div className={s.lfNum}>{pct(a.last.value, m.dp, l)}</div>
       <div className={s.lfMeta}>
         <div className={s.lfChg}>{changeLine(a, l)}</div>
@@ -144,8 +140,36 @@ export function Lead({ a, l, path, q, range, links, pin, pinnable }: {
         </div>
       </div>
     </div>}
-    <p className={s.lede}>{gs && <span>{gs} </span>}{note && <span className={s.muted}>{note}</span>}</p>
-    <div className={s.links}>{links}</div>
+    <p className={`${s.lede}${g}`}>{gs && <span>{gs} </span>}{note && <span className={s.muted}>{note}</span>}</p>
+    <div className={`${s.links}${g}`}>{links}</div>
+  </>;
+}
+
+/**
+ * The lead: a measure's headline, figure and chart. `alts` are the other
+ * measures this slot can show on the page (the band's). Their text is laid
+ * into the same grid cells as invisible copies, so each row is as tall as its
+ * tallest version and switching measures never changes the lead's height:
+ * the band and everything below stay put.
+ */
+export function Lead({ a, l, path, q, range, links, alts = [], pin, pinnable }: {
+  a: Analysis; l: Locale; path: string; q: Query; range: "2y" | "3y" | "all";
+  links: ReactNode | ((a: Analysis) => ReactNode); alts?: Analysis[]; pin?: string | null; pinnable?: boolean;
+}) {
+  const t = UI[l], m = a.m;
+  const linksFor = (x: Analysis) => (typeof links === "function" ? links(x) : links);
+  const streakOn = a.streak.n >= STREAK_MIN[m.freq];
+  const pinSec = pin ? a.sec.findIndex((r) => r.period === pin) : -1;
+  const yi = a.year ? a.sec.indexOf(a.year) : -1;
+  const must = [yi, pinSec].filter((i) => i >= 0);
+  const from = windowStart(a.sec.length, m.freq, range, must.length ? Math.min(...must) : undefined);
+  const pts = a.sec.slice(from);
+  const ghosts = alts.filter((x) => x.m.id !== m.id);
+  return <section className={`${s.grid12} ${s.lead}`} aria-labelledby="front-headline">
+    <LeadText a={a} l={l} links={linksFor(a)} />
+    {ghosts.length > 0 && <div className={s.ghosts} aria-hidden="true" inert>
+      {ghosts.map((x) => <LeadText key={x.m.id} a={x} l={l} links={linksFor(x)} ghost />)}
+    </div>}
     <figure className={s.leadFig}>
       <div className={s.rangeRow}>
         <span className={s.seg} role="group" aria-label={t.range}>
@@ -161,7 +185,7 @@ export function Lead({ a, l, path, q, range, links, pin, pinnable }: {
         reference={a.cpi ? { pts: a.cpi.series, label: t.inflationAvg } : null}
         pin={pinSec >= 0 ? pin : null}
         pinBase={pinnable ? { path, query: queryWithout(q, "pin") } : null}
-        pinnedLabel={t.pinned} pinHint={t.pinHint} />}
+        pinnedLabel={t.pinned} pinHint={t.pinHint} holdHint={ghosts.length > 0} holdSources={ghosts.map((x) => x.m.table[l])} />}
     </figure>
   </section>;
 }

@@ -41,6 +41,10 @@ export interface FrontChartProps {
   pinBase?: { path: string; query: string; quarterEnd?: boolean } | null;
   pinnedLabel?: string;
   pinHint?: string;
+  /** Keep the hint's line when the chart is not pinnable, so a pinnable and an unpinnable chart in the same slot are one height. */
+  holdHint?: boolean;
+  /** Other source lines this chart's slot can show: held as invisible copies so the line wraps to the same height for every measure. */
+  holdSources?: string[];
   zeroBase?: boolean;
   extraByIndex?: string[];
 }
@@ -269,7 +273,12 @@ export function FrontChart(p: FrontChartProps) {
         {hero.pts[focus]?.value != null && <circle cx={x(focus)} cy={y(hero.pts[focus].value as number)} r={4.5} className={s.focusDot} />}
       </>}
     </svg>
-    <p className={s.chartSrc}>{p.source} · carthago.app</p>
-    {p.pinBase && p.pinHint && <p className={s.pinHint}>{p.pinHint}</p>}
+    {p.holdSources?.some((x) => x !== p.source)
+      ? <div className={s.stack}>
+        <p className={s.chartSrc}>{p.source} · carthago.app</p>
+        {[...new Set(p.holdSources)].filter((x) => x !== p.source).map((x) => <p key={x} className={`${s.chartSrc} ${s.ghost}`} aria-hidden="true">{x} · carthago.app</p>)}
+      </div>
+      : <p className={s.chartSrc}>{p.source} · carthago.app</p>}
+    {p.pinHint && (p.pinBase ? <p className={s.pinHint}>{p.pinHint}</p> : p.holdHint && <p className={`${s.pinHint} ${s.ghost}`} aria-hidden="true">{p.pinHint}</p>)}
   </div>;
 }
