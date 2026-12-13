@@ -488,9 +488,10 @@ external-risk chapter with. Codes and values read from EVDS3 tables that day.
 | Banks' external loans and bonds — total / short / long term | `TP.BRUTDBORCOZEL.G3` / `G17` / `G30` | Quarterly, USD million, by original maturity. 2026-Q3: 72,290.37 = 4,388.98 + 67,901.39. |
 
 Read by `web/app/lib/external-position.ts`: /economy#corporate-fx and
-/funding#external. The sections stay hidden until the Saturday EVDS run has
-loaded the rows. No chart-spec entry yet: add one once the rows are in D1,
-so the healthcheck does not fail on a series that has not arrived.
+/funding#external (each section stays hidden if its rows are missing). First
+loaded by the Saturday run of 2026-12-12; chart-spec entries
+`economy.corporate_fx_position`, `funding.external_rollover` and
+`funding.bank_external_debt` verify the values above.
 
 ### CPI & inflation derived
 - `TP.FG.J0` — Consumer Price Index (2003=100, monthly). Raw index value.

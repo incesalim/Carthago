@@ -778,5 +778,213 @@
       { "code": "TP.DT.IT.FIY.D01.2010", "label": "Import Unit-Value Index (BEC, 2015=100)", "kind": "monthly" },
       { "code": "TP.BRENTPETROL.EUBP", "label": "Brent Crude, European spot FOB (USD/bbl)", "kind": "monthly" }
     ]
+  },
+  {
+    "id": "economy.corporate_fx_position",
+    "title": "Non-financial companies' net FX position (USD bn)",
+    "source": {
+      "report": "TCMB — Financial Stability Report",
+      "page": "November 2026, external risks",
+      "as_of": "2026-11"
+    },
+    "placement": {
+      "tab": "economy",
+      "section": "Companies' currency exposure"
+    },
+    "unit": "USD m",
+    "format": "raw",
+    "decimals": 0,
+    "chart": "SectorTrend",
+    "series": [
+      {
+        "key": "net",
+        "label": "Net FX position",
+        "source": "evds",
+        "locator": {
+          "code": "TP.FDVY37",
+          "years_back": 9
+        },
+        "transform": []
+      },
+      {
+        "key": "short_net",
+        "label": "Short-term net FX position",
+        "source": "evds",
+        "locator": {
+          "code": "TP.FDVY40",
+          "years_back": 9
+        },
+        "transform": []
+      }
+    ],
+    "verify": [
+      {
+        "series": "net",
+        "date": "2026-09-01",
+        "value": -210211,
+        "tolerance": 500,
+        "tolerance_unit": "abs"
+      },
+      {
+        "series": "short_net",
+        "date": "2026-09-01",
+        "value": 12706,
+        "tolerance": 500,
+        "tolerance_unit": "abs"
+      }
+    ],
+    "registry_additions": [
+      {
+        "code": "TP.FDVY01",
+        "label": "Non-financial firms — FX assets (USD m)",
+        "category": "macro",
+        "freq": "monthly"
+      },
+      {
+        "code": "TP.FDVY12",
+        "label": "Non-financial firms — FX liabilities (USD m)",
+        "category": "macro",
+        "freq": "monthly"
+      },
+      {
+        "code": "TP.FDVY37",
+        "label": "Non-financial firms — net FX position (USD m)",
+        "category": "macro",
+        "freq": "monthly"
+      },
+      {
+        "code": "TP.FDVY40",
+        "label": "Non-financial firms — short-term net FX position (USD m)",
+        "category": "macro",
+        "freq": "monthly"
+      }
+    ]
+  },
+  {
+    "id": "funding.external_rollover",
+    "title": "External debt rollover ratio (%)",
+    "source": {
+      "report": "TCMB — Financial Stability Report",
+      "page": "November 2026, external risks",
+      "as_of": "2026-11"
+    },
+    "placement": {
+      "tab": "funding",
+      "section": "External borrowing"
+    },
+    "unit": "%",
+    "format": "pct",
+    "decimals": 0,
+    "chart": "SectorTrend",
+    "series": [
+      {
+        "key": "banks",
+        "label": "Banks",
+        "source": "evds",
+        "locator": {
+          "code": "TP.ODEROLL.K1",
+          "years_back": 9
+        },
+        "transform": []
+      },
+      {
+        "key": "other",
+        "label": "Other sectors",
+        "source": "evds",
+        "locator": {
+          "code": "TP.ODEROLL.K2",
+          "years_back": 9
+        },
+        "transform": []
+      }
+    ],
+    "verify": [
+      {
+        "series": "banks",
+        "date": "2026-10-01",
+        "value": 115.06,
+        "tolerance": 2,
+        "tolerance_unit": "abs"
+      },
+      {
+        "series": "other",
+        "date": "2026-10-01",
+        "value": 151.17,
+        "tolerance": 3,
+        "tolerance_unit": "abs"
+      }
+    ],
+    "registry_additions": [
+      {
+        "code": "TP.ODEROLL.K1",
+        "label": "Rollover ratio — banks, loans (%)",
+        "category": "macro",
+        "freq": "monthly"
+      },
+      {
+        "code": "TP.ODEROLL.K2",
+        "label": "Rollover ratio — other sectors, loans (%)",
+        "category": "macro",
+        "freq": "monthly"
+      }
+    ]
+  },
+  {
+    "id": "funding.bank_external_debt",
+    "title": "Banks' external loans and bonds by maturity (USD bn)",
+    "source": {
+      "report": "TCMB — Financial Stability Report",
+      "page": "November 2026, external risks",
+      "as_of": "2026-11"
+    },
+    "placement": {
+      "tab": "funding",
+      "section": "External borrowing"
+    },
+    "unit": "USD m",
+    "format": "raw",
+    "decimals": 0,
+    "chart": "SectorTrend",
+    "series": [
+      {
+        "key": "total",
+        "label": "Total",
+        "source": "evds",
+        "locator": {
+          "code": "TP.BRUTDBORCOZEL.G3",
+          "years_back": 9
+        },
+        "transform": []
+      }
+    ],
+    "verify": [
+      {
+        "series": "total",
+        "date": "2026-07-01",
+        "value": 72290.37,
+        "tolerance": 500,
+        "tolerance_unit": "abs"
+      }
+    ],
+    "registry_additions": [
+      {
+        "code": "TP.BRUTDBORCOZEL.G3",
+        "label": "Banks' external loans and bonds — total (USD m)",
+        "category": "macro",
+        "freq": "quarterly"
+      },
+      {
+        "code": "TP.BRUTDBORCOZEL.G17",
+        "label": "Banks' external loans and bonds — short term (USD m)",
+        "category": "macro",
+        "freq": "quarterly"
+      },
+      {
+        "code": "TP.BRUTDBORCOZEL.G30",
+        "label": "Banks' external loans and bonds — long term (USD m)",
+        "category": "macro",
+        "freq": "quarterly"
+      }
+    ]
   }
 ]
