@@ -206,6 +206,12 @@ mark to its content, as a well-made financial page does:
   in a row share one height. Panels in a set divide evenly: two or four go two
   across, never three with one left over. A side table is a card the height of
   its chart. Check by screenshot at desktop width before calling a page done.
+- **Switching what a block shows never changes its height.** The front frame's
+  lead lays the other measures' headline, figure, lede, links and source line
+  into the same cells as invisible copies (`Lead` `alts`, `FrontChart`
+  `holdHint`/`holdSources`), so each row is as tall as its tallest version and
+  the band below never jumps. A new switchable block does the same; measure
+  every option at 1440, 1100, 900 and 390px before calling it steady.
 
 ### Sector chart dimensions
 

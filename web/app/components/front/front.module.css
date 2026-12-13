@@ -52,6 +52,12 @@
 .links a:hover { text-decoration: underline; }
 .srcLink { color: var(--foreground) !important; text-decoration: underline !important; text-decoration-thickness: 1px !important; text-underline-offset: 4px; display: inline-flex; gap: 6px; align-items: baseline; }
 .srcGlyph { font-weight: 700; }
+/* Invisible copies of the other measures' text, laid into the same cells
+   (Lead): rows size to the tallest version, so the lead keeps one height. */
+.ghosts { display: contents; }
+.ghost { visibility: hidden; pointer-events: none; user-select: none; }
+.stack { display: grid; }
+.stack > * { grid-area: 1 / 1; }
 .leadFig { grid-area: c; margin: 0; padding-left: 8px; display: flex; flex-direction: column; min-width: 0; }
 
 /* ── chart (LeadChart) ────────────────────────────────────── */
