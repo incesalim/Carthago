@@ -6,6 +6,14 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-13 — External balance-sheet series loaded; chart specs added
+
+- The Saturday refresh loaded the eleven new EVDS series (TP.FDVY*, TP.ODEROLL.K1–K4,
+  TP.BRUTDBORCOZEL.G3/G17/G30) from 2018; latest values match the EVDS3 read of
+  2026-12-12. /economy#corporate-fx and /funding#external are live.
+- Chart-spec entries `economy.corporate_fx_position`, `funding.external_rollover`,
+  `funding.bank_external_debt` added to the catalog.
+
 ### 2026-12-12 — Page layout: no lone cards, no holes, rows of one height
 
 Salim, on Credit after the proportions pass: the layout still looked broken.
