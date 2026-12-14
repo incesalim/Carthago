@@ -318,9 +318,14 @@ calculations. `sector-contents.tsx` owns reading position; `SectorTrend` owns ch
 interaction. Static topic names and related routes live in `sector-pages.ts`.
 Database concepts and implementation plans never become visitor-facing headings.
 
-The opening combines a compact title/date header, topic navigation with one
-labelled period selector and current indicators, then leads straight into the
-first charts. A single dated assessment follows those charts: a readable lead
+The opening combines a compact title/date header, one labelled period
+selector and current indicators, then leads straight into the first charts.
+Topic navigation takes no room in the page: `SectorContents` is a side rail of
+short stacked lines at the right edge of the window, one per section. It is
+hidden at the top of the page and appears once the reader scrolls into the
+sections; the current section's line is longer and in the accent colour, its
+name shows beside it while the page moves, and hover, keyboard focus or a tap
+(phones) opens every name. A single dated assessment follows those charts: a readable lead
 paragraph and all supporting notes grouped under short financial-topic headings.
 Keep the lead and notes together, never split them into a banner and a later
 block. Use a neutral panel, normal-weight prose with a bounded line length and
@@ -482,10 +487,11 @@ unconstrained.
 
 The bar is **pinned on every page and every screen**; a sub-page row scrolls with the page.
 `Nav.tsx` publishes its height as `--nav-h`; a page's own sticky toolbar docks
-at `top: var(--nav-h)` (the sector toolbar, `PageHeader`, the bank tabs), and
+at `top: var(--nav-h)` (`PageHeader`, the bank tabs), and
 `html` sets `scroll-padding-top` to it so anchors land below. Pin at most one
-page layer under it: a bank page pins only its tabs, and on phones the sector
-toolbar scrolls with the page. Never pin a second element at `top: 0`.
+page layer under it: a bank page pins only its tabs, and on phones they scroll
+with the page. A chapter pins nothing under the bar; its topic rail is fixed
+at the window's side, not under the bar. Never pin a second element at `top: 0`.
 
 The section list lives once, in `SECTIONS`. The most specific matching href
 wins, so `/non-bank/share-of-banking` marks "Share of Banking", not also the
