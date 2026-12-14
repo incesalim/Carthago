@@ -321,11 +321,15 @@ Database concepts and implementation plans never become visitor-facing headings.
 The opening combines a compact title/date header, one labelled period
 selector and current indicators, then leads straight into the first charts.
 Topic navigation takes no room in the page: `SectorContents` is a side rail of
-short stacked lines at the right edge of the window, one per section. It is
+short stacked lines in the left margin, just beside the content column, one
+per section, set high (about a ninth of the window below the bar). It is
 hidden at the top of the page and appears once the reader scrolls into the
 sections; the current section's line is longer and in the accent colour, its
 name shows beside it while the page moves, and hover, keyboard focus or a tap
-(phones) opens every name. A single dated assessment follows those charts: a readable lead
+(phones) opens every name. No panel behind the names: on a wide margin they
+open into it, toward the window edge; where the margin is narrow they open
+over the content on a wash of the page colour that fades out, with no border
+or shadow. A single dated assessment follows those charts: a readable lead
 paragraph and all supporting notes grouped under short financial-topic headings.
 Keep the lead and notes together, never split them into a banner and a later
 block. Use a neutral panel, normal-weight prose with a bounded line length and
