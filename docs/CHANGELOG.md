@@ -20,6 +20,10 @@ show up as you scroll.
 - The chart-period control stays, right-aligned under the header, unpinned.
   Anchors now land just under the site bar (no strip to clear).
 - Bank-page tabs (`BankTabs`) are views, not topics, and keep their pinned strip.
+- Same day, after Salim saw it live ("on the left, a bit higher, close to the
+  tables; the white box isn't nice"): the rail moved to the left margin beside
+  the content column, sits higher, and the names open with no card behind them
+  (into the margin on wide screens, on a fading page-colour wash otherwise).
 
 ### 2026-12-13 — External balance-sheet series loaded; chart specs added
 

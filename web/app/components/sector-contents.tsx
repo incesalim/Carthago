@@ -8,8 +8,8 @@ import styles from "./sector-report.module.css";
 const IDLE_MS = 1400;
 
 /**
- * Topic navigation as a side rail: one short stacked line per section at the
- * right edge of the screen. It takes no room in the page: it appears once the
+ * Topic navigation as a side rail: one short stacked line per section in the
+ * left margin, beside the content column. It takes no room in the page: it appears once the
  * reader scrolls down into the sections, the line of the section being read is
  * longer and in the accent colour, and while scrolling that section's name
  * shows beside it. Hover or keyboard focus (a tap on a touch screen) opens the
