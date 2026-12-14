@@ -6,6 +6,21 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-14 — Chapter topic strip becomes a side rail
+
+Salim, on the /regulation strip: replace it with stacked lines at the side that
+show up as you scroll.
+
+- `SectorContents` (all 24 chapter and report pages) no longer draws a pinned
+  strip under the header. It is a fixed rail of short lines at the right edge:
+  hidden at the top of the page and over a chapter's opening frame, shown once
+  the reader scrolls into the sections. The current section's line is longer
+  and blue; its name shows beside it while scrolling; hover, focus or a tap on
+  a phone opens every section name.
+- The chart-period control stays, right-aligned under the header, unpinned.
+  Anchors now land just under the site bar (no strip to clear).
+- Bank-page tabs (`BankTabs`) are views, not topics, and keep their pinned strip.
+
 ### 2026-12-13 — External balance-sheet series loaded; chart specs added
 
 - The Saturday refresh loaded the eleven new EVDS series (TP.FDVY*, TP.ODEROLL.K1–K4,
