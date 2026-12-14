@@ -329,7 +329,9 @@ name shows beside it while the page moves, and hover, keyboard focus or a tap
 (phones) opens every name. No panel behind the names: on a wide margin they
 open into it, toward the window edge; where the margin is narrow they open
 over the content on a wash of the page colour that fades out, with no border
-or shadow. A single dated assessment follows those charts: a readable lead
+or shadow. The same rail carries a bank page's five views (`BankTabs`); there
+it is shown from the top, since the views are the page's navigation, and the
+current view's line is the long blue one. A single dated assessment follows those charts: a readable lead
 paragraph and all supporting notes grouped under short financial-topic headings.
 Keep the lead and notes together, never split them into a banner and a later
 block. Use a neutral panel, normal-weight prose with a bounded line length and
@@ -491,11 +493,10 @@ unconstrained.
 
 The bar is **pinned on every page and every screen**; a sub-page row scrolls with the page.
 `Nav.tsx` publishes its height as `--nav-h`; a page's own sticky toolbar docks
-at `top: var(--nav-h)` (`PageHeader`, the bank tabs), and
+at `top: var(--nav-h)` (`PageHeader`), and
 `html` sets `scroll-padding-top` to it so anchors land below. Pin at most one
-page layer under it: a bank page pins only its tabs, and on phones they scroll
-with the page. A chapter pins nothing under the bar; its topic rail is fixed
-at the window's side, not under the bar. Never pin a second element at `top: 0`.
+page layer under it. Chapters and bank pages pin nothing under the bar: their
+section rail (`SideRail`) is fixed at the window's side, not under the bar. Never pin a second element at `top: 0`.
 
 The section list lives once, in `SECTIONS`. The most specific matching href
 wins, so `/non-bank/share-of-banking` marks "Share of Banking", not also the

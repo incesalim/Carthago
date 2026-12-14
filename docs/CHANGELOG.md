@@ -19,11 +19,17 @@ show up as you scroll.
   a phone opens every section name.
 - The chart-period control stays, right-aligned under the header, unpinned.
   Anchors now land just under the site bar (no strip to clear).
-- Bank-page tabs (`BankTabs`) are views, not topics, and keep their pinned strip.
+- Bank-page tabs (`BankTabs`) at first kept their pinned strip (views, not topics).
 - Same day, after Salim saw it live ("on the left, a bit higher, close to the
   tables; the white box isn't nice"): the rail moved to the left margin beside
   the content column, sits higher, and the names open with no card behind them
   (into the margin on wide screens, on a fading page-colour wash otherwise).
+- Then, Salim: "the other pages should be like this too". The bank page's view
+  strip (Overview, Financials, Risk and capital, Ownership, News and filings) is
+  now the same rail, shown from the top; its period control sits under the
+  header. On chapters the rail now appears as soon as the reader scrolls
+  (before, only once the sections began under the opening frame); above the
+  first section no line is highlighted. The dead strip CSS is gone.
 
 ### 2026-12-13 — External balance-sheet series loaded; chart specs added
 
