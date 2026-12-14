@@ -1,18 +1,18 @@
 name: Refresh call transcripts (weekly)
 
 # When to run:
-#   - Manually from the Actions tab, for now.
+#   - Scheduled: Saturday 07:00 UTC, after refresh-presentations (06:00).
+#     Earnings calls happen four times a year per bank, so weekly is generous;
+#     an incremental run is one index GET per bank.
+#   - Manually from the Actions tab (parser changes, a single bank, a dry run
+#     with `push` off).
 #
-#   ⚠️ NO `schedule:` TRIGGER YET, ON PURPOSE. The D1 write freeze standing since
-#   2026-08-01 is enforced by disabling crons with `gh workflow disable`, which is
-#   invisible in git — a new workflow shipped with a schedule would be born ENABLED
-#   and would quietly become the one cron writing to D1 during the freeze. When the
-#   freeze lifts, add:
-#       schedule:
-#         - cron: "0 7 * * 6"        # Sat 07:00 UTC, after refresh-presentations (06:00)
-#   and flip the `push` input's default to true. Earnings calls happen four times a
-#   year per bank, so weekly is already generous.
+#   Scheduled 2026-12-14. The cron was held back by the 2026-08-01 D1 write
+#   freeze (a new workflow is born enabled and `gh workflow disable` leaves no
+#   trace in git); that freeze has lifted, so a scheduled run now pushes.
 on:
+  schedule:
+    - cron: "0 7 * * 6" # Sat 07:00 UTC, after refresh-presentations (06:00)
   workflow_dispatch:
     inputs:
       banks:
@@ -25,10 +25,10 @@ on:
         required: false
         default: false
       push:
-        description: "Push to D1 — leave OFF while the write freeze stands"
+        description: "Push to D1 (turn off for a dry run)"
         type: boolean
         required: false
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -91,16 +91,17 @@ jobs:
             ${{ inputs.refresh && '--refresh' || '' }}
 
       - name: Setup Node (for wrangler)
-        if: ${{ inputs.push }}
+        if: ${{ github.event_name == 'schedule' || inputs.push }}
         uses: actions/setup-node@v7
         with:
           node-version: "22"
 
-      # Off by default: see the freeze note at the top of this file.
+      # A scheduled run always pushes (dispatch inputs are empty on schedule);
+      # a manual run pushes unless `push` is turned off.
       # 192h (8d) window so a missed weekly run still re-pushes; the table is
       # idempotent on (source, bank_ticker, period) so re-pushes are safe.
       - name: Push bank_call_transcripts to Cloudflare D1
-        if: ${{ inputs.push }}
+        if: ${{ github.event_name == 'schedule' || inputs.push }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: python scripts/push_to_d1.py --hours 192 --only-tables=bank_call_transcripts
@@ -112,3 +113,11 @@ jobs:
           from src.pipeline.snapshots import publish_snapshot
           publish_snapshot(Path("data/bddk_data.db"), "bulletin")
           PY
+
+      - name: Alert on failure
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: python scripts/notify.py "❌ ${{ github.workflow }} failed — ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

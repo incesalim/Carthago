@@ -26,7 +26,7 @@ dispatching operations.
 | `refresh-advertised-rates.yml` | Mon 06:00 | `python -m src.rates.scraper` → `bank_advertised_rates` |
 | `refresh-calendar.yml` | 1st 06:00 | `python -m src.release_calendar.scraper` → `release_calendar` |
 | `refresh-presentations-weekly.yml` | Sat 06:00 | `update_presentations.py` → `bank_earnings` |
-| `refresh-transcripts-weekly.yml` | **manual (no cron yet)** | `update_transcripts.py` → `bank_call_transcripts` |
+| `refresh-transcripts-weekly.yml` | Sat 07:00 | `update_transcripts.py` → `bank_call_transcripts` |
 | `summarize-regulations.yml` | Sun 06:00 | Kimi weekly briefing → `regulation_briefings` (publication-gated) |
 | `generate-reads.yml` | Sun 07:30 | free-LLM tab lead → `read_headlines` (number-validated) |
 | `healthcheck.yml` | Daily 06:00 | **reads** D1 freshness + audit failures; alerts Telegram/Discord |
