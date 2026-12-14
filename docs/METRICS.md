@@ -607,6 +607,9 @@ In [`web/app/lib/metrics.ts`](../web/app/lib/metrics.ts):
 - `weeklyGrowth(category, item_id, currency, windowWeeks, bankTypes, weeksBack)` →
   annualized compound growth (see §11 below). The 52/N exponent is
   computed in TypeScript because D1's sandbox blocks `POWER()`.
+- `weeksBack` defaults to 156 (3 years). Chart pages pass `WEEKS_ALL`
+  (520, past the bulletin's 2019-11 start) so the period selector's 5Y and
+  All have the older weeks; the selector windows client-side.
 
 ---
 

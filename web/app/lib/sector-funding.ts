@@ -238,24 +238,18 @@ export async function loadLiquidityFundingDetail() {
       `SELECT printf('%04d-%02d', year, month) AS period, item_order, column_name, value_numeric AS value
        FROM other_data WHERE table_number = 8 AND bank_type_code = '10001' AND currency = 'TL'
        AND column_name = 'Toplam' AND item_order IN (27, 28, 29)
-       AND year * 12 + month >= (SELECT MAX(year * 12 + month) - 60 FROM other_data
-         WHERE table_number = 8 AND bank_type_code = '10001' AND currency = 'TL')
        ORDER BY year, month, item_order`,
     ),
     cachedAll<SectorTrendPoint>(
       `SELECT printf('%04d-%02d', year, month) AS period, CAST(item_order AS TEXT) AS bank_type_code, total_amount AS value
        FROM loans WHERE table_number = 7 AND bank_type_code = '10001' AND currency = 'TL'
        AND item_order IN (1, 2, 3)
-       AND year * 12 + month >= (SELECT MAX(year * 12 + month) - 60 FROM loans
-         WHERE table_number = 7 AND bank_type_code = '10001' AND currency = 'TL')
        ORDER BY year, month, item_order`,
     ),
     cachedAll<SectorTrendPoint>(
       `SELECT period_date AS period, item_id AS bank_type_code, value
        FROM weekly_series WHERE category = 'diger_bilanco' AND bank_type_code = '10001' AND currency = 'TOTAL'
        AND item_id IN ('5.0.10', '5.0.11', '5.0.12', '5.0.16')
-       AND period_date >= (SELECT date(MAX(period_date), '-3 years') FROM weekly_series
-         WHERE category = 'diger_bilanco' AND bank_type_code = '10001' AND currency = 'TOTAL')
        ORDER BY period_date, item_id`,
     ),
   ]);

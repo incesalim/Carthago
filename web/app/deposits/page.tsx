@@ -41,6 +41,7 @@ import {
   WEEKLY_BANK_TYPE_LABELS,
   type WeeklyRow,
   type TimeSeriesRow,
+  WEEKS_ALL,
 } from "@/app/lib/metrics";
 import {
   CadenceBand,
@@ -227,23 +228,23 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
     tlYoySector,
     fundingDetail,
   ] = await Promise.all([
-    weeklySeries(MEVDUAT, TOTAL, "TOTAL", sector, 156),
-    weeklySeries(MEVDUAT, TOTAL, "TOTAL", groups, 156),
-    weeklyGrowth(MEVDUAT, TOTAL, "TOTAL", 52, growthCodes, 104),
-    weeklyGrowth(MEVDUAT, TOTAL, "TOTAL", 4, sector, 104),
+    weeklySeries(MEVDUAT, TOTAL, "TOTAL", sector, WEEKS_ALL),
+    weeklySeries(MEVDUAT, TOTAL, "TOTAL", groups, WEEKS_ALL),
+    weeklyGrowth(MEVDUAT, TOTAL, "TOTAL", 52, growthCodes, WEEKS_ALL),
+    weeklyGrowth(MEVDUAT, TOTAL, "TOTAL", 4, sector, WEEKS_ALL),
     latestPerBank(weeklyTotalDepositsYoY, growthGroups),
     Promise.all(
-      DEMAND_PARTS.map((id) => weeklySeries(MEVDUAT, id, "TOTAL", sector, 156)),
+      DEMAND_PARTS.map((id) => weeklySeries(MEVDUAT, id, "TOTAL", sector, WEEKS_ALL)),
     ),
-    weeklySeries(MEVDUAT, TOTAL, "TL", sector, 156),
-    weeklySeries(MEVDUAT, TOTAL, "FX", sector, 156),
+    weeklySeries(MEVDUAT, TOTAL, "TL", sector, WEEKS_ALL),
+    weeklySeries(MEVDUAT, TOTAL, "FX", sector, WEEKS_ALL),
     depositMaturityMix(BANK_TYPES.SECTOR),
     ratioLdr(PRIMARY_BANK_TYPES),
     ratioLdrAll(PRIMARY_BANK_TYPES),
     // Loan growth (sector) — only for the deposits-vs-loans funding-gap read.
-    weeklyGrowth("krediler", "1.0.1", "TOTAL", 52, sector, 104),
+    weeklyGrowth("krediler", "1.0.1", "TOTAL", 52, sector, WEEKS_ALL),
     // TL-only deposit growth — the vitals' de-dollarized read of the base.
-    weeklyGrowth(MEVDUAT, TOTAL, "TL", 52, sector, 104),
+    weeklyGrowth(MEVDUAT, TOTAL, "TL", 52, sector, WEEKS_ALL),
     loadDepositFundingDetail(),
   ]);
 

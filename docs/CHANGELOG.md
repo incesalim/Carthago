@@ -6,6 +6,26 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-14 — Weekly chapters load their full history
+
+Salim: choosing 5Y or All in the chart-period selector showed nothing older,
+because the older weeks were never loaded.
+
+- `/credit`, `/deposits` and `/liquidity` capped their weekly loaders at 156
+  weeks (levels) or 104 weeks (growth), so every weekly chart stopped near
+  2023-12 or 2024-12 whatever the selector said. They now pass `WEEKS_ALL`
+  (`metrics.ts`) and get the bulletin back to 2019-11. The selector windows
+  client-side, so the default 3Y view is unchanged; growth charts that showed
+  2 years under 3Y now show the full 3.
+- `/credit`'s USD/TRY fetch goes 4 → 8 years so the FX-adjusted series covers
+  the longer loan history. `/liquidity`'s EVDS block (CBRT funding, reserves,
+  residents' FC) goes 3 → 8 years, `FWD_YEARS_BACK` 8 → 10 to stay deeper, and
+  its funding-detail loaders drop their 60-month and 3-year cuts.
+- The 2023 weekly hole (11 missing loan weeks, 24 in `diger_bilanco`) is now
+  inside the All window; growth is paired by date, so it reads as a gap in the
+  data, not a wrong figure. Deposits (`weeklyGrowthByOwnership`'s row-offset
+  LAG) have no missing week, checked in D1.
+
 ### 2026-12-14 — Chapter topic strip becomes a side rail
 
 Salim, on the /regulation strip: replace it with stacked lines at the side that
