@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useText } from "@/i18n/use-text";
 import styles from "./sector-report.module.css";
 
@@ -9,12 +10,12 @@ const IDLE_MS = 1400;
 
 /**
  * Topic navigation as a side rail: one short stacked line per section in the
- * left margin, beside the content column. It takes no room in the page: it appears once the
- * reader scrolls down into the sections, the line of the section being read is
- * longer and in the accent colour, and while scrolling that section's name
- * shows beside it. Hover or keyboard focus (a tap on a touch screen) opens the
- * full list of names. Only reading position is client state; section content
- * and figures are server-rendered.
+ * left margin, beside the content column. It takes no room in the page and
+ * appears as soon as the reader scrolls. The line of the section being read is
+ * longer and in the accent colour (none is, above the first section), and
+ * while scrolling that section's name shows beside it. Hover or keyboard focus
+ * (a tap on a touch screen) opens the full list of names. Only reading
+ * position is client state; section content and figures are server-rendered.
  *
  * The chart-period control, when a page has one, stays in the page under the
  * header.
@@ -24,11 +25,9 @@ export function SectorContents({ sections, controls }: {
   controls?: ReactNode;
 }) {
   const tx = useText();
-  const [active, setActive] = useState(sections[0]?.id);
+  const [active, setActive] = useState<string | undefined>(sections[0]?.id);
   const [shown, setShown] = useState(false);
   const [scrolling, setScrolling] = useState(false);
-  const [open, setOpen] = useState(false);
-  const rail = useRef<HTMLElement>(null);
   const ids = sections.map(section => section.id).join("|");
 
   useEffect(() => {
@@ -41,17 +40,17 @@ export function SectorContents({ sections, controls }: {
       frame = requestAnimationFrame(() => {
         const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 60;
         const edge = navH + Math.min(160, window.innerHeight * 0.25);
-        let current: HTMLElement | undefined = nodes[0];
+        // Above the first section (a chapter's opening frame) no line is
+        // current: every line stays grey until the sections begin.
+        let current: HTMLElement | undefined;
         for (const node of nodes) {
           if (node.getBoundingClientRect().top <= edge) current = node;
         }
         if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4) current = nodes.at(-1);
-        if (current) setActive(current.id);
-        // Hidden at the top of the page, where the header reads alone, and
-        // above the sections (a chapter's opening frame); it appears once the
-        // reader scrolls down into them.
-        const first = nodes[0]?.getBoundingClientRect().top ?? 0;
-        setShown(window.scrollY > 120 && first < window.innerHeight * 0.75);
+        setActive(current?.id);
+        // Hidden at the top of the page, where the header reads alone; it
+        // appears as soon as the reader starts scrolling.
+        setShown(window.scrollY > 120);
         if (fromScroll && Math.abs(window.scrollY - lastY) > 2) {
           lastY = window.scrollY;
           setScrolling(true);
@@ -73,6 +72,30 @@ export function SectorContents({ sections, controls }: {
     };
   }, [ids]);
 
+  return <>
+    <SideRail label={tx("On this page")} shown={shown} scrolling={scrolling}
+      items={sections.map(({ id, label }) => ({ key: id, href: `#${id}`, label: tx(label), current: active === id }))}
+      onPick={setActive} />
+    {controls && <div className={styles.period}><span>{tx("Chart period")}</span>{controls}</div>}
+  </>;
+}
+
+/**
+ * The rail itself: short stacked lines, the current one longer and in the
+ * accent colour, names on hover/focus, or on a first tap where there is no
+ * hover. Used for a chapter's sections (anchors) and a bank page's views
+ * (routes).
+ */
+export function SideRail({ label, items, shown, scrolling = false, onPick }: {
+  label: string;
+  items: { key: string; href: string; label: string; current: boolean }[];
+  shown: boolean;
+  scrolling?: boolean;
+  onPick?: (key: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rail = useRef<HTMLElement>(null);
+
   // A tap outside the opened list (touch screens) closes it.
   useEffect(() => {
     if (!open) return;
@@ -88,30 +111,32 @@ export function SectorContents({ sections, controls }: {
     };
   }, [open]);
 
-  return <>
-    <nav ref={rail} aria-label={tx("On this page")} className={styles.rail}
-      data-shown={shown || open || undefined} data-scrolling={scrolling || undefined} data-open={open || undefined}>
-      <ol>
-        {sections.map(({ id, label }) => <li key={id}>
-          <a href={`#${id}`}
-            onClick={event => {
-              // Without hover, the first tap opens the list of names; a tap
-              // on a name then goes there.
-              if (!open && window.matchMedia("(hover: none)").matches) {
-                event.preventDefault();
-                setOpen(true);
-                return;
-              }
-              setActive(id);
-              setOpen(false);
-            }}
-            aria-current={active === id ? "location" : undefined}>
-            <span className={styles.railLabel}>{tx(label)}</span>
-            <span className={styles.railTick} aria-hidden="true" />
-          </a>
-        </li>)}
-      </ol>
-    </nav>
-    {controls && <div className={styles.period}><span>{tx("Chart period")}</span>{controls}</div>}
-  </>;
+  return <nav ref={rail} aria-label={label} className={styles.rail}
+    data-shown={shown || open || undefined} data-scrolling={scrolling || undefined} data-open={open || undefined}>
+    <ol>
+      {items.map(item => {
+        const route = item.href.startsWith("/");
+        const body = <>
+          <span className={styles.railLabel}>{item.label}</span>
+          <span className={styles.railTick} aria-hidden="true" />
+        </>;
+        const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
+          // Without hover, the first tap opens the list of names; a tap on a
+          // name then goes there.
+          if (!open && window.matchMedia("(hover: none)").matches) {
+            event.preventDefault();
+            setOpen(true);
+            return;
+          }
+          onPick?.(item.key);
+          setOpen(false);
+        };
+        return <li key={item.key}>
+          {route
+            ? <Link href={item.href} onClick={onClick} aria-current={item.current ? "page" : undefined}>{body}</Link>
+            : <a href={item.href} onClick={onClick} aria-current={item.current ? "location" : undefined}>{body}</a>}
+        </li>;
+      })}
+    </ol>
+  </nav>;
 }

@@ -20,16 +20,8 @@
 .dataNotes summary { cursor:pointer; width:fit-content; }
 .dataNotes ul { display:grid; gap:6px; margin-top:10px; max-width:95ch; }
 
-/* A bank page's pinned tab strip and its chart-period control (BankTabs). */
-.toolbar { position:sticky; top:var(--nav-h,0px); z-index:15; display:flex; flex-wrap:wrap; align-items:center; gap:0 16px; padding:0 16px; background:var(--card); border:1px solid var(--border); border-radius:8px; box-shadow:0 3px 10px color-mix(in srgb,var(--foreground) 3%,transparent); }
-.contentsWrap { position:relative; display:flex; flex:1 1 auto; min-width:0; }
-.contents { display:flex; flex:1 1 auto; min-width:0; flex-wrap:wrap; gap:2px 22px; }
-.contents a { flex-shrink:0; padding:11px 0 9px; border-bottom:3px solid transparent; color:var(--muted-foreground); font-size:13px; font-weight:500; text-decoration:none; }
-.contents a[aria-current] { color:var(--primary); border-color:var(--primary); font-weight:650; }
-.contents a:hover { color:var(--primary); }
-.contents a:focus-visible,.directory a:focus-visible,.breadcrumb a:focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
-.range { flex:0 0 auto; display:flex; align-items:center; margin-left:auto; padding-block:6px; }
-.range > span,.period > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.directory a:focus-visible,.breadcrumb a:focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
+.period > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 
 /* Chapter topic navigation: a side rail of short stacked lines in the left
    margin, just beside the content column (sector-contents.tsx). It takes no
@@ -73,8 +65,8 @@
 }
 @media (prefers-reduced-motion:reduce) { .rail,.rail ol,.railTick,.railLabel { transition:none !important; } }
 @media print { .rail { display:none; } }
-/* Nothing pins under the site header on a chapter, so an anchor lands just
-   below it (a bank page keeps its pinned tabs and their margin). */
+/* Nothing pins under the site header any more, so an anchor lands just
+   below it. */
 .report:has(.rail) :is(.section,.metrics) { scroll-margin-top:20px; }
 
 /* Current indicators; the complete assessment follows the first charts. */
@@ -241,10 +233,7 @@
   .report { padding:24px 16px 32px; }
   .header h1 { font-size:32px; }
   .description { font-size:16px; }
-  /* On a phone only the site header pins: the bank tabs scroll with the page. */
-  .toolbar { position:static; padding-inline:12px; }
   .section,.metrics { scroll-margin-top:16px; }
-  .contents a { padding:9px 0 7px; }
   .metricsGrid,.metricsGrid:has(> [data-vital]:nth-child(6):last-child),.metricsGrid:has(> [data-vital]:nth-child(5):last-child) { grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px; }
   .metrics { padding:18px; }
   .report [data-vital-value] { font-size:28px; }
@@ -263,18 +252,9 @@
   .record { margin-top:16px; }
 }
 @media (max-width:640px) {
-  .contents { display:none; }
   .report { padding-top:16px; }
   .header { padding-bottom:14px; }
   .header h1 { font-size:32px; }
-  .toolbar { justify-content:flex-end; margin-top:8px; padding:0; background:none; border:0; box-shadow:none; }
   .description { font-size:15px; }
   .metricsGrid [data-vital-label] { min-height:42px; }
-  /* A bank page's tabs are views, not a topic strip: they stay, on one
-     scrolling row, and the strip keeps its surface. */
-  .toolbar:has(> [data-tabs]) { justify-content:flex-start; padding:0 12px; background:var(--card); border:1px solid var(--border); }
-  .contents[data-tabs] { display:flex; flex:1 0 100%; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; gap:2px 18px; }
-  .contents[data-tabs]::-webkit-scrollbar { display:none; }
-  .contents[data-tabs] { mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent); }
-  .toolbar:has(> [data-tabs]) .range { display:none; }
 }

@@ -12,7 +12,7 @@
  * is shareable and back/forward work.
  */
 import { useText } from "@/i18n/use-text";
-import Link from "next/link";
+import { SideRail } from "@/app/components/sector-contents";
 import type { ReactNode } from "react";
 import styles from "@/app/components/sector-report.module.css";
 
@@ -48,23 +48,19 @@ export function BankTabs({
   hide?: BankTab[];
   /** The financials controls' params, preserved across tab switches. */
   query?: string;
-  /** The chart-period control, at the strip's right end as on a chapter. */
+  /** The chart-period control, under the header as on a chapter. */
   controls?: ReactNode;
 }) {
   const tx = useText();
   const tabs = BANK_TABS.filter((t) => !hide.includes(t.id));
-  // The chapter toolbar (sector-report.module.css): the same pinned strip,
-  // the same tab type, the same chart-period control at its right end.
+  // The same side rail as a chapter's sections (sector-contents.tsx), always
+  // shown: these are the page's views, so they are there from the top. The
+  // chart-period control sits under the header, as on a chapter.
   return (
-    <div className={styles.toolbar}>
-      <nav aria-label={tx("Bank sections")} className={styles.contents} data-tabs>
-        {tabs.map((t) => (
-          <Link key={t.id} href={bankTabHref(ticker, t.id, query)} aria-current={t.id === active ? "page" : undefined}>
-            {tx(t.label)}
-          </Link>
-        ))}
-      </nav>
-      {controls && <div className={styles.range}><span>{tx("Chart period")}</span>{controls}</div>}
-    </div>
+    <>
+      <SideRail label={tx("Bank sections")} shown
+        items={tabs.map((t) => ({ key: t.id, href: bankTabHref(ticker, t.id, query), label: tx(t.label), current: t.id === active }))} />
+      {controls && <div className={styles.period}><span>{tx("Chart period")}</span>{controls}</div>}
+    </>
   );
 }
