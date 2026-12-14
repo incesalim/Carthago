@@ -678,6 +678,14 @@ export interface WeeklyRow {
   value: number;
 }
 
+/**
+ * A `weeksBack` that reaches past the weekly bulletin's first week (2019-11),
+ * so a chart page loads the whole history and the period selector's 5Y and
+ * All have the older weeks to show. The selector windows client-side, so the
+ * default 3Y view is unchanged. Ten years keeps headroom as time passes.
+ */
+export const WEEKS_ALL = 520;
+
 /** Get a weekly metric by category + item_id, optionally limited window. */
 export async function weeklySeries(
   category: string,

@@ -49,6 +49,7 @@ import {
   type TimeSeriesRow,
   type WeeklyRow,
   type EvdsRow,
+  WEEKS_ALL,
 } from "@/app/lib/metrics";
 import {
   sectorLiquidityRatios,
@@ -215,6 +216,7 @@ export default async function LiquidityPage({ searchParams }: { searchParams: Pr
       DEPOSITS.category,
       DEPOSITS.item_id,
       "TL",
+      WEEKS_ALL,
     ),
     weeklyOwnershipRatio(
       LOANS.category,
@@ -222,18 +224,19 @@ export default async function LiquidityPage({ searchParams }: { searchParams: Pr
       DEPOSITS.category,
       DEPOSITS.item_id,
       "FX",
+      WEEKS_ALL,
     ),
     // TL deposit growth — sector YoY (52w) + 13-week annualized momentum, plus
     // a public-vs-private 13w cut. Mirrors BBVA's two TL-deposit-growth panels.
     weeklyGrowth(DEPOSITS.category, DEPOSITS.item_id, "TL", 52, [
       WEEKLY_BANK_TYPES.SECTOR,
-    ]),
+    ], WEEKS_ALL),
     weeklyGrowth(DEPOSITS.category, DEPOSITS.item_id, "TL", 13, [
       WEEKLY_BANK_TYPES.SECTOR,
-    ]),
-    weeklyGrowthByOwnership(DEPOSITS.category, DEPOSITS.item_id, "TL", 13),
+    ], WEEKS_ALL),
+    weeklyGrowthByOwnership(DEPOSITS.category, DEPOSITS.item_id, "TL", 13, WEEKS_ALL),
     // Deposit dollarization (sector / public / private)
-    weeklyDollarization(),
+    weeklyDollarization(WEEKS_ALL),
     // CBRT funding + reserves + residents' FC (EVDS, already in D1). BL054/BL122
     // are the analytical-balance-sheet FX assets/liabilities for derived NIR;
     // DK.USD.A converts them from TL to USD; DOVVARNC.K15 is the forward/swap
@@ -246,11 +249,12 @@ export default async function LiquidityPage({ searchParams }: { searchParams: Pr
         "TP.HPBITABLO4.5",
         "TP.HPBITABLO4.7",
       ],
-      3,
+      // Deep enough that the period selector's 5Y and All have history to show.
+      8,
     ),
     // REER over a longer horizon to show the real-appreciation trend
     evdsSeries("TP.RK.T1.Y", 8),
-    // The swap/forward leg, fetched deeper than the 3-year buffer window: it is
+    // The swap/forward leg, fetched deeper than the buffer window: it is
     // monthly, so on a 3-year fetch the first weeks of the balance sheet precede
     // its first row and would drop out (lib/reserves.ts, FWD_YEARS_BACK).
     evdsSeries("TP.DOVVARNC.K15", FWD_YEARS_BACK),

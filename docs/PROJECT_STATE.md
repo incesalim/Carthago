@@ -2011,7 +2011,11 @@ resets on a hard reload. CSV/PNG export the visible window. Helpers in
 `web/app/lib/chart-range.ts` (+ vitest) and the `useRangeFilter` hook
 (`web/app/lib/use-date-range.tsx`); pills UI in
 `web/app/components/ui/range-pills.tsx`. `BopFlowChart`/`BarByBank` are out of
-scope (fixed report windows / single-period snapshots).
+scope (fixed report windows / single-period snapshots). The zoom can only show what
+the loader fetched: since 2026-12-14 `/credit`, `/deposits` and `/liquidity`
+fetch the whole weekly bulletin (`WEEKS_ALL` in `metrics.ts`, back to 2019-11)
+and `/liquidity` its monthly and EVDS series 8 years deep, so 5Y and All reach
+past the 3Y default. Other pages' loaders still set their own depth.
 
 A **Franchise** tab (`/franchise`) — **UNPUBLISHED since 2026-07-12. Do not ship it
 as-is.** The code is preserved un-routed under `web/app/_franchise/` (Next.js private

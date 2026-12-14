@@ -57,7 +57,7 @@ export const RESERVE_CODES = [
  * book. Callers with a short window pass K15 fetched this much deeper as `fwd`,
  * which resolves the step instead of dropping the weeks.
  */
-export const FWD_YEARS_BACK = 8;
+export const FWD_YEARS_BACK = 10; // deeper than the longest buffer window (8 years, /liquidity)
 
 /** One weekly observation of the buffer, all three levels in USD bn. */
 export interface BufferPoint {
