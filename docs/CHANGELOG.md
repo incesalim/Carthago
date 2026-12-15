@@ -26,6 +26,15 @@ because the older weeks were never loaded.
   data, not a wrong figure. Deposits (`weeklyGrowthByOwnership`'s row-offset
   LAG) have no missing week, checked in D1.
 
+### 2026-12-15 — Side rail: content centred again; names only where they fit
+
+Salim on the gutter below: everything moved right and the proportions look
+broken. Reverted: no `--rail-pad`, the page keeps its centred column. The rail
+stays in the margin and never covers content: from 1800px the names open into
+the margin left of the lines (all on hover, the current one while
+scrolling); narrower, only the lines show, with the section name as each
+line's tooltip; a touch screen still opens the list on a tap.
+
 ### 2026-12-15 — The side rail never covers the content
 
 Salim (photo of /credit at his laptop width): the lines and names must not lie

@@ -4,8 +4,6 @@
 
 .front { --gut: 24px; width: 100%; min-height: 100vh; background: var(--card); color: var(--foreground); font: 17px/1.5 var(--font-sans); padding: 0 var(--page-pad) 0; }
 .front > * { max-width: 1280px; margin-inline: auto; }
-/* A page with the side rail keeps a left gutter for it (sector-report.module.css). */
-:global(#main):has([data-side-rail]) .front { padding-left: var(--rail-pad); }
 .grid12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gut); }
 .tnum { font-variant-numeric: tabular-nums; }
 
