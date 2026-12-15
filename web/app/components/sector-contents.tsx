@@ -144,8 +144,8 @@ export function SideRail({ label, items, shown, scrolling = false, onPick }: {
         };
         return <li key={item.key}>
           {route
-            ? <Link href={item.href} onClick={onClick} aria-current={item.current ? "page" : undefined}>{body}</Link>
-            : <a href={item.href} onClick={onClick} aria-current={item.current ? "location" : undefined}>{body}</a>}
+            ? <Link href={item.href} title={item.label} onClick={onClick} aria-current={item.current ? "page" : undefined}>{body}</Link>
+            : <a href={item.href} title={item.label} onClick={onClick} aria-current={item.current ? "location" : undefined}>{body}</a>}
         </li>;
       })}
     </ol>

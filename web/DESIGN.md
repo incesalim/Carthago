@@ -327,11 +327,11 @@ hidden at the top of the page and appears once the reader scrolls into the
 sections; the current section's line is longer and in the accent colour, its
 name shows beside it while the page moves, and hover, keyboard focus or a tap
 (phones) opens every name. No panel behind the names, and nothing in the rail
-lies over the content: from 1200px a page with the rail keeps a 272px left
-gutter (`--rail-pad` in globals.css, applied by `.report` and the front frame)
-until the centred column leaves that much margin anyway (1824px). The lines
-sit against the content and the names open to their left, into the gutter.
-Below 1200px only the lines sit in the margin; names show only on request. The same rail carries a bank page's five views (`BankTabs`); there
+lies over the content; the page keeps its centred column (a left gutter that
+pushed the content right was tried and rejected 2026-12-15: it broke the
+proportions). Where the margin has room for the names (from 1800px) they open
+into it, to the left of the lines. Narrower, only the lines show; each names
+its section in its tooltip, and a touch screen opens the list on a tap. The same rail carries a bank page's five views (`BankTabs`); there
 it is shown from the top, since the views are the page's navigation, and the
 current view's line is the long blue one. Pages that open with the front
 frame (home, the chapter journeys) pass `front`: its lead and "Who moved?"
