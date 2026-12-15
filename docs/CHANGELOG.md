@@ -26,6 +26,17 @@ because the older weeks were never loaded.
   data, not a wrong figure. Deposits (`weeklyGrowthByOwnership`'s row-offset
   LAG) have no missing week, checked in D1.
 
+### 2026-12-15 — Side rail on the home page and over the front frame
+
+Salim: no side markers on Overview (home). Home never had a topic strip, so
+it had no rail. `SectorContents` takes `front`: the front frame's lead
+(`#front-headline`, "Summary") and "Who moved?" (`#who-moved`) become the
+first two lines. Home lists those, "Other findings" (`#findings`) and, on the
+latest view, Balance sheet structure and Operating network. The five chapter
+journeys (Capital, Profitability, Credit, Funding, Asset quality) pass `front`
+too, so their rail covers the page from the top instead of starting at the
+report sections.
+
 ### 2026-12-14 — Chapter topic strip becomes a side rail
 
 Salim, on the /regulation strip: replace it with stacked lines at the side that

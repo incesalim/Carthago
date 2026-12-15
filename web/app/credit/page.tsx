@@ -366,7 +366,7 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
         <ChapterJourney spec={CHAPTERS.credit} fs={frontSeries} l={l} view={view} latest={latestMonth} />
       </div>
       <div data-sector-report data-chapter className={rs.report} style={{ minHeight: 0 }}>
-<SectorContents sections={[{id: "growth", label: "Credit momentum"}, {id: "contributions", label: "Growth contributions"}, {id: "bank-groups", label: "Bank groups"}, {id: "retail", label: "Retail lending"}, {id: "sme", label: "SME loans"}, {id: "real-growth", label: "Real growth"}, {id: "economy", label: "Credit and the economy"}, {id: "survey", label: "What banks report"}, {id: "reference", label: "More from the bulletin"}]} controls={<GlobalRangeSelector compact />} />
+<SectorContents front sections={[{id: "growth", label: "Credit momentum"}, {id: "contributions", label: "Growth contributions"}, {id: "bank-groups", label: "Bank groups"}, {id: "retail", label: "Retail lending"}, {id: "sme", label: "SME loans"}, {id: "real-growth", label: "Real growth"}, {id: "economy", label: "Credit and the economy"}, {id: "survey", label: "What banks report"}, {id: "reference", label: "More from the bulletin"}]} controls={<GlobalRangeSelector compact />} />
 
 <SectorSection id="growth" title={tx("Credit momentum")} description={tx("Currency-adjusted lending momentum, sector and public and private banks.")}>
 <SectorGrid columns={1}>

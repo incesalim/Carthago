@@ -5,6 +5,12 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "re
 import { useText } from "@/i18n/use-text";
 import styles from "./sector-report.module.css";
 
+/** The front frame's own anchors (components/front/front-parts.tsx). */
+const FRONT_SECTIONS = [
+  { id: "front-headline", label: "Summary" },
+  { id: "who-moved", label: "Who moved?" },
+];
+
 /** How long after the last scroll the rail stays at full strength. */
 const IDLE_MS = 1400;
 
@@ -20,11 +26,16 @@ const IDLE_MS = 1400;
  * The chart-period control, when a page has one, stays in the page under the
  * header.
  */
-export function SectorContents({ sections, controls }: {
+export function SectorContents({ sections: listed, controls, front = false }: {
   sections: { id: string; label: string }[];
   controls?: ReactNode;
+  /** The page opens with the front frame (home and the chapter journeys):
+   *  its lead and "Who moved?" get the first two lines, so the rail covers
+   *  the whole page from the top. */
+  front?: boolean;
 }) {
   const tx = useText();
+  const sections = front ? [...FRONT_SECTIONS, ...listed] : listed;
   const [active, setActive] = useState<string | undefined>(sections[0]?.id);
   const [shown, setShown] = useState(false);
   const [scrolling, setScrolling] = useState(false);
