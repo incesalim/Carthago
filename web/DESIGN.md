@@ -331,7 +331,9 @@ open into it, toward the window edge; where the margin is narrow they open
 over the content on a wash of the page colour that fades out, with no border
 or shadow. The same rail carries a bank page's five views (`BankTabs`); there
 it is shown from the top, since the views are the page's navigation, and the
-current view's line is the long blue one. A single dated assessment follows those charts: a readable lead
+current view's line is the long blue one. Pages that open with the front
+frame (home, the chapter journeys) pass `front`: its lead and "Who moved?"
+are the rail's first two lines. A single dated assessment follows those charts: a readable lead
 paragraph and all supporting notes grouped under short financial-topic headings.
 Keep the lead and notes together, never split them into a banner and a later
 block. Use a neutral panel, normal-weight prose with a bounded line length and

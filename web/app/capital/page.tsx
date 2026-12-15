@@ -325,7 +325,7 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
           extraSources={cet1Series.length ? [{ date: quarterShort(cet1Series.at(-1)!.period, l), label: l === "tr" ? "Denetlenmiş banka finansalları" : "Audited bank financials", detail: l === "tr" ? "Sermaye yeterliliği tabloları, bankalar toplamı" : "Capital adequacy tables, summed across banks", href: "/banks" }] : []} />
       </div>
       <div data-sector-report data-chapter className={rs.report} style={{ minHeight: 0 }}>
-<SectorContents sections={[{id: "adequacy", label: "Capital adequacy"}, ...(room ? [{id: "room", label: "Room to grow"}] : []), {id: "composition", label: "Capital composition"}, {id: "risk-weights", label: "Risk-weighted assets"}, {id: "leverage", label: "Leverage"}, {id: "banks", label: "Capital by bank"}, {id: "reference", label: "More from the bulletin"}]} controls={<GlobalRangeSelector compact />} />
+<SectorContents front sections={[{id: "adequacy", label: "Capital adequacy"}, ...(room ? [{id: "room", label: "Room to grow"}] : []), {id: "composition", label: "Capital composition"}, {id: "risk-weights", label: "Risk-weighted assets"}, {id: "leverage", label: "Leverage"}, {id: "banks", label: "Capital by bank"}, {id: "reference", label: "More from the bulletin"}]} controls={<GlobalRangeSelector compact />} />
 
 <SectorSection id="adequacy" title={tx("Capital adequacy")} description={tx("Published sector ratios, changes over time and bank-group comparisons.")}>
 <SectorTrend mode="groups" references={[{ value: CAR_TARGET, label: tx("BDDK target") }, { value: CAR_LEGAL_MIN, label: tx("Statutory minimum") }]}

@@ -346,7 +346,7 @@ export default async function AssetQualityPage({ searchParams }: { searchParams:
         <Journey data={journey} l={l} view={view} latest={latestMonth} />
       </div>
       <div data-sector-report data-chapter className={rs.report} style={{ minHeight: 0 }}>
-      <SectorContents
+      <SectorContents front
         sections={[
           { id: "products", label: "Risk by loan type" },
           { id: "ladder", label: "The staging ladder" },

@@ -5710,5 +5710,7 @@
   "Source: BDDK weekly bulletin, sector, quarter-end week · TÜİK GDP at current prices via TCMB EVDS · TCMB USD/TRY. Latest: {0}. Bank loans only. Gaps: no weekly print near the quarter end four quarters earlier (the bulletin has holes in 2023).": "Kaynak: BDDK haftalık bülteni, sektör, çeyrek sonu haftası · TCMB EVDS üzerinden TÜİK cari fiyatlarla GSYH · TCMB USD/TRY. Son veri: {0}. Yalnızca banka kredileri. Boşluklar: dört çeyrek önceki çeyrek sonuna yakın haftalık veri yok (bültende 2023'te eksikler var).",
   "meeting": "toplantı",
   "In force since": "Yürürlük tarihi",
-  "· reserve ratios in force since": "· zorunlu karşılık oranları yürürlükte:"
+  "· reserve ratios in force since": "· zorunlu karşılık oranları yürürlükte:",
+  "Who moved?": "Kim ayrıştı?",
+  "Other findings": "Diğer bulgular"
 }

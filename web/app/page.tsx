@@ -1,7 +1,7 @@
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import Link from "next/link";
-import { SectorDirectory, SectorFooter, SectorGrid, SectorSection } from "@/app/components/sector-report";
+import { SectorContents, SectorDirectory, SectorFooter, SectorGrid, SectorSection } from "@/app/components/sector-report";
 import rs from "@/app/components/sector-report.module.css";
 import { bankSummaries } from "@/app/lib/audit";
 import { auditRatioLatestPeriod } from "@/app/lib/audit-ratios";
@@ -201,13 +201,15 @@ export default async function FrontPage({
           </>} />
         <Band items={measureBandItems(analyses, mId, l, cmp, hrefFor)} label={t.measures} />
         <WhoMoved a={moved} l={l} path="/" q={q} open={open} />
-        <div className={`${s.grid12} ${s.lower}`}>
+        <div id="findings" className={`${s.grid12} ${s.lower}`}>
           <FindingsIndex analyses={analyses} current={mId} l={l} hrefFor={hrefFor} />
           <ReleaseList title={t.releases} items={releases} />
         </div>
       </div>
 
       <div data-sector-report className={rs.report} style={{ minHeight: 0 }}>
+        <SectorContents front sections={[{ id: "findings", label: "Other findings" },
+          ...(isLatest ? [{ id: "balance-sheet", label: "Balance sheet structure" }, { id: "operating-network", label: "Operating network" }] : [])]} />
         {isLatest ? <>
           <SectorSection id="balance-sheet" title={tx("Balance sheet structure")} description={tx("How the sector's assets and funding are distributed.")}>
             <SectorGrid>
