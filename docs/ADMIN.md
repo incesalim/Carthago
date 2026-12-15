@@ -571,9 +571,12 @@ Read**, then set:
 > the public client-beacon token (`CF_ANALYTICS_SITE_TOKEN`). They are not
 > interchangeable: using the token as `siteTag` produces a successful but empty
 > GraphQL result. List both with `GET /accounts/{account_id}/rum/site_info/list`.
-> Do not turn on Cloudflare's "automatic" edge injection expecting it to cover the
-> OpenNext Worker response; the beacon is rendered explicitly in
-> `web/app/components/Beacon.tsx`.
+> The beacon is rendered explicitly in `web/app/components/Beacon.tsx`, so the
+> site's RUM mode in the dashboard (Web Analytics → Manage site) must be **"Enable
+> with JS Snippet installation"**, not "Enable". By December 2026 the edge injection
+> *did* fire on the Worker response, so "Enable" put a second, edge-injected beacon
+> on every page beside ours; Cloudflare supports one snippet per page, and RUM read
+> 0 for at least 30 days. Switched 2026-12-15.
 
 ### 4. Cloudflare Access (optional — only on a custom domain)
 

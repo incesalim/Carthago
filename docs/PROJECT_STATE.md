@@ -1982,7 +1982,10 @@ absent from the live HTML while RUM sat at 0. The browser uses the non-secret
 `CF_ANALYTICS_SITE_TAG`. Cloudflare returns both for the same site, but they are
 not interchangeable — using the token as the GraphQL tag returns an empty
 dataset with no API error. The beacon renders nothing when unset, so `next dev`
-never pollutes production analytics.
+never pollutes production analytics. **The dashboard's RUM mode must stay "Enable with JS Snippet
+installation" (2026-12-15).** The edge injection now does fire on the Worker
+response; left on "Enable", every page carried two beacons (ours and Cloudflare's),
+Cloudflare supports one per page, and RUM read 0 for at least 30 days.
 
 **Ratios merged into the Overview Snapshot (2026-07-04):** the standalone
 `/sector/ratios` page (six KPI cards whose only distinct value was the
