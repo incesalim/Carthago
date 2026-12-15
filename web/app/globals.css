@@ -305,3 +305,11 @@
 @media (prefers-reduced-motion: reduce) {
   .recharts-line-curve { transition: none; }
 }
+
+/* A page with the side section rail (sector-contents.tsx) keeps a left gutter
+   for it, so neither its lines nor its names ever lie over the content: 272px
+   from 1200px (room for the names), the plain page padding once the centred
+   column leaves that much margin anyway, and just the lines' width below. */
+#main:has([data-side-rail]) { --rail-pad: max(var(--page-pad), 30px); }
+@media (min-width: 1200px) { #main:has([data-side-rail]) { --rail-pad: 272px; } }
+@media (min-width: 1824px) { #main:has([data-side-rail]) { --rail-pad: var(--page-pad); } }

@@ -122,7 +122,7 @@ export function SideRail({ label, items, shown, scrolling = false, onPick }: {
     };
   }, [open]);
 
-  return <nav ref={rail} aria-label={label} className={styles.rail}
+  return <nav ref={rail} aria-label={label} className={styles.rail} data-side-rail
     data-shown={shown || open || undefined} data-scrolling={scrolling || undefined} data-open={open || undefined}>
     <ol>
       {items.map(item => {
