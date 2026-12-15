@@ -23,45 +23,45 @@
 .directory a:focus-visible,.breadcrumb a:focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
 .period > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 
-/* Chapter topic navigation: a side rail of short stacked lines in the left
-   margin, just beside the content column (sector-contents.tsx). It takes no
-   room in the page and appears once the reader scrolls into the sections.
-   The current section's line is longer and in the accent colour; its name
-   shows beside it while scrolling, and hover, focus or a tap opens every
-   name. No panel behind the names: they sit on the page with a halo of the
-   page colour so they stay legible over a card edge. Where the margin is wide
-   enough the names open into the margin, toward the window edge, and never
-   cover the content. */
+/* Section navigation: a side rail of short stacked lines in the left margin,
+   just beside the content column (sector-contents.tsx). The current
+   section's line is longer and in the accent colour; its name shows beside it
+   while scrolling, and hover, focus or a tap opens every name.
+   Nothing in the rail ever lies over the content: from 1200px the page keeps
+   a left gutter wide enough for the names (--rail-pad, globals.css), the lines sit against the content and the names open to
+   their left, into that gutter. Below 1200px only the lines fit in the
+   margin, and the names appear only when asked for (hover or a tap). */
 .period { display:flex; justify-content:flex-end; margin-top:4px; }
-.rail { --rail-edge:max(var(--page-pad), calc((100vw - var(--page-max)) / 2)); position:fixed; left:max(2px, calc(var(--rail-edge) - 40px)); top:calc(var(--nav-h,60px) + 11vh); z-index:30; opacity:0; visibility:hidden; transition:opacity .25s, visibility 0s .25s; }
+:global(#main):has([data-side-rail]) .report { padding-left:var(--rail-pad); }
+.rail { position:fixed; left:4px; top:calc(var(--nav-h,60px) + 11vh); z-index:30; opacity:0; visibility:hidden; transition:opacity .25s, visibility 0s .25s; }
 .rail[data-shown] { opacity:.8; visibility:visible; transition:opacity .25s; }
 .rail[data-shown][data-scrolling],.rail:hover,.rail:focus-within,.rail[data-open] { opacity:1; }
 .rail ol { display:flex; flex-direction:column; align-items:flex-start; padding:4px 0; list-style:none; }
 .rail a { display:flex; flex-direction:row-reverse; align-items:center; justify-content:flex-end; gap:10px; min-height:16px; padding:3px 4px; color:var(--muted-foreground); font-size:13px; font-weight:500; line-height:1.3; text-decoration:none; white-space:nowrap; }
 .rail a:focus-visible { outline:2px solid var(--primary); outline-offset:1px; border-radius:4px; }
-.railTick { flex:0 0 auto; width:14px; height:2px; border-radius:1px; background:color-mix(in srgb,var(--muted-foreground) 45%,transparent); transition:width .2s, background-color .2s; }
+.railTick { flex:0 0 auto; width:12px; height:2px; border-radius:1px; background:color-mix(in srgb,var(--muted-foreground) 45%,transparent); transition:width .2s, background-color .2s; }
 .rail a:hover .railTick { background:var(--muted-foreground); }
-.rail a[aria-current] .railTick { width:26px; background:var(--primary); }
-/* Names stay out of the way until asked for; the current one reads beside its
-   line while the page is moving. */
-.railLabel { max-width:0; overflow:hidden; opacity:0; text-shadow:0 0 3px var(--background),0 0 6px var(--background),0 0 10px var(--background),0 0 14px var(--background); transition:opacity .15s, max-width 0s .15s; }
-.rail:hover .railLabel,.rail:focus-within .railLabel,.rail[data-open] .railLabel,.rail[data-scrolling] a[aria-current] .railLabel { max-width:36ch; overflow:visible; opacity:1; transition:opacity .15s; }
+.rail a[aria-current] .railTick { width:20px; background:var(--primary); }
+/* Names stay out of the way until asked for. */
+.railLabel { max-width:0; overflow:hidden; opacity:0; text-overflow:ellipsis; transition:opacity .15s, max-width 0s .15s; }
+.rail:hover .railLabel,.rail:focus-within .railLabel,.rail[data-open] .railLabel { max-width:210px; opacity:1; transition:opacity .15s; }
 .rail a[aria-current] .railLabel { color:var(--primary); font-weight:650; }
 .rail a:hover .railLabel { color:var(--foreground); }
-/* Where the margin is too narrow for the names they open over the content
-   on a wash of the page colour that fades out to the right: no edge, no
-   border, no shadow. */
-@media (max-width:1759px) {
-  .rail ol { margin-right:-48px; padding-right:48px; border-radius:0 0 0 0; transition:background-color .15s; }
-  .rail:hover ol,.rail:focus-within ol,.rail[data-open] ol { background:linear-gradient(90deg,color-mix(in srgb,var(--background) 94%,transparent) calc(100% - 64px),transparent); backdrop-filter:blur(3px); -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 64px),transparent); mask-image:linear-gradient(90deg,#000 calc(100% - 64px),transparent); }
-  .rail[data-scrolling]:not(:hover,:focus-within,[data-open]) a[aria-current] .railLabel { padding:2px 28px 2px 4px; background:linear-gradient(90deg,color-mix(in srgb,var(--background) 94%,transparent) calc(100% - 28px),transparent); }
+/* Below 1200px an opened list does lie over the content, briefly and only
+   on request, on a wash of the page colour with no edge or shadow. */
+@media (max-width:1199px) {
+  .rail ol { margin-right:-48px; padding-right:48px; }
+  .rail:hover ol,.rail:focus-within ol,.rail[data-open] ol { background:linear-gradient(90deg,var(--background) calc(100% - 56px),transparent); }
 }
-/* A wide margin holds the names: the lines sit against the content and the
-   names open to their left. */
-@media (min-width:1760px) {
-  .rail { left:calc(var(--rail-edge) - 14px); transform:translateX(-100%); }
+/* From 1200px: the lines sit against the content and the names open to their
+   left, inside the gutter; the current name also shows while scrolling. */
+@media (min-width:1200px) {
+  .rail { left:calc(var(--rail-pad,0px) + max(0px, (100vw - var(--rail-pad,0px) - var(--page-pad) - var(--page-max)) / 2) - 14px); transform:translateX(-100%); }
   .rail ol { align-items:flex-end; }
   .rail a { flex-direction:row; }
+  .railTick { width:14px; }
+  .rail a[aria-current] .railTick { width:26px; }
+  .rail[data-scrolling] a[aria-current] .railLabel { max-width:210px; opacity:1; transition:opacity .15s; }
 }
 @media (prefers-reduced-motion:reduce) { .rail,.rail ol,.railTick,.railLabel { transition:none !important; } }
 @media print { .rail { display:none; } }

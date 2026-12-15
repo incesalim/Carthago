@@ -26,6 +26,17 @@ because the older weeks were never loaded.
   data, not a wrong figure. Deposits (`weeklyGrowthByOwnership`'s row-offset
   LAG) have no missing week, checked in D1.
 
+### 2026-12-15 — The side rail never covers the content
+
+Salim (photo of /credit at his laptop width): the lines and names must not lie
+over the charts. Below ~1760px the names had opened over the content on a
+page-colour wash. Now a page with the rail keeps a left gutter: 272px from
+1200px wide until the centred column has that margin anyway (1824px), set as
+`--rail-pad` in globals.css and applied by `.report` and the front frame. The
+lines sit against the content and the names open into the gutter; the current
+name shows there while scrolling. Below 1200px the gutter only fits the lines
+and the names show on hover or tap.
+
 ### 2026-12-15 — Side rail on the home page and over the front frame
 
 Salim: no side markers on Overview (home). Home never had a topic strip, so
