@@ -80,7 +80,8 @@ export function operatingNetworkViews(input: Awaited<ReturnType<typeof sectorOpe
       ? row.value / base.get(row.item_order)! * 100 : null }));
   // An array, not an object: JS orders integer-like keys ("10003" < "10008")
   // ascending, which silently replaced this reading order with code order.
-  const groups: [string,string][] = [["10008","Domestic private deposit banks"], ["10009","State deposit banks"],
+  // State first, the bank-group order every other chart uses.
+  const groups: [string,string][] = [["10009","State deposit banks"], ["10008","Domestic private deposit banks"],
     ["10010","Foreign deposit banks"], ["10003","Participation"], ["10004","Dev & Inv"]];
   const overseas: BreakdownRow[] = groups.map(([code,label]) => ({id:code,label,
     values: Object.fromEntries([1,2,3].map(id => [String(id), input.overseas.find(row => row.bank_type_code === code && row.item_order === id)?.value ?? null])) }));

@@ -49,5 +49,5 @@ it("indexes network counts only against a complete common month", () => {
 
 it("keeps overseas bank groups in reading order, not code order", () => {
   const result=operatingNetworkViews({overseas:[],network:[]});
-  expect(result.overseas.map(row=>row.id)).toEqual(["10008","10009","10010","10003","10004"]);
+  expect(result.overseas.map(row=>row.id)).toEqual(["10009","10008","10010","10003","10004"]);
 });
