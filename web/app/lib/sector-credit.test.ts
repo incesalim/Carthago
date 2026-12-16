@@ -25,6 +25,11 @@ describe("sector credit snapshots", () => {
     expect(data.nonCash.data[0].values).toEqual({ tl: 1000, fx: 2000 });
   });
 
+  it("orders non-cash loan types by size, not by BDDK item number", () => {
+    const data = creditStructure([], [other(2, "Toplam", 100), other(20, "Toplam", 900), other(26, "Toplam", 300)]);
+    expect(data.nonCash.data.slice(0, 3).map(row => row.id)).toEqual(["20", "26", "2"]);
+  });
+
   it("never backfills a missing newest-month component from an older month", () => {
     const data = creditStructure([
       loan(6, 2, { period: "2026-06", total_amount: 100, total_tl: 80, total_fx: 20 }),

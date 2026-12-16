@@ -395,7 +395,7 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
                         1: signed(depShareMover.m.now - depShareMover.m.then, (x) => x.toFixed(1)),
                         2: fmtPct(depShareMover.m.now),
                       })
-                    : null}{" "}{(() => { const now = Object.keys(depShareLabels).map((c) => { const m = shareMove(depShares, c, 0); return m ? `${tx(WEEKLY_BANK_TYPE_LABELS[c])} ${fmtPct(m.now)}` : null; }).filter(Boolean).join(", "); return now ? tx("Each group's share of the sector against the same week a year earlier, in percentage points. Shares now: {0}.", { 0: now }) : null; })()}</>}
+                    : null}{" "}{(() => { const now = depGroups.map((c) => { const m = shareMove(depShares, c, 0); return m ? `${tx(WEEKLY_BANK_TYPE_LABELS[c])} ${fmtPct(m.now)}` : null; }).filter(Boolean).join(", "); return now ? tx("Each group's share of the sector against the same week a year earlier, in percentage points. Shares now: {0}.", { 0: now }) : null; })()}</>}
                 yFormat="pp"
                 decimals={1}
                 hero={WEEKLY_BANK_TYPES.STATE}

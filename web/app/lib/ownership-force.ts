@@ -22,6 +22,7 @@ import {
   type SimulationLinkDatum,
   type SimulationNodeDatum,
 } from "d3-force";
+import { BANK_GROUP_ORDER } from "./bank_names";
 import type { GraphLeaf, OwnershipGraph, SharedHolderLink } from "./ownership-graph";
 
 export interface ForceNode extends SimulationNodeDatum {
@@ -60,7 +61,7 @@ export interface ForceLayout {
 
 const FORCE_SIZE = 1200;
 const RING_R = 330;
-const GROUP_ORDER = ["10006", "10005", "10007", "10003", "10004"];
+const GROUP_ORDER: readonly string[] = BANK_GROUP_ORDER;
 
 /** Bank node radius from latest total assets (√ scale, 10–30px). */
 function bankRadius(assets: number | null | undefined, maxAssets: number): number {

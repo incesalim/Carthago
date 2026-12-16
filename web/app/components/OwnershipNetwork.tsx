@@ -33,7 +33,7 @@ import {
 } from "@/app/lib/ownership-force";
 import { LeafPanel, RadialFanView } from "./OwnershipRadial";
 import { seriesColor, useChartTheme } from "@/app/lib/chart-theme";
-import { BANK_TYPE_BADGE_LABELS, bankDisplayName } from "@/app/lib/bank_names";
+import { BANK_GROUP_ORDER, BANK_TYPE_BADGE_LABELS, bankDisplayName } from "@/app/lib/bank_names";
 import { fmtPct } from "@/app/lib/ownership-format";
 
 interface ViewBox {
@@ -331,7 +331,7 @@ export default function OwnershipNetwork({
             </button>
           ))}
         </div>
-        {Object.entries(BANK_TYPE_BADGE_LABELS).map(([code, label]) => (
+        {BANK_GROUP_ORDER.map((code) => [code, BANK_TYPE_BADGE_LABELS[code]] as const).map(([code, label]) => (
           <span key={code} className="inline-flex items-center gap-1.5">
             <span
               className="inline-block size-2.5 rounded-full"

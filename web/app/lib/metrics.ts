@@ -48,10 +48,13 @@ export const BANK_TYPES = {
 // double-counts (~sector × 1.16). Fine as side-by-side comparison series; for a
 // true breakdown use ONE partition (by type, by ownership, or deposit-ownership
 // 10008/9/10 + Participation + Dev_Inv).
+// Display order matches every chart's group order: Sector, State, Domestic,
+// Foreign, Participation, Dev & Inv. Lists built straight from this array
+// (capital risk mix, fee coverage) read in the same order as the charts.
 export const PRIMARY_BANK_TYPES = [
   BANK_TYPES.SECTOR,
-  BANK_TYPES.PRIVATE,
   BANK_TYPES.STATE,
+  BANK_TYPES.PRIVATE,
   BANK_TYPES.FOREIGN,
   BANK_TYPES.PARTICIPATION,
   BANK_TYPES.DEV_INV,
@@ -654,10 +657,11 @@ export const totalDepositsYoY = (bankTypes: string[] = PRIMARY_BANK_TYPES) =>
  *   monthly:  10001=Sector, 10003=Participation, 10004=Dev&Inv,
  *             10005=Private, 10006=State, 10007=Foreign
  */
+// Key order is display order (Object.values keeps it for word keys).
 export const WEEKLY_BANK_TYPES = {
   SECTOR: "10001",
-  PRIVATE: "10003",
   STATE: "10004",
+  PRIVATE: "10003",
   FOREIGN: "10005",
   PARTICIPATION: "10006",
   DEV_INV: "10007",

@@ -176,7 +176,9 @@ export async function getProductBenchmark(): Promise<ProductBenchmark> {
       distinctive: safeParse(p.distinctive_en),
       cells: cellsByBank[p.bank_ticker] ?? {},
     }))
-    .sort((a, b) => b.shelf - a.shelf);
+    // Equal shelves are common (integer score); break ties by name so the
+    // order never depends on the row order D1 happens to return.
+    .sort((a, b) => b.shelf - a.shelf || a.name.localeCompare(b.name, "tr"));
 
   const blocks = dedupeBlocks(attrs);
   const clusters = CLUSTER_ORDER.filter((c) => banks.some((b) => b.cluster === c));

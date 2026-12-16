@@ -340,9 +340,12 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
       (c) => c !== BANK_TYPES.SECTOR && c !== BANK_TYPES.DEV_INV,
     ),
   );
-  const ldrGroups = [...latestByGroup(ldr)].filter(([code]) =>
-    depositTaking.has(code),
-  );
+  // Chart group order, not the Map's row (= BDDK code) order, so the named
+  // groups read the same way round as the legend.
+  const groupRank = (code: string) => (PRIMARY_BANK_TYPES as readonly string[]).indexOf(code);
+  const ldrGroups = [...latestByGroup(ldr)]
+    .filter(([code]) => depositTaking.has(code))
+    .sort(([a], [b]) => groupRank(a) - groupRank(b));
   const ldrDisplayed = ldr.filter(
     (row) =>
       row.bank_type_code === BANK_TYPES.SECTOR ||

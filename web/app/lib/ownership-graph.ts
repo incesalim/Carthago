@@ -14,7 +14,7 @@
  */
 import type { KapOwnershipRow, KapOwnershipRowWithBank } from "./kap";
 import { isResidualHolder, isTotalRow } from "./kap-labels";
-import { BANK_NAMES, BANK_TYPE_BY_TICKER } from "./bank_names";
+import { BANK_GROUP_ORDER, BANK_NAMES, BANK_TYPE_BY_TICKER } from "./bank_names";
 
 // ---------------------------------------------------------------------------
 // Graph model
@@ -491,7 +491,7 @@ export interface NetworkLayout {
 const NETWORK_SIZE = 1000;
 const NETWORK_R = 340;
 /** Type-group order around the circle: State, Private, Foreign, Part., D&I. */
-export const GROUP_ORDER = ["10006", "10005", "10007", "10003", "10004"];
+export const GROUP_ORDER: readonly string[] = BANK_GROUP_ORDER;
 
 export function layoutNetwork(graph: OwnershipGraph): NetworkLayout {
   const size = NETWORK_SIZE;

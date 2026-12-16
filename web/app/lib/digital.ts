@@ -206,7 +206,9 @@ export const GENDER: Spec[] = [
 ];
 export const GENDER_LABELS: Record<string, string> = { erkek: "Men", kadin: "Women" };
 
-const AGE_GROUPS = ["0_17", "18_25", "26_35", "36_55", "56_65", "66"] as const;
+/** Youngest to oldest. Iterate this, not `AGE_LABELS`: the integer-like key
+ *  "66" would otherwise sort first and put 66+ at the bottom of the stack. */
+export const AGE_GROUPS = ["0_17", "18_25", "26_35", "36_55", "56_65", "66"] as const;
 export const AGE: Spec[] = AGE_GROUPS.map((g) =>
   sp(g, "digital", "individual", "III", "persons_thousands", `toplam_${g}_yas_grubu`),
 );

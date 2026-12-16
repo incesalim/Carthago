@@ -18,7 +18,9 @@ const GROUP_ORDER = ["Sector", "State", "Public", "Domestic", "Private", "Foreig
 export function sectorSeriesCodes(data: SectorTrendPoint[], labels: Record<string, string>) {
   const codes = [...new Set([...Object.keys(labels), ...data.map((row) => row.bank_type_code)])];
   const rank = (code: string) => {
-    const index = GROUP_ORDER.indexOf(labels[code]);
+    // "State ROE" is still the State line: without the suffix strip it fell
+    // back to code order and Private (10005) led State (10006).
+    const index = GROUP_ORDER.indexOf((labels[code] ?? "").replace(/ ROE$/, ""));
     return index < 0 ? Number.MAX_SAFE_INTEGER : index;
   };
   return codes.sort((a, b) => rank(a) - rank(b));

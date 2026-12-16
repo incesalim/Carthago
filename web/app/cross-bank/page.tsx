@@ -24,6 +24,7 @@ import {
   BANK_NAMES,
   BANK_TYPE_BY_TICKER,
   BANK_TYPE_BADGE_LABELS,
+  BANK_GROUP_ORDER,
 } from "@/app/lib/bank_names";
 import { ReportHeader, SectorFooter, SectorReport } from "@/app/components/sector-report";
 import CompareBoard from "./CompareBoard";
@@ -46,7 +47,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // Section order, top to bottom — same as /banks. 10006 State · 10005
 // Private·Domestic · 10007 Private·Foreign · 10003 Participation · 10004 Dev&Inv.
-const GROUP_ORDER = ["10006", "10005", "10007", "10003", "10004"];
+const GROUP_ORDER: readonly string[] = BANK_GROUP_ORDER;
 
 const KEYS: MetricKey[] = METRIC_DEFS.map((m) => m.key);
 
