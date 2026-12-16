@@ -151,7 +151,7 @@ export function creditStructure(loans: CreditLoanRow[], other: CreditOtherRow[])
       const parts = [readOther(Number(id), "Tp"), readOther(Number(id), "Yp")];
       const valid = creditComponentsReconcile(parts, total);
       return { id, label, total, reconciled: valid, values: { tl: parts[0], fx: parts[1] } };
-    }),
+    }).sort((a, b) => (b.total ?? -Infinity) - (a.total ?? -Infinity)),
   };
   const guaranteePurpose: CreditSnapshot = {
     asOf: guarantees.asOf, total: readOther(2),

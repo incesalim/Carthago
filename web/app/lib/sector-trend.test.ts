@@ -11,6 +11,9 @@ describe("sector-chart observation contract", () => {
     ];
     const codes = sectorSeriesCodes(rows, { A: "Sector" });
     expect(codes).toEqual(["A", "B"]);
+    // Integer-like codes sort ascending as object keys; group order must win.
+    expect(sectorSeriesCodes([], { "10001": "Sector ROE", "10005": "Private ROE", "10006": "State ROE", CPI: "CPI 12m avg" }))
+      .toEqual(["10001", "10006", "10005", "CPI"]);
     expect(pivotSectorTrend(rows, codes)).toEqual([
       { period: "2026-01", A: 12, B: 8 },
       { period: "2026-02", A: null, B: null },

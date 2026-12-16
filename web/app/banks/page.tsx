@@ -20,6 +20,7 @@ import {
   BANK_NAMES,
   BANK_TYPE_BY_TICKER,
   BANK_TYPE_BADGE_LABELS,
+  BANK_GROUP_ORDER,
   isPeerExcluded,
 } from "@/app/lib/bank_names";
 import { Vital } from "@/app/components/desk";
@@ -42,7 +43,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // 10006 State · 10005 Private·Domestic · 10007 Private·Foreign ·
 // 10003 Participation · 10004 Dev & Inv.
-const GROUP_ORDER = ["10006", "10005", "10007", "10003", "10004"];
+const GROUP_ORDER: readonly string[] = BANK_GROUP_ORDER;
 
 /** A bank with fewer than three years on file is a recent entrant, not a gap. */
 const YOUNG_QUARTERS = 12;

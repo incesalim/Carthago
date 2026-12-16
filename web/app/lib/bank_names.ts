@@ -115,6 +115,14 @@ export const BANK_TYPE_BADGE_LABELS: Record<string, string> = {
 };
 
 /**
+ * Display order of the per-bank groups wherever they are listed: State ·
+ * Private·Domestic · Private·Foreign · Participation · Dev & Inv. Iterate THIS,
+ * never `Object.keys(BANK_TYPE_BADGE_LABELS)`: JS orders integer-like keys
+ * ascending, which silently turns the list into BDDK code order.
+ */
+export const BANK_GROUP_ORDER = ["10006", "10005", "10007", "10003", "10004"] as const;
+
+/**
  * Banks carried in the data but EXCLUDED from peer comparison, ranking and
  * concentration stats (`/cross-bank` heatmap, market-share league, HHI).
  *

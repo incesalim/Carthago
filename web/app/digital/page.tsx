@@ -34,6 +34,7 @@ import {
   GENDER,
   GENDER_LABELS,
   AGE,
+  AGE_GROUPS,
   AGE_LABELS,
 } from "@/app/lib/digital";
 import {
@@ -66,10 +67,11 @@ import TrendChart, { type TrendPoint } from "@/app/components/TrendChart";
 import StackedArea from "@/app/components/StackedArea";
 import BopFlowChart from "@/app/components/BopFlowChart";
 
-// Build a StackedArea/BopFlowChart `series` list from a {code: label} map,
-// preserving order (= stack/legend order).
-const seriesOf = (labels: Record<string, string>) =>
-  Object.entries(labels).map(([key, label]) => ({ key, label }));
+// Build a StackedArea/BopFlowChart `series` list from a {code: label} map.
+// Order = stack/legend order. Object key order is only safe for word keys: an
+// integer-like key ("66") is hoisted to the front, so pass `order` for those.
+const seriesOf = (labels: Record<string, string>, order: readonly string[] = Object.keys(labels)) =>
+  order.map((key) => ({ key, label: labels[key] }));
 
 // One series code as a % of the per-period sum across all codes → Pt series.
 // Used for the mobile-only share of active individuals and the remote share
@@ -505,7 +507,7 @@ export default async function DigitalPage() {
             />
             <StackedArea
               data={pivotWide(age)}
-              series={seriesOf(AGE_LABELS)}
+              series={seriesOf(AGE_LABELS, AGE_GROUPS)}
               title={tx("Active individuals by age group (millions)")}
               decimals={1}
               colorKeys
