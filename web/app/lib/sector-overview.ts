@@ -78,9 +78,11 @@ export function operatingNetworkViews(input: Awaited<ReturnType<typeof sectorOpe
   const history = input.network.filter(row => basePeriod != null && row.period >= basePeriod).map(row => ({ period: row.period, bank_type_code: String(row.item_order),
     value: row.value != null && base.get(row.item_order) != null && base.get(row.item_order)! > 0
       ? row.value / base.get(row.item_order)! * 100 : null }));
-  const labels: Record<string,string> = {"10008":"Domestic private deposit banks", "10009":"State deposit banks",
-    "10010":"Foreign deposit banks", "10003":"Participation", "10004":"Dev & Inv"};
-  const overseas: BreakdownRow[] = Object.entries(labels).map(([code,label]) => ({id:code,label,
+  // An array, not an object: JS orders integer-like keys ("10003" < "10008")
+  // ascending, which silently replaced this reading order with code order.
+  const groups: [string,string][] = [["10008","Domestic private deposit banks"], ["10009","State deposit banks"],
+    ["10010","Foreign deposit banks"], ["10003","Participation"], ["10004","Dev & Inv"]];
+  const overseas: BreakdownRow[] = groups.map(([code,label]) => ({id:code,label,
     values: Object.fromEntries([1,2,3].map(id => [String(id), input.overseas.find(row => row.bank_type_code === code && row.item_order === id)?.value ?? null])) }));
   return { basePeriod, history, overseas, overseasPeriod: input.overseas[0]?.period };
 }
