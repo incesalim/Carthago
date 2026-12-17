@@ -1,0 +1,20 @@
+/* Economy report bodies: plain figure tables and the collapsed monthly history.
+   Hairline rows, tabular figures right-aligned, the label column left. */
+.table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: lining-nums tabular-nums; }
+.table th, .table td { padding: 7px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--hair); }
+.table th:first-child, .table td:first-child { padding-left: 0; text-align: left; white-space: normal; }
+.table th:last-child, .table td:last-child { padding-right: 0; }
+.table thead th { font-size: 13px; font-weight: 500; color: var(--faint); border-bottom-color: var(--border); }
+.table tbody th { font-weight: 500; color: var(--foreground); }
+.table tbody td { color: var(--foreground); }
+.table tr[data-key] th, .table tr[data-key] td { font-weight: 650; }
+.table td[data-neg="true"] { color: var(--negative, var(--foreground)); }
+
+.history { margin-top: 8px; margin-bottom: 32px; }
+.history details { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.history summary { cursor: pointer; padding: 14px 0; font-size: 15px; font-weight: 600; color: var(--primary); width: fit-content; }
+.history summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 3px; }
+.history details[open] summary { margin-bottom: 4px; }
+.history details > div { padding-bottom: 16px; }
+.table tr[data-indent] th { padding-left: 18px; font-weight: 400; color: var(--muted-foreground); }
+.history > details > div > p { margin: 10px 0 0; font-size: 13px; color: var(--faint); max-width: 90ch; }

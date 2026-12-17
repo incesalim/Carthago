@@ -1,57 +1,42 @@
 /**
- * Balance of Payments — reproduces the Albaraka "Ödemeler Dengesi" monthly
- * report (10 figures + summary table) from TCMB EVDS series. Faithful to the
- * source layout: 3 headline balances, the annualised current-account block,
- * the financial-account (capital inflow) detail, and the financing identity.
+ * Balance of payments — TCMB's monthly BoP statistics, on the front frame.
  *
- * Data + derivations live in app/lib/bop.ts; all values are TCMB BoP, USD bn
- * unless the summary table (USD million). See METRICS.md § External balance.
+ * Opens with the economy frame (components/front/EconomyFrame): the 12-month
+ * current account in dollars and as a share of GDP, the core balance without
+ * gold and energy, and gross reserves. The body follows the account: what the
+ * balance is made of, how it was financed, what foreign investors did
+ * (monthly BoP and the weekly securities statistics, which lead it), and the
+ * borrowing, trade-credit and deposit legs. Reserves themselves are read on
+ * the overview (/economy#buffers), so they are not drawn twice.
  *
- * "The Desk" (web/DESIGN.md): a computed brief (record line + vitals band)
- * above the full report, which follows as the page's sections.
+ * Data + derivations: app/lib/bop.ts (monthly flows, 12-month sums) and
+ * app/lib/portfolio-flows.ts (weekly non-resident securities flows).
  */
-import { ReportDirectory, ReportHeader, SectorContents, SectorFooter, SectorGrid, SectorMetrics, SectorOpening, SectorPanel, SectorReport, SectorSection } from "@/app/components/sector-report";
+import type { Metadata } from "next";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
-import type { Metadata } from "next";
-import Link from "next/link";
 import { getBopData } from "@/app/lib/bop";
+import { getEconomyData } from "@/app/lib/economy";
 import { getPortfolioFlowsData } from "@/app/lib/portfolio-flows";
-import {
-  Stat,
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-  TableCellNum,
-  toneFor,
-} from "@/app/components/ui";
+import { readEconomyAsOf } from "@/app/lib/economy-asof";
+import { asLocale, dayShort, monthLong } from "@/app/lib/findings";
+import { fmtValue, toMacroPts } from "@/app/lib/macro";
+import { EconomyFrame, parseEconomy } from "@/app/components/front/EconomyFrame";
+import { ECONOMY } from "@/app/components/front/economy-pages";
+import { FigureTable, FullTable, INK_LINE } from "@/app/components/front/economy-body";
+import { ReportDirectory, SectorContents, SectorFooter, SectorGrid, SectorSection } from "@/app/components/sector-report";
 import { GlobalRangeSelector } from "@/app/components/range-context";
-import {
-  ChartRow,
-  Flags,
-  Movers,
-  Transmission,
-  Vital,
-  type Flag,
-  type MoverRow,
-  type TransmissionItem,
-} from "@/app/components/desk";
-import { lastVal, monthLabel, valAgo } from "@/app/lib/desk";
-import { bopInsights } from "@/app/lib/insights";
-import Takeaway from "@/app/components/Takeaway";
-import { ChartCard } from "@/app/components/ui/chart-card";
 import TimeSeriesChart from "@/app/components/TimeSeriesChart";
-import BopFlowChart, { type BarSeries, type OverlayLine } from "@/app/components/BopFlowChart";
-import { nf } from "@/app/lib/chart-format";
+import BopFlowChart from "@/app/components/BopFlowChart";
+import { ChartCard } from "@/app/components/ui/chart-card";
+import fs from "@/app/components/front/front.module.css";
+import rs from "@/app/components/sector-report.module.css";
 
 export const dynamic = "force-dynamic";
 
 const pageMetadata: Metadata = {
-  title: "Turkey Balance of Payments",
-  description: "Türkiye's balance of payments — current account and capital and financial flows from CBRT data.",
+  title: "Turkey Balance of Payments — Current Account",
+  description: "Türkiye's current account, how it is financed, foreign portfolio flows and external borrowing, from the CBRT's balance-of-payments statistics.",
   alternates: { canonical: "/economy/balance-of-payments" },
 };
 
@@ -59,590 +44,210 @@ export async function generateMetadata(): Promise<Metadata> {
   return localizeMetadata(pageMetadata);
 }
 
-// Source-report palette (orange / maroon / grey / amber), light & dark.
-const ORANGE = { light: "#e8833a", dark: "#f0a35e" };
-const MAROON = { light: "#9c1f2f", dark: "#d65a5a" };
-const GREY = { light: "#9ca3af", dark: "#9ca3af" };
-const AMBER = { light: "#f5c518", dark: "#fbd34d" };
-const INK = { light: "#171717", dark: "#ededed" };
+/** Labels of the summary table, in the order TCMB's release lists them. */
+const TABLE_TR: Record<string, string> = {
+  "Current account": "Cari işlemler dengesi",
+  "Gold balance": "Altın dengesi",
+  "Energy balance": "Enerji dengesi",
+  "Core balance (ex gold & energy)": "Çekirdek denge (altın ve enerji hariç)",
+  "Trade balance (goods)": "Dış ticaret dengesi (mal)",
+  "Services balance": "Hizmetler dengesi",
+  "Travel income (net)": "Seyahat geliri (net)",
+  "Direct investment (net)": "Doğrudan yatırımlar (net)",
+  "Portfolio investment (net)": "Portföy yatırımları (net)",
+  "Other investment (net)": "Diğer yatırımlar (net)",
+  "Net errors & omissions": "Net hata ve noksan",
+  "Reserve assets": "Rezerv varlıklar",
+};
 
-function Grid({ children }: { children: React.ReactNode }) {
-  return <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">{children}</div>;
-}
-
-const nf2 = (v: number | null) => (v == null ? "—" : nf(v, 2));
-
-const nfInt = (v: number | null) => (v == null ? "—" : nf(v, 0));
-
-/** "−12.4" / "12.4" — a bare mono figure for the vitals band (unit lives in `unit`). */
-const nSigned = (v: number | null, d = 1) =>
-  v == null ? "—" : `${v < 0 ? "−" : ""}${nf(Math.abs(v), d)}`;
-
-/** "+$4.1bn" / "−$4.1bn" — a signed delta inside a computed note. */
-const sBn = (v: number | null, d = 1) =>
-  v == null ? "—" : `${v >= 0 ? "+" : "−"}$${nf(Math.abs(v), d)}bn`;
-
-const tone = (v: number | null) =>
-  v == null ? "neutral" : v < 0 ? "negative" : "positive";
-
-/** {period_date,value} (chart shape) → {period,value} (sparkline / desk helpers). */
-const sp = (pts: { period_date: string; value: number }[] | undefined) =>
-  (pts ?? []).map((p) => ({ period: p.period_date, value: p.value }));
-
-/** Record<label, {period_date,value}[]> → long rows for a ChartRow rail. */
-const tsRows = (s: Record<string, { period_date: string; value: number | null }[]>) =>
-  Object.entries(s).flatMap(([k, pts]) =>
-    pts.map((p) => ({ period: p.period_date, bank_type_code: k, value: p.value })),
-  );
-
-export default async function BalanceOfPaymentsPage() {
+export default async function BopPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const asof = await readEconomyAsOf(searchParams);
   const tx = await getText();
-  const [d, pf] = await Promise.all([getBopData(), getPortfolioFlowsData()]);
+  const l = asLocale(tx.locale);
+  const t = (en: string, tr: string) => (l === "tr" ? tr : en);
+  const [d, e, pf, raw] = await Promise.all([getBopData(), getEconomyData(), getPortfolioFlowsData(), searchParams]);
+  const spec = ECONOMY.bop;
+  const view = parseEconomy(raw, spec, asof);
+  const series = {
+    ca12m: toMacroPts(e.ca12m, "M"),
+    caGdp: toMacroPts(e.caPctGdp, "M"),
+    caCore: toMacroPts(e.caExGoldEnergy12m, "M"),
+    reserves: e.reserves.points.map((p) => ({ period: p.period, value: p.gross })),
+  };
+  const usd = (v: number | null | undefined) => fmtValue(v, "usdbn", 1, l);
+  const coreNow = e.caExGoldEnergy12m.at(-1)?.value ?? null;
+  const lastMonth = d.fdi12m.at(-1)?.period_date.slice(0, 7) ?? null;
+  const fdiNow = d.fdi12m.at(-1)?.value ?? null, portNow = d.port12m.at(-1)?.value ?? null;
+  const lastWeek = pf.flows.at(-1) ? String(pf.flows.at(-1)!.x).slice(0, 10) : null;
+  const weekLabel = lastWeek ? dayShort(lastWeek, l) : pf.asOfLabel;
+  const caMonth = e.ca12m.at(-1)?.period_date.slice(0, 7) ?? null;
+  const m = (en: string, tr: string) => t(`USD bn, ${en}`, `Milyar ABD doları, ${tr}`);
 
-  // ---- the brief's computed vitals ------------------------------------------
-  // The summary table already carries [now monthly, now 12m, year-ago monthly,
-  // year-ago 12m] in USD million for every balance the page fetches.
-  const cells = (label: string) =>
-    d.table.find((r) => r.label === label)?.cells ?? [null, null, null, null];
-  const bn = (v: number | null) => (v == null ? null : v / 1000); // USD mn → USD bn
-
-  const caRoll = sp(d.s1["Current account"]);
-  const goodsRoll = sp(d.s2["Trade balance (goods)"]);
-  const neoRoll = sp(d.s9["Net errors & omissions"]);
-
-  const recP = caRoll.at(-1)?.period ?? null;
-  const prevP = caRoll.at(-2)?.period ?? null;
-
-  const ca12mAgo = bn(cells("Current account")[3]);
-  const caYoY = d.ca12m != null && ca12mAgo != null ? d.ca12m - ca12mAgo : null;
-
-  const goods12 = bn(cells("Trade balance (goods)")[1]);
-  const goods12Ago = bn(cells("Trade balance (goods)")[3]);
-  const goodsYoY = goods12 != null && goods12Ago != null ? goods12 - goods12Ago : null;
-
-  const services12 = bn(cells("Services balance")[1]);
-  const travel12 = bn(cells("Travel income (net)")[1]);
-  const servicesCover =
-    services12 != null && goods12 != null && goods12 !== 0
-      ? (services12 / Math.abs(goods12)) * 100
-      : null;
-
-  const neo12 = lastVal(neoRoll);
-  const neoShare =
-    neo12 != null && d.ca12m != null && d.ca12m !== 0
-      ? (Math.abs(neo12) / Math.abs(d.ca12m)) * 100
-      : null;
-
-  const res12 = bn(cells("Reserve assets")[1]);
-  const res12Ago = bn(cells("Reserve assets")[3]);
-  const resYoY = res12 != null && res12Ago != null ? res12 - res12Ago : null;
-
-  // ---- "The Read" — computed from the same series the charts show ----------
-  const coreRoll = sp(d.s1["Core (ex gold & energy)"] ?? []);
-  const fdiRoll = sp(d.fdi12m);
-  const portRoll = sp(d.port12m);
-  const nfiRoll = sp(d.nfi12m);
-  const read = bopInsights({
-    ca12m: caRoll,
-    core12m: coreRoll,
-    neo12m: neoRoll,
-    fdi12m: fdiRoll,
-    portfolio12m: portRoll,
-  }, tx.locale);
-
-  // ---- movers: the 12-month balances, this month against last -------------
-  // Every row is the same monthly BoP release on the same 12-month basis, so one
-  // from→to header is honest. The Δ is between consecutive 12-month windows,
-  // which is what "the deficit widened this month" actually means.
-  const rollMover = (label: string, s: { period: string; value: number | null }[]): MoverRow => ({
-    label,
-    prev: valAgo(s, 1),
-    curr: lastVal(s),
-    good: "up",
-    fmt: (v: number) => `$${v.toFixed(1)}bn`,
-    deltaDecimals: 1,
-    deltaUnit: "bn",
-  });
-  const movers: MoverRow[] = [
-    rollMover("Current account", caRoll),
-    rollMover("Core (ex gold & energy)", coreRoll),
-    rollMover("Trade balance (goods)", goodsRoll),
-    rollMover("Direct investment (in)", fdiRoll),
-    rollMover("Portfolio investment (in)", portRoll),
-    rollMover("Net errors & omissions", neoRoll),
+  const sections = [
+    { id: "current-account", label: t("The current account", "Cari denge") },
+    { id: "financing", label: t("Financing", "Finansman") },
+    { id: "portfolio", label: t("Foreign investors", "Yabancı yatırımcı") },
+    { id: "borrowing", label: t("Borrowing and deposits", "Borçlanma ve mevduat") },
   ];
-
-  // ---- transmission: the external account → the banks ----------------------
-  const fdiNow = lastVal(fdiRoll);
-  const portNow = lastVal(portRoll);
-  const nfiNow = lastVal(nfiRoll);
-  const transmission: TransmissionItem[] = [
-    {
-      k: "Current account, 12m",
-      v: d.ca12m != null ? `$${Math.abs(d.ca12m).toFixed(1)}bn` : "—",
-      effect: (
-        <>{tx("The economy’s net external")}{" "}
-          {tx(d.ca12m != null && d.ca12m < 0 ? "borrowing" : "lending")}{tx(" over a year. A deficit has to be funded every month it persists, and the banks are one of the channels it is funded through.")}</>
-      ),
-    },
-    {
-      k: "Direct investment (in)",
-      v: fdiNow != null ? `$${fdiNow.toFixed(1)}bn` : "—",
-      effect: (
-        <>{tx("Committed capital: it does not leave on a headline. The higher the share of the financing need this covers, the less the external account depends on rollover.")}</>
-      ),
-    },
-    {
-      k: "Portfolio investment (in)",
-      v: portNow != null ? `$${portNow.toFixed(1)}bn` : "—",
-      effect: (
-        <>{tx("Money that reprices daily. Its weekly counterpart sits on")}{" "}
-          <Link href="/economy" className="font-semibold text-primary">{tx("Economy")}</Link>{" "}{tx("as non-resident flows — the same investors, a far shorter lag.")}</>
-      ),
-    },
-    {
-      k: "Net foreign investment",
-      v: nfiNow != null ? `$${nfiNow.toFixed(1)}bn` : "—",
-      effect: (
-        <>{tx("FDI, portfolio and other investment together. What this does not cover is met from reserves or lands in errors and omissions — which is exactly the financing identity the last chart on this page draws.")}</>
-      ),
-    },
-    {
-      k: "Banks' external loans",
-      v: "see Şekil 6",
-      effect: (
-        <>{tx("Loans by borrower sector splits out the banks’ own external borrowing. Rollover on that line is a direct")}{" "}
-          <Link href="/liquidity" className="font-semibold text-primary">{tx("FC funding")}</Link>{" "}{tx("question, not just a balance-of-payments one.")}</>
-      ),
-    },
-  ];
-
-  // ---- flags ----------------------------------------------------------------
-  const financingCover =
-    nfiNow != null && d.ca12m != null && d.ca12m < 0 ? (nfiNow / Math.abs(d.ca12m)) * 100 : null;
-  const flagList: Flag[] = [
-    {
-      code: "UNFUNDED",
-      active: financingCover != null && financingCover < 100,
-      rule: "net_foreign_investment_12m / |current_account_12m| < 100%",
-      body: (
-        <>
-          <b className="font-semibold">{tx("Foreign investment does not cover the deficit.")}</b>{" "}{tx("Net foreign investment of $")}{tx(nfiNow?.toFixed(1))}{tx("bn against a $")}{tx(d.ca12m != null ? Math.abs(d.ca12m).toFixed(1) : "—")}{tx("bn financing need —")}{" "}
-          {tx(financingCover?.toFixed(0))}{tx("% cover, with the remainder met from reserves or unidentified flows.")}</>
-      ),
-      clear: (
-        <>{tx("Net foreign investment covers")}{" "}
-          {tx(financingCover != null ? `${financingCover.toFixed(0)}%` : "—")}{tx(" of the 12-month financing need.")}</>
-      ),
-    },
-    {
-      code: "NEO_LARGE",
-      active: neoShare != null && neoShare > 25,
-      rule: "|net_errors_omissions_12m| / |current_account_12m| > 25%",
-      body: (
-        <>
-          <b className="font-semibold">{tx("Unidentified flows are large.")}</b>{tx(" Net errors and omissions run $")}{tx(neo12 != null ? Math.abs(neo12).toFixed(1) : "—")}{tx("bn,")}{" "}
-          {tx(neoShare?.toFixed(0))}{tx("% of the current-account balance — money the accounts cannot attribute.")}</>
-      ),
-      clear: (
-        <>{tx("Net errors and omissions are")}{" "}
-          {tx(neoShare != null ? `${neoShare.toFixed(0)}%` : "—")}{tx(" of the current-account balance — inside the 25% line.")}</>
-      ),
-    },
-    {
-      code: "PORTFOLIO_LED",
-      active: fdiNow != null && portNow != null && portNow > fdiNow && portNow > 0,
-      rule: "portfolio_inflow_12m > fdi_inflow_12m",
-      body: (
-        <>
-          <b className="font-semibold">{tx("Financing leans on portfolio money rather than direct investment.")}</b>{" "}
-          ${tx(portNow?.toFixed(1))}{tx("bn portfolio against $")}{tx(fdiNow?.toFixed(1))}{tx("bn direct — the first can reverse in a week, the second cannot.")}</>
-      ),
-      clear: (
-        <>{tx("Direct investment ($")}{tx(fdiNow?.toFixed(1) ?? "—")}{tx("bn) is at or above portfolio inflow ($")}{tx(portNow?.toFixed(1) ?? "—")}{tx("bn).")}</>
-      ),
-    },
-    {
-      code: "CORE_DEFICIT",
-      active: lastVal(coreRoll) != null && (lastVal(coreRoll) as number) < 0,
-      rule: "current_account_ex_gold_energy_12m < 0",
-      body: (
-        <>
-          <b className="font-semibold">{tx("The core balance is in deficit.")}</b>{tx(" Excluding gold and energy, the 12-month current account is $")}{tx(Math.abs(lastVal(coreRoll) as number).toFixed(1))}{tx("bn negative — a structural gap rather than a commodity-price one.")}</>
-      ),
-      clear: (
-        <>{tx("The core balance (ex gold & energy) is $")}{tx(lastVal(coreRoll) != null ? (lastVal(coreRoll) as number).toFixed(1) : "—")}{tx("bn — at or above zero.")}</>
-      ),
-    },
-  ];
+  const src = t("TCMB balance-of-payments statistics, via EVDS", "TCMB ödemeler dengesi istatistikleri, EVDS üzerinden");
 
   return (
-    <SectorReport>
-      <ReportHeader
-        crumbs={[{ label: "Markets and macro" }, { label: "Economy", href: "/economy" }, { label: "Balance of payments" }]}
-        title={tx("Balance of payments")}
-        description={tx("The current account and how it is financed, from TCMB balance-of-payments statistics: goods, services, income, portfolio and other flows, and non-resident holdings.")}
-        record={
-          <>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(monthLabel(recP))}</b>{tx(" · vs")}{" "}
-            {tx(monthLabel(prevP, false))}{tx(" · 12m rolling sums")}</>
-        }
-      />
-      <SectorContents sections={[{"id": "overview", "label": "Overview"}, {"id": "record", "label": "Record"}, {"id": "flags", "label": "Monitoring"}, {"id": "current-account", "label": "Current account"}, {"id": "capital-inflows-and-financial-account", "label": "Capital inflows and financial account"}, {"id": "foreign-portfolio-flows-weekly-tcmb-secu", "label": "Foreign portfolio flows — weekly (TCMB securities statistics)"}, {"id": "trade-credits-deposits-and-errors", "label": "Trade credits, deposits and errors"}, {"id": "financing-of-the-current-account-deficit", "label": "Financing of the current-account deficit"}, {"id": "summary", "label": "Summary"}]} controls={<GlobalRangeSelector compact />} />
-      <SectorOpening>
-      <SectorMetrics>
-        <Vital
-          label={tx("Current account · 12m")}
-          value={nSigned(d.ca12m)}
-          unit="$bn"
-          series={caRoll.slice(-13)}
-          format="raw"
-          decimals={1}
-          note={
-            <>
-              {tx(nSigned(d.caMonthly, 1))}{tx("$bn in ")}{tx(monthLabel(recP, false))}
-              {caYoY != null && (
-                <>
-                  {" · "}
-                  <b className={caYoY >= 0 ? "font-semibold text-positive" : "font-semibold text-negative"}>
-                    {tx(sBn(caYoY))}
-                  </b>{" "}{tx("vs a year earlier")}</>
-              )}
-            </>
-          }
-        />
-        <Vital
-          label={tx("Goods balance · 12m")}
-          value={nSigned(goods12)}
-          unit="$bn"
-          series={goodsRoll.slice(-13)}
-          format="raw"
-          decimals={1}
-          note={
-            <>
-              {goodsYoY != null && (
-                <>
-                  <b className={goodsYoY >= 0 ? "font-semibold text-positive" : "font-semibold text-negative"}>
-                    {tx(sBn(goodsYoY))}
-                  </b>{" "}
-                  y/y ·{" "}
-                </>
-              )}{tx("customs detail:")}{" "}
-              <Link href="/economy/foreign-trade" className="font-semibold text-primary">{tx("Foreign trade")}</Link>
-            </>
-          }
-        />
-        <Vital
-          label={tx("Services surplus · 12m")}
-          value={nSigned(services12)}
-          unit="$bn"
-          note={
-            <>{tx("net travel ")}{tx(nSigned(travel12))}{tx("$bn")}{servicesCover != null && (
-                <>{tx(" · offsets ")}{tx(servicesCover.toFixed(0))}{tx("% of the goods gap")}</>
-              )}
-            </>
-          }
-        />
-        <Vital
-          label={tx("Net errors & omissions · 12m")}
-          value={nSigned(neo12)}
-          unit="$bn"
-          series={neoRoll.slice(-13)}
-          format="raw"
-          decimals={1}
-          note={
-            neoShare != null ? (
-              <>{tx("unrecorded flows — ")}{tx(neoShare.toFixed(0))}{tx("% of the |current account| 12m balance")}</>
-            ) : (
-              "unrecorded flows — the BoP residual"
-            )
-          }
-        />
-        <Vital
-          label={tx("Reserve assets · 12m")}
-          value={nSigned(res12)}
-          unit="$bn"
-          note={
-            <>
-              {resYoY != null && (
-                <>
-                  <b className={resYoY >= 0 ? "font-semibold text-positive" : "font-semibold text-negative"}>
-                    {tx(sBn(resYoY))}
-                  </b>{" "}{tx("vs a year earlier ·")}{" "}
-                </>
-              )}{tx("net acquisition, + = reserves built")}</>
-          }
-        />
-      </SectorMetrics>
-      <Takeaway data={read} variant="report" />
-      </SectorOpening>
+    <main>
+      <div className={fs.front} style={{ minHeight: 0 }}>
+        <EconomyFrame spec={spec} series={series} l={l} view={view} />
+      </div>
+      <div data-sector-report data-chapter className={rs.report} style={{ minHeight: 0 }}>
+        <SectorContents front={[{ id: "front-headline", label: t("Summary", "Özet") }]} sections={sections} controls={<GlobalRangeSelector compact />} />
 
-      <SectorSection id="record" title={tx("The record")}>
-        <SectorGrid ratio="wide-right">
-          <SectorPanel title={tx("The 12-month balances")} description={tx("Consecutive rolling windows from one balance-of-payments release.")}>
-            <Movers
-            from={monthLabel(prevP, false)}
-            to={monthLabel(recP ?? null, false)}
-            rows={movers}
-          />
-          </SectorPanel>
-          <SectorPanel title={tx("Transmission")} description={tx("How this reaches the banks, computed.")}>
-            <Transmission items={transmission} />
-          </SectorPanel>
-        </SectorGrid>
-      </SectorSection>
-
-      <SectorSection id="flags" title={tx("Monitoring")} description={tx("Each rule is printed whether or not it fires.")}>
-        <SectorPanel>
-          <Flags
-            flags={flagList}
-            showCleared
-            variant="report"
-            quietNote="Every financing rule below was tested against the current release and none tripped."
-          />
-        </SectorPanel>
-      </SectorSection>
-        {/* Cover KPIs — mirror the report's three headline balances. */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Stat
-            label={tx("Current account · monthly")}
-            value={`${nf2(d.caMonthly)}`}
-            hint={tx("USD bn · {0}", {0: d.asOfLabel})}
-            tone={tone(d.caMonthly)}
-          />
-          <Stat
-            label={tx("Current account · 12-month")}
-            value={`${nf2(d.ca12m)}`}
-            hint={tx("USD bn · trailing 12m to {0}", {0: d.asOfLabel})}
-            tone={tone(d.ca12m)}
-          />
-          <Stat
-            label={tx("Core balance · monthly")}
-            value={`${nf2(d.coreMonthly)}`}
-            hint={tx("USD bn · ex gold & energy · {0}", {0: d.asOfLabel})}
-            tone={tone(d.coreMonthly)}
-          />
-        </div>
-
-        {/* "net tourism is the main services offset to the goods deficit" was a
-            ranking over a services breakdown this page does not load. The
-            definitional half is timeless and stays. */}
-        <SectorSection
-          id="current-account"
-          title={tx("Current account")}
-          description={tx("Annualised (trailing-12-month) balances, USD bn. The core balance strips out the volatile gold and energy bills.")}
-        >
-          <Grid>
+        <SectorSection id="current-account" title={t("What the current account is made of", "Cari denge neyden oluşuyor")}
+          description={coreNow != null ? t(`Without gold and energy the 12-month balance is ${usd(coreNow)}: the part that reflects the rest of the economy's demand for imports.`, `Altın ve enerji hariç 12 aylık denge ${usd(coreNow)}: ekonominin geri kalanının ithalat talebini yansıtan kısım.`) : undefined}>
+          <SectorGrid>
             <TimeSeriesChart
-              series={d.s1}
-              title={tx("Şekil 1 · Current Account (12m rolling, USD bn)")}
-              yFormat="raw"
-              decimals={1}          />
+              series={{
+                [t("Current account", "Cari denge")]: d.s1["Current account"] ?? [],
+                [t("Without energy", "Enerji hariç")]: d.s1["ex energy"] ?? [],
+                [t("Without gold and energy", "Altın ve enerji hariç")]: d.s1["Core (ex gold & energy)"] ?? [],
+              }}
+              hero={t("Current account", "Cari denge")}
+              title={t("Current account, last 12 months", "Cari denge, son 12 ay")}
+              description={m("sum of the last 12 months.", "son 12 ayın toplamı.")}
+              source={src} yFormat="raw" decimals={1} height={300}
+            />
             <TimeSeriesChart
-              series={d.s2}
-              title={tx("Şekil 2 · Goods & Tourism (12m rolling, USD bn)")}
-              yFormat="raw"
-              decimals={1}          />
-          </Grid>
+              series={{
+                [t("Goods", "Mal ticareti")]: d.s2["Trade balance (goods)"] ?? [],
+                [t("Travel", "Seyahat")]: d.s2["Net tourism (travel)"] ?? [],
+              }}
+              title={t("Goods deficit and travel surplus, last 12 months", "Mal açığı ve seyahat fazlası, son 12 ay")}
+              description={m("sum of the last 12 months. Travel is foreign visitors' spending here less residents' spending abroad.", "son 12 ayın toplamı. Seyahat, yabancı ziyaretçilerin burada harcadığı eksi yerleşiklerin yurt dışında harcadığı.")}
+              source={src} yFormat="raw" decimals={1} height={300}
+            />
+          </SectorGrid>
         </SectorSection>
 
-        <SectorSection
-          id="capital-inflows-and-financial-account"
-          title={tx("Capital inflows and financial account")}
-          description={tx("Monthly financing flows on a net-incurrence-of-liabilities basis (inflows into Türkiye), USD bn. Bars stack above/below zero; Şekil 4 & 5 add the 12-month cumulative on the right axis.")}
-        >
-          <Grid>
-            <ChartCard title={tx("Şekil 3 · Capital Inflows (monthly, USD bn)")}>
-              <BopFlowChart
-                data={d.s3}
+        <SectorSection id="financing" title={t("How the account is financed", "Cari denge nasıl finanse ediliyor")}
+          description={t("Every month the current account is matched by the financial account: net foreign investment, and what is left over shows up in reserves and in errors and omissions.", "Her ay cari dengenin karşılığı finans hesabındadır: net yabancı yatırım; kalan fark rezervlerde ve net hata-noksanda görünür.")}>
+          <SectorGrid>
+            <ChartCard title={t("Financing of the current account", "Cari dengenin finansmanı")}
+              description={m("monthly. A current-account deficit shows as a negative bar.", "aylık. Cari açık eksi çubuk olarak görünür.")} source={src}>
+              <BopFlowChart appearance="sector" respectRange grouped data={d.s10} unit=" bn" decimals={1} height={300}
                 bars={[
-                  { key: "fdi", label: "Direct investment", fill: ORANGE },
-                  { key: "portfolio", label: "Portfolio investment", fill: MAROON },
-                  { key: "loans", label: "Loans", fill: GREY },
-                  { key: "trade", label: "Trade credits", fill: AMBER },
-                ] satisfies BarSeries[]}
-                unit=" bn"
-              />
+                  { key: "need", label: t("Current account", "Cari denge") },
+                  { key: "nfi", label: t("Net foreign investment", "Net yabancı yatırım") },
+                ]}
+                line={{ key: "resNeo", label: t("Reserves less errors and omissions", "Rezervler eksi net hata-noksan"), color: INK_LINE, dotted: true }} />
             </ChartCard>
-            <ChartCard title={tx("Şekil 4 · Direct Investment (monthly, USD bn)")}>
-              <BopFlowChart
-                data={d.s4}
+            <ChartCard title={t("Money coming in, by type", "Gelen para, türüne göre")}
+              description={m("monthly, liabilities taken on to non-residents.", "aylık, yurt dışı yerleşiklere karşı üstlenilen yükümlülükler.")} source={src}>
+              <BopFlowChart appearance="sector" respectRange data={d.s3} unit=" bn" decimals={1} height={300}
                 bars={[
-                  { key: "realEstate", label: "Real estate", fill: ORANGE },
-                  { key: "other", label: "Other", fill: MAROON },
-                ] satisfies BarSeries[]}
-                line={{ key: "twelveM", label: "12-month", color: INK, rightAxis: true } satisfies OverlayLine}
-                unit=" bn"
-              />
+                  { key: "fdi", label: t("Direct investment", "Doğrudan yatırım") },
+                  { key: "portfolio", label: t("Portfolio", "Portföy") },
+                  { key: "loans", label: t("Loans", "Krediler") },
+                  { key: "trade", label: t("Trade credit", "Ticari kredi") },
+                ]} />
             </ChartCard>
-            <ChartCard title={tx("Şekil 5 · Portfolio Investment (monthly, USD bn)")}>
-              <BopFlowChart
-                data={d.s5}
-                bars={[
-                  { key: "equity", label: "Equity & fund shares", fill: ORANGE },
-                  { key: "debt", label: "Debt securities", fill: MAROON },
-                ] satisfies BarSeries[]}
-                line={{ key: "twelveM", label: "12-month", color: INK, rightAxis: true } satisfies OverlayLine}
-                unit=" bn"
-              />
-            </ChartCard>
-            <ChartCard title={tx("Şekil 6 · Loans by Borrower (net liab., monthly, USD bn)")}>
-              <BopFlowChart
-                data={d.s6}
-                bars={[
-                  { key: "banks", label: "Banks", fill: ORANGE },
-                  { key: "gov", label: "General government", fill: MAROON },
-                  { key: "other", label: "Other sectors", fill: GREY },
-                ] satisfies BarSeries[]}
-                unit=" bn"
-              />
-            </ChartCard>
-          </Grid>
+          </SectorGrid>
+          <FullTable summary={t(`The account in one table${caMonth ? `, ${monthLong(caMonth, l)}` : ""}`, `Tek tabloda ödemeler dengesi${caMonth ? `, ${monthLong(caMonth, l)}` : ""}`)}>
+            <FigureTable l={l} dp={0} corner={t("USD million", "Milyon ABD doları")}
+              cols={[t("Month", "Ay"), t("12 months", "12 ay"), t("Month, a year earlier", "Ay, bir yıl önce"), t("12 months, a year earlier", "12 ay, bir yıl önce")]}
+              rows={d.table.map((r) => ({ label: l === "tr" ? (TABLE_TR[r.label] ?? tx(r.label)) : r.label, values: r.cells, key: r.label === "Current account" }))} />
+          </FullTable>
         </SectorSection>
 
-        <SectorSection
-          id="foreign-portfolio-flows-weekly-tcmb-secu"
-          title={tx("Foreign portfolio flows — weekly (TCMB securities statistics)")}
-          description={tx("Non-residents' weekly net transactions in Borsa İstanbul equities and government domestic debt securities (GDDS / DİBS), net buy +, net sell −, and their total holdings. Week-ending Friday, USD. Source: TCMB «Yurt Dışı Yerleşikler Menkul Kıymet İstatistikleri» — the dataset behind the widely-cited weekly foreign-flows chart, and more timely than the monthly BoP portfolio line (Şekil 5) above.")}
-        >
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Stat
-              label={tx("Net equity flow · last week")}
-              value={nfInt(pf.netEquityLatest)}
-              hint={tx("USD mn · {0}", {0: pf.asOfLabel})}
-              tone={tone(pf.netEquityLatest)}
-            />
-            <Stat
-              label={tx("Net bond (GDDS) flow · last week")}
-              value={nfInt(pf.netGddsLatest)}
-              hint={tx("USD mn · {0}", {0: pf.asOfLabel})}
-              tone={tone(pf.netGddsLatest)}
-            />
-            <Stat
-              label={tx("Foreign equity holdings")}
-              value={nf2(pf.equityHoldings)}
-              hint={tx("USD bn · {0}", {0: pf.asOfLabel})}
-              tone="neutral"
-            />
-          </div>
-          <Grid>
-            <ChartCard title={tx("Weekly Net Securities Flows (USD mn)")}>
-              <BopFlowChart
-                data={pf.flows}
+        <SectorSection id="portfolio" title={t("What foreign investors did", "Yabancı yatırımcı ne yaptı")}
+          description={fdiNow != null && portNow != null && lastMonth
+            ? t(`In the 12 months to ${monthLong(lastMonth, l)} direct investment brought in ${usd(fdiNow)} and portfolio investment ${usd(portNow)}. The weekly securities figures below run ahead of the monthly account.`,
+              `${monthLong(lastMonth, l)} itibarıyla son 12 ayda doğrudan yatırım ${usd(fdiNow)}, portföy yatırımı ${usd(portNow)} getirdi. Aşağıdaki haftalık menkul kıymet verileri aylık hesabın önünden gider.`)
+            : undefined}>
+          <SectorGrid>
+            <ChartCard title={t("Direct investment", "Doğrudan yatırım")}
+              description={m("monthly bars, with the 12-month sum on the right axis.", "aylık çubuklar; sağ eksende 12 aylık toplam.")} source={src}>
+              <BopFlowChart appearance="sector" respectRange data={d.s4} unit=" bn" decimals={1} height={300}
                 bars={[
-                  { key: "equity", label: "Equity", fill: MAROON },
-                  { key: "bonds", label: "Govt bonds (DİBS)", fill: ORANGE },
-                ] satisfies BarSeries[]}
-                unit=" mn"
-                decimals={0}
-                height={360}
-              />
+                  { key: "realEstate", label: t("Real estate", "Gayrimenkul") },
+                  { key: "other", label: t("Other", "Diğer") },
+                ]}
+                line={{ key: "twelveM", label: t("12-month sum", "12 aylık toplam"), color: INK_LINE, rightAxis: true }} />
+            </ChartCard>
+            <ChartCard title={t("Portfolio investment", "Portföy yatırımı")}
+              description={m("monthly bars, with the 12-month sum on the right axis.", "aylık çubuklar; sağ eksende 12 aylık toplam.")} source={src}>
+              <BopFlowChart appearance="sector" respectRange data={d.s5} unit=" bn" decimals={1} height={300}
+                bars={[
+                  { key: "equity", label: t("Equity and fund shares", "Hisse senedi ve fon payı") },
+                  { key: "debt", label: t("Debt securities", "Borç senetleri") },
+                ]}
+                line={{ key: "twelveM", label: t("12-month sum", "12 aylık toplam"), color: INK_LINE, rightAxis: true }} />
+            </ChartCard>
+          </SectorGrid>
+          <SectorGrid>
+            <ChartCard title={t("Weekly net purchases by non-residents", "Yurt dışı yerleşiklerin haftalık net alımları")}
+              description={t(`USD million, to the week of ${weekLabel}. Equities on Borsa İstanbul and government bonds.`, `Milyon ABD doları, ${weekLabel} haftasına kadar. Borsa İstanbul hisse senetleri ve devlet tahvilleri.`)}
+              source={t("TCMB securities statistics, via EVDS", "TCMB menkul kıymet istatistikleri, EVDS üzerinden")}>
+              <BopFlowChart appearance="sector" respectRange data={pf.flows} unit=" m" decimals={0} height={300}
+                bars={[
+                  { key: "equity", label: t("Equities", "Hisse senedi") },
+                  { key: "bonds", label: t("Government bonds", "Devlet tahvili") },
+                ]} />
             </ChartCard>
             <TimeSeriesChart
               series={pf.holdings}
-              title={tx("Non-resident Holdings (USD bn)")}
-              yFormat="raw"
-              decimals={1}
+              title={t("What non-residents hold (USD bn)", "Yabancıların elindeki stok (milyar ABD doları)")}
+              description={t("The stock behind the weekly flow: what could be sold, not what was.", "Haftalık akımın arkasındaki stok: satılabilecek olan, satılan değil.")}
+              source={t("TCMB securities statistics, via EVDS", "TCMB menkul kıymet istatistikleri, EVDS üzerinden")}
+              yFormat="raw" decimals={1} height={300}
             />
-          </Grid>
+          </SectorGrid>
         </SectorSection>
 
-        <SectorSection
-          id="trade-credits-deposits-and-errors"
-          title={tx("Trade credits, deposits and errors")}
-          description={tx("Annualised (trailing-12-month) flows, USD bn. Currency & deposits split into residents' asset acquisition abroad vs. liabilities incurred to non-residents.")}
-        >
-          <Grid>
+        <SectorSection id="borrowing" title={t("Borrowing, trade credit and deposits", "Borçlanma, ticari kredi ve mevduat")}
+          description={t("The other investment legs: loans from abroad by who borrowed, trade credit, and currency and deposits held across the border. Errors and omissions are the flows the statistics cannot place.", "Diğer yatırım kalemleri: borçluya göre yurt dışından krediler, ticari kredi ve sınır ötesi tutulan efektif ve mevduat. Net hata-noksan, istatistiklerin yerini bulamadığı akımlardır.")}>
+          <SectorGrid>
+            <ChartCard title={t("Loans from abroad, by borrower", "Borçluya göre yurt dışından krediler")}
+              description={m("monthly, net borrowing.", "aylık, net borçlanma.")} source={src}>
+              <BopFlowChart appearance="sector" respectRange data={d.s6} unit=" bn" decimals={1} height={300}
+                bars={[
+                  { key: "banks", label: t("Banks", "Bankalar") },
+                  { key: "gov", label: t("General government", "Genel yönetim") },
+                  { key: "other", label: t("Other sectors", "Diğer sektörler") },
+                ]} />
+            </ChartCard>
             <TimeSeriesChart
-              series={d.s7}
-              title={tx("Şekil 7 · Trade Credits (12m rolling, USD bn)")}
-              yFormat="raw"
-              decimals={1}          />
-            <TimeSeriesChart
-              series={d.s8}
-              title={tx("Şekil 8 · Currency & Deposits (12m rolling, USD bn)")}
-              yFormat="raw"
-              decimals={1}          />
-          </Grid>
-          <ChartRow
-            data={tsRows(d.s9)}
-            deltaPeriods={12}
-            deltaLabel="12m"
-            fmt={(v) => `${v < 0 ? "−" : ""}$${Math.abs(v).toFixed(1)}bn`}
-          >
-            <TimeSeriesChart
-              series={d.s9}
-              title={tx("Şekil 9 · Net Errors & Omissions (12m rolling, USD bn)")}
-              yFormat="raw"
-              decimals={1}
+              series={{
+                [t("Residents' deposits abroad", "Yerleşiklerin yurt dışı mevduatı")]: d.s8["Net acquisition of assets"] ?? [],
+                [t("Non-residents' deposits here", "Yurt dışı yerleşiklerin buradaki mevduatı")]: d.s8["Net incurrence of liabilities"] ?? [],
+              }}
+              title={t("Currency and deposits, last 12 months", "Efektif ve mevduat, son 12 ay")}
+              description={m("sum of the last 12 months. Banks' deposits abroad are part of the first line.", "son 12 ayın toplamı. Bankaların yurt dışındaki mevduatı ilk çizgiye dahildir.")}
+              source={src} yFormat="raw" decimals={1} height={300}
             />
-          </ChartRow>
-        </SectorSection>
-
-        <SectorSection
-          id="financing-of-the-current-account-deficit"
-          title={tx("Financing of the current-account deficit")}
-          description={tx("Şekil 10 · Monthly, USD bn. Identity: current account ≡ net foreign investment + (reserves − net errors). Net foreign investment = FDI + portfolio + other investment (net); the residual is reserve change less net errors.")}
-        >
-          <ChartCard title={tx("Şekil 10 · Financing of the Current Account (monthly, USD bn)")}>
-            <BopFlowChart
-              data={d.s10}
-              grouped
-              bars={[
-                { key: "nfi", label: "Net foreign investment", fill: ORANGE },
-                { key: "need", label: "Financing requirement (current account)", fill: MAROON },
-              ] satisfies BarSeries[]}
-              line={{ key: "resNeo", label: "Reserves − net errors", color: INK, dotted: true } satisfies OverlayLine}
-              unit=" bn"
-              height={360}
+          </SectorGrid>
+          <SectorGrid>
+            <TimeSeriesChart
+              series={{ [t("Trade credit", "Ticari kredi")]: d.s7["Trade credits (net liab.)"] ?? [] }}
+              title={t("Trade credit, last 12 months", "Ticari kredi, son 12 ay")}
+              description={m("sum of the last 12 months, net credit taken from foreign suppliers.", "son 12 ayın toplamı, yabancı tedarikçilerden alınan net kredi.")}
+              source={src} yFormat="raw" decimals={1} height={300}
             />
-          </ChartCard>
+            <TimeSeriesChart
+              series={{ [t("Net errors and omissions", "Net hata ve noksan")]: d.s9["Net errors & omissions"] ?? [] }}
+              title={t("Net errors and omissions, last 12 months", "Net hata ve noksan, son 12 ay")}
+              description={m("sum of the last 12 months. A positive figure is money that came in without a recorded source.", "son 12 ayın toplamı. Artı değer, kaydı bulunmayan bir kaynaktan gelen paradır.")}
+              source={src} yFormat="raw" decimals={1} height={300}
+            />
+          </SectorGrid>
         </SectorSection>
 
-        <SectorSection
-          id="summary"
-          title={tx("Summary")}
-          description={tx("Monthly and trailing-12-month cumulative balances, USD million — {0} vs. one year earlier.", {0: d.asOfLabel})}
-        >
-          <Table wrapperClassName="rounded-[10px] border border-border bg-card">
-            <TableHeader>
-              <TableRow className="bg-muted/50">
-                <TableHead />
-                <TableHead className="text-right" colSpan={2}>
-                  {tx(d.asOfLabel)}
-                </TableHead>
-                <TableHead className="text-right" colSpan={2}>{tx("year earlier")}</TableHead>
-              </TableRow>
-              <TableRow>
-                <TableHead>{tx("USD million")}</TableHead>
-                <TableHead className="text-right">{tx("Monthly")}</TableHead>
-                <TableHead className="text-right">{tx("12-month")}</TableHead>
-                <TableHead className="text-right">{tx("Monthly")}</TableHead>
-                <TableHead className="text-right">{tx("12-month")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {d.table.map((r) => (
-                <TableRow key={r.label}>
-                  <TableCell className="py-1.5">{tx(r.label)}</TableCell>
-                  {r.cells.map((v, i) => (
-                    <TableCellNum key={i} tone={toneFor(v)} className="py-1.5">
-                      {tx(nfInt(v))}
-                    </TableCellNum>
-                  ))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <p className="text-xs text-muted-foreground">{tx("Source: TCMB (CBRT) balance-of-payments statistics via EVDS.")}{" "}
-            <Link href="/economy" className="text-primary hover:underline">{tx("← Back to Economy")}</Link>
-          </p>
-        </SectorSection>
-
-      <ReportDirectory
-        title="Related"
-        links={[{"href": "/economy", "title": "Economy", "description": "The whole backdrop on one page"}, {"href": "/economy/foreign-trade", "title": "Foreign trade", "description": "Exports, imports and the goods gap"}, {"href": "/funding", "title": "Funding and liquidity", "description": "Deposits, borrowing and the banks' liquidity"}]}
-      />
-      <SectorFooter />
-    </SectorReport>
+        <ReportDirectory
+          title={t("Related", "İlgili")}
+          links={[
+            { href: "/economy", title: t("Economy", "Ekonomi"), description: t("Reserves, the lira and the policy rate", "Rezervler, TL ve politika faizi") },
+            { href: "/economy/foreign-trade", title: t("Foreign trade", "Dış ticaret"), description: t("Exports, imports and the goods gap", "İhracat, ithalat ve mal açığı") },
+            { href: "/funding", title: t("Funding", "Fonlama"), description: t("Banks' borrowing abroad and their rollover", "Bankaların yurt dışı borçlanması ve çevirme oranı") },
+          ]}
+        />
+        <SectorFooter />
+      </div>
+    </main>
   );
 }

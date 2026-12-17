@@ -31,11 +31,12 @@ export function SectorContents({ sections: listed, controls, front = false }: {
   controls?: ReactNode;
   /** The page opens with the front frame (home and the chapter journeys):
    *  its lead and "Who moved?" get the first two lines, so the rail covers
-   *  the whole page from the top. */
-  front?: boolean;
+   *  the whole page from the top. A list names the frame's own anchors
+   *  instead (the economy frame has no "Who moved?"). */
+  front?: boolean | { id: string; label: string }[];
 }) {
   const tx = useText();
-  const sections = front ? [...FRONT_SECTIONS, ...listed] : listed;
+  const sections = Array.isArray(front) ? [...front, ...listed] : front ? [...FRONT_SECTIONS, ...listed] : listed;
   const [active, setActive] = useState<string | undefined>(sections[0]?.id);
   const [shown, setShown] = useState(false);
   const [scrolling, setScrolling] = useState(false);

@@ -1,58 +1,41 @@
 /**
- * Central-Government Budget — reproduces the Albaraka "Bütçe Görünümü"
- * monthly report from TÜİK/Treasury budget series in EVDS: the annualised
- * balance & primary balance, the revenue and expenditure category mix
- * (this month vs a year ago), the revenue-growth trend, and the detail table.
+ * Budget — the central-government budget, on the front frame.
  *
- * Data + derivations: app/lib/budget.ts (balance = revenues − expenditure,
- * primary = revenues − primary expenditure, non-tax = revenues − tax).
+ * Opens with the economy frame (components/front/EconomyFrame): the budget and
+ * primary balances as shares of GDP, the share of taxes spent on interest, and
+ * real tax revenue. The body reads the balance in lira, then revenue and
+ * spending each against inflation (every line here is nominal lira, so the
+ * deflator is the first thing to take out), then the two published measures
+ * of the deficit side by side: the central-government budget this page is
+ * built on and the Treasury's cash general budget, which the overview's
+ * forecast scorecard reads.
  *
- * "The Desk" (web/DESIGN.md): a computed brief (record line + vitals band)
- * above the full report, which follows as the page's sections.
+ * Data + derivations: app/lib/budget.ts (central government, merkezi yönetim
+ * bütçesi) and app/lib/economy.ts (general budget TP.KB.GEN*, CPI).
  */
-import { ReportDirectory, ReportHeader, SectorContents, SectorFooter, SectorGrid, SectorMetrics, SectorOpening, SectorPanel, SectorReport, SectorSection } from "@/app/components/sector-report";
-import { localizeMetadata } from "@/i18n/metadata";
-import { useText } from "@/i18n/use-text";
-import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
-import Link from "next/link";
-import { getBudgetData, type TableRow as BudgetRow } from "@/app/lib/budget";
-import {
-  Stat,
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-  TableCellNum,
-  toneFor,
-} from "@/app/components/ui";
-import { direction } from "@/app/lib/prose";
+import { localizeMetadata } from "@/i18n/metadata";
+import { getText } from "@/i18n/server";
+import { getBudgetData } from "@/app/lib/budget";
+import { getEconomyData } from "@/app/lib/economy";
+import { readEconomyAsOf } from "@/app/lib/economy-asof";
+import { asLocale, monthLong } from "@/app/lib/findings";
+import { MACRO, analyseMacro, fmtValue, macroHeadline, toMacroPts } from "@/app/lib/macro";
+import { EconomyFrame, parseEconomy } from "@/app/components/front/EconomyFrame";
+import { ECONOMY } from "@/app/components/front/economy-pages";
+import { MacroBars } from "@/app/components/front/MacroBars";
+import { FigureTable, FullTable, num } from "@/app/components/front/economy-body";
+import { ReportDirectory, SectorContents, SectorFooter, SectorGrid, SectorPanel, SectorSection } from "@/app/components/sector-report";
 import { GlobalRangeSelector } from "@/app/components/range-context";
-import {
-  Flags,
-  Movers,
-  Transmission,
-  Vital,
-  type Flag,
-  type MoverRow,
-  type TransmissionItem,
-} from "@/app/components/desk";
-import { lastVal, monthLabel, signedPp, valAgo, type Pt } from "@/app/lib/desk";
-import { seriesFinding } from "@/app/lib/chart-findings";
-import { budgetInsights } from "@/app/lib/insights";
-import Takeaway from "@/app/components/Takeaway";
-import { nf } from "@/app/lib/chart-format";
-import { ChartCard } from "@/app/components/ui/chart-card";
 import TimeSeriesChart from "@/app/components/TimeSeriesChart";
-import BopFlowChart, { type BarSeries } from "@/app/components/BopFlowChart";
+import fs from "@/app/components/front/front.module.css";
+import rs from "@/app/components/sector-report.module.css";
 
 export const dynamic = "force-dynamic";
 
 const pageMetadata: Metadata = {
-  title: "Turkey Central Government Budget",
-  description: "Türkiye's central-government budget — revenues, expenditures, balance and primary balance.",
+  title: "Turkey Budget — Central Government Balance",
+  description: "Türkiye's central-government budget: the deficit and primary balance against GDP, tax revenue and spending in real terms, and interest costs.",
   alternates: { canonical: "/economy/budget" },
 };
 
@@ -60,546 +43,183 @@ export async function generateMetadata(): Promise<Metadata> {
   return localizeMetadata(pageMetadata);
 }
 
-const ORANGE = { light: "#e8833a", dark: "#f0a35e" };
-const MAROON = { light: "#9c1f2f", dark: "#d65a5a" };
+/** Budget line labels in Turkish; English is the data layer's own label. */
+const LINE_TR: Record<string, string> = {
+  "Petroleum/gas SCT": "Akaryakıt ve doğalgaz ÖTV'si",
+  "Stamp duty": "Damga vergisi",
+  "Fees": "Harçlar",
+  "Corporate tax": "Kurumlar vergisi",
+  "Domestic VAT": "Dahilde alınan KDV",
+  "SCT (ÖTV)": "ÖTV",
+  "Income tax": "Gelir vergisi",
+  "Capital transfers": "Sermaye transferleri",
+  "Lending": "Borç verme",
+  "Soc. security premium": "SGK devlet primi",
+  "Goods & services": "Mal ve hizmet alımları",
+  "Capital expenditure": "Sermaye giderleri",
+  "Personnel": "Personel giderleri",
+  "Current transfers": "Cari transferler",
+};
 
-/** "−₺1,672 bn" / "₺791 bn". */
-const bnTL = (v: number | null) => (v == null ? "—" : `${v < 0 ? "−" : ""}₺${nf(Math.abs(v), 0)} bn`);
-
-/** "−1,672" / "791" — a bare mono figure for the vitals band (unit lives in `unit`). */
-const nSigned = (v: number | null, d = 0) =>
-  v == null ? "—" : `${v < 0 ? "−" : ""}${nf(Math.abs(v), d)}`;
-
-/** "+₺214bn" / "−₺214bn" — a signed delta inside a computed note. */
-const sTL = (v: number | null, d = 0) =>
-  v == null ? "—" : `${v >= 0 ? "+" : "−"}₺${nf(Math.abs(v), d)}bn`;
-
-/** {period_date,value} (chart shape) → {period,value} (sparkline shape). */
-const sp = (pts: { period_date: string; value: number }[] | undefined) =>
-  (pts ?? []).map((p) => ({ period: p.period_date, value: p.value }));
-
-export default async function BudgetPage() {
+export default async function BudgetPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const asof = await readEconomyAsOf(searchParams);
   const tx = await getText();
-  const d = await getBudgetData();
+  const l = asLocale(tx.locale);
+  const t = (en: string, tr: string) => (l === "tr" ? tr : en);
+  const [d, e, raw] = await Promise.all([getBudgetData(), getEconomyData(), searchParams]);
+  const spec = ECONOMY.budget;
+  const view = parseEconomy(raw, spec, asof);
+  const series = {
+    budgetGdp: toMacroPts(d.pctGdp["Budget balance"], "M"),
+    primaryGdp: toMacroPts(d.pctGdp["Primary balance"], "M"),
+    interestShare: toMacroPts(d.interestShare, "M"),
+    taxReal: toMacroPts(d.real["Tax revenues (real y/y)"], "M"),
+  };
+  const pct = (v: number | null | undefined) => fmtValue(v, "pct", 1, l);
+  const bn = (v: number | null | undefined) => (v == null ? "—" : `${v < 0 ? "−" : ""}₺${num(Math.abs(v), 0, l)} ${t("bn", "milyar")}`);
+  const line = (k: string) => (l === "tr" ? LINE_TR[k] ?? tx(k) : k);
+  const taxA = analyseMacro(MACRO.taxReal, series.taxReal);
+  const month = d.latestPeriod || null;
+  const cpiNow = month ? e.cpiYoY.find((p) => p.period_date.slice(0, 7) === month)?.value ?? null : null;
+  const change = (r: Record<string, number | string | null | undefined>) =>
+    typeof r.now === "number" && typeof r.prev === "number" && r.prev !== 0 ? (r.now / r.prev - 1) * 100 : null;
+  const lineRows = (rows: typeof d.s2) => rows.map((r) => ({
+    label: line(String(r.x)), value: change(r),
+    sub: typeof r.now === "number" ? bn(r.now) : undefined,
+  }));
+  const primRealNow = d.real["Primary expenditure (real y/y)"]?.at(-1)?.value ?? null;
+  const intRealNow = d.real["Interest expenditure (real y/y)"]?.at(-1)?.value ?? null;
+  const genNow = e.budgetPctGdp.at(-1)?.value ?? null, cenNow = d.balancePctGdpNow;
+  const monthTxt = month ? monthLong(month, l) : "";
+  const cpiNote = cpiNow != null ? t(` Consumer prices rose ${pct(cpiNow)} over the same year: a line growing more slowly shrank in real terms.`, ` Aynı yılda tüketici fiyatları ${pct(cpiNow)} arttı: bundan yavaş artan kalem reel olarak küçüldü.`) : "";
 
-  // ---- the brief's computed vitals ------------------------------------------
-  // The summary table carries [now monthly, now 12m, year-ago monthly,
-  // year-ago 12m] in ₺ million for every line the page already fetches.
-  const cells = (label: string) =>
-    d.table.find((r) => r.label === label)?.cells ?? [null, null, null, null];
-  const bn = (v: number | null) => (v == null ? null : v / 1e3); // ₺ mn → ₺ bn
-
-  /** EVDS rows ({period_date}) → the desk helpers' Pt shape ({period}). */
-  const toPts = (s: { period_date: string; value: number }[] | undefined): Pt[] =>
-    (s ?? []).map((r) => ({ period: r.period_date, value: r.value }));
-  const yoy = (now: number | null, ago: number | null) =>
-    now != null && ago != null && ago !== 0 ? (now / ago - 1) * 100 : null;
-
-  const balMonthly = sp(d.s5["Budget balance"]);
-  const balRoll = sp(d.s1["Budget balance"]);
-  const primRoll = sp(d.s1["Primary balance"]);
-
-  const recP = balMonthly.at(-1)?.period ?? null;
-  const prevP = balMonthly.at(-2)?.period ?? null;
-
-  const balNow = balMonthly.at(-1)?.value ?? null;
-  const balMonthAgo = bn(cells("Budget balance")[2]); // same month, a year earlier
-  const bal12mAgo = bn(cells("Budget balance")[3]);
-  const balYoY = d.balance12m != null && bal12mAgo != null ? d.balance12m - bal12mAgo : null;
-
-  const prim12mAgo = bn(cells("Primary balance")[3]);
-  const primYoY = d.primary12m != null && prim12mAgo != null ? d.primary12m - prim12mAgo : null;
-
-  const rev12 = bn(cells("Budget revenues")[1]);
-  const rev12Ago = bn(cells("Budget revenues")[3]);
-  const exp12 = bn(cells("Budget expenditures")[1]);
-  const exp12Ago = bn(cells("Budget expenditures")[3]);
-  const revYoY = yoy(rev12, rev12Ago);
-  const expYoY = yoy(exp12, exp12Ago);
-  const gap = revYoY != null && expYoY != null ? revYoY - expYoY : null;
-
-  // The section read. "The headline deficit widened on softer tax intake while the
-  // primary balance stays in surplus" — the two directions are `balYoY` and
-  // `d.primary12m`, both computed right here. The causal attribution to tax intake
-  // was never computed at all, so it is gone rather than dressed up.
-  //
-  // Note the vocabulary: for a DEFICIT, a falling balance is a WIDENING one.
-  const balMove = direction(
-    balYoY,
-    d.balance12m != null && d.balance12m < 0
-      ? { flat: "flat", up: "narrowing", down: "widening" }
-      : { flat: "flat", up: "growing", down: "shrinking" },
-    { flat: 50, sharp: Number.POSITIVE_INFINITY },
-  );
-
-  const int12 = bn(cells("Interest expenditure")[1]);
-  const int12Ago = bn(cells("Interest expenditure")[3]);
-  const intShare = int12 != null && rev12 != null && rev12 !== 0 ? (int12 / rev12) * 100 : null;
-  const intShareAgo =
-    int12Ago != null && rev12Ago != null && rev12Ago !== 0 ? (int12Ago / rev12Ago) * 100 : null;
-  const intShareD = intShare != null && intShareAgo != null ? intShare - intShareAgo : null;
-
-  // ---- "The Read" — computed from the same series the charts show ----------
-  const taxReal = toPts(d.real["Tax revenues (real y/y)"]);
-  const expReal = toPts(d.real["Primary expenditure (real y/y)"]);
-  const intReal = toPts(d.real["Interest expenditure (real y/y)"]);
-  const balGdp = toPts(d.pctGdp["Budget balance"]);
-  const primGdp = toPts(d.pctGdp["Primary balance"]);
-  const intShareS = toPts(d.interestShare);
-
-  const read = budgetInsights({
-    balancePctGdp: balGdp,
-    primaryPctGdp: primGdp,
-    taxRealYoY: taxReal,
-    expRealYoY: expReal,
-    interestShare: intShareS,
-  }, tx.locale);
-
-  // ---- movers: REAL growth, not nominal ------------------------------------
-  // A nominal Movers table here would say every line grew every month at a ~30%
-  // price level — true, uninformative, and the opposite of the real direction
-  // about as often as not. All four rows are CPI-deflated y/y on the same
-  // monthly release.
-  const realMover = (label: string, s: Pt[], good: MoverRow["good"] = "up"): MoverRow => ({
-    label,
-    prev: valAgo(s, 1),
-    curr: lastVal(s),
-    good,
-    fmt: (v: number) => `${v.toFixed(1)}%`,
-    deltaDecimals: 1,
-  });
-  const movers: MoverRow[] = [
-    realMover("Tax revenues, real", taxReal),
-    realMover("Primary expenditure, real", expReal, "down"),
-    realMover("Interest expenditure, real", intReal, "down"),
-    realMover("Budget balance, % GDP", balGdp),
-    realMover("Primary balance, % GDP", primGdp),
-    realMover("Interest / tax revenue", intShareS, "down"),
+  const sections = [
+    { id: "balance", label: t("The balance", "Denge") },
+    { id: "revenue", label: t("Revenue", "Gelirler") },
+    { id: "spending", label: t("Spending", "Harcamalar") },
+    { id: "bases", label: t("Two measures", "İki ölçü") },
   ];
-
-  // ---- transmission: the fiscal stance → the banks --------------------------
-  const transmission: TransmissionItem[] = [
-    {
-      k: "Budget balance, 12m",
-      v: d.balancePctGdpNow != null ? `${d.balancePctGdpNow.toFixed(1)}%` : "—",
-      effect: (
-        <>{tx("Of GDP. The deficit is funded by issuance the banks buy, so the fiscal stance sets how much government paper the sector carries — and how much of its balance sheet is not lending.")}</>
-      ),
-    },
-    {
-      k: "Interest / tax revenue",
-      v: d.interestShareNow != null ? `${d.interestShareNow.toFixed(1)}%` : "—",
-      effect: (
-        <>{tx("Debt service as a claim on the tax take. It is also the sector’s interest income on government paper — the same flow, seen from the other side of the balance sheet.")}</>
-      ),
-    },
-    {
-      k: "Tax revenue, real y/y",
-      v: d.taxRealYoYNow != null ? `${d.taxRealYoYNow.toFixed(1)}%` : "—",
-      effect: (
-        <>{tx("CPI-deflated. Consumption taxes (VAT, ÖTV) move with the same household demand that drives")}{" "}
-          <Link href="/credit" className="font-semibold text-primary">{tx("retail credit")}</Link>{tx(", so real tax intake is a demand signal as well as a fiscal one.")}</>
-      ),
-    },
-    {
-      k: "Primary balance, 12m",
-      v: d.primaryPctGdpNow != null ? `${d.primaryPctGdpNow.toFixed(1)}%` : "—",
-      effect: (
-        <>{tx("Of GDP, before interest. This is the number that says whether the debt path is stabilising on policy or on the rate cycle — the part of the budget the government still controls.")}</>
-      ),
-    },
-  ];
-
-  // ---- flags ----------------------------------------------------------------
-  const taxRealNow = d.taxRealYoYNow;
-  const expRealNow = lastVal(expReal);
-  const flagList: Flag[] = [
-    {
-      code: "DEFICIT_3PCT",
-      active: d.balancePctGdpNow != null && d.balancePctGdpNow < -3,
-      rule: "budget_balance_12m / gdp < −3%",
-      body: (
-        <>
-          <b className="font-semibold">{tx("The deficit is past the 3% reference value.")}</b>{" "}{tx("The 12-month central-government balance is")}{" "}
-          {tx(d.balancePctGdpNow?.toFixed(1))}{tx("% of GDP, with the primary balance at")}{" "}
-          {tx(d.primaryPctGdpNow?.toFixed(1))}%.
-        </>
-      ),
-      clear: (
-        <>{tx("The 12-month balance is")}{" "}
-          {tx(d.balancePctGdpNow != null ? `${d.balancePctGdpNow.toFixed(1)}%` : "—")}{tx(" of GDP — inside the 3% reference value.")}</>
-      ),
-    },
-    {
-      code: "TAX_REAL_NEG",
-      active: taxRealNow != null && taxRealNow < 0,
-      rule: "tax_revenue_yoy_real < 0",
-      body: (
-        <>
-          <b className="font-semibold">{tx("Tax revenue is shrinking in real terms.")}</b>{" "}
-          {tx(taxRealNow?.toFixed(1))}{tx("% y/y once CPI is taken out — the nominal line grows and the purchasing power behind it does not.")}</>
-      ),
-      clear: (
-        <>{tx("Real tax revenue is ")}{tx(taxRealNow != null ? `${taxRealNow.toFixed(1)}%` : "—")}{tx(" y/y — at or above zero in CPI-deflated terms.")}</>
-      ),
-    },
-    {
-      code: "SPEND_OUTPACES",
-      active: taxRealNow != null && expRealNow != null && expRealNow > taxRealNow,
-      rule: "primary_expenditure_yoy_real > tax_revenue_yoy_real",
-      body: (
-        <>
-          <b className="font-semibold">{tx("Real spending outpaces real revenue.")}</b>{tx(" Primary expenditure at ")}{tx(expRealNow?.toFixed(1))}{tx("% against tax revenue at")}{" "}
-          {tx(taxRealNow?.toFixed(1))}{tx("%, both CPI-deflated — the gap the primary balance absorbs.")}</>
-      ),
-      clear: (
-        <>{tx("Real primary spending (")}{tx(expRealNow != null ? `${expRealNow.toFixed(1)}%` : "—")}{tx(") is at or below real tax growth (")}{tx(taxRealNow != null ? `${taxRealNow.toFixed(1)}%` : "—")}).
-        </>
-      ),
-    },
-    {
-      code: "INTEREST_HEAVY",
-      active: d.interestShareNow != null && d.interestShareNow > 25,
-      rule: "interest_expenditure_12m / tax_revenue_12m > 25%",
-      body: (
-        <>
-          <b className="font-semibold">{tx("Debt service takes more than a quarter of taxes.")}</b>{" "}{tx("Interest absorbs ")}{tx(d.interestShareNow?.toFixed(1))}{tx("% of the 12-month tax take before any spending decision is made.")}</>
-      ),
-      clear: (
-        <>{tx("Interest takes")}{" "}
-          {tx(d.interestShareNow != null ? `${d.interestShareNow.toFixed(1)}%` : "—")}{tx(" of tax revenue — inside the 25% line.")}</>
-      ),
-    },
-  ];
+  const src = t("Ministry of Treasury and Finance, via TCMB EVDS", "Hazine ve Maliye Bakanlığı, TCMB EVDS üzerinden");
+  const srcReal = t("Ministry of Treasury and Finance and TÜİK, via TCMB EVDS; Carthago calculation", "Hazine ve Maliye Bakanlığı ve TÜİK, TCMB EVDS üzerinden; Carthago hesabı");
 
   return (
-    <SectorReport>
-      <ReportHeader
-        crumbs={[{ label: "Markets and macro" }, { label: "Economy", href: "/economy" }, { label: "Budget" }]}
-        title={tx("Budget")}
-        description={tx("The central-government budget from the Treasury: revenue, spending, the balance and the primary balance, as monthly figures and 12-month rolling sums.")}
-        record={
-          <>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(monthLabel(recP ?? d.latestPeriod))}</b>{" "}{tx("· vs ")}{tx(monthLabel(prevP, false))}{tx(" · 12m rolling sums")}</>
-        }
-      />
-      <SectorContents sections={[{"id": "overview", "label": "Overview"}, {"id": "record", "label": "Record"}, {"id": "flags", "label": "Monitoring"}, {"id": "nominal-vs-real", "label": "Nominal vs real"}, {"id": "budget-balance", "label": "Budget balance"}, {"id": "revenues", "label": "Revenues"}, {"id": "expenditures", "label": "Expenditures"}, {"id": "summary", "label": "Summary"}]} controls={<GlobalRangeSelector compact />} />
-      <SectorOpening>
-      <SectorMetrics>
-        <Vital
-          label={tx("Budget balance · monthly")}
-          value={nSigned(balNow)}
-          unit="₺bn"
-          series={balMonthly.slice(-13)}
-          format="raw"
-          decimals={0}
-          note={
-            <>
-              {tx(monthLabel(recP, false))}{tx(" alone · ")}{tx(nSigned(balMonthAgo))}{tx("₺bn in the same month a year earlier")}</>
-          }
-        />
-        <Vital
-          label={tx("Budget balance · 12m")}
-          value={nSigned(d.balance12m)}
-          unit="₺bn"
-          series={balRoll.slice(-13)}
-          format="raw"
-          decimals={0}
-          note={
-            balYoY != null ? (
-              <>
-                <b className={balYoY >= 0 ? "font-semibold text-positive" : "font-semibold text-negative"}>
-                  {tx(sTL(balYoY))}
-                </b>{" "}{tx("vs a year earlier (")}{tx(bnTL(bal12mAgo))})
-              </>
-            ) : (
-              "revenues − expenditure, trailing 12m"
-            )
-          }
-        />
-        <Vital
-          label={tx("Primary balance · 12m")}
-          value={nSigned(d.primary12m)}
-          unit="₺bn"
-          series={primRoll.slice(-13)}
-          format="raw"
-          decimals={0}
-          note={
-            <>{tx("ex-interest")}{int12 != null && <>{tx(" · the ")}{tx(bnTL(int12))}{tx(" interest bill sits between the two")}</>}
-              {primYoY != null && (
-                <>
-                  {" · "}
-                  <b className={primYoY >= 0 ? "font-semibold text-positive" : "font-semibold text-negative"}>
-                    {tx(sTL(primYoY))}
-                  </b>{" "}
-                  y/y
-                </>
-              )}
-            </>
-          }
-        />
-        <Vital
-          label={tx("Revenues, y/y · 12m")}
-          value={revYoY != null ? `${revYoY >= 0 ? "+" : "−"}${Math.abs(revYoY).toFixed(0)}` : "—"}
-          unit="%"
-          note={
-            expYoY != null && gap != null ? (
-              <>{tx("expenditure ")}{tx(expYoY >= 0 ? "+" : "−")}
-                {tx(Math.abs(expYoY).toFixed(0))}% ·{" "}
-                <b className={gap >= 0 ? "font-semibold text-positive" : "font-semibold text-negative"}>
-                  {tx(signedPp(gap, 1))}
-                </b>{" "}
-                {tx(gap >= 0 ? "revenue outruns spending" : "spending outruns revenue")}
-              </>
-            ) : (
-              "12m sum vs the 12m sum a year earlier"
-            )
-          }
-        />
-        <Vital
-          label={tx("Interest burden")}
-          value={intShare != null ? intShare.toFixed(1) : "—"}
-          unit="%"
-          note={
-            <>
-              {tx(bnTL(int12))}{tx(" of interest on ")}{tx(bnTL(rev12))}{tx(" of revenue")}{intShareD != null && (
-                <>
-                  {" · "}
-                  <b className={intShareD <= 0 ? "font-semibold text-positive" : "font-semibold text-negative"}>
-                    {tx(signedPp(intShareD, 1))}
-                  </b>{" "}
-                  y/y
-                </>
-              )}{" "}
-              <Link href="/economy" className="font-semibold text-primary">{tx("Economy")}</Link>
-            </>
-          }
-        />
-      </SectorMetrics>
-      <Takeaway data={read} variant="report" />
-      </SectorOpening>
+    <main>
+      <div className={fs.front} style={{ minHeight: 0 }}>
+        <EconomyFrame spec={spec} series={series} l={l} view={view} />
+      </div>
+      <div data-sector-report data-chapter className={rs.report} style={{ minHeight: 0 }}>
+        <SectorContents front={[{ id: "front-headline", label: t("Summary", "Özet") }]} sections={sections} controls={<GlobalRangeSelector compact />} />
 
-      <SectorSection id="record" title={tx("The record")}>
-        <SectorGrid ratio="wide-right">
-          <SectorPanel title={tx("Real growth by line")} description={tx("CPI-deflated, y/y. Nominal growth is mostly the deflator.")}>
-            <Movers from="Prior month" to={d.asOfLabel} rows={movers} />
-          </SectorPanel>
-          <SectorPanel title={tx("Transmission")} description={tx("How this reaches the banks, computed.")}>
-            <Transmission items={transmission} />
-          </SectorPanel>
-        </SectorGrid>
-      </SectorSection>
-
-      <SectorSection id="flags" title={tx("Monitoring")} description={tx("Each rule is printed whether or not it fires.")}>
-        <SectorPanel>
-          <Flags
-            flags={flagList}
-            showCleared
-            variant="report"
-            quietNote="Every fiscal rule below was tested against the current release and none tripped."
-          />
-        </SectorPanel>
-      </SectorSection>
-        {/* ── NEW: the real twin ───────────────────────────────────────── */}
-        <SectorSection
-          id="nominal-vs-real"
-          title={tx("Nominal vs real")}
-          description={
-            tx(d.taxRealYoYNow != null
-              ? tx("Tax revenue grows {0}% in real terms once CPI is taken out. Every figure elsewhere on this page is nominal lira, and at the current price level a nominal line is largely a chart of the deflator — so the same series is shown both ways here.", {0: d.taxRealYoYNow.toFixed(1)})
-              : "Budget lines in nominal lira and deflated by CPI.")
-          }
-        >
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <SectorSection id="balance" title={t("The balance in lira", "Lira cinsinden denge")}
+          description={d.balance12m != null && d.primary12m != null ? t(`Over the last 12 months the budget balance is ${bn(d.balance12m)}; before interest it is ${bn(d.primary12m)}. Lira figures grow with prices, so the share of GDP above is the one that compares across years.`, `Son 12 ayda bütçe dengesi ${bn(d.balance12m)}; faiz öncesi ${bn(d.primary12m)}. TL rakamlar fiyatlarla büyür; yıllar arasında karşılaştırılabilen, yukarıdaki GSYH oranıdır.`) : undefined}>
+          <SectorGrid>
             <TimeSeriesChart
-              series={d.taxNominalVsReal}
-              title={
-                tx(seriesFinding(toPts(d.taxNominalVsReal["Real (CPI-deflated)"]), {
-                  noun: "Real tax revenue growth",
-                  decimals: 1,
-                }, tx.locale) ?? "Tax Revenue Growth — Nominal vs Real (y/y %)")
-              }
-              description={tx("The same series twice: nominal y/y, and deflated by the CPI index at both ends of the comparison. The gap between the lines is the price level.")}
-              yFormat="pct"
-              decimals={1}
-              hero="Real (CPI-deflated)"
+              series={{
+                [t("Budget balance", "Bütçe dengesi")]: d.s1["Budget balance"] ?? [],
+                [t("Primary balance", "Faiz dışı denge")]: d.s1["Primary balance"] ?? [],
+              }}
+              hero={t("Budget balance", "Bütçe dengesi")}
+              title={t("Budget and primary balance, last 12 months (₺ bn)", "Bütçe ve faiz dışı denge, son 12 ay (milyar ₺)")}
+              description={t("Sum of the last 12 months, current lira.", "Son 12 ayın toplamı, cari TL.")}
+              source={src} yFormat="raw" decimals={0} height={300}
             />
             <TimeSeriesChart
-              series={d.real}
-              title={tx("Revenue & Spending, CPI-deflated (y/y %)")}
-              description={tx("Tax revenue, primary expenditure and interest, all in real terms — what the money actually bought, year on year.")}
-              yFormat="pct"
-              decimals={1}
+              series={{ [t("Budget balance", "Bütçe dengesi")]: d.s5["Budget balance"] ?? [] }}
+              title={t("Budget balance, month by month (₺ bn)", "Aylık bütçe dengesi (milyar ₺)")}
+              description={t("Single months swing with the tax calendar and one-off payments; the 12-month sum beside it smooths them.", "Tek tek aylar vergi takvimi ve tek seferlik ödemelerle dalgalanır; yandaki 12 aylık toplam bunu düzeltir.")}
+              source={src} yFormat="raw" decimals={0} height={300}
             />
-            <TimeSeriesChart
-              series={d.pctGdp}
-              title={tx("Central-Government Balances (12m, % of GDP)")}
-              description={tx("The 12-month balance over trailing-4Q nominal GDP. Both sides are lira, so the price level cancels — this is the ratio that is comparable across years.")}
-              yFormat="pct"
-              decimals={1}
-              hero="Budget balance"
-            />
-            <TimeSeriesChart
-              series={{ "Interest / tax revenue": d.interestShare }}
-              title={tx("Interest Expenditure as % of Tax Revenue (12m)")}
-              description={tx("What debt service claims out of the tax take before any policy choice is made.")}
-              yFormat="pct"
-              decimals={1}
-            />
-          </div>
+          </SectorGrid>
         </SectorSection>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Stat
-            label={tx("Budget balance · 12-month")}
-            value={bnTL(d.balance12m)}
-            hint={tx("annualised · {0}", {0: d.asOfLabel})}
-            tone={d.balance12m != null && d.balance12m < 0 ? "negative" : "positive"}
-          />
-          <Stat
-            label={tx("Primary balance · 12-month")}
-            value={bnTL(d.primary12m)}
-            hint={tx("annualised · {0}", {0: d.asOfLabel})}
-            tone={d.primary12m != null && d.primary12m < 0 ? "negative" : "positive"}
-          />
-          <Stat
-            label={tx("Tax revenue · 12-month")}
-            value={bnTL(d.tax12m)}
-            hint={tx("annualised · {0}", {0: d.asOfLabel})}
-          />
-        </div>
-
-        {/* "The headline deficit widened on softer tax intake while the primary
-            balance stays in surplus" — the two directions are in d.s1 below; the
-            causal attribution to tax intake is not, so it is gone. */}
-        <SectorSection
-          id="budget-balance"
-          title={tx("Budget balance")}
-          description={
-            tx(d.balance12m != null && d.primary12m != null
-              ? tx("Annualised (trailing-12-month) central-government balance. The headline balance is {0}{1}; the primary balance is {2}.", {0: d.balance12m < 0 ? "in deficit" : "in surplus", 1: balMove ? tx(" and {0}", {0: balMove}) : "", 2: d.primary12m >= 0 ? "in surplus" : "in deficit"})
-              : "Annualised (trailing-12-month) central-government balance.")
-          }
-        >
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <SectorSection id="revenue" title={t("Revenue against inflation", "Enflasyona göre gelirler")}
+          description={taxA.empty ? undefined : `${macroHeadline(taxA, l).text}.${cpiNote}`}>
+          <SectorGrid ratio="wide-left">
             <TimeSeriesChart
-              series={d.s1}
-              title={tx("Şekil 1 · Budget & Primary Balance (12m rolling, ₺ bn)")}
-              yFormat="raw"
-              decimals={0}
+              series={{
+                [t("Real", "Reel")]: d.taxNominalVsReal["Real (CPI-deflated)"] ?? [],
+                [t("Nominal", "Nominal")]: d.taxNominalVsReal["Nominal"] ?? [],
+              }}
+              hero={t("Real", "Reel")}
+              title={t("Tax revenue, change on a year earlier", "Vergi gelirleri, yıllık değişim")}
+              description={t("The same series twice: in lira, and after consumer inflation. The gap between the lines is the price level.", "Aynı seri iki kez: TL cinsinden ve tüketici enflasyonundan arındırılmış. Çizgiler arasındaki fark fiyat düzeyidir.")}
+              source={srcReal} yFormat="pct" decimals={1} height={320}
+            />
+            <SectorPanel title={t(`Taxes by type, ${monthTxt}`, `Türlerine göre vergiler, ${monthTxt}`)} description={t("Change on the same month a year earlier, in lira; this month's take beneath", "Bir yıl önceki aynı aya göre değişim, TL; altında bu ayki tahsilat")}>
+              <MacroBars l={l} unit="pct" dp={1}
+                head={[t("Tax", "Vergi"), t("Change", "Değişim")]}
+                rows={lineRows(d.s3)} />
+            </SectorPanel>
+          </SectorGrid>
+        </SectorSection>
+
+        <SectorSection id="spending" title={t("Spending against inflation", "Enflasyona göre harcamalar")}
+          description={primRealNow != null && intRealNow != null
+            ? t(`After inflation, non-interest spending is ${pct(primRealNow)} and interest spending ${pct(intRealNow)} away from a year earlier.`,
+              `Enflasyondan arındırıldığında faiz dışı harcamalar bir yıl öncesine göre ${pct(primRealNow)}, faiz harcamaları ${pct(intRealNow)} değişti.`)
+            : undefined}>
+          <SectorGrid ratio="wide-left">
+            <TimeSeriesChart
+              series={{
+                [t("Non-interest spending", "Faiz dışı harcamalar")]: d.real["Primary expenditure (real y/y)"] ?? [],
+                [t("Interest", "Faiz")]: d.real["Interest expenditure (real y/y)"] ?? [],
+                [t("Tax revenue", "Vergi gelirleri")]: d.real["Tax revenues (real y/y)"] ?? [],
+              }}
+              hero={t("Non-interest spending", "Faiz dışı harcamalar")}
+              title={t("Spending and revenue after inflation, change on a year earlier", "Enflasyondan arındırılmış harcama ve gelir, yıllık değişim")}
+              description={t("Each month against the same month a year earlier, deflated by consumer prices.", "Her ay, bir yıl önceki aynı aya göre, tüketici fiyatlarıyla arındırılmış.")}
+              source={srcReal} yFormat="pct" decimals={1} height={320}
+            />
+            <SectorPanel title={t(`Spending by type, ${monthTxt}`, `Türlerine göre harcamalar, ${monthTxt}`)} description={t("Change on the same month a year earlier, in lira; this month's spending beneath", "Bir yıl önceki aynı aya göre değişim, TL; altında bu ayki harcama")}>
+              <MacroBars l={l} unit="pct" dp={1}
+                head={[t("Item", "Kalem"), t("Change", "Değişim")]}
+                rows={lineRows(d.s2)} />
+            </SectorPanel>
+          </SectorGrid>
+        </SectorSection>
+
+        <SectorSection id="bases" title={t("Two measures of the deficit", "Açığın iki ölçüsü")}
+          description={t(`The central-government budget, which this page reads, and the Treasury's general budget on a cash basis, which is narrower.${genNow != null && cenNow != null ? ` Over the last 12 months they put the balance at ${pct(cenNow)} and ${pct(genNow)} of GDP.` : ""} The forecast scored on the economy overview quotes the first; check which one a figure uses before comparing.`,
+            `Bu sayfanın okuduğu merkezi yönetim bütçesi ve Hazine'nin nakit bazlı, daha dar kapsamlı genel bütçesi.${genNow != null && cenNow != null ? ` Son 12 ayda dengeyi GSYH'nin sırasıyla ${pct(cenNow)} ve ${pct(genNow)} kadarı olarak gösteriyorlar.` : ""} Ekonomi özetinde karnesi tutulan tahmin ilkini kullanır; karşılaştırmadan önce bir rakamın hangisine dayandığına bakın.`)}>
+          <SectorGrid>
+            <TimeSeriesChart
+              series={{
+                [t("Central government", "Merkezi yönetim")]: d.pctGdp["Budget balance"] ?? [],
+                [t("General budget, cash", "Genel bütçe, nakit")]: e.budgetPctGdp,
+              }}
+              hero={t("Central government", "Merkezi yönetim")}
+              title={t("Budget balance, share of GDP", "Bütçe dengesi, GSYH'ye oranı")}
+              description={t("12-month balance over GDP of the last four quarters.", "12 aylık denge, son dört çeyrek GSYH'ye oranla.")}
+              source={srcReal} yFormat="pct" decimals={1} height={300}
             />
             <TimeSeriesChart
-              series={d.s5}
-              title={tx("Şekil 5 · Monthly Budget Balance (₺ bn)")}
-              yFormat="raw"
-              decimals={0}
+              series={{
+                [t("Central government", "Merkezi yönetim")]: d.pctGdp["Primary balance"] ?? [],
+                [t("General budget, cash", "Genel bütçe, nakit")]: e.primaryPctGdp,
+              }}
+              hero={t("Central government", "Merkezi yönetim")}
+              title={t("Primary balance, share of GDP", "Faiz dışı denge, GSYH'ye oranı")}
+              description={t("The balance before interest, 12 months over GDP of the last four quarters.", "Faiz öncesi denge, 12 aylık toplamın son dört çeyrek GSYH'ye oranı.")}
+              source={srcReal} yFormat="pct" decimals={1} height={300}
             />
-          </div>
+          </SectorGrid>
+          <FullTable summary={t(`The budget in one table${monthTxt ? `, ${monthTxt}` : ""}`, `Tek tabloda bütçe${monthTxt ? `, ${monthTxt}` : ""}`)}>
+            <FigureTable l={l} dp={0} corner={t("₺ million", "Milyon ₺")}
+              cols={[t("Month", "Ay"), t("12 months", "12 ay"), t("Month, a year earlier", "Ay, bir yıl önce"), t("12 months, a year earlier", "12 ay, bir yıl önce")]}
+              rows={d.table.map((r) => ({ label: tx(r.label), values: r.cells, indent: r.indent, key: r.label === "Budget balance" || r.label === "Primary balance" }))} />
+          </FullTable>
         </SectorSection>
 
-        <SectorSection
-          id="revenues"
-          title={tx("Revenues")}
-          description={tx("Tax-revenue growth has slipped below headline inflation. Tax lines compared {0} vs {1}.", {0: d.barLabels.now, 1: d.barLabels.prev})}
-        >
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <TimeSeriesChart
-              series={d.s4}
-              title={tx("Şekil 4 · Revenue Growth (y/y %, 3-month moving average)")}
-              yFormat="pct"
-              decimals={0}
-            />
-            <ChartCard title={tx("Şekil 3 · Tax Revenues by Type (₺ bn, {0} vs {1})", {0: d.barLabels.now, 1: d.barLabels.prev})}>
-              <BopFlowChart
-                data={d.s3}
-                grouped
-                bars={[
-                  { key: "prev", label: d.barLabels.prev, fill: ORANGE },
-                  { key: "now", label: d.barLabels.now, fill: MAROON },
-                ] satisfies BarSeries[]}
-                unit=" bn"
-              />
-            </ChartCard>
-          </div>
-        </SectorSection>
-
-        <SectorSection
-          id="expenditures"
-          title={tx("Expenditures")}
-          description={tx("Current transfers and personnel dominate spending. Expenditure lines compared {0} vs {1}.", {0: d.barLabels.now, 1: d.barLabels.prev})}
-        >
-          <ChartCard title={tx("Şekil 2 · Expenditures by Type (₺ bn, {0} vs {1})", {0: d.barLabels.now, 1: d.barLabels.prev})}>
-            <BopFlowChart
-              data={d.s2}
-              grouped
-              bars={[
-                { key: "prev", label: d.barLabels.prev, fill: ORANGE },
-                { key: "now", label: d.barLabels.now, fill: MAROON },
-              ] satisfies BarSeries[]}
-              unit=" bn"
-              height={340}
-            />
-          </ChartCard>
-        </SectorSection>
-
-        <SectorSection
-          id="summary"
-          title={tx("Summary")}
-          description={tx("Monthly and trailing-12-month figures, ₺ million — {0} vs. one year earlier.", {0: d.asOfLabel})}
-        >
-          <BudgetTable rows={d.table} now={d.barLabels.now} prev={d.barLabels.prev} />
-          <p className="text-xs text-muted-foreground">{tx("Source: TÜİK / Treasury (Hazine ve Maliye Bakanlığı) central-government budget via EVDS.")}{" "}
-            <Link href="/economy/balance-of-payments" className="text-primary hover:underline">{tx("Balance of Payments →")}</Link>
-          </p>
-        </SectorSection>
-
-      <ReportDirectory
-        title="Related"
-        links={[{"href": "/economy", "title": "Economy", "description": "The whole backdrop on one page"}, {"href": "/funding", "title": "Funding and liquidity", "description": "Deposits, borrowing and the banks' liquidity"}, {"href": "/economy/balance-of-payments", "title": "Balance of payments", "description": "The current account and how it is financed"}]}
-      />
-      <SectorFooter />
-    </SectorReport>
-  );
-}
-
-function BudgetTable({ rows, now, prev }: { rows: BudgetRow[]; now: string; prev: string }) {
-  const tx = useText();
-  return (
-    <Table wrapperClassName="rounded-[10px] border border-border bg-card">
-      <TableHeader>
-        <TableRow className="bg-muted/50">
-          <TableHead />
-          <TableHead className="text-right" colSpan={2}>
-            {tx(now)}
-          </TableHead>
-          <TableHead className="text-right" colSpan={2}>
-            {tx(prev)}
-          </TableHead>
-        </TableRow>
-        <TableRow>
-          <TableHead>{tx("₺ million")}</TableHead>
-          <TableHead className="text-right">{tx("Monthly")}</TableHead>
-          <TableHead className="text-right">{tx("12-month")}</TableHead>
-          <TableHead className="text-right">{tx("Monthly")}</TableHead>
-          <TableHead className="text-right">{tx("12-month")}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((r) => {
-          const strong = r.label === "Budget balance" || r.label === "Primary balance";
-          return (
-            <TableRow key={r.label} className={strong ? "bg-accent/30 font-semibold" : undefined}>
-              <TableCell className={`py-1.5 ${r.indent ? "pl-6 text-muted-foreground" : ""}`}>
-                {tx(r.label)}
-              </TableCell>
-              {r.cells.map((v, i) => (
-                <TableCellNum key={i} tone={toneFor(v)} className="py-1.5">
-                  {tx(v == null ? "—" : nf(v, 0))}
-                </TableCellNum>
-              ))}
-            </TableRow>
-          );
-        })}
-      </TableBody>
-    </Table>
+        <ReportDirectory
+          title={t("Related", "İlgili")}
+          links={[
+            { href: "/economy", title: t("Economy", "Ekonomi"), description: t("The whole backdrop on one page", "Tüm makro görünüm tek sayfada") },
+            { href: "/economy/inflation", title: t("Inflation", "Enflasyon"), description: t("The deflator under every lira figure here", "Buradaki her TL rakamının arkasındaki fiyat düzeyi") },
+            { href: "/funding", title: t("Funding", "Fonlama"), description: t("Banks' holdings of government debt and their funding", "Bankaların devlet borçlanma senetleri ve fonlaması") },
+          ]}
+        />
+        <SectorFooter />
+      </div>
+    </main>
   );
 }

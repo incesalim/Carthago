@@ -2100,7 +2100,26 @@ and net errors & omissions, fiscal balances as % of GDP. Fed by a `macro` EVDS
 block (GDP, IP, labor, BoP, budget — 15 new series incl. CPI 2025=100, which
 replaces the dead 2003=100 index). See [METRICS.md](METRICS.md) §14.
 
-**All six economy pages carry the full Desk brief (2026-08-07).** Until then the
+**Rebuilt on the front frame (2026-12-17).** All six economy pages now open
+like the sector chapters: `components/front/EconomyFrame.tsx` (Dateline, one
+computed lead with FrontChart, a band of measures, sources, a source drawer)
+driven by the pure macro engine `web/app/lib/macro.ts` (`MACRO` measures with
+EN/TR definitions, codes and derivations; `macroHeadline` picks streak →
+extreme → year-on-year → level and uses deficit wording for balances). Page
+specs live in `components/front/economy-pages.ts`; the "Data as of" calendar
+is CPI's months (`lib/economy-asof.ts`). The overview adds "against its own
+history" (each measure in its five-year range). The Albaraka «Şekil N»
+titles, the Desk furniture (Takeaway, Movers, Transmission, Flags, Stat cards)
+and the charts repeated across pages are gone; each chart appears once. Weekly
+non-resident flows moved from the overview to `/economy/balance-of-payments`;
+reserves are read only on the overview (`#buffers`). The budget page shows the
+central-government and cash general-budget balances side by side ("two
+measures of the deficit"). The data layers (`economy.ts`, `inflation.ts`,
+`growth.ts`, `bop.ts`, `budget.ts`, `foreign-trade.ts`, `portfolio-flows.ts`)
+are unchanged. The paragraphs below describe the earlier layouts and are kept
+for the data history.
+
+**Superseded 2026-12-17 —** **All six economy pages carry the full Desk brief (2026-08-07).** Until then the
 section was a header, a vitals band and a grid of one-series line charts: none of
 the six had a `<Takeaway>`, `<Movers>`, `<Transmission>` or `<Flags>` block, on
 the one part of the site whose job is to explain the conditions the banking tabs
