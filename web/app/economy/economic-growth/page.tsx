@@ -150,7 +150,7 @@ export default async function GrowthPage({ searchParams }: { searchParams: Promi
         <SectorSection id="drivers" title={t("Demand", "Talep")}
           description={consNow != null && invNow != null
             ? t(`On a year earlier, household consumption ${consNow < 0 ? "shrank" : "grew"} ${pct(Math.abs(consNow))} in ${qTxt(g.asOfLabel)} and fixed investment ${invNow < 0 ? "shrank" : "grew"} ${pct(Math.abs(invNow))}. Consumption carries retail credit; investment is what long commercial loans fund.`,
-              `${qTxt(g.asOfLabel)} döneminde hanehalkı tüketimi bir yıl öncesine göre ${pct(consNow)}, sabit yatırım ${pct(invNow)} değişti. Tüketim bireysel krediyi, yatırım uzun vadeli ticari krediyi taşır.`)
+              `${qTxt(g.asOfLabel)} döneminde hanehalkı tüketimi bir yıl öncesine göre ${pct(Math.abs(consNow))} ${consNow < 0 ? "azaldı" : "arttı"}, sabit yatırım ${pct(Math.abs(invNow))} ${invNow < 0 ? "azaldı" : "arttı"}. Tüketim bireysel krediyi, yatırım uzun vadeli ticari krediyi taşır.`)
             : undefined}>
           <SectorGrid>
             <TimeSeriesChart
