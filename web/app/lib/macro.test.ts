@@ -79,6 +79,21 @@ describe("macroHeadline", () => {
   });
 });
 
+describe("capitals", () => {
+  it("does not turn an English i into a dotted capital", () => {
+    const a = analyseMacro(MACRO.ip, monthly("2026-09", [3, 2.9]));
+    expect(macroHeadline(a, "en").text.startsWith("Industrial")).toBe(true);
+  });
+});
+
+describe("share-of-GDP levels", () => {
+  it("names a deficit as a share of GDP", () => {
+    const a = analyseMacro(MACRO.budgetGdp, [{ period: "2026-09", value: -3.3 }, { period: "2026-10", value: -3.42 }]);
+    expect(macroHeadline(a, "en").text).toBe("The budget deficit was 3.4% of GDP in October 2026");
+    expect(macroHeadline(a, "tr").text).toBe("Bütçe açığı Ekim 2026 itibarıyla GSYH'ye oranla %3,4");
+  });
+});
+
 describe("historyPosition", () => {
   it("places the latest value between its window's low and high", () => {
     const a = analyseMacro(MACRO.cpi, monthly("2025-01", [20, 60, 40]));

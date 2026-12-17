@@ -50,6 +50,8 @@ export interface MacroMeasure {
   subj: L2;
   /** For a balance: the deficit's name, used when it is a deficit at both ends. */
   deficit?: L2;
+  /** The value is a share of GDP: a level sentence says so ("3.4% of GDP"). */
+  gdpShare?: boolean;
   /** One line under the figure: basis, cadence, caveat. */
   note: L2;
   def: L2;
@@ -180,7 +182,7 @@ export const MACRO: Record<string, MacroMeasure> = {
     source: TUIK_EVDS, codes: ["TP.TIG03"], original: EVDS,
   },
   caGdp: {
-    id: "caGdp", freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 0.5, analysis: "/economy/balance-of-payments",
+    id: "caGdp", gdpShare: true, freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 0.5, analysis: "/economy/balance-of-payments",
     label: { en: "Current account", tr: "Cari denge" },
     metric: { en: "Current account balance, 12 months, share of GDP", tr: "Cari işlemler dengesi, 12 aylık, GSYH'ye oranı" },
     subj: { en: "the current account balance", tr: "cari işlemler dengesi" },
@@ -215,7 +217,7 @@ export const MACRO: Record<string, MacroMeasure> = {
     id: "reserves", freq: "W", unit: "usdbn", dp: 1, chgDp: 1, yoyMin: 5, analysis: "#reserves",
     label: { en: "Gross reserves", tr: "Brüt rezervler" },
     metric: { en: "CBRT gross international reserves", tr: "TCMB brüt uluslararası rezervleri" },
-    subj: { en: "gross reserves", tr: "brüt rezervler" },
+    subj: { en: "the gross reserve stock", tr: "brüt rezervler" },
     note: { en: "Weekly, as TCMB publishes it.", tr: "Haftalık, TCMB'nin yayımladığı gibi." },
     def: { en: "The central bank's official reserve assets: foreign currency and gold.", tr: "Merkez bankasının resmi rezerv varlıkları: döviz ve altın." },
     source: TCMB_EVDS, codes: ["TP.AB.TOPLAM"], original: EVDS,
@@ -258,7 +260,7 @@ export const MACRO: Record<string, MacroMeasure> = {
     source: TUIK_EVDS, codes: ["TP.IHRACATBEC.9999", "TP.ITHALATBEC.9999"], original: EVDS,
   },
   budgetGdp: {
-    id: "budgetGdp", freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 0.5, analysis: "/economy/budget",
+    id: "budgetGdp", gdpShare: true, freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 0.5, analysis: "/economy/budget",
     label: { en: "Budget balance", tr: "Bütçe dengesi" },
     metric: { en: "Central government budget balance, 12 months, share of GDP", tr: "Merkezi yönetim bütçe dengesi, 12 aylık, GSYH'ye oranı" },
     subj: { en: "the budget balance", tr: "bütçe dengesi" },
@@ -269,7 +271,7 @@ export const MACRO: Record<string, MacroMeasure> = {
     codes: ["TP.KB.GEL001", "TP.KB.GID001", "TP.GSYIH20.BY.B1GQ"], original: EVDS,
   },
   primaryGdp: {
-    id: "primaryGdp", freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 0.5, analysis: "#balance",
+    id: "primaryGdp", gdpShare: true, freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 0.5, analysis: "#balance",
     label: { en: "Primary balance", tr: "Faiz dışı denge" },
     metric: { en: "Central government primary balance, 12 months, share of GDP", tr: "Merkezi yönetim faiz dışı dengesi, 12 aylık, GSYH'ye oranı" },
     subj: { en: "the primary balance", tr: "faiz dışı denge" },
@@ -457,19 +459,20 @@ export function analyseMacro(m: MacroMeasure, series: readonly Pt[], month: stri
 export const MACRO_STREAK_MIN: Record<MFreq, number> = { M: 6, Q: 4, W: 8 };
 const EXTREME_MIN: Record<MFreq, number> = { M: 12, Q: 6, W: 26 };
 const HISTORY_MIN: Record<MFreq, number> = { M: 24, Q: 12, W: 104 };
-const sentence = (s: string) => s.charAt(0).toLocaleUpperCase("tr") + s.slice(1);
+/** Capitalise the first letter in the sentence's own language: Turkish turns "i" into "İ", English must not. */
+const sentence = (s: string, l: Locale) => s.charAt(0).toLocaleUpperCase(l === "tr" ? "tr" : "en") + s.slice(1);
 
 export type MacroHeadlineKind = "topic" | "streak" | "extreme" | "yoy" | "level";
 
 /** The finding: one whole sentence per branch and language. */
 export function macroHeadline(a: MacroAnalysis, l: Locale): { kind: MacroHeadlineKind; text: string } {
   const { m } = a;
-  if (a.empty || !a.last) return { kind: "topic", text: sentence(m.metric[l]) };
-  const subj = m.subj[l], Subj = sentence(subj);
+  if (a.empty || !a.last) return { kind: "topic", text: sentence(m.metric[l], l) };
+  const subj = m.subj[l], Subj = sentence(subj, l);
   const lv = a.last.value as number;
   const units = { M: { en: "months", tr: "aydır" }, Q: { en: "quarters", tr: "çeyrektir" }, W: { en: "weeks", tr: "haftadır" } }[m.freq];
   const deficitAt = (...vals: (number | null | undefined)[]) => !!m.deficit && vals.every((v) => v != null && v < 0);
-  const Def = m.deficit ? sentence(m.deficit[l]) : "";
+  const Def = m.deficit ? sentence(m.deficit[l], l) : "";
 
   if (a.streak.n >= MACRO_STREAK_MIN[m.freq]) {
     const up = a.streak.dir > 0, n = a.streak.n;
@@ -511,6 +514,13 @@ export function macroHeadline(a: MacroAnalysis, l: Locale): { kind: MacroHeadlin
       : `${Subj} bir yıl öncesine göre ${amount.tr} daha ${up ? "yüksek" : "düşük"}` };
   }
 
+  if (m.gdpShare) {
+    const deficit = deficitAt(lv);
+    const g = fmtValue(deficit ? -lv : lv, m.unit, m.dp, l), when = periodLongM(a.last.period, m.freq, l);
+    return { kind: "level", text: l === "en"
+      ? `${deficit ? `The ${m.deficit!.en}` : Subj} was ${g} of GDP in ${when}`
+      : `${deficit ? Def : Subj} ${when} itibarıyla GSYH'ye oranla ${g}` };
+  }
   const v = fmtValue(lv, m.unit, m.dp, l);
   return { kind: "level", text: l === "en"
     ? `${Subj} was ${v} in ${periodLongM(a.last.period, m.freq, l)}`

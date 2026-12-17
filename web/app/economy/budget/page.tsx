@@ -155,8 +155,8 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
 
         <SectorSection id="spending" title={t("Spending against inflation", "Enflasyona göre harcamalar")}
           description={primRealNow != null && intRealNow != null
-            ? t(`After inflation, non-interest spending is ${pct(primRealNow)} and interest spending ${pct(intRealNow)} away from a year earlier.`,
-              `Enflasyondan arındırıldığında faiz dışı harcamalar bir yıl öncesine göre ${pct(primRealNow)}, faiz harcamaları ${pct(intRealNow)} değişti.`)
+            ? t(`After inflation, non-interest spending is ${pct(Math.abs(primRealNow))} ${primRealNow < 0 ? "lower" : "higher"} than a year earlier and interest spending ${pct(Math.abs(intRealNow))} ${intRealNow < 0 ? "lower" : "higher"}.`,
+              `Enflasyondan arındırıldığında faiz dışı harcamalar bir yıl öncesine göre ${pct(Math.abs(primRealNow))} ${primRealNow < 0 ? "azaldı" : "arttı"}, faiz harcamaları ${pct(Math.abs(intRealNow))} ${intRealNow < 0 ? "azaldı" : "arttı"}.`)
             : undefined}>
           <SectorGrid ratio="wide-left">
             <TimeSeriesChart

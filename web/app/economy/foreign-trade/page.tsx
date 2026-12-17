@@ -72,7 +72,7 @@ export default async function ForeignTradePage({ searchParams }: { searchParams:
   const imps = ["Intermediate goods", "Investment goods", "Consumption goods"].map((k) => d.becImp[k]?.at(-1)?.value ?? null);
   const impTotal = imps.every((v) => v != null) ? imps.reduce<number>((a, v) => a + (v as number), 0) : null;
   const interShare = impTotal && imps[0] != null ? (imps[0] / impTotal) * 100 : null;
-  const energyLast = d.energy.at(-1);
+  const energyLast = [...d.energy].reverse().find((r) => typeof r.deficit === "number" && typeof r.brent === "number");
   const energyNow = typeof energyLast?.deficit === "number" ? energyLast.deficit : null;
   const brentNow = typeof energyLast?.brent === "number" ? energyLast.brent : null;
   const energyRows = l === "tr" ? d.energy.map((r) => ({ ...r, x: String(r.x).replace(/^([A-Z][a-z]{2})/, (k) => MON_TR[k] ?? k) })) : d.energy;
@@ -118,8 +118,8 @@ export default async function ForeignTradePage({ searchParams }: { searchParams:
 
         <SectorSection id="flows" title={t("Exports and imports", "İhracat ve ithalat")}
           description={expG != null && impG != null && month
-            ? t(`In the 12 months to ${monthLong(month, l)} exports were ${pct(expG)} and imports ${pct(impG)} away from the same 12 months a year before.`,
-              `${monthLong(month, l)} itibarıyla son 12 ayda ihracat bir önceki 12 aya göre ${pct(expG)}, ithalat ${pct(impG)} değişti.`)
+            ? t(`In the 12 months to ${monthLong(month, l)} exports were ${pct(Math.abs(expG))} ${expG < 0 ? "lower" : "higher"} than in the 12 months before, and imports ${pct(Math.abs(impG))} ${impG < 0 ? "lower" : "higher"}.`,
+              `${monthLong(month, l)} itibarıyla son 12 ayda ihracat bir önceki 12 aya göre ${pct(Math.abs(expG))} ${expG < 0 ? "azaldı" : "arttı"}, ithalat ${pct(Math.abs(impG))} ${impG < 0 ? "azaldı" : "arttı"}.`)
             : undefined}>
           <SectorGrid>
             <TimeSeriesChart

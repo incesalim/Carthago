@@ -110,7 +110,7 @@ export default async function GrowthPage({ searchParams }: { searchParams: Promi
         <SectorContents front={[{ id: "front-headline", label: t("Summary", "Özet") }]} sections={sections} controls={<GlobalRangeSelector compact />} />
 
         <SectorSection id="gdp" title={t("What drove growth", "Büyümeyi ne sürükledi")}
-          description={top && top.v > 0 ? `${t(`${comp(top.c)} added ${pts(top.v)} in ${quarter}`, `${quarter} döneminde ${comp(top.c).toLocaleLowerCase("tr")} büyümeye ${pts(top.v)} ekledi`)}${drag && drag.v < 0 ? t(`; ${comp(drag.c).toLowerCase()} took off ${pts(Math.abs(drag.v)).replace("+", "")}.`, `; ${comp(drag.c).toLocaleLowerCase("tr")} ${pts(Math.abs(drag.v)).replace("+", "")} düşürdü.`) : "."}` : undefined}>
+          description={top && top.v > 0 ? `${t(`${comp(top.c)} added ${pts(top.v).replace("+", "")} in ${quarter}`, `${quarter} döneminde ${comp(top.c).toLocaleLowerCase("tr")} büyümeye ${pts(top.v).replace("+", "")} ekledi`)}${drag && drag.v < 0 ? t(`; ${comp(drag.c).toLowerCase()} took off ${pts(Math.abs(drag.v)).replace("+", "")}.`, `; ${comp(drag.c).toLocaleLowerCase("tr")} ${pts(Math.abs(drag.v)).replace("+", "")} düşürdü.`) : "."}` : undefined}>
           <SectorGrid ratio="wide-left">
             <ChartCard title={t("Contributions to growth (points)", "Büyümeye katkılar (puan)")}
               description={t("Each component's change on a year earlier as a share of GDP a year earlier; the line is GDP growth. Imports count against growth. Inventories are what is left over.", "Her bileşenin bir yıl önceye göre değişiminin bir yıl önceki GSYH'ye oranı; çizgi GSYH büyümesi. İthalat büyümeden düşülür. Stok değişimi kalan farktır.")}
