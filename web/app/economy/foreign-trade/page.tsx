@@ -73,6 +73,11 @@ export default async function ForeignTradePage({ searchParams }: { searchParams:
   const impTotal = imps.every((v) => v != null) ? imps.reduce<number>((a, v) => a + (v as number), 0) : null;
   const interShare = impTotal && imps[0] != null ? (imps[0] / impTotal) * 100 : null;
   const energyLast = [...d.energy].reverse().find((r) => typeof r.deficit === "number" && typeof r.brent === "number");
+  const energyMonth = (() => {
+    const m = /^([A-Z][a-z]{2}) (\d{2})$/.exec(String(energyLast?.x ?? ""));
+    const i = m ? Object.keys(MON_TR).indexOf(m[1]) : -1;
+    return m && i >= 0 ? monthLong(`20${m[2]}-${String(i + 1).padStart(2, "0")}`, l) : null;
+  })();
   const energyNow = typeof energyLast?.deficit === "number" ? energyLast.deficit : null;
   const brentNow = typeof energyLast?.brent === "number" ? energyLast.brent : null;
   const energyRows = l === "tr" ? d.energy.map((r) => ({ ...r, x: String(r.x).replace(/^([A-Z][a-z]{2})/, (k) => MON_TR[k] ?? k) })) : d.energy;
@@ -170,9 +175,9 @@ export default async function ForeignTradePage({ searchParams }: { searchParams:
         </SectorSection>
 
         <SectorSection id="energy" title={t("The energy bill and the terms of trade", "Enerji faturası ve dış ticaret hadleri")}
-          description={energyNow != null && brentNow != null
-            ? t(`The energy balance over the last 12 months is ${usd(energyNow)}, with Brent at $${brentNow.toFixed(1)} a barrel in the latest month. The terms of trade compare export prices with import prices.`,
-              `Son 12 aylık enerji dengesi ${usd(energyNow)}; Brent son ayda varil başına ${brentNow.toFixed(1).replace(".", ",")} dolar. Dış ticaret hadleri ihracat fiyatlarını ithalat fiyatlarıyla karşılaştırır.`)
+          description={energyNow != null && brentNow != null && energyMonth
+            ? t(`In the 12 months to ${energyMonth} the energy balance was ${usd(energyNow)}; Brent averaged $${brentNow.toFixed(1)} a barrel that month. The terms of trade compare export prices with import prices.`,
+              `${energyMonth} itibarıyla son 12 aylık enerji dengesi ${usd(energyNow)}; Brent o ay varil başına ortalama ${brentNow.toFixed(1).replace(".", ",")} dolar. Dış ticaret hadleri ihracat fiyatlarını ithalat fiyatlarıyla karşılaştırır.`)
             : undefined}>
           <SectorGrid>
             <ChartCard title={t("Energy balance and the oil price", "Enerji dengesi ve petrol fiyatı")}
