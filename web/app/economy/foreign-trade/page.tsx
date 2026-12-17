@@ -1,45 +1,39 @@
 /**
- * Foreign Trade — reproduces the Albaraka "Dış Ticaret Dengesi" report from
- * TÜİK customs-trade series in EVDS: the trade balance, exports & imports
- * (level + growth), the coverage ratio, terms of trade, trade by BEC product
- * group, and the energy deficit vs Brent.
+ * Foreign trade — TÜİK's customs trade statistics, on the front frame.
  *
- * Data + derivations: app/lib/foreign-trade.ts. The report's "core balance"
- * line (Albaraka-internal) and the HS-chapter ("Fasıl") tables (TÜİK dynamic
- * DB only) are flagged below rather than approximated.
+ * Opens with the economy frame (components/front/EconomyFrame): the 12-month
+ * trade balance, exports, imports and export cover. The body reads the gap
+ * and what it is without energy, how fast each side is growing, what kind of
+ * goods cross the border (BEC groups), and the energy bill with the oil price
+ * and the terms of trade. The current account, which adds services, income
+ * and the financing, is on /economy/balance-of-payments.
  *
- * "The Desk" (web/DESIGN.md): a computed brief (record line + vitals band)
- * above the full report, which follows as the page's sections.
+ * Data + derivations: app/lib/foreign-trade.ts (12-month sums, cover,
+ * unit-value terms of trade).
  */
-import { ReportDirectory, ReportHeader, SectorContents, SectorFooter, SectorGrid, SectorMetrics, SectorOpening, SectorPanel, SectorReport, SectorSection } from "@/app/components/sector-report";
+import type { Metadata } from "next";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
-import type { Metadata } from "next";
-import Link from "next/link";
 import { getForeignTradeData } from "@/app/lib/foreign-trade";
-import { Stat } from "@/app/components/ui";
+import { readEconomyAsOf } from "@/app/lib/economy-asof";
+import { asLocale, monthLong } from "@/app/lib/findings";
+import { fmtValue, toMacroPts } from "@/app/lib/macro";
+import { EconomyFrame, parseEconomy } from "@/app/components/front/EconomyFrame";
+import { ECONOMY } from "@/app/components/front/economy-pages";
+import { INK_LINE } from "@/app/components/front/economy-body";
+import { ReportDirectory, SectorContents, SectorFooter, SectorGrid, SectorSection } from "@/app/components/sector-report";
 import { GlobalRangeSelector } from "@/app/components/range-context";
-import {
-  Flags,
-  Movers,
-  Transmission,
-  Vital,
-  type Flag,
-  type MoverRow,
-  type TransmissionItem,
-} from "@/app/components/desk";
-import { lastVal, monthLabel, signedPp, valAgo } from "@/app/lib/desk";
-import { tradeInsights } from "@/app/lib/insights";
-import Takeaway from "@/app/components/Takeaway";
-import { ChartCard } from "@/app/components/ui/chart-card";
 import TimeSeriesChart from "@/app/components/TimeSeriesChart";
-import BopFlowChart, { type BarSeries, type OverlayLine } from "@/app/components/BopFlowChart";
+import BopFlowChart from "@/app/components/BopFlowChart";
+import { ChartCard } from "@/app/components/ui/chart-card";
+import fs from "@/app/components/front/front.module.css";
+import rs from "@/app/components/sector-report.module.css";
 
 export const dynamic = "force-dynamic";
 
 const pageMetadata: Metadata = {
-  title: "Turkey Foreign Trade",
-  description: "Türkiye's foreign trade — exports, imports and the trade balance by broad economic category.",
+  title: "Turkey Foreign Trade — Exports & Imports",
+  description: "Türkiye's trade balance, exports and imports, goods by type, the energy bill and the terms of trade, from TÜİK.",
   alternates: { canonical: "/economy/foreign-trade" },
 };
 
@@ -47,440 +41,166 @@ export async function generateMetadata(): Promise<Metadata> {
   return localizeMetadata(pageMetadata);
 }
 
-const MAROON = { light: "#9c1f2f", dark: "#d65a5a" };
-const INK = { light: "#171717", dark: "#ededed" };
+const MON_TR: Record<string, string> = { Jan: "Oca", Feb: "Şub", Mar: "Mar", Apr: "Nis", May: "May", Jun: "Haz", Jul: "Tem", Aug: "Ağu", Sep: "Eyl", Oct: "Eki", Nov: "Kas", Dec: "Ara" };
 
-function Grid({ children }: { children: React.ReactNode }) {
-  return <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">{children}</div>;
+/** 12 months back on a monthly series: the change of the latest value on it, as a percent. */
+function yearChange(rows: { period_date: string; value: number }[]): number | null {
+  const now = rows.at(-1), then = rows.at(-13);
+  return now && then && then.value ? (now.value / then.value - 1) * 100 : null;
 }
 
-const nf1 = (v: number | null) =>
-  v == null ? "—" : new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(v);
-
-/** "+4.2%" / "−4.2%" — a signed growth rate inside a computed note. */
-const sPct = (v: number | null, d = 1) =>
-  v == null ? "—" : `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(d)}%`;
-
-/** {period_date,value} (chart shape) → {period,value} (sparkline / desk helpers). */
-const sp = (pts: { period_date: string; value: number }[] | undefined) =>
-  (pts ?? []).map((p) => ({ period: p.period_date, value: p.value }));
-
-/** % change of a 12m-rolling series vs its own value 12 months ago. */
-const yoy12 = (s: { period: string; value: number | null }[]) => {
-  const now = lastVal(s);
-  const ago = valAgo(s, 12);
-  return now != null && ago != null && ago !== 0 ? (now / ago - 1) * 100 : null;
-};
-
-/** The labelled series with the highest latest value — "which group leads". */
-function topSeries(rec: Record<string, { value: number }[]>): string | null {
-  let best: { label: string; v: number } | null = null;
-  for (const [label, pts] of Object.entries(rec)) {
-    const v = pts.at(-1)?.value;
-    if (v == null || !Number.isFinite(v)) continue;
-    if (!best || v > best.v) best = { label, v };
-  }
-  return best ? best.label.toLowerCase() : null;
-}
-
-export default async function ForeignTradePage() {
+export default async function ForeignTradePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const asof = await readEconomyAsOf(searchParams);
   const tx = await getText();
-  const d = await getForeignTradeData();
+  const l = asLocale(tx.locale);
+  const t = (en: string, tr: string) => (l === "tr" ? tr : en);
+  const [d, raw] = await Promise.all([getForeignTradeData(), searchParams]);
+  const spec = ECONOMY.trade;
+  const view = parseEconomy(raw, spec, asof);
+  const exp12 = d.levels.Exports ?? [], imp12 = d.levels.Imports ?? [];
+  const series = {
+    tradeBal: toMacroPts(d.s1["Trade balance"], "M"),
+    exports: toMacroPts(exp12, "M"),
+    imports: toMacroPts(imp12, "M"),
+    coverage: toMacroPts(d.coverage["Coverage ratio"], "M"),
+  };
+  const usd = (v: number | null | undefined) => fmtValue(v, "usdbn", 1, l);
+  const pct = (v: number | null | undefined) => fmtValue(v, "pct", 1, l);
+  const exEnergyNow = d.s1["ex energy"]?.at(-1)?.value ?? null;
+  const expG = yearChange(exp12), impG = yearChange(imp12);
+  const month = exp12.at(-1)?.period_date.slice(0, 7) ?? null;
+  const imps = ["Intermediate goods", "Investment goods", "Consumption goods"].map((k) => d.becImp[k]?.at(-1)?.value ?? null);
+  const impTotal = imps.every((v) => v != null) ? imps.reduce<number>((a, v) => a + (v as number), 0) : null;
+  const interShare = impTotal && imps[0] != null ? (imps[0] / impTotal) * 100 : null;
+  const energyLast = d.energy.at(-1);
+  const energyNow = typeof energyLast?.deficit === "number" ? energyLast.deficit : null;
+  const brentNow = typeof energyLast?.brent === "number" ? energyLast.brent : null;
+  const energyRows = l === "tr" ? d.energy.map((r) => ({ ...r, x: String(r.x).replace(/^([A-Z][a-z]{2})/, (k) => MON_TR[k] ?? k) })) : d.energy;
 
-  // The section reads — the trade gap and the leading BEC groups, off the charts'
-  // own data. "Imports run well above exports" and "intermediate goods dominate
-  // imports" were both rankings nobody re-checked.
-  const expNow = d.levels["Exports"]?.at(-1)?.value ?? null;
-  const impNow = d.levels["Imports"]?.at(-1)?.value ?? null;
-  const gap = expNow != null && impNow != null ? impNow - expNow : null;
-  const becImpTop = topSeries(d.becImp);
-  const becExpTop = topSeries(d.becExp);
-
-  // ---- the brief's computed vitals ------------------------------------------
-  const expS = sp(d.levels.Exports);
-  const impS = sp(d.levels.Imports);
-  const balS = sp(d.s1["Trade balance"]);
-  const exEnS = sp(d.s1["ex energy"]);
-  const covS = sp(d.coverage["Coverage ratio"]);
-
-  const recP = expS.at(-1)?.period ?? null;
-  const prevP = expS.at(-2)?.period ?? null;
-
-  const exp12 = lastVal(expS);
-  const imp12 = lastVal(impS);
-  const expYoY = yoy12(expS);
-  const impYoY = yoy12(impS);
-
-  const bal12 = lastVal(balS);
-  const exEn12 = lastVal(exEnS);
-  // energy12 = balance − ex-energy balance (the energy bill inside the gap).
-  const energy12 = bal12 != null && exEn12 != null ? bal12 - exEn12 : null;
-
-  const cov = lastVal(covS);
-  const covAgo = valAgo(covS, 12);
-  const covD = cov != null && covAgo != null ? cov - covAgo : null;
-
-  // Brent + the 12m energy deficit ride on the same monthly bar rows (Şekil 8).
-  const num = (v: number | string | undefined) => (typeof v === "number" ? v : null);
-  const brentNow = num(d.energy.at(-1)?.brent);
-  const brentAgo = num(d.energy.at(-13)?.brent);
-  const brentYoY =
-    brentNow != null && brentAgo != null && brentAgo !== 0 ? (brentNow / brentAgo - 1) * 100 : null;
-  const brentS = d.energy
-    .map((r) => ({ period: String(r.x), value: num(r.brent) }))
-    .filter((r) => r.value != null);
-
-  // ---- "The Read" — computed from the same series the charts show ----------
-  const termsS = sp(d.terms["Terms of trade"]);
-  const read = tradeInsights({
-    balance12m: balS,
-    exEnergy12m: exEnS,
-    exports12m: expS,
-    imports12m: impS,
-    coverage: covS,
-    terms: termsS,
-  }, tx.locale);
-
-  // ---- movers: the 12-month sums, this month against last ------------------
-  // One customs release, one 12-month basis, so a single from→to header is
-  // honest. The Δ is between consecutive rolling windows — what "the deficit
-  // widened this month" actually measures.
-  const rollMover = (
-    label: string,
-    s: { period: string; value: number | null }[],
-    good: MoverRow["good"],
-    fmt: (v: number) => string,
-    deltaUnit = "bn",
-  ): MoverRow => ({
-    label,
-    prev: valAgo(s, 1),
-    curr: lastVal(s),
-    good,
-    fmt,
-    deltaDecimals: 1,
-    deltaUnit,
-  });
-  const usdBn = (v: number) => `$${v.toFixed(1)}bn`;
-  const movers: MoverRow[] = [
-    rollMover("Exports, 12m", expS, "up", usdBn),
-    rollMover("Imports, 12m", impS, "neutral", usdBn),
-    rollMover("Trade balance, 12m", balS, "up", usdBn),
-    rollMover("Balance ex energy, 12m", exEnS, "up", usdBn),
-    rollMover("Coverage ratio", covS, "up", (v) => `${v.toFixed(1)}%`, "pp"),
-    rollMover("Terms of trade", termsS, "up", (v) => v.toFixed(1), "pts"),
+  const sections = [
+    { id: "balance", label: t("The balance", "Denge") },
+    { id: "flows", label: t("Exports and imports", "İhracat ve ithalat") },
+    { id: "goods", label: t("By type of good", "Mal türüne göre") },
+    { id: "energy", label: t("Energy and prices", "Enerji ve fiyatlar") },
   ];
-
-  // ---- transmission: the goods gap → the banks -----------------------------
-  const termsNow = lastVal(termsS);
-  const transmission: TransmissionItem[] = [
-    {
-      k: "Trade balance, 12m",
-      v: bal12 != null ? `$${Math.abs(bal12).toFixed(1)}bn` : "—",
-      effect: (
-        <>{tx("The goods gap is the largest single line in the")}{" "}
-          <Link href="/economy/balance-of-payments" className="font-semibold text-primary">{tx("current account")}</Link>{tx(", so it is the main driver of the external financing need the banks help fund.")}</>
-      ),
-    },
-    {
-      k: "Energy bill, 12m",
-      v: energy12 != null ? `$${Math.abs(energy12).toFixed(1)}bn` : "—",
-      effect: (
-        <>{tx("The part of the gap set abroad. Energy is priced in dollars and consumed regardless of the lira, which is why the ex-energy balance is the read on what domestic policy can actually move.")}</>
-      ),
-    },
-    {
-      k: "Coverage ratio",
-      v: cov != null ? `${cov.toFixed(1)}%` : "—",
-      effect: (
-        <>{tx("How much of the import bill exports pay for. The shortfall has to be borrowed or drawn from reserves every year it persists —")}{" "}
-          <Link href="/economy" className="font-semibold text-primary">{tx("the buffer")}</Link>{" "}{tx("is the other half of that sentence.")}</>
-      ),
-    },
-    {
-      k: "Terms of trade",
-      v: termsNow != null ? termsNow.toFixed(1) : "—",
-      effect: (
-        <>{tx("Export prices against import prices. A higher index buys more imports per unit exported, so it moves the gap without any change in volume — a price effect that is easy to misread as a demand one.")}</>
-      ),
-    },
-    {
-      k: "Exporters' FX",
-      v: expYoY != null ? `${expYoY >= 0 ? "" : "−"}${Math.abs(expYoY).toFixed(1)}%` : "—",
-      effect: (
-        <>{tx("Export growth y/y on 12-month sums. Exporters are the system’s natural source of foreign currency and a core commercial-banking segment — their receipts are an FC")}{" "}
-          <Link href="/liquidity" className="font-semibold text-primary">{tx("funding")}</Link>{" "}{tx("input, not just a trade statistic.")}</>
-      ),
-    },
-  ];
-
-  // ---- flags ----------------------------------------------------------------
-  const flagList: Flag[] = [
-    {
-      code: "COVER_LOW",
-      active: cov != null && cov < 70,
-      rule: "exports_12m / imports_12m < 70%",
-      body: (
-        <>
-          <b className="font-semibold">{tx("Exports cover under 70% of the import bill.")}</b>{" "}{tx("At ")}{tx(cov?.toFixed(1))}{tx("%, close to a third of imports is funded from something other than export earnings.")}</>
-      ),
-      clear: (
-        <>{tx("Exports cover ")}{tx(cov != null ? `${cov.toFixed(1)}%` : "—")}{tx(" of imports — at or above the 70% line.")}</>
-      ),
-    },
-    {
-      code: "ENERGY_HEAVY",
-      active:
-        energy12 != null && bal12 != null && bal12 !== 0 &&
-        Math.abs(energy12) / Math.abs(bal12) > 0.5,
-      rule: "|energy_balance_12m| / |trade_balance_12m| > 50%",
-      body: (
-        <>
-          <b className="font-semibold">{tx("Energy is more than half the goods gap.")}</b> $
-          {tx(energy12 != null ? Math.abs(energy12).toFixed(1) : "—")}{tx("bn of a $")}{tx(bal12 != null ? Math.abs(bal12).toFixed(1) : "—")}{tx("bn deficit — a gap set by world prices rather than domestic demand.")}</>
-      ),
-      clear: (
-        <>{tx("Energy is $")}{tx(energy12 != null ? Math.abs(energy12).toFixed(1) : "—")}{tx("bn of the $")}{tx(bal12 != null ? Math.abs(bal12).toFixed(1) : "—")}{tx("bn gap — inside half.")}</>
-      ),
-    },
-    {
-      code: "IMPORTS_OUTPACE",
-      active: expYoY != null && impYoY != null && impYoY > expYoY,
-      rule: "imports_yoy > exports_yoy (12m sums)",
-      body: (
-        <>
-          <b className="font-semibold">{tx("Imports grow faster than exports.")}</b>{tx(" Imports at")}{" "}
-          {tx(impYoY?.toFixed(1))}{tx("% y/y against exports at ")}{tx(expYoY?.toFixed(1))}{tx("% — the gap widens on volume, before any price effect.")}</>
-      ),
-      clear: (
-        <>{tx("Exports (")}{tx(expYoY != null ? `${expYoY.toFixed(1)}%` : "—")}{tx(") grow at or above imports (")}{tx(impYoY != null ? `${impYoY.toFixed(1)}%` : "—")}{tx(") on 12-month sums.")}</>
-      ),
-    },
-    {
-      code: "EXPORTS_SHRINK",
-      active: expYoY != null && expYoY < 0,
-      rule: "exports_12m_yoy < 0",
-      body: (
-        <>
-          <b className="font-semibold">{tx("Export earnings are below their year-ago level.")}</b>{" "}
-          {tx(expYoY?.toFixed(1))}{tx("% y/y on trailing-12-month sums — the economy’s primary source of foreign currency.")}</>
-      ),
-      clear: (
-        <>{tx("12-month exports are ")}{tx(expYoY != null ? `${expYoY.toFixed(1)}%` : "—")}{tx(" y/y — at or above their year-ago level.")}</>
-      ),
-    },
-  ];
+  const src = t("TÜİK foreign-trade statistics, via TCMB EVDS", "TÜİK dış ticaret istatistikleri, TCMB EVDS üzerinden");
+  const usd12 = (en: string, tr: string) => t(`USD bn, sum of the last 12 months${en}`, `Milyar ABD doları, son 12 ayın toplamı${tr}`);
 
   return (
-    <SectorReport>
-      <ReportHeader
-        crumbs={[{ label: "Markets and macro" }, { label: "Economy", href: "/economy" }, { label: "Foreign trade" }]}
-        title={tx("Foreign trade")}
-        description={tx("Exports, imports and the goods gap from TÜİK customs data, with energy and Brent, as 12-month rolling sums and the coverage ratio.")}
-        record={
-          <>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(monthLabel(recP ?? d.latestPeriod))}</b>{" "}{tx("· vs ")}{tx(monthLabel(prevP, false))}{tx(" · 12m rolling sums")}</>
-        }
-      />
-      <SectorContents sections={[{"id": "overview", "label": "Overview"}, {"id": "record", "label": "Record"}, {"id": "flags", "label": "Monitoring"}, {"id": "trade-balance", "label": "Trade balance"}, {"id": "exports-and-imports", "label": "Exports and imports"}, {"id": "by-product-group-bec", "label": "By product group (BEC)"}, {"id": "terms-of-trade-and-energy", "label": "Terms of trade and energy"}]} controls={<GlobalRangeSelector compact />} />
-      <SectorOpening>
-      <SectorMetrics>
-        <Vital
-          label={tx("Exports · 12m")}
-          value={nf1(exp12)}
-          unit="$bn"
-          series={expS.slice(-13)}
-          format="raw"
-          decimals={0}
-          note={
-            <>
-              {expYoY != null && (
-                <>
-                  <b className={expYoY >= 0 ? "font-semibold text-positive" : "font-semibold text-negative"}>
-                    {tx(sPct(expYoY))}
-                  </b>{" "}
-                  y/y ·{" "}
-                </>
-              )}
-              ${tx(nf1(d.expQ))}{tx("bn in the last 3 months")}</>
-          }
-        />
-        <Vital
-          label={tx("Imports · 12m")}
-          value={nf1(imp12)}
-          unit="$bn"
-          series={impS.slice(-13)}
-          format="raw"
-          decimals={0}
-          note={
-            <>
-              {impYoY != null && (
-                <>
-                  <b className={impYoY <= 0 ? "font-semibold text-positive" : "font-semibold text-negative"}>
-                    {tx(sPct(impYoY))}
-                  </b>{" "}
-                  y/y ·{" "}
-                </>
-              )}
-              ${tx(nf1(d.impQ))}{tx("bn in the last 3 months")}</>
-          }
-        />
-        <Vital
-          label={tx("Trade deficit · 12m")}
-          value={bal12 != null ? nf1(Math.abs(bal12)) : "—"}
-          unit="$bn"
-          series={balS.slice(-13)}
-          format="raw"
-          decimals={0}
-          note={
-            <>
-              {energy12 != null && <>{tx("energy bill $")}{tx(nf1(Math.abs(energy12)))}{tx("bn · ")}</>}
-              {exEn12 != null && <>{tx("ex-energy gap $")}{tx(nf1(Math.abs(exEn12)))}{tx("bn")}</>}
-            </>
-          }
-        />
-        <Vital
-          label={tx("Coverage ratio · 12m")}
-          value={cov != null ? cov.toFixed(1) : "—"}
-          unit="%"
-          series={covS.slice(-13)}
-          decimals={1}
-          note={
-            covD != null ? (
-              <>
-                <b className={covD >= 0 ? "font-semibold text-positive" : "font-semibold text-negative"}>
-                  {tx(signedPp(covD, 1))}
-                </b>{" "}{tx("y/y — exports fund this much of the import bill")}</>
-            ) : (
-              "exports ÷ imports, 12m sums"
-            )
-          }
-        />
-        <Vital
-          label={tx("Brent")}
-          value={brentNow != null ? brentNow.toFixed(1) : "—"}
-          unit="$/bbl"
-          series={brentS.slice(-13)}
-          format="raw"
-          decimals={1}
-          note={
-            <>
-              {brentYoY != null && (
-                <>
-                  <b className={brentYoY <= 0 ? "font-semibold text-positive" : "font-semibold text-negative"}>
-                    {tx(sPct(brentYoY, 0))}
-                  </b>{" "}
-                  y/y ·{" "}
-                </>
-              )}{tx("the energy bill’s single driver —")}{" "}
-              <Link href="/economy" className="font-semibold text-primary">{tx("Economy")}</Link>
-            </>
-          }
-        />
-      </SectorMetrics>
-      <Takeaway data={read} variant="report" />
-      </SectorOpening>
+    <main>
+      <div className={fs.front} style={{ minHeight: 0 }}>
+        <EconomyFrame spec={spec} series={series} l={l} view={view} />
+      </div>
+      <div data-sector-report data-chapter className={rs.report} style={{ minHeight: 0 }}>
+        <SectorContents front={[{ id: "front-headline", label: t("Summary", "Özet") }]} sections={sections} controls={<GlobalRangeSelector compact />} />
 
-      <SectorSection id="record" title={tx("The record")}>
-        <SectorGrid ratio="wide-right">
-          <SectorPanel title={tx("The 12-month sums")} description={tx("Consecutive rolling windows from one customs release.")}>
-            <Movers
-            from={monthLabel(prevP, false)}
-            to={monthLabel(recP ?? d.latestPeriod, false)}
-            rows={movers}
-          />
-          </SectorPanel>
-          <SectorPanel title={tx("Transmission")} description={tx("How this reaches the banks, computed.")}>
-            <Transmission items={transmission} />
-          </SectorPanel>
-        </SectorGrid>
-      </SectorSection>
-
-      <SectorSection id="flags" title={tx("Monitoring")} description={tx("Each rule is printed whether or not it fires.")}>
-        <SectorPanel>
-          <Flags
-            flags={flagList}
-            showCleared
-            variant="report"
-            quietNote="Every trade rule below was tested against the current release and none tripped."
-          />
-        </SectorPanel>
-      </SectorSection>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Stat label={tx("Exports · last 3 months")} value={`$${nf1(d.expQ)} bn`} hint={tx("customs · to {0}", {0: d.asOfLabel})} tone="positive" />
-          <Stat label={tx("Imports · last 3 months")} value={`$${nf1(d.impQ)} bn`} hint={tx("customs · to {0}", {0: d.asOfLabel})} tone="neutral" />
-          <Stat label={tx("Trade deficit · last 3 months")} value={`$${nf1(d.deficitQ)} bn`} hint={tx("imports − exports · to {0}", {0: d.asOfLabel})} tone="negative" />
-        </div>
-
-        <SectorSection
-          id="trade-balance"
-          title={tx("Trade balance")}
-          description={tx("Annualised (trailing-12-month) customs trade balance, USD bn. The ex-energy line strips out the energy bill — the dominant swing factor.")}
-        >
-          <Grid>
-            <TimeSeriesChart series={d.s1} title={tx("Şekil 1 · Trade Balance (12m rolling, USD bn)")} yFormat="raw" decimals={1} />
-            <TimeSeriesChart series={d.coverage} title={tx("Şekil 4 · Export/Import Coverage Ratio (12m, %)")} yFormat="pct" decimals={1} />
-          </Grid>
+        <SectorSection id="balance" title={t("The trade balance, with and without energy", "Enerjiyle ve enerjisiz dış ticaret dengesi")}
+          description={exEnergyNow != null ? t(`Without the energy bill the 12-month balance is ${usd(exEnergyNow)}.`, `Enerji faturası hariç 12 aylık denge ${usd(exEnergyNow)}.`) : undefined}>
+          <SectorGrid>
+            <TimeSeriesChart
+              series={{
+                [t("Trade balance", "Dış ticaret dengesi")]: d.s1["Trade balance"] ?? [],
+                [t("Without energy", "Enerji hariç")]: d.s1["ex energy"] ?? [],
+              }}
+              hero={t("Trade balance", "Dış ticaret dengesi")}
+              title={t("Trade balance, last 12 months", "Dış ticaret dengesi, son 12 ay")}
+              description={usd12(". Customs basis.", ". Gümrük verisi.")}
+              source={src} yFormat="raw" decimals={1} height={300}
+            />
+            <TimeSeriesChart
+              series={{ [t("Exports as a share of imports", "İhracatın ithalatı karşılama oranı")]: d.coverage["Coverage ratio"] ?? [] }}
+              title={t("How much of the import bill exports pay for", "İhracat ithalatın ne kadarını karşılıyor")}
+              description={t("Percent, 12 months of exports over 12 months of imports.", "Yüzde, 12 aylık ihracatın 12 aylık ithalata oranı.")}
+              source={src} yFormat="pct" decimals={1} height={300}
+            />
+          </SectorGrid>
         </SectorSection>
 
-        <SectorSection
-          id="exports-and-imports"
-          title={tx("Exports and imports")}
-          description={
-            tx(gap != null
-              ? tx("Annualised level (USD bn) and annual growth. Imports run ${0}bn {1} exports — the structural trade gap.", {0: Math.abs(gap).toFixed(0), 1: gap > 0 ? "above" : "below"})
-              : "Annualised level (USD bn) and annual growth.")
-          }
-        >
-          <Grid>
-            <TimeSeriesChart series={d.levels} title={tx("Şekil 2–3 · Exports & Imports (12m rolling, USD bn)")} yFormat="raw" decimals={0} />
-            <TimeSeriesChart series={d.growth} title={tx("Export & Import Growth (y/y %)")} yFormat="pct" decimals={0} />
-          </Grid>
+        <SectorSection id="flows" title={t("Exports and imports", "İhracat ve ithalat")}
+          description={expG != null && impG != null && month
+            ? t(`In the 12 months to ${monthLong(month, l)} exports were ${pct(expG)} and imports ${pct(impG)} away from the same 12 months a year before.`,
+              `${monthLong(month, l)} itibarıyla son 12 ayda ihracat bir önceki 12 aya göre ${pct(expG)}, ithalat ${pct(impG)} değişti.`)
+            : undefined}>
+          <SectorGrid>
+            <TimeSeriesChart
+              series={{ [t("Exports", "İhracat")]: exp12, [t("Imports", "İthalat")]: imp12 }}
+              title={t("Exports and imports, last 12 months", "İhracat ve ithalat, son 12 ay")}
+              description={usd12(".", ".")}
+              source={src} yFormat="raw" decimals={0} height={300}
+            />
+            <TimeSeriesChart
+              series={{
+                [t("Exports", "İhracat")]: d.growth["Exports (y/y)"] ?? [],
+                [t("Imports", "İthalat")]: d.growth["Imports (y/y)"] ?? [],
+              }}
+              title={t("Monthly trade, change on a year earlier", "Aylık ticaret, yıllık değişim")}
+              description={t("Each month against the same month a year earlier, in dollars. Calendar and holiday timing move single months.", "Her ay, bir yıl önceki aynı aya göre, dolar cinsinden. Takvim ve bayram etkisi tek tek ayları oynatır.")}
+              source={src} yFormat="pct" decimals={0} height={300}
+            />
+          </SectorGrid>
         </SectorSection>
 
-        <SectorSection
-          id="by-product-group-bec"
-          title={tx("By product group (BEC)")}
-          description={
-            tx(becImpTop && becExpTop
-              ? tx("Broad Economic Categories, annualised USD bn. {0} lead imports; {1} lead exports.", {0: becImpTop, 1: becExpTop})
-              : "Broad Economic Categories, annualised USD bn.")
-          }
-        >
-          <Grid>
-            <TimeSeriesChart series={d.becExp} title={tx("Şekil 6 · Exports by BEC Group (12m, USD bn)")} yFormat="raw" decimals={0} />
-            <TimeSeriesChart series={d.becImp} title={tx("Şekil 7 · Imports by BEC Group (12m, USD bn)")} yFormat="raw" decimals={0} />
-          </Grid>
+        <SectorSection id="goods" title={t("What crosses the border", "Sınırdan ne geçiyor")}
+          description={interShare != null
+            ? t(`Intermediate goods, the inputs factories use, are ${pct(interShare)} of imports over the last 12 months.`,
+              `Ara mallar, yani fabrikaların kullandığı girdiler, son 12 aylık ithalatın ${pct(interShare)} kadarı.`)
+            : t("Goods by Broad Economic Category.", "Geniş Ekonomik Gruplara göre mallar.")}>
+          <SectorGrid>
+            <TimeSeriesChart
+              series={{
+                [t("Intermediate goods", "Ara malları")]: d.becImp["Intermediate goods"] ?? [],
+                [t("Consumption goods", "Tüketim malları")]: d.becImp["Consumption goods"] ?? [],
+                [t("Investment goods", "Yatırım malları")]: d.becImp["Investment goods"] ?? [],
+              }}
+              title={t("Imports by type of good", "Mal türüne göre ithalat")}
+              description={usd12(". Broad Economic Categories.", ". Geniş Ekonomik Gruplar.")}
+              source={src} yFormat="raw" decimals={0} height={300}
+            />
+            <TimeSeriesChart
+              series={{
+                [t("Intermediate goods", "Ara malları")]: d.becExp["Intermediate goods"] ?? [],
+                [t("Consumption goods", "Tüketim malları")]: d.becExp["Consumption goods"] ?? [],
+                [t("Investment goods", "Yatırım malları")]: d.becExp["Investment goods"] ?? [],
+              }}
+              title={t("Exports by type of good", "Mal türüne göre ihracat")}
+              description={usd12(". Broad Economic Categories.", ". Geniş Ekonomik Gruplar.")}
+              source={src} yFormat="raw" decimals={0} height={300}
+            />
+          </SectorGrid>
         </SectorSection>
 
-        {/* "The energy deficit tracks Brent — the report's clearest single driver of
-            the trade gap" is a correlation claim we never computed. The charts show
-            both series; the reader can see the co-movement without being told. */}
-        <SectorSection
-          id="terms-of-trade-and-energy"
-          title={tx("Terms of trade and energy")}
-          description={tx("Terms of trade = export unit-value ÷ import unit-value (2015=100), against the energy balance and Brent.")}
-        >
-          <Grid>
-            <TimeSeriesChart series={d.terms} title={tx("Şekil 5 · Terms of Trade (%)")} yFormat="rate" decimals={1} />
-            <ChartCard title={tx("Şekil 8 · Energy Deficit (12m, USD bn) & Brent ($/bbl)")}>
-              <BopFlowChart
-                data={d.energy}
-                bars={[{ key: "deficit", label: "Energy deficit (12m)", fill: MAROON }] satisfies BarSeries[]}
-                line={{ key: "brent", label: "Brent ($/bbl, right)", color: INK, rightAxis: true } satisfies OverlayLine}
-                decimals={1}
-              />
+        <SectorSection id="energy" title={t("The energy bill and the terms of trade", "Enerji faturası ve dış ticaret hadleri")}
+          description={energyNow != null && brentNow != null
+            ? t(`The energy balance over the last 12 months is ${usd(energyNow)}, with Brent at $${brentNow.toFixed(1)} a barrel in the latest month. The terms of trade compare export prices with import prices.`,
+              `Son 12 aylık enerji dengesi ${usd(energyNow)}; Brent son ayda varil başına ${brentNow.toFixed(1).replace(".", ",")} dolar. Dış ticaret hadleri ihracat fiyatlarını ithalat fiyatlarıyla karşılaştırır.`)
+            : undefined}>
+          <SectorGrid>
+            <ChartCard title={t("Energy balance and the oil price", "Enerji dengesi ve petrol fiyatı")}
+              description={t("Bars: energy balance, USD bn, sum of the last 12 months. Line: Brent, dollars a barrel, right axis.", "Çubuklar: enerji dengesi, milyar ABD doları, son 12 ayın toplamı. Çizgi: Brent, varil başına dolar, sağ eksen.")}
+              source={t("TCMB balance of payments and EVDS", "TCMB ödemeler dengesi ve EVDS")}>
+              <BopFlowChart appearance="sector" respectRange data={energyRows} decimals={1} height={300}
+                bars={[{ key: "deficit", label: t("Energy balance, 12 months", "Enerji dengesi, 12 ay") }]}
+                line={{ key: "brent", label: t("Brent, right axis", "Brent, sağ eksen"), color: INK_LINE, rightAxis: true }} />
             </ChartCard>
-          </Grid>
+            <TimeSeriesChart
+              series={{ [t("Terms of trade", "Dış ticaret hadleri")]: d.terms["Terms of trade"] ?? [] }}
+              title={t("Terms of trade", "Dış ticaret hadleri")}
+              description={t("Export unit-value index over import unit-value index, times 100. Above 100, a unit of exports buys more imports than in the base year.", "İhracat birim değer endeksinin ithalat birim değer endeksine oranı, 100 ile çarpılmış. 100'ün üstünde, bir birim ihracat baz yıldakinden fazla ithalat alır.")}
+              source={src} yFormat="raw" decimals={1} height={300}
+            />
+          </SectorGrid>
         </SectorSection>
 
-        <p className="text-xs text-muted-foreground">{tx("Source: TÜİK (TurkStat) foreign-trade statistics + Brent via TCMB EVDS. Two elements are not shown: the «Çekirdek Denge» (core balance) line, which doesn't reconcile from EVDS primitives; and the HS-chapter («Fasıl») trade tables, which live only in TÜİK's dynamic foreign-trade database, not EVDS.")}{" "}
-          <Link href="/economy/balance-of-payments" className="text-primary hover:underline">{tx("Balance of Payments →")}</Link>
-        </p>
-
-      <ReportDirectory
-        title="Related"
-        links={[{"href": "/economy", "title": "Economy", "description": "The whole backdrop on one page"}, {"href": "/economy/balance-of-payments", "title": "Balance of payments", "description": "The current account and how it is financed"}, {"href": "/credit", "title": "Credit", "description": "Loan growth, mix and FX share"}]}
-      />
-      <SectorFooter />
-    </SectorReport>
+        <ReportDirectory
+          title={t("Related", "İlgili")}
+          links={[
+            { href: "/economy/balance-of-payments", title: t("Balance of payments", "Ödemeler dengesi"), description: t("The current account and how it is financed", "Cari denge ve finansmanı") },
+            { href: "/economy", title: t("Economy", "Ekonomi"), description: t("The whole backdrop on one page", "Tüm makro görünüm tek sayfada") },
+            { href: "/credit", title: t("Credit", "Krediler"), description: t("Loan growth, mix and FX share", "Kredi büyümesi, dağılımı ve döviz payı") },
+          ]}
+        />
+        <SectorFooter />
+      </div>
+    </main>
   );
 }

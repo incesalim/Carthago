@@ -66,14 +66,14 @@ const SECTIONS: NavSection[] = [
       {
         href: "/economy",
         label: "Economy",
-        blurb: "Growth, inflation, the budget and the external balance",
+        blurb: "Growth, inflation, the external balance and the budget",
         children: [
           { href: "/economy", label: "Overview" },
-          { href: "/economy/economic-growth", label: "Economic growth" },
-          { href: "/economy/balance-of-payments", label: "Balance of payments" },
-          { href: "/economy/budget", label: "Budget" },
+          { href: "/economy/economic-growth", label: "Growth and jobs" },
           { href: "/economy/inflation", label: "Inflation" },
+          { href: "/economy/balance-of-payments", label: "Balance of payments" },
           { href: "/economy/foreign-trade", label: "Foreign trade" },
+          { href: "/economy/budget", label: "Budget" },
         ],
       },
     ],

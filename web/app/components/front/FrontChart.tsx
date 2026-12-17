@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useRouter } from "next/navigation";
 import { pct, pp, periodShort, quarterShort, type Locale, type Pt } from "@/app/lib/findings";
+import { changeKind, fmtChange, fmtTick, fmtValue, type MUnit } from "@/app/lib/macro";
 import s from "./front.module.css";
 
 /**
@@ -47,6 +48,8 @@ export interface FrontChartProps {
   holdSources?: string[];
   zeroBase?: boolean;
   extraByIndex?: string[];
+  /** Units other than percent (the economy frame): values, ticks and changes print in this unit. */
+  unit?: MUnit;
 }
 
 const fmtP = (p: string, f: F, l: Locale) => (f === "Q" ? quarterShort(p, l) : periodShort(p, f === "W" ? "W" : "M", l));
@@ -75,6 +78,11 @@ export function FrontChart(p: FrontChartProps) {
   }, []);
 
   const l = p.locale;
+  const U = p.unit;
+  const fv = (v: number | null | undefined, dp: number) => (U ? fmtValue(v, U, dp, l) : pct(v, dp, l));
+  const ft = (v: number, dp: number) => (U ? fmtTick(v, U, dp, l) : pct(v, dp, l));
+  const fd = (now: number, then: number) => (!U ? pp(now - then, p.dp, l)
+    : fmtChange(changeKind(U) === "rel" ? (then ? (now / then - 1) * 100 : null) : now - then, U, changeKind(U) === "rel" ? 1 : p.dp, l));
   const pts0 = p.series[0]?.pts ?? [];
   const n = pts0.length;
   const pinIdx = p.pin ? pts0.findIndex((r) => r.period === p.pin) : -1;
@@ -153,8 +161,8 @@ export function FrontChart(p: FrontChartProps) {
     : <>
         {fi === pinIdx && <span className={s.roPin}>{p.pinnedLabel}</span>}
         <span className={s.roDate}>{fmtP(r.period, p.freq, l)}</span>
-        {p.series.map((q) => <span key={q.id} className={s.roVal} data-s={q.id}>{p.series.length > 1 ? `${q.label} ` : ""}{pct(q.pts[fi]?.value, p.dp, l)}</span>)}
-        {p.series.length === 1 && r.value != null && last.value != null && <span className={s.roDelta}>{pp(last.value - r.value, p.dp, l)} → {fmtP(last.period, p.freq, l)}</span>}
+        {p.series.map((q) => <span key={q.id} className={s.roVal} data-s={q.id}>{p.series.length > 1 ? `${q.label} ` : ""}{fv(q.pts[fi]?.value, p.dp)}</span>)}
+        {p.series.length === 1 && r.value != null && last.value != null && <span className={s.roDelta}>{fd(last.value, r.value)} → {fmtP(last.period, p.freq, l)}</span>}
         {refAt && p.reference && <span className={s.roRef}>{p.reference.label} {pct(refAt.value, 1, l)}</span>}
         {p.extraByIndex?.[fi] && <span className={s.roRef}>{p.extraByIndex[fi]}</span>}
       </>;
@@ -180,7 +188,7 @@ export function FrontChart(p: FrontChartProps) {
       onKeyDown={onKey}>
       {ticks.filter((t) => t >= lo - 1e-9 && t <= hi + 1e-9).map((t) => <g key={t}>
         <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} className={s.grid} />
-        <text x={padL - 8} y={y(t) + 4} className={s.tick} textAnchor="end">{pct(t, tickDp(ticks), l)}</text>
+        <text x={padL - 8} y={y(t) + 4} className={s.tick} textAnchor="end">{ft(t, tickDp(ticks))}</text>
       </g>)}
       {xTicks.map((i) => <g key={i}>
         <line x1={x(i)} x2={x(i)} y1={H - padB} y2={H - padB + 5} className={s.axis} />
@@ -245,12 +253,12 @@ export function FrontChart(p: FrontChartProps) {
         const v = hero.pts[yaIdx].value as number, cx = x(yaIdx), cy = y(v);
         const nxt = hero.pts[Math.min(n - 1, yaIdx + 2)].value ?? v;
         const right = cx < W - 150, up = nxt >= v ? !right : right;
-        const w = tw(`${fmtP(pts0[yaIdx].period, p.freq, l)}  ${pct(v, p.dp, l)}`);
+        const w = tw(`${fmtP(pts0[yaIdx].period, p.freq, l)}  ${fv(v, p.dp)}`);
         const show = clearOf(right ? cx + 9 : cx - 9 - w, right ? cx + 9 + w : cx - 9);
         return <>
           <circle cx={cx} cy={cy} r={5} className={s.dotPrior} />
           {show && <text x={right ? cx + 9 : cx - 9} y={up ? cy - 11 : cy + 19} className={s.dotLabel} textAnchor={right ? "start" : "end"}>
-            <tspan className={s.dlDate}>{fmtP(pts0[yaIdx].period, p.freq, l)}  </tspan><tspan className={s.dlVal}>{pct(v, p.dp, l)}</tspan>
+            <tspan className={s.dlDate}>{fmtP(pts0[yaIdx].period, p.freq, l)}  </tspan><tspan className={s.dlVal}>{fv(v, p.dp)}</tspan>
           </text>}
         </>;
       })()}
@@ -258,15 +266,15 @@ export function FrontChart(p: FrontChartProps) {
       {!side && last.value != null && (() => {
         const before = hero.pts[Math.max(0, n - 3)].value ?? last.value;
         const rising = last.value >= before;
-        const w = tw(`${fmtP(last.period, p.freq, l)}  ${pct(last.value, p.dp, l)}`);
+        const w = tw(`${fmtP(last.period, p.freq, l)}  ${fv(last.value, p.dp)}`);
         if (!clearOf(x(n - 1) - 10 - w, x(n - 1) - 10)) return null;
         return <text x={x(n - 1) - 10} y={rising ? y(last.value) - 4 : y(last.value) + 18} className={s.dotLabel} textAnchor="end">
-          <tspan className={s.dlDate}>{fmtP(last.period, p.freq, l)}  </tspan><tspan className={s.dlValNow}>{pct(last.value, p.dp, l)}</tspan>
+          <tspan className={s.dlDate}>{fmtP(last.period, p.freq, l)}  </tspan><tspan className={s.dlValNow}>{fv(last.value, p.dp)}</tspan>
         </text>;
       })()}
       {ends.map((e) => <g key={e.q.id}>
         <text x={x(n - 1) + 10} y={e.yv - 2} className={`${s.endLabel} ${e.q.kind === "hero" ? s.endS2 : ""}`}>{e.q.label}</text>
-        <text x={x(n - 1) + 10} y={e.yv + 14} className={`${s.endVal} ${e.q.kind === "hero" ? s.endS2 : ""}`}>{pct(e.q.pts[n - 1]?.value, p.dp, l)}</text>
+        <text x={x(n - 1) + 10} y={e.yv + 14} className={`${s.endVal} ${e.q.kind === "hero" ? s.endS2 : ""}`}>{fv(e.q.pts[n - 1]?.value, p.dp)}</text>
       </g>)}
       {focus != null && focus !== pinIdx && focus !== n - 1 && <>
         <line x1={x(focus)} x2={x(focus)} y1={padT - 2} y2={H - padB} className={s.focusLine} />

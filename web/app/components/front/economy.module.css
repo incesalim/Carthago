@@ -1,0 +1,49 @@
+/* "Against its own history" (EconomyFrame): each measure on its own scale,
+   lowest reading in the window at the left, highest at the right. Same dot
+   language as "Who moved?": hollow a year earlier, solid the latest. */
+
+.history { padding-bottom: 0; }
+.hScale, .hRow { display: grid; grid-template-columns: 220px minmax(0, 1fr) 170px; column-gap: 24px; align-items: center; }
+.hScale { height: 30px; font-size: 13px; color: var(--faint); border-bottom: 1px solid var(--border); }
+.hScaleP, .hScaleR { display: flex; justify-content: space-between; }
+.hRow { width: 100%; min-height: 64px; border-bottom: 1px solid var(--hair); color: var(--foreground); text-decoration: none; }
+.hRow:hover { background: color-mix(in srgb, var(--foreground) 3%, transparent); }
+.hRow[aria-current="true"] .hName { color: var(--primary); }
+.hName { display: flex; flex-direction: column; gap: 2px; font-size: 16px; font-weight: 600; }
+.hDate { font-size: 13px; font-weight: 400; color: var(--faint); }
+.hPlot { position: relative; height: 64px; }
+.hTrack { position: absolute; left: 0; right: 0; top: 23px; height: 0; border-top: 1px solid var(--border); }
+.hLo, .hHi { position: absolute; bottom: 4px; font-size: 13px; color: var(--muted-foreground); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hLo { left: 0; }
+.hHi { right: 0; }
+.hWhen { color: var(--faint); }
+
+@media (max-width: 767px) {
+  .hScale { display: none; }
+  .hRow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name nums" "plot plot"; padding-top: 10px; }
+  .hName { grid-area: name; flex-direction: row; align-items: baseline; gap: 8px; font-size: 15px; }
+  .hRow > span:last-child { grid-area: nums; gap: 14px; font-size: 15px; }
+  .hPlot { grid-area: plot; height: 52px; margin: 0 6px; }
+  .hTrack { top: 15px; }
+  .hLo, .hHi { bottom: 2px; }
+  .hWhen { display: none; }
+}
+
+/* MacroBars: a signed horizontal bar list, track capped so a value is never a
+   screen-width from its label (DESIGN.md "Measure and proportion"). */
+.bars { max-width: 880px; }
+.barsHead { display: grid; grid-template-columns: minmax(140px, 240px) minmax(0, 1fr) 84px; column-gap: 16px; font-size: 13px; color: var(--faint); padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.barsHead > :last-child { text-align: right; }
+.barRow { display: grid; grid-template-columns: minmax(140px, 240px) minmax(0, 1fr) 84px; column-gap: 16px; align-items: center; min-height: 34px; border-bottom: 1px solid var(--hair); font-size: 14px; }
+.barLabel { color: var(--foreground); }
+.barTrack { position: relative; height: 14px; }
+.barZero { position: absolute; top: -6px; bottom: -6px; border-left: 1px solid var(--faint); }
+.barFill { position: absolute; top: 0; height: 14px; background: var(--chart-1); border-radius: 1px; }
+.barFill[data-neg="true"] { background: var(--context); }
+.barVal { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.barSub { display: block; font-size: 13px; font-weight: 400; color: var(--faint); }
+.barsNote { margin: 8px 0 0; font-size: 13px; color: var(--faint); max-width: 80ch; }
+@media (max-width: 767px) {
+  .barsHead, .barRow { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 64px; column-gap: 10px; }
+  .barRow { font-size: 13px; }
+}
