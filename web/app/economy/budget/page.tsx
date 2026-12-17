@@ -155,8 +155,8 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
 
         <SectorSection id="spending" title={t("Spending against inflation", "Enflasyona göre harcamalar")}
           description={primRealNow != null && intRealNow != null
-            ? t(`After inflation, non-interest spending is ${pct(primRealNow)} and interest spending ${pct(intRealNow)} away from a year earlier.`,
-              `Enflasyondan arındırıldığında faiz dışı harcamalar bir yıl öncesine göre ${pct(primRealNow)}, faiz harcamaları ${pct(intRealNow)} değişti.`)
+            ? t(`After inflation, non-interest spending is ${pct(Math.abs(primRealNow))} ${primRealNow < 0 ? "lower" : "higher"} than a year earlier and interest spending ${pct(Math.abs(intRealNow))} ${intRealNow < 0 ? "lower" : "higher"}.`,
+              `Enflasyondan arındırıldığında faiz dışı harcamalar bir yıl öncesine göre ${pct(Math.abs(primRealNow))} ${primRealNow < 0 ? "azaldı" : "arttı"}, faiz harcamaları ${pct(Math.abs(intRealNow))} ${intRealNow < 0 ? "azaldı" : "arttı"}.`)
             : undefined}>
           <SectorGrid ratio="wide-left">
             <TimeSeriesChart
@@ -180,7 +180,7 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
 
         <SectorSection id="bases" title={t("Two measures of the deficit", "Açığın iki ölçüsü")}
           description={t(`The central-government budget, which this page reads, and the Treasury's general budget on a cash basis, which is narrower.${genNow != null && cenNow != null ? ` Over the last 12 months they put the balance at ${pct(cenNow)} and ${pct(genNow)} of GDP.` : ""} The forecast scored on the economy overview quotes the first; check which one a figure uses before comparing.`,
-            `Bu sayfanın okuduğu merkezi yönetim bütçesi ve Hazine'nin nakit bazlı, daha dar kapsamlı genel bütçesi.${genNow != null && cenNow != null ? ` Son 12 ayda dengeyi GSYH'nin sırasıyla ${pct(cenNow)} ve ${pct(genNow)} kadarı olarak gösteriyorlar.` : ""} Ekonomi özetinde karnesi tutulan tahmin ilkini kullanır; karşılaştırmadan önce bir rakamın hangisine dayandığına bakın.`)}>
+            `Bu sayfanın okuduğu merkezi yönetim bütçesi ve Hazine'nin nakit bazlı, daha dar kapsamlı genel bütçesi.${genNow != null && cenNow != null ? ` Son 12 ayda dengeyi GSYH'ye oranla sırasıyla ${pct(cenNow)} ve ${pct(genNow)} olarak gösteriyorlar.` : ""} Ekonomi özetinde karnesi tutulan tahmin ilkini kullanır; karşılaştırmadan önce bir rakamın hangisine dayandığına bakın.`)}>
           <SectorGrid>
             <TimeSeriesChart
               series={{
