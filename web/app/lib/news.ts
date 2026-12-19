@@ -13,7 +13,7 @@
  */
 import { cachedAll } from "./db";
 
-export type NewsSource = "kap" | "tcmb" | "bddk" | "press" | "google_news";
+export type NewsSource = "kap" | "tcmb" | "bddk" | "resmigazete" | "press" | "google_news";
 
 export interface NewsItem {
   source: NewsSource;
@@ -38,6 +38,7 @@ const SOURCE_LABELS: Record<NewsSource, string> = {
   kap: "KAP",
   tcmb: "TCMB",
   bddk: "BDDK",
+  resmigazete: "Resmî Gazete",
   press: "Press",
   google_news: "Google News",
 };

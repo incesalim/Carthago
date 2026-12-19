@@ -2421,8 +2421,19 @@ A qualitative-data layer feeds four tabs from the `news_items` table
   against the English ones over 297 releases since 2022 and the policy path,
   corridor, reserve ratios and 8-week caps were identical. One known gap: TCMB's
   Turkish page for 2024-05-23 omits the 2% FX-loan cap the English page states
-  (before the 8-week regime, so no chart is affected). Per-bank KAP disclosures
-  surface on each bank's page.
+  (before the 8-week regime, so no chart is affected). **Resmî Gazete since
+  2026-12-19** (`src/news/sources/resmi_gazete.py`, source `resmigazete`): the
+  daily run reads the last 3 days' issues (mükerrer included) and keeps the
+  banking acts only: anything TCMB/BDDK/TMSF issued (issuer line of an .htm act)
+  or a title with a narrow banking term, minus staff/discipline rules, İller
+  Bankası and development-bank project agreements; TMSF fund-board decisions
+  only when they name a bank. Tested on all of 2026 (2,969 acts → 74 kept;
+  labels in `tests/fixtures/resmi_gazete/labels_2026.json`). Category →
+  archive kind: regulation = Rule, BDDK board decision = Board (dropped when
+  BDDK's own list carries the same decision number), payment/e-money licence =
+  its own "Payment licences" tab. PDF-only acts have no readable issuer, so for
+  them the title is the only evidence. Per-bank KAP disclosures surface on each
+  bank's page.
 - **/news** (Sector Press) — banking-sector *journalism* aggregated from TR
   financial-media RSS feeds (Bloomberg HT, Dünya, Ekonomim, AA, NTV) via
   `src/news/sources/press.py`, keyword-filtered to banking-relevant items

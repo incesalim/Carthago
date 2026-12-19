@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import type { NewsItem } from "./news";
 import {
   classifyInstrument,
+  dedupeGazetteBoard,
   deriveCorridor,
   derivePolicyPath,
   deriveReserves,
@@ -658,5 +659,40 @@ describe("Turkish TCMB bodies", () => {
     expect(k("Para Politikası Kurulu Toplantı Özeti", "Enflasyon…")).toBe("other");
     expect(k("Türkiye Cumhuriyet Merkez Bankası ile Gambiya Merkez Bankası Arasında Bir Mutabakat Zaptı İmzalandı")).toBe("other");
     expect(k("Londra'daki Teknik Bilgilendirme Toplantılarına İlişkin Basın Duyurusu")).toBe("other");
+  });
+});
+
+describe("Resmî Gazete rows", () => {
+  const gz = (category: string, title = "x") =>
+    ({ source: "resmigazete", title, category, body_text: null }) as unknown as NewsItem;
+
+  it("takes the kind from the stored filter category", () => {
+    expect(classifyInstrument(gz("regulation", "Reeskont ve Avans İşlemlerinde Uygulanacak Faiz Oranlarının Tespiti"))).toBe("rule");
+    expect(classifyInstrument(gz("bddk_board"))).toBe("board");
+    expect(classifyInstrument(gz("tmsf"))).toBe("board");
+    expect(classifyInstrument(gz("payment_licence"))).toBe("licence");
+    expect(classifyInstrument(gz("something new"))).toBe("unclassified");
+  });
+
+  it("reads the decision date and number from the Gazette's board title", () => {
+    expect(parseBoardDecision("Bankacılık Düzenleme ve Denetleme Kurulunun 26/02/2026 Tarihli ve 11424 Sayılı Kararı")).toEqual({
+      decidedAt: "2026-02-26",
+      decisionNo: 11424,
+      subject: "",
+    });
+  });
+
+  it("keeps BDDK's copy of a board decision and drops the Gazette's", () => {
+    const rows = [
+      { source: "bddk", title: "(26.02.2026 - 11424) Bir bankaya faaliyet izni", category: null },
+      { source: "resmigazete", title: "Bankacılık Düzenleme ve Denetleme Kurulunun 26/02/2026 Tarihli ve 11424 Sayılı Kararı", category: "bddk_board" },
+      { source: "resmigazete", title: "Bankacılık Düzenleme ve Denetleme Kurulunun 17/11/2026 Tarihli ve 11601 Sayılı Kararı", category: "bddk_board" },
+      { source: "resmigazete", title: "Zorunlu Karşılıklar Hakkında Tebliğ", category: "regulation" },
+    ] as Pick<NewsItem, "source" | "title" | "category">[];
+    expect(dedupeGazetteBoard(rows).map((r) => r.title.slice(0, 60))).toEqual([
+      rows[0].title.slice(0, 60),
+      rows[2].title.slice(0, 60),
+      rows[3].title.slice(0, 60),
+    ]);
   });
 });

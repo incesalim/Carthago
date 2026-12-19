@@ -3,7 +3,8 @@
 Collects KAP / TCMB / BDDK / bank-press / Google News items, then runs two
 LLM lanes on top of them.
 
-- `sources/` — one module per feed (`kap.py`, `tcmb.py`, `bddk.py`, `press.py`,
+- `sources/` — one module per feed (`kap.py`, `tcmb.py`, `bddk.py`,
+  `resmi_gazete.py` (banking acts of the Official Gazette, filtered), `press.py`,
   `google_news.py`); `loader.py` / `schema.py` — persistence; `bank_tagger.py` —
   entity tagging; `_htmltext.py` — text cleanup.
 - `free_llm.py`, `kimi.py` — free-model clients.
