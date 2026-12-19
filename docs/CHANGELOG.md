@@ -6,6 +6,32 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-19 — Sector deck rebuilt on the home page's engine, in Turkish
+
+The admin deck still wore the retired navy + serif look, said "BDDK · Sector
+Analytics", came in English only, and contradicted itself: the cover's loan
+growth was 34.6% and the credit slide's headline 32.7%.
+
+- Cause: the cover tiles read the monthly balance sheet (`totalLoansYoY`,
+  October 2026 on October 2025) and raw year-to-date ratios, while the slides
+  printed the legacy per-tab reads (weekly bulletin, week to 11 December 2026;
+  trailing-12-month NIM and ROE). Both figures were right for their own source
+  and date; neither date was on the slide. Same split for deposits (29.1% vs
+  25.3%), ROE (25.2% vs 27.1%) and NIM (5.03% vs 5.13%).
+- Fix: `presentation-data.ts` now builds every figure with `analyseAt`, the
+  function the home page calls, and names the bulletin date beside it; the
+  reads and `metrics.ts` calls are gone from the deck. `presentation-data.test.ts`
+  asserts the deck's analysis equals the home page's for every measure.
+- Structure, for the reader of a monthly sector outlook: cover with both
+  bulletin dates, six key findings, bank-group scorecard, five chapter slides
+  (headline, three-year chart, Who moved?, the chapter's other measures), sources.
+  Front Page tokens and Familjen Grotesk (`web/public/fonts/`); TR default, EN via
+  `?lang=en`; `?asof=` for a past month.
+- Checked: rendered all 70 view months from January 2021 to October 2026 in both
+  languages (real series from `/api/v1`) and measured every slide for text
+  outside the slide, truncated labels, headlines over two lines and content
+  running into the footer: none.
+
 ### 2026-12-19 — Charts no longer jump under the pointer
 
 Salim saw charts change shape when the pointer moved over them, on many pages:

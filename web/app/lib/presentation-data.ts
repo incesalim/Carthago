@@ -1,113 +1,117 @@
 /**
- * Presentation data — assembles the deck's content by reusing the dashboard's
- * OWN metric functions (metrics.ts) + the deterministic reads (reads.ts), so the
- * KPI tiles and trend charts carry the exact same numbers the site plots. No
- * metric is re-derived here; this module only fetches series and picks the last
- * value / chart points. Consumed by app/api/presentation/route.ts.
+ * Presentation data — the sector deck's content, computed by the SAME engine as
+ * the home page and the chapter openings (lib/front-data.ts + lib/findings.ts).
+ *
+ * Why this module is small: the deck used to assemble its own figures from
+ * metrics.ts and the legacy per-tab "reads", and the two disagreed in print —
+ * the cover's loan growth (monthly balance sheet, October) was 34.6% while the
+ * credit slide's headline (weekly bulletin, December) said 32.7%, with neither
+ * date on the page. Now every figure, headline and comparison in the deck is an
+ * `Analysis` from `analyseAt`, the function the home page calls, at the same
+ * view month and against a year earlier. The deck can therefore only say what
+ * carthago.app says, and it names the bulletin date beside each figure.
+ *
+ * `buildDeckModel` is pure (tests: presentation-data.test.ts); the route calls
+ * `presentationData`, which reads D1 through `loadFrontSeries`.
  */
-import type { DeckChart, DeckData, DeckSection, DeckVital } from "./presentation-deck";
-import { computeReads } from "./reads";
-import {
-  BANK_TYPES,
-  WEEKLY_BANK_TYPES,
-  ratioCar,
-  ratioLdr,
-  ratioNim,
-  ratioNpl,
-  ratioRoe,
-  totalAssetsYoY,
-  totalDepositsYoY,
-  totalLoansYoY,
-  weeklyGrowth,
-} from "./metrics";
-import { fxNopToCapital } from "./market-risk";
-import { LDR_PUBLISHED } from "./ldr";
+import { CHAPTERS } from "@/app/components/front/chapters";
+import { analyseAt, loadFrontSeries, type FrontSeries } from "./front-data";
+import { FRONT_MEASURES, MEASURES, type Analysis, type Locale, type Measure } from "./findings";
 
-const S = [BANK_TYPES.SECTOR];
-const WS = [WEEKLY_BANK_TYPES.SECTOR];
+type L2 = Record<Locale, string>;
 
-type Row = { period: string; value: number | null };
-type Point = { period: string; value: number };
-
-/** Non-null, sorted-ascending chart points from a metric series. */
-function pts(rows: Row[]): Point[] {
-  return rows
-    .filter((r): r is Point => r.value != null)
-    .map((r) => ({ period: r.period, value: r.value }))
-    .sort((a, b) => a.period.localeCompare(b.period));
+export interface DeckChapterSpec {
+  id: string;
+  path: string;
+  title: L2;
+  measures: readonly string[];
 }
 
-function lastVal(p: Point[]): number | null {
-  return p.length ? p[p.length - 1].value : null;
+/** Chapters in the site's sector order (Nav: credit, funding, asset quality, capital, profitability). */
+export const DECK_CHAPTERS: readonly DeckChapterSpec[] = [
+  { id: "credit", path: CHAPTERS.credit.path, title: CHAPTERS.credit.crumb, measures: CHAPTERS.credit.measures },
+  { id: "funding", path: CHAPTERS.funding.path, title: CHAPTERS.funding.crumb, measures: CHAPTERS.funding.measures },
+  { id: "asset-quality", path: "/asset-quality", title: { en: "Asset quality", tr: "Aktif kalitesi" }, measures: ["npl", "cov"] },
+  { id: "capital", path: CHAPTERS.capital.path, title: CHAPTERS.capital.crumb, measures: CHAPTERS.capital.measures },
+  { id: "profitability", path: CHAPTERS.profitability.path, title: CHAPTERS.profitability.crumb, measures: CHAPTERS.profitability.measures },
+];
+
+/** Rows of the bank-group scorecard, in chapter order. */
+export const SCORE_MEASURES = ["credit", "deposits", "ldr", "npl", "cov", "car", "nim", "roe"] as const;
+
+/** Old per-tab slugs (`?tabs=`) mapped onto the chapters that absorbed them. */
+const TAB_ALIASES: Record<string, string> = { deposits: "funding", liquidity: "funding", "market-risk": "funding" };
+
+export interface DeckChapter {
+  spec: DeckChapterSpec;
+  lead: Analysis;
+  others: Analysis[];
 }
 
-/** A chart only if it has enough points to draw a line. */
-function chart(label: string, unit: string, p: Point[]): DeckChart | undefined {
-  return p.length >= 3 ? { label, unit, points: p } : undefined;
+export interface DeckModel {
+  locale: Locale;
+  /** The view month (monthly bulletin), 'YYYY-MM'. */
+  month: string;
+  /** Whether `month` is the newest month in the data (weekly measures then run to their newest week). */
+  latest: boolean;
+  /** Newest weekly-bulletin date any weekly figure in the deck stands on, or null. */
+  week: string | null;
+  /** The home page's six measures, in the home page's band order. */
+  summary: Analysis[];
+  score: Analysis[];
+  chapters: DeckChapter[];
+  /** Every measure the deck prints, for the sources slide: chapter order, then any the chapters leave out. */
+  measures: Measure[];
 }
 
-export async function presentationData(): Promise<DeckData> {
-  const [reads, assetsYoY, loansYoY, depositsYoY, nim, creditWk, depositWk, npl, car, roe, ldr, nop] =
-    await Promise.all([
-      computeReads(),
-      totalAssetsYoY(S),
-      totalLoansYoY(S),
-      totalDepositsYoY(S),
-      ratioNim(S),
-      weeklyGrowth("krediler", "1.0.1", "TOTAL", 52, WS, 104),
-      weeklyGrowth("mevduat", "4.0.1", "TOTAL", 52, WS, 104),
-      ratioNpl(S),
-      ratioCar(S),
-      ratioRoe(S),
-      ratioLdr(S),
-      fxNopToCapital().catch(() => [] as Row[]),
-    ]);
+export function deckMeasureIds(chapters: readonly DeckChapterSpec[] = DECK_CHAPTERS): string[] {
+  return [...new Set<string>([...chapters.flatMap((c) => c.measures), ...FRONT_MEASURES, ...SCORE_MEASURES])];
+}
 
-  const p = {
-    creditWk: pts(creditWk),
-    depositWk: pts(depositWk),
-    npl: pts(npl),
-    car: pts(car),
-    roe: pts(roe),
-    ldr: pts(ldr),
-    nop: pts(nop),
-    assetsYoY: pts(assetsYoY),
-    loansYoY: pts(loansYoY),
-    depositsYoY: pts(depositsYoY),
-    nim: pts(nim),
+/** Resolve `?tabs=a,b` to chapter specs (unknown slugs dropped, aliases folded, order kept). */
+export function selectChapters(tabs: string | null | undefined): DeckChapterSpec[] {
+  if (!tabs) return [...DECK_CHAPTERS];
+  const byId = new Map(DECK_CHAPTERS.map((c) => [c.id, c]));
+  const ids = tabs.split(",").map((t) => t.trim()).filter(Boolean).map((t) => TAB_ALIASES[t] ?? t);
+  return [...new Set(ids)].map((id) => byId.get(id)).filter((c): c is DeckChapterSpec => c !== undefined);
+}
+
+/**
+ * Everything the deck prints for one view month. `month` must be one of
+ * `fs.months` (the route falls back to the latest); comparisons are a year
+ * earlier, as on the home page by default.
+ */
+export function buildDeckModel(fs: FrontSeries, month: string, locale: Locale, chapters: readonly DeckChapterSpec[] = DECK_CHAPTERS): DeckModel {
+  const cache = new Map<string, Analysis>();
+  const at = (id: string) => {
+    let a = cache.get(id);
+    if (!a) { a = analyseAt(fs, id, month, "yoy"); cache.set(id, a); }
+    return a;
   };
-
-  const charts: Record<string, DeckChart | undefined> = {
-    credit: chart("Loan growth · y/y %", "%", p.creditWk),
-    deposits: chart("Deposit growth · y/y %", "%", p.depositWk),
-    "asset-quality": chart("NPL ratio · %", "%", p.npl),
-    capital: chart("Capital adequacy · %", "%", p.car),
-    profitability: chart("Return on equity · %", "%", p.roe),
-    liquidity: chart("Loan-to-deposit · %", "%", p.ldr),
-    "market-risk": chart("FX net open position · % of capital", "%", p.nop),
+  const summary = FRONT_MEASURES.map(at);
+  const score = SCORE_MEASURES.map(at);
+  const deckChapters = chapters.map((spec) => {
+    const [lead, ...others] = spec.measures.map(at);
+    return { spec, lead, others };
+  });
+  const weeks = [...cache.values()].filter((a) => a.m.freq === "W" && a.last).map((a) => a.last!.period).sort();
+  return {
+    locale,
+    month,
+    latest: month === fs.latest,
+    week: weeks.at(-1) ?? null,
+    summary,
+    score,
+    chapters: deckChapters,
+    measures: deckMeasureIds(chapters).map((id) => MEASURES[id]),
   };
+}
 
-  const sections: DeckSection[] = reads.map((r) => ({
-    tab: r.tab,
-    headline: r.takeaway.headline,
-    items: r.takeaway.items.map((i) => i.text),
-    chart: charts[r.tab],
-  }));
-
-  const vitals: DeckVital[] = [
-    { label: "Assets · y/y", value: lastVal(p.assetsYoY), unit: "%", decimals: 1 },
-    { label: "Loans · y/y", value: lastVal(p.loansYoY), unit: "%", decimals: 1 },
-    { label: "Deposits · y/y", value: lastVal(p.depositsYoY), unit: "%", decimals: 1 },
-    { label: "NPL ratio", value: lastVal(p.npl), unit: "%", decimals: 2 },
-    { label: "Capital adequacy", value: lastVal(p.car), unit: "%", decimals: 1 },
-    { label: "Net interest margin", value: lastVal(p.nim), unit: "%", decimals: 2 },
-    { label: "Return on equity", value: lastVal(p.roe), unit: "%", decimals: 1 },
-    { label: LDR_PUBLISHED.label, value: lastVal(p.ldr), unit: "%", decimals: 1 },
-  ];
-
-  const asOf =
-    reads.find((r) => r.tab === "overview")?.takeaway.asOf ??
-    (p.npl.length ? p.npl[p.npl.length - 1].period : "");
-
-  return { asOf, sections, vitals };
+/** Read the series once and build the model; null when the database holds no month yet. */
+export async function presentationData(opts: { locale: Locale; asof?: string | null; tabs?: string | null }): Promise<DeckModel | null> {
+  const chapters = selectChapters(opts.tabs);
+  const fs = await loadFrontSeries({ measures: deckMeasureIds(chapters) });
+  if (!fs.latest) return null;
+  const month = opts.asof && fs.months.includes(opts.asof) ? opts.asof : fs.latest;
+  return buildDeckModel(fs, month, opts.locale, chapters);
 }

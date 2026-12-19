@@ -1,20 +1,23 @@
-"""Quick presentation generator — the sector "Read" as a PDF slide deck.
+"""Presentation generator — the monthly sector deck as a PDF.
 
 Thin CLI wrapper: fetches the fully-rendered deck HTML from the dashboard's
-`/api/presentation` route (the single source of truth — dark title slide, KPI
-vitals, one slide per tab with a trend chart, methodology; built by
-web/app/lib/presentation-deck.ts off the site's own metric functions), then
-prints it to PDF with a headless Chrome/Edge. The route can't produce a PDF
+`/api/presentation` route (the single source of truth — cover, key findings,
+bank-group scorecard, one slide per chapter, sources; figures from the home
+page's engine via web/app/lib/presentation-data.ts, laid out by
+web/app/lib/presentation-deck.ts), then prints it to PDF with a headless
+Chrome/Edge. The route can't produce a PDF
 itself (Workers can't run headless Chrome); this script is that render step for
 an unattended file. In the browser, use /admin → Presentation → Generate PDF.
 
-Output lands in reports/ (gitignored): presentation-YYYY-MM-DD.pdf + .html.
+Output lands in reports/ (gitignored): presentation-YYYY-MM-DD-<lang>.pdf + .html.
 
 Usage:
   python scripts/generate_presentation.py                 # fetch live → PDF
   python scripts/generate_presentation.py --open          # ...and open the PDF
   python scripts/generate_presentation.py --html-only     # save the HTML only
-  python scripts/generate_presentation.py --tabs overview,capital,profitability
+  python scripts/generate_presentation.py --lang en           # English (default tr)
+  python scripts/generate_presentation.py --asof 2026-06      # a past month
+  python scripts/generate_presentation.py --tabs credit,capital,profitability
   python scripts/generate_presentation.py --title "Q1 Board Pack" --out deck.pdf
   python scripts/generate_presentation.py --file deck.html   # print a local HTML
 
@@ -40,9 +43,11 @@ sys.stdout.reconfigure(encoding="utf-8")
 DEFAULT_SITE = "https://carthago.app"
 
 
-def fetch_html(site: str, tabs: str | None, title: str | None) -> str:
+def fetch_html(site: str, tabs: str | None, title: str | None, lang: str = "tr", asof: str | None = None) -> str:
     """Pull the rendered deck HTML from /api/presentation."""
-    params = {}
+    params = {"lang": lang}
+    if asof:
+        params["asof"] = asof
     if tabs:
         params["tabs"] = tabs
     if title:
@@ -96,6 +101,7 @@ def render_pdf(browser: str, html_path: Path, pdf_path: Path) -> None:
             "--no-first-run",
             f"--user-data-dir={profile}",
             "--no-pdf-header-footer",
+            "--virtual-time-budget=15000",  # let the web fonts load before printing
             f"--print-to-pdf={pdf_path}",
             html_path.as_uri(),
         ]
@@ -124,7 +130,10 @@ def main() -> int:
     ap.add_argument("--site", default=os.environ.get("SITE_URL") or DEFAULT_SITE)
     ap.add_argument("--file", help="Print a local deck HTML instead of fetching.")
     ap.add_argument("--out", help="Output PDF path (default reports/presentation-<date>.pdf).")
-    ap.add_argument("--tabs", help="Comma-separated section slugs to include/reorder.")
+    ap.add_argument("--lang", choices=["tr", "en"], default="tr", help="Deck language (default tr).")
+    ap.add_argument("--asof", help="View month YYYY-MM (default: the latest).")
+    ap.add_argument("--tabs", help="Comma-separated chapter slugs to include/reorder "
+                    "(credit, funding, asset-quality, capital, profitability).")
     ap.add_argument("--title", help="Override the deck title.")
     ap.add_argument("--html-only", action="store_true", help="Save the HTML, skip the PDF.")
     ap.add_argument("--browser", help="Path to a Chrome/Edge/Chromium binary.")
@@ -132,11 +141,11 @@ def main() -> int:
     args = ap.parse_args()
 
     html = Path(args.file).read_text(encoding="utf-8") if args.file else fetch_html(
-        args.site, args.tabs, args.title
+        args.site, args.tabs, args.title, args.lang, args.asof
     )
 
     gen = date.today().isoformat()
-    out_pdf = Path(args.out) if args.out else REPO / "reports" / f"presentation-{gen}.pdf"
+    out_pdf = Path(args.out) if args.out else REPO / "reports" / f"presentation-{gen}-{args.lang}.pdf"
     out_pdf = out_pdf.resolve()
     out_pdf.parent.mkdir(parents=True, exist_ok=True)
     out_html = out_pdf.with_suffix(".html")

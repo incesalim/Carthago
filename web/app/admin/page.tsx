@@ -596,11 +596,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <div>
             <h3 className="text-[14px] font-semibold text-foreground">Sector deck</h3>
             <p className="mb-2 mt-1 text-[13px] leading-relaxed text-muted-foreground">
-              Board-style slides of the sector Read, built from the live dashboard.
+              The monthly sector outlook as nine slides, from the same figures as the home page.
             </p>
-            <span className="flex gap-4 text-[13px]">
-              <a href="/api/presentation?print=1" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Generate PDF</a>
-              <a href="/api/presentation" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Preview</a>
+            <span className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+              <a href="/api/presentation?lang=tr&print=1" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">PDF · Türkçe</a>
+              <a href="/api/presentation?lang=en&print=1" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">PDF · English</a>
+              <a href="/api/presentation?lang=tr" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Preview</a>
             </span>
           </div>
           <div>

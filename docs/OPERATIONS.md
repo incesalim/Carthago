@@ -866,35 +866,34 @@ without a mark; mark a bank tag that is not a list row `data-bank-mark-skip`.
 
 ### Generate a presentation deck (PDF)
 
-A one-command board-style "sector read-out" as a PDF slide deck — a dark title
-slide, a KPI vitals slide (stat tiles), one slide per T1 tab (headline + driver
-bullets + a trend chart), and a methodology slide:
+The monthly sector outlook as a nine-slide PDF — cover, key findings, bank-group
+scorecard, one slide per chapter, sources — in Turkish (default) or English:
 
 ```
-# Fetch the rendered deck → PDF (reports/presentation-<date>.pdf):
+# Fetch the rendered deck → PDF (reports/presentation-<date>-<lang>.pdf):
 python scripts/generate_presentation.py --open
-# Save the HTML only (open it and Ctrl+P → Save as PDF):
-python scripts/generate_presentation.py --html-only
-# A subset / reorder of sections, custom title / output path:
-python scripts/generate_presentation.py --tabs overview,capital,profitability
+python scripts/generate_presentation.py --lang en
+# A past month, or only some chapters, custom title / output path:
+python scripts/generate_presentation.py --asof 2026-06
+python scripts/generate_presentation.py --tabs credit,capital,profitability
 python scripts/generate_presentation.py --title "Q1 Board Pack" --out ~/deck.pdf
-# Print a local HTML you already have:
+# Save the HTML only (open it and Ctrl+P → Save as PDF), or print a local HTML:
+python scripts/generate_presentation.py --html-only
 python scripts/generate_presentation.py --file deck.html
 ```
 
 The generator (`scripts/generate_presentation.py`) is a **thin wrapper**: it
-`GET`s the fully-rendered deck HTML from `/api/presentation` (the single source
-of truth — `web/app/lib/presentation-deck.ts` off
-`web/app/lib/presentation-data.ts`, which reuses the dashboard's **own**
-`metrics.ts` functions, so tiles and charts carry the site's exact numbers — no
-re-derivation, no drift), then prints it to PDF with a **headless Chrome/Edge**
-`--print-to-pdf` (auto-detected; `--browser <path>` or `CHROME_PATH` to override
-— no new dependency). The route can't produce a PDF itself (Workers can't run
-headless Chrome); this script is that render step. Output goes to `reports/`
-(gitignored). `--tabs` / `--title` pass straight through as query params.
+`GET`s the rendered deck HTML from `/api/presentation` (the single source of
+truth — `web/app/lib/presentation-deck.ts` off `web/app/lib/presentation-data.ts`,
+which takes every figure from `analyseAt`, the home page's engine) and prints it
+with a **headless Chrome/Edge** `--print-to-pdf` (auto-detected; `--browser
+<path>` or `CHROME_PATH` to override — no new dependency). The route can't
+produce a PDF itself (Workers can't run headless Chrome). Output goes to
+`reports/` (gitignored). `--lang` / `--asof` / `--tabs` / `--title` pass
+straight through as query params.
 
-The **in-dashboard button** does the same without the CLI: `/admin` →
-**Presentation** → **Generate PDF** opens `GET /api/presentation?print=1` and the
+The **in-dashboard links** do the same without the CLI: `/admin` → **Sector
+deck** → **PDF · Türkçe** / **PDF · English** open `?lang=…&print=1` and the
 browser print dialog (Save as PDF). See [ADMIN.md](ADMIN.md) §Presentation deck.
 
 ### Release publication and rollback
