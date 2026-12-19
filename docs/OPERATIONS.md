@@ -860,6 +860,9 @@ export the symbol from the bank's site, centre it on white at 64×64, add the
 ticker to `web/app/lib/bank-marks.ts`, and update the sources file.
 `bank-marks.test.ts` fails if a bank in `bank_names.ts` has no mark or a PNG is
 unlisted.
+`web/scripts/check-bank-marks.mjs` (daily, in `healthcheck.yml`'s hover-shift
+job) fails when a list of three or more bank rows on the live site has a row
+without a mark; mark a bank tag that is not a list row `data-bank-mark-skip`.
 
 ### Generate a presentation deck (PDF)
 
