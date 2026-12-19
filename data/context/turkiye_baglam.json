@@ -25,7 +25,9 @@
       "bddk_duyuru": "BDDK duyuru/basın açıklaması",
       "tcmb_duyuru": "TCMB Basın Duyurusu (yıl-numara; URL Türkçe yıl listesi)",
       "evds": "TCMB EVDS serisi",
-      "ikincil": "haber veya ikincil yayın"
+      "ikincil": "haber veya ikincil yayın",
+      "yabanci_kurum": "yabancı kurumun kendi resmî metni (Fed, ECB…); yalnızca küresel kayıtlarda",
+      "carthago": "Carthago repo belgesi (yalnızca profil ve veri notlarında, bizim verimizin nasıl tutulduğu için)"
     },
     "affects": {
       "kredi_tl": "TL krediler",
@@ -65,6 +67,175 @@
       "istatistik": "istatistik yöntemi"
     }
   },
+  "profile": [
+    {
+      "id": "profil-para-politikasi",
+      "topic": "Para politikası çerçevesi",
+      "text": "Politika faizi bir hafta vadeli repo ihale faizidir; TCMB gecelik borç alma ve borç verme faizleriyle bir koridor kullanır (Aralık 2026: %36, koridor %34,5–39). Faiz, ara hedeflerle uyumlu dezenflasyon yoluna göre toplantı bazında belirlenir. Şok dönemlerinde TCMB repoyu durdurup fonlamayı gecelik borç verme faizinden yapar, bu yüzden fiili fonlama maliyeti politika faizinden yüksek olabilir.",
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-53 (PPK kararı, 10.12.2026)",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır).",
+      "related": [
+        "2025-03-19-mart-2025-soku",
+        "2026-03-01-bolgesel-catisma-soku"
+      ]
+    },
+    {
+      "id": "profil-idari-yonlendirme",
+      "topic": "Kredi ve mevduatın idari yönlendirilmesi",
+      "text": "Kredi ve mevduat fiyatları ile hacimleri piyasa kadar düzenlemeyle de belirlenir: TCMB kredi büyüme sınırları, zorunlu karşılık oranları ve faizlendirmesi; BDDK risk ağırlıkları, vade, kart taksit ve asgari ödeme kuralları. Bu yüzden bankalar arası büyüme farkları dardır ve basamaklı değişimler çoğunlukla bir kurala denk gelir; bir sıçramayı banka performansına bağlamadan önce olay listesine bakılmalıdır.",
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-21 (8 haftalık kredi büyüme sınırları)",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Duyurusu 17.12.2026",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/4326"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır).",
+      "related": [
+        "2023-07-25-kredi-buyume-sinirlari",
+        "2023-07-25-kkm-zk",
+        "2026-12-17-bddk-aralik-paketi"
+      ]
+    },
+    {
+      "id": "profil-muhasebe-raporlama",
+      "topic": "Muhasebe ve raporlama",
+      "text": "Banka tabloları nominaldir: BDDK bankaların 2023, 2024 ve 2025 tablolarında enflasyon muhasebesi (TMS 29) uygulamamasına karar verdi. Mali yıl takvim yılıdır; bankalar BDDK formatında üç aylık denetim/sınırlı denetim raporu yayımlar. Yüksek enflasyonda nominal ROE reel getiri değildir; enflasyonla karşılaştırarak okunmalıdır.",
+      "sources": [
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 12.12.2023, 10744",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1208"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 05.12.2024, 11021",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1260"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 18.12.2025, 11340"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "10744 ve 11021 BDDK metninden, 11340 ikincil yayından okundu.",
+      "related": [
+        "2023-12-12-enflasyon-muhasebesi"
+      ]
+    },
+    {
+      "id": "profil-dolarizasyon",
+      "topic": "Dolarizasyon",
+      "text": "Mevduatın önemli bir kısmı dövizdir ve politika uzun süre TL payını artırmaya yöneldi. 2021–2025 arasında KKM, BDDK verisinde TL mevduat içinde sayıldı; yeni KKM açılışı 23.08.2025'te durdu. Döviz krediler 2018'den beri döviz geliri olmayan firmalara kısıtlı, 2024'ten beri büyüme sınırına tabidir.",
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-31 (KKM istatistikleri EVDS'te)",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2025-45 (KKM açılışlarının sona ermesi)",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2025"
+        },
+        {
+          "type": "evds",
+          "ref": "EVDS TP.HPBITABLO4.4 (hanehalkı ABD doları mevduatı)",
+          "url": "https://evds3.tcmb.gov.tr"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır).",
+      "related": [
+        "2021-12-20-kkm-baslangic",
+        "2024-08-29-kkm-cikis",
+        "2018-01-25-karar-32-yp-kredi",
+        "2024-05-23-yp-kredi-sinirlari"
+      ]
+    },
+    {
+      "id": "profil-dis-fonlama",
+      "topic": "Bankaların dış fonlaması",
+      "text": "Bankalar yurt dışından sendikasyon kredisi ve tahvil ile borçlanır; kısa vadeli dış borç ve çevirme oranı küresel faizlere ve Türkiye risk algısına duyarlıdır. Dış borç istatistiklerini 2026'dan itibaren TCMB derliyor.",
+      "sources": [
+        {
+          "type": "evds",
+          "ref": "EVDS TP.BRUTDBORCOZEL.G3 (bankaların dış kredi ve tahvilleri, toplam)",
+          "url": "https://evds3.tcmb.gov.tr"
+        },
+        {
+          "type": "evds",
+          "ref": "EVDS TP.BRUTDBORCOZEL.G17 (kısa vadeli)",
+          "url": "https://evds3.tcmb.gov.tr"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-09 (dış borç istatistiklerinin TCMB'ye geçmesi)",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "Seriler EVDS'ten; istatistik değişikliği TCMB duyurusundan.",
+      "related": [
+        "2026-02-20-dis-borc-istatistigi-tcmb",
+        "2026-06-11-kuresel-yeniden-sikilasma"
+      ]
+    },
+    {
+      "id": "profil-enerji-ithalati",
+      "topic": "Enerji bağımlılığı",
+      "text": "Türkiye net enerji ithalatçısıdır; petrol ve gaz fiyatı şokları cari dengeye, kura ve enflasyona, oradan faiz yoluna geçer. 2022 ve 2026 enerji şokları bu kanalla bankacılığı etkiledi.",
+      "sources": [
+        {
+          "type": "evds",
+          "ref": "EVDS TP.HARICCARIACIK.K7 (enerji dengesi)",
+          "url": "https://evds3.tcmb.gov.tr"
+        },
+        {
+          "type": "evds",
+          "ref": "EVDS TP.BRENTPETROL.EUBP (Brent)",
+          "url": "https://evds3.tcmb.gov.tr"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2022-19 (PPK özeti)",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2022"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "Seriler EVDS'ten, etki TCMB metninden.",
+      "related": [
+        "2022-02-24-rusya-ukrayna-enerji-soku",
+        "2026-02-28-iran-savasi-enerji-soku"
+      ]
+    },
+    {
+      "id": "profil-banka-gruplari",
+      "topic": "Banka grupları",
+      "text": "BDDK bankaları faaliyet türüne göre mevduat, katılım ve kalkınma-yatırım bankaları; sahipliğe göre kamu, özel ve yabancı olarak gruplar. Kamu bankaları politika amaçlı kredi genişlemesinde (ör. 2019–2020) öne çıkar; banka bazında karşılaştırmada grup ortalaması esas alınmalıdır. Carthago'daki sınıflama PROJECT_STATE'te tutulur.",
+      "sources": [
+        {
+          "type": "carthago",
+          "ref": "docs/PROJECT_STATE.md (Bank-type taxonomy bölümü)"
+        }
+      ],
+      "verification": "ikincil",
+      "verification_note": "Grup tanımı Carthago sınıflamasından; kamu bankalarının 2019–2020 rolü genel bilgi."
+    }
+  ],
   "regimes": [
     {
       "id": "rejim-2018-08-kur-soku",
@@ -348,6 +519,42 @@
       "id": "kapsam-resmi-gazete",
       "from": "2026-11-27",
       "what": "Resmî Gazete hattı (regulation_events): yalnızca TCMB veya BDDK adını taşıyan belgeler."
+    },
+    {
+      "id": "not-haftalik-birim",
+      "from": "2019-11-22",
+      "what": "BDDK haftalık bülten değerleri milyon TL'dir.",
+      "source": {
+        "type": "carthago",
+        "ref": "docs/PROJECT_STATE.md (weekly_series)"
+      }
+    },
+    {
+      "id": "not-evds-faiz-sektor",
+      "from": "2018-01-01",
+      "what": "EVDS kredi ve mevduat faizleri yalnızca sektör düzeyindedir; banka bazında faiz yoktur (banka bazında yalnızca ilan edilen oranlar, 2026-07'den).",
+      "source": {
+        "type": "carthago",
+        "ref": "docs/PROJECT_STATE.md (evds_series, bank_advertised_rates)"
+      }
+    },
+    {
+      "id": "not-kar-zarar-satirlari",
+      "from": "2022-01-01",
+      "what": "Banka denetim raporlarında kâr/zarar satır numaraları bankaya göre değişir; net kâr gibi satırlar bank_audit_pl_roles üzerinden okunmalıdır.",
+      "source": {
+        "type": "carthago",
+        "ref": "docs/PROJECT_STATE.md (bank_audit_pl_roles)"
+      }
+    },
+    {
+      "id": "not-null-sifir",
+      "from": "2022-01-01",
+      "what": "Açıklanmamış bir kalem (null) sıfır değildir; analiz null'u sıfır gibi kullanmamalıdır.",
+      "source": {
+        "type": "carthago",
+        "ref": "AGENTS.md (null is not 0)"
+      }
     }
   ],
   "events": [
@@ -464,6 +671,31 @@
       "verification_note": "RG künyesi ve yürürlük tarihi ikincil kaynaktan; metin okunmadı."
     },
     {
+      "id": "2018-03-21-fed-sikilasma-gp-satisi",
+      "date": "2018-03-21",
+      "kind": "sok",
+      "issuer": "Fed",
+      "title": "Küresel: 2018 Fed sıkılaştırması ve gelişen piyasalardan çıkış",
+      "summary": "Fed 2018 boyunca faiz artırıp bilançosunu küçülttü; gelişen piyasalardan sermaye çıktı, Arjantin krize girdi. Ağustos 2018'de ABD'nin Türkiye'ye yönelik yaptırım ve çelik/alüminyum vergisi kararları TL şokunu tetikledi.",
+      "affects": [
+        "kur",
+        "kredi_yp",
+        "dis_borc",
+        "politika_faizi"
+      ],
+      "analyst_note": "2018 TL şokunun küresel ayağı: aynı dönemde diğer gelişen piyasa paraları da değer kaybetti. Türkiye'ye özgü kısmı ayırmak için kuru gelişen piyasa sepetiyle karşılaştırın. İzlenecek seriler: TP.DK.USD.A, TP.BRUTDBORCOZEL.G3.",
+      "sources": [
+        {
+          "type": "ikincil",
+          "ref": "Genel bilgi (Fed 2018 kararları, ABD–Türkiye yaptırımları); birincil metin okunmadı"
+        }
+      ],
+      "verification": "ikincil",
+      "related": [
+        "2018-08-10-kur-soku"
+      ]
+    },
+    {
       "id": "2018-08-10-kur-soku",
       "date": "2018-08-10",
       "kind": "sok",
@@ -493,7 +725,8 @@
       "related": [
         "2018-08-13-bddk-swap-sinirlari",
         "2018-09-13-politika-faizi-24",
-        "2018-08-15-finansal-yeniden-yapilandirma"
+        "2018-08-15-finansal-yeniden-yapilandirma",
+        "2018-03-21-fed-sikilasma-gp-satisi"
       ]
     },
     {
@@ -892,7 +1125,39 @@
       "related": [
         "2020-03-17-covid-siniflama-esnekligi",
         "2020-03-23-syr-kur-mdm-esnekligi",
-        "2020-04-18-aktif-rasyosu"
+        "2020-04-18-aktif-rasyosu",
+        "2020-03-15-fed-sifir-faiz-swap"
+      ]
+    },
+    {
+      "id": "2020-03-15-fed-sifir-faiz-swap",
+      "date": "2020-03-15",
+      "kind": "para_politikasi",
+      "issuer": "Fed",
+      "title": "Küresel: Fed sıfır faiz, dolar swap hatları, petrolde çöküş (COVID)",
+      "summary": "Fed politika faizini sıfıra indirip varlık alımları ve merkez bankalarıyla dolar swap hatları açtı. Brent aylık ortalaması Ocak 2020'de 63,6 dolardan Nisan 2020'de 18,4 dolara düştü (EVDS).",
+      "affects": [
+        "likidite",
+        "kur",
+        "politika_faizi",
+        "dis_borc"
+      ],
+      "analyst_note": "Küresel dolar likiditesi bolluğu 2020-H2'de gelişen piyasalara dönüş getirdi; Türkiye'de bu dönem rezerv kaybı ve kamu bankası kredi genişlemesiyle çakışır. İzlenecek seriler: TP.BRENTPETROL.EUBP, TP.AB.TOPLAM.",
+      "sources": [
+        {
+          "type": "evds",
+          "ref": "EVDS TP.BRENTPETROL.EUBP (Brent, aylık)",
+          "url": "https://evds3.tcmb.gov.tr"
+        },
+        {
+          "type": "ikincil",
+          "ref": "Fed Mart 2020 kararları genel bilgi; Fed metni okunmadı"
+        }
+      ],
+      "verification": "ikincil",
+      "verification_note": "Brent seviyeleri EVDS'ten doğrulandı; Fed adımları ikincil.",
+      "related": [
+        "2020-03-11-covid-soku"
       ]
     },
     {
@@ -1346,6 +1611,64 @@
       ],
       "verification": "dogrulandi",
       "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor)."
+    },
+    {
+      "id": "2022-02-24-rusya-ukrayna-enerji-soku",
+      "date": "2022-02-24",
+      "kind": "sok",
+      "issuer": "Piyasa",
+      "title": "Küresel: Rusya–Ukrayna savaşı ve enerji şoku",
+      "summary": "Savaşla birlikte ham petrol, doğal gaz ve katı yakıt fiyatları yükseldi; TCMB bunun yurt içi fiyatlara baskısını PPK özetinde not etti (2022-19). Brent aylık ortalaması Şubat 2022'de 97,1, Mart'ta 117,2, Haziran'da 122,7 dolar (EVDS).",
+      "affects": [
+        "kur",
+        "politika_faizi",
+        "dolarizasyon",
+        "net_faiz_marji"
+      ],
+      "analyst_note": "Enerji ithalatçısı Türkiye'de cari açık ve kur baskısı 2022'de büyüdü; aynı yıl yurt içi faiz indirimleriyle birleşince enflasyon ve TL mevduattan kaçış (KKM) hızlandı. İzlenecek seriler: TP.BRENTPETROL.EUBP, TP.HARICCARIACIK.K7, TP.ODANA6.Q01.",
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2022-19 (PPK özeti, küresel gelişmeler)",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2022"
+        },
+        {
+          "type": "evds",
+          "ref": "EVDS TP.BRENTPETROL.EUBP (Brent, aylık)",
+          "url": "https://evds3.tcmb.gov.tr"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "Etki TCMB metninden, fiyatlar EVDS'ten; savaşın başlangıç tarihi genel bilgi."
+    },
+    {
+      "id": "2022-03-16-kuresel-sikilasma-dongusu",
+      "date": "2022-03-16",
+      "end": "2023-09-20",
+      "kind": "para_politikasi",
+      "issuer": "Fed",
+      "title": "Küresel: Fed ve ECB sıkılaştırma döngüsü (2022–2023)",
+      "summary": "Fed Mart 2022'de 25 baz puanla sıfır faizden çıktı, 2022'de toplam 425 baz puan artırdı ve 2023 ortasında %5 civarına ulaştı; Mart 2023 bankacılık stresi artış hızını yavaşlattı. ECB mevduat faizini 27.07.2022'de %0'a, 20.09.2023'te %4'e çıkardı.",
+      "affects": [
+        "dis_borc",
+        "kur",
+        "kredi_yp",
+        "likidite"
+      ],
+      "analyst_note": "2022'de dünya faiz artırırken TCMB faiz indirdi (%14 → %9); reel faiz farkının açılması TL'deki değer kaybının ve liralaşma araçlarının arka planıdır. Bankaların dış borç çevirme maliyeti bu dönemde yükseldi. İzlenecek seriler: TP.BRUTDBORCOZEL.G3, TP.MKNETHAR.M8, TP.DK.USD.A.",
+      "sources": [
+        {
+          "type": "yabanci_kurum",
+          "ref": "Federal Reserve, FEDS Notes 14.02.2024: The Federal Reserve's responses to the post-Covid period of high inflation",
+          "url": "https://www.federalreserve.gov/econres/notes/feds-notes/the-federal-reserves-responses-to-the-post-covid-period-of-high-inflation-20240214.html"
+        },
+        {
+          "type": "yabanci_kurum",
+          "ref": "ECB, Key ECB interest rates (mevduat imkânı faizi tarihçesi)",
+          "url": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/key_ecb_interest_rates/html/index.en.html"
+        }
+      ],
+      "verification": "dogrulandi"
     },
     {
       "id": "2022-04-23-ticari-kredi-zk",
@@ -2173,6 +2496,40 @@
       "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır)."
     },
     {
+      "id": "2024-06-12-kuresel-gevseme-dongusu",
+      "date": "2024-06-12",
+      "end": "2025-12-10",
+      "kind": "para_politikasi",
+      "issuer": "ECB",
+      "title": "Küresel: Fed ve ECB faiz indirim döngüsü (2024–2025)",
+      "summary": "ECB mevduat faizini 12.06.2024'te %4'ten %3,75'e indirdi ve 11.06.2025'te %2'ye kadar indirdi. Fed 2024 sonbaharında indirime başladı, 10.12.2025'te hedef aralığı %3,50–3,75'e indirdi. TCMB gelişmiş ülkelerin faiz indirimine devam ettiğini not etti (2024-57).",
+      "affects": [
+        "dis_borc",
+        "kur",
+        "likidite"
+      ],
+      "analyst_note": "Küresel gevşeme, Türkiye'deki sıkı para dönemiyle birleşince 2024-2025'te yabancı DİBS girişi ve bankaların dış borçlanması kolaylaştı. İzlenecek seriler: TP.BRUTDBORCOZEL.G3, TP.MKNETHAR.M8.",
+      "sources": [
+        {
+          "type": "yabanci_kurum",
+          "ref": "ECB, Key ECB interest rates (mevduat imkânı faizi tarihçesi)",
+          "url": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/key_ecb_interest_rates/html/index.en.html"
+        },
+        {
+          "type": "yabanci_kurum",
+          "ref": "Federal Reserve, FOMC açıklaması 10.12.2025",
+          "url": "https://www.federalreserve.gov/monetarypolicy/files/monetary20251210a1.pdf"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-57 (PPK özeti, küresel gelişmeler)",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "ECB ve Fed Aralık 2025 seviyeleri resmî metinden; Fed'in ilk indirim tarihi okunmadı."
+    },
+    {
       "id": "2024-06-27-basel-4-taslaklar",
       "date": "2024-06-27",
       "kind": "ihtiyati",
@@ -2484,6 +2841,36 @@
       "verification_note": "TCMB adımları duyurulardan okundu; siyasi olay ikincil."
     },
     {
+      "id": "2025-04-02-abd-gumruk-vergileri",
+      "date": "2025-04-02",
+      "kind": "sok",
+      "issuer": "Piyasa",
+      "title": "Küresel: ABD gümrük vergileri ve küresel ticaret belirsizliği",
+      "summary": "ABD'nin korumacı adımlarıyla küresel ticaret politikası belirsizliği arttı; TCMB Türkiye'nin dış ticaret ortaklarına göre ağırlıklı küresel büyüme beklentisini 2025 için %2,1'den %1,7'ye indirdi, emtia fiyatları (özellikle doğal gaz ve petrol) sert düştü (2025-28). 2026'da ABD Yüksek Mahkemesi'nin bazı vergileri iptal etmesi belirsizliği kısmen değiştirdi (2026-14).",
+      "affects": [
+        "kur",
+        "ticari_kredi"
+      ],
+      "analyst_note": "Nisan 2025'teki küresel risk iştahı kaybı, Türkiye'de Mart 2025 iç şokunun hemen ardından geldi; iki etkiyi ayırmak için gelişen piyasa göstergeleriyle karşılaştırın. İzlenecek seriler: TP.IHRACATBEC.9999, TP.BRENTPETROL.EUBP.",
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2025-28 (PPK özeti, küresel gelişmeler)",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2025"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-14 (PPK özeti, küresel gelişmeler)",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "Etki TCMB metninden; vergilerin açıklanma tarihi (02.04.2025) genel bilgi.",
+      "related": [
+        "2025-03-19-mart-2025-soku"
+      ]
+    },
+    {
       "id": "2025-05-03-yp-zk-artisi",
       "date": "2025-05-03",
       "kind": "para_politikasi",
@@ -2638,6 +3025,50 @@
       "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır)."
     },
     {
+      "id": "2026-02-28-iran-savasi-enerji-soku",
+      "date": "2026-02-28",
+      "kind": "sok",
+      "issuer": "Piyasa",
+      "title": "Küresel: ABD/İsrail–İran savaşı ve 2026 enerji şoku",
+      "summary": "Şubat sonunda başlayan savaşla küresel risk iştahı bozuldu, enerji arzı ve taşıma maliyetleri belirsizleşti, petrol ve doğal gaz fiyatları yükseldi (TCMB 2026-14). Brent aylık ortalaması Şubat 2026'da 70,9, Mart'ta 103,1, Nisan'da 117,3 dolar; Eylül–Ekim'de yeniden 114,2 ve 123,9 dolar (EVDS). Aralık 2026 PPK özeti enerji arzındaki gelişmeleri küresel para politikasının ana belirleyicisi olarak görüyor (2026-55).",
+      "affects": [
+        "kur",
+        "likidite",
+        "politika_faizi",
+        "mevduat_faizi",
+        "dis_borc"
+      ],
+      "analyst_note": "Türkiye'de TCMB'nin repo kesintisi ve rezerv kaybı (2026-03-01 kaydı) bu küresel şokun yerel yansımasıdır. Enerji faturası cari dengeyi, enflasyon beklentisini ve dolayısıyla faiz indirim yolunu etkiler (politika faizi 22.01–22.10.2026 arası %37'de kaldı). İzlenecek seriler: TP.BRENTPETROL.EUBP, TP.HARICCARIACIK.K7, TP.AB.TOPLAM, TP.MKNETHAR.M8.",
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-14 (PPK özeti, küresel gelişmeler)",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-55 (PPK özeti, küresel gelişmeler)",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        },
+        {
+          "type": "evds",
+          "ref": "EVDS TP.BRENTPETROL.EUBP (Brent, aylık)",
+          "url": "https://evds3.tcmb.gov.tr"
+        },
+        {
+          "type": "ikincil",
+          "ref": "Başlangıç tarihi: The Strait of Hormuz, 'Since the conflict began (28 Feb)'",
+          "url": "https://thehormuzstrait.com/since-the-conflict-began/"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "Etki TCMB metninden, fiyatlar EVDS'ten; başlangıç tarihi ikincil kaynaktan.",
+      "related": [
+        "2026-03-01-bolgesel-catisma-soku",
+        "2026-06-11-kuresel-yeniden-sikilasma"
+      ]
+    },
+    {
       "id": "2026-03-01-bolgesel-catisma-soku",
       "date": "2026-03-01",
       "end": "2026-08-23",
@@ -2679,7 +3110,10 @@
         }
       ],
       "verification": "dogrulandi",
-      "verification_note": "TCMB adımları duyurulardan okundu; çatışmanın tanımı ikincil."
+      "verification_note": "TCMB adımları duyurulardan okundu; çatışmanın tanımı ikincil.",
+      "related": [
+        "2026-02-28-iran-savasi-enerji-soku"
+      ]
     },
     {
       "id": "2026-05-23-kredi-sinirlari-sikilasma",
@@ -2708,6 +3142,59 @@
         "2023-07-25-kredi-buyume-sinirlari"
       ],
       "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır)."
+    },
+    {
+      "id": "2026-06-11-kuresel-yeniden-sikilasma",
+      "date": "2026-06-11",
+      "kind": "para_politikasi",
+      "issuer": "ECB",
+      "title": "Küresel: Fed ve ECB yeniden sıkılaştırma (2026)",
+      "summary": "ECB, Orta Doğu'daki savaşın yarattığı enflasyon baskısıyla 11.06.2026'da faizleri 25 baz puan artırdı (mevduat %2,25, 17.06.2026'dan), 10.09.2026'da %2,50'ye ve Aralık 2026'da %2,75'e (23.12.2026'dan) çıkardı. Fed Haziran 2026'da %3,50–3,75'te bekledi, 16.09.2026'da %3,75–4'e, 09.12.2026'da %4–4,25'e yükseltti. TCMB Aralık 2026 özetinde piyasaların gelişmiş ülkelerde artışların süreceğini fiyatladığını not etti (2026-55).",
+      "affects": [
+        "dis_borc",
+        "kur",
+        "likidite",
+        "kredi_yp"
+      ],
+      "analyst_note": "Türk bankalarının döviz cinsi dış borç ve sendikasyon yenileme maliyeti 2026-H2'de yükselir; dış borç çevirme oranı ve yabancı DİBS akımlarını bu dönemde küresel faizle birlikte okuyun. İzlenecek seriler: TP.BRUTDBORCOZEL.G3, TP.BRUTDBORCOZEL.G17, TP.MKNETHAR.M8.",
+      "sources": [
+        {
+          "type": "yabanci_kurum",
+          "ref": "ECB, Monetary policy decisions 11.06.2026",
+          "url": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260611~4d41bd5e83.en.html"
+        },
+        {
+          "type": "yabanci_kurum",
+          "ref": "ECB, Monetary policy decisions 10.09.2026",
+          "url": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260910~314e508016.en.html"
+        },
+        {
+          "type": "yabanci_kurum",
+          "ref": "ECB, Key ECB interest rates (mevduat imkânı faizi tarihçesi)",
+          "url": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/key_ecb_interest_rates/html/index.en.html"
+        },
+        {
+          "type": "yabanci_kurum",
+          "ref": "Federal Reserve, FOMC açıklaması 17.06.2026",
+          "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260617a.htm"
+        },
+        {
+          "type": "yabanci_kurum",
+          "ref": "Federal Reserve, FOMC açıklaması 16.09.2026",
+          "url": "https://www.federalreserve.gov/monetarypolicy/files/monetary20260916a1.pdf"
+        },
+        {
+          "type": "yabanci_kurum",
+          "ref": "Federal Reserve, FOMC açıklaması 09.12.2026",
+          "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-55 (PPK özeti, küresel gelişmeler)",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        }
+      ],
+      "verification": "dogrulandi"
     },
     {
       "id": "2026-09-16-fon-krizi",
