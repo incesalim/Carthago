@@ -2,10 +2,10 @@
  * Cross-bank heatmap — pure normalization + color helpers.
  *
  * NO D1 / server imports: usable from both the server page (to precompute
- * scores) and the "use client" grid components. Color is emitted as a CSS
- * `color-mix(in oklch, …)` string referencing the theme tokens in globals.css
- * (--positive / --negative / --info / --card), so cells track light/dark
- * automatically — never a hard-coded hex.
+ * scores) and the "use client" grid components. Colour is emitted as CSS
+ * referencing the theme tokens in globals.css (--heat-pos / --heat-neg /
+ * --data / --card), so cells track light/dark automatically — never a
+ * hard-coded hex.
  */
 
 export type Direction = "higher_better" | "higher_worse" | "neutral";
@@ -55,35 +55,52 @@ export function normalizeColumn(
   return out;
 }
 
-/**
- * Map a 0..1 score to a theme-aware CSS color string.
- *  - directional (default): green above the midpoint, red below, intensity
- *    growing with distance from 0.5.
- *  - neutral: a quiet low-chroma slate ramp (size / valuation metrics aren't
- *    good-or-bad, so no green↔red — and deliberately NOT a saturated hue, so it
- *    doesn't compete with the directional columns).
- *
- * The mix ceilings are deliberately LOW (26 / 12). The grid is the evidence
- * layer now — the scorecard above it carries the comparison — so colour only
- * has to sort the eye, not shout. At the old ceilings the grid was the loudest
- * object on the site, and it was loud about an ordinal (DESIGN.md rule 3 keeps
- * green/red for direction). The value is always printed in-cell, so nothing
- * depends on reading the colour.
- *
- * Uses the dedicated --heat-* tokens (purer green / softer red / slate), which
- * track light & dark via globals.css. Null score → "transparent" (cell shows a
- * muted "—").
- */
-export function scoreToColor(score: number | null, neutral = false): string {
-  if (score == null) return "transparent";
-  if (neutral) {
-    const pct = Math.min(12, Math.max(0, score * 12));
-    return `color-mix(in oklch, var(--heat-neutral) ${pct}%, var(--card))`;
-  }
-  const pct = Math.min(26, Math.abs(score - 0.5) * 52);
-  const tone = score >= 0.5 ? "var(--heat-pos)" : "var(--heat-neg)";
-  return `color-mix(in oklch, ${tone} ${pct}%, var(--card))`;
+/** A heatmap cell's fill and the ink that sits on it. */
+export interface Tile {
+  bg: string;
+  fg: string;
 }
+
+/**
+ * Map a 0..1 score to one of FIVE tiles — each a fifth of the banks shown.
+ *
+ *  - directional (default): full red, light red, grey, light green, full
+ *    green. The ends carry the token at full strength with `--card` as ink
+ *    (white on light, near-black on dark), which clears 4.5:1 in both themes;
+ *    the inner steps are 22% tints under ordinary ink.
+ *  - neutral: an ultramarine (`--data`) ramp, low to high, always under ink —
+ *    size and mix metrics have no good side, so no green or red.
+ *
+ * Five discrete steps replaced a continuous ramp capped at a 26% tint
+ * (2026-12-19): most cells read as the same pale pink, so the colour sorted
+ * nothing. Quintiles name what the colour means — "worst fifth" — and the value
+ * is still printed in every cell. Null score → null (the cell is hatched).
+ */
+export function scoreToTile(score: number | null, neutral = false): Tile | null {
+  if (score == null || !Number.isFinite(score)) return null;
+  const q = Math.min(4, Math.max(0, Math.floor(score * 5)));
+  const ink = "var(--foreground)";
+  if (neutral) {
+    const mix = [6, 12, 20, 30, 42][q];
+    return { bg: `color-mix(in oklch, var(--data) ${mix}%, var(--card))`, fg: ink };
+  }
+  switch (q) {
+    case 0:
+      return { bg: "var(--heat-neg)", fg: "var(--card)" };
+    case 1:
+      return { bg: "color-mix(in oklch, var(--heat-neg) 22%, var(--card))", fg: ink };
+    case 3:
+      return { bg: "color-mix(in oklch, var(--heat-pos) 22%, var(--card))", fg: ink };
+    case 4:
+      return { bg: "var(--heat-pos)", fg: "var(--card)" };
+    default:
+      return { bg: "color-mix(in oklch, var(--foreground) 6%, var(--card))", fg: ink };
+  }
+}
+
+/** The hatch a cell wears when the bank filed no value. */
+export const NO_DATA_FILL =
+  "repeating-linear-gradient(135deg, var(--card) 0 3px, var(--hair) 3px 4px)";
 
 /** Median of the finite values (null when empty). */
 export function median(xs: (number | null)[]): number | null {
@@ -135,4 +152,43 @@ export function formatMetricValue(
     default:
       return nf.format(value);
   }
+}
+
+/** Unit a heatmap column states once in its header, so cells carry bare numbers. */
+export function metricUnitLabel(unit: "pct" | "pts" | "trn" | "bn" | "raw" | "mult"): string {
+  switch (unit) {
+    case "pct":
+    case "pts":
+      return "%";
+    case "trn":
+      return "₺ trn";
+    case "bn":
+      return "₺ bn";
+    case "mult":
+      return "×";
+    default:
+      return "";
+  }
+}
+
+/**
+ * The number alone, in the reader's locale (`tr` → 4,00), scaled like
+ * formatMetricValue but without the unit — the column header carries it.
+ * Negative values take a true minus sign.
+ */
+export function formatMetricBare(
+  value: number | null,
+  unit: "pct" | "pts" | "trn" | "bn" | "raw" | "mult",
+  decimals: number,
+  locale: string,
+): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  const scaled =
+    unit === "pct" ? value * 100 : unit === "trn" ? value / 1e9 : unit === "bn" ? value / 1e6 : value;
+  return new Intl.NumberFormat(locale === "tr" ? "tr-TR" : "en-US", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  })
+    .format(scaled)
+    .replace("-", "−");
 }
