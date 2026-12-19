@@ -20,6 +20,14 @@ from __future__ import annotations
 
 import re
 
+# Repo-auction status, worded the ways TCMB and the model actually put it.
+# "repo auction rate" is the policy rate, not the auctions' status.
+_REPO_AUCTION_RX = r"repo auctions\b|repo auction\b(?!\s+(?:interest\s+)?rate)"
+_REPO_SUSPENDED_RX = (r"suspend|halted|paused|not (?:be )?(?:conduct|held)|"
+                      r"no longer (?:be )?(?:conduct|held)|ceased")
+_REPO_ACTIVE_RX = (r"resum|\bactive\b|reinstat|restart|"
+                   r"(?:are|is) (?:being |again )?(?:conducted|held)")
+
 # Each fact: (id, section it belongs to, the number that must appear, keywords
 # that must co-occur, the source that published it, and — where the rule was
 # revised — the superseded value, so a STALE answer is distinguishable from a
@@ -126,9 +134,14 @@ FACTS: list[dict] = [
     # --- 2026-03-01 repo auction suspension (a fact with no number). The
     # keyword accepts the ways a suspension is actually worded — "suspend"
     # alone would score a correct "auctions remain halted" bullet MISSING. ---
+    # all_keywords: the status word must sit on a line that names the repo
+    # AUCTIONS. Keyword-only, "the easing cycle was paused" scored this PASS on
+    # 2026-12-19 while another bullet said the auctions had resumed.
+    # stale_all_keywords: a line asserting the OPPOSITE status (and not the
+    # current one) is a superseded claim, stripped like a stale number.
     dict(id="repo_suspended", section="Monetary Policy Stance", value=None,
-         keywords=[r"suspend|halted|paused|not (?:be )?(?:conduct|held)|"
-                   r"no longer (?:be )?(?:conduct|held)|ceased"],
+         all_keywords=[_REPO_AUCTION_RX, _REPO_SUSPENDED_RX],
+         stale_all_keywords=[_REPO_AUCTION_RX, _REPO_ACTIVE_RX],
          stale=None,
          source="tcmb:DUY2026-11 (2026-03-01) — one-week repo auctions suspended",
          hint="the CURRENT status of one-week repo auctions (tcmb:DUY2026-11, "
@@ -298,8 +311,6 @@ def _observations_tr(it: dict) -> list[tuple[str, str | None, str, dict]]:
     return out
 
 
-_REPO_ACTIVE_KEYWORDS = [r"resum|\bactive\b|reinstat|restart|"
-                         r"(?:are|is) (?:being |again )?(?:conducted|held)"]
 
 
 def _fmt(v: str) -> str:
@@ -397,14 +408,16 @@ def refresh_facts(items: list[dict], facts: list[dict] | None = None) -> list[st
         src = f"{it['id']} ({it.get('date', '')})"
         if fid == "repo_suspended":
             active = s["value"] == "active"
-            before = (f["source"], tuple(f.get("keywords") or ()))
+            before = (f["source"], tuple(f.get("all_keywords") or ()))
             f["source"] = f"{src} — one-week repo auctions {'resumed' if active else 'suspended'}"
-            if active:
-                f["keywords"] = list(_REPO_ACTIVE_KEYWORDS)
+            cur_rx, old_rx = ((_REPO_ACTIVE_RX, _REPO_SUSPENDED_RX) if active
+                              else (_REPO_SUSPENDED_RX, _REPO_ACTIVE_RX))
+            f["all_keywords"] = [_REPO_AUCTION_RX, cur_rx]
+            f["stale_all_keywords"] = [_REPO_AUCTION_RX, old_rx]
             f["hint"] = ("the CURRENT status of one-week repo auctions "
                          f"({it['id']}, {it.get('title', '')}, and any later "
                          "release that changes it)")
-            if (f["source"], tuple(f.get("keywords") or ())) != before:
+            if (f["source"], tuple(f.get("all_keywords") or ())) != before:
                 changed.append(f"{fid}: {s['value']} per {src}")
             continue
         old = (f["value"], f["stale"])
@@ -458,6 +471,14 @@ def _is_stale_bare(fact: dict, bullet_text: str) -> bool:
     """A bullet asserting the superseded value WITHOUT the current one — the
     defect shape. A transition bullet ("reduced from 2% to 1%") carries both
     numbers and is fine."""
+    if fact.get("stale_all_keywords"):
+        # A status fact (no number): a line asserting the old status without
+        # the current one. "Resumed in August, paused again in November"
+        # carries both and is a transition, like "from 2% to 1%".
+        olds = [re.compile(p, re.I) for p in fact["stale_all_keywords"]]
+        relevant = _relevance(fact)
+        return any(all(rx.search(ln) for rx in olds) and not relevant(ln)
+                   for ln in bullet_text.splitlines() or [bullet_text])
     if not fact.get("stale"):
         return False
     relevant = _relevance(fact)

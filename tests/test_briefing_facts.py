@@ -308,3 +308,25 @@ def test_repo_status_follows_the_latest_liquidity_release():
     _, facts = _fresh(FEED_2026_12)
     assert "repo_suspended" not in {
         f["id"] for f in section_missing_facts("Monetary Policy Stance", suspended, facts)}
+
+
+def test_live_2026_12_19_repo_bullets():
+    """The 2026-12-19 briefing said the auctions had RESUMED (true in August,
+    superseded on 26 November) and the gate passed it, because "the easing
+    cycle was paused" satisfied the suspension keyword on its own."""
+    mpc = [
+        "The policy rate (one-week repo auction rate) is set at 36%.",
+        "At the Monetary Policy Committee meeting on December 10, 2026, the policy "
+        "rate was kept unchanged at 36% (the easing cycle was paused).",
+        "One-week repo auctions were resumed on August 23, 2026.",
+    ]
+    bullets = [{"text": t} for t in mpc]
+    assert "repo_suspended" in {
+        f["id"] for f in section_missing_facts("Monetary Policy Stance", bullets)}
+    assert stale_bare_indexes(bullets) == [2]
+    # A transition naming both statuses is not stale, and it satisfies the fact.
+    both = [{"text": "One-week repo auctions, resumed on 23 August, were paused "
+                     "again on 26 November 2026."}]
+    assert stale_bare_indexes(both) == []
+    assert "repo_suspended" not in {
+        f["id"] for f in section_missing_facts("Monetary Policy Stance", both)}
