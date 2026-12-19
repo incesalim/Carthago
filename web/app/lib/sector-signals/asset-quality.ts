@@ -106,7 +106,7 @@ export function evaluateAssetQualitySignals(input: AssetQualitySignalInputs): Se
   ];
 }
 
-export async function loadAssetQualitySignals(): Promise<SectorSignal[]> {
+export async function loadAssetQualityInputs(): Promise<AssetQualitySignalInputs> {
   const metrics = await import("../metrics");
   const risk = await import("../credit-risk");
   const { cpiYoYByMonth } = await import("../real-terms");
@@ -118,5 +118,9 @@ export async function loadAssetQualitySignals(): Promise<SectorSignal[]> {
     metrics.weeklySeries("krediler", LOAN_ITEMS.TOTAL, "TOTAL", sector, 156),
     cpiYoYByMonth(), risk.stageLadder(), risk.nplRollForwardAnnual(),
   ]);
-  return evaluateAssetQualitySignals({ npl, grossNpl, loans, cpiYoY, ladder, roll });
+  return { npl, grossNpl, loans, cpiYoY, ladder, roll };
+}
+
+export async function loadAssetQualitySignals(): Promise<SectorSignal[]> {
+  return evaluateAssetQualitySignals(await loadAssetQualityInputs());
 }

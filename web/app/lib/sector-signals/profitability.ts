@@ -154,11 +154,15 @@ export function evaluateProfitabilitySignals(input: ProfitabilitySignalInputs): 
   ];
 }
 
-export async function loadProfitabilitySignals(): Promise<SectorSignal[]> {
+export async function loadProfitabilityInputs(): Promise<ProfitabilitySignalInputs> {
   const metrics = await import("../metrics");
   const [roe, cpi, pnl, deposits] = await Promise.all([
     metrics.ratioRoe([metrics.BANK_TYPES.SECTOR]), metrics.evdsSeries("TP.TUKFIY2025.GENEL", 10),
     metrics.sectorPnl(), metrics.sectorDepositMix(),
   ]);
-  return evaluateProfitabilitySignals({ roe, cpi, pnl, deposits });
+  return { roe, cpi, pnl, deposits };
+}
+
+export async function loadProfitabilitySignals(): Promise<SectorSignal[]> {
+  return evaluateProfitabilitySignals(await loadProfitabilityInputs());
 }

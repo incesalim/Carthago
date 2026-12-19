@@ -36,6 +36,14 @@ on:
         type: string
         required: false
         default: ""
+      # Blank = the script's default (3 days). A wider window is the one-off
+      # backfill of the Resmî Gazete banking acts (360 = the 2026 test year);
+      # unchanged rows are skipped, so a re-run writes nothing new.
+      rg_days:
+        description: "Resmî Gazete look-back in days (blank = 3; 360 = backfill the year)"
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -109,12 +117,25 @@ jobs:
           print(f"Backed up {len(rows)} bodies -> R2 {key} ({size/1e6:.2f} MB)")
           PY
 
-      - name: Sync news (KAP + TCMB + BDDK + press + Google News)
+      - name: Sync news (KAP + TCMB + BDDK + Resmî Gazete + press + Google News)
         # Forwarded via env (never interpolated into the command line) so the
         # dispatch input is passed as one quoted argument and can't inject shell.
         env:
           KAP_DAYS: ${{ inputs.kap_days }}
+          RG_DAYS: ${{ inputs.rg_days }}
+          # A failed Resmî Gazete read is alerted (sync_news never fails the run).
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
+          if [ -n "$RG_DAYS" ]; then
+            case "$RG_DAYS" in
+              ''|*[!0-9]*) echo "rg_days must be a positive integer"; exit 1 ;;
+            esac
+            RG_ARG="--rg-days $RG_DAYS"
+            echo "== Resmî Gazete backfill window: $RG_DAYS days =="
+          else
+            RG_ARG=""
+          fi
           KAP_ARG=""
           if [ -n "$KAP_DAYS" ]; then
             case "$KAP_DAYS" in
@@ -130,7 +151,7 @@ jobs:
             echo "== refreshing bodies (source=$SRC) =="
             python scripts/sync_news.py --refresh-bodies $EXTRA $KAP_ARG
           else
-            python scripts/sync_news.py $KAP_ARG
+            python scripts/sync_news.py $KAP_ARG $RG_ARG
           fi
 
       # English titles for the Turkish TCMB/BDDK rows (the English page shows

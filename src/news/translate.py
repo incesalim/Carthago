@@ -34,7 +34,7 @@ from collections import Counter
 from src.news import kimi
 
 TARGET = "en"
-SOURCES = ("tcmb", "bddk")
+SOURCES = ("tcmb", "bddk", "resmigazete")
 OFFICIAL_TCMB = "official:tcmb"
 BATCH = 30
 

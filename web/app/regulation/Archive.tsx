@@ -36,6 +36,7 @@ const KIND_LABEL: Record<InstrumentKind, string> = {
   rate: "Rate",
   rule: "Rule",
   board: "Board",
+  licence: "Licence",
   other: "—",
   unclassified: "?",
 };
@@ -43,6 +44,7 @@ const KIND_LABEL: Record<InstrumentKind, string> = {
 const TABS = [
   { key: "instruments", label: "Rules & rates" },
   { key: "board", label: "Board decisions" },
+  { key: "licences", label: "Payment licences" },
   { key: "other", label: "Everything else" },
   { key: "all", label: "All" },
 ] as const;
@@ -53,6 +55,7 @@ function matches(row: ArchiveRow, tab: TabKey): boolean {
   if (tab === "all") return true;
   if (tab === "instruments") return row.kind === "rate" || row.kind === "rule";
   if (tab === "board") return row.kind === "board";
+  if (tab === "licences") return row.kind === "licence";
   return row.kind === "other" || row.kind === "unclassified";
 }
 

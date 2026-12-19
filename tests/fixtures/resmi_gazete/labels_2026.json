@@ -1,0 +1,480 @@
+{
+ "_comment": "Resmî Gazete 2026, labelled by hand from the full-year filter test (2,969 acts; report in the project files, resmi-gazete-suzgec-2026.md). expect = category, or null for an act the filter must drop. Subsets of the 74 kept / 9 noise / 127 near-miss lists; the TMSF fund decision is dropped by the decision of 2026-12-19 (no bank named).",
+ "rows": [
+  {
+   "title": "Türk Lirası Mevduat ve Katılma Hesaplarına Dönüşümün Desteklenmesi Hakkında Tebliğ (Sayı: 2021/14)’in Yürürlükten Kaldırılmasına Dair Tebliğ (Sayı: 2026/1)",
+   "issuer": "Türkiye Cumhuriyet Merkez Bankasından:",
+   "expect": "regulation"
+  },
+  {
+   "title": "Altın Hesaplarından Türk Lirası Mevduat ve Katılma Hesaplarına Dönüşümün Desteklenmesi Hakkında Tebliğ (Sayı: 2021/16)'in Yürürlükten Kaldırılmasına Dair Tebliğ (Sayı: 2026/2)",
+   "issuer": "Türkiye Cumhuriyet Merkez Bankasından:",
+   "expect": "regulation"
+  },
+  {
+   "title": "Zorunlu Karşılıklar Hakkında Tebliğ (Sayı: 2013/15)’de Değişiklik Yapılmasına Dair Tebliğ (Sayı: 2026/3)",
+   "issuer": "Türkiye Cumhuriyet Merkez Bankasından:",
+   "expect": "regulation"
+  },
+  {
+   "title": "Çek Defterlerinin Baskı Şekline ve Bankaların Hamile Ödemekle Yükümlü Olduğu Miktarın Belirlenmesine İlişkin Tebliğ (Sayı: 2010/2)’de Değişiklik Yapılmasına Dair Tebliğ (Sayı: 2026/4)",
+   "issuer": "Türkiye Cumhuriyet Merkez Bankasından:",
+   "expect": "regulation"
+  },
+  {
+   "title": "Bankalarca Risk Yönetimine İlişkin Kamuya Yapılacak Açıklamalar Hakkında Tebliğde Değişiklik Yapılmasına Dair Tebliğ",
+   "issuer": "Türkiye Cumhuriyet Merkez Bankasından:",
+   "expect": "regulation"
+  },
+  {
+   "title": "Bankalarca Ticari Müşterilerden Alınabilecek Ücretlere İlişkin Usul ve Esaslar Hakkında Tebliğ (Sayı: 2020/4)’de Değişiklik Yapılmasına Dair Tebliğ (Sayı: 2026/5)",
+   "issuer": "Türkiye Cumhuriyet Merkez Bankasından:",
+   "expect": "regulation"
+  },
+  {
+   "title": "Kredi Kartı İşlemlerinde Uygulanacak Azami Faiz Oranları Hakkında Tebliğ (Sayı: 2020/16)’de Değişiklik Yapılmasına Dair Tebliğ (Sayı: 2026/6)",
+   "issuer": "Türkiye Cumhuriyet Merkez Bankasından:",
+   "expect": "regulation"
+  },
+  {
+   "title": "Ödeme Hizmetleri ve Elektronik Para İhracı ile Ödeme Hizmeti Sağlayıcıları Hakkında Yönetmelikte Değişiklik Yapılmasına Dair Yönetmelik",
+   "issuer": "Türkiye Cumhuriyet Merkez Bankasından:",
+   "expect": "regulation"
+  },
+  {
+   "title": "Firmaların Yurt Dışı Kaynaklı Dövizlerinin Türk Lirasına Dönüşümünün Desteklenmesi Hakkında Tebliğ (Sayı: 2023/5)’de Değişiklik Yapılmasına Dair Tebliğ (Sayı: 2026/8)",
+   "issuer": "Türkiye Cumhuriyet Merkez Bankasından:",
+   "expect": "regulation"
+  },
+  {
+   "title": "Altın Cinsinden Fiziki Varlıkların Finansal Sisteme Kazandırılması Hakkında Tebliğ (Sayı: 2022/11)’in Yürürlükten Kaldırılmasına Dair Tebliğ (Sayı: 2026/12)",
+   "issuer": "Türkiye Cumhuriyet Merkez Bankasından:",
+   "expect": "regulation"
+  },
+  {
+   "title": "Ödeme ve Elektronik Para Kuruluşlarının Bilgi Sistemleri ile Ödeme Hizmeti Sağlayıcılarının Ödeme Hizmetleri Alanındaki Veri Paylaşım Servislerine İlişkin Tebliğde Değişiklik Yapılmasına Dair Tebliğ",
+   "issuer": "Türkiye Cumhuriyet Merkez Bankasından:",
+   "expect": "regulation"
+  },
+  {
+   "title": "Finansal Tüketicilerden Alınacak Ücretlere İlişkin Usûl ve Esaslar Hakkında Tebliğ (Sayı: 2020/7)’de Değişiklik Yapılmasına Dair Tebliğ (Sayı: 2026/15)",
+   "issuer": "Türkiye Cumhuriyet Merkez Bankasından:",
+   "expect": "regulation"
+  },
+  {
+   "title": "Ödeme ve Elektronik Para Kuruluşlarının Asgari Özkaynak Miktarlarının Yeniden Belirlenmesi ile İlgili Tebliğ",
+   "issuer": null,
+   "expect": "regulation"
+  },
+  {
+   "title": "Suç Gelirlerinin Aklanmasının ve Terörün Finansmanının Önlenmesine Dair Tedbirler Hakkında Yönetmelikte Değişiklik Yapılmasına Dair Yönetmelik (Karar Sayısı: 10945)",
+   "issuer": null,
+   "expect": "regulation"
+  },
+  {
+   "title": "Ziraat Katılım Bankası A.Ş. Tarafından Tarımsal Üretime Dair Hazine Kâr Payı Destekli Yatırım ve İşletme Finansmanı Kullandırılmasına İlişkin Kararda Değişiklik Yapılmasına Dair Karar",
+   "issuer": null,
+   "expect": "regulation"
+  },
+  {
+   "title": "Türkiye Cumhuriyeti Hazine ve Maliye Bakanlığı Mali Suçları Araştırma Kurulu Başkanlığı (MASAK) ile Vatikan Şehir Devleti Denetim ve Finansal Bilgi Otoritesi Arasında Karapara Aklama, Bağlantılı Öncül Suçlar ve Terörizmin Finansmanı Hakkında Finansal İstihbarat Değişiminde İşbirliğine Dair Mutabakat Muhtırasının Yürürlüğe Konulması Hakkında Karar (Karar Sayısı: 10970)",
+   "issuer": null,
+   "expect": "regulation"
+  },
+  {
+   "title": "193 Sayılı Gelir Vergisi Kanununun Geçici 67 nci Maddesinde Yer Alan Tevkifat Oranları Hakkında Karar (Karar Sayısı: 11107)",
+   "issuer": null,
+   "expect": "regulation"
+  },
+  {
+   "title": "Kaynak Kullanımını Destekleme Fonu Kesintisi Hakkında Karar (Karar Sayısı: 11205)",
+   "issuer": null,
+   "expect": "regulation"
+  },
+  {
+   "title": "Bankalarca Kamuya Açıklanacak Finansal Tablolar ile Bunlara İlişkin Açıklama ve Dipnotlar Hakkında Tebliğde Değişiklik Yapılmasına Dair Tebliğ",
+   "issuer": null,
+   "expect": "regulation"
+  },
+  {
+   "title": "6802 Sayılı Gider Vergileri Kanununun 34 üncü Maddesinin Beşinci Fıkrasında Belirtilen Vergi Oranının Yeniden Belirlenmesi Hakkında Karar (Karar Sayısı: 11263)",
+   "issuer": null,
+   "expect": "regulation"
+  },
+  {
+   "title": "Türkiye’de Suç Gelirlerinin Aklanması ve Terörizmin Finansmanı ile Mücadele ve Müsadere Uygulamalarında Etkinliğin Artırılması Strateji Belgesi (2026-2030) ile İlgili 2026/7 Sayılı Cumhurbaşkanlığı Genelgesi",
+   "issuer": null,
+   "expect": "regulation"
+  },
+  {
+   "title": "Ulusal Yeşil Finans Stratejisi ve Eylem Planı (2026-2029) ile İlgili 2026/8 Sayılı Cumhurbaşkanlığı Genelgesi",
+   "issuer": null,
+   "expect": "regulation"
+  },
+  {
+   "title": "Kıymetli Maden Standartları ve Rafinerileri Hakkında Tebliğ (Tebliğ No: 2023/1)’de Değişiklik Yapılmasına Dair Tebliğ (No: 2026/1)",
+   "issuer": null,
+   "expect": "regulation"
+  },
+  {
+   "title": "Türkiye Halk Bankası Anonim Şirketince Esnaf ve Sanatkârlara Hazine Faiz Destekli Yatırım ve İşletme Kredisi Kullandırılmasına İlişkin Kararda Değişiklik Yapılmasına Dair Karar (Karar Sayısı: 11648)",
+   "issuer": null,
+   "expect": "regulation"
+  },
+  {
+   "title": "Kaynak Kullanımını Destekleme Fonu Kesintisi Hakkındaki Ekli Kararın Yürürlüğe Konulması Hakkında Karar (Karar Sayısı: 12027)",
+   "issuer": null,
+   "expect": "regulation"
+  },
+  {
+   "title": "Reeskont ve Avans İşlemlerinde Uygulanacak Faiz Oranlarının Tespiti",
+   "issuer": null,
+   "expect": "regulation"
+  },
+  {
+   "title": "Bankacılık Düzenleme ve Denetleme Kurulunun 26/02/2026 Tarihli ve 11424 Sayılı Kararı",
+   "issuer": null,
+   "expect": "bddk_board"
+  },
+  {
+   "title": "Bankacılık Düzenleme ve Denetleme Kurulunun 12/03/2026 Tarihli ve 11432 Sayılı Kararı",
+   "issuer": null,
+   "expect": "bddk_board"
+  },
+  {
+   "title": "Bankacılık Düzenleme ve Denetleme Kurulunun 12/03/2026 Tarihli ve 11433 Sayılı Kararı",
+   "issuer": null,
+   "expect": "bddk_board"
+  },
+  {
+   "title": "Bankacılık Düzenleme ve Denetleme Kurulunun 12/03/2026 Tarihli ve 11434 Sayılı Kararı",
+   "issuer": null,
+   "expect": "bddk_board"
+  },
+  {
+   "title": "Bankacılık Düzenleme ve Denetleme Kurulunun 12/03/2026 Tarihli ve 11428 Sayılı Kararı",
+   "issuer": null,
+   "expect": "bddk_board"
+  },
+  {
+   "title": "Bankacılık Düzenleme ve Denetleme Kurulunun 11/06/2026 Tarihli ve 11470 Sayılı Kararı",
+   "issuer": null,
+   "expect": "bddk_board"
+  },
+  {
+   "title": "Bankacılık Düzenleme ve Denetleme Kurulunun 06/08/2026 Tarihli ve 11548 Sayılı Kararı",
+   "issuer": null,
+   "expect": "bddk_board"
+  },
+  {
+   "title": "Bankacılık Düzenleme ve Denetleme Kurulunun 18/09/2026 Tarihli ve 11572 Sayılı Kararı",
+   "issuer": null,
+   "expect": "bddk_board"
+  },
+  {
+   "title": "Bankacılık Düzenleme ve Denetleme Kurulunun 04/11/2026 Tarihli ve 11593 Sayılı Kararı",
+   "issuer": null,
+   "expect": "bddk_board"
+  },
+  {
+   "title": "Bankacılık Düzenleme ve Denetleme Kurulunun 17/11/2026 Tarihli ve 11601 Sayılı Kararı",
+   "issuer": null,
+   "expect": "bddk_board"
+  },
+  {
+   "title": "Gönderal Elektronik Para ve Ödeme Hizmetleri A.Ş.’nin Faaliyet İzni Kapsamının Genişletilmesine İlişkin Karar",
+   "issuer": null,
+   "expect": "payment_licence"
+  },
+  {
+   "title": "Paynet Ödeme Hizmetleri A.Ş.’nin Faaliyet İzninin Kendiliğinden Sona Ermesi",
+   "issuer": null,
+   "expect": "payment_licence"
+  },
+  {
+   "title": "Vizyon Elektronik Para ve Ödeme Hizmetleri A.Ş.’nin Faaliyet İzninin İptal Edilmesine İlişkin Karar",
+   "issuer": null,
+   "expect": "payment_licence"
+  },
+  {
+   "title": "Tasfiye Halinde Mypayz Ödeme Kuruluşu A.Ş.’nin Faaliyet İzninin İptal Edilmesine İlişkin Karar",
+   "issuer": null,
+   "expect": "payment_licence"
+  },
+  {
+   "title": "Klon Ödeme Kuruluşu A.Ş.’nin Faaliyet İzninin İptal Edilmesine İlişkin Karar",
+   "issuer": null,
+   "expect": "payment_licence"
+  },
+  {
+   "title": "Hangipara Elektronik Para ve Ödeme Hizmetleri A.Ş.’ye Elektronik Para Kuruluşu Olarak Faaliyet Göstermek Üzere Faaliyet İzni Verilmesine İlişkin Karar",
+   "issuer": null,
+   "expect": "payment_licence"
+  },
+  {
+   "title": "Logo Ödeme Hizmetleri A.Ş.’ye Ödeme Kuruluşu Olarak Faaliyet Göstermek Üzere Faaliyet İzni Verilmesine İlişkin Karar",
+   "issuer": null,
+   "expect": "payment_licence"
+  },
+  {
+   "title": "Vezne24 Tahsilat Sistemleri ve Ödeme Hizmetleri A.Ş.’nin Faaliyet İzninin İptal Edilmesine İlişkin Karar",
+   "issuer": null,
+   "expect": "payment_licence"
+  },
+  {
+   "title": "TRPOS Ödeme Kuruluşu A.Ş.’nin Faaliyet İzninin İptal Edilmesine İlişkin Karar",
+   "issuer": null,
+   "expect": "payment_licence"
+  },
+  {
+   "title": "Parakolay Elektronik Para A.Ş.’nin Faaliyet İzninin İptal Edilmesine İlişkin Karar",
+   "issuer": null,
+   "expect": "payment_licence"
+  },
+  {
+   "title": "Ozan Elektronik Para A.Ş.’nin Faaliyet İzninin İptal Edilmesine İlişkin Karar",
+   "issuer": null,
+   "expect": "payment_licence"
+  },
+  {
+   "title": "Tasarruf Mevduatı Sigorta Fonu İnsan Kaynakları Yönetmeliğinde Değişiklik Yapılmasına Dair Yönetmelik",
+   "issuer": "Tasarruf Mevduatı Sigorta Fonundan:",
+   "expect": null
+  },
+  {
+   "title": "Türkiye Kalkınma Bankası Anonim Şirketi Personel Yönetmeliğinin Yürürlükten Kaldırılmasına Dair Yönetmelik (Karar Sayısı: 11043)",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Türkiye Kalkınma Bankası Anonim Şirketi Teftiş Kurulu Yönetmeliğinin Yürürlükten Kaldırılmasına Dair Yönetmelik",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Türkiye Cumhuriyet Merkez Bankası Disiplin Yönetmeliği",
+   "issuer": "Türkiye Cumhuriyet Merkez Bankasından:",
+   "expect": null
+  },
+  {
+   "title": "Türkiye Cumhuriyet Merkez Bankası Performans Değerlendirme Yönetmeliği",
+   "issuer": "Türkiye Cumhuriyet Merkez Bankasından:",
+   "expect": null
+  },
+  {
+   "title": "İller Bankası Anonim Şirketinin Sermayesinin 250.000.000.000 Türk Lirasına Çıkarılması Hakkında Karar (Karar Sayısı: 11856)",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "İller Bankası Anonim Şirketi İnsan Kaynakları Yönetmeliğinde Değişiklik Yapılmasına Dair Yönetmelik",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Türkiye Cumhuriyeti Milli Eğitim Bakanlığı ile Alman Kalkınma Bankası (KfW) Arasındaki Temiz Enerji ve Enerji Verimliliği Önlemleri Projesi Hakkında 19/3/2018 Tarihli Finansman Anlaşmasına Dair İlişik Ek Finansman Anlaşması ile 19/3/2018 Tarihli Finansman Anlaşması Hakkında Ayrı Anlaşmaya Dair Ekli Tadilat Mektubunun Onaylanması Hakkında Karar (Karar Sayısı: 12024)",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Türkiye Üniversite Hastaneleri Dayanıklılık Projesine İlişkin Olarak Uluslararası İmar ve Kalkınma Bankası ile İmzalanan Hibe Anlaşması",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Tasarruf Mevduatı Sigorta Fonu Fon Kurulunun 03/12/2026 Tarihli ve 2026/880 Sayılı Kararı",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Mal ve Hizmet Tedarikinde Geç Ödemelerde Uygulanacak Temerrüt Faiz Oranı ve Alacağın Tahsili Masrafları İçin Talep Edilebilecek Asgari Giderim Tutarı Hakkında Tebliğ",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Bireysel Emeklilik Tasarruf ve Yatırım Sisteminde Türk Parası Cinsinden Yapılan Katkı Payı Ödemeleri İçin Devlet Katkısı Oranının ve Cayma Hakkının Kullanılmaması Halinde Sağlanan İlave Devlet Katkısı Tutarının Yeniden Belirlenmesine Dair Karar (Karar Sayısı: 10811)",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Vergi Usul Kanunu Genel Tebliği (Sıra No: 590)",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Katma Değer Vergisi Genel Uygulama Tebliğinde Değişiklik Yapılmasına Dair Tebliğ (Seri No: 57)",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Sigorta Eksperleri Atama Yönetmeliği",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Muhasebat Genel Müdürlüğü Genel Tebliği (Sıra No: 99) (Parasal Sınırlar)",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Ücretsiz Seyahat Kapsamında Yapılacak Gelir Desteği Ödemesine İlişkin Usul ve Esaslar Hakkında Yönetmelikte Değişiklik Yapılmasına Dair Yönetmelik",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Altınbaş Üniversitesi Lisansüstü Eğitim ve Öğretim Yönetmeliğinde Değişiklik Yapılmasına Dair Yönetmelik",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Türkiye Sermaye Piyasaları Birliği Statüsünde Değişiklik Yapılmasına Dair Karar (Karar Sayısı: 10961)",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Yükseköğretim Kurumlarında Önlisans ve Lisans Düzeyindeki Programlar Arasında Geçiş, Çift Anadal, Yan Dal ile Kurumlar Arası Kredi Transferi Yapılması Esaslarına İlişkin Yönetmelikte Değişiklik Yapılmasına Dair Yönetmelik",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Katılım Öncesi Yardım Aracı Kırsal Kalkınma Programı (IPARD III) Kapsamında Türkiye Cumhuriyeti’ne Yapılacak Birlik Mali Yardımının Yönetimi ve Uygulanmasına İlişkin Hükümleri Tesis Eden Sektörel Anlaşma",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "2026 Yılında Kalkınma Ajanslarına Kullandırılacak Transfer Ödeneklerinin Belirlenmesi ile Bölgesel Girişim Sermayesi Uygulamalarına İlişkin Karar (Karar Sayısı: 11067)",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Sigortacılık Kanununun 30 uncu Maddesinin On İkinci ve On Beşinci Fıkralarında Yer Alan Parasal Sınırların Artırılmasına İlişkin Tebliğde Değişiklik Yapılmasına Dair Tebliğ",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Kamu İktisadi Teşebbüsleri ve Bağlı Ortaklıklarının 2026 Yılına Ait Genel Yatırım ve Finansman Programının Tespit Edilmesi Hakkındaki 17/10/2025 Tarihli ve 10501 Sayılı Cumhurbaşkanı Kararında Değişiklik Yapılmasına İlişkin Karar (Karar Sayısı: 11146)",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "193 Sayılı Gelir Vergisi Kanununun 22 nci Maddesi ve 89 uncu Maddesi ile 5520 Sayılı Kurumlar Vergisi Kanununun 5 inci Maddesi ve 10 uncu Maddesinde Yer Alan Bazı Oranların Yeniden Belirlenmesi Hakkında Karar (Karar Sayısı: 11257)",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "193 Sayılı Gelir Vergisi Kanununun 94 üncü Maddesinde Yer Alan Tevkifat Nispetlerine İlişkin 12/1/2009 Tarihli ve 2009/14592 Sayılı Bakanlar Kurulu Kararının Eki Karar ve 5520 Sayılı Kurumlar Vergisi Kanununun 15 inci Maddesinde Yer Alan Vergi Kesintisi Oranlarına İlişkin Karar (Karar Sayısı: 11344)",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Küresel Asgari Tamamlayıcı Kurumlar Vergisi Bilgilerinin Değişimine İlişkin Çok Taraflı Yetkili Makam Anlaşmasının İlişik Beyanla Onaylanması Hakkında Karar (Karar Sayısı: 11396)",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Karayolları Motorlu Araçlar Zorunlu Mali Sorumluluk Sigortası Genel Şartlarında Değişiklik Yapılmasına Dair Genel Şartlar",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Sigorta Bilgi ve Gözetim Merkezi Yönetmeliğinde Değişiklik Yapılmasına Dair Yönetmelik",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Elektronik Kimlik Bilgisini Haiz Cihazların Kayıt Altına Alınmasına Dair Yönetmelikte Değişiklik Yapılmasına İlişkin Yönetmelik",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Dış Ticaret Sermaye Şirketi Statüsü Verilmesine İlişkin Karar",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "İşsizlik Sigortası Fonu Gelirlerinin, 4447 Sayılı İşsizlik Sigortası Kanununun 48 inci Maddesinin Yedinci Fıkrasında Belirtilen Amaçlar İçin Kullanılacak Oranının Artırılmasına İlişkin Karar (Karar Sayısı: 11501)",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Gelir Vergisi Genel Tebliği (Seri No: 333)",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "İthalatta İlave Gümrük Vergisi Uygulanmasına İlişkin Kararda Değişiklik Yapılmasına Dair Karar (Karar Sayısı: 11508)",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Emlak Vergisi Kanunu Genel Tebliği (Seri No: 90)",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Zorunlu Deprem Sigortası Genel Şartlarında Değişiklik Yapılmasına Dair Genel Şartlar",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "İhracat, Transit Ticaret, İhracat Sayılan Satış ve Teslimler ile Döviz Kazandırıcı Hizmet ve Faaliyetlerde Vergi, Resim ve Harç İstisnası Hakkında Kararda Değişiklik Yapılmasına Dair Karar (Karar Sayısı: 11723)",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Borsa İstanbul A.Ş. Borsacılık Faaliyetlerine İlişkin Esaslar Yönetmeliğinde Değişiklik Yapılmasına Dair Yönetmelik",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "1416 Sayılı Kanun ve Buna Bağlı Yönetmelik Uyarınca Yurt Dışında Lisans ve Lisansüstü Öğrenim Gören Öğrencilere Yapılacak Ödemeler Hakkında Tebliğ",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Sosyal Güvenlik Kurumu İlaç Geri Ödeme Yönetmeliğinde Değişiklik Yapılmasına Dair Yönetmelik",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Türkiye Ürün İhtisas Borsasında Aracılık Faaliyetleri ile Aracıların Gözetimi ve Denetimi Hakkında Yönetmelikte Değişiklik Yapılmasına Dair Yönetmelik",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Anonim ve Limited Şirketlerin Sermayelerini Yeni Asgari Tutarlara Yükseltme Süresinin Uzatılmasına İlişkin Tebliğ",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Bütünleşik Sigortalar Hakkında Yönetmelik",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Sigorta ve Reasürans ile Emeklilik Şirketlerinin Sermaye Yeterliliklerinin Ölçülmesine ve Değerlendirilmesine İlişkin Yönetmelikte Değişiklik Yapılmasına Dair Yönetmelik",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "4749 Sayılı Kanun Kapsamında Dış Finansman Sağlanmasına İlişkin Usul ve Esaslar Hakkında Yönetmelikte Değişiklik Yapılmasına Dair Yönetmelik",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Sigortacılık Tekdüzen Hesap Planı ve İzahnamesi Hakkında Tebliğde Değişiklik Yapılmasına Dair Tebliğ",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Gelir Vergisi Genel Tebliği (Seri No: 309)’nde Değişiklik Yapılmasına Dair Tebliğ (Seri No: 336)",
+   "issuer": null,
+   "expect": null
+  },
+  {
+   "title": "Tarım Sigortaları Havuzu Tarafından 2027 Yılında Kapsama Alınacak Riskler, Ürünler ve Bölgeler ile Prim Desteği Oranlarına İlişkin Karar (Karar Sayısı: 12109)",
+   "issuer": null,
+   "expect": null
+  }
+ ]
+}

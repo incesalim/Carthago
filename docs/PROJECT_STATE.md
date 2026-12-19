@@ -137,7 +137,10 @@ rule or absent-to-zero substitution was needed.
 1,050 core-success (100%)**, and **every bank is current at 2026Q1** (zero banks behind).
 The 6 new-entrant digital / participation banks (Enpara, Colendi, Ziraat Dinamik + Dünya /
 Hayat Finans / T.O.M. Katılım) were onboarded 2026-07-11, and **Takasbank (`TAKAS`)
-2026-07-12**. Feasibility + per-bank sourcing:
+2026-07-12**. T.O.M. Katılım is **HADİ Katılım Bankası** since 2026-11-19 (KAP,
+2026-11-20); the ticker stays `TOMK`, KAP / rates / PDF-identity matchers accept both
+names, and `data/banks/bddk_audit_registry_names.json` keeps the old one because
+BDDK's BdrUyg registry still prints it (checked 2026-12-19, through 2026Q3). Feasibility + per-bank sourcing:
 [knowledge/new-banks-coverage-gap-2026-07-11.md](knowledge/new-banks-coverage-gap-2026-07-11.md).
 PDFs themselves live in R2 at
 `bddk-audit-reports/<ticker>/<TICKER>_<period>_<kind>.pdf`.
@@ -1352,6 +1355,7 @@ concurrency group), so audit failures can't stall the bulletin pipeline:
 - `.github/workflows/purge-partition.yml` — manual dispatch. Removes one `(bank, period[, kind])` from the lane via `scripts/purge_partition.py`: pull snapshot → delete locally → delete in D1 → **re-upload the snapshot** → coverage re-sync. Clearing D1 alone does not stick (the snapshot restores the rows on the next push). Leaves the R2 PDF, so the cell returns to `missing` + `pdf_present`. For extractions that pass validation but are known wrong — built for the TEB 2026Q2 unit switch. `dry_run` defaults **true** and is genuinely read-only.
 - `.github/workflows/backfill-faaliyet.yml` — manual dispatch. Fleet backfill of the Faaliyet-raporu franchise lane → `faaliyet_franchise` + `faaliyet_extractions`. The incremental refresh rides `refresh.py` (step 9, non-critical).
 - `.github/workflows/summarize-regulations.yml` — Sun 06:00 UTC. Weekly regulation briefing → `regulation_briefings` → D1. Model from `BRIEFING_LLM`: default `deepseek-flash` (`deepseek/deepseek-v4-flash` on OpenRouter via `OPEN_ROUTER_API`), or `kimi` (`KIMI_API_TOKEN`, mapped to env `KIMI_API_KEY`, the name `src/news/kimi.py` reads) — see [OPERATIONS.md](OPERATIONS.md) §Secrets. ⚠️ It failed its publication gate every week 2026-11-01 → 2026-12-13 (frozen fact checklist, 330-day window, carried TL-share bullets); fixed 2026-12-13, see [regulation_followups.md](regulation_followups.md) §G. Grounded on the TCMB annual policy baseline, pinned once a year by dispatching this workflow with `baseline_url`/`baseline_year` (the ingest must run in CI, between the snapshot pull and upload — a local run writes a DB production never reads). Runs `--require-baseline`, so an ungrounded briefing fails instead of shipping. Posts the generated briefing to Telegram (`notify_briefing()`, split across messages under Telegram's 4k cap) whenever the LLM actually runs — silent on unchanged-input weeks; `force=true` regenerates on demand. Since 2026-10-03 a section whose draft lands empty (provider returned zero bullets — observed for TL Deposit Share on 2026-09-27) falls back to last week's verified bullets instead of vanishing and failing the publication gate. Follow-ups in [regulation_followups.md](regulation_followups.md).
+- `.github/workflows/extract-regulation-rules.yml` — manual dispatch, read-only. Backtest of the model reading of TCMB rule releases (`scripts/extract_regulation_rules.py`, gates in `src/news/rule_extract.py`: literal number, continuity with the value in force, closed key lists). Uploads a report; writes nothing. Its figures reach `/regulation` only after this backtest is compared with the rule-based parsers.
 - `.github/workflows/deploy-cloudflare.yml` — **after CI goes green on `master`** (`workflow_run`, not `push` — it used to race CI). Apply D1 migrations + build + deploy dashboard.
 - **Public-API catalog** — not its own workflow: `refresh-data.yml` runs `scripts/build_api_catalog.py` + `push_to_d1.py --only-tables api_series` after every BDDK refresh, so `/api/v1` sees each new period. `api_series` is full-rebuild (no per-row timestamp), so a windowed push skips it — it must be named explicitly. See [API.md](API.md).
 - `.github/workflows/healthcheck.yml` — daily 06:00 UTC. D1 freshness check → Telegram/Discord alert if stale. Also runs `scripts/verify_chart_spec.py --alert`: re-resolves every reproduced chart in `web/app/lib/chart-specs.catalog.json` against D1 and alerts if a series goes blank (0 rows) or drifts past its `verify[]` anchor. See [REPRODUCING_CHARTS.md](REPRODUCING_CHARTS.md). Third check: `setup_telegram_webhook.py check --alert` asserts the bot webhook still targets the live origin.
@@ -2387,9 +2391,11 @@ seed for all listed banks at once (`valuation-data.ts`: book + TTM ROE on the
 heatmap basis, market cap, β, rf — reusing `bankFundamentals`/`bistValuation`
 read-only), so the bank selector swaps with zero round-trips. Also a cross-bank
 **P/B-vs-ROE regression scatter** + justified-vs-actual ranking (client-side,
-under a scenario toggle). Caveat surfaced in-UI: book/earnings are TAS-29
-hyperinflation-restated, so absolute fair values are indicative — the durable
-driver is the real (ROE − COE) spread; lean on the cross-peer comparison.
+under a scenario toggle). The page's caveat said book/earnings were TAS-29
+restated; that was wrong. Banks never applied TAS-29 (BDDK decisions 10744,
+11021, 11340), so book and earnings are nominal and a real spread needs an
+explicit CPI deflator. The page is gone (404) since the BIST lane went; only
+`valuation.ts` and its tests remain.
 
 A **Pipeline** tab (`/pipeline`) visualizes the whole data lineage as an
 interactive node graph (React Flow / `@xyflow/react`): external sources →
@@ -2399,8 +2405,8 @@ ingestion lanes (`bddk-pipeline` vs `bddk-audit`) banded apart and shared infra
 D1 row counts + freshness (server-rendered via `getPipelineStatus()`, reusing
 `admin-health.ts` + graceful COUNT/MAX extensions, 12h `cachedAll`); workflow
 nodes show their last GitHub Actions run, fetched client-side from the public,
-**edge-cached** `/api/pipeline/runs` (`max-age=300`, never KV — keeps the daily
-free-tier KV write cap safe) and degrading to neutral badges when
+**edge-cached** `/api/pipeline/runs` (each workflow's own latest run since
+2026-12-20; the whole answer held 5 min in the Worker's Cache API, never KV) and degrading to neutral badges when
 `GITHUB_DISPATCH_TOKEN` is absent. The topology is a hand-authored, pure data
 model (`web/app/lib/pipeline-graph.ts`) with a deterministic layered layout
 (`pipeline-layout.ts`, no dagre/elkjs); keep it in sync with this file +
@@ -2423,8 +2429,19 @@ A qualitative-data layer feeds four tabs from the `news_items` table
   against the English ones over 297 releases since 2022 and the policy path,
   corridor, reserve ratios and 8-week caps were identical. One known gap: TCMB's
   Turkish page for 2024-05-23 omits the 2% FX-loan cap the English page states
-  (before the 8-week regime, so no chart is affected). Per-bank KAP disclosures
-  surface on each bank's page.
+  (before the 8-week regime, so no chart is affected). **Resmî Gazete since
+  2026-12-19** (`src/news/sources/resmi_gazete.py`, source `resmigazete`): the
+  daily run reads the last 3 days' issues (mükerrer included) and keeps the
+  banking acts only: anything TCMB/BDDK/TMSF issued (issuer line of an .htm act)
+  or a title with a narrow banking term, minus staff/discipline rules, İller
+  Bankası and development-bank project agreements; TMSF fund-board decisions
+  only when they name a bank. Tested on all of 2026 (2,969 acts → 74 kept;
+  labels in `tests/fixtures/resmi_gazete/labels_2026.json`). Category →
+  archive kind: regulation = Rule, BDDK board decision = Board (dropped when
+  BDDK's own list carries the same decision number), payment/e-money licence =
+  its own "Payment licences" tab. PDF-only acts have no readable issuer, so for
+  them the title is the only evidence. Per-bank KAP disclosures surface on each
+  bank's page.
 - **/news** (Sector Press) — banking-sector *journalism* aggregated from TR
   financial-media RSS feeds (Bloomberg HT, Dünya, Ekonomim, AA, NTV) via
   `src/news/sources/press.py`, keyword-filtered to banking-relevant items
