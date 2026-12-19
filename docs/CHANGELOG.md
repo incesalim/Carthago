@@ -31,6 +31,7 @@ growth was 34.6% and the credit slide's headline 32.7%.
   languages (real series from `/api/v1`) and measured every slide for text
   outside the slide, truncated labels, headlines over two lines and content
   running into the footer: none.
+
 ### 2026-12-19 — Bank statements are nominal: TAS-29 claims corrected
 
 METRICS, PROJECT_STATE and the `valuation.ts` header said bank book and
