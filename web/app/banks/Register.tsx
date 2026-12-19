@@ -348,11 +348,13 @@ export default function Register({ rows, groups, latest, youngQuarters = 12, cap
             <tr>
               <th className={`${head} pl-5 text-left text-muted-foreground max-lg:left-0 max-lg:z-20 max-sm:pl-4`}>{tx("Bank")}</th>
               {COLUMNS.map((c, i) => (
+                // A <button> centres its own text by default, which centred the
+                // label over its unit while the figures below sit flush right.
                 <th key={c.label} className={`${head} text-right ${i === COLUMNS.length - 1 ? "pr-5" : ""} ${onPhone(i)} max-sm:pr-4`}>
                   <button
                     type="button"
                     onClick={() => clickSort(c.key)}
-                    className={`transition-colors duration-150 ${
+                    className={`text-right transition-colors duration-150 ${
                       sortKey === c.key && c.label !== "Share" ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
