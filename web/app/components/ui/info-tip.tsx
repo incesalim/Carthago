@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * A circled "i" that shows a short definition beside a label, so the label
@@ -9,8 +10,12 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
  * Hover or keyboard focus shows it; a click or tap pins it open until the
  * next click, a tap elsewhere or Escape — a touch screen has no hover, so a
  * hover-only tooltip would be unreachable there. Flat like every surface:
- * card fill and hairline, no shadow. The panel shifts left when it would run
- * past the viewport's right edge.
+ * card fill and hairline, no shadow.
+ *
+ * The panel is portalled to <body> and placed with fixed coordinates, so no
+ * scroll container clips it and no sticky table cell paints over it (both
+ * happened in the Compare scorecard, 2026-12-19). It is clamped inside the
+ * viewport on both sides and flips above the icon near the bottom edge.
  */
 export function InfoTip({
   label,
@@ -24,7 +29,7 @@ export function InfoTip({
 }) {
   const [hover, setHover] = useState(false);
   const [pinned, setPinned] = useState(false);
-  const [shift, setShift] = useState(0);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const id = useId();
   const root = useRef<HTMLSpanElement>(null);
   const panel = useRef<HTMLSpanElement>(null);
@@ -37,7 +42,8 @@ export function InfoTip({
       setHover(false);
     };
     const onDown = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) close();
+      const t = e.target as Node;
+      if (!root.current?.contains(t) && !panel.current?.contains(t)) close();
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
@@ -51,12 +57,30 @@ export function InfoTip({
   }, [pinned]);
 
   useLayoutEffect(() => {
-    if (!open || !panel.current) {
-      setShift(0);
-      return;
-    }
-    const over = panel.current.getBoundingClientRect().right - (window.innerWidth - 12);
-    if (over > 0) setShift(-over);
+    if (!open) return;
+    const place = () => {
+      const btn = root.current?.getBoundingClientRect();
+      const box = panel.current?.getBoundingClientRect();
+      if (!btn) return;
+      const w = box?.width ?? 0;
+      const h = box?.height ?? 0;
+      const margin = 12;
+      const left = Math.max(margin, Math.min(btn.left - 8, window.innerWidth - margin - w));
+      const below = btn.bottom + 6;
+      const top = below + h > window.innerHeight - margin && btn.top - 6 - h > margin ? btn.top - 6 - h : below;
+      setPos({ left, top });
+    };
+    place();
+    // Measure once more after the panel has its real size.
+    const raf = requestAnimationFrame(place);
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+      setPos(null);
+    };
   }, [open]);
 
   return (
@@ -80,17 +104,20 @@ export function InfoTip({
       >
         i
       </button>
-      {open && (
-        <span
-          ref={panel}
-          role="tooltip"
-          id={id}
-          style={shift ? { transform: `translateX(${shift}px)` } : undefined}
-          className="absolute -left-2 top-full z-30 mt-1.5 block w-max max-w-[18rem] rounded-md border border-border bg-card px-2.5 py-1.5 text-left text-[12px] font-normal leading-snug text-muted-foreground"
-        >
-          {children}
-        </span>
-      )}
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <span
+            ref={panel}
+            role="tooltip"
+            id={id}
+            style={{ left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? "visible" : "hidden" }}
+            className="fixed z-[70] block w-max max-w-[min(18rem,calc(100vw-24px))] rounded-md border border-border bg-card px-2.5 py-1.5 text-left text-[12px] font-normal leading-snug text-muted-foreground"
+          >
+            {children}
+          </span>,
+          document.body,
+        )}
     </span>
   );
 }
