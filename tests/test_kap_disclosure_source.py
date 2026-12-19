@@ -50,6 +50,7 @@ def test_the_map_covers_the_unlisted_banks_that_file():
         ("HAYAT FİNANS KATILIM BANKASI A.Ş.", "HAYATK"),
         ("DÜNYA KATILIM BANKASI A.Ş.", "DUNYAK"),
         ("T.O.M. KATILIM BANKASI A.Ş.", "TOMK"),
+        ("HADİ KATILIM BANKASI A.Ş.", "TOMK"),  # renamed 2026-11-19
         ("ZİRAAT DİNAMİK BANKA A.Ş.", "ZIRAATD"),
     ]:
         assert m.get(kap._normalise_title(title)) == ticker, title
