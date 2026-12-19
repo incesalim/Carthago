@@ -38,30 +38,30 @@ export function DataAsOf({ path, month, latest, months, cmp, compare = true, new
     <nav aria-label={tx("Data as of")} className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
       <div className="flex items-center gap-2">
         <span className="text-muted-foreground">{tx("Data as of")}</span>
-        {prev ? <Link href={href(prev)} aria-label={tx("Previous month")} className="px-1 text-primary">‹</Link> : <span className="px-1 text-faint" aria-hidden="true">‹</span>}
+        {prev ? <Link rel="nofollow" href={href(prev)} aria-label={tx("Previous month")} className="px-1 text-primary">‹</Link> : <span className="px-1 text-faint" aria-hidden="true">‹</span>}
         <strong className="min-w-[72px] text-center font-semibold text-foreground">{tx(monthLabel(month))}</strong>
-        {next ? <Link href={href(next)} aria-label={tx("Next month")} className="px-1 text-primary">›</Link> : <span className="px-1 text-faint" aria-hidden="true">›</span>}
+        {next ? <Link rel="nofollow" href={href(next)} aria-label={tx("Next month")} className="px-1 text-primary">›</Link> : <span className="px-1 text-faint" aria-hidden="true">›</span>}
         {isLatest
           ? <span className="text-[12px] text-muted-foreground">
               {newer
                 ? tx(newer.cadence === "weekly" ? "latest · weekly figures to {0}" : "latest · daily figures to {0}", { 0: tx(newer.date) })
                 : tx("latest")}
             </span>
-          : <Link href={href(null)} className="text-[12px] font-medium text-primary">{tx("Back to latest")}</Link>}
+          : <Link rel="nofollow" href={href(null)} className="text-[12px] font-medium text-primary">{tx("Back to latest")}</Link>}
       </div>
       {/* Year shortcuts on wider screens; a phone steps month by month. */}
       <div className="hidden flex-wrap items-center gap-1 sm:flex">
         {years.map((y) => {
           const m = yearMonth(y);
           const active = month.startsWith(y);
-          return <Link key={y} href={href(m)} aria-current={active ? "true" : undefined}
+          return <Link key={y} rel="nofollow" href={href(m)} aria-current={active ? "true" : undefined}
             className={cn(chip, active ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}>{tx(y)}</Link>;
         })}
       </div>
       {compare && <div className="flex items-center gap-1">
         <span className="mr-1 text-faint">{tx("Compare with")}</span>
         {(["prev", "yoy"] as const).map((c) => (
-          <Link key={c} href={href(month, c)} aria-current={cmp === c ? "true" : undefined}
+          <Link key={c} rel="nofollow" href={href(month, c)} aria-current={cmp === c ? "true" : undefined}
             className={cn(chip, cmp === c ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}>
             {tx(c === "prev" ? "Previous month" : "Year ago")}
           </Link>

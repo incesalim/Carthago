@@ -1065,6 +1065,27 @@ Workers/D1/R2 and cannot read or change it. Do **not** disable BIC zone-wide
 instead — that would drop bot protection on the whole dashboard. Note also that
 a WAF *skip* rule does not bypass BIC; it must be a Configuration Rule.
 
+### Read-side cost: crawlers and the month views (2026-12)
+
+Writes are not the only bill. In the Dec 11 → Jan 10 cycle the account passed
+its read allowances within a week: **KV reads** (10M included), **D1 rows read**
+(25B included) and **Workers CPU** (30M ms included) cost $20 in nine days
+against $1.88 for the whole previous cycle, while D1 writes stayed at 2.4M of 50M.
+
+Cause: the "Data as of" links (`?asof=YYYY-MM`, `?cmp=`, shipped 2026-12-11)
+turned each sector page into hundreds of URLs, and crawlers (GPTBot about half,
+Amazonbot, ClaudeBot and others) walked them — ~4k requests a day became ~200k.
+Every month is its own `cachedAll` key, so each one is a KV miss and a fresh D1
+read, and the hottest reads scanned whole tables.
+
+What holds it now: `robots.ts` disallows the `asof`/`cmp` query strings (every
+page stays open to every crawler), the month links carry `rel="nofollow"`, and
+migration `0059_read_path_indexes.sql` indexes the "latest month at or before"
+reads on `loans`, `other_data` and `weekly_series`. Check the effect on
+Billing → Billable usage and on D1 → bddk-data → Overview (the Queries table
+and Cloudflare's index recommendations). A new query-string view on a public
+page needs the same robots line.
+
 ### D1 write budget
 
 D1 bills **rows written**: the Workers Paid plan includes 50 million a month and
