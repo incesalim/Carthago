@@ -3,7 +3,8 @@
  *
  * Four sources, one table:
  *   - kap   → BIST disclosure platform (Turkish, per-ticker, regulator-mandated)
- *   - tcmb  → CBRT press releases (English)
+ *   - tcmb  → CBRT press releases (Turkish since 2026-12-19; English titles
+ *             in news_item_translations, display only)
  *   - bddk  → Banking regulator announcements (Turkish)
  *   - press → Banking-sector journalism from TR financial-media RSS feeds
  *             (headline + link + snippet only; the card links out, no body)
@@ -25,6 +26,10 @@ export interface NewsItem {
   url: string;
   language: "tr" | "en";
   body_text?: string | null;     // full extracted body — only selected by newsBySource
+  /** English title (news_item_translations) for a Turkish TCMB/BDDK row —
+   *  display text only, for the English page. Selected by regulationFeed and
+   *  newsLookupBySourceIds; never parsed or classified. */
+  title_en?: string | null;
   tickers?: string | null;       // comma-joined bank tags (news_item_banks) —
                                  // only selected by latestPress/latestGoogleNews
 }
@@ -118,20 +123,23 @@ export async function newsByTicker(
  *  AI-generated briefing can render its cited source links inline. */
 export async function newsLookupBySourceIds(
   pairs: { source: string; external_id: string }[],
-): Promise<Map<string, { title: string; url: string; published_at: string }>> {
-  const out = new Map<string, { title: string; url: string; published_at: string }>();
+): Promise<Map<string, { title: string; title_en: string | null; url: string; published_at: string }>> {
+  const out = new Map<string, { title: string; title_en: string | null; url: string; published_at: string }>();
   if (pairs.length === 0) return out;
   // Build a (source,external_id) IN-list. D1 supports tuples via OR.
-  const conditions = pairs.map(() => "(source = ? AND external_id = ?)").join(" OR ");
+  const conditions = pairs.map(() => "(n.source = ? AND n.external_id = ?)").join(" OR ");
   const flat: string[] = [];
   for (const { source, external_id } of pairs) flat.push(source, external_id);
-  const results = await cachedAll<{ source: string; external_id: string; title: string; url: string; published_at: string }>(
-    `SELECT source, external_id, title, url, published_at FROM news_items
+  const results = await cachedAll<{ source: string; external_id: string; title: string; title_en: string | null; url: string; published_at: string }>(
+    `SELECT n.source, n.external_id, n.title, t.title AS title_en, n.url, n.published_at
+       FROM news_items n
+       LEFT JOIN news_item_translations t
+         ON t.source = n.source AND t.external_id = n.external_id AND t.language = 'en'
        WHERE ${conditions}`,
     flat,
   );
   for (const r of results) {
-    out.set(`${r.source}:${r.external_id}`, { title: r.title, url: r.url, published_at: r.published_at });
+    out.set(`${r.source}:${r.external_id}`, { title: r.title, title_en: r.title_en, url: r.url, published_at: r.published_at });
   }
   return out;
 }
@@ -140,8 +148,12 @@ export async function newsLookupBySourceIds(
  *  regulation_briefings.categories_json (validated server-side by
  *  scripts/summarize_regulations.py before insert). */
 export interface BriefingBullet {
+  /** English. Every gate in summarize_regulations.py reads this. */
   text: string;
-  source_ids: string[];          // "tcmb:ANO2026-19", "bddk:2286", ...
+  /** Turkish, written first from the Turkish sources (since 2026-12-19);
+   *  absent on older briefings and on bullets carried over from one. */
+  text_tr?: string;
+  source_ids: string[];          // "tcmb:DUY2026-19", "bddk:2286", ... (TCMB ids are DUY… since 2026-12-19)
 }
 export interface BriefingCategory {
   name: string;

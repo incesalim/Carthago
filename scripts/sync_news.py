@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sqlite3
 import sys
 import time
@@ -39,6 +40,7 @@ from src.earnings.schema import init_schema as init_earnings_schema  # noqa: E40
 from src.news.bank_tagger import retag_all  # noqa: E402
 from src.news.schema import init_schema  # noqa: E402
 from src.news.sources import bddk, google_news, kap, press, tcmb  # noqa: E402
+from src.news.translate import store_official_tcmb  # noqa: E402
 
 DB_PATH = REPO_ROOT / "data" / "bddk_data.db"
 
@@ -124,15 +126,29 @@ def main():
 
     if not only_one or args.tcmb_only:
         print("[tcmb] fetching...")
+        tr_items: list = []
         try:
-            items = tcmb.fetch(years=args.tcmb_years, years_back=args.tcmb_years_back)
+            tr_items = tcmb.fetch(years=args.tcmb_years, years_back=args.tcmb_years_back)
             with sqlite3.connect(str(DB_PATH)) as conn:
                 init_schema(conn)
-                upsert_items(conn, items)
-            totals["tcmb"] = len(items)
-            print(f"[tcmb] upserted {len(items):>4d} press releases")
+                written = upsert_items(conn, tr_items)
+            totals["tcmb"] = len(tr_items)
+            print(f"[tcmb] listed {len(tr_items):>4d} press releases (Turkish site), "
+                  f"{written} new/changed")
         except Exception as e:
             print(f"[tcmb] FAILED: {type(e).__name__}: {e}", flush=True)
+        # TCMB's own English titles, for the English page only. The source is
+        # the Turkish release; the English list is read for nothing but titles,
+        # matched by date (the two numberings drift apart — see tcmb.py).
+        if tr_items:
+            try:
+                en = tcmb.fetch(years=args.tcmb_years, years_back=args.tcmb_years_back, lang="en")
+                with sqlite3.connect(str(DB_PATH)) as conn:
+                    init_schema(conn)
+                    n = store_official_tcmb(conn, tcmb.pair_english_titles(tr_items, en))
+                print(f"[tcmb] {n:>4d} official English titles stored/updated")
+            except Exception as e:
+                print(f"[tcmb] English titles FAILED: {type(e).__name__}: {e}", flush=True)
 
     if not only_one or args.bddk_only:
         print("[bddk] fetching...")
@@ -227,6 +243,17 @@ def main():
             except Exception as e:
                 print(f"[{source_name}-body] FAILED: {type(e).__name__}: {e}", flush=True)
 
+    # After the body backfill: the English rows go only once the Turkish ones
+    # carry their bodies, so the page never loses the text the parsers read.
+    if not only_one or args.tcmb_only:
+        try:
+            with sqlite3.connect(str(DB_PATH)) as conn:
+                init_schema(conn)
+                if retired := _retire_english_tcmb(conn):
+                    print(f"[tcmb] retired {retired} English-site rows (queued for D1 delete)")
+        except Exception as e:
+            print(f"[tcmb] retire FAILED: {type(e).__name__}: {e}", flush=True)
+
     elapsed = time.time() - t0
     print(f"\ntotal: {sum(totals.values())} items in {elapsed:.1f}s "
           f"(kap={totals['kap']} tcmb={totals['tcmb']} bddk={totals['bddk']} "
@@ -317,6 +344,38 @@ def _delete_overlapping_google(conn: sqlite3.Connection) -> int:
     )
     conn.commit()
     return len(to_delete)
+
+
+def _retire_english_tcmb(conn: sqlite3.Connection) -> int:
+    """Remove the rows read from TCMB's ENGLISH site (ids ANO…) once the
+    Turkish ones (DUY…) are stored — the lane holds one language since
+    2026-12-19. Locally deleted, and queued in the d1_pending_deletes outbox
+    (one PK-pinned DELETE per row, the outbox contract) so the next push
+    removes them from D1 too; INSERT OR REPLACE alone would leave them there.
+
+    Only when the Turkish rows WITH a body already cover at least as many
+    releases: a failed or partial Turkish fetch, or a body backfill that did
+    not finish, must never empty the archive or the text the parsers read.
+    A no-op once the English rows are gone."""
+    n_en = conn.execute("SELECT count(*) FROM news_items "
+                        "WHERE source = 'tcmb' AND external_id LIKE 'ANO%'").fetchone()[0]
+    if not n_en:
+        return 0
+    n_tr = conn.execute("SELECT count(*) FROM news_items WHERE source = 'tcmb' "
+                        "AND external_id LIKE 'DUY%' AND body_text IS NOT NULL "
+                        "AND body_text <> ''").fetchone()[0]
+    if n_tr < n_en:
+        print(f"[tcmb] keeping {n_en} English-site rows: only {n_tr} Turkish rows with a body so far")
+        return 0
+    ids = [r[0] for r in conn.execute("SELECT external_id FROM news_items "
+                                      "WHERE source = 'tcmb' AND external_id LIKE 'ANO%'")]
+    conn.executemany(
+        "INSERT INTO d1_pending_deletes (sql) VALUES (?)",
+        [(f"DELETE FROM news_items WHERE source = 'tcmb' AND external_id = '{i}';",) for i in ids
+         if re.fullmatch(r"ANO\d{4}-\d+", i)])
+    conn.execute("DELETE FROM news_items WHERE source = 'tcmb' AND external_id LIKE 'ANO%'")
+    conn.commit()
+    return len(ids)
 
 
 def _delete_bddk_noise(conn: sqlite3.Connection) -> int:

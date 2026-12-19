@@ -31,7 +31,7 @@ def _iso(value: str) -> dt.date:
 
 def test_registry_parses_and_has_sections():
     doc = _load()
-    for key in ("schema_version", "as_of", "vocabulary", "regimes", "policy_rate", "data_coverage", "events"):
+    for key in ("schema_version", "as_of", "vocabulary", "profile", "regimes", "policy_rate", "data_coverage", "events"):
         assert key in doc, f"missing top-level key {key!r}"
     _iso(doc["as_of"])
     assert len(doc["events"]) >= 50
@@ -100,11 +100,18 @@ def test_verified_entries_cite_a_primary_source():
 
 
 def test_sources_point_at_turkish_originals():
+    # Turkish issuers are cited in Turkish. Only a foreign institution's own
+    # release (Fed, ECB: `yabanci_kurum`) is cited in its original language.
     doc = _load()
-    urls = [s.get("url", "") for ev in doc["events"] for s in ev["sources"]]
-    urls += [c["source"]["url"] for c in doc["data_coverage"] if "source" in c]
-    for url in urls:
+    srcs = [s for ev in doc["events"] for s in ev["sources"]]
+    srcs += [c["source"] for c in doc["data_coverage"] if "source" in c]
+    for src in srcs:
+        url = src.get("url", "")
+        if src["type"] == "yabanci_kurum":
+            continue
         assert "/EN/" not in url and "/en/" not in url, f"English-language source url: {url}"
+        if src["type"] == "tcmb_duyuru":
+            assert "/TR/" in url, f"TCMB source must point at the Turkish site: {url}"
 
 
 def test_regimes_are_contiguous():
@@ -129,3 +136,28 @@ def test_policy_rate_changes_are_ordered():
         assert prev["rate"] != cur["rate"], f"{cur['date']}: listed as a change but rate unchanged"
     assert all(c["rate"] > 0 for c in changes)
 
+
+
+def test_profile_items_are_sourced_and_linked():
+    doc = _load()
+    vocab = doc["vocabulary"]
+    known = {ev["id"] for ev in doc["events"]}
+    ids = [p["id"] for p in doc["profile"]]
+    assert ids and len(ids) == len(set(ids)), "profile ids must be unique"
+    for item in doc["profile"]:
+        for key in ("id", "topic", "text", "sources", "verification"):
+            assert item.get(key), f"{item.get('id')}: missing {key}"
+        assert item["verification"] in vocab["verification"]
+        for src in item["sources"]:
+            assert src.get("type") in vocab["source_type"] and src.get("ref"), f"{item['id']}: bad source"
+        for ref in item.get("related", []):
+            assert ref in known, f"{item['id']}: related -> unknown event {ref!r}"
+
+
+def test_data_coverage_entries():
+    items = _load()["data_coverage"]
+    ids = [c["id"] for c in items]
+    assert len(ids) == len(set(ids)), "data_coverage ids must be unique"
+    for c in items:
+        _iso(c["from"])
+        assert c.get("what"), f"{c['id']}: missing what"

@@ -48,14 +48,14 @@ from src.news.briefing_citations import (  # noqa: E402
     fetch_feed_items,
     strip_unsupported,
 )
-from src.news.briefing_validate import describe, find_contradictions  # noqa: E402
+from src.news.briefing_validate import bilingual_mismatch, describe, find_contradictions  # noqa: E402
 from src.news.schema import init_schema  # noqa: E402
 
 DB_PATH = REPO_ROOT / "data" / "bddk_data.db"
 
 # Feeds input_hash, so a bump forces one regeneration — which is what you want
 # after a context change.
-PROMPT_VERSION = "2026-08-16.v25-citation-gate"
+PROMPT_VERSION = "2026-12-19.v26-turkish-source"
 
 # Fixed seed + temperature 0: this is an extraction task, so sampling buys
 # nothing and costs run-to-run stability. Measured spread before this change:
@@ -125,8 +125,11 @@ INPUT (in order):
      RULE APPEARS SEVERAL TIMES as it was revised. Only the LATEST entry per
      rule is in force; earlier ones are superseded. Where nothing below revises
      a rule, this log's latest entry IS its current value.
-  3. DATED PRESS RELEASES — TCMB/BDDK updates since. Each item has id, source,
-     date (YYYY-MM-DD), title, body (may contain Markdown tables / bullet lists).
+  3. DATED PRESS RELEASES — TCMB/BDDK updates since, in the regulators' own
+     TURKISH text. Each item has id, source, date (YYYY-MM-DD), title, body
+     (may contain Markdown tables / bullet lists). Turkish writes a decimal
+     with a comma and a percentage sign first: "%4,5" is 4.5%, "yüzde 35,5"
+     is 35.5 percent.
 
 HOW TO COMPILE:
   - Start from the CURRENT FRAMEWORK for THIS section, then layer the DECISION
@@ -143,10 +146,16 @@ HOW TO COMPILE:
     ratio, threshold, limit — with units. Never write a vague bullet that names
     a rule without its figures. The numbers are in the baseline annex tables and
     the press-release bodies; extract them.
-  - Lead with the rule (the number), not the regulator. Translate Turkish to
-    clear English. Group tightly-coupled sub-rules into one BBVA-style bullet;
-    otherwise give each distinct rule its own bullet.
-  - Cite source ids verbatim in source_ids (e.g. "tcmb:ANO2026-21", "bddk:2286"),
+  - Lead with the rule (the number), not the regulator. Group tightly-coupled
+    sub-rules into one BBVA-style bullet; otherwise give each distinct rule its
+    own bullet.
+  - TWO LANGUAGES, ONE BULLET. Write each bullet first in TURKISH ("text_tr"),
+    in the regulator's own terminology (politika faizi, zorunlu karşılık,
+    büyüme sınırı, KOBİ, YP), then give its faithful ENGLISH translation
+    ("text"). The two must say the same thing with the same figures: every
+    percentage, date and number appears in both, written in digits. Turkish
+    style in text_tr ("%4,5"), English style in text ("4.5%").
+  - Cite source ids verbatim in source_ids (e.g. "tcmb:DUY2026-21", "bddk:2286"),
     and cite ONLY an id whose OWN body states the bullet's figures — a same-day
     release on a different topic is not a source. The baseline itself needs no id.
 
@@ -165,7 +174,8 @@ bullets, or even an empty list, than to pad. NEVER:
   - include narrative intent with no number ("will maintain a tight stance").
 If "{name}" genuinely has few or no qualifying rules, return few or none.
 
-OUTPUT: a single JSON object: {{"bullets": [{{"text": "...", "source_ids": ["..."]}}]}}
+OUTPUT: a single JSON object:
+{{"bullets": [{{"text_tr": "...", "text": "...", "source_ids": ["..."]}}]}}
 If this section genuinely has no qualifying rule even in the baseline, return
 {{"bullets": []}}. Output VALID JSON only — no markdown fences."""
 
@@ -181,19 +191,33 @@ _PLACEHOLDER_RE = re.compile(
 
 
 def clean_bullets(raw) -> list[dict]:
-    """Validate + sanitize a category's bullets: require text, repair mojibake,
-    drop 'nothing found' placeholders, normalize source_ids."""
+    """Validate + sanitize a category's bullets: require both languages, repair
+    mojibake, drop 'nothing found' placeholders, normalize source_ids.
+
+    `text` is the English and every gate downstream reads it (the fact
+    checklist, the contradiction and citation gates were all written and
+    calibrated against English bullets). `text_tr` is the Turkish the model
+    writes first from the Turkish sources — what the Turkish page prints.
+    A bullet whose two languages do not state the same percentages is dropped
+    here, before any gate: a Turkish reader would otherwise get a figure the
+    gates never checked (bilingual_mismatch)."""
     out: list[dict] = []
     if not isinstance(raw, list):
         return out
     for b in raw:
-        if not (isinstance(b, dict) and b.get("text")):
+        if not (isinstance(b, dict) and b.get("text") and b.get("text_tr")):
             continue
         text = fix_mojibake(str(b["text"]).strip())
-        if not text or _PLACEHOLDER_RE.search(text):
+        text_tr = fix_mojibake(str(b["text_tr"]).strip())
+        if not text or not text_tr or _PLACEHOLDER_RE.search(text):
+            continue
+        if bilingual_mismatch(text_tr, text):
+            print(f"  [bilingual] DROPPED — Turkish and English figures differ: "
+                  f"{text_tr[:80]} ⟂ {text[:80]}", flush=True)
             continue
         out.append({
             "text": text,
+            "text_tr": text_tr,
             "source_ids": [str(s) for s in (b.get("source_ids") or [])],
         })
     return out
@@ -443,7 +467,7 @@ def notify_briefing(categories: list[dict], models: set[str], item_count: int,
                 cur = ""
             cur = f"{cur}\n\n{hdr}" if cur else hdr
             for b in cat["bullets"]:
-                line = f"• {b['text']}"
+                line = f"• {b.get('text_tr') or b['text']}"
                 if len(cur) + len(line) + 1 > _TG_BUDGET:
                     chunks.append(cur)
                     cur = f"{hdr} (cont.)"

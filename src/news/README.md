@@ -13,6 +13,8 @@ LLM lanes on top of them.
 **Entry points:** `scripts/sync_news.py`, `scripts/summarize_regulations.py`,
 `scripts/generate_read_headlines.py`, `scripts/ingest_policy_baseline.py`.
 
-**Writes:** `news_items`, `news_item_banks`, `regulation_briefings`,
-`read_headlines`. The briefing lane is publication-gated by
+**Writes:** `news_items`, `news_item_banks`, `news_item_translations`,
+`regulation_briefings`, `read_headlines`. TCMB is read in Turkish (`DUY…` ids)
+since 2026-12-19; `translate.py` + `scripts/translate_news_titles.py` supply
+the English titles the English page shows. The briefing lane is publication-gated by
 `check_briefing_facts.py`.

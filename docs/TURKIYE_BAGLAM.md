@@ -31,6 +31,17 @@ dilli olmalı"). İngilizce sayfa bağlantısı test tarafından reddedilir.
 | `tcmb_duyuru` | `TCMB Basın Duyurusu YYYY-NN` | URL, TCMB Türkçe sitesinin o yılın duyuru listesidir |
 | `evds` | `EVDS <kod>` | evds3.tcmb.gov.tr |
 | `ikincil` | haber veya ikincil yayın | yalnızca birincil metin okunamadığında |
+| `yabanci_kurum` | Fed, ECB gibi yabancı kurumun kendi duyurusu | yalnızca küresel olaylarda; asıl dilinde |
+| `carthago` | repo belgesi | yalnızca profil ve veri notlarında, verimizin nasıl tutulduğu için |
+
+**Küresel olaylar** aynı kayıtta, aynı biçimde durur; başlıkları "Küresel:" ile
+başlar. Bir küresel olay ancak Türk bankacılığına bir aktarım kanalı varsa girer
+(dış fonlama maliyeti, sermaye akımı ve kur, enerji/emtia, ihracat talebi) ve
+bu geçiş TCMB'nin kendi metninde (PPK özeti) ya da elimizdeki bir seride
+(Brent, yabancı DİBS akımı, bankaların dış borcu) görünür. Kararın kendisi
+için yabancı kurumun asıl metni, Türkiye'ye etkisi için TCMB'nin metni
+kaynaktır; analist notu izlenecek EVDS serilerini adıyla verir. Yeni adaylar
+her PPK özetinin "küresel gelişmeler" bölümünden çıkar.
 
 **TCMB notu:** bizim TCMB akışımız (`news_items`, source=tcmb) duyuruları
 TCMB'nin İngilizce sitesinden alıyor. TCMB duyuru numaraları iki dilde aynıdır
@@ -42,8 +53,8 @@ geçirilmesi ayrı bir iştir.
 
 ## Şema
 
-Üst düzey alanlar: `schema_version`, `as_of`, `vocabulary`, `regimes`,
-`policy_rate`, `data_coverage`, `events`. Anahtarlar İngilizce, değerler
+Üst düzey alanlar: `schema_version`, `as_of`, `vocabulary`, `profile`,
+`regimes`, `policy_rate`, `data_coverage`, `events`. Anahtarlar İngilizce, değerler
 Türkçedir.
 
 **`events[]`** (tarihe göre sıralı):
@@ -71,6 +82,14 @@ ilk adımın tarihini taşır, `summary` sonraki adımları sayılarıyla sayar,
 son adımı gösterir. Ayrıca ölçülebilir etki yaratan dönüm noktaları (ör. 8
 haftalık ölçüme geçiş) ayrı kayıttır.
 
+**`profile[]`**: Türkiye'nin değişmeyen ya da yavaş değişen yapısı, yedi kısa
+madde: para politikası çerçevesi, kredi ve mevduatın idari yönlendirilmesi,
+muhasebe ve raporlama, dolarizasyon, bankaların dış fonlaması, enerji
+bağımlılığı, banka grupları. Her madde kaynaklı ve ilgili olaylara bağlıdır.
+Rakam yerine "nereye bakılır" verir; güncel seviyeler seriden okunur. Analist
+ajanı genel model bilgisiyle yanlış varsayım yapmasın diye var (ör. bankalar
+TMS 29 uyguluyor sanmak).
+
 **`regimes[]`**: 2018-08'den bugüne kesintisiz altı dönem; her biri `start`,
 `end` (sonuncusu `null`), `summary` ve `watch` (o dönemde serilerde neye
 dikkat edilmeli) taşır. Test, dönemlerin boşluksuz ve çakışmasız olmasını
@@ -81,8 +100,9 @@ denetler.
 **`data_coverage[]`**: Carthago verisinin nereden başladığı (EVDS 2018,
 haftalık bülten 2019-11, aylık bülten 2020-01, denetim raporları 2022-Q1, KKM
 kalemi 2022-02-14 vb.). Bir serinin başı bir veri kapsamı başlangıcıysa bu
-bir olay değildir. Güncel kapsam için [PROJECT_STATE.md](PROJECT_STATE.md)
-esastır.
+bir olay değildir. Aynı listede birkaç veri notu da var (birimler, sektör
+düzeyi faizler, kâr/zarar satır numaraları, null ≠ 0). Güncel kapsam için
+[PROJECT_STATE.md](PROJECT_STATE.md) esastır.
 
 ## Doğrulama politikası
 
@@ -97,7 +117,7 @@ esastır.
   metinden yazılır; okunmayan ayrıntı yazılmaz, `verification_note`'ta
   "ayrıntı özetlenmedi" denir.
 
-İlk sürümde 77 kaydın 61'i `dogrulandi`, 16'sı `ikincil`.
+77 Türkiye ve 8 küresel kayıt var.
 
 ## Bilinen boşluklar
 

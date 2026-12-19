@@ -23,6 +23,34 @@
 import { cachedAll } from "./db";
 import type { Briefing, NewsItem } from "./news";
 
+// ─────────────────────────────────────────────────────────── Turkish text
+//
+// THE SOURCE IS TURKISH. Since 2026-12-19 TCMB is read from its Turkish site,
+// like BDDK always was (Salim: "Kaynağımız tek dilli olmalı" — one source
+// language, the original; the English page is a translation). Every parser
+// below reads the Turkish wording; the English patterns are kept beside them
+// because the archive held TCMB's English releases until the re-fetch, and a
+// reader that silently returned nothing on either would print "—" as fact.
+//
+// The Turkish readers were written against all 297 TCMB releases of 2022-2026
+// and checked release by release against the English readers on the English
+// versions of the same releases (docs/knowledge — regulation-turkish-source).
+//
+// Turkish matching runs on `trLower` text: JavaScript's /i does not fold the
+// dotted capital İ ("KOBİ", "İlişkin"), so case is folded the Turkish way first
+// and the patterns are written in lower case.
+const trLower = (s: string) => s.toLocaleLowerCase("tr");
+/** "35,5" → 35.5 — Turkish decimal comma. */
+const trNum = (s: string) => Number(s.replace(",", "."));
+/** A Turkish number: "37", "4,5". */
+const N = String.raw`(\d+(?:,\d+)?)`;
+/** A suffix glued on with an apostrophe: "37’den", "4,5’a", "40’ta". */
+const SFX = String.raw`(?:['’]\p{L}*)?`;
+const TR_MONTHS: Record<string, string> = {
+  ocak: "01", şubat: "02", mart: "03", nisan: "04", mayıs: "05", haziran: "06",
+  temmuz: "07", ağustos: "08", eylül: "09", ekim: "10", kasım: "11", aralık: "12",
+};
+
 // ─────────────────────────────────────────────────────────── types
 
 /** What kind of thing a feed item is. `unclassified` is deliberate — see rule 3. */
@@ -66,22 +94,36 @@ export interface ReserveChange {
 
 /** "Foreign currency deposits…" + "…up to 1 month" → "FX deposits · ≤1 month". */
 export function reserveCellLabel(c: ReserveChange): string {
-  const prefix = /foreign currency|\bfx\b/i.test(c.group)
+  // The label is site copy (it goes through the dictionary), so the Turkish
+  // table headers map onto the same English labels as the English ones.
+  const g = trLower(c.group);
+  const prefix = /foreign currency|\bfx\b|yabancı para|döviz/.test(g)
     ? "FX deposits"
-    : /turkish lira|\btl\b/i.test(c.group)
+    : /turkish lira|\btl\b|türk lirası/.test(g)
       ? "TL deposits"
       : c.group.length > 0 && c.group.length <= 24
         ? c.group
         : "Reserve ratio";
 
-  const m = /up to (\d+)\s*(month|year)/i.exec(c.label);
+  const l = trLower(c.label);
+  // 2024's lira tables have no header: the row names the deposit class itself,
+  // in either language ("Kısa vadeli TL mevduat 1" = "Short-term TRY deposits 1").
+  const term = /kısa vadeli|short-term/.test(l) ? "short-term" : /uzun vadeli|long-term/.test(l) ? "long-term" : null;
+  if (term && /\bkkm\b/.test(l)) return `KKM · ${term}`;
+  if (term && /\btl\b|\btry\b|turkish lira|türk lirası/.test(l)) return `TL deposits · ${term}`;
+  if (/yp mevduat için tl|maintenance of try for fx/.test(l)) return "TL kept for FX deposits";
+
+  const m = /up to (\d+)\s*(month|year)/.exec(l);
+  const t = /(\d+)\s*(ay|yıl)\p{L}*\s+kadar/u.exec(l);
   const suffix = m
     ? `≤${m[1]} ${m[2]}`
-    : /longer/i.test(c.label)
-      ? "longer maturities"
-      : c.label.length > 22
-        ? `${c.label.slice(0, 20)}…`
-        : c.label;
+    : t
+      ? `≤${t[1]} ${t[2] === "ay" ? "month" : "year"}`
+      : /longer|daha uzun|(?:yıldan|aydan) uzun/.test(l)
+        ? "longer maturities"
+        : c.label.length > 22
+          ? `${c.label.slice(0, 20)}…`
+          : c.label;
 
   return `${prefix} · ${suffix}`;
 }
@@ -180,6 +222,17 @@ const RULE_TR_RE =
 
 const BOARD_RE = /kurul karar|faaliyet izni|kuruluş izni|kurulmasına izin|iptaline ilişkin/i;
 
+// TCMB's TURKISH titles — matched on `trLower` text. Kept apart from the BDDK
+// lists above, which were tuned on BDDK's own titles: "limit" or "sınır" is a
+// rule there, but a TCMB title about raising FAST transaction limits is a
+// payment-system notice, and the English title never matched as a rule.
+const TCMB_RATE_TR = /^faiz oranlarına ilişkin basın duyurusu$/;
+const TCMB_SUMMARY_TR = /para politikası kurulu toplantı özeti/;
+const TCMB_NOISE_TR =
+  /sertifika|mutabakat|genel kurul|toplantısına ilişkin|bilgilendirme toplantı|vefat|taziye|atanma|atama|enflasyon raporu|banknot|anket|internet sitesi|veri dağıtım|dış borç|ödemeler dengesi|çalışma tebliğ|konferans|seminer|ödül|yarışma|dergi/;
+const TCMB_RULE_TR =
+  /makro ?ihtiyati|zorunlu karşılık|menkul kıymet tesis|likidite yönetim|vadeli döviz satım|reeskont|fast sistemi/;
+
 /**
  * rate | rule | board = an instrument (it changes something a bank must obey).
  * other = comms and housekeeping (the SSL cert, the journal, the staff exam).
@@ -192,6 +245,23 @@ export function classifyInstrument(
 ): InstrumentKind {
   const t = item.title;
   if (RATE_RE.test(t)) return "rate";
+
+  // Turkish letters mark a Turkish title, except in the country's own name,
+  // which TCMB's English titles carry too ("…of the Republic of Türkiye…").
+  if (item.source === "tcmb" && /[çğıöşüİ]/i.test(t.replace(/türkiye/gi, ""))) {
+    // TCMB in Turkish. Same decision tree as the English branch below.
+    const tl = trLower(t.replace(/&rsquo;|&#39;/g, "’"));
+    if (TCMB_RATE_TR.test(tl)) {
+      // TCMB also titled two 2023 reference-rate notices "Faiz Oranlarına
+      // İlişkin Basın Duyurusu"; only a release that states the policy rate is
+      // a rate decision (the English titles told them apart).
+      return parsePolicyRate(item.body_text) != null || item.body_text == null ? "rate" : "other";
+    }
+    if (TCMB_SUMMARY_TR.test(tl)) return parseGrowthCaps(item.body_text).length > 0 ? "rule" : "other";
+    if (TCMB_NOISE_TR.test(tl) || NOISE_TR_RE.test(t)) return "other";
+    if (TCMB_RULE_TR.test(tl)) return "rule";
+    return "unclassified";
+  }
 
   // The MPC Summary reads like comms — "a summary of a decision already made" —
   // and was classified as such. But it is 8,000 characters, and it is the ONLY
@@ -236,8 +306,26 @@ const POLICY_AT_RE = /policy rate\b[^\n]{0,200}?\b(?:constant\s+)?at\s+([\d.]+)\
 const OVERNIGHT_RE =
   /overnight lending rate and (?:the )?overnight borrowing rate\s+(?:at|to)\s+([\d.]+)\s*percent and\s+([\d.]+)\s*percent/i;
 
+// Turkish, one sentence for every decision since 2022:
+//   "…politika faizi olan bir hafta vadeli repo ihale faiz oranının yüzde 36’da sabit tutulmasına…"
+//   "…oranının yüzde 37’den yüzde 36’ya indirilmesine…" / "…yüzde 45’ten yüzde 50 düzeyine yükseltilmesine…"
+// The optional second "yüzde" is the NEW rate; a hold states one.
+// The interim meeting of 20 March 2025 writes the accusative ("oranını … sabit tutmuştur").
+const POLICY_TR_RE = new RegExp(
+  String.raw`politika faizi olan bir hafta vadeli repo ihale faiz oranın(?:ın|ı)\s+yüzde\s+${N}${SFX}(?:\s+yüzde\s+${N})?`,
+  "u",
+);
+//   "…gecelik vadede borç verme faiz oranını yüzde 39’da, gecelik vadede borçlanma faiz oranını ise yüzde 34,5’te sabit tutmuştur."
+//   "…borç verme faiz oranını yüzde 40’tan yüzde 39’a, … borçlanma faiz oranını ise yüzde 35,5’ten yüzde 34,5’e indirmiştir."
+const OVERNIGHT_TR_RE = new RegExp(
+  String.raw`borç verme faiz oranını\s+yüzde\s+${N}${SFX}(?:\s+yüzde\s+${N}${SFX})?[^\n]{0,60}?borçlanma faiz oranını(?:\s+ise)?\s+yüzde\s+${N}${SFX}(?:\s+yüzde\s+${N})?`,
+  "u",
+);
+
 export function parsePolicyRate(body: string | null | undefined): number | null {
   if (!body) return null;
+  const tr = POLICY_TR_RE.exec(trLower(body));
+  if (tr) return trNum(tr[2] ?? tr[1]);
   const m = POLICY_TO_RE.exec(body) ?? POLICY_AT_RE.exec(body);
   return m ? Number(m[1]) : null;
 }
@@ -246,6 +334,8 @@ export function parseOvernight(
   body: string | null | undefined,
 ): { lending: number; borrowing: number } | null {
   if (!body) return null;
+  const tr = OVERNIGHT_TR_RE.exec(trLower(body));
+  if (tr) return { lending: trNum(tr[2] ?? tr[1]), borrowing: trNum(tr[4] ?? tr[3]) };
   const m = OVERNIGHT_RE.exec(body);
   return m ? { lending: Number(m[1]), borrowing: Number(m[2]) } : null;
 }
@@ -313,8 +403,13 @@ export function meetingsHeld(path: PolicyPoint[]): number {
 // When TCMB does NOT ship one — which is the common case — there is nothing to
 // parse, and the release becomes an `unreadRule`.
 const PCT_RE = /(-?[\d.,]+)\s*%/;
+// Turkish prints the sign first: "%30", "%3,5". A range ("%22-28") is not one
+// ratio and reads as null, as the English "22-28%" effectively did.
+const PCT_TR_RE = /^%\s*(\d+(?:,\d+)?)$/;
 
 function pct(cell: string): number | null {
+  const tr = PCT_TR_RE.exec(cell.trim());
+  if (tr) return trNum(tr[1]);
   const m = PCT_RE.exec(cell);
   if (!m) return null;
   const v = Number(m[1].replace(",", "."));
@@ -332,8 +427,13 @@ export function parseReserveChanges(body: string | null | undefined): ReserveCha
       .replace(/^\||\|$/g, "")
       .split("|")
       .map((c) => c.trim());
-    const header = lines[0].toLowerCase();
-    if (!header.includes("previous") || !header.includes("new")) continue;
+    const header = trLower(lines[0]);
+    const english = header.includes("previous") && header.includes("new");
+    // Turkish heads its loan-growth-cap table "Önceki Oran | Yeni Oran" too
+    // (English says "Former Ratio" there), so a cap table is told apart by its
+    // own first cell — it is read by parseCapChanges, not as reserve ratios.
+    const turkish = header.includes("önceki") && header.includes("yeni") && !header.includes("büyüme sınır");
+    if (!english && !turkish) continue;
     const group = headerCells[0] ?? "";
     for (const line of lines.slice(2)) {
       const cells = line
@@ -362,9 +462,20 @@ export function parseReserveChanges(body: string | null | undefined): ReserveCha
  */
 const TERMINATED_RE = /([^.\n]*?)\s*(?:,?\s*which (?:was|is)[^,]*)?,?\s*(?:is |are )?currently applied at\s+([\d.]+)\s*%[^.]*?has been terminated/gi;
 
+// "…mevcut durumda yüzde 2,5 oranında uygulanan döviz cinsinden mevduat/katılım
+//  fonu için Türk lirası cinsinden ilave zorunlu karşılık tesisi uygulaması
+//  yürürlükten kaldırılmıştır." Turkish puts the subject AFTER the ratio.
+const TERMINATED_TR_RE = new RegExp(
+  String.raw`yüzde\s+${N}\s+oranında uygulanan\s+([^.\n]{3,200}?)\s+yürürlükten kaldırıl`,
+  "gu",
+);
+
 export function parseTerminated(body: string | null | undefined): { label: string; was: number }[] {
   if (!body) return [];
   const out: { label: string; was: number }[] = [];
+  for (const m of trLower(body).matchAll(TERMINATED_TR_RE)) {
+    out.push({ label: m[2].trim() || "Reserve requirement", was: trNum(m[1]) });
+  }
   for (const m of body.matchAll(TERMINATED_RE)) {
     const label = m[1]
       .replace(/^[-\s]+/, "")
@@ -387,8 +498,19 @@ const MONTHS: Record<string, string> = {
 const BINDS_RE =
   /(?:maintained on|enter into force on|effective (?:as of|from)|applied (?:as of|from))\s+([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/i;
 
+// "Yeni oranlar üzerinden zorunlu karşılık tesisi 17 Temmuz 2026 tarihinde yapılacaktır."
+// "Yeni oranlar üzerinden tesis 16 Ocak 2026 tarihinde yapılacaktır."
+// "…zorunlu karşılıklar 27 Eylül 2024 tarihinde tesis edilecektir."
+const BINDS_TR_RE =
+  /(?:tesis(?:i)?\s+(\d{1,2})\s+(\p{L}+)\s+(\d{4})\s+tarihinde\s+yapılacak|zorunlu karşılıklar\s+(\d{1,2})\s+(\p{L}+)\s+(\d{4})\s+tarihinde\s+tesis edilecek)/u;
+
 export function parseBindingDate(body: string | null | undefined): string | null {
   if (!body) return null;
+  const tr = BINDS_TR_RE.exec(trLower(body));
+  if (tr) {
+    const [d, mon, y] = tr[1] ? [tr[1], tr[2], tr[3]] : [tr[4], tr[5], tr[6]];
+    if (TR_MONTHS[mon]) return `${y}-${TR_MONTHS[mon]}-${String(Number(d)).padStart(2, "0")}`;
+  }
   const m = BINDS_RE.exec(body);
   if (!m) return null;
   const mm = MONTHS[m[1].toLowerCase()];
@@ -590,11 +712,15 @@ export function licences(lags: DecisionLagRow[], banks: { ticker: string; name: 
  * regulator happens to batch its publishing.
  */
 export async function regulationFeed(tcmbLimit = 300, bddkLimit = 260): Promise<NewsItem[]> {
-  const cols = `source, external_id, published_at, ticker, category, title, summary, url, language, body_text`;
+  const cols = `n.source, n.external_id, n.published_at, n.ticker, n.category, n.title, n.summary, n.url, n.language, n.body_text, t.title AS title_en`;
+  // English titles ride along for the English page only (display text; the
+  // parsers below read `title` and `body_text`, the Turkish original).
+  const from = `news_items n LEFT JOIN news_item_translations t
+      ON t.source = n.source AND t.external_id = n.external_id AND t.language = 'en'`;
   const rows = await cachedAll<NewsItem>(
-    `SELECT * FROM (SELECT ${cols} FROM news_items WHERE source = 'tcmb' ORDER BY published_at DESC LIMIT ?)
+    `SELECT * FROM (SELECT ${cols} FROM ${from} WHERE n.source = 'tcmb' ORDER BY n.published_at DESC LIMIT ?)
      UNION ALL
-     SELECT * FROM (SELECT ${cols} FROM news_items WHERE source = 'bddk' ORDER BY published_at DESC LIMIT ?)`,
+     SELECT * FROM (SELECT ${cols} FROM ${from} WHERE n.source = 'bddk' ORDER BY n.published_at DESC LIMIT ?)`,
     [tcmbLimit, bddkLimit],
   );
   return rows.sort((a, b) => b.published_at.localeCompare(a.published_at));
@@ -667,8 +793,54 @@ function capLabel(raw: string): string {
   return t.charAt(0).toUpperCase() + t.slice(1, 40);
 }
 
+// The MPC summary's Turkish run-on sentence, one clause per cap:
+//   "…uygulanan büyüme sınırları; tüketicilere kullandırılan ihtiyaç kredileri ile
+//    taşıt kredilerinde yüzde 4’ten yüzde 3’e, tüketicilere tahsis edilen kredili
+//    mevduat hesabı limitlerinde yüzde 2’den yüzde 1’e, KOBİ’lere kullandırılan
+//    Türk lirası kredilerde yüzde 5’ten yüzde 4,5’a, KOBİ dışı işletmelere
+//    kullandırılan Türk lirası kredilerde yüzde 3’ten 2’ye indirilmiştir."
+// The last clause drops its second "yüzde" — TCMB's own text, so it is optional.
+const CAP_CLAUSE_TR_RE = new RegExp(String.raw`([^,;]{3,160}?)\s+yüzde\s+${N}['’]\p{L}+\s+(?:yüzde\s+)?${N}['’]\p{L}+`, "gu");
+
+/** The cap a Turkish label names, as a CapKey list ("ihtiyaç … ile taşıt" is two). */
+function capKeysTr(raw: string): CapKey[] {
+  const s = trLower(raw);
+  if (/kredili mevduat/.test(s)) return ["overdraft"];
+  if (/kobi dışı/.test(s)) return ["nonsme"];
+  if (/kobi/.test(s)) return ["sme"];
+  if (/yabancı para|\byp\b|döviz/.test(s)) return ["fx"];
+  const keys: CapKey[] = [];
+  if (/ihtiyaç/.test(s)) keys.push("gpl");
+  if (/taşıt/.test(s)) keys.push("vehicle");
+  return keys;
+}
+
+const CAP_KEY_LABEL: Record<CapKey, string> = {
+  gpl: "General-purpose", vehicle: "Vehicle", overdraft: "Consumer overdraft",
+  sme: "TL loans to SMEs", nonsme: "TL loans to non-SMEs", fx: "FX loans",
+};
+
+function parseGrowthCapsTr(body: string): GrowthCap[] {
+  const text = trLower(body);
+  const at = text.search(/büyüme sınırları\s*[;:]/);
+  if (at < 0) return [];
+  const end = text.indexOf("\n\n", at);
+  const para = text.slice(at, end > 0 ? end : at + 900);
+  if (!/(?:indiril|düşürül|yükseltil|artırıl|belirlen|getiril)/.test(para)) return [];
+  const out: GrowthCap[] = [];
+  for (const c of para.slice(para.search(/[;:]/) + 1).matchAll(CAP_CLAUSE_TR_RE)) {
+    const keys = capKeysTr(c[1]);
+    if (keys.length === 0) continue;
+    const label = keys.length === 2 ? "General-purpose & vehicle" : CAP_KEY_LABEL[keys[0]];
+    out.push({ label, prev: trNum(c[2]), next: trNum(c[3]) });
+  }
+  return out;
+}
+
 export function parseGrowthCaps(body: string | null | undefined): GrowthCap[] {
   if (!body) return [];
+  const tr = parseGrowthCapsTr(body);
+  if (tr.length > 0) return tr;
 
   // Bound the search to the PARAGRAPH that announces the limits. An 8,000-char
   // summary is full of other "from x% to y%" prose (inflation, reserves,
@@ -747,8 +919,32 @@ const CAP_INTRODUCED_RE =
  * summary's run-on sentence. "General purpose and vehicle loans" is one clause
  * that sets two caps.
  */
+// Turkish press-release shapes:
+//   table  "| Büyüme Sınırları (Sekiz Haftalık) | Önceki Oran | Yeni Oran |" … "| … | %4 | %3 |"
+//   prose  "KOBİ kredileri için yüzde 4,5 olan büyüme sınırı yüzde 5’e yükseltilmiştir."
+//   prose  "KOBİ kredilerinin sekiz haftalık büyüme sınırı yüzde 4,5’ten yüzde 5’e yükseltilmiştir."
+//   new    "…kredili mevduat hesabı limitlerine büyüme sınırı getirilerek sekiz haftalık
+//           dönemler için büyüme sınırı yüzde 2 olarak belirlenmiştir."
+// A label is bounded by the clause (no comma), so a sentence that lists
+// exemptions first does not lend its other loan types to the cap.
+const CAP_TABLE_ROW_TR_RE = /^\|\s*([^|]+?)\s*\|\s*%\s*(\d+(?:,\d+)?)\s*\|\s*%\s*(\d+(?:,\d+)?)\s*\|/gm;
+// Before the 8-week regime the cap was monthly ("yüzde 1,5 olan aylık büyüme sınırı").
+const CAP_OLAN_TR_RE = new RegExp(
+  String.raw`([^.,;:\n]{3,140}?)\s+yüzde\s+${N}\s+olan\s+(?:sekiz haftalık\s+|aylık\s+)?büyüme sınırı\s+yüzde\s+${N}['’]\p{L}*\s+(?:yükseltil|düşürül|indiril|artırıl)`,
+  "gu",
+);
+const CAP_FROM_TO_TR_RE = new RegExp(
+  String.raw`([^.,;:\n]{3,140}?)\s+büyüme sınırı\s+yüzde\s+${N}['’]\p{L}+\s+yüzde\s+${N}['’]\p{L}*\s+(?:yükseltil|düşürül|indiril|artırıl)`,
+  "gu",
+);
+const CAP_INTRODUCED_TR_RE = new RegExp(
+  String.raw`([^.,;:\n]{3,160}?)\s+büyüme sınırı getiril[^.;\n]{0,80}?yüzde\s+${N}`,
+  "gu",
+);
+
 export function parseCapChanges(item: Pick<NewsItem, "published_at" | "url" | "title" | "body_text">): CapChange[] {
   const body = item.body_text;
+  if (body && /büyüme sınır/.test(trLower(body))) return parseCapChangesTr(item, body);
   if (!body || !/growth limit/i.test(body)) return [];
   const date = item.published_at.slice(0, 10);
   const out: CapChange[] = [];
@@ -777,6 +973,35 @@ export function parseCapChanges(item: Pick<NewsItem, "published_at" | "url" | "t
     } else {
       const key = s === "TL loans to non-SMEs" ? "non-SME" : s === "TL loans to SMEs" ? "SMEs" : s === "Consumer overdraft" ? "overdraft" : s === "FX loans" ? "foreign currency" : s;
       push(key, c.prev, c.next);
+    }
+  }
+  return out;
+}
+
+function parseCapChangesTr(item: Pick<NewsItem, "published_at" | "url" | "title">, body: string): CapChange[] {
+  const date = item.published_at.slice(0, 10);
+  const text = trLower(body);
+  const out: CapChange[] = [];
+  const push = (label: string, prev: number | null, next: number) => {
+    if (!Number.isFinite(next) || (prev != null && !Number.isFinite(prev))) return;
+    for (const key of capKeysTr(label)) {
+      if (out.some((c) => c.key === key)) continue;
+      out.push({ key, prev, next, date, url: item.url, title: item.title });
+    }
+  };
+  if (/büyüme sınırları\s*\(sekiz haftalık\)/.test(text)) {
+    for (const m of text.matchAll(CAP_TABLE_ROW_TR_RE)) push(m[1], trNum(m[2]), trNum(m[3]));
+  }
+  for (const m of text.matchAll(CAP_OLAN_TR_RE)) push(m[1], trNum(m[2]), trNum(m[3]));
+  for (const m of text.matchAll(CAP_FROM_TO_TR_RE)) push(m[1], trNum(m[2]), trNum(m[3]));
+  for (const m of text.matchAll(CAP_INTRODUCED_TR_RE)) push(m[1], null, trNum(m[2]));
+  for (const c of parseGrowthCapsTr(body)) {
+    const keys: CapKey[] = c.label === "General-purpose & vehicle"
+      ? ["gpl", "vehicle"]
+      : (Object.keys(CAP_KEY_LABEL) as CapKey[]).filter((k) => CAP_KEY_LABEL[k] === c.label);
+    for (const key of keys) {
+      if (out.some((o) => o.key === key)) continue;
+      out.push({ key, prev: c.prev, next: c.next, date, url: item.url, title: item.title });
     }
   }
   return out;
@@ -998,11 +1223,16 @@ export async function capTracker(items: NewsItem[]): Promise<CapTracker> {
 
 export interface ChangeRow {
   category: string;
+  /** English — what the gates checked. */
   text: string;
+  /** Turkish, where the briefing wrote it (the Turkish page prints this). */
+  textTr: string | null;
   /** Publication date of the instrument the claim cites. */
   date: string;
   url: string;
   title: string;
+  /** English title of the cited instrument, for the English page. */
+  titleEn: string | null;
   /** The compiled parameter this claim agrees with, if any. */
   agrees: string | null;
   /** What the instrument actually says, where the claim conflicts with it. */
@@ -1078,7 +1308,7 @@ function buildChecks(
  */
 export function buildChangelog(
   briefing: Briefing | null,
-  lookup: Map<string, { title: string; url: string; published_at: string }>,
+  lookup: Map<string, { title: string; title_en?: string | null; url: string; published_at: string }>,
   corridor: Corridor | null,
   reserves: ReserveState | null,
   caps: GrowthCaps | null,
@@ -1091,7 +1321,7 @@ export function buildChangelog(
     for (const b of cat.bullets) {
       const hits = b.source_ids
         .map((id) => lookup.get(id))
-        .filter((x): x is { title: string; url: string; published_at: string } => x != null);
+        .filter((x): x is { title: string; title_en?: string | null; url: string; published_at: string } => x != null);
       if (hits.length === 0) continue;
       const newest = hits.reduce((a, c) => (c.published_at > a.published_at ? c : a));
 
@@ -1109,9 +1339,11 @@ export function buildChangelog(
       rows.push({
         category: cat.name,
         text: b.text,
+        textTr: b.text_tr ?? null,
         date: newest.published_at.slice(0, 10),
         url: newest.url,
         title: newest.title,
+        titleEn: newest.title_en ?? null,
         agrees: conflicts ? null : agrees,
         conflicts,
       });

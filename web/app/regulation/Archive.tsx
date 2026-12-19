@@ -56,6 +56,17 @@ function matches(row: ArchiveRow, tab: TabKey): boolean {
   return row.kind === "other" || row.kind === "unclassified";
 }
 
+/**
+ * The headline in the reader's language. The archive holds the regulators'
+ * Turkish originals (since 2026-12-19); the English page shows the stored
+ * English title — TCMB's own where it published one — and falls back to the
+ * original when there is none. Display only: rows are classified, dated and
+ * parsed from the Turkish `title`.
+ */
+export function shownTitle(item: Pick<NewsItem, "title" | "title_en">, locale: string): string {
+  return locale === "en" ? (item.title_en?.trim() || item.title) : item.title;
+}
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 function shortDate(iso: string): string {
@@ -88,8 +99,9 @@ function splitRow(line: string): string[] {
     .map((c) => c.trim().replace(/\\\|/g, "|"));
 }
 
+// The body is the regulator's own text — data, not site copy — so it is
+// printed verbatim and never run through the UI dictionary.
 function MarkdownTable({ block }: { block: string }) {
-  const tx = useText();
   const lines = block.split("\n");
   const header = splitRow(lines[0]);
   const rows = lines.slice(2).map(splitRow);
@@ -105,7 +117,7 @@ function MarkdownTable({ block }: { block: string }) {
                   i === 0 ? "text-left" : "pl-2 text-right"
                 }`}
               >
-                {tx(h)}
+                {h}
               </th>
             ))}
           </tr>
@@ -120,7 +132,7 @@ function MarkdownTable({ block }: { block: string }) {
                     ci === 0 ? "text-left" : "pl-2 text-right font-mono font-semibold tabular-nums"
                   }`}
                 >
-                  {tx(c)}
+                  {c}
                 </td>
               ))}
             </tr>
@@ -132,7 +144,6 @@ function MarkdownTable({ block }: { block: string }) {
 }
 
 function BodyContent({ text }: { text: string }) {
-  const tx = useText();
   const blocks = text.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
   return (
     <div className="space-y-3 text-sm leading-relaxed text-foreground">
@@ -142,11 +153,11 @@ function BodyContent({ text }: { text: string }) {
         ) : isListBlock(b) ? (
           <ul key={i} className="list-disc space-y-1 pl-5">
             {b.split("\n").map((l, j) => (
-              <li key={j}>{tx(l.trim().replace(/^-\s+/, ""))}</li>
+              <li key={j}>{l.trim().replace(/^-\s+/, "")}</li>
             ))}
           </ul>
         ) : (
-          <p key={i}>{tx(b)}</p>
+          <p key={i}>{b}</p>
         ),
       )}
     </div>
@@ -184,7 +195,7 @@ function Drawer({ row, onClose }: { row: ArchiveRow | null; onClose: () => void 
       <aside
         role="dialog"
         aria-modal="true"
-        aria-label={tx(row?.item.title ?? "Instrument")}
+        aria-label={row ? shownTitle(row.item, tx.locale) : tx("Instrument")}
         className={`fixed top-0 right-0 z-40 flex h-full w-full max-w-xl flex-col border-l border-border bg-card transition-transform duration-200 ${
           open ? "translate-x-0" : "translate-x-full"
         }`}
@@ -199,7 +210,7 @@ function Drawer({ row, onClose }: { row: ArchiveRow | null; onClose: () => void 
                   {tx(row.decisionNo != null && ` · #${row.decisionNo}`)}
                 </div>
                 <h2 className="mt-1 text-[15px] leading-snug font-semibold text-foreground">
-                  {tx(row.item.title)}
+                  {shownTitle(row.item, tx.locale)}
                 </h2>
               </div>
               <button
@@ -216,7 +227,16 @@ function Drawer({ row, onClose }: { row: ArchiveRow | null; onClose: () => void 
 
             <div className="flex-1 overflow-y-auto px-6 py-5">
               {body ? (
-                <BodyContent text={tx(body)} />
+                row.item.language === "tr" && tx.locale !== "tr" ? (
+                  <>
+                    <p className="mb-3 text-[12px] text-faint">{tx("The regulator's original text, in Turkish.")}</p>
+                    <div lang="tr" translate="no">
+                      <BodyContent text={body} />
+                    </div>
+                  </>
+                ) : (
+                  <BodyContent text={body} />
+                )
               ) : (
                 <p className="text-sm text-muted-foreground italic">{tx("No text cached for this instrument — open the original below.")}</p>
               )}
@@ -275,7 +295,7 @@ export default function Archive({ rows, held }: { rows: ArchiveRow[]; held: numb
                   i === 0 ? "text-left" : "pl-2 text-right"
                 }`}
               >
-                {tx(h)}
+                {h}
               </th>
             ))}
           </tr>
@@ -288,7 +308,7 @@ export default function Archive({ rows, held }: { rows: ArchiveRow[]; held: numb
               className="cursor-pointer transition hover:bg-muted"
             >
               <td className={`border-b border-hair py-1.5 ${r.kind === "other" ? "opacity-55" : ""}`}>
-                <span className="text-[12.5px] leading-snug font-medium text-foreground">{tx(r.item.title)}</span>
+                <span className="text-[12.5px] leading-snug font-medium text-foreground">{shownTitle(r.item, tx.locale)}</span>
                 {r.kind === "other" && (
                   <span className="ml-1.5 text-[12px] text-faint">{tx("no rule change")}</span>
                 )}
