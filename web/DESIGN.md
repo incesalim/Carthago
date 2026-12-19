@@ -298,7 +298,12 @@ Worked example, on real rows, with the arithmetic:
   ends with `--card` ink, 22% tints inside) — a continuous ramp capped at a 26%
   tint (until 2026-12-19) left most cells the same pale pink and sorted
   nothing. Cells print bare locale-formatted figures; the header states the
-  unit once.
+  unit once. The scorecard (`Scorecard.tsx`, rebuilt 2026-12-19) prints each
+  pick's value in that same tile beside the strip, so the two surfaces share
+  one colour language; the strip itself carries no text. It replaced the
+  "peer frame" vital cards: their medians are the Group median column and the
+  frame's size, assets and HHI one context line, so the section has one type
+  scale.
 - **A rank needs a stated peer set.** Any rank, median or axis must name the
   population it was computed over, and the reader must be able to change it
   (the peer frame). Ranking a ₺11bn digital bank against a ₺8.7trn state bank
