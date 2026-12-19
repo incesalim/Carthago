@@ -137,7 +137,10 @@ rule or absent-to-zero substitution was needed.
 1,050 core-success (100%)**, and **every bank is current at 2026Q1** (zero banks behind).
 The 6 new-entrant digital / participation banks (Enpara, Colendi, Ziraat Dinamik + Dünya /
 Hayat Finans / T.O.M. Katılım) were onboarded 2026-07-11, and **Takasbank (`TAKAS`)
-2026-07-12**. Feasibility + per-bank sourcing:
+2026-07-12**. T.O.M. Katılım is **HADİ Katılım Bankası** since 2026-11-19 (KAP,
+2026-11-20); the ticker stays `TOMK`, KAP / rates / PDF-identity matchers accept both
+names, and `data/banks/bddk_audit_registry_names.json` keeps the old one because
+BDDK's BdrUyg registry still prints it (checked 2026-12-19, through 2026Q3). Feasibility + per-bank sourcing:
 [knowledge/new-banks-coverage-gap-2026-07-11.md](knowledge/new-banks-coverage-gap-2026-07-11.md).
 PDFs themselves live in R2 at
 `bddk-audit-reports/<ticker>/<TICKER>_<period>_<kind>.pdf`.

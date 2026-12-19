@@ -84,6 +84,9 @@ def _bist_ticker_set() -> set[str]:
 _EXTRA_MEMBER_TITLES = {
     "DÜNYA KATILIM BANKASI A.Ş.": "DUNYAK",
     "HAYAT FİNANS KATILIM BANKASI A.Ş.": "HAYATK",
+    # Renamed 2026-11-19 (KAP disclosure 2026-11-20); the old title stays so
+    # filings made before the change still map.
+    "HADİ KATILIM BANKASI A.Ş.": "TOMK",
     "T.O.M. KATILIM BANKASI A.Ş.": "TOMK",
     "ENPARA BANK A.Ş.": "ENPARA",
     "ZİRAAT DİNAMİK BANKA A.Ş.": "ZIRAATD",

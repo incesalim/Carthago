@@ -78,6 +78,7 @@ EXTRA_ALIASES = {
     "hayat finans": "HAYATK",    # Hayat Finans Katılım Bankası A.Ş.
     "colendi": "COLENDI",
     "dünya katılım": "DUNYAK",
+    "hadi katılım": "TOMK",      # renamed from T.O.M. Katılım, 2026-11-19
     "t.o.m.": "TOMK",
     # 2. digital sub-brands of an existing bank → parent ticker
     "cepteteb": "TEB",           # TEB's digital brand

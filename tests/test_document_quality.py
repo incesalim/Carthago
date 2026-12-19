@@ -116,3 +116,12 @@ def test_legibility_flags_repeated_suspicious_font_output_without_approving_clea
     assert not result['needs_text_review'] and result['readability_verified'] is False
     normal['replacement_character_count'] = 1
     assert text_legibility_signals(normal)['signals'] == ['replacement_characters']
+
+
+def test_renamed_bank_matches_both_names():
+    # TOMK became HADİ Katılım on 2026-11-19; reports filed before that still
+    # print the old name. The "(formerly …)" alias keeps both matching.
+    from src.audit_reports.document_quality import page_identity_claims
+    patterns = bank_patterns({'TOMK': {'name': 'HADİ Katılım Bankası A.Ş. (formerly T.O.M. Katılım Bankası A.Ş.)'}})
+    for text in ('HADİ KATILIM BANKASI A.Ş.', 'T.O.M. KATILIM BANKASI A.Ş.'):
+        assert {x['bank_ticker'] for x in page_identity_claims(page(text), patterns)['banks']} == {'TOMK'}, text

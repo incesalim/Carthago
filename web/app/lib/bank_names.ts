@@ -41,7 +41,7 @@ export const BANK_NAMES: Record<string, string> = {
   TAKAS: "Takasbank",
   TEB: "TEB",
   TFKB: "Türkiye Finans",
-  TOMK: "T.O.M. Katılım",
+  TOMK: "Hadi Katılım", // T.O.M. Katılım until 2026-11-19 (KAP, trade-name change)
   TSKB: "TSKB",
   VAKBN: "VakıfBank",
   VAKIFK: "Vakıf Katılım",

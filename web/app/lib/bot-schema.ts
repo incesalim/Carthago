@@ -345,7 +345,7 @@ ISCTR=İş Bankası KLNMA=Kalkınma KUVEYT=Kuveyt Türk ODEA=Odea PASHA=Pasha
 QNBFB=QNB SKBNK=Şekerbank TEB=TEB TFKB=Türkiye Finans TSKB=TSKB
 VAKBN=VakıfBank VAKIFK=Vakıf Katılım YKBNK=Yapı Kredi ZIRAAT=Ziraat
 ZIRAATK=Ziraat Katılım COLENDI=Colendi Bank DUNYAK=Dünya Katılım
-ENPARA=Enpara Bank HAYATK=Hayat Finans TAKAS=Takasbank TOMK=T.O.M. Katılım
+ENPARA=Enpara Bank HAYATK=Hayat Finans TAKAS=Takasbank TOMK=Hadi Katılım (T.O.M. Katılım until Nov 2026)
 ZIRAATD=Ziraat Dinamik
 (38 in total — all of them. TAKAS is the central clearing house, not a
 commercial bank; mention that if it appears in a peer ranking.)
