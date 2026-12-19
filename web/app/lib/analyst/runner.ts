@@ -83,7 +83,7 @@ export async function generateMemo(
     deadline,
     // The deep-dive chain, explicitly ordered. DeepSeek flash first — PAID,
     // user-authorized 2026-08-04 ("that's cheap"; a full report costs cents),
-    // Baidu-pinned + seeded for reproducibility. Cerebras is the free
+    // upstream-pinned + seeded for reproducibility. Cerebras is the free
     // fallback that reliably writes the full report with the tail skeleton.
     // Not nemotron (reasoning leak, see llm.ts).
     providerOrder: [

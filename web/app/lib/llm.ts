@@ -2,7 +2,7 @@
  * Free OpenAI-compatible chat client for the Cloudflare Worker (Telegram bot).
  *
  * Provider chain (see PROVIDERS below):
- *   OpenRouter deepseek/deepseek-v4-flash  (PAID, pinned to Baidu, seeded)
+ *   OpenRouter deepseek/deepseek-v4-flash  (PAID, pinned upstream, seeded)
  *     →  OpenRouter nvidia/nemotron-3-super-120b-a12b:free
  *     →  Groq openai/gpt-oss-120b
  *     →  Cerebras gpt-oss-120b
@@ -89,16 +89,16 @@ interface Provider {
 
 // Ordered fallback chain. Each is OpenAI-compatible (`/chat/completions`).
 // deepseek-flash leads every lane (2026-08-17). Behind it the free chain is
-// unchanged and still load-bearing: it is what a Baidu outage or a spent budget
+// unchanged and still load-bearing: it is what an upstream outage or a spent budget
 // falls into, and Groq precedes Cerebras because its free-tier rate limit is far
 // higher (~5 req/min on Cerebras) and the agent loop makes several calls per
 // question.
 const PROVIDERS: Provider[] = [
-  // PRIMARY, all lanes. PAID. Upstream pinned to Baidu — unpinned, OpenRouter
+  // PRIMARY, all lanes. PAID. Upstream pinned (DeepInfra, then Cohere) — unpinned, OpenRouter
   // draws from ~8 providers whose output quality ranged 7–4,436 tokens and whose
   // PARAMETER SUPPORT differs (one serves this model with no response_format at
   // all). `allow_fallbacks: false` only stops OpenRouter substituting an
-  // upstream; it does NOT disable the chain below, so a Baidu outage still fails
+  // upstream; it does NOT disable the chain below, so an upstream outage still fails
   // down into the free models rather than off a cliff.
   // Seeded to pair with temperature 0 for reproducibility.
   {
@@ -107,7 +107,9 @@ const PROVIDERS: Provider[] = [
     model: "deepseek/deepseek-v4-flash",
     keys: ["OPEN_ROUTER_API", "OPENROUTER_API_KEY"],
     headers: { "HTTP-Referer": "https://carthago.app", "X-Title": "carthago" },
-    params: { provider: { order: ["Baidu"], allow_fallbacks: false }, seed: 1729 },
+    // Two named endpoints, both honouring response_format AND seed. Baidu alone
+    // until 2026-12-19, when it stopped serving this model (every call 429).
+    params: { provider: { order: ["deepinfra/fp8", "cohere/fp8"], allow_fallbacks: false }, seed: 1729 },
   },
   {
     name: "openrouter/nemotron-3-super-120b",

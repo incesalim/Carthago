@@ -133,7 +133,7 @@ export const AGENTS: AgentDef[] = [
     writes: "artifacts",
     workflowFile: "analyst-research.yml",
     docs: "docs/ANALYST_V2.md",
-    models: "deepseek-v4-flash (pinned @Baidu, seeded) → gpt-5.6-luna-pro → free OSS chain (nemotron excluded)",
+    models: "deepseek-v4-flash (pinned upstream, seeded) → gpt-5.6-luna-pro → free OSS chain (nemotron excluded)",
     guardrail: "Deterministic verifier, 13 checks, run again at emission — findings that fail are excluded by name",
     outputs: [
       "analyst_summary_<B>_<P>_<K>.md — survivors only",
@@ -238,7 +238,7 @@ export const AGENTS: AgentDef[] = [
     writes: "d1",
     workflowFile: "summarize-regulations.yml",
     docs: "docs/OPERATIONS.md",
-    models: "deepseek-flash (default, pinned @Baidu) or kimi, per the BRIEFING_LLM repo variable",
+    models: "deepseek-flash (default, pinned upstream) or kimi, per the BRIEFING_LLM repo variable",
     guardrail: "find_contradictions() over the briefing, against the annual policy baseline",
     outputs: ["Weekly briefing rows in D1 → /regulation"],
     stages: [
@@ -275,7 +275,7 @@ export const AGENTS: AgentDef[] = [
     runtime: "worker",
     writes: "none",
     docs: "docs/TELEGRAM_BOT.md",
-    models: "deepseek-v4-flash (pinned @Baidu) → nemotron-3-super → Groq gpt-oss-120b → Cerebras gpt-oss-120b → gemma-4-31b",
+    models: "deepseek-v4-flash (pinned upstream) → nemotron-3-super → Groq gpt-oss-120b → Cerebras gpt-oss-120b → gemma-4-31b",
     guardrail: "Read-only SQL gate + gotData guard + unsupportedFigures — a figure with no row behind it is stripped",
     outputs: ["A Telegram reply", "The query trace, per step"],
     stages: [

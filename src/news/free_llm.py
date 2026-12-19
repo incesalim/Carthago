@@ -2,7 +2,7 @@
 
 Fallback chain, then the deterministic template as the ultimate safety net (the
 caller keeps the deterministic headline when every provider fails):
-    OpenRouter deepseek-v4-flash @Baidu  →  Cerebras gpt-oss-120b
+    OpenRouter deepseek-v4-flash (pinned upstream)  →  Cerebras gpt-oss-120b
       →  Groq openai/gpt-oss-120b  →  (deterministic template)
 
 ⚠️ THE HEAD OF THIS CHAIN IS PAID, and adding it deliberately gave up a property
@@ -10,7 +10,7 @@ this module was built around. The round-3 reliability gauntlet
 (docs/knowledge/free-model-eval-round3.md) picked the SAME model on two
 independent providers precisely so that a shown LLM headline always sounds the
 same, whichever provider answered. With deepseek-flash in front, a headline
-written on a Baidu outage is a DIFFERENT VOICE from one written normally — an
+written on a upstream outage is a DIFFERENT VOICE from one written normally — an
 accepted cost of the 2026-08-17 decision to lead every lane with deepseek-flash,
 not an oversight. The number validator below is unchanged and still the thing
 that makes any of these providers safe.
@@ -58,14 +58,19 @@ SYSTEM = (
 # and the upstream pin is not optional — unpinned it draws from ~8 providers whose
 # quality, price and even PARAMETER SUPPORT differ. allow_fallbacks=False stops
 # OpenRouter substituting an upstream; it does NOT disable the chain below, so a
-# Baidu outage still falls through to the free models and then to the template.
+# upstream outage still falls through to the free models and then to the template.
+# Upstream endpoints for deepseek-v4-flash, tried in this order and no others.
+# Both honour response_format and seed. Baidu alone until 2026-12-19, when it
+# stopped serving the model and every pinned call came back 429.
+UPSTREAM = ["deepinfra/fp8", "cohere/fp8"]
+
 PROVIDERS = [
     {"name": "openrouter/deepseek-v4-flash", "family": "openrouter", "min_gap": 0.0,
      "base": "https://openrouter.ai/api/v1",
      "model": "deepseek/deepseek-v4-flash",
      "keys": ["OPEN_ROUTER_API", "OPENROUTER_API_KEY"],
      "headers": {"HTTP-Referer": "https://carthago.app", "X-Title": "carthago"},
-     "params": {"provider": {"order": ["Baidu"], "allow_fallbacks": False},
+     "params": {"provider": {"order": UPSTREAM, "allow_fallbacks": False},
                 "seed": 1729}},
     {"name": "cerebras/gpt-oss-120b", "family": "cerebras", "min_gap": 13.0,
      "base": "https://api.cerebras.ai/v1",
