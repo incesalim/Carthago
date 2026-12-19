@@ -31,6 +31,33 @@ import re
 
 _PCT_RE = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)\s*(?:percent\b|%)")
 
+# Turkish writes a percentage sign FIRST and a decimal COMMA: "%4,5", "% 32",
+# "yüzde 35,5". Since 2026-12-19 the regulator feed is the Turkish original
+# (TCMB's Turkish site), so a reader of percentages in source text must read
+# both styles. English "4.5%" stays recognised: the archive held English TCMB
+# bodies until the re-fetch, and a Markdown table cell may print either.
+_PCT_TR_RE = re.compile(r"(?:%\s*|\byüzde\s+)(\d+(?:[.,]\d+)?)(?![\d])", re.I)
+# The English form, minus a sign that OPENS a Turkish percentage: in
+# "Ağustos 2026 %40" the 2026 is not a percentage.
+_PCT_EN_STRICT_RE = re.compile(r"(?<![\d.,])(\d+(?:\.\d+)?)\s*(?:percent\b|%(?!\s*\d))")
+
+
+def pct_values(text: str) -> set[str]:
+    """Every percentage a text states, in English or Turkish style, as
+    normalised numbers ("4.5"), compared numerically downstream."""
+    out = {f"{float(m.group(1)):g}" for m in _PCT_EN_STRICT_RE.finditer(text or "")}
+    out |= {f"{float(m.group(1).replace(',', '.')):g}" for m in _PCT_TR_RE.finditer(text or "")}
+    return out
+
+
+def bilingual_mismatch(text_tr: str, text_en: str) -> bool:
+    """True when a bullet's Turkish and English versions state different
+    percentages. The gates read the English; the Turkish page prints the
+    Turkish — a figure that changed between the two would reach a reader
+    unchecked. Percentages only: they are the regulatory payload, and words
+    for numbers ("eight-week" / "8 haftalık") must not drop a correct bullet."""
+    return pct_values(text_tr) != pct_values(text_en)
+
 # The subject of each rule the briefing states as a percentage. Order matters:
 # the first match wins for a given span, so narrower patterns come first
 # (non-SME before SME, which is a substring of it).

@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from .briefing_validate import _PCT_RE, _transition_stale_values
+from .briefing_validate import _PCT_RE, _transition_stale_values, pct_values
 
 
 def _norm(tok: str) -> str:
@@ -54,7 +54,10 @@ def bullet_current_pcts(text: str) -> set[str]:
 
 
 def body_pcts(text: str) -> set[str]:
-    return {_norm(m.group(1)) for m in _PCT_RE.finditer(text or "")}
+    """Percentages a SOURCE states. Sources are the regulators' Turkish text
+    since 2026-12-19 ("%4,5", "yüzde 37"), so both styles are read; the
+    bullet side stays English (`text`), which is what the gates check."""
+    return pct_values(text)
 
 
 def supports(bullet_text: str, source_body: str) -> bool:

@@ -133,6 +133,21 @@ jobs:
             python scripts/sync_news.py $KAP_ARG
           fi
 
+      # English titles for the Turkish TCMB/BDDK rows (the English page shows
+      # them; the lane's source stays Turkish). sync_news has already stored
+      # TCMB's own English titles; the model translates what is left, once.
+      # Never fails the run — a missing translation leaves a Turkish headline.
+      - name: Translate regulator titles for the English page
+        env:
+          KIMI_API_KEY: ${{ secrets.OPEN_ROUTER_API }}
+          KIMI_API_URL: https://openrouter.ai/api/v1/chat/completions
+          KIMI_MODEL: deepseek/deepseek-v4-flash
+          LLM_PROVIDER_ORDER: Baidu
+          LLM_ALLOW_FALLBACKS: "false"
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python scripts/translate_news_titles.py --alert
+
       - name: Setup Node (for wrangler)
         uses: actions/setup-node@v7
         with:

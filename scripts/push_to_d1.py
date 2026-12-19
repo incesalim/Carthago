@@ -704,7 +704,7 @@ def fetch_recent(conn: sqlite3.Connection, table: str, hours: int,
                 return [f"-- {table}: full rebuild skipped — content unchanged"]
     elif "downloaded_at" in cols:
         where = f"WHERE downloaded_at >= datetime('now', '-{hours} hours')"
-    elif table in ("news_items", "news_item_banks", "bank_earnings",
+    elif table in ("news_items", "news_item_banks", "news_item_translations", "bank_earnings",
                    "bank_call_transcripts", "regulation_briefings"):
         where = f"WHERE fetched_at >= datetime('now', '-{hours} hours')"
     elif table in ("bank_audit_extractions", "bank_audit_capture_manifest"):

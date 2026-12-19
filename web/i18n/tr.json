@@ -2799,6 +2799,9 @@
   "Reserve assets · 12m": "Rezerv varlıklar · 12 ay",
   "Reserve cover is below the conventional floor.": "Rezerv karşılama süresi geleneksel alt sınırın altında.",
   "Reserve ratio": "Karşılık oranı",
+  "short-term": "kısa vadeli",
+  "long-term": "uzun vadeli",
+  "TL kept for FX deposits": "YP mevduat için TL tesis",
   "Reserves": "Rezervler",
   "Reserves — Published Gross and a Derived Net (USD bn, weekly)": "Rezervler — Yayımlanan Brüt ve Hesaplanan Net (milyar USD, haftalık)",
   "Reserves & the External Buffer": "Rezervler ve Dış Tampon",
@@ -5741,5 +5744,11 @@
   "In force since": "Yürürlük tarihi",
   "· reserve ratios in force since": "· zorunlu karşılık oranları yürürlükte:",
   "Who moved?": "Kim ayrıştı?",
-  "Other findings": "Diğer bulgular"
+  "Other findings": "Diğer bulgular",
+  "Monetary Policy Stance": "Para politikası duruşu",
+  "Loan Growth Caps": "Kredi büyüme sınırları",
+  "Regulations on RRs": "Zorunlu karşılık düzenlemeleri",
+  "Regulations for TL Deposit Share": "TL mevduat payı düzenlemeleri",
+  "Other Regulatory Actions": "Diğer düzenleyici adımlar",
+  "The regulator's original text, in Turkish.": "Düzenleyicinin orijinal Türkçe metni."
 }

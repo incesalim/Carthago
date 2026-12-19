@@ -537,3 +537,126 @@ describe("loan growth caps across documents", () => {
     expect(capAt(t.get("overdraft"), "2025-12-26")).toBeNull();
   });
 });
+
+// ── Turkish source (2026-12-19) ──────────────────────────────────────────────
+// The lane reads TCMB's Turkish site: the regulator's original text. These are
+// TCMB's Turkish bodies verbatim (tcmb.gov.tr, read 2026-12-19). Before the
+// switch every Turkish parser was run against the English one over all 297
+// releases since 2022: policy path, corridor, reserves and the 8-week caps
+// came out identical.
+
+const TR_RATE_CUT =
+  "Para Politikası Kurulu (Kurul), politika faizi olan bir hafta vadeli repo ihale faiz oranının " +
+  "yüzde 37’den yüzde 36’ya indirilmesine karar vermiştir. Kurul, Merkez Bankası gecelik vadede borç " +
+  "verme faiz oranını yüzde 40’tan yüzde 39’a, gecelik vadede borçlanma faiz oranını ise yüzde " +
+  "35,5’ten yüzde 34,5’e indirmiştir.";
+const TR_RATE_HOLD =
+  "Para Politikası Kurulu (Kurul), politika faizi olan bir hafta vadeli repo ihale faiz oranının " +
+  "yüzde 36’da sabit tutulmasına karar vermiştir. Kurul, Merkez Bankası gecelik vadede borç verme faiz " +
+  "oranını yüzde 39’da, gecelik vadede borçlanma faiz oranını ise yüzde 34,5’te sabit tutmuştur.";
+/** 2025-03-20 interim meeting: accusative "oranını … sabit tutmuştur". */
+const TR_RATE_INTERIM =
+  "Bu doğrultuda Kurul, Merkez Bankası gecelik vadede borç verme faiz oranının yüzde 46’ya " +
+  "yükseltilmesine karar vermiştir. Politika faizi olan bir hafta vadeli repo ihale faiz oranını " +
+  "yüzde 42,5’te, Merkez Bankası gecelik vadede borçlanma faiz oranını ise yüzde 41’de sabit tutmuştur.";
+const TR_RESERVES =
+  "Türkiye Cumhuriyet Merkez Bankası makrofinansal istikrarı güçlendirmek ve parasal aktarım " +
+  "mekanizmasını desteklemek amacıyla aşağıdaki sadeleşme adımlarının atılmasına karar vermiştir.\n\n" +
+  "- 2023 yılında yürürlüğe alınan ve mevcut durumda yüzde 2,5 oranında uygulanan döviz cinsinden " +
+  "mevduat/katılım fonu için Türk lirası cinsinden ilave zorunlu karşılık tesisi uygulaması " +
+  "yürürlükten kaldırılmıştır.\n" +
+  "- Yabancı para mevduat/katılım fonuna uygulanan zorunlu karşılık oranları ise aşağıdaki şekilde " +
+  "değiştirilmiştir.\n\n" +
+  "| Yabancı para mevduat/katılım fonu | Önceki Oran | Yeni Oran |\n" +
+  "| --- | --- | --- |\n" +
+  "| Vadesiz ve 1 aya kadar vadeli | %30 | %32 |\n" +
+  "| Daha uzun vadeli | %26 | %28 |\n\n" +
+  "Yeni oranlar üzerinden zorunlu karşılık tesisi 17 Temmuz 2026 tarihinde yapılacaktır.";
+const TR_CAPS_TABLE =
+  "- Kredi büyüme sınırları aşağıdaki şekilde değiştirilmiştir.\n\n" +
+  "| Büyüme Sınırları (Sekiz Haftalık) | Önceki Oran | Yeni Oran |\n" +
+  "| --- | --- | --- |\n" +
+  "| Tüketicilere kullandırılan ihtiyaç kredileri | %3 | %3,5 |\n" +
+  "| Tüketicilere kullandırılan taşıt kredileri | %3 | %3,5 |\n" +
+  "| KOBİ’lere kullandırılan Türk lirası krediler | %5 | %5,5 |\n" +
+  "| KOBİ dışı işletmelere kullandırılan Türk lirası krediler | %2 | %2,5 |\n";
+const TR_CAPS_PROSE =
+  "- Yabancı para kredilerde sekiz haftalık dönemler için yüzde 1 olan büyüme sınırı yüzde 0,5’e " +
+  "düşürülmüştür.\n- Tüketicilere tahsis edilen kredili mevduat hesabı limitlerine büyüme sınırı " +
+  "getirilerek sekiz haftalık dönemler için büyüme sınırı yüzde 2 olarak belirlenmiştir.";
+/** Before the 8-week regime the cap was monthly. */
+const TR_CAPS_MONTHLY =
+  "- Yabancı para ticari krediler için yüzde 1,5 olan aylık büyüme sınırı yüzde 1’e indirilmiştir.\n" +
+  "- Türk lirası ticari kredilerde yüzde 2 olan aylık büyüme sınırı aşağıdaki şekilde farklılaştırılmıştır:";
+/** MPC summary run-on sentence; TCMB drops the last clause's second "yüzde". */
+const TR_SUMMARY_CAPS =
+  "Bu kapsamda, sekiz haftalık dönemler için uygulanan büyüme sınırları; tüketicilere kullandırılan " +
+  "ihtiyaç kredileri ile taşıt kredilerinde yüzde 4’ten yüzde 3’e, tüketicilere tahsis edilen kredili " +
+  "mevduat hesabı limitlerinde yüzde 2’den yüzde 1’e, KOBİ’lere kullandırılan Türk lirası kredilerde " +
+  "yüzde 5’ten yüzde 4,5’a, KOBİ dışı işletmelere kullandırılan Türk lirası kredilerde yüzde 3’ten " +
+  "2’ye indirilmiştir.";
+
+describe("Turkish TCMB bodies", () => {
+  it("reads the policy rate and the corridor, moves and holds", () => {
+    expect(parsePolicyRate(TR_RATE_CUT)).toBe(36);
+    expect(parseOvernight(TR_RATE_CUT)).toEqual({ lending: 39, borrowing: 34.5 });
+    expect(parsePolicyRate(TR_RATE_HOLD)).toBe(36);
+    expect(parseOvernight(TR_RATE_HOLD)).toEqual({ lending: 39, borrowing: 34.5 });
+    expect(parsePolicyRate(TR_RATE_INTERIM)).toBe(42.5);
+  });
+
+  it("reads the reserve table, the terminated ratio and the binding date", () => {
+    const changes = parseReserveChanges(TR_RESERVES);
+    expect(changes.map((c) => [reserveCellLabel(c), c.prev, c.next])).toEqual([
+      ["FX deposits · ≤1 month", 30, 32],
+      ["FX deposits · longer maturities", 26, 28],
+    ]);
+    expect(parseTerminated(TR_RESERVES).map((t) => t.was)).toEqual([2.5]);
+    expect(parseBindingDate(TR_RESERVES)).toBe("2026-07-17");
+  });
+
+  it("does not read a loan-cap table as reserve ratios", () => {
+    expect(parseReserveChanges(TR_CAPS_TABLE)).toEqual([]);
+  });
+
+  it("labels 2024's header-less lira rows the same in both languages", () => {
+    const tr = { group: "", label: "Kısa vadeli TL mevduat 1", prev: 15, next: 17 };
+    const en = { group: "", label: "Short-term TRY deposits 1", prev: 15, next: 17 };
+    expect(reserveCellLabel(tr)).toBe("TL deposits · short-term");
+    expect(reserveCellLabel(en)).toBe("TL deposits · short-term");
+  });
+
+  const at = (body: string, date = "2026-11-11T00:00:00Z") =>
+    parseCapChanges({ published_at: date, url: "u", title: "t", body_text: body }).map((c) => [c.key, c.prev, c.next]);
+
+  it("reads the 8-week cap table, prose, introduced and monthly forms", () => {
+    expect(at(TR_CAPS_TABLE)).toEqual([
+      ["gpl", 3, 3.5], ["vehicle", 3, 3.5], ["sme", 5, 5.5], ["nonsme", 2, 2.5],
+    ]);
+    expect(at(TR_CAPS_PROSE)).toEqual([["fx", 1, 0.5], ["overdraft", null, 2]]);
+    // The lira clause sets no single new figure, so it reads nothing.
+    expect(at(TR_CAPS_MONTHLY)).toEqual([["fx", 1.5, 1]]);
+  });
+
+  it("reads the MPC summary's run-on cap sentence", () => {
+    expect(parseGrowthCaps(TR_SUMMARY_CAPS)).toEqual([
+      { label: "General-purpose & vehicle", prev: 4, next: 3 },
+      { label: "Consumer overdraft", prev: 2, next: 1 },
+      { label: "TL loans to SMEs", prev: 5, next: 4.5 },
+      { label: "TL loans to non-SMEs", prev: 3, next: 2 },
+    ]);
+  });
+
+  it("classifies Turkish titles", () => {
+    const k = (title: string, body_text: string | null = null) => classifyInstrument({ source: "tcmb", title, body_text });
+    expect(k("Faiz Oranlarına İlişkin Basın Duyurusu", TR_RATE_HOLD)).toBe("rate");
+    // TCMB used the same title for two 2023 reference-rate notices.
+    expect(k("Faiz Oranlarına İlişkin Basın Duyurusu", "Reeskont ve avans faiz oranları…")).toBe("other");
+    expect(k("Makroihtiyati Çerçeveye İlişkin Basın Duyurusu")).toBe("rule");
+    expect(k("Türk Lirası Likidite Yönetimine İlişkin Basın Duyurusu")).toBe("rule");
+    expect(k("Para Politikası Kurulu Toplantı Özeti", TR_SUMMARY_CAPS)).toBe("rule");
+    expect(k("Para Politikası Kurulu Toplantı Özeti", "Enflasyon…")).toBe("other");
+    expect(k("Türkiye Cumhuriyet Merkez Bankası ile Gambiya Merkez Bankası Arasında Bir Mutabakat Zaptı İmzalandı")).toBe("other");
+    expect(k("Londra'daki Teknik Bilgilendirme Toplantılarına İlişkin Basın Duyurusu")).toBe("other");
+  });
+});
