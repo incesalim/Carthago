@@ -769,7 +769,8 @@ def _capture_lane(
         if lane == "npl_movement":
             from .npl_disclosure import recover_nil_fragments
 
-            npl_corrected, nil_fragments = recover_nil_fragments(retained_tokens[page_number])
+            npl_corrected, nil_fragments = recover_nil_fragments(
+                retained_tokens[page_number], fill_blanks=True)
             npl_rows, context_mappings = _npl_table_rows([
                 " ".join(t for _, _, t in row) for row in npl_corrected])
         equity_page = lane != "equity_change" or _equity_table_page(page_lines)
@@ -859,8 +860,10 @@ def _capture_lane(
                 cells = []
                 for c, (x0, x1, token) in enumerate(row[-3:]):
                     refs = nil_fragments.get(order - 1)
+                    blank = bool(refs) and refs[c] == []
                     cells.append({"group_code": ("III", "IV", "V")[c], "text": token,
-                                  "state": ("dash" if re.fullmatch(r"[-–—]+", token) else
+                                  "state": ("blank" if blank else
+                                            "dash" if re.fullmatch(r"[-–—]+", token) else
                                             "zero" if parse_amount(token) == 0 else "number"),
                                   "fragments": refs[c] if refs else [{
                                       "line_order": order, "token_order": len(row) - 3 + c,

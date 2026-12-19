@@ -127,6 +127,7 @@ export const PIPELINE_NODES: PipelineNode[] = [
   { id: "wf-document-capture", kind: "workflow", layer: "ingestion", lane: "audit", label: "backfill document capture", sublabel: "manual · every table's rows/cols/cells + linked notes; facts unchanged", workflowFile: "backfill-document-capture.yml" },
   { id: "wf-note-summaries", kind: "workflow", layer: "ingestion", lane: "audit", label: "audit note summaries", sublabel: "manual · capture ledger → deposit maturity, insurance, risk-group loans per filing", workflowFile: "build-note-summaries.yml" },
   { id: "wf-purge-partition", kind: "workflow", layer: "ingestion", lane: "audit", label: "purge-partition", sublabel: "manual · remove a known-wrong partition (keeps the PDF)", workflowFile: "purge-partition.yml" },
+  { id: "wf-apply-overrides", kind: "workflow", layer: "ingestion", lane: "audit", label: "apply-audit-overrides", sublabel: "manual · hand-checked cells → snapshot + D1", workflowFile: "apply-audit-overrides.yml" },
   { id: "wf-audit-triage", kind: "workflow", layer: "ingestion", lane: "audit", label: "audit-triage", sublabel: "manual · read-only · why a partition fails (writes nothing)", workflowFile: "audit-triage.yml" },
   { id: "wf-measure-fp", kind: "workflow", layer: "ingestion", lane: "audit", label: "measure-free-provision", sublabel: "manual · read-only · classifier diff vs stored (writes nothing)", workflowFile: "measure-free-provision.yml" },
   { id: "wf-analyst", kind: "workflow", layer: "ingestion", lane: "audit", label: "analyst-daily", sublabel: "manual · detectors → LLM memos (V1 baseline, artifacts)", workflowFile: "analyst-daily.yml" },
@@ -298,6 +299,10 @@ export const PIPELINE_EDGES: PipelineEdge[] = [
   { source: "wf-purge-partition", target: "store-d1-audit-credit" },
   { source: "wf-purge-partition", target: "store-d1-audit-reg" },
   { source: "wf-purge-partition", target: "store-d1-audit-spine" },
+  { source: "wf-apply-overrides", target: "store-d1-audit-fin" },
+  { source: "wf-apply-overrides", target: "store-d1-audit-credit" },
+  { source: "wf-apply-overrides", target: "store-d1-audit-reg" },
+  { source: "wf-apply-overrides", target: "store-d1-audit-spine" },
   // Triage is the only audit workflow with NO outgoing edge: it reads the PDFs
   // and the validation spine to explain a failure and writes nothing anywhere.
   { source: "store-r2-pdf", target: "wf-measure-fp" },

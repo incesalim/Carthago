@@ -82,6 +82,11 @@ def check_source_cells(rows, source_lines, scale):
             used = set()
             for cell in cells:
                 refs = cell['fragments']
+                if cell.get('state') == 'blank':
+                    # A nil cell the filer printed as nothing (ISCTR): no source
+                    # token to reference, so it can only ever stand for nil.
+                    _require(refs == [] and cell['text'] == '-')
+                    continue
                 _require(refs and cell['text'] == ''.join(r['text'] for r in refs))
                 for ref in refs:
                     address = (ref['line_order'], ref['token_order'])

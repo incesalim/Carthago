@@ -10704,6 +10704,43 @@
         "tier2_capital": 3835379
       },
       "note": "Same class as ICBCT above: AT1 and Tier2 both stored 0 in the PRIOR column. Each proven by two independent derivations agreeing exactly - stored identity Tier1 - CET1 = 10,352,346 - 10,336,113 = 16,233 and Total - Tier1 = 14,187,725 - 10,352,346 = 3,835,379, both matching SKBNK's 2024Q4 CURRENT row (16,233 / 3,835,379)."
+    },
+    {
+      "bank_ticker": "ZIRAATD",
+      "period": "2025Q2",
+      "kind": "unconsolidated",
+      "statement": "liabilities",
+      "hierarchy": "10.1",
+      "item_name": "Genel Karşılıklar",
+      "amount_tl": 215,
+      "amount_fc": 0,
+      "amount_total": 215,
+      "item_order": 18,
+      "note": "BDDK copy p.10: TP 215, YP printed blank (no dash), total 215. The blank cell made the row drop; X. KARŞILIKLAR 490,776 = 215 + 561 + 490,000"
+    },
+    {
+      "bank_ticker": "ZIRAATD",
+      "period": "2025Q2",
+      "kind": "unconsolidated",
+      "statement": "liabilities",
+      "hierarchy": "10.3",
+      "item_name": "Çalışan Hakları Karşılığı",
+      "amount_tl": 561,
+      "amount_fc": 0,
+      "amount_total": 561,
+      "note": "BDDK copy p.10: 561 sits in the TP column (x≈337-355) with YP blank; the blank shifted it into FC"
+    },
+    {
+      "bank_ticker": "TOMK",
+      "period": "2026Q2",
+      "kind": "unconsolidated",
+      "statement": "oci",
+      "hierarchy": "2.1.5",
+      "item_name": "Kar veya Zararda Yeniden Sınıflandırılmayacak Diğer Kapsamlı Gelire İlişkin Vergiler",
+      "amount": -3,
+      "unit": "milyon",
+      "item_order": 8,
+      "note": "BDDK copy p.15 prints 2.1.5 (3) — label misspelt 'Sınırlandırılmayacak', so the row was dropped; 2.1 = 7 = 10 - 3"
     }
   ]
 }

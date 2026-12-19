@@ -978,6 +978,19 @@ _CAP_SOURCE_DEFECTS: dict[tuple[str, str, str], frozenset[tuple[str, str, float,
 }
 
 
+# Off-balance misprints, same exact-failure waiver as the two dicts above.
+_OB_SOURCE_DEFECTS: dict[tuple[str, str, str], frozenset[tuple[str, str, float, float]]] = {
+    # ZIRAATD 2025Q2 unco p.11 (BDDK copy BDREki-160-SOLO-2025-06, checked
+    # 2026-12-20): "B. EMANET VE REHİNLİ KIYMETLER (IV+V+VI)" prints 157 and its
+    # child "4.6 İhracına Aracı Olunan Kıymetler" prints 157, but the roman between
+    # them, "IV. EMANET KIYMETLER", prints "-". The filer left IV blank; stored as
+    # printed (never fill a figure the source does not print).
+    ("ZIRAATD", "2025Q2", "unconsolidated"): frozenset({
+        ("hierarchy_sum", "IV. EMANET KIYMETLER", 0.0, 157.0),
+        ("off_balance_b_block", "B. block vs Σ romans IV+V+VI", 157.0, 0.0)}),
+}
+
+
 def _waive_reviewed_failures(result: "v.ValidationResult",
                              reviewed: frozenset[tuple[str, str, float, float]] | None
                              ) -> "v.ValidationResult":
@@ -1151,6 +1164,8 @@ def _revalidate_partition(conn, bank: str, period: str, kind: str) -> dict[str, 
         results["equity_change"], _EQ_SOURCE_DEFECTS.get((bank, period, kind)))
     results["capital"] = _waive_reviewed_failures(
         results["capital"], _CAP_SOURCE_DEFECTS.get((bank, period, kind)))
+    results["off_balance"] = _waive_reviewed_failures(
+        results["off_balance"], _OB_SOURCE_DEFECTS.get((bank, period, kind)))
     return results
 
 

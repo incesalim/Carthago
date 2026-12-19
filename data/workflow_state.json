@@ -94,6 +94,9 @@
       "state": "active",
       "reason": "Active but DISPATCH-ONLY and READ-ONLY - a corpus measurement, not a lane. Downloads each audit PDF from R2, re-runs the free-provision classifier and diffs against the snapshot's stored values; writes nothing (no D1, no R2 upload, no snapshot write) and returns the diff as an artifact. No schedule: a new workflow is born enabled, and a scheduled job that pulls ~580 PDFs is not something to acquire by accident."
     },
+    "apply-audit-overrides.yml": {
+      "state": "active"
+    },
     "purge-partition.yml": {
       "state": "active"
     },
