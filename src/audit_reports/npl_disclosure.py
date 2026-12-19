@@ -217,12 +217,23 @@ def disclosure_lines(pages: dict[int, list[str]]) -> set[tuple[int, int]] | None
     return None
 
 
-def recover_nil_fragments(lines: list[list[tuple[float, float, str]]]):
+def recover_nil_fragments(lines: list[list[tuple[float, float, str]]], *, fill_blanks: bool = False):
     """Join only printed, column-aligned dashes around one incomplete row.
 
     GARAN prints two vertically displaced dash glyphs in a single nil cell.
     An orphan must have exactly one adjacent incomplete-row candidate, and all
     complete balance rows must agree on the three numeric column positions.
+
+    ``fill_blanks`` (source capture only): ISCTR prints a nil cell as NOTHING —
+    no dash — so a labelled row carries one or two amounts ("Diğer 151" under
+    Group V only; "... Çıkış (-) 43.918 21.451" under III and IV). Taking the
+    last three tokens then shifts every amount into the wrong group and drops
+    one- and two-value rows from the table. Where every printed amount sits on
+    a distinct column (within the same 4 pt as the dash recovery) and no orphan
+    dash glyph is nearby, the missing columns become explicit BLANK cells: a
+    "-" token with an empty fragment list, which the source check accepts only
+    as a blank (never as a printed figure). Rows that do not align are left as
+    they are and still fail.
     """
     from .npl_movement import _GROUPS_RX, _NUM_TOKEN, _match_row_label
 
@@ -273,6 +284,32 @@ def recover_nil_fragments(lines: list[list[tuple[float, float, str]]]):
                         neighbors.append(j)
             if len(neighbors) == 1:
                 claims.setdefault(neighbors[0], []).extend((i, n, t) for n, t in enumerate(lines[i]))
+        if fill_blanks:
+            near_orphan = {j for i in orphan for j in (i - 2, i - 1, i + 1, i + 2)}
+            for i in range(start + 1, end):
+                if i in claims or i in orphan or i in near_orphan or not lines[i]:
+                    continue
+                if not any(re.search(r"[A-Za-zÇĞİÖŞÜçğıöşü]", t[2]) for t in lines[i]):
+                    continue
+                if _match_row_label(text[i]) in {"opening_balance", "closing_balance", "provision", "net_balance"}:
+                    continue  # a balance row prints all three cells or it fails
+                # Right edge, not left: a wide amount can START left of the band.
+                right = [(n, t) for n, t in enumerate(lines[i]) if t[1] > band]
+                if not right or len(right) > 2 or not all(numeric.fullmatch(t[2]) and re.search(r"\d", t[2])
+                                                          for _, t in right):
+                    continue
+                placed: dict[int, tuple[int, tuple]] = {}
+                for n, token in right:
+                    c = min(range(3), key=lambda c: abs(token[1] - columns[c]))
+                    if c in placed or abs(token[1] - columns[c]) > 4:
+                        break
+                    placed[c] = (n, token)
+                else:
+                    fragments[i] = [[{"line_order": i + 1, "token_order": placed[c][0], "text": placed[c][1][2],
+                                      "x0": placed[c][1][0], "x1": placed[c][1][1]}] if c in placed else []
+                                    for c in range(3)]
+                    corrected[i] = [t for t in lines[i] if t[0] <= band] + [
+                        placed[c][1] if c in placed else (columns[c], columns[c], "-") for c in range(3)]
         for i, extra in claims.items():
             assigned = dict(incomplete[i])
             missing = next(c for c in range(3) if c not in assigned)

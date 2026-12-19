@@ -1159,6 +1159,13 @@ remain grandfathered until the manual `backfill-audit-source-capture.yml` run. T
 does not re-extract or overwrite a single analytical row, which avoids reopening the settled
 BS/P&L and avoids a high-volume D1 raw-row push.
 
+NPL movement capture treats a nil cell printed as **nothing** (ISCTR: no dash)
+as an explicit blank since 2026-12-20: each printed amount goes to the group
+column it sits on and the others become `blank` cells, which the source check
+accepts only as nil. Before, ISCTR's one- and two-value rows ("Diğer 151" under
+Group V only) shifted groups, and its five 2026 partitions failed
+`npl_source_cells_missing`; the stored facts were already right.
+
 **fx_position (§4 currency-risk) lane: 21 err + 66 miss → 0/0, then a 79-cell
 false-NEGATIVE sweep → 0/0 — COMPLETE 2026-07-18** (coverage `1022 ok / 28 manual /
 0 err / 0 miss`; two extractor fixes + source overrides + curated skips). The first
