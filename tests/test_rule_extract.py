@@ -55,3 +55,21 @@ def test_advance_moves_the_state_but_not_terminations():
     state = rx.advance(PRIOR, ext)
     assert state["cap:sme:eight_week"] == 5.5
     assert not any(k.startswith("terminated:") for k in state)
+
+
+def test_zero_written_as_a_word_is_literal():
+    ext = {"reserve_ratios": [{"liability": "TL mevduat", "maturity": "3 aydan uzun", "prev": None, "new": 0}]}
+    assert rx.problems(ext, "zorunlu karşılık oranı yüzde sıfır olarak belirlenmiştir") == []
+
+
+def test_a_rule_ended_without_a_figure_is_not_a_shape_error():
+    ext = {"terminated": [{"label": "KKM'den TL'ye geçiş hedefi", "was": None}]}
+    assert rx.problems(ext, BODY) == []
+
+
+def test_compare_with_the_parser():
+    mv = rx.model_values(GOOD)
+    assert mv == {"loan_general": 3.5, "loan_sme": 5.5, "loan_nonsme": 2.5}
+    cmp = rx.compare(mv, {"loan_general": 3.5, "loan_sme": 5.0, "loan_vehicle": 3.5})
+    assert cmp == {"agree": ["loan_general"], "disagree": ["loan_sme"],
+                   "model_only": ["loan_nonsme"], "parser_only": ["loan_vehicle"]}
