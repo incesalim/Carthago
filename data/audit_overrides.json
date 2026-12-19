@@ -10729,6 +10729,18 @@
       "amount_fc": 0,
       "amount_total": 561,
       "note": "BDDK copy p.10: 561 sits in the TP column (x≈337-355) with YP blank; the blank shifted it into FC"
+    },
+    {
+      "bank_ticker": "TOMK",
+      "period": "2026Q2",
+      "kind": "unconsolidated",
+      "statement": "oci",
+      "hierarchy": "2.1.5",
+      "item_name": "Kar veya Zararda Yeniden Sınıflandırılmayacak Diğer Kapsamlı Gelire İlişkin Vergiler",
+      "amount": -3,
+      "unit": "milyon",
+      "item_order": 8,
+      "note": "BDDK copy p.15 prints 2.1.5 (3) — label misspelt 'Sınırlandırılmayacak', so the row was dropped; 2.1 = 7 = 10 - 3"
     }
   ]
 }

@@ -1,0 +1,70 @@
+name: Apply curated audit overrides
+
+# Apply data/audit_overrides.json (hand-checked cells the extractor cannot read)
+# to the production audit lane via scripts/apply_overrides.py: pull the R2
+# snapshot, apply + revalidate, push ONLY the partitions whose contents moved,
+# rebuild the coverage spine and save the snapshot. Idempotent: a re-run with no
+# new entry changes nothing and writes nothing.
+#
+# Why a workflow: the script needs the R2 and D1 credentials, and a local run
+# mutates a DB production never reads. Shares `bddk-audit` so it can never
+# interleave with an extraction run.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Apply locally on the runner and print what would change; no D1/R2 writes"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bddk-audit
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    name: Apply overrides → snapshot + D1
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      PYTHONIOENCODING: utf-8
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Setup Node (for wrangler / D1)
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Apply overrides
+        env:
+          DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          echo "dry_run=${DRY:-off}"
+          python scripts/apply_overrides.py $DRY
+
+      - name: Alert on failure
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: python scripts/notify.py "❌ ${{ github.workflow }} failed — ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

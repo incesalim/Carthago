@@ -344,6 +344,13 @@ causal-language and forecast policy — beyond V1's lexical guard. Nothing
 reaches D1; abstention is a first-class outcome. Contracts and limitations:
 [ANALYST_V2.md](ANALYST_V2.md).
 
+**`apply-audit-overrides.yml`** (dispatch-only) — the production path for
+`data/audit_overrides.json`, the hand-checked cells the extractor cannot read
+(for example a blank cell that shifts a row into the wrong column). It runs
+`scripts/apply_overrides.py` in the snapshot-writer order: pull snapshot →
+apply → revalidate → push only partitions whose contents moved → coverage
+re-sync → save snapshot. A run with no new entry writes nothing.
+
 **`purge-partition.yml`** (dispatch-only) — the inverse operation: removes one
 `(bank, period[, kind])` from the lane via `scripts/purge_partition.py`, in the
 one order that makes it stick — pull snapshot → delete locally → delete in D1 →

@@ -70,6 +70,7 @@ analytical rows.
 | `repair-audit-roles.yml` | Restore/repair `bank_audit_pl_roles` from stored P&L; never re-extracts a figure |
 | `repair-loans-zeros.yml` | One-time re-derivation of zeros the loans loader discarded |
 | `purge-partition.yml` | Remove one `(bank, period[, kind])` everywhere — the snapshot-writer order that makes it stick |
+| `apply-audit-overrides.yml` | Apply the hand-checked cells in `data/audit_overrides.json` to snapshot + D1, pushing only partitions that moved |
 
 ## Diagnose — manual, read-only
 
