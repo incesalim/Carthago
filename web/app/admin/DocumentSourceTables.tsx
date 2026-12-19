@@ -20,7 +20,7 @@ export function SourceGrid({ table, onNote }: { table: SourceTable; onNote?: (li
     if (r !== span.row || c !== span.column) covered.add(`${r}:${c}`);
   }
   return <div className="mt-3 max-h-[65vh] overflow-auto" tabIndex={0} aria-label={`Source table on page ${table.page}`}>
-    <table className="w-full border-collapse text-[11px]"><tbody>{table.rows.map(row => <tr key={row.row}>
+    <table className="w-full border-collapse text-[12px]"><tbody>{table.rows.map(row => <tr key={row.row}>
       {row.cells.map(cell => {
         if (covered.has(`${row.row}:${cell.column}`)) return null;
         const span = table.merged_spans.find(s => s.row === row.row && s.column === cell.column);
@@ -74,10 +74,10 @@ export function DipnoteReadingView({ note, report, citation, disclosure = false 
         shownTables.add(table.id);
         return <SourceFragment key={table.id} table={table} report={report} citation={citation} />;
       }
-      return <p key={p.id} className={`mt-2 whitespace-pre-wrap ${p.kind === "table_text" ? "font-mono text-[11px]" : "text-xs"}`}>{p.raw_text}</p>;
+      return <p key={p.id} className={`mt-2 whitespace-pre-wrap ${p.kind === "table_text" ? "font-mono text-[12px]" : "text-xs"}`}>{p.raw_text}</p>;
     })}
     <details className="mt-3"><summary className="cursor-pointer font-medium">Original note text and {tables.length} table grids</summary>
-      <pre className="mt-2 whitespace-pre-wrap text-[11px]">{passages.map(p => p.raw_text).join("\n\n")}</pre>
+      <pre className="mt-2 whitespace-pre-wrap text-[12px]">{passages.map(p => p.raw_text).join("\n\n")}</pre>
       {tables.filter(t => !shownTables.has(t.id)).map(t => <SourceFragment key={t.id} table={t} report={report} citation={citation} />)}
     </details>
   </section>;
@@ -111,7 +111,7 @@ function TableReadingView({ table, report, citation }: { table: SourceTable; rep
     })}</div>}
     {!!table.verification.issues.length && <p className="mt-2 text-warning">Needs review: {table.verification.issues.map(i => i.replaceAll("_", " ")).join("; ")}.</p>}
     {table.rows.length > 0 && <SourceGrid table={table} onNote={value => { setDisclosureId(null); setLink(value); }} />}
-    {table.unresolved_source !== undefined && <details className="mt-3"><summary className="cursor-pointer">Inspect retained evidence with unresolved columns</summary><pre className="mt-2 max-h-72 overflow-auto text-[10px]">{JSON.stringify(table.unresolved_source, null, 2)}</pre></details>}
+    {table.unresolved_source !== undefined && <details className="mt-3"><summary className="cursor-pointer">Inspect retained evidence with unresolved columns</summary><pre className="mt-2 max-h-72 overflow-auto text-[12px]">{JSON.stringify(table.unresolved_source, null, 2)}</pre></details>}
     {link && <div className="mt-3" ref={notePanel} tabIndex={-1}>
       <button className="text-primary hover:underline" onClick={() => setLink(null)}>Close dipnote {link.marker}</button>
       {link.status !== "resolved" && <p className="mt-2 text-warning">{link.address ? `Printed address: §${[link.address.section, link.address.group, link.address.item].filter(v => v !== "").join("-")}. ` : ""}{link.status === "ambiguous" ? "More than one source interval has this printed address. No interval was selected automatically." : "This reference could not be tied to one closed source interval. Check the original PDF."}</p>}

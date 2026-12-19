@@ -39,11 +39,11 @@ export function GridTable({
   onOpen: (cell: CoverageCell) => void;
 }) {
   const byKey = new Map(cells.map((c) => [`${c.bank_ticker}|${c.period}`, c]));
-  const th = "px-1.5 pb-1 text-right font-normal font-mono text-[8.5px] uppercase tracking-[0.06em] text-faint";
+  const th = "px-1.5 pb-1 text-right font-normal font-mono text-[11px] uppercase tracking-[0.06em] text-faint";
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-[11px]">
+      <table className="w-full border-collapse text-[12px]">
         <thead>
           <tr className="border-b border-foreground">
             <th className={`${th} pl-0 text-left`}>Bank</th>
@@ -74,7 +74,7 @@ export function GridTable({
                       type="button"
                       onClick={() => onOpen(cell)}
                       title={`${bank} ${p} · ${KIND_TAG[cell.kind] ?? cell.kind} — ${cell.status}${cell.checks_failed ? ` (${cell.checks_failed} failed)` : ""}${cell.row_count ? ` · ${cell.row_count} rows` : ""}`}
-                      className={`inline-flex h-5 w-7 items-center justify-center rounded-[3px] font-mono text-[10px] font-semibold ${sc.cls}`}
+                      className={`inline-flex h-5 w-7 items-center justify-center rounded-[3px] font-mono text-[12px] font-semibold ${sc.cls}`}
                     >
                       <span aria-hidden>{sc.glyph || "·"}</span>
                       <span className="sr-only">{cell.status}</span>
@@ -86,7 +86,7 @@ export function GridTable({
           ))}
         </tbody>
       </table>
-      <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.04em] text-faint">
+      <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
         ✓ ok · ✎ manual · ! error · · missing · blank n/a · click a cell to inspect
       </p>
     </div>

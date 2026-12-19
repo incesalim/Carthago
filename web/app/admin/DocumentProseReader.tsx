@@ -42,7 +42,7 @@ export function ProseReadingView({ report, citation, onPage }: {
       {report.pages_with_issues.map(p => <p key={p.page}>Page {p.page}: {p.issues.map(i => i.replaceAll("_", " ")).join(" · ")}</p>)}
     </details>}
     {matching.slice(0, limit).map(p => <article key={p.id} id={`prose-${p.element_id}`} className="border-b border-hair py-3">
-      <div className="flex flex-wrap gap-x-3 text-[10px] text-faint">
+      <div className="flex flex-wrap gap-x-3 text-[12px] text-faint">
         <span className="font-mono">{p.kind.replaceAll("_", " ")} · {p.language}</span>
         <button className="text-primary hover:underline" onClick={() => onPage(p.page)}>Inspect page {p.page}</button>
         <a className="text-primary hover:underline" href={`${citation}&artifact=original#page=${p.page}`} target="_blank" rel="noreferrer">Original PDF</a>

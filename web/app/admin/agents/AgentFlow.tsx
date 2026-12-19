@@ -297,7 +297,7 @@ export default function AgentFlow({
       </div>
 
       <figcaption className="mt-1.5">
-        <span className="font-mono text-[8.5px] uppercase tracking-[0.06em] text-faint">
+        <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
           rows = what kind of work · columns = order · dashed = return path (loop / retry / reject)
         </span>
       </figcaption>

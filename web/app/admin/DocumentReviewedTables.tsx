@@ -21,7 +21,7 @@ export function ReviewedTableList({ tables, filing, page }: { tables: ReviewedTa
         <summary className="cursor-pointer font-medium">{table.rows.length} rows · {table.rows[0]?.cells.length ?? 0} columns · {table.table_id}</summary>
         {table.rows.some(r => r.reviewed_assignment) && <p className="mt-2 text-muted-foreground">Includes source-reviewed row and column assignments. The original physical cells remain available below and in the download.</p>}
         <div className="mt-3 overflow-x-auto">
-          <table className="w-full border-collapse text-[11px]">
+          <table className="w-full border-collapse text-[12px]">
             <tbody>{table.rows.map(row => <tr key={row.row} data-reviewed-assignment={row.reviewed_assignment || undefined}>
               {row.cells.map(cell => {
                 if (covered.has(`${row.row}:${cell.column}`)) return null;

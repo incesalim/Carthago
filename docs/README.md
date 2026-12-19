@@ -17,7 +17,7 @@ Metric definitions live in [METRICS.md](METRICS.md).
 | [METRICS.md](METRICS.md) | Authoritative metric reference — sources (BDDK/EVDS/TBB/TEFAS/BIST/KAP), bank-type taxonomy, currency conventions, dashboard placements. |
 | [BANKING_METRICS.md](BANKING_METRICS.md) | The 162-metric registry: what each metric means, how it's computed, and where it surfaces. |
 | [TURKIYE_BAGLAM.md](TURKIYE_BAGLAM.md) | Türkiye bağlam kaydı (`data/context/turkiye_baglam.json`): 2018'den bugüne tarihli düzenleme, politika rejimi, şok ve yapısal kırılmalar, Türkçe asıl kaynak künyeleriyle; bir serideki hareketin düzenleme mi banka performansı mı olduğunu ayırmak için. |
-| [ADMIN.md](ADMIN.md) | Setup & use of the `/admin` control center (coverage matrix, pipeline/traffic panels, auth, manual triggers). |
+| [ADMIN.md](ADMIN.md) | Setup & use of the `/admin` control center (overview, coverage, documents, signals and agents tabs, auth, manual triggers). |
 | [TELEGRAM_BOT.md](TELEGRAM_BOT.md) | The public Q&A bot: the agent loop, the read-only SQL gate, the grounding guard, setup, and the `bot-ask` test harness. |
 | [ANALYST.md](ANALYST.md) | The analyst lane in plain language: detectors → assembly → story gates → LLM → guard, with diagrams, how to run it, and what is still switched off (cron + push are decisions, not blockers). |
 | [ANALYST_V2.md](ANALYST_V2.md) | Analyst V2 (evaluation phase): agentic discovery over deterministic evidence — scout, typed read-only tools, structured claims, deterministic verifier. |

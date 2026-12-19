@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Download, Search } from "lucide-react";
 import { useText } from "@/i18n/use-text";
@@ -72,7 +72,7 @@ function SignalCard({ signal, locale }: { signal: SectorSignal; locale: string }
   </article>;
 }
 
-export default function SignalsView({ snapshot, locale }: { snapshot: SignalSnapshot; locale: string }) {
+export default function SignalsView({ snapshot, locale, nav }: { snapshot: SignalSnapshot; locale: string; nav?: ReactNode }) {
   const tx = useText();
   const c = copy[locale === "tr" ? "tr" : "en"];
   const [filters, setFilters] = useState<SignalFilters>({ sector: "all", state: "active", query: "" });
@@ -90,7 +90,7 @@ export default function SignalsView({ snapshot, locale }: { snapshot: SignalSnap
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return <main className={styles.page} data-signals-page lang={locale}>
-    <Link className={styles.back} href="/admin">{locale === "tr" ? "← Yönetim" : "← Control center"}</Link>
+    {nav ? <div className={styles.nav}>{nav}</div> : <Link className={styles.back} href="/admin">{locale === "tr" ? "← Yönetim" : "← Control center"}</Link>}
     <header className={styles.header}>
       <div><h1>{c.title}</h1><p>{c.description}</p></div>
       <button className={styles.download} onClick={download} disabled={!filtered.length}><Download size={16} aria-hidden="true" />{c.export}</button>

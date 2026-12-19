@@ -1556,9 +1556,9 @@ Next.js 16 (React 19, TypeScript 6) + OpenNext on Cloudflare Workers — live at
 D1. *(Was 12h — that window existed only to stay under the Workers **free** tier's
 1,000 KV writes/day. On the paid plan the allowance is 1M/month, so the window
 was cut 12× for fresher pages at no marginal cost.)* A password-gated `/admin` control center (data health, refresh triggers,
-traffic) is unlocked by the `ADMIN_PASSWORD` Worker secret; optional
+traffic, Cloudflare usage; rebuilt around operator questions 2026-12-19) is unlocked by the `ADMIN_PASSWORD` Worker secret; optional
 `GITHUB_DISPATCH_TOKEN` enables the trigger buttons and Web-Analytics creds the
-traffic panel. The Pipeline panel's audit card supports a **per-bank,
+Readers and Cost panels. The audit-reports job row supports a **per-bank,
 latest-period** trigger, and **no bank needs a hand-added URL for a new
 quarter**: 13 auto-discover it from their IR page and, since 2026-11-27, BDDK's
 registry covers the rest — see [ADMIN.md](ADMIN.md) §Auto-discovery and the registry fallback.

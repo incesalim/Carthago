@@ -124,12 +124,12 @@ export function PartitionStrip({
               <button
                 type="button"
                 onClick={() => onSwitch(c.statement_type, c.status)}
-                className={`flex w-full items-center gap-2 border-l-2 px-1.5 py-0.5 text-left text-[11.5px] transition-colors ${
+                className={`flex w-full items-center gap-2 border-l-2 px-1.5 py-0.5 text-left text-[12.5px] transition-colors ${
                   active ? "border-foreground bg-foreground/[0.05]" : "border-transparent hover:bg-hair/60"
                 }`}
               >
                 <span
-                  className={`inline-flex h-4 w-5 shrink-0 items-center justify-center rounded-[3px] font-mono text-[9.5px] font-semibold ${sc.cls}`}
+                  className={`inline-flex h-4 w-5 shrink-0 items-center justify-center rounded-[3px] font-mono text-[12px] font-semibold ${sc.cls}`}
                   aria-hidden
                 >
                   {sc.glyph || "·"}
@@ -137,7 +137,7 @@ export function PartitionStrip({
                 <span className={`min-w-0 flex-1 truncate ${active ? "font-medium text-foreground" : "text-muted-foreground"}`}>
                   {c.label ?? c.statement_type}
                 </span>
-                <span className="shrink-0 font-mono text-[10px] tabular-nums text-faint">
+                <span className="shrink-0 font-mono text-[12px] tabular-nums text-faint">
                   {c.row_count > 0 ? `${c.row_count} rows` : ""}
                 </span>
               </button>
@@ -245,7 +245,7 @@ export default function CoverageDrawer({
             </p>
             <p className="truncate text-xs text-muted-foreground">{open.typeLabel}</p>
             {(position || onPrev || onNext) && (
-              <p className="mt-1 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.05em] text-faint">
+              <p className="mt-1 flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.05em] text-faint">
                 {position && <span>{position} in list</span>}
                 <span aria-hidden>← → step</span>
               </p>
@@ -347,12 +347,12 @@ export default function CoverageDrawer({
                       <span className="font-medium">
                         §{p.section} {ROLE_LABEL[p.section_role] ?? p.section_role}
                       </span>
-                      <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                      <span className="shrink-0 font-mono text-[12px] text-muted-foreground">
                         {p.n_rows} · {nf.format(p.chars)} ch · p{p.page_start}–{p.page_end}
                       </span>
                     </div>
                     {p.sample && (
-                      <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">
+                      <p className="mt-0.5 line-clamp-2 text-[12px] text-muted-foreground">
                         {p.sample}
                       </p>
                     )}
@@ -371,7 +371,7 @@ export default function CoverageDrawer({
                 {detail!.proseTopics.map((t) => (
                   <span
                     key={t.topic}
-                    className="rounded border border-border px-1.5 py-0.5 text-[11px]"
+                    className="rounded border border-border px-1.5 py-0.5 text-[12px]"
                     title={`${t.n_rows} blocks · ${nf.format(t.chars)} chars`}
                   >
                     {t.topic.replace(/_/g, " ")}{" "}
@@ -393,14 +393,14 @@ export default function CoverageDrawer({
                   return (
                     <div key={gate} className="rounded border border-border px-2 py-1.5">
                       <div className="flex items-baseline justify-between gap-2">
-                        <p className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                        <p className="font-mono text-[12px] uppercase tracking-wide text-muted-foreground">
                           {gate.replace(/_/g, " ")}
                         </p>
                         {/* WHEN this verdict was computed — a green frozen since
                             an old code version and one revalidated under current
                             code are different facts. */}
                         {row?.validated_at && (
-                          <p className="shrink-0 font-mono text-[9.5px] text-faint">
+                          <p className="shrink-0 font-mono text-[12px] text-faint">
                             validated {relativeFromIso(row.validated_at)}
                           </p>
                         )}
@@ -428,7 +428,7 @@ export default function CoverageDrawer({
                                   which check actually fired. */}
                               <span className="font-medium">{f.node ?? f.check}</span>
                               {f.check && f.check !== f.node && (
-                                <span className="ml-1.5 font-mono text-[10px] text-muted-foreground">
+                                <span className="ml-1.5 font-mono text-[12px] text-muted-foreground">
                                   [{f.check}]
                                 </span>
                               )}
@@ -458,7 +458,7 @@ export default function CoverageDrawer({
               <Button variant="outline" size="sm" disabled={!onPrev} onClick={onPrev}>
                 ← prev
               </Button>
-              <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-faint">
+              <span className="font-mono text-[12px] uppercase tracking-[0.05em] text-faint">
                 {position ?? ""}
               </span>
               <Button variant="outline" size="sm" disabled={!onNext} onClick={onNext}>
@@ -474,9 +474,9 @@ export default function CoverageDrawer({
           >
             {reextractBusy ? "Triggering…" : `Force re-extract this cell`}
           </Button>
-          <p className="mt-1 text-center text-[11px] text-muted-foreground">
+          <p className="mt-1 text-center text-[12px] text-muted-foreground">
             {open.type === "prose"
-              ? <>The older prose lane is local-only. Read and export source-linked prose in <a className="text-primary hover:underline" href="/admin#complete-audit-documents">Complete audit documents</a>.</>
+              ? <>The older prose lane is local-only. Read and export source-linked prose in <a className="text-primary hover:underline" href="/admin/documents">Documents</a>.</>
               : open.pdfPresent
               ? `Re-extracts only ${open.typeLabel} (${open.kind}) for ${open.bank} ${open.period}, overwriting it even if it passes.`
               : "No PDF in R2 to re-extract."}
