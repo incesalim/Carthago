@@ -403,7 +403,7 @@ misleading and has been corrected in code (2026-09-06).
 | Coverage matrix + drawer | `web/app/admin/coverage/{CoverageMatrix,CoverageDrawer,status}.{tsx,ts}` |
 | Coverage queries | `web/app/lib/coverage.ts` |
 | Dispatch / coverage / purge-cache endpoints | `web/app/api/admin/{dispatch,coverage,purge-cache}/route.ts` |
-| Presentation deck (route + data + HTML builder) | `web/app/api/presentation/route.ts`, `web/app/lib/presentation-data.ts`, `web/app/lib/presentation-deck.ts` |
+| Presentation deck (route + data + HTML builder) | `web/app/api/presentation/route.ts`, `web/app/lib/presentation-data.ts`, `web/app/lib/presentation-deck.ts`, `web/public/fonts/` |
 | Telegram webhook self-register | `web/app/api/admin/telegram-register/route.ts` |
 | Telegram bot test harness (gated by `BOT_TEST_KEY`; 404s while unset) | `web/app/api/admin/bot-ask/route.ts` |
 | Web Analytics RUM beacon (rendered manually — see §3) | `web/app/components/Beacon.tsx` |
@@ -573,25 +573,25 @@ silently stops being sent and the workflow quietly applies its own default.
 
 ## Presentation deck (PDF)
 
-The **Presentation** section has two buttons:
+The **Sector deck** card has three links: **PDF · Türkçe** and **PDF · English**
+open `GET /api/presentation?lang=…&print=1` in a new tab and fire the browser
+print dialog once the fonts load (choose **Save as PDF**); **Preview** opens the
+Turkish deck without printing, with a TR/EN switch in its toolbar.
 
-- **Generate PDF** — opens `GET /api/presentation?print=1` in a new tab and fires
-  the browser print dialog; choose **Save as PDF**.
-- **Preview deck** — opens the same deck without auto-printing, to view first.
-
-The route assembles the deck via `web/app/lib/presentation-data.ts` — which
-reuses the dashboard's **own** `metrics.ts` functions (the same series the pages
-plot) plus the deterministic reads — and renders it with
-`web/app/lib/presentation-deck.ts`. The deck is a self-contained 16:9 HTML
-document: a dark title slide, a **KPI vitals** slide (stat tiles — assets/loans/
-deposits y/y, NPL, CAR, NIM, ROE, LDR), one slide per tab (headline + driver
-bullets + an **inline-SVG trend chart**), and a methodology slide. Because every
-figure and chart comes straight from the site's metric functions, the deck can't
-drift; nothing to configure. The Worker can't run headless Chrome, so the
-browser's print-to-PDF is the render step (the CLI `scripts/generate_presentation.py`
-just fetches this same HTML and prints it headlessly for an unattended PDF). Query
-params: `?tabs=a,b,c` (subset/reorder), `?title=…`, `?print=1`. Not admin-gated —
-it returns already-public copy, same as `/api/reads`.
+What it is: the monthly sector outlook as nine 16:9 slides — cover (both
+bulletin dates), key findings (the home page's six measures), a scorecard by
+bank group, one slide per chapter (credit, funding, asset quality, capital,
+profitability) and sources. `web/app/lib/presentation-data.ts` builds the
+content with `analyseAt` from `web/app/lib/front-data.ts`, the function the
+home page calls, at the same view month and against a year earlier; nothing in
+the deck computes its own figure, so it cannot disagree with the site.
+`web/app/lib/presentation-deck.ts` lays it out (Front Page tokens, Familjen
+Grotesk from `web/public/fonts/`). The Worker can't run headless Chrome, so the
+browser's print-to-PDF is the render step (`scripts/generate_presentation.py`
+prints the same HTML headlessly for an unattended PDF). Query params:
+`?lang=tr|en`, `?asof=YYYY-MM`, `?tabs=credit,capital` (chapters; the old slugs
+deposits/liquidity/market-risk fold into funding), `?title=…`, `?print=1`. Not
+admin-gated — it returns the same public figures as the home page.
 
 ## Purge cache (making a refresh show up immediately)
 

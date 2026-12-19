@@ -1922,23 +1922,26 @@ for — a headline written during an upstream outage is a different voice. Per-p
 pacing + retry-on-429 keep the free tier consistent under Cerebras's 5-req/min
 limit.
 
-**Presentation deck generator — PDF on demand (2026-07-05):** a board-style
-**PDF slide deck** of the sector Read — dark title slide, a **KPI vitals** slide
-(stat tiles), one slide per T1 tab (headline + driver bullets + an inline-SVG
-**trend chart**), and a methodology slide. Single source of truth is the Worker
-route `GET /api/presentation` (`web/app/api/presentation/route.ts` →
-`web/app/lib/presentation-data.ts`, which reuses the dashboard's **own**
-`metrics.ts` functions for the tiles/charts + the deterministic reads for the
-narrative → `web/app/lib/presentation-deck.ts` builds the 16:9 HTML in the
-editorial palette). **No drift** — same numbers the site plots. Two front doors:
-**/admin → Presentation → Generate PDF** (opens `?print=1` + the browser print
-dialog) and the CLI `scripts/generate_presentation.py` (a thin wrapper that
-fetches the route's HTML and prints it headlessly via Chrome/Edge for an
-unattended PDF in `reports/`, gitignored). Params/flags: `?tabs=`/`--tabs`
-(subset/reorder), `?title=`/`--title`, `--html-only`, `--file` (local HTML),
-`--open`. Workers can't run headless Chrome, so the browser does the PDF step.
-Recipe in [OPERATIONS.md](OPERATIONS.md) §Generate a presentation deck; admin
-flow in [ADMIN.md](ADMIN.md) §Presentation deck.
+**Sector deck — PDF on demand (rebuilt 2026-12-19):** the monthly sector
+outlook as nine 16:9 slides in the Front Page language (white page, one
+ultramarine cover, Familjen Grotesk): cover with both bulletin dates, the home
+page's six key findings, a scorecard by bank group, one slide per chapter
+(credit, funding, asset quality, capital, profitability: computed headline,
+three-year chart, "Who moved?", the chapter's other measures) and a sources
+slide. Turkish by default, English with `?lang=en`. Every figure and headline
+is an `Analysis` from `analyseAt` — the home page's engine — so the deck cannot
+disagree with the site; each figure names its bulletin date. Route
+`GET /api/presentation` (`web/app/api/presentation/route.ts` →
+`web/app/lib/presentation-data.ts` → `web/app/lib/presentation-deck.ts`),
+fonts from `web/public/fonts/`. Params `?lang=`, `?asof=YYYY-MM`, `?tabs=`
+(chapters), `?title=`, `?print=1`. Front doors: **/admin → Sector deck**
+(PDF · Türkçe / PDF · English / Preview) and `scripts/generate_presentation.py`
+(`--lang`, `--asof`, `--tabs`, `--title`, `--html-only`, `--file`, `--open`).
+The 2026-07-05 version (navy + serif, English only, legacy per-tab reads)
+printed the cover's monthly loan growth (34.6%, October) beside the weekly one
+(32.7%, December) with neither date shown; that whole path is gone. Recipe in
+[OPERATIONS.md](OPERATIONS.md) §Generate a presentation deck; admin flow in
+[ADMIN.md](ADMIN.md) §Presentation deck.
 
 **Telegram Q&A bot — text-to-SQL over D1 (2026-07-05):** a public Telegram bot
 that answers natural-language questions by generating **read-only SQL** against
