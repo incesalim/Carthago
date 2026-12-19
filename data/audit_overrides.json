@@ -2287,9 +2287,9 @@
       "kind": "unconsolidated",
       "statement": "capital",
       "fields": {
-        "tier2_capital": 22898191
+        "tier2_capital": 23156568
       },
-      "note": "AT1/Tier2/Total dropped or column-slipped; derived from identities (ratios reconcile the kept components)"
+      "note": "Tier 2 as printed (Katkı Sermaye Toplamı, BDDK copy p.47), before deductions. The earlier entry 22,898,191 was Total minus Tier 1, i.e. net of the deductions the lane now stores separately, so it failed cap_composition (checked 2026-12-20)."
     },
     {
       "bank_ticker": "QNBFB",
@@ -2297,9 +2297,9 @@
       "kind": "unconsolidated",
       "statement": "capital",
       "fields": {
-        "tier2_capital": 24394057
+        "tier2_capital": 24654188
       },
-      "note": "AT1/Tier2/Total dropped or column-slipped; derived from identities (ratios reconcile the kept components)"
+      "note": "Tier 2 as printed (Katkı Sermaye Toplamı, BDDK copy p.47), before deductions. The earlier entry 24,394,057 was Total minus Tier 1, i.e. net of the deductions the lane now stores separately, so it failed cap_composition (checked 2026-12-20)."
     },
     {
       "bank_ticker": "QNBFB",
@@ -2307,9 +2307,9 @@
       "kind": "unconsolidated",
       "statement": "capital",
       "fields": {
-        "tier2_capital": 24355763
+        "tier2_capital": 24517147
       },
-      "note": "AT1/Tier2/Total dropped or column-slipped; derived from identities (ratios reconcile the kept components)"
+      "note": "Tier 2 as printed (Katkı Sermaye Toplamı, BDDK copy p.48), before deductions. The earlier entry 24,355,763 was Total minus Tier 1, i.e. net of the deductions the lane now stores separately, so it failed cap_composition (checked 2026-12-20)."
     },
     {
       "bank_ticker": "QNBFB",
@@ -2317,9 +2317,9 @@
       "kind": "unconsolidated",
       "statement": "capital",
       "fields": {
-        "tier2_capital": 25598368
+        "tier2_capital": 25867027
       },
-      "note": "AT1/Tier2/Total dropped or column-slipped; derived from identities (ratios reconcile the kept components)"
+      "note": "Tier 2 as printed (Katkı Sermaye Toplamı, BDDK copy p.50), before deductions. The earlier entry 25,598,368 was Total minus Tier 1, i.e. net of the deductions the lane now stores separately, so it failed cap_composition (checked 2026-12-20)."
     },
     {
       "bank_ticker": "QNBFB",
@@ -2327,9 +2327,9 @@
       "kind": "unconsolidated",
       "statement": "capital",
       "fields": {
-        "tier2_capital": 28731739
+        "tier2_capital": 29042901
       },
-      "note": "AT1/Tier2/Total dropped or column-slipped; derived from identities (ratios reconcile the kept components)"
+      "note": "Tier 2 as printed (Katkı Sermaye Toplamı, BDDK copy p.45), before deductions. The earlier entry 28,731,739 was Total minus Tier 1, i.e. net of the deductions the lane now stores separately, so it failed cap_composition (checked 2026-12-20)."
     },
     {
       "bank_ticker": "SKBNK",
