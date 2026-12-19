@@ -3,14 +3,19 @@
 
   --backtest OUT.json   every TCMB rule release in the local DB, oldest first,
                         through the model and the gates; writes a report and
-                        NOTHING to the database. The report is compared with
-                        the rule-based parsers' reading before the model's
-                        figures may reach the page.
+                        NOTHING to the database.
+  --store [--alert]     the daily lane (refresh-news-daily.yml): reads only the
+                        releases that are new or whose body or prompt changed,
+                        stores each in regulation_rule_reads (model reading,
+                        gate failures, the parser's reading, the comparison)
+                        and alerts on a model/parser disagreement. /regulation
+                        shows agreement, marks a gated model-only figure and
+                        keeps the parser's figure on a disagreement.
 
 Which releases: rate decisions, macroprudential framework, liquidity
 management and MPC summaries (titles in Turkish, TCMB's site since
 2026-12-19). Runs in Actions (`extract-regulation-rules.yml`): OpenRouter is
-not reachable from a workstation sandbox, and the DB is the D1 snapshot.
+not reachable from a workstation sandbox, and the DB is the R2 snapshot.
 """
 from __future__ import annotations
 
@@ -70,69 +75,136 @@ def in_force(parser: dict[str, float], published: str) -> dict[str, float]:
     return out
 
 
+def _line(status: str, ext_id: str, published: str, cmp: dict, mv: dict, parser: dict,
+          probs: list[str]) -> str:
+    detail = {k: v for k, v in cmp.items() if v and k != "agree"}
+    return (f"  [{status}] {ext_id} {published[:10]} agree={len(cmp['agree'])}"
+            + "".join(f" {k}={','.join(f'{f}:{mv.get(f)}/{parser.get(f)}' for f in v)}"
+                      for k, v in detail.items())
+            + (f" | {'; '.join(probs)}" if probs else ""))
+
+
+def stored(conn: sqlite3.Connection) -> dict[str, tuple[str, dict, list[str]]]:
+    """{external_id: (body_hash, extraction, problems)} already read."""
+    rows = conn.execute(
+        "SELECT external_id, body_hash, extraction_json, problems_json "
+        "FROM regulation_rule_reads WHERE source = 'tcmb'").fetchall()
+    return {r[0]: (r[1], json.loads(r[2]), json.loads(r[3])) for r in rows}
+
+
+def store(conn: sqlite3.Connection, ext_id: str, published: str, body_hash: str, model: str,
+          ext: dict, probs: list[str], parser: dict, cmp: dict) -> None:
+    conn.execute(
+        """INSERT OR REPLACE INTO regulation_rule_reads
+             (source, external_id, published_at, body_hash, model, prompt_version,
+              extraction_json, problems_json, parser_json, compare_json, fetched_at)
+           VALUES ('tcmb', ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)""",
+        (ext_id, published, body_hash, model, rule_extract.PROMPT_VERSION,
+         rule_extract.to_json(ext), json.dumps(probs, ensure_ascii=False),
+         json.dumps(parser, sort_keys=True), json.dumps(cmp, sort_keys=True)))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--backtest", metavar="OUT", required=True,
-                    help="write the backtest report here (no DB writes)")
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--backtest", metavar="OUT",
+                      help="read every release again and write a report here (no DB writes)")
+    mode.add_argument("--store", action="store_true",
+                      help="read only new or changed releases and store them in regulation_rule_reads")
     ap.add_argument("--since", default="2022-01-01")
     ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--max-calls", type=int, default=200,
+                    help="--store: model calls per run at most (the rest wait for the next run)")
+    ap.add_argument("--alert", action="store_true",
+                    help="--store: Telegram alert on a model/parser disagreement or failed calls")
     args = ap.parse_args()
 
     with sqlite3.connect(str(DB_PATH)) as conn:
+        if args.store:
+            from src.news import schema
+            schema.init_schema(conn)
         todo = releases(conn, args.since)
-    if args.limit:
-        todo = todo[: args.limit]
-    print(f"[extract] {len(todo)} TCMB rule releases since {args.since}")
+        if args.limit:
+            todo = todo[: args.limit]
+        have = stored(conn) if args.store else {}
+        print(f"[extract] {len(todo)} TCMB rule releases since {args.since}"
+              + (f"; {len(have)} already read" if args.store else ""))
 
-    # The value in force before each release, for the continuity gate. Seeded
-    # from the PARSER where it reads the release and from the model only where
-    # it does not: chaining the model's own state let one rejected release
-    # (e.g. 2023-08-24) leave every later policy rate "continuity"-flagged.
-    prior: dict[str, float] = {}
-    report = []
-    failed = flagged = 0
-    tally = {k: 0 for k in ("agree", "disagree", "model_only", "parser_only")}
-    per_fact: dict[str, dict[str, int]] = {}
-    for ext_id, published, title, body in todo:
-        parser = parsed(ext_id, published, title, body)
-        try:
-            ext, model = rule_extract.extract(title, body)
-        except Exception as e:  # one bad call must not end the backtest
-            failed += 1
-            print(f"  [FAIL] {ext_id}: {type(e).__name__}: {e}", flush=True)
-            report.append({"id": ext_id, "date": published[:10], "title": title, "error": str(e)})
-            continue
-        probs = rule_extract.problems(ext, body, prior)
-        flagged += bool(probs)
-        mv = rule_extract.model_values(ext)
-        cmp = rule_extract.compare(mv, parser)
-        for k, fids in cmp.items():
-            tally[k] += len(fids)
-            for fid in fids:
-                per_fact.setdefault(fid, {"agree": 0, "disagree": 0, "model_only": 0, "parser_only": 0})[k] += 1
-        report.append({"id": ext_id, "date": published[:10], "title": title, "model": model,
-                       "extraction": ext, "problems": probs, "parser": parser, "compare": cmp})
-        # One line per release, so the log alone carries the result (the
-        # artifact host is not reachable from every sandbox that reads it).
-        detail = {k: v for k, v in cmp.items() if v and k != "agree"}
-        print(f"  [{'flag' if probs else 'pass'}] {ext_id} {published[:10]} "
-              f"agree={len(cmp['agree'])}"
-              + "".join(f" {k}={','.join(f'{f}:{mv.get(f)}/{parser.get(f)}' for f in v)}"
-                        for k, v in detail.items())
-              + (f" | {'; '.join(probs)}" if probs else ""), flush=True)
-        prior = rule_extract.advance(prior, ext) if not probs else prior
-        prior.update(in_force(parser, published))
-        time.sleep(0.2)
+        # The value in force before each release, for the continuity gate. Seeded
+        # from the PARSER where it reads the release and from the model only where
+        # it does not: chaining the model's own state let one rejected release
+        # (e.g. 2023-08-24) leave every later policy rate "continuity"-flagged.
+        prior: dict[str, float] = {}
+        report = []
+        failed = flagged = calls = 0
+        disagreements: list[str] = []
+        tally = {k: 0 for k in ("agree", "disagree", "model_only", "parser_only")}
+        per_fact: dict[str, dict[str, int]] = {}
+        for ext_id, published, title, body in todo:
+            parser = parsed(ext_id, published, title, body)
+            bh = rule_extract.body_hash(body)
+            fresh = not (args.store and ext_id in have and have[ext_id][0] == bh)
+            if not fresh:
+                ext, probs = have[ext_id][1], have[ext_id][2]
+                model = ""
+            elif args.store and calls >= args.max_calls:
+                continue    # read on a later run; the chain below simply skips it
+            else:
+                calls += 1
+                try:
+                    ext, model = rule_extract.extract(title, body)
+                except Exception as e:  # one bad call must not end the run
+                    failed += 1
+                    print(f"  [FAIL] {ext_id}: {type(e).__name__}: {e}", flush=True)
+                    report.append({"id": ext_id, "date": published[:10], "title": title, "error": str(e)})
+                    continue
+                probs = rule_extract.problems(ext, body, prior)
+                time.sleep(0.2)
+            mv = rule_extract.model_values(ext)
+            cmp = rule_extract.compare(mv, parser)
+            if fresh:
+                flagged += bool(probs)
+                for k, fids in cmp.items():
+                    tally[k] += len(fids)
+                    for fid in fids:
+                        per_fact.setdefault(fid, {"agree": 0, "disagree": 0, "model_only": 0, "parser_only": 0})[k] += 1
+                if cmp["disagree"]:
+                    disagreements.append(
+                        f"{ext_id} ({published[:10]}): "
+                        + ", ".join(f"{f} model {mv[f]:g} / parser {parser[f]:g}" for f in cmp["disagree"]))
+                if args.store:
+                    store(conn, ext_id, published, bh, model, ext, probs, parser, cmp)
+                    conn.commit()
+                else:
+                    report.append({"id": ext_id, "date": published[:10], "title": title, "model": model,
+                                   "extraction": ext, "problems": probs, "parser": parser, "compare": cmp})
+                # One line per release, so the log alone carries the result (the
+                # artifact host is not reachable from every sandbox that reads it).
+                print(_line("flag" if probs else "pass", ext_id, published, cmp, mv, parser, probs), flush=True)
+            prior = rule_extract.advance(prior, ext) if not probs else prior
+            prior.update(in_force(parser, published))
 
-    print("[extract] by fact (agree / disagree / model only / parser only):")
-    for fid, c in sorted(per_fact.items()):
-        print(f"  {fid:<16} {c['agree']:>4} {c['disagree']:>4} {c['model_only']:>4} {c['parser_only']:>4}")
-    Path(args.backtest).write_text(json.dumps(
-        {"prompt_version": rule_extract.PROMPT_VERSION, "releases": report},
-        ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"[extract] done: {len(report)} releases, {flagged} flagged by the gates, "
+    if per_fact:
+        print("[extract] by fact (agree / disagree / model only / parser only):")
+        for fid, c in sorted(per_fact.items()):
+            print(f"  {fid:<16} {c['agree']:>4} {c['disagree']:>4} {c['model_only']:>4} {c['parser_only']:>4}")
+    if args.backtest:
+        Path(args.backtest).write_text(json.dumps(
+            {"prompt_version": rule_extract.PROMPT_VERSION, "releases": report},
+            ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"[extract] done: {calls if args.store else len(report)} read, {flagged} flagged by the gates, "
           f"{failed} calls failed; values agree {tally['agree']}, disagree {tally['disagree']}, "
-          f"model only {tally['model_only']}, parser only {tally['parser_only']} → {args.backtest}")
+          f"model only {tally['model_only']}, parser only {tally['parser_only']}"
+          + (f" → {args.backtest}" if args.backtest else ""))
+    if args.store and args.alert and (disagreements or failed):
+        from notify import notify  # scripts/ is on sys.path when run as a script
+        msg = "⚠️ TCMB rule reading (DeepSeek vs parser)\n"
+        if disagreements:
+            msg += ("Disagreements; /regulation keeps the parser's figure:\n- "
+                    + "\n- ".join(disagreements) + "\n")
+        if failed:
+            msg += f"{failed} model call(s) failed; they are retried on the next run.\n"
+        notify(msg)
     return 0
 
 

@@ -173,7 +173,7 @@
   ", together with the database query the model generated from it and whether that query succeeded. This exists to catch a specific failure — a model that quietly answers over the wrong subset of banks — which is not diagnosable after the fact without the question.": "; modelin ürettiği veritabanı sorgusu ve sorgunun başarısı da kaydedilir. Bu, yanlış banka kümesi üzerinden yanıt verilmesi gibi sorunun metni olmadan teşhis edilemeyen hataları yakalamak içindir.",
   ", under half of income": "; gelirin yarısından az",
   ", which is": "; fark,",
-  ", which this site does not ingest. Left empty rather than estimated.": "; bu site bunları almıyor. Tahmin edilmez, boş bırakılır.",
+  ". The archive lists the Gazette's banking acts, but their figures are not read yet. Left empty rather than estimated.": ". Arşiv Resmî Gazete'deki bankacılık işlemlerini listeler, ancak rakamları henüz okunmuyor. Tahmin edilmez, boş bırakılır.",
   ", while {0} subtracted {1}": "; {0} ise {1} azalttı",
   ", while the balance sheet grew {0}% q/q": ", aynı dönemde bilanço çeyreklik %{0} büyüdü",
   ", with {0} banks leading the cycle": "; döngüde {0} bankaları önde",
@@ -5159,7 +5159,7 @@
   "The state today and the loan growth caps are parsed from the instruments' own text, and the policy rate is checked against the central bank's published series.": "Bugünkü durum ve kredi büyüme sınırları düzenlemelerin kendi metninden çıkarılır; politika faizi merkez bankasının yayımladığı seriyle karşılaştırılır.",
   "The changelog is summarised from those instruments by an AI model over": "Değişiklik listesi bu düzenlemelerden bir yapay zekâ modeliyle özetlenir;",
   "conflicts).": "çelişki).",
-  "Capital-adequacy and credit-card rules are published in BDDK Tebliğ and the Resmî Gazete, which this site does not ingest, so they are left empty. Reserves ÷ deposits come from the weekly BDDK bulletin, and decision dates are parsed from BDDK titles.": "Sermaye yeterliliği ve kredi kartı kuralları BDDK Tebliğ'lerinde ve Resmî Gazete'de yayımlanır; bu site bunları almadığı için boş bırakılır. Karşılık ÷ mevduat haftalık BDDK bülteninden gelir, karar tarihleri BDDK başlıklarından çıkarılır.",
+  "Capital-adequacy and credit-card rules are published in BDDK Tebliğ and the Resmî Gazete; the archive lists the Gazette's banking acts, but their figures are not read yet, so they are left empty. Reserves ÷ deposits come from the weekly BDDK bulletin, and decision dates are parsed from BDDK titles.": "Sermaye yeterliliği ve kredi kartı kuralları BDDK Tebliğ'lerinde ve Resmî Gazete'de yayımlanır; arşiv Resmî Gazete'deki bankacılık işlemlerini listeler, ancak rakamları henüz okunmadığı için bu bölümler boş bırakılır. Karşılık ÷ mevduat haftalık BDDK bülteninden gelir, karar tarihleri BDDK başlıklarından çıkarılır.",
   "Reserves at the central bank, deposits and liquidity": "Merkez bankasındaki karşılıklar, mevduat ve likidite",
   "Press coverage of the banks": "Bankalarla ilgili basın haberleri",
   "{0} releases": "{0} yayın",
@@ -5770,5 +5770,14 @@
   "Spread: the grey line is the frame’s range, clipped to q₁/q₃ ± 1.5 × IQR so one freak value can’t flatten it (clipped banks are counted at the ends, ‹ ›); the shaded band is the middle half, the dark tick the median, the dots your picks. Assets use a log axis. Ranks are among the banks that filed the metric, by the same percentile rule the heatmap below colours by.": "Dağılım: gri çizgi grubun aralığıdır; tek bir uç değer onu ezmesin diye q₁/q₃ ± 1,5 × IQR'de kesilir (kesilen bankalar uçlarda sayılır, ‹ ›). Gölgeli bant ortadaki yarı, koyu çizgi medyan, noktalar seçtiklerin. Aktifler logaritmik eksende. Sıra, ölçütü bildiren bankalar arasındadır ve aşağıdaki ısı haritasının renklendirdiği yüzdelik kuralla hesaplanır.",
   "Payment licences": "Ödeme kuruluşu izinleri",
   "Licence": "İzin",
-  "Resmî Gazete": "Resmî Gazete"
+  "Resmî Gazete": "Resmî Gazete",
+  "DeepSeek read the same figure from the release text ({0}).": "DeepSeek duyuru metninden aynı rakamı okudu ({0}).",
+  "✓ model": "✓ model",
+  "DeepSeek read a different figure from the release of {0}. The parsed figure is shown and the difference is under review.": "DeepSeek {0} tarihli duyurudan farklı bir rakam okudu. Ayrıştırılan rakam gösteriliyor, fark inceleniyor.",
+  "model reads {0}%": "model %{0} okuyor",
+  "Read by DeepSeek only, from the release of {0}: every number appears in the text and matches the value in force.": "Yalnızca DeepSeek okudu, {0} tarihli duyurudan: her rakam metinde geçiyor ve yürürlükteki değerle tutarlı.",
+  "model reading": "model okuması",
+  "The policy rate, the corridor and the loan caps are also read by an AI model (DeepSeek) from {0} releases. A figure it reads differently is flagged, not replaced; a figure only the model found is shown, marked, only when every number it gives appears in the release text and matches the value in force.": "Politika faizi, koridor ve kredi büyüme sınırları ayrıca bir yapay zekâ modeli (DeepSeek) tarafından {0} duyurudan okunur. Modelin farklı okuduğu bir rakam değiştirilmez, işaretlenir; yalnızca modelin bulduğu bir rakam ise ancak verdiği her sayı duyuru metninde geçiyor ve yürürlükteki değerle tutarlıysa, işaretli olarak gösterilir.",
+  "8-week growth limit": "8 haftalık büyüme sınırı",
+  "Was": "Önceki"
 }

@@ -7,6 +7,8 @@ Three synced tables:
   web/migrations/0018_news_item_banks.sql — keep the DDL byte-identical.
 - `news_item_translations` — English titles of the Turkish TCMB/BDDK rows
   (display only; see src/news/translate.py).
+- `regulation_rule_reads` — DeepSeek's gated reading of each TCMB rule release
+  (src/news/rule_extract.py), next to the parser's.
 - `regulation_briefings` — weekly Kimi-generated thematic summaries
   over recent TCMB+BDDK news items.
 """
@@ -79,6 +81,25 @@ CREATE TABLE IF NOT EXISTS news_item_translations (
     model         TEXT NOT NULL,            -- 'official:tcmb' | the LLM id
     fetched_at    TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (source, external_id, language)
+);
+
+-- DeepSeek's reading of each TCMB rule release, with its gate results and the
+-- parser's reading of the same text (scripts/extract_regulation_rules.py).
+-- Mirrored in web/migrations/0062_regulation_rule_reads.sql — keep the DDL
+-- byte-identical.
+CREATE TABLE IF NOT EXISTS regulation_rule_reads (
+    source          TEXT NOT NULL,          -- 'tcmb'
+    external_id     TEXT NOT NULL,          -- FK half -> news_items(source, external_id)
+    published_at    TEXT NOT NULL,          -- the release's publication time
+    body_hash       TEXT NOT NULL,          -- prompt version + body; a change is read again
+    model           TEXT NOT NULL,          -- the LLM id that read it
+    prompt_version  TEXT NOT NULL,
+    extraction_json TEXT NOT NULL,          -- the model's reading (rule_extract.SYSTEM shape)
+    problems_json   TEXT NOT NULL,          -- gate failures; '[]' = passed every gate
+    parser_json     TEXT NOT NULL,          -- {fact id: value} the rule-based parser read
+    compare_json    TEXT NOT NULL,          -- agree / disagree / model_only / parser_only
+    fetched_at      TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (source, external_id)
 );
 
 CREATE TABLE IF NOT EXISTS regulation_briefings (

@@ -12,8 +12,9 @@
  *                parser has read the same figure the two are compared: a match
  *                prints ✓, a conflict prints ✗ with what the instrument says.
  *   ABSENT       capital-adequacy and credit-card rules are published in BDDK
- *                Tebliğ / Resmî Gazete, which this site does not ingest. Their
- *                sections are shown empty rather than estimated.
+ *                Tebliğ / Resmî Gazete. The archive lists the Gazette's banking
+ *                acts (since 2026-12-19), but their figures are not read, so
+ *                these sections are shown empty rather than estimated.
  *
  * Balance-sheet consequences (what reserves cost, how the corridor transmits)
  * belong on /liquidity, /rates and /deposits — not here.
@@ -49,6 +50,7 @@ import {
   type InstrumentKind,
   type LicenceKind,
 } from "@/app/lib/regulation";
+import { ruleReads, readTotals, verdict, type Verdict } from "@/app/lib/rule-reads";
 import Archive, { type ArchiveRow } from "./Archive";
 import PolicyPath from "./PolicyPath";
 import ReserveRatio from "./ReserveRatio";
@@ -118,13 +120,14 @@ export default async function RegulationPage() {
       })
       .join(" · ");
   const cited = (r: ChangeRow) => (isTr ? r.title : (r.titleEn ?? r.title));
-  const [feed, evds, banks, summary, briefing, ratios] = await Promise.all([
+  const [feed, evds, banks, summary, briefing, ratios, reads] = await Promise.all([
     regulationFeed(),
     policyRateFromEvds(),
     bankNames(),
     newsSourceSummary(),
     latestRegulationBriefing(),
     reserveRatioSeries(),
+    ruleReads(),
   ]);
 
   const corridor = deriveCorridor(feed);
@@ -135,6 +138,44 @@ export default async function RegulationPage() {
   const changes = rateChanges(path);
   const held = meetingsHeld(path);
   const lastChange = changes[changes.length - 1] ?? null;
+  // The second reader (DeepSeek, gated): a check mark where it read the same
+  // figure, the parser's figure kept and flagged where it read another, and a
+  // model-only figure only where its reading passed every gate (rule-reads.ts).
+  const vPolicy = verdict(reads, "policy_rate", corridor?.policy ?? null, corridor?.decidedAt ?? null);
+  const vLending = verdict(reads, "on_lending", corridor?.lending ?? null, corridor?.decidedAt ?? null);
+  const vBorrowing = verdict(reads, "on_borrowing", corridor?.borrowing ?? null, corridor?.decidedAt ?? null);
+  const lending = corridor?.lending ?? (vLending?.state === "model_only" ? vLending.model : null);
+  const borrowing = corridor?.borrowing ?? (vBorrowing?.state === "model_only" ? vBorrowing.model : null);
+  const capVerdict = (c: { keys?: string[]; next: number; since?: string }): Verdict | null => {
+    const vs = (c.keys ?? []).map((k) => verdict(reads, `cap:${k}`, c.next, c.since ?? null));
+    return vs.find((v) => v?.state === "disagree") ?? (vs.length > 0 && vs.every((v) => v?.state === "agree") ? vs[0] : null);
+  };
+  const totals = readTotals(reads);
+  const mark = (v: Verdict | null) => {
+    if (!v) return null;
+    if (v.state === "agree") {
+      return (
+        <span className="ml-1 text-[11px] text-faint" title={tx("DeepSeek read the same figure from the release text ({0}).", { 0: longDate(v.date) })}>
+          {tx("✓ model")}
+        </span>
+      );
+    }
+    if (v.state === "disagree") {
+      return (
+        <span
+          className="ml-1 text-[11px] font-semibold text-negative"
+          title={tx("DeepSeek read a different figure from the release of {0}. The parsed figure is shown and the difference is under review.", { 0: longDate(v.date) })}
+        >
+          {tx("model reads {0}%", { 0: pct(v.model) })}
+        </span>
+      );
+    }
+    return (
+      <span className="ml-1 text-[11px] font-semibold text-warning" title={tx("Read by DeepSeek only, from the release of {0}: every number appears in the text and matches the value in force.", { 0: longDate(v.date) })}>
+        {tx("model reading")}
+      </span>
+    );
+  };
   const reconciled =
     corridor != null && evds != null ? Math.abs(corridor.policy - evds.value) < 0.01 : false;
 
@@ -241,6 +282,7 @@ export default async function RegulationPage() {
                 {evds && !reconciled && (
                   <span className="font-semibold text-negative">{tx(" EVDS reports ")}{tx(pct(evds.value))}%.</span>
                 )}
+                {mark(vPolicy)}
               </>
             ) : (
               "not stated in the last release"
@@ -249,19 +291,19 @@ export default async function RegulationPage() {
         />
         <Vital
           label={tx("O/N lending")}
-          value={corridor?.lending != null ? pct(corridor.lending) : "—"}
-          unit={corridor?.lending != null ? "%" : undefined}
+          value={lending != null ? pct(lending) : "—"}
+          unit={lending != null ? "%" : undefined}
           note={
-            corridor?.lending != null ? (
+            corridor && lending != null ? (
               <>
                 {/* The lending leg sits above policy by construction, so this is "+" today
                     — but the sign comes off the number, not the template. */}
                 <b className="font-semibold text-foreground">
                   {tx(signed(
-                    Math.round((corridor.lending - corridor.policy) * 100),
+                    Math.round((lending - corridor.policy) * 100),
                     (v) => `${v}bp`,
                   ))}
-                </b>{" "}{tx("over the policy rate.")}</>
+                </b>{" "}{tx("over the policy rate.")}{mark(vLending)}</>
             ) : (
               "not stated in the last release"
             )
@@ -269,13 +311,13 @@ export default async function RegulationPage() {
         />
         <Vital
           label={tx("O/N borrowing")}
-          value={corridor?.borrowing != null ? pct(corridor.borrowing) : "—"}
-          unit={corridor?.borrowing != null ? "%" : undefined}
+          value={borrowing != null ? pct(borrowing) : "—"}
+          unit={borrowing != null ? "%" : undefined}
           note={
-            corridor?.borrowing != null && corridor.lending != null ? (
+            borrowing != null && lending != null ? (
               <>{tx("Corridor")}{" "}
                 <b className="font-semibold text-foreground">
-                  {tx(Math.round((corridor.lending - corridor.borrowing) * 100))}{tx("bp")}</b>{" "}{tx("wide.")}</>
+                  {tx(Math.round((lending - borrowing) * 100))}{tx("bp")}</b>{" "}{tx("wide.")}{mark(vBorrowing)}</>
             ) : (
               "not stated in the last release"
             )
@@ -350,6 +392,7 @@ export default async function RegulationPage() {
                   <tr key={c.label}>
                     <td className="border-b border-hair py-1.5 text-[12.5px] font-medium text-foreground">
                       {tx(c.label)}
+                      {mark(capVerdict(c))}
                     </td>
                     <td className="border-b border-hair py-1.5 pl-2 text-right font-mono text-[11px] tabular-nums text-faint">
                       <s>{tx(cap(c.prev))}%</s>
@@ -553,7 +596,7 @@ export default async function RegulationPage() {
             ))}
 
             {/* Named, not estimated. These rules live in BDDK Tebliğ / Resmî
-                Gazete, which this site does not ingest. */}
+                Gazete: the archive lists the Gazette's acts, their figures are not read. */}
             {[
               {
                 t: "Capital adequacy",
@@ -571,7 +614,7 @@ export default async function RegulationPage() {
                 </h4>
                 <p className="text-[11.5px] leading-snug text-faint">
                   {tx(s.d)}{tx(" Published in")}{" "}
-                  <b className="font-semibold text-muted-foreground">{tx("BDDK Tebliğ / Resmî Gazete")}</b>{tx(", which this site does not ingest. Left empty rather than estimated.")}</p>
+                  <b className="font-semibold text-muted-foreground">{tx("BDDK Tebliğ / Resmî Gazete")}</b>{tx(". The archive lists the Gazette's banking acts, but their figures are not read yet. Left empty rather than estimated.")}</p>
               </div>
             ))}
           </div>
@@ -663,7 +706,9 @@ export default async function RegulationPage() {
           <>
             {" "}{tx("The changelog is summarised from those instruments by an AI model over")}{" "}
             {tx(briefing.item_count)}{tx(" releases, every claim source-linked and cross-checked against the parsed parameter where one exists (")}{tx(nAgree)}{tx(" match, ")}{tx(nConflict)}{tx(" conflicts).")}</>
-        )}{" "}{tx("Capital-adequacy and credit-card rules are published in BDDK Tebliğ and the Resmî Gazete, which this site does not ingest, so they are left empty. Reserves ÷ deposits come from the weekly BDDK bulletin, and decision dates are parsed from BDDK titles.")}</p>
+        )}{" "}{totals.releases > 0 && (
+          <>{tx("The policy rate, the corridor and the loan caps are also read by an AI model (DeepSeek) from {0} releases. A figure it reads differently is flagged, not replaced; a figure only the model found is shown, marked, only when every number it gives appears in the release text and matches the value in force.", { 0: totals.releases })}{" "}</>
+        )}{tx("Capital-adequacy and credit-card rules are published in BDDK Tebliğ and the Resmî Gazete; the archive lists the Gazette's banking acts, but their figures are not read yet, so they are left empty. Reserves ÷ deposits come from the weekly BDDK bulletin, and decision dates are parsed from BDDK titles.")}</p>
       </SectorSection>
 
       <ReportDirectory
