@@ -146,7 +146,7 @@ export default function HeatmapGrid({ metrics, rows, picks }: Props) {
       <span className={`text-[13.5px] text-foreground ${pinIndex != null ? "font-semibold" : "font-medium"}`}>
         {tx(row.name)}
       </span>
-      <span className="ml-1.5 text-[11.5px] tracking-wide text-faint">{tx(row.ticker)}</span>
+      <span className="ml-1.5 text-[11.5px] tracking-wide text-faint max-sm:hidden">{tx(row.ticker)}</span>
     </td>
   );
 
@@ -246,7 +246,7 @@ export default function HeatmapGrid({ metrics, rows, picks }: Props) {
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] table-fixed border-separate border-spacing-[2px]">
           <colgroup>
-            <col className="w-[230px] max-sm:w-[150px]" />
+            <col className="w-[230px] max-sm:w-[176px]" />
             {shown.map((m) => (
               <col key={m.key} />
             ))}

@@ -63,9 +63,13 @@ for (const path of paths) {
   const result = await page.evaluate((labels) => {
     const set = new Set(labels);
     const rows = new Set();
-    for (const el of document.body.querySelectorAll("*")) {
-      if (el.children.length) continue;
-      if (!set.has((el.textContent || "").trim())) continue;
+    // Walk text nodes, not leaf elements: once a mark sits beside a name, the
+    // name is a bare text node inside an element that also holds the mark.
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!set.has((node.textContent || "").trim())) continue;
+      const el = node.parentElement;
+      if (!el) continue;
       if (el.closest("nav, header, footer, svg, select, option, [role=dialog], [aria-hidden=true], [data-bank-mark-skip]")) continue;
       if (el.getBoundingClientRect().width === 0) continue;
       const row = el.closest("tr, li, [role=option]") || el.closest("button, a");
