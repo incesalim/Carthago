@@ -53,13 +53,24 @@ const TR_MONTHS: Record<string, string> = {
 
 // ─────────────────────────────────────────────────────────── types
 
-/** What kind of thing a feed item is. `unclassified` is deliberate — see rule 3. */
-export type InstrumentKind = "rate" | "rule" | "board" | "other" | "unclassified";
+/** What kind of thing a feed item is. `unclassified` is deliberate — see rule 3.
+ *  `licence` = a payment / e-money institution licence (Resmî Gazete), kept
+ *  apart from bank board decisions so it does not crowd them. */
+export type InstrumentKind = "rate" | "rule" | "board" | "licence" | "other" | "unclassified";
 
 /** An instrument actually changes the rules; comms and housekeeping do not. */
 export function isInstrument(kind: InstrumentKind): boolean {
-  return kind === "rate" || kind === "rule" || kind === "board";
+  return kind === "rate" || kind === "rule" || kind === "board" || kind === "licence";
 }
+
+/** Resmî Gazete rows arrive classified: src/news/sources/resmi_gazete.py
+ *  stores the filter's category (tested on every 2026 act). */
+const GAZETTE_KIND: Record<string, InstrumentKind> = {
+  regulation: "rule",
+  bddk_board: "board",
+  tmsf: "board",
+  payment_licence: "licence",
+};
 
 export interface BoardDecision {
   /** ISO date the BOARD took the decision — parsed from the title, not published_at. */
@@ -175,8 +186,12 @@ export interface DecisionLagRow extends BoardDecision {
  */
 const BOARD_TITLE_RE = /^\((\d{2})\.(\d{2})\.(\d{4})\s*[-–]\s*(\d+)\)\s*(.*)$/;
 
+// The Gazette's title for the same decision:
+//   "Bankacılık Düzenleme ve Denetleme Kurulunun 26/02/2026 Tarihli ve 11424 Sayılı Kararı"
+const GAZETTE_BOARD_RE = /Denetleme Kurulunun\s+(\d{2})\/(\d{2})\/(\d{4})\s+Tarihli ve\s+(\d+)\s+Sayılı Kararı\s*(.*)$/u;
+
 export function parseBoardDecision(title: string): BoardDecision | null {
-  const m = BOARD_TITLE_RE.exec(title.trim());
+  const m = BOARD_TITLE_RE.exec(title.trim()) ?? GAZETTE_BOARD_RE.exec(title.trim());
   if (!m) return null;
   const [, dd, mm, yyyy, no, subject] = m;
   const month = Number(mm);
@@ -241,9 +256,10 @@ const TCMB_RULE_TR =
  * page says how many it could not place rather than pretending to know.
  */
 export function classifyInstrument(
-  item: Pick<NewsItem, "source" | "title"> & { body_text?: string | null },
+  item: Pick<NewsItem, "source" | "title"> & { body_text?: string | null; category?: string | null },
 ): InstrumentKind {
   const t = item.title;
+  if (item.source === "resmigazete") return GAZETTE_KIND[item.category ?? ""] ?? "unclassified";
   if (RATE_RE.test(t)) return "rate";
 
   // Turkish letters mark a Turkish title, except in the country's own name,
@@ -711,7 +727,7 @@ export function licences(lags: DecisionLagRow[], banks: { ticker: string; name: 
  * of the cycle. The composition of the window must not depend on how the
  * regulator happens to batch its publishing.
  */
-export async function regulationFeed(tcmbLimit = 300, bddkLimit = 260): Promise<NewsItem[]> {
+export async function regulationFeed(tcmbLimit = 300, bddkLimit = 260, gazetteLimit = 160): Promise<NewsItem[]> {
   const cols = `n.source, n.external_id, n.published_at, n.ticker, n.category, n.title, n.summary, n.url, n.language, n.body_text, t.title AS title_en`;
   // English titles ride along for the English page only (display text; the
   // parsers below read `title` and `body_text`, the Turkish original).
@@ -720,10 +736,28 @@ export async function regulationFeed(tcmbLimit = 300, bddkLimit = 260): Promise<
   const rows = await cachedAll<NewsItem>(
     `SELECT * FROM (SELECT ${cols} FROM ${from} WHERE n.source = 'tcmb' ORDER BY n.published_at DESC LIMIT ?)
      UNION ALL
-     SELECT * FROM (SELECT ${cols} FROM ${from} WHERE n.source = 'bddk' ORDER BY n.published_at DESC LIMIT ?)`,
-    [tcmbLimit, bddkLimit],
+     SELECT * FROM (SELECT ${cols} FROM ${from} WHERE n.source = 'bddk' ORDER BY n.published_at DESC LIMIT ?)
+     UNION ALL
+     SELECT * FROM (SELECT ${cols} FROM ${from} WHERE n.source = 'resmigazete' ORDER BY n.published_at DESC LIMIT ?)`,
+    [tcmbLimit, bddkLimit, gazetteLimit],
   );
-  return rows.sort((a, b) => b.published_at.localeCompare(a.published_at));
+  return dedupeGazetteBoard(rows).sort((a, b) => b.published_at.localeCompare(a.published_at));
+}
+
+/**
+ * A BDDK board decision can arrive twice: on BDDK's own list and in the
+ * Gazette. BDDK's copy wins (it carries the body the page reads); the Gazette
+ * copy stays only for a decision BDDK has not listed.
+ */
+export function dedupeGazetteBoard<T extends Pick<NewsItem, "source" | "title" | "category">>(rows: T[]): T[] {
+  const bddkNos = new Set(
+    rows.filter((r) => r.source === "bddk").map((r) => parseBoardDecision(r.title)?.decisionNo).filter((n) => n != null),
+  );
+  return rows.filter((r) => {
+    if (r.source !== "resmigazete" || r.category !== "bddk_board") return true;
+    const no = parseBoardDecision(r.title)?.decisionNo;
+    return no == null || !bddkNos.has(no);
+  });
 }
 
 /**

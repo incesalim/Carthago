@@ -227,6 +227,7 @@ knows is running:
 | `refresh-presentations-weekly.yml` | Sat 06:00 UTC | `update_presentations.py` → `bank_earnings` (IR presentation decks) |
 | `refresh-transcripts-weekly.yml` | Sat 07:00 UTC | `update_transcripts.py` → `bank_call_transcripts` (earnings-call transcripts, 8 listed banks). Ships without a `schedule:` and with `push` defaulting to false — a posture from the 2026-08-01 write freeze; the freeze has lifted, and turning the cron/push on is a decision not yet taken |
 | `summarize-regulations.yml` | Sun 06:00 UTC | `summarize_regulations.py` → `regulation_briefings` (weekly Kimi briefing; needs `KIMI_API_TOKEN`) |
+| `extract-regulation-rules.yml` | manual | `extract_regulation_rules.py --backtest` — DeepSeek reads TCMB rule releases, gated by `src/news/rule_extract.py`; report artifact only, no writes |
 | `generate-reads.yml` | Sun 07:30 UTC | `generate_read_headlines.py` → `read_headlines` (free-LLM rewrite of the one-sentence lead on each T1 tab; number-validated, and shown only while its `det_hash` matches the live page) |
 
 Eight more workflows are **manual dispatch only**. Seven exist to load or strengthen

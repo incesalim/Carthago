@@ -39,7 +39,7 @@ from src.earnings.loader import upsert_events  # noqa: E402
 from src.earnings.schema import init_schema as init_earnings_schema  # noqa: E402
 from src.news.bank_tagger import retag_all  # noqa: E402
 from src.news.schema import init_schema  # noqa: E402
-from src.news.sources import bddk, google_news, kap, press, tcmb  # noqa: E402
+from src.news.sources import bddk, google_news, kap, press, resmi_gazete, tcmb  # noqa: E402
 from src.news.translate import store_official_tcmb  # noqa: E402
 
 DB_PATH = REPO_ROOT / "data" / "bddk_data.db"
@@ -52,6 +52,11 @@ def main():
     ap.add_argument("--bddk-only", action="store_true")
     ap.add_argument("--press-only", action="store_true")
     ap.add_argument("--google-only", action="store_true")
+    ap.add_argument("--rg-only", action="store_true", help="just the Resmî Gazete")
+    ap.add_argument("--rg-days", type=int, default=3,
+                    help="Resmî Gazete look-back in days, today included (default 3: "
+                         "a weekend plus one missed run). Wider is a backfill; "
+                         "unchanged rows are not rewritten")
     ap.add_argument("--google-max-decode", type=int, default=google_news.MAX_DECODE_PER_RUN,
                     help="Cap on Google News redirect-token decodes per run "
                          f"(default {google_news.MAX_DECODE_PER_RUN}); the rest "
@@ -94,10 +99,10 @@ def main():
         init_schema(conn)
 
     only_one = (args.kap_only or args.tcmb_only or args.bddk_only
-                or args.press_only or args.google_only)
+                or args.press_only or args.google_only or args.rg_only)
 
     t0 = time.time()
-    totals = {"kap": 0, "tcmb": 0, "bddk": 0, "press": 0, "google_news": 0}
+    totals = {"kap": 0, "tcmb": 0, "bddk": 0, "press": 0, "google_news": 0, "resmigazete": 0}
 
     if not only_one or args.kap_only:
         print("[kap] fetching...")
@@ -167,6 +172,28 @@ def main():
                   + (f"; purged {deleted} legacy-noise rows" if deleted else ""))
         except Exception as e:
             print(f"[bddk] FAILED: {type(e).__name__}: {e}", flush=True)
+
+    if not only_one or args.rg_only:
+        # The banking acts among everything the Gazette prints; the filter and
+        # its 2026 test live in src/news/sources/resmi_gazete.py. A failure is
+        # alerted (the site is the only source of these acts) but never stops
+        # the other feeds; the next run reads the same window again.
+        print(f"[resmigazete] reading the last {args.rg_days} day(s)...")
+        try:
+            items, st = resmi_gazete.fetch(days_back=args.rg_days)
+            with sqlite3.connect(str(DB_PATH)) as conn:
+                init_schema(conn)
+                written = upsert_items(conn, items)
+            totals["resmigazete"] = len(items)
+            print(f"[resmigazete] {st['issues']} issue(s), {st['acts']} acts, kept {st['kept']} "
+                  f"banking acts, {written} new/changed")
+        except Exception as e:
+            print(f"[resmigazete] FAILED: {type(e).__name__}: {e}", flush=True)
+            try:
+                from notify import notify
+                notify(f"⚠️ Resmî Gazete fetch failed: {type(e).__name__}: {e}")
+            except Exception:  # noqa: BLE001 — an alert must not end the sync
+                pass
 
     if not only_one or args.press_only:
         print("[press] fetching...")
@@ -257,7 +284,7 @@ def main():
     elapsed = time.time() - t0
     print(f"\ntotal: {sum(totals.values())} items in {elapsed:.1f}s "
           f"(kap={totals['kap']} tcmb={totals['tcmb']} bddk={totals['bddk']} "
-          f"press={totals['press']})")
+          f"press={totals['press']} resmigazete={totals['resmigazete']})")
 
 
 def _backfill_bodies(source: str, fetcher, workers: int, limit: int | None,

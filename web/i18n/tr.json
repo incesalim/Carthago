@@ -5767,5 +5767,8 @@
   "Peer frame": "Emsal grubu",
   "total assets": "toplam aktif",
   "concentration (HHI)": "yoğunlaşma (HHI)",
-  "Spread: the grey line is the frame’s range, clipped to q₁/q₃ ± 1.5 × IQR so one freak value can’t flatten it (clipped banks are counted at the ends, ‹ ›); the shaded band is the middle half, the dark tick the median, the dots your picks. Assets use a log axis. Ranks are among the banks that filed the metric, by the same percentile rule the heatmap below colours by.": "Dağılım: gri çizgi grubun aralığıdır; tek bir uç değer onu ezmesin diye q₁/q₃ ± 1,5 × IQR'de kesilir (kesilen bankalar uçlarda sayılır, ‹ ›). Gölgeli bant ortadaki yarı, koyu çizgi medyan, noktalar seçtiklerin. Aktifler logaritmik eksende. Sıra, ölçütü bildiren bankalar arasındadır ve aşağıdaki ısı haritasının renklendirdiği yüzdelik kuralla hesaplanır."
+  "Spread: the grey line is the frame’s range, clipped to q₁/q₃ ± 1.5 × IQR so one freak value can’t flatten it (clipped banks are counted at the ends, ‹ ›); the shaded band is the middle half, the dark tick the median, the dots your picks. Assets use a log axis. Ranks are among the banks that filed the metric, by the same percentile rule the heatmap below colours by.": "Dağılım: gri çizgi grubun aralığıdır; tek bir uç değer onu ezmesin diye q₁/q₃ ± 1,5 × IQR'de kesilir (kesilen bankalar uçlarda sayılır, ‹ ›). Gölgeli bant ortadaki yarı, koyu çizgi medyan, noktalar seçtiklerin. Aktifler logaritmik eksende. Sıra, ölçütü bildiren bankalar arasındadır ve aşağıdaki ısı haritasının renklendirdiği yüzdelik kuralla hesaplanır.",
+  "Payment licences": "Ödeme kuruluşu izinleri",
+  "Licence": "İzin",
+  "Resmî Gazete": "Resmî Gazete"
 }
