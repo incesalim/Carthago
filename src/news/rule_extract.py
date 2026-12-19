@@ -29,7 +29,7 @@ import re
 
 from src.news import kimi
 
-PROMPT_VERSION = "2026-12-19.v1"
+PROMPT_VERSION = "2026-12-19.v1"  # gates changed 2026-12-20, prompt did not
 SEED = 20261219
 
 CAP_KEYS = ("gpl", "vehicle", "overdraft", "sme", "nonsme", "fx")
@@ -92,7 +92,11 @@ _NUM_RE = re.compile(r"(?<![\d.,])(\d+(?:,\d+)?)(?![\d])")
 
 
 def numbers_in(body: str) -> set[float]:
-    return {float(t.replace(",", ".")) for t in _NUM_RE.findall(body or "")}
+    found = {float(t.replace(",", ".")) for t in _NUM_RE.findall(body or "")}
+    # "yüzde sıfır" — TCMB writes a zero ratio as a word.
+    if re.search(r"\bsıfır", (body or "").replace("I", "ı").lower()):
+        found.add(0.0)
+    return found
 
 
 def _num(v) -> float | None:
@@ -132,6 +136,8 @@ def problems(ext: dict, body: str, prior: dict[str, float] | None = None) -> lis
     if b is not None and not (isinstance(b, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", b)):
         out.append(f"shape: binds_on={b!r}")
     for key, prev, new in _pairs(ext):
+        if key.startswith("terminated:") and new is None:
+            continue    # a rule ended with no figure stated is still a rule ended
         n, p = _num(new), _num(prev)
         if n is None or (prev is not None and p is None):
             out.append(f"shape: {key} not a number ({prev!r} → {new!r})")
@@ -158,3 +164,34 @@ def advance(prior: dict[str, float], ext: dict) -> dict[str, float]:
 
 def to_json(ext: dict) -> str:
     return json.dumps(ext, ensure_ascii=False, sort_keys=True)
+
+
+# --- the third eye: the rule-based parser -------------------------------------
+
+# Model key → the parser's fact id (src/news/briefing_facts._observations_tr).
+PARSER_IDS = {"policy_rate": "policy_rate", "overnight_lending": "on_lending",
+              "overnight_borrowing": "on_borrowing", "cap:gpl": "loan_general",
+              "cap:vehicle": "loan_vehicle", "cap:overdraft": "loan_overdraft",
+              "cap:sme": "loan_sme", "cap:nonsme": "loan_nonsme", "cap:fx": "loan_fx"}
+
+
+def model_values(ext: dict) -> dict[str, float]:
+    """{parser fact id: new value} for what both readers can state."""
+    out: dict[str, float] = {}
+    for key, _prev, new in _pairs(ext):
+        base = ":".join(key.split(":")[:2]) if key.startswith("cap:") else key
+        fid = PARSER_IDS.get(base)
+        if fid and _num(new) is not None:
+            out[fid] = float(new)
+    return out
+
+
+def compare(model: dict[str, float], parser: dict[str, float]) -> dict[str, list[str]]:
+    """agree / disagree / model_only / parser_only, by fact id."""
+    out: dict[str, list[str]] = {"agree": [], "disagree": [], "model_only": [], "parser_only": []}
+    for fid in sorted(set(model) | set(parser)):
+        if fid in model and fid in parser:
+            out["agree" if abs(model[fid] - parser[fid]) < 1e-9 else "disagree"].append(fid)
+        else:
+            out["model_only" if fid in model else "parser_only"].append(fid)
+    return out
