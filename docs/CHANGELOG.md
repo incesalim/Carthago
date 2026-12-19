@@ -6,6 +6,25 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-19 — Bank statements are nominal: TAS-29 claims corrected
+
+METRICS, PROJECT_STATE and the `valuation.ts` header said bank book and
+earnings were TAS-29 (hyperinflation) restated. BDDK decisions 10744 (FY2023),
+11021 (2025) and 11340 (repealing 10825's 1.1.2025 start) kept banks off
+inflation accounting, so the statements are nominal.
+
+- Corrected the three places; METRICS row 49 (net monetary position) now says
+  the line exists in the template but is 0 in practice.
+- Checked what leans on the claim: nothing live. The valuation page that showed
+  the caveat has been a 404 since the BIST lane went (2026-08-01);
+  `valuation.ts` is imported only by its test. The `profitability:real-roe`
+  signal Fisher-deflates published ROE by 12-month CPI, which is right for
+  nominal statements (it would double-count only if they were restated).
+- D1: of 1,160 net-monetary-position rows in `bank_audit_profit_loss`, 1,158
+  are 0; the two others are FIBA consolidated 2024Q1 (44,226) and 2025Q3
+  (232,821), with unconsolidated 0 — likely a subsidiary's figure, not checked
+  against the PDF.
+
 ### 2026-12-19 — Charts no longer jump under the pointer
 
 Salim saw charts change shape when the pointer moved over them, on many pages:

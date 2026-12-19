@@ -2384,9 +2384,11 @@ seed for all listed banks at once (`valuation-data.ts`: book + TTM ROE on the
 heatmap basis, market cap, β, rf — reusing `bankFundamentals`/`bistValuation`
 read-only), so the bank selector swaps with zero round-trips. Also a cross-bank
 **P/B-vs-ROE regression scatter** + justified-vs-actual ranking (client-side,
-under a scenario toggle). Caveat surfaced in-UI: book/earnings are TAS-29
-hyperinflation-restated, so absolute fair values are indicative — the durable
-driver is the real (ROE − COE) spread; lean on the cross-peer comparison.
+under a scenario toggle). The page's caveat said book/earnings were TAS-29
+restated; that was wrong. Banks never applied TAS-29 (BDDK decisions 10744,
+11021, 11340), so book and earnings are nominal and a real spread needs an
+explicit CPI deflator. The page is gone (404) since the BIST lane went; only
+`valuation.ts` and its tests remain.
 
 A **Pipeline** tab (`/pipeline`) visualizes the whole data lineage as an
 interactive node graph (React Flow / `@xyflow/react`): external sources →
