@@ -75,6 +75,17 @@ uncached. The workspace is excluded from public navigation and the sitemap;
 `/signals` redirects to it, and `/api/sector-signals` no longer exists. This does
 not add an analyst run, automatic publication, a new credential or a data write.
 
+**How long a signal has held (2026-12-20).** Each signal now carries `history`
+(previous state, consecutive observations in the current state, first date of the
+run) and `novelty` (`new` / `persisting` / `cleared` / `unknown`). It is computed
+by **replay** (`web/app/lib/sector-signals/history.ts`): the evaluators are pure,
+so the inputs are cut just before the signal's own observation date and the rule
+is evaluated again, step by step, up to 120 observations back. No table and no
+D1 write; full history from day one. It reads today's data vintage, so a revised
+old figure changes the replayed past. Inputs that are only a latest snapshot (the
+stage ladder, the per-bank capital table) have no history, and those signals read
+`unknown` rather than borrowing the present.
+
 ## Capital tables with their qualifications (2026-09-13)
 
 “Read disclosure and qualifications” opens the enclosing printed disclosure

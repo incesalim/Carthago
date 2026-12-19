@@ -116,7 +116,7 @@ export function buildDepositsSignals(input: DepositSignalInput): SectorSignal[] 
   ];
 }
 
-export async function loadDepositsSignals(): Promise<SectorSignal[]> {
+export async function loadDepositsInputs(): Promise<DepositSignalInput> {
   const { weeklyGrowth, weeklySeries, depositMaturityMix, ratioLdr, WEEKLY_BANK_TYPES, BANK_TYPES } = await import("../metrics");
   const { cpiYoYByMonth } = await import("../real-terms");
   const sector = [WEEKLY_BANK_TYPES.SECTOR];
@@ -127,5 +127,9 @@ export async function loadDepositsSignals(): Promise<SectorSignal[]> {
     weeklySeries("mevduat", "4.0.1", "FX", sector, 156),
     depositMaturityMix(BANK_TYPES.SECTOR), ratioLdr([BANK_TYPES.SECTOR]), cpiYoYByMonth(),
   ]);
-  return buildDepositsSignals({ depositGrowth, loanGrowth, tl, fx, maturity, publishedLdr, cpi });
+  return { depositGrowth, loanGrowth, tl, fx, maturity, publishedLdr, cpi };
+}
+
+export async function loadDepositsSignals(): Promise<SectorSignal[]> {
+  return buildDepositsSignals(await loadDepositsInputs());
 }

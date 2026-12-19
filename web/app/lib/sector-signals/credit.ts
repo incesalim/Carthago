@@ -92,7 +92,7 @@ export function buildCreditSignals(input: CreditSignalInput): SectorSignal[] {
   ];
 }
 
-export async function loadCreditSignals(): Promise<SectorSignal[]> {
+export async function loadCreditInputs(): Promise<CreditSignalInput> {
   const { weeklyGrowth, weeklySeries, evdsSeries, WEEKLY_BANK_TYPES } = await import("../metrics");
   const { cpiYoYByMonth } = await import("../real-terms");
   const sector = [WEEKLY_BANK_TYPES.SECTOR];
@@ -106,5 +106,9 @@ export async function loadCreditSignals(): Promise<SectorSignal[]> {
     weeklyGrowth("krediler", "1.0.6", "TOTAL", 52, sector, 104),
     evdsSeries("TP.DK.USD.A", 4), cpiYoYByMonth(),
   ]);
-  return buildCreditSignals({ nominal, realConstantFx: deflate(fxAdjustedGrowth(tl, fx, usd), cpi), auto, autoLevels, cards, generalPurpose });
+  return { nominal, realConstantFx: deflate(fxAdjustedGrowth(tl, fx, usd), cpi), auto, autoLevels, cards, generalPurpose };
+}
+
+export async function loadCreditSignals(): Promise<SectorSignal[]> {
+  return buildCreditSignals(await loadCreditInputs());
 }

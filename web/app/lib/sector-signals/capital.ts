@@ -133,7 +133,7 @@ export function evaluateCapitalSignals(input: CapitalSignalInputs): SectorSignal
   ];
 }
 
-export async function loadCapitalSignals(): Promise<SectorSignal[]> {
+export async function loadCapitalInputs(): Promise<CapitalSignalInputs> {
   const metrics = await import("../metrics");
   const audited = await import("../audit-ratios");
   const sector = [metrics.BANK_TYPES.SECTOR];
@@ -141,5 +141,9 @@ export async function loadCapitalSignals(): Promise<SectorSignal[]> {
     metrics.ratioCar(sector), audited.sectorCapitalRatios(), audited.perBankCapital(),
     metrics.equityYoY(sector), metrics.totalAssetsYoY(sector),
   ]);
-  return evaluateCapitalSignals({ car, capitalRatios, banks, equityGrowth, assetGrowth });
+  return { car, capitalRatios, banks, equityGrowth, assetGrowth };
+}
+
+export async function loadCapitalSignals(): Promise<SectorSignal[]> {
+  return evaluateCapitalSignals(await loadCapitalInputs());
 }

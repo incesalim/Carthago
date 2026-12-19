@@ -1,4 +1,5 @@
 import type { SectorKey } from "../sector-pages";
+import type { SignalHistory, SignalNovelty } from "./history";
 
 /** Observations for research, never publication-ready conclusions or risk scores. */
 export type SignalText = { en: string; tr: string };
@@ -26,6 +27,10 @@ export interface SectorSignal {
   source: SignalText;
   href: string;
   facts: SignalFact[];
+  /** How long the current state has held, by replaying the rule on earlier data
+   *  (see history.ts). Absent when the snapshot was built without replay. */
+  history?: SignalHistory;
+  novelty?: SignalNovelty;
 }
 export const signalText = (en: string, tr: string): SignalText => ({ en, tr });
 export function signalState(available: boolean, active: boolean): SignalState {
