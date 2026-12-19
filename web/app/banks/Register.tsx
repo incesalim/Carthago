@@ -182,7 +182,7 @@ export default function Register({ rows, groups, latest, youngQuarters = 12, cap
   // sticky container: an offset there pushed the header down over the first
   // group row, so it pins at 0 (sticky only for the left-pinned Bank cell).
   const head = "sticky top-0 lg:top-[var(--nav-h)] z-10 whitespace-nowrap border-b border-border bg-card px-3 pb-2.5 pt-3 align-bottom text-[12px] font-medium";
-  const num = "border-b border-hair px-3 py-2.5 text-right text-[13px] tabular-nums";
+  const num = "border-b border-hair px-3 py-2.5 text-center text-[13px] tabular-nums";
 
   /** A bank row: a plain function, so a re-sort reorders rows instead of
    *  remounting them (a fresh component type each render did, and the browser
@@ -230,7 +230,7 @@ export default function Register({ rows, groups, latest, youngQuarters = 12, cap
         </td>
         <td className={`${num} text-foreground ${onPhone(0)}`}>{tx(bn(r.assets))}</td>
         <td className={`border-b border-hair px-3 py-2.5 ${onPhone(1)}`}>
-          <div className="flex items-center justify-end gap-2.5">
+          <div className="flex items-center justify-center gap-2.5">
             <span className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted max-sm:hidden">
               <span
                 className="block h-full rounded-full bg-data"
@@ -255,7 +255,7 @@ export default function Register({ rows, groups, latest, youngQuarters = 12, cap
     const lend = list.filter((r) => !r.excluded);
     const a = lend.reduce((s, r) => s + (r.assets ?? 0), 0);
     const m = (k: "roe" | "npl" | "nim" | "car") => median(lend.map((r) => r[k]));
-    const med = "border-b border-border bg-background px-3 pb-2 pt-5 text-right text-[12px] tabular-nums text-muted-foreground";
+    const med = "border-b border-border bg-background px-3 pb-2 pt-5 text-center text-[12px] tabular-nums text-muted-foreground";
     return (
       <tr key={`group-${code}`}>
         <td className="border-b border-border bg-background pb-2 pl-5 pr-3 pt-5 max-lg:sticky max-lg:left-0 max-lg:z-[1] max-sm:pl-4">
@@ -348,11 +348,12 @@ export default function Register({ rows, groups, latest, youngQuarters = 12, cap
             <tr>
               <th className={`${head} pl-5 text-left text-muted-foreground max-lg:left-0 max-lg:z-20 max-sm:pl-4`}>{tx("Bank")}</th>
               {COLUMNS.map((c, i) => (
-                <th key={c.label} className={`${head} text-right ${i === COLUMNS.length - 1 ? "pr-5" : ""} ${onPhone(i)} max-sm:pr-4`}>
+                // Headers and figures are both centred (Salim's call, 2026-12-19).
+                <th key={c.label} className={`${head} text-center ${i === COLUMNS.length - 1 ? "pr-5" : ""} ${onPhone(i)} max-sm:pr-4`}>
                   <button
                     type="button"
                     onClick={() => clickSort(c.key)}
-                    className={`transition-colors duration-150 ${
+                    className={`text-center transition-colors duration-150 ${
                       sortKey === c.key && c.label !== "Share" ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                     }`}
                   >

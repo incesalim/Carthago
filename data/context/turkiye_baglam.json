@@ -1,0 +1,2935 @@
+{
+  "schema_version": 1,
+  "title": "Türkiye bankacılık bağlam kaydı",
+  "as_of": "2026-12-19",
+  "description": "Türk bankacılık serilerini etkileyen düzenleme, politika rejimi, şok ve yapısal kırılmaların tarihli kaydı. Rehber: docs/TURKIYE_BAGLAM.md.",
+  "vocabulary": {
+    "kind": {
+      "yasal_cerceve": "kanun veya temel yönetmelik",
+      "rejim": "para politikası rejimi değişimi",
+      "para_politikasi": "TCMB faiz, ZK, KKM, likidite",
+      "makroihtiyati": "kredi/döviz/swap sınırları, tesis yükümlülükleri, kredi koşulları",
+      "ihtiyati": "sınıflama, karşılık, SYR, risk ağırlığı",
+      "muhasebe": "muhasebe standardı uygulaması",
+      "sok": "piyasa veya siyasi şok",
+      "kurum": "atama, banka el değiştirme, izin, TMSF",
+      "istatistik": "veri yayımı veya yöntem değişikliği"
+    },
+    "verification": {
+      "dogrulandi": "Kaynak kurumun resmî metni okundu (BDDK karar/duyuru, Resmî Gazete, TCMB duyurusu veya EVDS verisi).",
+      "ikincil": "Basın, ikincil yayın veya genel bilgi; birincil metin okunmadı."
+    },
+    "source_type": {
+      "resmi_gazete": "Resmî Gazete künyesi",
+      "bddk_kurul_karari": "BDDK Kurul Kararı (tarih, sayı)",
+      "bddk_duyuru": "BDDK duyuru/basın açıklaması",
+      "tcmb_duyuru": "TCMB Basın Duyurusu (yıl-numara; URL Türkçe yıl listesi)",
+      "evds": "TCMB EVDS serisi",
+      "ikincil": "haber veya ikincil yayın"
+    },
+    "affects": {
+      "kredi_tl": "TL krediler",
+      "kredi_yp": "YP krediler",
+      "ticari_kredi": "ticari krediler",
+      "kobi_kredisi": "KOBİ kredileri",
+      "tuketici_kredisi": "ihtiyaç/tüketici kredileri",
+      "kredi_karti": "bireysel kredi kartları",
+      "konut_kredisi": "konut kredileri",
+      "tasit_kredisi": "taşıt kredileri",
+      "kmh": "kredili mevduat hesabı",
+      "mevduat_tl": "TL mevduat",
+      "mevduat_yp": "YP mevduat",
+      "kkm": "kur korumalı mevduat",
+      "dolarizasyon": "dolarizasyon / TL payı",
+      "takipteki_krediler": "takipteki (donuk) krediler",
+      "asama2": "Aşama 2 (yakın izleme)",
+      "karsiliklar": "beklenen kredi zararı karşılıkları",
+      "yeniden_yapilandirma": "yeniden yapılandırılmış krediler",
+      "sermaye_yeterliligi": "SYR",
+      "risk_agirligi": "risk ağırlıkları / RWA",
+      "ozkaynak": "özkaynak",
+      "menkul_kiymet": "menkul kıymet portföyü",
+      "zorunlu_karsilik": "zorunlu karşılıklar",
+      "net_faiz_marji": "net faiz marjı",
+      "mevduat_faizi": "mevduat faizleri",
+      "kredi_faizi": "kredi faizleri",
+      "politika_faizi": "politika faizi",
+      "swap_turev": "swap ve türevler",
+      "yp_pozisyon": "YP net pozisyon",
+      "kur": "döviz kuru",
+      "likidite": "likidite / fonlama",
+      "karlilik": "kârlılık",
+      "enflasyon_muhasebesi": "enflasyon muhasebesi",
+      "banka_yapisi": "banka sayısı, sahiplik, giriş/çıkış",
+      "dis_borc": "dış borç",
+      "istatistik": "istatistik yöntemi"
+    }
+  },
+  "regimes": [
+    {
+      "id": "rejim-2018-08-kur-soku",
+      "start": "2018-08-10",
+      "end": "2019-07-05",
+      "title": "Kur şoku ve sıkı para",
+      "summary": "Ağustos 2018 kur şoku, %24 politika faizi, BDDK swap sınırları, finansal yeniden yapılandırma çerçevesi ve aktif kalitesi değerlendirmesi.",
+      "watch": "YP kredilerde kur etkisi; yeniden yapılandırma ile ertelenen takip; yüksek fonlama maliyetiyle daralan marj."
+    },
+    {
+      "id": "rejim-2019-07-gevseme",
+      "start": "2019-07-06",
+      "end": "2020-11-06",
+      "title": "Gevşeme, kamu bankası kredi atağı ve pandemi esneklikleri",
+      "summary": "Hızlı faiz indirimleri (%24 → %8,25), kredi büyümesine bağlı ZK teşviki, 2019 sonu düzenleyici takibe aktarım, COVID sınıflama ve SYR esneklikleri, aktif rasyosu.",
+      "watch": "2020 kredi büyümesi talep değil yönlendirme; takipteki alacak oranı esneklik nedeniyle düşük; SYR sabit kurla destekli."
+    },
+    {
+      "id": "rejim-2020-11-agbal",
+      "start": "2020-11-07",
+      "end": "2021-03-19",
+      "title": "Ağbal dönemi sıkılaştırma",
+      "summary": "Politika faizi %10,25'ten %19'a yükseltildi; kısa süreli ortodoks dönem.",
+      "watch": "Mevduat faizlerinin hızlı yükselişi ve 2021-Q1 marj baskısı."
+    },
+    {
+      "id": "rejim-2021-03-liralasma",
+      "start": "2021-03-20",
+      "end": "2023-06-02",
+      "title": "Düşük faiz, liralaşma ve seçici kredi kısıtları",
+      "summary": "Yüksek enflasyonda faiz indirimleri (%19 → %8,5), Kasım–Aralık 2021 kur krizi, KKM, menkul kıymet tesisi, kredi faizine ve büyümesine bağlı tesis, YP nakitli firmalara TL kredi kısıtı, %200/%500 risk ağırlıkları.",
+      "watch": "Nominal kâr ve ROE patlaması reel değil (enflasyon muhasebesi yok); kredi faizleri tesis yükümlülüğüyle bastırılmış; TL mevduat payı KKM ile şişkin; menkul portföyü tesis kâğıtlarıyla dolu."
+    },
+    {
+      "id": "rejim-2023-06-normallesme",
+      "start": "2023-06-03",
+      "end": "2024-12-25",
+      "title": "Normalleşme ve sıkılaştırma; makroihtiyati sadeleştirme",
+      "summary": "Politika faizi %8,5'ten %50'ye; faiz ve büyüme bazlı tesislerin ve KKM hedeflerinin kademeli kaldırılması; yerine kredi büyüme sınırları, ZK artışları ve ZK faizlendirmesi.",
+      "watch": "Mevduat yeniden fiyatlandıkça net faiz marjı 2023-H2–2024'te daraldı; kredi büyümesi sınırların altında toplanır; KKM erimesi TL mevduat bileşimini değiştirir."
+    },
+    {
+      "id": "rejim-2024-12-kontrollu-gevseme",
+      "start": "2024-12-26",
+      "end": null,
+      "title": "Kontrollü gevşeme; büyüme sınırları ve şoklar",
+      "summary": "Faiz indirim döngüsü (%50 → %36), Mart 2025 ve Mart 2026 şoklarında geçici sıkılaşma, 8 haftalık kredi büyüme sınırları, KKM'nin kapanışı, SYR esnekliklerinin 2026 başında bitişi, Eylül 2026 fon krizi ve küçük yatırım bankalarının TMSF'ye devri.",
+      "watch": "Şok dönemlerinde fiili fonlama maliyeti politika faizinin üzerinde; 2026-Q1 SYR düşüşü esneklik bitişi; bireysel kredide BDDK paketleri (Ocak ve Aralık 2026) büyüme ve takip akışını etkiler."
+    }
+  ],
+  "policy_rate": {
+    "source": {
+      "type": "evds",
+      "ref": "EVDS TP.PY.P02.1H (bir hafta vadeli repo, politika faizi)",
+      "url": "https://evds3.tcmb.gov.tr"
+    },
+    "note": "Değişiklik tarihleri ve yeni seviye (%). Seri 2018-09-14'te başlar.",
+    "changes": [
+      {
+        "date": "2018-09-14",
+        "rate": 24
+      },
+      {
+        "date": "2019-07-25",
+        "rate": 19.75
+      },
+      {
+        "date": "2019-09-12",
+        "rate": 16.5
+      },
+      {
+        "date": "2019-10-24",
+        "rate": 14
+      },
+      {
+        "date": "2019-12-12",
+        "rate": 12
+      },
+      {
+        "date": "2020-01-16",
+        "rate": 11.25
+      },
+      {
+        "date": "2020-02-19",
+        "rate": 10.75
+      },
+      {
+        "date": "2020-03-17",
+        "rate": 9.75
+      },
+      {
+        "date": "2020-04-22",
+        "rate": 8.75
+      },
+      {
+        "date": "2020-05-21",
+        "rate": 8.25
+      },
+      {
+        "date": "2020-09-24",
+        "rate": 10.25
+      },
+      {
+        "date": "2020-11-19",
+        "rate": 15
+      },
+      {
+        "date": "2020-12-24",
+        "rate": 17
+      },
+      {
+        "date": "2021-03-18",
+        "rate": 19
+      },
+      {
+        "date": "2021-09-23",
+        "rate": 18
+      },
+      {
+        "date": "2021-10-21",
+        "rate": 16
+      },
+      {
+        "date": "2021-11-18",
+        "rate": 15
+      },
+      {
+        "date": "2021-12-16",
+        "rate": 14
+      },
+      {
+        "date": "2022-08-18",
+        "rate": 13
+      },
+      {
+        "date": "2022-09-22",
+        "rate": 12
+      },
+      {
+        "date": "2022-10-20",
+        "rate": 10.5
+      },
+      {
+        "date": "2022-11-24",
+        "rate": 9
+      },
+      {
+        "date": "2023-02-23",
+        "rate": 8.5
+      },
+      {
+        "date": "2023-06-22",
+        "rate": 15
+      },
+      {
+        "date": "2023-07-20",
+        "rate": 17.5
+      },
+      {
+        "date": "2023-08-24",
+        "rate": 25
+      },
+      {
+        "date": "2023-09-21",
+        "rate": 30
+      },
+      {
+        "date": "2023-10-26",
+        "rate": 35
+      },
+      {
+        "date": "2023-11-23",
+        "rate": 40
+      },
+      {
+        "date": "2023-12-21",
+        "rate": 42.5
+      },
+      {
+        "date": "2024-01-25",
+        "rate": 45
+      },
+      {
+        "date": "2024-03-21",
+        "rate": 50
+      },
+      {
+        "date": "2024-12-26",
+        "rate": 47.5
+      },
+      {
+        "date": "2025-01-23",
+        "rate": 45
+      },
+      {
+        "date": "2025-03-06",
+        "rate": 42.5
+      },
+      {
+        "date": "2025-04-17",
+        "rate": 46
+      },
+      {
+        "date": "2025-07-24",
+        "rate": 43
+      },
+      {
+        "date": "2025-09-11",
+        "rate": 40.5
+      },
+      {
+        "date": "2025-10-23",
+        "rate": 39.5
+      },
+      {
+        "date": "2025-12-11",
+        "rate": 38
+      },
+      {
+        "date": "2026-01-22",
+        "rate": 37
+      },
+      {
+        "date": "2026-10-22",
+        "rate": 36
+      }
+    ]
+  },
+  "data_coverage": [
+    {
+      "id": "kapsam-evds",
+      "from": "2018-01-01",
+      "what": "TCMB EVDS serileri (evds_series); politika faizi serisi TP.PY.P02.1H 2018-09-14'te başlar, bazı TÜİK serileri daha eski."
+    },
+    {
+      "id": "kapsam-haftalik",
+      "from": "2019-11-22",
+      "what": "BDDK haftalık bülten (weekly_series)."
+    },
+    {
+      "id": "kapsam-aylik",
+      "from": "2020-01-01",
+      "what": "BDDK aylık bülten tabloları."
+    },
+    {
+      "id": "kapsam-kkm-bddk",
+      "from": "2022-02-14",
+      "what": "BDDK periyodik yayınlarında KKM ayrı kalem olarak yer alıyor (BDDK Basın Açıklaması 09.02.2022).",
+      "source": {
+        "type": "bddk_duyuru",
+        "ref": "BDDK Basın Açıklaması 09.02.2022",
+        "url": "https://www.bddk.org.tr/Duyuru/Detay/925"
+      }
+    },
+    {
+      "id": "kapsam-banka-denetim",
+      "from": "2022-01-01",
+      "what": "Banka bazında BRSA denetim/sınırlı denetim raporları (bank_audit_*), 2022-Q1'den itibaren."
+    },
+    {
+      "id": "kapsam-tcmb-duyuru",
+      "from": "2022-01-10",
+      "what": "TCMB basın duyuruları metin olarak (news_items, source=tcmb). Akış TCMB'nin İngilizce sitesinden geliyor; numaralar Türkçe asıl metinle aynı."
+    },
+    {
+      "id": "kapsam-bddk-duyuru",
+      "from": "2010-11-08",
+      "what": "BDDK duyuruları (news_items, source=bddk): 2018 öncesi yalnızca başlık; basın açıklamalarının metni ekli PDF'tedir."
+    },
+    {
+      "id": "kapsam-kkm-evds",
+      "from": "2024-05-31",
+      "what": "TCMB KKM istatistikleri EVDS'te (TCMB Basın Duyurusu 2024-31).",
+      "source": {
+        "type": "tcmb_duyuru",
+        "ref": "TCMB Basın Duyurusu 2024-31",
+        "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+      }
+    },
+    {
+      "id": "kapsam-resmi-gazete",
+      "from": "2026-11-27",
+      "what": "Resmî Gazete hattı (regulation_events): yalnızca TCMB veya BDDK adını taşıyan belgeler."
+    }
+  ],
+  "events": [
+    {
+      "id": "2005-11-01-bankacilik-kanunu-5411",
+      "date": "2005-11-01",
+      "kind": "yasal_cerceve",
+      "issuer": "TBMM",
+      "title": "5411 sayılı Bankacılık Kanunu",
+      "summary": "2001 krizi sonrası yeniden kurulan çerçevenin kanunu; BDDK'nın düzenleme ve denetim yetkileri, TMSF'ye devir ve faaliyet izni kaldırma (18. madde) bu kanuna dayanır.",
+      "affects": [
+        "banka_yapisi"
+      ],
+      "sources": [
+        {
+          "type": "resmi_gazete",
+          "ref": "Resmî Gazete 01.11.2005, sayı 25983: 5411 sayılı Bankacılık Kanunu"
+        }
+      ],
+      "verification": "ikincil",
+      "verification_note": "Künye genel bilgi; metin bu çalışmada okunmadı."
+    },
+    {
+      "id": "2012-07-01-basel-2",
+      "date": "2012-07-01",
+      "kind": "ihtiyati",
+      "issuer": "BDDK",
+      "title": "Basel II sermaye yeterliliği yürürlükte",
+      "summary": "Sermaye yeterliliği hesaplaması Basel II standardına geçti. 2012 öncesi ve sonrası SYR serileri yöntem olarak birebir karşılaştırılamaz.",
+      "affects": [
+        "sermaye_yeterliligi",
+        "risk_agirligi"
+      ],
+      "sources": [
+        {
+          "type": "resmi_gazete",
+          "ref": "Resmî Gazete 28.06.2012, sayı 28337: Bankaların Sermaye Yeterliliğinin Ölçülmesine ve Değerlendirilmesine İlişkin Yönetmelik"
+        }
+      ],
+      "verification": "ikincil",
+      "verification_note": "RG künyesi genel bilgi; metin bu çalışmada okunmadı."
+    },
+    {
+      "id": "2016-06-22-karsiliklar-yonetmeligi-tfrs9",
+      "date": "2016-06-22",
+      "effective": "2018-01-01",
+      "kind": "muhasebe",
+      "issuer": "BDDK",
+      "title": "TFRS 9 uyumlu Karşılıklar Yönetmeliği (yürürlük 1.1.2018)",
+      "summary": "Kredilerin canlı (Aşama 1), yakın izleme (Aşama 2) ve donuk (Aşama 3) olarak sınıflandırılması ve beklenen kredi zararı karşılığı 1.1.2018'de başladı. BDDK 06.03.2018 açıklamasıyla yeniden yapılandırmanın ara sınıf olduğunu netleştirdi.",
+      "affects": [
+        "takipteki_krediler",
+        "asama2",
+        "karsiliklar",
+        "yeniden_yapilandirma"
+      ],
+      "analyst_note": "2018 öncesi 'takipteki krediler' ve karşılık serileri TFRS 9 öncesi tanımla tutulur; 2017→2018 geçişindeki sıçrama yöntem kaynaklıdır.",
+      "sources": [
+        {
+          "type": "resmi_gazete",
+          "ref": "Resmî Gazete 22.06.2016, sayı 29750: Kredilerin Sınıflandırılması ve Bunlar İçin Ayrılacak Karşılıklara İlişkin Usul ve Esaslar Hakkında Yönetmelik"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 06.03.2018",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/596"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2017-03-kgf-genisleme",
+      "date": "2017-03-01",
+      "date_precision": "ay",
+      "kind": "makroihtiyati",
+      "issuer": "HMB",
+      "title": "Kredi Garanti Fonu kefalet limitinin genişletilmesi",
+      "summary": "2017'de Hazine destekli KGF kefaletleri büyük ölçüde genişletildi; 2017 ticari ve KOBİ kredi büyümesinin önemli kısmı bu programdan geldi.",
+      "affects": [
+        "ticari_kredi",
+        "kobi_kredisi",
+        "kredi_tl"
+      ],
+      "analyst_note": "2017 kredi büyümesi kamu kefaletiyle şişkindir; 2018 yavaşlamasının bir kısmı bu bazdan gelir.",
+      "sources": [
+        {
+          "type": "ikincil",
+          "ref": "Genel bilgi (KGF 2017 programı); birincil metin okunmadı"
+        }
+      ],
+      "verification": "ikincil"
+    },
+    {
+      "id": "2018-01-25-karar-32-yp-kredi",
+      "date": "2018-01-25",
+      "effective": "2018-05-02",
+      "kind": "makroihtiyati",
+      "issuer": "Cumhurbaşkanlığı",
+      "title": "Döviz geliri olmayan firmalara YP kredi kısıtı (Karar 32 değişikliği)",
+      "summary": "Döviz geliri olmayan şirketlerin YP kredi kullanımı, kredi bakiyesi yaklaşık 15 milyon ABD dolarının altında olanlar için büyük ölçüde yasaklandı.",
+      "affects": [
+        "kredi_yp",
+        "ticari_kredi",
+        "dolarizasyon"
+      ],
+      "analyst_note": "2018 sonrası YP ticari kredi stokundaki kalıcı düşüşün bir kısmı bu kısıttan gelir, kur etkisinden ayrı düşünülmeli.",
+      "sources": [
+        {
+          "type": "resmi_gazete",
+          "ref": "Resmî Gazete 25.01.2018, sayı 30312: Türk Parası Kıymetini Koruma Hakkında 32 Sayılı Karar'da değişiklik"
+        }
+      ],
+      "verification": "ikincil",
+      "verification_note": "RG künyesi ve yürürlük tarihi ikincil kaynaktan; metin okunmadı."
+    },
+    {
+      "id": "2018-08-10-kur-soku",
+      "date": "2018-08-10",
+      "kind": "sok",
+      "issuer": "Piyasa",
+      "title": "Ağustos 2018 kur şoku",
+      "summary": "TL ağustos 2018'de sert değer kaybetti. BDDK 11.08.2018'de piyasa açıklaması yaptı, ardından swap sınırları ve yeniden yapılandırma çerçevesi geldi; TCMB eylülde politika faizini %24'e çıkardı.",
+      "affects": [
+        "kur",
+        "yp_pozisyon",
+        "sermaye_yeterliligi",
+        "takipteki_krediler",
+        "kredi_tl"
+      ],
+      "analyst_note": "2018-Q3 ve sonrası YP krediler kur etkisiyle TL karşılığında şişer; büyümeyi kur etkisinden arındırarak okuyun.",
+      "sources": [
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 11.08.2018",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/620"
+        },
+        {
+          "type": "ikincil",
+          "ref": "Kur hareketi genel bilgi"
+        }
+      ],
+      "verification": "ikincil",
+      "related": [
+        "2018-08-13-bddk-swap-sinirlari",
+        "2018-09-13-politika-faizi-24",
+        "2018-08-15-finansal-yeniden-yapilandirma"
+      ]
+    },
+    {
+      "id": "2018-08-13-bddk-swap-sinirlari",
+      "date": "2018-08-13",
+      "kind": "makroihtiyati",
+      "issuer": "BDDK",
+      "title": "Yurt dışı yerleşiklerle TL swap/forward işlemlerine özkaynak sınırı",
+      "summary": "Bankaların yurt dışı yerleşiklerle vadede TL alım yönündeki swap, forward ve opsiyon işlemleri yasal özkaynağın %50'si ile sınırlandı (13.08.2018), sınır 15.08.2018'de %25'e indi; 17.08.2018 ve 08.09.2018 açıklamalarıyla kapsam netleşti, 17.09.2018'de vade ağırlıkları geldi. 18.12.2019'da vadesine yedi gün veya daha az kalan TL satım yönlü işlemlere %10 sınırı eklendi. 08.02.2020'de (8860) TL alım yönlü sınır %25'ten %10'a indirildi.",
+      "affects": [
+        "swap_turev",
+        "likidite",
+        "kur"
+      ],
+      "sources": [
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 13.08.2018",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/622"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 15.08.2018",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/625"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 17.08.2018",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/627"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 08.09.2018",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/629"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 17.09.2018",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/630"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 18.12.2019",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/669"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 09.02.2020 (Kurul Kararı 8860)",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/677"
+        }
+      ],
+      "verification": "dogrulandi",
+      "related": [
+        "2020-04-12-swap-sinirlari-2020"
+      ]
+    },
+    {
+      "id": "2018-08-14-kart-taksit-tuketici-vade",
+      "date": "2018-08-14",
+      "kind": "makroihtiyati",
+      "issuer": "BDDK",
+      "title": "Kredi kartı taksit ve tüketici kredisi düzenlemeleri (7930–7932)",
+      "summary": "BDDK 14.08.2018 tarihli 7930, 7931 ve 7932 sayılı kararlarla kredi kartı taksit ve tüketici kredisi koşullarında değişiklik yaptı.",
+      "affects": [
+        "kredi_karti",
+        "tuketici_kredisi"
+      ],
+      "sources": [
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 14.08.2018 (Kurul Kararları 7930, 7931, 7932)",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/624"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2018-08-15-finansal-yeniden-yapilandirma",
+      "date": "2018-08-15",
+      "kind": "ihtiyati",
+      "issuer": "BDDK",
+      "title": "Finansal Yeniden Yapılandırma Yönetmeliği ve çerçeve anlaşma",
+      "summary": "Kurumsal borçların bankalarla toplu yeniden yapılandırılmasını sağlayan yönetmelik yayımlandı; çerçeve anlaşma 11.09.2018'de imzalandı.",
+      "affects": [
+        "yeniden_yapilandirma",
+        "takipteki_krediler",
+        "asama2",
+        "ticari_kredi"
+      ],
+      "analyst_note": "2018-2020 arası Aşama 2 artışının bir kısmı yeniden yapılandırmalardan gelir; takibe dönüşüm gecikmeli görünür.",
+      "sources": [
+        {
+          "type": "resmi_gazete",
+          "ref": "Resmî Gazete 15.08.2018, sayı 30510: Finansal Yeniden Yapılandırma Yönetmeliği"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 19.09.2018",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/631"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2018-09-13-karar-85-tl-sozlesme",
+      "date": "2018-09-13",
+      "kind": "makroihtiyati",
+      "issuer": "Cumhurbaşkanlığı",
+      "title": "Yurt içi yerleşikler arası döviz cinsi sözleşme yasağı (Karar 85)",
+      "summary": "Gayrimenkul satış, kira ve bazı hizmet sözleşmelerinde döviz veya dövize endeksli bedel belirlenmesi yasaklandı; mevcut sözleşmelerin TL'ye çevrilmesi istendi.",
+      "affects": [
+        "dolarizasyon"
+      ],
+      "sources": [
+        {
+          "type": "ikincil",
+          "ref": "Cumhurbaşkanı Kararı 85, 13.09.2018 (RG sayısı doğrulanmadı)"
+        }
+      ],
+      "verification": "ikincil"
+    },
+    {
+      "id": "2018-09-13-politika-faizi-24",
+      "date": "2018-09-13",
+      "kind": "para_politikasi",
+      "issuer": "TCMB",
+      "title": "Politika faizi %24",
+      "summary": "TCMB kur şoku sonrası bir hafta vadeli repo faizini %24'e yükseltti. Faiz 2019-07-25'e kadar bu seviyede kaldı.",
+      "affects": [
+        "politika_faizi",
+        "mevduat_faizi",
+        "kredi_faizi",
+        "net_faiz_marji"
+      ],
+      "sources": [
+        {
+          "type": "evds",
+          "ref": "EVDS TP.PY.P02.1H (politika faizi)",
+          "url": "https://evds3.tcmb.gov.tr"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "Seviye EVDS'ten; EVDS serisi bizde 2018-09-14'te başlıyor, önceki seviye verimizde yok."
+    },
+    {
+      "id": "2018-12-27-bddk-aktif-kalitesi",
+      "date": "2018-12-27",
+      "kind": "ihtiyati",
+      "issuer": "BDDK",
+      "title": "BDDK aktif kalitesi değerlendirmesi",
+      "summary": "BDDK, Yeni Ekonomi Programı kapsamında yaptığı değerlendirmede 2019 sonu için takipteki alacak oranının yaklaşık %6, SYR'nin yaklaşık %15,5 olacağını öngördü; Ağustos 2018'den beri iki geçici SYR tedbiri yürürlükteydi.",
+      "affects": [
+        "takipteki_krediler",
+        "sermaye_yeterliligi"
+      ],
+      "sources": [
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 27.12.2018",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/633"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2019-01-11-kart-taksit-kurul",
+      "date": "2019-01-11",
+      "kind": "makroihtiyati",
+      "issuer": "BDDK",
+      "title": "Kredi kartı taksit sınırlarını Kurul belirler (8198)",
+      "summary": "Kart taksit sınırları yönetmelikten Kurul kararına taşındı; sınırlar 26.02.2019, 28.03.2019, 12.06.2019 ve 25.10.2019'da yeniden değiştirildi.",
+      "affects": [
+        "kredi_karti"
+      ],
+      "sources": [
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 11.01.2019, 8198",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/758"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 11.01.2019",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/635"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 26.02.2019",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/641"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 28.03.2019",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/648"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 12.06.2019",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/655"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 25.10.2019",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/664"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2019-05-20-doviz-valor-t1",
+      "date": "2019-05-20",
+      "end": "2020-12-08",
+      "kind": "makroihtiyati",
+      "issuer": "BDDK",
+      "title": "Bireysel döviz alımlarında T+1 valör",
+      "summary": "Gerçek kişilerin döviz alımlarına bir iş günü valör uygulandı; 22.05.2020'den itibaren altın alımları da kapsandı (9033). Uygulama 08.12.2020'de (9311) kaldırıldı.",
+      "affects": [
+        "dolarizasyon",
+        "mevduat_yp"
+      ],
+      "sources": [
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 21.05.2019",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/653"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 21.05.2020 (9033)",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/694"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 08.12.2020, 9311",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/805"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2019-06-13-kart-asgari-odeme",
+      "date": "2019-06-13",
+      "kind": "makroihtiyati",
+      "issuer": "BDDK",
+      "title": "Kredi kartı asgari ödeme tutarı",
+      "summary": "Asgari ödeme, limite göre ayrım yapılmaksızın dönem borcunun en az %30'u olarak belirlenebilir hale geldi. Sonraki adımlar: 09.06.2022 (10222) limit 25 bin TL'ye göre %20/%40; 26.09.2024 (10970) 50 bin TL eşiği; 01.10.2026 (11581) 100 bin TL eşiği; 19.11.2026 (11605) 100 bin/200 bin TL eşiklerinde %20/%30/%40.",
+      "affects": [
+        "kredi_karti"
+      ],
+      "sources": [
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 13.06.2019",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/656"
+        },
+        {
+          "type": "resmi_gazete",
+          "ref": "Resmî Gazete 13.06.2019, sayı 30800: Banka Kartları ve Kredi Kartları Hakkında Yönetmelikte değişiklik"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 09.06.2022",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/948"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 26.09.2024, 10970",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1255"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 01.10.2026, 11581",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1349"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 19.11.2026, 11605",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1353"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2019-06-27-denizbank-enbd",
+      "date": "2019-06-27",
+      "kind": "kurum",
+      "issuer": "BDDK",
+      "title": "Denizbank'ın Emirates NBD'ye devri onaylandı (8426)",
+      "summary": "Denizbank paylarının %99,85'inin Emirates NBD'ye devrine izin verildi.",
+      "affects": [
+        "banka_yapisi"
+      ],
+      "analyst_note": "Sahiplik Sberbank'tan Emirates NBD'ye geçti; banka yabancı sermayeli sınıfta kalır. Sahiplik grubu serilerinde ülke kırılımı değişir, yerli/yabancı ayrımı değişmez.",
+      "sources": [
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 27.06.2019, 8426",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/764"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 28.06.2019",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/658"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2019-07-06-tcmb-baskan-uysal",
+      "date": "2019-07-06",
+      "kind": "kurum",
+      "issuer": "Cumhurbaşkanlığı",
+      "title": "TCMB Başkanı değişti: Çetinkaya → Uysal",
+      "summary": "Murat Çetinkaya görevden alındı, Murat Uysal atandı. Ardından hızlı faiz indirimi döngüsü başladı (25.07.2019'da %24'ten %19,75'e).",
+      "affects": [
+        "politika_faizi"
+      ],
+      "sources": [
+        {
+          "type": "ikincil",
+          "ref": "Cumhurbaşkanı Kararı, RG 06.07.2019 (künye doğrulanmadı)"
+        },
+        {
+          "type": "evds",
+          "ref": "EVDS TP.PY.P02.1H (politika faizi)",
+          "url": "https://evds3.tcmb.gov.tr"
+        }
+      ],
+      "verification": "ikincil",
+      "related": [
+        "rejim-2019-07-gevseme"
+      ]
+    },
+    {
+      "id": "2019-08-zk-kredi-buyumesi",
+      "date": "2019-08-09",
+      "kind": "para_politikasi",
+      "issuer": "TCMB",
+      "title": "Zorunlu karşılık oranları kredi büyümesine bağlandı",
+      "summary": "Yıllık TL kredi büyümesi belirli bir bantta (yaklaşık %10–20) olan bankalara daha düşük TL zorunlu karşılık oranı uygulandı; bankaları kredi büyütmeye özendiren bir araçtı.",
+      "affects": [
+        "zorunlu_karsilik",
+        "kredi_tl"
+      ],
+      "sources": [
+        {
+          "type": "ikincil",
+          "ref": "TCMB Zorunlu Karşılıklar Tebliği değişikliği 2019/15 (RG künyesi doğrulanmadı)"
+        }
+      ],
+      "verification": "ikincil",
+      "verification_note": "TCMB'nin 2022 öncesi metinleri bizim akışımızda yok."
+    },
+    {
+      "id": "2019-09-17-bddk-takibe-aktarim",
+      "date": "2019-09-17",
+      "kind": "ihtiyati",
+      "issuer": "BDDK",
+      "title": "BDDK yaklaşık 46 milyar TL kredinin takibe aktarılmasını istedi",
+      "summary": "BDDK değerlendirmesi sonucu, ağırlıklı olarak inşaat ve enerji sektörlerine ait yaklaşık 46 milyar TL kredinin 2019 sonuna kadar donuk alacağa sınıflandırılması istendi. Tahmini etki: SYR %18,2'den %17,7'ye, takipteki alacak oranı %4,6'dan %6,3'e.",
+      "affects": [
+        "takipteki_krediler",
+        "karsiliklar",
+        "sermaye_yeterliligi"
+      ],
+      "analyst_note": "2019-Q4 takipteki alacak oranındaki sıçrama düzenleyici yönlendirmedir, yeni bozulma değil.",
+      "sources": [
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 17.09.2019",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/662"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2020-03-11-covid-soku",
+      "date": "2020-03-11",
+      "kind": "sok",
+      "issuer": "Piyasa",
+      "title": "COVID-19 salgını",
+      "summary": "Türkiye'de ilk vaka 11.03.2020'de açıklandı. BDDK sınıflama ve sermaye esneklikleri, aktif rasyosu ve swap sınırları; TCMB faiz indirimleri (%8,25'e) ve kamu bankalarının hızlı kredi genişlemesi bu dönemi belirler.",
+      "affects": [
+        "kredi_tl",
+        "takipteki_krediler",
+        "sermaye_yeterliligi",
+        "politika_faizi"
+      ],
+      "sources": [
+        {
+          "type": "ikincil",
+          "ref": "Genel bilgi (ilk vaka tarihi)"
+        }
+      ],
+      "verification": "ikincil",
+      "related": [
+        "2020-03-17-covid-siniflama-esnekligi",
+        "2020-03-23-syr-kur-mdm-esnekligi",
+        "2020-04-18-aktif-rasyosu"
+      ]
+    },
+    {
+      "id": "2020-03-17-covid-siniflama-esnekligi",
+      "date": "2020-03-17",
+      "end": "2021-09-30",
+      "kind": "ihtiyati",
+      "issuer": "BDDK",
+      "title": "Takibe atma süresi 90→180 gün, Aşama 2 eşiği 30→90 gün",
+      "summary": "COVID nedeniyle donuk alacak sınıflaması için gecikme süresi 90 günden 180 güne (8948, 17.03.2020), ikinci gruba (Aşama 2) alma süresi 30 günden 90 güne (8970, 27.03.2020) çıkarıldı. Esneklik 08.12.2020 (9312) ve 17.06.2021 (9624) kararlarıyla uzatıldı, 16.09.2021 (9795) kararıyla 30.09.2021'de sona erdi.",
+      "affects": [
+        "takipteki_krediler",
+        "asama2",
+        "karsiliklar"
+      ],
+      "analyst_note": "Mart 2020–Eylül 2021 arası takipteki alacak ve Aşama 2 oranları düzenleme nedeniyle düşük görünür; 2021-Q4'teki artışın bir kısmı esnekliğin bitişidir.",
+      "sources": [
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 17.03.2020, 8948",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/775"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 27.03.2020, 8970",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/779"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 08.12.2020, 9312",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/806"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 17.06.2021, 9624",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1030"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 16.09.2021, 9795",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1059"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2020-03-23-syr-kur-mdm-esnekligi",
+      "date": "2020-03-23",
+      "end": "2025-12-31",
+      "kind": "ihtiyati",
+      "issuer": "BDDK",
+      "title": "SYR hesaplamasında sabit kur ve menkul kıymet değerleme esnekliği",
+      "summary": "Kredi riskine esas tutarda 31.12.2019 kuru kullanılabildi ve GUD-DKG (gerçeğe uygun değer farkı diğer kapsamlı gelire yansıtılan) portföyün negatif değerleme farkları SYR özkaynağında dikkate alınmayabildi. Zincir: 08.12.2020 (9312) 252 günlük ortalama kur; 17.06.2021 (9624); 16.09.2021 (9795) GUD-DKG muafiyeti bitti, kur esnekliği sürdü; 21.12.2021 (9996) 252 günlük ortalama kur ve o tarihteki portföy için GUD-DKG muafiyeti; 28.04.2022 (10188) 31.12.2021 kuru; 31.01.2023 (10496) 30.12.2022 kuru; 12.12.2023 (10747) 1.1.2024'ten 26.06.2023 kuru ve 1.1.2024 portföyü için GUD-DKG muafiyeti; 19.12.2024 (11038) 1.1.2025'ten 28.06.2024 kuru; 13.11.2025 (11286) her iki esneklik 1.1.2026'da sona erdi.",
+      "affects": [
+        "sermaye_yeterliligi",
+        "risk_agirligi",
+        "menkul_kiymet",
+        "ozkaynak"
+      ],
+      "analyst_note": "2020-2025 boyunca raporlanan SYR, kur artışını ve tahvil zararlarını tam yansıtmaz. 2026-Q1 SYR düşüşünün bir kısmı esnekliklerin bitişidir, banka performansı değil.",
+      "sources": [
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 23.03.2020",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/683"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 08.12.2020, 9312",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/806"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 17.06.2021, 9624",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1030"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 16.09.2021, 9795",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1059"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 21.12.2021, 9996",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1085"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 28.04.2022, 10188",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1109"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 31.01.2023, 10496",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1157"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 12.12.2023, 10747",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1207"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 19.12.2024, 11038",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1263"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 13.11.2025, 11286"
+        },
+        {
+          "type": "ikincil",
+          "ref": "11286 sayılı karar metni (alomaliye.com yayını)",
+          "url": "https://www.alomaliye.com/2025/11/19/bddk-syr-hesaplamasina-iliskin-degisiklikler-hk-kurul-karari/"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "11286 hariç tüm adımlar BDDK metninden okundu; 11286 metni ikincil yayından okundu (BDDK listesinde bulunamadı)."
+    },
+    {
+      "id": "2020-04-12-swap-sinirlari-2020",
+      "date": "2020-04-12",
+      "kind": "makroihtiyati",
+      "issuer": "BDDK",
+      "title": "2020 yurt dışı TL işlem sınırları",
+      "summary": "TL alım yönlü yurt dışı swap sınırı %10'dan %1'e indirildi (8989, 12.04.2020). Yurt dışı TL plasmanlar özkaynağın %0,5'i ile sınırlandı (9010, 05.05.2020), sınır 27.11.2020'de (9273) gevşetildi. BNP Paribas, Citibank ve UBS ile TL işlemler geçici olarak durduruldu (9016, 07.05.2020). Sınırlar 2020'nin ikinci yarısında kademeli gevşetildi (28.07.2020, 25.09.2020, 11.11.2020 açıklamaları).",
+      "affects": [
+        "swap_turev",
+        "likidite",
+        "kur"
+      ],
+      "sources": [
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 12.04.2020 (8989)",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/687"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 05.05.2020 (9010)",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/688"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 07.05.2020 (9016)",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/689"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 28.07.2020",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/702"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 25.09.2020",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/712"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 11.11.2020",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/720"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 30.11.2020 (9273)",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/726"
+        }
+      ],
+      "verification": "dogrulandi",
+      "related": [
+        "2018-08-13-bddk-swap-sinirlari"
+      ]
+    },
+    {
+      "id": "2020-04-18-aktif-rasyosu",
+      "date": "2020-04-18",
+      "effective": "2020-05-01",
+      "end": "2020-12-31",
+      "kind": "makroihtiyati",
+      "issuer": "BDDK",
+      "title": "Aktif rasyosu (kredi + menkul kıymet / mevduat ≥ %100)",
+      "summary": "Bankalardan (krediler + menkul kıymetler×0,75 + TCMB swapları×0,5) / (TL mevduat + YP mevduat×1,25) oranının en az %100 (katılım bankaları %80) olması istendi; 01.05.2020'de başladı. 9003, 9042, 9125, 9170 ve 9238 sayılı kararlarla revize edildi, 24.11.2020'de (9271) 31.12.2020 itibarıyla kaldırıldı.",
+      "affects": [
+        "kredi_tl",
+        "menkul_kiymet",
+        "mevduat_tl",
+        "mevduat_yp"
+      ],
+      "analyst_note": "2020'de özel bankaların kredi ve DİBS alımı kısmen bu orana uyum içindir; 2020 kredi büyümesini talep göstergesi olarak okumayın.",
+      "sources": [
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 18.04.2020, 9000",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/786"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 30.04.2020, 9003",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/787"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 29.05.2020, 9042",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/789"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 10.08.2020, 9125",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/793"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 28.09.2020, 9170",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/798"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 26.10.2020, 9238",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/800"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 24.11.2020, 9271",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/804"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2020-11-07-tcmb-baskan-agbal",
+      "date": "2020-11-07",
+      "kind": "rejim",
+      "issuer": "Cumhurbaşkanlığı",
+      "title": "TCMB Başkanı değişti: Uysal → Ağbal; sıkılaştırma",
+      "summary": "Naci Ağbal atandı; politika faizi 19.11.2020'de %10,25'ten %15'e, 24.12.2020'de %17'ye, 18.03.2021'de %19'a yükseltildi.",
+      "affects": [
+        "politika_faizi",
+        "mevduat_faizi",
+        "kredi_faizi",
+        "net_faiz_marji"
+      ],
+      "sources": [
+        {
+          "type": "ikincil",
+          "ref": "Cumhurbaşkanı Kararı, 07.11.2020 (künye doğrulanmadı)"
+        },
+        {
+          "type": "evds",
+          "ref": "EVDS TP.PY.P02.1H (politika faizi)",
+          "url": "https://evds3.tcmb.gov.tr"
+        }
+      ],
+      "verification": "ikincil",
+      "verification_note": "Faiz seviyeleri EVDS'ten doğrulandı; atama tarihi ikincil."
+    },
+    {
+      "id": "2020-12-08-pandemi-kararlari-uzatma",
+      "date": "2020-12-08",
+      "kind": "ihtiyati",
+      "issuer": "BDDK",
+      "title": "Pandemi kararlarının 30.06.2021'e uzatılması (9312)",
+      "summary": "Sınıflama ve SYR esneklikleri 30.06.2021'e uzatıldı; SYR'de 252 günlük ortalama kur kullanımına izin verildi.",
+      "affects": [
+        "takipteki_krediler",
+        "sermaye_yeterliligi"
+      ],
+      "sources": [
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 08.12.2020, 9312",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/806"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 08.12.2020",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/728"
+        }
+      ],
+      "verification": "dogrulandi",
+      "related": [
+        "2020-03-17-covid-siniflama-esnekligi",
+        "2020-03-23-syr-kur-mdm-esnekligi"
+      ]
+    },
+    {
+      "id": "2021-03-20-tcmb-baskan-kavcioglu",
+      "date": "2021-03-20",
+      "kind": "rejim",
+      "issuer": "Cumhurbaşkanlığı",
+      "title": "TCMB Başkanı değişti: Ağbal → Kavcıoğlu",
+      "summary": "Ağbal 18.03.2021 faiz artışından iki gün sonra görevden alındı, Şahap Kavcıoğlu atandı. TL sert değer kaybetti. Faiz Eylül–Aralık 2021'de %19'dan %14'e indirildi.",
+      "affects": [
+        "politika_faizi",
+        "kur",
+        "dolarizasyon"
+      ],
+      "sources": [
+        {
+          "type": "ikincil",
+          "ref": "Cumhurbaşkanı Kararı, 20.03.2021 (künye doğrulanmadı)"
+        },
+        {
+          "type": "evds",
+          "ref": "EVDS TP.PY.P02.1H (politika faizi)",
+          "url": "https://evds3.tcmb.gov.tr"
+        }
+      ],
+      "verification": "ikincil"
+    },
+    {
+      "id": "2021-07-01-bireysel-risk-agirligi",
+      "date": "2021-07-01",
+      "kind": "makroihtiyati",
+      "issuer": "BDDK",
+      "title": "Kart ve ihtiyaç kredisi risk ağırlıkları artırıldı; vade, taksit ve KDO sınırları",
+      "summary": "Bireysel kredi kartı ve ihtiyaç kredilerinin risk ağırlıkları %75'ten %100/%150'ye çıkarıldı (9645); vade, kart taksit ve kredi değer oranı sınırları değişti (9646).",
+      "affects": [
+        "risk_agirligi",
+        "tuketici_kredisi",
+        "kredi_karti",
+        "sermaye_yeterliligi"
+      ],
+      "sources": [
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 01.07.2021, 9645",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1037"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 01.07.2021, 9646",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1038"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 01.07.2021",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/845"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2021-09-23-faiz-indirimi-kur-krizi",
+      "date": "2021-09-23",
+      "kind": "sok",
+      "issuer": "TCMB",
+      "title": "Faiz indirimleri ve Kasım–Aralık 2021 kur krizi",
+      "summary": "Enflasyon yükselirken politika faizi 23.09.2021–16.12.2021 arasında %19'dan %14'e indirildi; TL Kasım–Aralık 2021'de sert değer kaybetti ve 20.12.2021'de KKM açıklandı.",
+      "affects": [
+        "politika_faizi",
+        "kur",
+        "dolarizasyon",
+        "mevduat_yp"
+      ],
+      "sources": [
+        {
+          "type": "evds",
+          "ref": "EVDS TP.PY.P02.1H (politika faizi)",
+          "url": "https://evds3.tcmb.gov.tr"
+        },
+        {
+          "type": "ikincil",
+          "ref": "Kur hareketi genel bilgi"
+        }
+      ],
+      "verification": "ikincil",
+      "verification_note": "Faiz adımları EVDS'ten doğrulandı; kur krizi tanımı ikincil.",
+      "related": [
+        "2021-12-20-kkm-baslangic"
+      ]
+    },
+    {
+      "id": "2021-12-20-kkm-baslangic",
+      "date": "2021-12-20",
+      "end": "2025-08-23",
+      "kind": "para_politikasi",
+      "issuer": "TCMB",
+      "title": "Kur Korumalı Mevduat (KKM) başladı",
+      "summary": "20.12.2021 akşamı açıklandı; TCMB tebliği (2021/14) 21.12.2021'de yayımlandı, altın dönüşümü 29.12.2021 (2021/16) ile eklendi. 11.01.2022'de tüzel kişilere genişletildi (2022-03). Kur farkını Hazine ve TCMB üstlendi. Çıkış adımları 2024 sonundan itibaren; yeni açılış ve yenilemeler 23.08.2025'te (YUVAM hariç) sona erdi.",
+      "affects": [
+        "kkm",
+        "mevduat_tl",
+        "mevduat_yp",
+        "dolarizasyon",
+        "mevduat_faizi",
+        "net_faiz_marji"
+      ],
+      "analyst_note": "KKM, BDDK bültenlerinde TL mevduat içinde raporlanır (14.02.2022'den itibaren ayrı kalem). TL mevduat payı 2022-2024'te KKM ile şişer; dolarizasyon düşüşünün bir kısmı muhasebe sınıfıdır. KKM kur farkı giderleri banka kârlılığına değil Hazine/TCMB'ye yazılır ama faiz giderini etkiler.",
+      "sources": [
+        {
+          "type": "resmi_gazete",
+          "ref": "Resmî Gazete 21.12.2021, sayı 31696 (mükerrer): TCMB Tebliğ 2021/14"
+        },
+        {
+          "type": "ikincil",
+          "ref": "TCMB Basın Duyurusu 2021-62 (metin akışımızda yok)"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2022-03",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2022"
+        }
+      ],
+      "verification": "ikincil",
+      "verification_note": "Başlangıç künyesi ikincil; 2022 sonrası KKM adımları TCMB duyurularından okundu.",
+      "related": [
+        "2024-08-29-kkm-cikis"
+      ]
+    },
+    {
+      "id": "2021-12-29-dijital-bankacilik-yonetmeligi",
+      "date": "2021-12-29",
+      "kind": "yasal_cerceve",
+      "issuer": "BDDK",
+      "title": "Dijital bankalar ve servis modeli bankacılığı düzenlemesi",
+      "summary": "Şubesiz dijital banka ve servis modeli bankacılığına izin veren çerçeve yayımlandı; 2024'te ilk dijital banka izinleri geldi.",
+      "affects": [
+        "banka_yapisi"
+      ],
+      "sources": [
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Duyurusu 29.12.2021: Dijital Bankalar ve Servis Modeli Bankacılığı Hk.",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/904"
+        }
+      ],
+      "verification": "ikincil",
+      "related": [
+        "2024-08-15-dijital-banka-izinleri"
+      ],
+      "verification_note": "Yalnızca BDDK duyuru başlığı okundu; içerik özeti genel bilgi."
+    },
+    {
+      "id": "2022-02-01-yuvam",
+      "date": "2022-02-01",
+      "kind": "para_politikasi",
+      "issuer": "TCMB",
+      "title": "YUVAM hesapları",
+      "summary": "Yurt dışında yerleşik Türk vatandaşlarına yönelik, TCMB destekli döviz/TL dönüşümlü hesap (YUVAM) başladı.",
+      "affects": [
+        "mevduat_tl",
+        "mevduat_yp",
+        "kkm"
+      ],
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2022-10",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2022"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor)."
+    },
+    {
+      "id": "2022-04-23-ticari-kredi-zk",
+      "date": "2022-04-23",
+      "end": "2022-08-20",
+      "kind": "makroihtiyati",
+      "issuer": "TCMB",
+      "title": "TL ticari kredilere aktif tarafta zorunlu karşılık",
+      "summary": "TL ticari nakdi kredilere %10 zorunlu karşılık getirildi, 10.06.2022'de %20'ye çıkarıldı. 20.08.2022'de yerini %30 menkul kıymet tesisine bıraktı.",
+      "affects": [
+        "zorunlu_karsilik",
+        "ticari_kredi",
+        "kredi_tl"
+      ],
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2022-24",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2022"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2022-28",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2022"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2022-36",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2022"
+        }
+      ],
+      "verification": "dogrulandi",
+      "related": [
+        "2022-08-20-kredi-faiz-menkul-tesis"
+      ],
+      "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır)."
+    },
+    {
+      "id": "2022-04-28-ticari-kredi-risk-agirligi-200",
+      "date": "2022-04-28",
+      "effective": "2022-05-01",
+      "end": "2024-12-31",
+      "kind": "ihtiyati",
+      "issuer": "BDDK",
+      "title": "Belirli ticari kredilere %200 risk ağırlığı",
+      "summary": "SYR hesaplamasında 31.12.2021 kuru esas alınırken, belirli nitelikteki ticari nakdi kredilere 01.05.2022'den itibaren %200 risk ağırlığı getirildi (10188; içsel derecelendirme için 10388, 21.10.2022). 19.12.2024 (11038) kararıyla 1.1.2025'te sona erdi.",
+      "affects": [
+        "risk_agirligi",
+        "ticari_kredi",
+        "sermaye_yeterliligi"
+      ],
+      "sources": [
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 28.04.2022, 10188",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1109"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 21.10.2022, 10388"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 19.12.2024, 11038",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1263"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2022-06-09-tuketici-vade-asgari",
+      "date": "2022-06-09",
+      "kind": "makroihtiyati",
+      "issuer": "BDDK",
+      "title": "Tüketici kredisi vade sınırları ve kart asgari ödeme (10222)",
+      "summary": "Tüketici kredilerinde tutara göre vade sınırı (50–100 bin TL için 24 ay, 100 bin TL üzeri 12 ay) ve kart limitine göre %20/%40 asgari ödeme getirildi. Tutar eşikleri 13.02.2025'te (11152) 125 bin ve 250 bin TL'ye çıkarıldı; 17.12.2026'da (11620) 250 bin TL'ye kadar 36 ay, üzeri 24 ay oldu.",
+      "affects": [
+        "tuketici_kredisi",
+        "kredi_karti"
+      ],
+      "sources": [
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 09.06.2022 (10222)",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/948"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Duyurusu 14.02.2025 (11152)",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/2101"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 17.12.2026, 11620",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1361"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2022-06-10-menkul-tesis-yp-mevduat",
+      "date": "2022-06-10",
+      "end": "2024-05-09",
+      "kind": "makroihtiyati",
+      "issuer": "TCMB",
+      "title": "YP yükümlülükler için menkul kıymet tesisi",
+      "summary": "YP mevduat ve diğer YP yükümlülükler için uzun vadeli TL DİBS tesis yükümlülüğü getirildi (Tebliğ 2022/20, ilk tesis dönemi 29.07.2022). Oran 18.10.2022'de %5, 24.02.2023'ten %10 oldu ve TL payına göre indirim getirildi (2023-01); 21.12.2023'te %5→%4 (2023-54), 06.04.2024'te %4→%1 (2024-19). Düzenleme 09.05.2024'te yürürlükten kaldırıldı (2024-27).",
+      "affects": [
+        "menkul_kiymet",
+        "mevduat_yp",
+        "net_faiz_marji",
+        "likidite"
+      ],
+      "analyst_note": "2022-2024 menkul kıymet portföyündeki sabit faizli uzun TL DİBS artışı bankanın tercihi değil, yükümlülüktür; düşük getirili tesis kâğıtları marjı baskılar.",
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2022-28",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2022"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2022-41",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2022"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2023-01",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2023"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2023-54",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2023"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-19",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-27",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır)."
+    },
+    {
+      "id": "2022-06-23-turev-500-risk-agirligi",
+      "date": "2022-06-23",
+      "kind": "ihtiyati",
+      "issuer": "BDDK",
+      "title": "Yurt dışıyla türev işlemi olan firmalara %500 risk ağırlığı; konut KDO",
+      "summary": "Yurt dışı yerleşiklerle belirli türev işlemleri olan şirketlere kullandırılan ticari kredilere %500 risk ağırlığı uygulandı (10248). Konut kredilerinde kredi değer oranı ve azami tutar yeniden belirlendi (10249).",
+      "affects": [
+        "risk_agirligi",
+        "ticari_kredi",
+        "konut_kredisi"
+      ],
+      "sources": [
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 23.06.2022, 10248",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1125"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 23.06.2022, 10249",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1126"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 23.06.2022",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/950"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2022-06-24-yp-nakitli-firmaya-tl-kredi-yasagi",
+      "date": "2022-06-24",
+      "end": "2025-02-06",
+      "kind": "makroihtiyati",
+      "issuer": "BDDK",
+      "title": "Yüksek YP nakdi olan firmalara TL ticari kredi kısıtı (10250)",
+      "summary": "YP nakit varlığı 15 milyon TL'nin ve aktif veya satışların %10'unun üzerinde olan şirketlere TL ticari kredi kullandırılması kısıtlandı. 07.07.2022 (10265), 28.09.2022 (10348), 21.10.2022 (10389) ve 04.09.2023 (10659) kararlarıyla revize edildi; 06.02.2025'te (11145) tümü kaldırıldı.",
+      "affects": [
+        "ticari_kredi",
+        "kredi_tl",
+        "dolarizasyon"
+      ],
+      "sources": [
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 24.06.2022, 10250",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1127"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 07.07.2022, 10265",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1131"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 28.09.2022, 10348"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 21.10.2022, 10389",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1147"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 04.09.2023, 10659",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1193"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 06.02.2025, 11145",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1268"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2022-08-18-faiz-indirimleri-2022",
+      "date": "2022-08-18",
+      "kind": "para_politikasi",
+      "issuer": "TCMB",
+      "title": "Yüksek enflasyonda faiz indirimleri (%14 → %9)",
+      "summary": "Politika faizi 18.08.2022–24.11.2022 arasında %14'ten %9'a, 23.02.2023'te %8,5'e indirildi. Liralaşma stratejisi (2022-52) ile seçici kredi ve menkul tesis araçları faiz politikasının yerini aldı.",
+      "affects": [
+        "politika_faizi",
+        "mevduat_faizi",
+        "kredi_faizi",
+        "net_faiz_marji"
+      ],
+      "sources": [
+        {
+          "type": "evds",
+          "ref": "EVDS TP.PY.P02.1H (politika faizi)",
+          "url": "https://evds3.tcmb.gov.tr"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2022-52",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2022"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır)."
+    },
+    {
+      "id": "2022-08-20-kredi-faiz-menkul-tesis",
+      "date": "2022-08-20",
+      "end": "2024-04-06",
+      "kind": "makroihtiyati",
+      "issuer": "TCMB",
+      "title": "Kredi faizine ve kredi büyümesine bağlı menkul kıymet tesisi",
+      "summary": "Ticari kredilerdeki %20 zorunlu karşılık yerini %30 menkul kıymet tesisine bıraktı; referans faizin 1,8 katının üzerinde kredi faizi uygulayan bankalara faize bağlı tesis getirildi; kredi büyümesi eşiği aşan bankalara büyümeye bağlı tesis getirildi. 31.12.2022'de (2022-56) 2023 sonuna uzatıldı ve faktoring şirketleri, YP repo, türev ve reel sektör tahvilleri kapsama alındı. %30 kredi bazlı ve faiz bazlı tesis 27.10.2023'te (2023-40) sona erdi; büyümeye bağlı tesis 06.04.2024'te (2024-19) kaldırıldı.",
+      "affects": [
+        "menkul_kiymet",
+        "kredi_faizi",
+        "ticari_kredi",
+        "kredi_tl",
+        "net_faiz_marji"
+      ],
+      "analyst_note": "2022-2023'te kredi faizleri politika faizine göre bastırılmış görünür; bu, faiz tavanı etkisidir, rekabet ya da fonlama avantajı değil.",
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2022-36",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2022"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2022-56",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2022"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2023-40",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2023"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2023-54",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2023"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-19",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır)."
+    },
+    {
+      "id": "2023-01-07-liralasma-hedefleri",
+      "date": "2023-01-07",
+      "kind": "makroihtiyati",
+      "issuer": "TCMB",
+      "title": "TL mevduat payı (liralaşma) hedefleri ve buna bağlı tesis indirimi",
+      "summary": "Bankalar 2022'de %50 TL mevduat payı hedefine ulaştı; 2023 ilk yarı hedefi %60 kondu ve menkul tesis oranında TL payına göre indirim (%60–70 için −5 puan, %70 üstü −7) getirildi. 20.08.2023'te (2023-31) YP→KKM dönüşüm hedefi ve TL payına bağlı tesis/ZK kaldırıldı. 2024'te KKM'den TL'ye geçiş hedefleri ve gerçek/tüzel kişi TL payı hedefleri yeniden kullanıldı (2024-29, 2024-48); tüzel kişi hedefi 22.11.2024'te kaldırıldı (2024-62), 03.05.2025'te yeniden getirildi (2025-30).",
+      "affects": [
+        "mevduat_tl",
+        "mevduat_yp",
+        "kkm",
+        "dolarizasyon",
+        "menkul_kiymet"
+      ],
+      "analyst_note": "2022-2025 TL mevduat payı ve bankalar arası mevduat faizi farkları büyük ölçüde hedef uyumundan gelir; tek bankanın TL payı artışı franchise başarısı sayılmamalı.",
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2022-41",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2022"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2023-01",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2023"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2023-31",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2023"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-29",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-48",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-62",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2025-30",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2025"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır)."
+    },
+    {
+      "id": "2023-01-31-kobi-tanimi-syr",
+      "date": "2023-01-31",
+      "kind": "ihtiyati",
+      "issuer": "BDDK",
+      "title": "SYR'de KOBİ ciro eşiği 500 milyon TL, perakende limit 20 milyon TL (10496)",
+      "summary": "SYR hesaplamasında kullanılan KOBİ tanımının ciro eşiği ve perakende portföy limiti enflasyona göre yükseltildi; aynı karar SYR'de 30.12.2022 kurunun kullanılmasını getirdi.",
+      "affects": [
+        "risk_agirligi",
+        "kobi_kredisi",
+        "sermaye_yeterliligi"
+      ],
+      "analyst_note": "KOBİ eşiği değişince 'KOBİ kredisi' sınıflandırması ve risk ağırlıkları değişir; KOBİ kredi serisinde yöntem kırılması olabilir.",
+      "sources": [
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 31.01.2023, 10496",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1157"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2023-02-06-deprem",
+      "date": "2023-02-06",
+      "kind": "sok",
+      "issuer": "BDDK",
+      "title": "6 Şubat 2023 depremleri ve bankacılık tedbirleri",
+      "summary": "On ili etkileyen depremler sonrası BDDK afet bölgesi müşterileri için vade ve kart taksit sınırlarını artırdı (10503, 07.02.2023), genel tedbirler aldı (10507, 10.02.2023), bölgedeki kredilere yüksek risk ağırlıklarını uygulamadı ve bazı kalemleri 1.1.2024'e kadar özkaynaktan indirmedi (10508, 14.02.2023), kapsamı diğer afet bölgelerine genişletti (10524, 23.02.2023).",
+      "affects": [
+        "takipteki_krediler",
+        "risk_agirligi",
+        "tuketici_kredisi",
+        "yeniden_yapilandirma"
+      ],
+      "analyst_note": "Deprem bölgesinde kredi payı yüksek bankalarda 2023 aktif kalitesi ertelemeler nedeniyle gecikmeli bozulabilir.",
+      "sources": [
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 07.02.2023, 10503",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1159"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 10.02.2023, 10507",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1161"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 14.02.2023, 10508",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1162"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 23.02.2023, 10524",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1163"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2023-03-09-yp-net-genel-pozisyon",
+      "date": "2023-03-09",
+      "kind": "ihtiyati",
+      "issuer": "BDDK",
+      "title": "YP net genel pozisyon / özkaynak sınırına ilişkin değişiklik (10534)",
+      "summary": "Yabancı Para Net Genel Pozisyon/Özkaynak Standart Oranı Yönetmeliği uygulamasına ilişkin Kurul kararı alındı.",
+      "affects": [
+        "yp_pozisyon"
+      ],
+      "sources": [
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 09.03.2023, 10534",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1166"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "Karar metni okundu; oran değişikliğinin ayrıntısı bu kayıtta özetlenmedi."
+    },
+    {
+      "id": "2023-06-03-normallesme-simsek",
+      "date": "2023-06-03",
+      "kind": "rejim",
+      "issuer": "Cumhurbaşkanlığı",
+      "title": "Seçim sonrası para politikasında normalleşme (Şimşek, Erkan)",
+      "summary": "28.05.2023 seçiminden sonra Mehmet Şimşek Hazine ve Maliye Bakanı, Hafize Gaye Erkan TCMB Başkanı oldu. Politika faizi 22.06.2023'te %8,5'ten %15'e, Aralık 2023'te %42,5'e, 21.03.2024'te %50'ye yükseltildi; 25.06.2023'ten itibaren makroihtiyati çerçeve sadeleştirildi (2023-23).",
+      "affects": [
+        "politika_faizi",
+        "mevduat_faizi",
+        "kredi_faizi",
+        "net_faiz_marji",
+        "kkm"
+      ],
+      "analyst_note": "2023-Q3–2024 net faiz marjı daralması mevduatın hızla yeniden fiyatlanmasından gelir; 2025 genişlemesi faiz indirimlerine geçişle ilgilidir.",
+      "sources": [
+        {
+          "type": "evds",
+          "ref": "EVDS TP.PY.P02.1H (politika faizi)",
+          "url": "https://evds3.tcmb.gov.tr"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2023-23",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2023"
+        },
+        {
+          "type": "ikincil",
+          "ref": "Atama tarihleri genel bilgi"
+        }
+      ],
+      "verification": "ikincil",
+      "verification_note": "Faiz adımları EVDS'ten, sadeleştirme TCMB duyurusundan doğrulandı; atama tarihleri ikincil."
+    },
+    {
+      "id": "2023-07-25-kkm-zk",
+      "date": "2023-07-25",
+      "kind": "para_politikasi",
+      "issuer": "TCMB",
+      "title": "TL ve KKM zorunlu karşılık oranları (2023–2025)",
+      "summary": "KKM'ye %15 ZK (21.07.2023). 30.01.2024: kısa vadeli KKM %30→25 (2024-02). 23.05.2024: kısa TL %8→12, uzun TL %0→8, kısa KKM %25→33, uzun KKM %10→22 (2024-29). 21.09.2024: kısa TL %12→15, uzun TL %8→10 (2024-52). 22.11.2024: kısa TL %15→17 (2024-62). 21.06.2025: KKM %33→40 (2025-38). Uzun vadeli TL mevduata 15.01.2023'te %0 uygulanmıştı (2023-02).",
+      "affects": [
+        "zorunlu_karsilik",
+        "mevduat_tl",
+        "kkm",
+        "net_faiz_marji",
+        "likidite"
+      ],
+      "analyst_note": "ZK artışları atıl likiditeyi bağlar ve faizlendirme oranına göre marjı etkiler; KKM'ye yüksek ZK, bankaları KKM'den TL'ye geçişe zorlamak içindir.",
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2023-02",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2023"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2023-28",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2023"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-02",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-29",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-52",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-62",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2025-38",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2025"
+        }
+      ],
+      "verification": "dogrulandi",
+      "related": [
+        "2024-02-05-zk-faizlendirme"
+      ],
+      "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır)."
+    },
+    {
+      "id": "2023-07-25-kredi-buyume-sinirlari",
+      "date": "2023-07-25",
+      "kind": "makroihtiyati",
+      "issuer": "TCMB",
+      "title": "TL kredi büyüme sınırları (aylık, sonra 8 haftalık)",
+      "summary": "Aylık büyüme sınırları: TL ticari %2,5 (önceden %3), taşıt %2, ihtiyaç %3 (2023-28). 06.03.2024: ticari %2, ihtiyaç %2 (2024-13). 04.01.2025: ticari KOBİ %2,5, diğer %1,5 (2025-02). Ağustos 2025'ten itibaren sınırlar 8 haftalık dönemle ölçülüyor. 31.01.2026: KMH %2 (2026-06). 23.05.2026: ihtiyaç %4→3, taşıt %4→3, KMH %2→1, KOBİ %5→4,5, KOBİ dışı %3→2 (2026-21). 01.10.2026: KOBİ %4,5→5 (2026-43). 11.11.2026: ihtiyaç ve taşıt %3→3,5, KOBİ %5→5,5 (2026-49). Aşım halinde menkul tesisi veya zorunlu karşılık yaptırımı uygulanır.",
+      "affects": [
+        "kredi_tl",
+        "ticari_kredi",
+        "kobi_kredisi",
+        "tuketici_kredisi",
+        "tasit_kredisi",
+        "kmh"
+      ],
+      "analyst_note": "2023-07 sonrası TL kredi büyümesi sınırın hemen altında toplanır; bankalar arası büyüme farkı sınırlıdır ve sınır değişiklikleri büyümede basamak yaratır. Sınırı aşan banka için ZK/menkul tesis maliyeti marja yansır.",
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2023-28",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2023"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-13",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2025-02",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2025"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2025-49",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2025"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-06",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-21",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-43",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-49",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        }
+      ],
+      "verification": "dogrulandi",
+      "related": [
+        "2024-05-23-yp-kredi-sinirlari",
+        "2025-08-16-sekiz-haftalik-olcum"
+      ],
+      "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır)."
+    },
+    {
+      "id": "2023-07-31-bireysel-risk-agirligi-150",
+      "date": "2023-07-31",
+      "end": "2024-09-19",
+      "kind": "makroihtiyati",
+      "issuer": "BDDK",
+      "title": "Bireysel kredilere %150 risk ağırlığı; konut sahiplerine konut kredisi",
+      "summary": "İhtiyaç kredisi, bireysel kart, taşıt kredisi ve taşıt teminatlı kredilerin risk ağırlığı %150'ye çıkarıldı (10630). 24.08.2023'te konut sahiplerine verilen konut kredilerinin risk ağırlığı artırıldı (10655) ve KDO değişti (10656). 19.09.2024'te (10964) iki karar kaldırıldı, standart ağırlıklara dönüldü.",
+      "affects": [
+        "risk_agirligi",
+        "tuketici_kredisi",
+        "kredi_karti",
+        "tasit_kredisi",
+        "konut_kredisi",
+        "sermaye_yeterliligi"
+      ],
+      "analyst_note": "2024-Q3'te SYR'deki iyileşmenin bir kısmı risk ağırlıklarının düşmesinden gelir.",
+      "sources": [
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 31.07.2023, 10630",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1185"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 31.07.2023",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/2016"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 24.08.2023, 10655",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1192"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 24.08.2023, 10656",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1191"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 19.09.2024, 10964",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1253"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Duyurusu 20.09.2024",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/2073"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2023-12-12-enflasyon-muhasebesi",
+      "date": "2023-12-12",
+      "kind": "muhasebe",
+      "issuer": "BDDK",
+      "title": "Bankalarda enflasyon muhasebesi (TMS 29) uygulanmadı",
+      "summary": "BDDK, 2023 tablolarında TMS 29 uygulanmamasına karar verdi (10744). 11.01.2024'te 1.1.2025'ten geçiş kararlaştırıldı (10825; hazırlık açıklaması 20.08.2024), 05.12.2024'te 2025'te uygulanmamasına karar verildi (11021), 18.12.2025'te 10825 yürürlükten kaldırıldı ve 2025 tabloları için de uygulanmadı (11340).",
+      "affects": [
+        "enflasyon_muhasebesi",
+        "karlilik",
+        "ozkaynak"
+      ],
+      "analyst_note": "Banka tabloları nominaldir: reel olarak negatif ROE, nominal olarak yüksek görünür. Banka dışı şirketler (TMS 29 uygulayan) ile karşılaştırmada dikkat. Repo dokümanlarında bankaların TAS-29 uyguladığına dair ifadeler bu kararlarla çelişir (bkz. docs/TURKIYE_BAGLAM.md).",
+      "sources": [
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 12.12.2023, 10744",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1208"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 11.01.2024, 10825",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1214"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 20.08.2024",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/2065"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 05.12.2024, 11021",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1260"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 05.12.2024",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/2093"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 18.12.2025, 11340"
+        },
+        {
+          "type": "ikincil",
+          "ref": "11340 sayılı karar haberi (alomaliye.com)",
+          "url": "https://www.alomaliye.com/2025/12/23/enflasyon-muhasebesi-uygulamasi-banka-ve-finans-sirketlerinde-kaldirildi/"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "10744, 10825, 11021 BDDK metninden; 11340 ikincil yayından okundu."
+    },
+    {
+      "id": "2023-12-21-yp-tesis-ve-mevduat-ihaleleri",
+      "date": "2023-12-21",
+      "kind": "para_politikasi",
+      "issuer": "TCMB",
+      "title": "TL mevduat alım ihaleleri; YP tesis %5→%4",
+      "summary": "TCMB TL mevduat alım ihalelerine başladı (2023-52); YP yükümlülük tesis oranı %5'ten %4'e indi ve büyümeye bağlı tesis altı ay uzatıldı (2023-54).",
+      "affects": [
+        "likidite",
+        "menkul_kiymet"
+      ],
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2023-52",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2023"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2023-54",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2023"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır)."
+    },
+    {
+      "id": "2024-02-04-tcmb-baskan-karahan",
+      "date": "2024-02-04",
+      "kind": "kurum",
+      "issuer": "TCMB",
+      "title": "TCMB Başkanı değişti: Erkan → Karahan",
+      "summary": "Fatih Karahan TCMB Başkanı oldu; sıkı duruş sürdü ve faiz 21.03.2024'te %50'ye çıktı.",
+      "affects": [
+        "politika_faizi"
+      ],
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-06",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        },
+        {
+          "type": "evds",
+          "ref": "EVDS TP.PY.P02.1H (politika faizi)",
+          "url": "https://evds3.tcmb.gov.tr"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır)."
+    },
+    {
+      "id": "2024-02-05-zk-faizlendirme",
+      "date": "2024-02-05",
+      "kind": "para_politikasi",
+      "issuer": "TCMB",
+      "title": "TL ve KKM zorunlu karşılıklarının faizlendirilmesi",
+      "summary": "TL ve KKM zorunlu karşılıklarına faiz ödenmeye başlandı (2024-07). 20.12.2024'te yeni açılan ve yenilenen KKM için faizlendirme sona erdi (2024-68). 26.11.2026'da TL ZK faizlendirme oranı politika faizinin %86'sından %90'ına çıkarıldı (2026-52); 11.11.2026'da 1 yıldan uzun mevduat dışı yükümlülükler için faizlendirme getirildi (2026-49).",
+      "affects": [
+        "zorunlu_karsilik",
+        "net_faiz_marji"
+      ],
+      "analyst_note": "ZK faizlendirmesi, ZK oranı artışlarının marja maliyetini azaltır; ZK oranını faizlendirme oranıyla birlikte okuyun.",
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-07",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-68",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-49",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-52",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır)."
+    },
+    {
+      "id": "2024-05-23-yp-kredi-sinirlari",
+      "date": "2024-05-23",
+      "kind": "makroihtiyati",
+      "issuer": "TCMB",
+      "title": "YP kredi büyüme sınırları",
+      "summary": "YP kredilere aylık %2 büyüme sınırı (aşımda bir yıl süreyle TL ZK blokesi) getirildi (2024-29). 20.07.2024: %1,5 (2024-38); 04.01.2025: YP ticari %1 (2025-02); 01.03.2025: %0,5 (2025-14). 8 haftalık ölçüme geçişten sonra 31.01.2026'da 8 haftalık YP sınırı %1'den %0,5'e indi (2026-06).",
+      "affects": [
+        "kredi_yp",
+        "ticari_kredi",
+        "dolarizasyon"
+      ],
+      "analyst_note": "2024 ortasından itibaren YP kredi büyümesi düzenleyici tavanla sınırlıdır; dolar bazında yatay seyir talep zayıflığı değildir.",
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-29",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-38",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2025-02",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2025"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2025-14",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2025"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-06",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır)."
+    },
+    {
+      "id": "2024-06-27-basel-4-taslaklar",
+      "date": "2024-06-27",
+      "kind": "ihtiyati",
+      "issuer": "BDDK",
+      "title": "Basel IV uyum taslakları; RCAP değerlendirmesi",
+      "summary": "BDDK Basel IV standartlarına uyum için düzenleme taslaklarını yayımladı. Basel Komitesi'nin Türkiye RCAP değerlendirmesi 02.04.2025'te açıklandı.",
+      "affects": [
+        "sermaye_yeterliligi",
+        "risk_agirligi"
+      ],
+      "sources": [
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Duyurusu 27.06.2024",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/2055"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 02.04.2025 (RCAP)",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/2109"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2024-08-15-dijital-banka-izinleri",
+      "date": "2024-08-15",
+      "kind": "kurum",
+      "issuer": "BDDK",
+      "title": "Dijital banka kuruluş ve faaliyet izinleri",
+      "summary": "Adil Katılım Bankası (dijital katılım) kuruluş izni 23.05.2024 (10914); Enpara Bank faaliyet izni 15.08.2024 (10945); FUPS Bank (10979) ve Colendi Bank (10997) faaliyet izinleri 31.10.2024.",
+      "affects": [
+        "banka_yapisi"
+      ],
+      "analyst_note": "Banka sayısı ve 'yeni banka' kalemleri bu izinlerle değişir; sektör toplamlarında küçük de olsa kapsam kırılması.",
+      "sources": [
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Kurul Kararı 23.05.2024, 10914",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/2249"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Kurul Kararı 15.08.2024, 10945",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/2255"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Kurul Kararı 31.10.2024, 10979",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/2260"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Kurul Kararı 31.10.2024, 10997",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/2258"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "Karar başlıkları BDDK duyurularından okundu."
+    },
+    {
+      "id": "2024-08-15-konut-fiyat-endeksi-revizyonu",
+      "date": "2024-08-15",
+      "kind": "istatistik",
+      "issuer": "TCMB",
+      "title": "Konut fiyat endeksi revizyonu",
+      "summary": "TCMB konut fiyat endeksinde revizyon duyurdu (2024-44).",
+      "affects": [
+        "istatistik",
+        "konut_kredisi"
+      ],
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-44",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır)."
+    },
+    {
+      "id": "2024-08-29-kkm-cikis",
+      "date": "2024-08-29",
+      "end": "2025-08-23",
+      "kind": "para_politikasi",
+      "issuer": "TCMB",
+      "title": "KKM'den çıkış adımları",
+      "summary": "KKM'den TL'ye geçiş hedefleri değişti (2024-48); KKM hedefi %75→70 (2024-62), %70→60 ve KKM asgari faizi politika faizinin %70'inden %50'sine (2024-68); YP dönüşümlü 6 ve 12 ay vadeli KKM sona erdi (2025-04, 20.01.2025); tüzel kişi KKM sona erdi (2025-12, 15.02.2025); KKM asgari faizi %50→40, KKM geçiş hedefi kaldırıldı (2025-38, 21.06.2025); 23.08.2025'te YUVAM hariç yeni açılış ve yenilemeler durdu (2025-45). TCMB 31.05.2024'ten itibaren KKM istatistiklerini EVDS'te yayımlıyor (2024-31).",
+      "affects": [
+        "kkm",
+        "mevduat_tl",
+        "mevduat_yp",
+        "dolarizasyon",
+        "mevduat_faizi"
+      ],
+      "analyst_note": "KKM eridikçe TL mevduat içinde KKM'den klasik TL mevduata geçiş olur; toplam TL mevduat payı tek başına dolarizasyon dönüşü sayılmaz, KKM ve YP payıyla birlikte okunmalı.",
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-31",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-48",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-62",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2024-68",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2024"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2025-04",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2025"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2025-12",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2025"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2025-38",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2025"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2025-45",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2025"
+        }
+      ],
+      "verification": "dogrulandi",
+      "related": [
+        "2021-12-20-kkm-baslangic"
+      ],
+      "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır)."
+    },
+    {
+      "id": "2024-09-26-kart-yeniden-yapilandirma",
+      "date": "2024-09-26",
+      "kind": "makroihtiyati",
+      "issuer": "BDDK",
+      "title": "Kart ve ihtiyaç kredisi borçlarının yeniden yapılandırılması",
+      "summary": "Kart borçları ve ihtiyaç kredilerinin 60 aya kadar yeniden yapılandırılmasına izin verildi (10972). Sonraki adımlar: 10.07.2025 (11240) 48 ay; 29.01.2026 (11366); 17.12.2026 (11619).",
+      "affects": [
+        "kredi_karti",
+        "tuketici_kredisi",
+        "yeniden_yapilandirma",
+        "takipteki_krediler",
+        "asama2"
+      ],
+      "analyst_note": "Yapılandırma pencereleri bireysel takipteki alacak akışını erteler; pencere sonrası Aşama 2 ve takip girişlerinde gecikmeli artış beklenir.",
+      "sources": [
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 26.09.2024, 10972",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1254"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Duyurusu 26.09.2024",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/2074"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 10.07.2025, 11240",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1301"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 11.07.2025",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/2122"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 29.01.2026, 11366",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1325"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 17.12.2026, 11619",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1360"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2024-12-26-faiz-indirim-dongusu",
+      "date": "2024-12-26",
+      "kind": "rejim",
+      "issuer": "TCMB",
+      "title": "Kontrollü faiz indirim döngüsü",
+      "summary": "Politika faizi 26.12.2024'te %50'den %47,5'e indirildi; 2025'te şoklarla kesintiye uğrayarak (%46'ya geçici artış, 17.04.2025) Aralık 2025'te %38'e, 22.01.2026'da %37'ye, 22.10.2026'da %36'ya indi.",
+      "affects": [
+        "politika_faizi",
+        "mevduat_faizi",
+        "kredi_faizi",
+        "net_faiz_marji"
+      ],
+      "sources": [
+        {
+          "type": "evds",
+          "ref": "EVDS TP.PY.P02.1H (politika faizi)",
+          "url": "https://evds3.tcmb.gov.tr"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2025-02-04-yurt-disi-tl-fonlama-zk",
+      "date": "2025-02-04",
+      "kind": "para_politikasi",
+      "issuer": "TCMB",
+      "title": "Yurt dışından TL fonlamaya zorunlu karşılık",
+      "summary": "Yurt dışından sağlanan TL fonlara ZK %8→12 (2025-09); 24.05.2025: 1 aya kadar %18, 3 aya kadar %14 (2025-33); 24.01.2026: %20/%16/%14 (2026-02).",
+      "affects": [
+        "zorunlu_karsilik",
+        "swap_turev",
+        "likidite"
+      ],
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2025-09",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2025"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2025-33",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2025"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-02",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır)."
+    },
+    {
+      "id": "2025-03-17-bankpozitif-tmsf",
+      "date": "2025-03-17",
+      "kind": "kurum",
+      "issuer": "BDDK",
+      "title": "Bankpozitif: ortaklık haklarının TMSF'ye devri (11176)",
+      "summary": "Bankpozitif Kredi ve Kalkınma Bankası'nın temettü hariç ortaklık haklarının TMSF tarafından kullanılmasına karar verildi.",
+      "affects": [
+        "banka_yapisi"
+      ],
+      "sources": [
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Duyurusu 17.03.2025 (11176)",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/4310"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2025-03-19-mart-2025-soku",
+      "date": "2025-03-19",
+      "kind": "sok",
+      "issuer": "TCMB",
+      "title": "Mart 2025 siyasi şok ve ara PPK",
+      "summary": "19.03.2025'te İstanbul Büyükşehir Belediye Başkanı'nın gözaltına alınmasıyla piyasada sert dalgalanma oldu. TCMB 20.03.2025 ara toplantısında gecelik borç verme faizini %46'ya çıkardı (2025-20), bir hafta vadeli repoyu durdurdu (2025-21) ve TL uzlaşmalı vadeli döviz satışlarına başladı (2025-19). Repo 17.04.2025'te yeniden başladı ve politika faizi %46 oldu (2025-25).",
+      "affects": [
+        "politika_faizi",
+        "kur",
+        "likidite",
+        "mevduat_faizi"
+      ],
+      "analyst_note": "2025-Q1/Q2 fonlama maliyetinde fiili sıkılaşma (gecelik %46) politika faizi serisinde görünmez; ağırlıklı ortalama fonlama maliyetine bakın.",
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2025-19",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2025"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2025-20",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2025"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2025-21",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2025"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2025-25",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2025"
+        },
+        {
+          "type": "ikincil",
+          "ref": "Gözaltı tarihi genel bilgi"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "TCMB adımları duyurulardan okundu; siyasi olay ikincil."
+    },
+    {
+      "id": "2025-05-03-yp-zk-artisi",
+      "date": "2025-05-03",
+      "kind": "para_politikasi",
+      "issuer": "TCMB",
+      "title": "YP zorunlu karşılık oranları",
+      "summary": "YP mevduat ZK +200 baz puan, YP repo +400 baz puan (2025-30). 02.12.2025: vadesiz YP %32→30 ve 1 yıldan uzun yurt dışı YP fonlamaya %0 ZK uzatılmadı, 16.01.2026'dan geçerli (2025-59). 01.07.2026: YP mevduat için ek %2,5 TL ZK sona erdi, YP ZK %32/%28'e çıktı (2026-26).",
+      "affects": [
+        "zorunlu_karsilik",
+        "mevduat_yp",
+        "likidite"
+      ],
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2025-30",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2025"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2025-59",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2025"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-26",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır)."
+    },
+    {
+      "id": "2025-08-16-sekiz-haftalik-olcum",
+      "date": "2025-08-16",
+      "kind": "makroihtiyati",
+      "issuer": "TCMB",
+      "title": "Kredi büyüme sınırları 8 haftalık dönemle ölçülüyor",
+      "summary": "Kredi büyüme sınırları aylık yerine 8 haftalık dönemler üzerinden ölçülmeye başladı. Kaynak 18.09.2025 tarihli PPK özeti; özet 07.08.2025 tarihli Resmî Gazete düzenlemesine atıf yapıyor.",
+      "affects": [
+        "kredi_tl",
+        "kredi_yp"
+      ],
+      "analyst_note": "Ağustos 2025 öncesi ve sonrası büyüme sınırları farklı ölçü birimindedir (aylık vs 8 haftalık); seviyeleri doğrudan karşılaştırmayın.",
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2025-49",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2025"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "Yalnızca PPK özetinde geçiyor; düzenlemenin kendi metni okunmadı. /regulation sayfası CAP_REGIME_START = 2025-08-15 kullanıyor.",
+      "related": [
+        "2023-07-25-kredi-buyume-sinirlari"
+      ]
+    },
+    {
+      "id": "2025-08-21-qnb-enpara-bolunme",
+      "date": "2025-08-21",
+      "kind": "kurum",
+      "issuer": "BDDK",
+      "title": "QNB Bank ve Enpara Bank bölünmesi (11257)",
+      "summary": "QNB Bank ve Enpara Bank'ın olağanüstü genel kurullarında alınan bölünme kararlarının tescili onaylandı; bölünmeyle Enpara'nın ayrı banka olarak raporlanması beklenir.",
+      "affects": [
+        "banka_yapisi"
+      ],
+      "analyst_note": "QNB'nin bilanço ve mevduat serilerinde Enpara ayrılması nedeniyle kırılma; banka bazında büyüme oranlarını bu tarihte düzeltin.",
+      "sources": [
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Kurul Kararı 21.08.2025, 11257",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/2275"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "Karar başlığı BDDK duyurusundan okundu."
+    },
+    {
+      "id": "2026-01-29-bddk-makroihtiyati-paket",
+      "date": "2026-01-29",
+      "kind": "makroihtiyati",
+      "issuer": "BDDK",
+      "title": "Ocak 2026 bireysel kredi paketi",
+      "summary": "21.01.2026 Finansal İstikrar Komitesi sonrası: konut kredisi KDO (11364), KMH limitinin gelirin 2 katıyla sınırlanması ve kullanılmayan limitlere ek sermaye (11365), yapılandırma (11366), kart limitlerinin 01.01.2027'ye kadar gelire bağlanması (11367).",
+      "affects": [
+        "kmh",
+        "kredi_karti",
+        "konut_kredisi",
+        "tuketici_kredisi",
+        "risk_agirligi"
+      ],
+      "analyst_note": "Kart limitlerinin gelire bağlanması 2026 boyunca kart bakiyesi büyümesini sınırlar; 2027 başında limit düzeltmesi beklenir.",
+      "sources": [
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 29.01.2026, 11364",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1327"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 29.01.2026, 11365",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1324"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 29.01.2026, 11366",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1325"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 29.01.2026, 11367",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1326"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 30.01.2026",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/2157"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Açıklaması 31.01.2026",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/2158"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2026-02-20-dis-borc-istatistigi-tcmb",
+      "date": "2026-02-20",
+      "kind": "istatistik",
+      "issuer": "TCMB",
+      "title": "Dış borç istatistiklerinin TCMB'ye geçmesi; ödemeler dengesi yöntem değişikliği",
+      "summary": "Dış borç istatistiklerinin derlenmesi TCMB'ye taşındı ve ödemeler dengesi yönteminde değişiklik yapıldı (2026-09). Ödemeler dengesi finans hesabı 2026'da ayrıca revize edildi (2026-29).",
+      "affects": [
+        "dis_borc",
+        "istatistik"
+      ],
+      "analyst_note": "Banka dış borcu ve çevirme oranı serilerinde 2026 öncesi değerler revize edilmiş olabilir; eski indirilmiş verilerle karşılaştırmayın.",
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-09",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-29",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır)."
+    },
+    {
+      "id": "2026-03-01-bolgesel-catisma-soku",
+      "date": "2026-03-01",
+      "end": "2026-08-23",
+      "kind": "sok",
+      "issuer": "TCMB",
+      "title": "Mart 2026 bölgesel çatışma şoku",
+      "summary": "Bölgesel çatışma (ABD–İran bağlantılı) sonrası TCMB bir hafta vadeli repoyu durdurdu ve vadeli döviz satışlarını artırdı (2026-10, 2026-11); rezervler 6 Mart'a kadar 18,1 milyar dolar azaldı (2026-14). Repo 23.08.2026'da yeniden başladı (2026-35).",
+      "affects": [
+        "likidite",
+        "kur",
+        "mevduat_faizi",
+        "politika_faizi"
+      ],
+      "analyst_note": "Mart–Ağustos 2026 fiili fonlama maliyeti politika faizinin (%37) üzerinde; marj ve mevduat faizi analizinde politika faizi yerine ağırlıklı ortalama fonlama maliyetini kullanın.",
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-10",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-11",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-14",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        },
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-35",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        },
+        {
+          "type": "ikincil",
+          "ref": "Reuters / Arab News, 02.03.2026 (çatışma arka planı)"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "TCMB adımları duyurulardan okundu; çatışmanın tanımı ikincil."
+    },
+    {
+      "id": "2026-05-23-kredi-sinirlari-sikilasma",
+      "date": "2026-05-23",
+      "kind": "makroihtiyati",
+      "issuer": "TCMB",
+      "title": "8 haftalık kredi büyüme sınırları sıkılaştırıldı",
+      "summary": "İhtiyaç %4→3, taşıt %4→3, KMH %2→1, KOBİ %5→4,5, KOBİ dışı ticari %3→2 (2026-21).",
+      "affects": [
+        "kredi_tl",
+        "tuketici_kredisi",
+        "tasit_kredisi",
+        "kmh",
+        "kobi_kredisi",
+        "ticari_kredi"
+      ],
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-21",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        }
+      ],
+      "verification": "dogrulandi",
+      "related": [
+        "2023-07-25-kredi-buyume-sinirlari"
+      ],
+      "verification_note": "TCMB'nin aynı numaralı resmî duyurusundan okundu (akışımız İngilizce sürümü tutuyor; Türkçe asıl metin aynı numarayla yayımlanır)."
+    },
+    {
+      "id": "2026-09-16-fon-krizi",
+      "date": "2026-09-16",
+      "kind": "sok",
+      "issuer": "SPK",
+      "title": "Eylül 2026 fon krizi (Fon Soruşturması)",
+      "summary": "16.09.2026'da fon çıkışları ve BIST'te yaklaşık %6 düşüş yaşandı. SPK 17.09.2026'da yedi portföy yönetim şirketinin 130 fonunu tasfiyeye aldı; TCMB bir hafta vadeli 300 milyar TL ek repo sundu ve 17.09.2026'da likidite değerlendirmesi duyurdu (2026-41). BDDK aynı süreçte Golden Global (11569), Destek, Hedef, Tera yatırım bankaları ve iki faktoring şirketi (11576–11580) için ortaklık haklarını TMSF'ye devretti ve banka pay geri alımlarına geçici sermaye esnekliği tanıdı (11571).",
+      "affects": [
+        "likidite",
+        "banka_yapisi",
+        "ozkaynak",
+        "menkul_kiymet"
+      ],
+      "sources": [
+        {
+          "type": "tcmb_duyuru",
+          "ref": "TCMB Basın Duyurusu 2026-41",
+          "url": "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Basin/2026"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Duyurusu 16.09.2026 (11569)",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/4309"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Duyurusu 30.09.2026 (11576–11580)",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/4306"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 17.09.2026, 11571",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1346"
+        },
+        {
+          "type": "ikincil",
+          "ref": "BIST düşüşü ve SPK tasfiyesi haberleri (Turkish Minute ve diğer basın)"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "BDDK ve TCMB adımları birincil metinden; BIST düşüşü, SPK tasfiyesi ve 300 milyar TL repo tutarı ikincil.",
+      "related": [
+        "2026-09-17-pay-geri-alim-esnekligi",
+        "2026-11-04-golden-global-izin-iptali"
+      ]
+    },
+    {
+      "id": "2026-09-17-pay-geri-alim-esnekligi",
+      "date": "2026-09-17",
+      "end": "2026-12-31",
+      "kind": "ihtiyati",
+      "issuer": "BDDK",
+      "title": "Banka pay geri alımları ana sermayeden indirilmeyecek (11571)",
+      "summary": "16.09.2026 sonrası Borsa İstanbul'da yapılan banka pay geri alımları 31.12.2026'ya kadar çekirdek sermayeden indirilmeyecek.",
+      "affects": [
+        "sermaye_yeterliligi",
+        "ozkaynak"
+      ],
+      "analyst_note": "2026-Q3/Q4 SYR'de geri alım yapan bankalar için geçici yukarı etki; 2027-Q1'de tersine dönebilir.",
+      "sources": [
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 17.09.2026, 11571",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1346"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2026-09-18-bank-mellat-izin-iptali",
+      "date": "2026-09-18",
+      "kind": "kurum",
+      "issuer": "BDDK",
+      "title": "Bank Mellat İstanbul şubesinin faaliyet izni kaldırıldı (11572)",
+      "summary": "Bank Mellat Merkezi Tahran İstanbul Türkiye Merkez Şubesinin faaliyet izni kaldırıldı.",
+      "affects": [
+        "banka_yapisi"
+      ],
+      "sources": [
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Kurul Kararı 18.09.2026, 11572",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/3304"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Duyurusu 18.09.2026",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/3303"
+        }
+      ],
+      "verification": "dogrulandi",
+      "verification_note": "Karar başlığı BDDK duyurusundan okundu."
+    },
+    {
+      "id": "2026-11-04-golden-global-izin-iptali",
+      "date": "2026-11-04",
+      "kind": "kurum",
+      "issuer": "BDDK",
+      "title": "Golden Global Yatırım Bankası'nın faaliyet izni kaldırıldı (11593)",
+      "summary": "16.09.2026'da ortaklık hakları TMSF'ye devredilen (11569) Golden Global Yatırım Bankası'nın faaliyet izni 04.11.2026'da kaldırıldı.",
+      "affects": [
+        "banka_yapisi"
+      ],
+      "sources": [
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Duyurusu 16.09.2026 (11569)",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/4309"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Kurul Kararı 04.11.2026, 11593",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/4320"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2026-11-17-adil-katilim-tmsf",
+      "date": "2026-11-17",
+      "kind": "kurum",
+      "issuer": "BDDK",
+      "title": "Adil Katılım Bankası: ortaklık hakları ve yönetim TMSF'ye (11601)",
+      "summary": "Adil Katılım Bankası'nın temettü hariç ortaklık hakları ile yönetim ve denetiminin TMSF'ye devrine karar verildi.",
+      "affects": [
+        "banka_yapisi"
+      ],
+      "sources": [
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Kurul Kararı 17.11.2026, 11601",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/4321"
+        },
+        {
+          "type": "resmi_gazete",
+          "ref": "Resmî Gazete 18.11.2026, sayı 33434: BDDK Kurul Kararı 11601"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2026-11-19-konut-kdo-asgari-odeme",
+      "date": "2026-11-19",
+      "kind": "makroihtiyati",
+      "issuer": "BDDK",
+      "title": "İki ve üzeri konutu olanlara KDO kısıtı; kart asgari ödeme kademeleri",
+      "summary": "İki veya daha fazla konutu olanlara konut kredisinde kredi değer oranı sıkılaştırıldı (11604). Kart asgari ödemesi 100 bin ve 200 bin TL limit eşiklerinde %20/%30/%40 oldu (11605).",
+      "affects": [
+        "konut_kredisi",
+        "kredi_karti"
+      ],
+      "sources": [
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 19.11.2026, 11604",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1352"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 19.11.2026, 11605",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1353"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2026-12-17-bddk-aralik-paketi",
+      "date": "2026-12-17",
+      "kind": "makroihtiyati",
+      "issuer": "BDDK",
+      "title": "Aralık 2026 bireysel kredi paketi",
+      "summary": "Kart ve ihtiyaç kredisi yapılandırması (11619); tüketici kredisi genel vadesi 250 bin TL'ye kadar 36 ay, üzeri 24 ay (11620); nakit çekimlerde taksit sınırı, limitin %25'i ve en fazla 40 bin TL, 3 ay (11618).",
+      "affects": [
+        "tuketici_kredisi",
+        "kredi_karti",
+        "yeniden_yapilandirma"
+      ],
+      "sources": [
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 17.12.2026, 11618",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1362"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 17.12.2026, 11619",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1360"
+        },
+        {
+          "type": "bddk_kurul_karari",
+          "ref": "BDDK Kurul Kararı 17.12.2026, 11620",
+          "url": "https://www.bddk.org.tr/Mevzuat/DokumanGetir/1361"
+        },
+        {
+          "type": "bddk_duyuru",
+          "ref": "BDDK Basın Duyurusu 17.12.2026",
+          "url": "https://www.bddk.org.tr/Duyuru/Detay/4326"
+        }
+      ],
+      "verification": "dogrulandi"
+    },
+    {
+      "id": "2026-12-18-mevduat-sigortasi-limiti",
+      "date": "2026-12-18",
+      "effective": "2027-01-01",
+      "kind": "kurum",
+      "issuer": "TMSF",
+      "title": "Mevduat sigortası limiti 1,2 milyon TL'den 1,6 milyon TL'ye",
+      "summary": "Sigortalı mevduat limiti 1.1.2027'den itibaren 1,6 milyon TL'ye çıkarılıyor.",
+      "affects": [
+        "mevduat_tl",
+        "mevduat_yp"
+      ],
+      "sources": [
+        {
+          "type": "ikincil",
+          "ref": "Bloomberg HT, 18.12.2026"
+        }
+      ],
+      "verification": "ikincil",
+      "verification_note": "TMSF kararı metni okunmadı. Önceki limit değişiklikleri derlenmedi."
+    }
+  ]
+}

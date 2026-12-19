@@ -36,6 +36,7 @@ import {
   quantile,
 } from "@/app/lib/heatmap-normalize";
 import { Depth, Vital } from "@/app/components/desk";
+import { InfoTip } from "@/app/components/ui";
 import { SectorMetrics, SectorSection } from "@/app/components/sector-report";
 import HeatmapView, { type ViewKind } from "./HeatmapView";
 import type { PanelCell } from "./HeatmapOverTime";
@@ -816,9 +817,12 @@ export default function CompareBoard({
                           <span className="ml-1 font-normal text-faint" title={tx(dirNote)}>
                             {tx(arrow)}
                           </span>
-                        </div>
-                        <div className="mt-1 text-[11.5px] leading-snug text-faint">
-                          {tx(m.rule)}
+                          {/* The formula sits behind the icon: printed under
+                              every label it turned the column into a wall of text. */}
+                          <InfoTip label={tx("About {0}", { 0: tx(m.label) })} className="ml-1.5">
+                            {tx(m.rule)}
+                            <span className="mt-1 block text-faint">{tx(dirNote)}</span>
+                          </InfoTip>
                         </div>
                       </div>
 

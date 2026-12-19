@@ -11,6 +11,7 @@ import { useText } from "@/i18n/use-text";
 import { useMemo } from "react";
 import type { MetricDef, MetricKey } from "@/app/lib/heatmap";
 import type { BoardBank } from "./picks";
+import { Segmented } from "@/app/components/ui";
 import HeatmapGrid from "./HeatmapGrid";
 import HeatmapOverTime, { type PanelCell } from "./HeatmapOverTime";
 
@@ -66,29 +67,22 @@ export default function HeatmapView({
       .map((b) => ({ ...b, raw: raw.get(b.ticker)! }));
   }, [banks, panel, period]);
 
-  const tab = (kind: ViewKind, label: string) => (
-    <button
-      key={kind}
-      type="button"
-      onClick={() => onView(kind)}
-      aria-pressed={view === kind}
-      className={`border-b-[1.5px] pb-0.5 text-[13px] transition-colors ${
-        view === kind
-          ? "border-foreground font-semibold text-foreground"
-          : "border-transparent text-muted-foreground hover:text-foreground"
-      }`}
-    >
-      {tx(label)}
-    </button>
-  );
-
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-        {tx(tab("snapshot", "Snapshot"))}
-        {tx(tab("time", "Over time"))}
-        <span className="ml-auto text-[12px] text-faint">
-          {tx(frameLabel)} · {tx(banks.length)}{tx(" banks")}</span>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <Segmented<ViewKind>
+          aria-label="Grid view"
+          className="[&>button]:text-[13px]"
+          value={view}
+          onChange={onView}
+          options={[
+            { value: "snapshot", label: "Snapshot" },
+            { value: "time", label: "Over time" },
+          ]}
+        />
+        <span className="ml-auto text-[13px] text-muted-foreground">
+          {tx(frameLabel)} · {tx(banks.length === 1 ? "1 bank" : "{0} banks", { 0: banks.length })}
+        </span>
       </div>
 
       {view === "snapshot" ? (
@@ -99,6 +93,7 @@ export default function HeatmapView({
           banks={banks}
           periods={periods}
           panel={framedPanel}
+          picks={picks}
           metricKey={metricKey}
           onMetric={onMetric}
         />

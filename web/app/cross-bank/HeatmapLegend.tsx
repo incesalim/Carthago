@@ -1,52 +1,69 @@
 "use client";
 
 /**
- * Color key for the cross-bank heatmaps. Renders the same `scoreToColor` ramp
- * the cells use, so the legend can never drift from the encoding.
- *  - "directional" — green→red good/bad ramp (most ratio metrics).
- *  - "neutral"     — single --info ramp for size / no-good-or-bad metrics.
+ * Colour key for the cross-bank heatmaps. Draws the same five `scoreToTile`
+ * steps the cells use, so the legend can never drift from the encoding.
+ *  - "directional" — red→green worse/better quintiles (most ratio metrics).
+ *  - "neutral"     — ultramarine low→high quintiles (size / mix metrics).
  *  - "both"        — the snapshot grid mixes directional + neutral columns.
- * Always includes the "no data" chip (transparent cell + muted "—").
+ * Always ends with the hatched "no data" chip the empty cells wear.
  */
 import { useText } from "@/i18n/use-text";
-import { scoreToColor } from "@/app/lib/heatmap-normalize";
+import { NO_DATA_FILL, scoreToTile } from "@/app/lib/heatmap-normalize";
 
 type Mode = "directional" | "neutral" | "both";
 
-function Ramp({ scores, neutral }: { scores: number[]; neutral?: boolean }) {
+/** Mid-points of the five quintiles. */
+const STEPS = [0.1, 0.3, 0.5, 0.7, 0.9];
+
+function Ramp({ neutral }: { neutral?: boolean }) {
   return (
-    <div className="flex">
-      {scores.map((s, i) => (
+    <span className="flex gap-[2px]" aria-hidden>
+      {STEPS.map((s) => (
         <span
-          key={i}
-          style={{ background: scoreToColor(s, neutral) }}
-          className="h-3 w-4 border-y border-border first:rounded-l-sm first:border-l last:rounded-r-sm last:border-r"
+          key={s}
+          style={{ background: scoreToTile(s, neutral)!.bg }}
+          className="h-3 w-[22px] rounded-[2px]"
         />
       ))}
-    </div>
+    </span>
   );
 }
 
-export default function HeatmapLegend({ mode }: { mode: Mode }) {
+export default function HeatmapLegend({
+  mode,
+  worse = "Worse",
+  better = "Better",
+}: {
+  mode: Mode;
+  /** End labels of the directional ramp — the over-time grid's "own history"
+   *  scale reads "its worst" / "its best" instead. */
+  worse?: string;
+  better?: string;
+}) {
   const tx = useText();
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12.5px] text-muted-foreground">
       {(mode === "directional" || mode === "both") && (
-        <span className="flex items-center gap-1.5">
-          <span>{tx("Worse")}</span>
-          <Ramp scores={[0, 0.2, 0.4, 0.5, 0.6, 0.8, 1]} />
-          <span>{tx("Better")}</span>
+        <span className="flex items-center gap-2">
+          <span>{tx(worse)}</span>
+          <Ramp />
+          <span>{tx(better)}</span>
         </span>
       )}
       {(mode === "neutral" || mode === "both") && (
-        <span className="flex items-center gap-1.5">
+        <span className="flex items-center gap-2">
           <span>{tx("Low")}</span>
-          <Ramp scores={[0, 0.25, 0.5, 0.75, 1]} neutral />
+          <Ramp neutral />
           <span>{tx("High")}</span>
         </span>
       )}
-      <span className="flex items-center gap-1.5">
-        <span className="h-3 w-4 rounded-sm border border-dashed border-border" />
+      <span className="flex items-center gap-2">
+        <span
+          aria-hidden
+          className="h-3 w-[22px] rounded-[2px] border border-hair"
+          style={{ background: NO_DATA_FILL }}
+        />
         <span>{tx("No data")}</span>
       </span>
     </div>
