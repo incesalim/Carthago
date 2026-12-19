@@ -21,34 +21,61 @@ class NewsItem:
     raw_json: str | None = None      # JSON blob; set automatically if None
 
 
-def upsert_items(conn: sqlite3.Connection, items: list[NewsItem]) -> int:
-    """INSERT OR REPLACE a batch of items. Preserves any existing body_text
-    if the new item doesn't carry one (so list-only resyncs don't clobber
-    bodies fetched by an earlier detail pass)."""
-    if not items:
-        return 0
-    # Pull existing body_text for items missing one in the new batch
-    existing: dict[tuple[str, str], str | None] = {}
-    needs_existing = [(it.source, it.external_id) for it in items if it.body_text is None]
-    if needs_existing:
-        placeholders = ",".join(["(?, ?)"] * len(needs_existing))
-        flat = [v for pair in needs_existing for v in pair]
-        rows = conn.execute(
-            f"""SELECT source, external_id, body_text FROM news_items
+_COLS = ("source", "external_id", "published_at", "ticker", "category", "title",
+         "summary", "body_text", "url", "language", "raw_json")
+
+
+def _existing_rows(conn: sqlite3.Connection, keys: list[tuple[str, str]]) -> dict[tuple[str, str], tuple]:
+    out: dict[tuple[str, str], tuple] = {}
+    # Chunked: SQLite caps bound parameters per statement.
+    for i in range(0, len(keys), 400):
+        chunk = keys[i:i + 400]
+        placeholders = ",".join(["(?, ?)"] * len(chunk))
+        flat = [v for pair in chunk for v in pair]
+        for row in conn.execute(
+            f"""SELECT {', '.join(_COLS)} FROM news_items
                 WHERE (source, external_id) IN (VALUES {placeholders})""",
             flat,
-        ).fetchall()
-        for src, ext, body in rows:
-            existing[(src, ext)] = body
+        ):
+            out[(row[0], row[1])] = tuple(row)
+    return out
+
+
+def upsert_items(conn: sqlite3.Connection, items: list[NewsItem]) -> int:
+    """INSERT OR REPLACE a batch of items, skipping rows that would not change.
+
+    Body handling: an item that carries no body keeps the stored one (so
+    list-only resyncs don't clobber bodies fetched by an earlier detail pass) —
+    but only while the row still points at the SAME page. When the URL moves
+    (TCMB's English site → its Turkish site, 2026-12-19) the stored body is the
+    old page's text, and keeping it would put an English body under a Turkish
+    title; it is dropped so the body backfill fetches the new page.
+
+    Unchanged rows are not rewritten. INSERT OR REPLACE resets `fetched_at`,
+    and the D1 push windows news_items on `fetched_at`, so the daily list
+    resync used to re-stamp and re-ship every TCMB and BDDK row it listed —
+    measured 2026-12-19: 292 TCMB + 600 BDDK rows rewritten in D1 that day with
+    nothing changed. Rows written to D1 are the cost centre (AGENTS.md)."""
+    if not items:
+        return 0
+    existing = _existing_rows(conn, [(it.source, it.external_id) for it in items])
 
     rows = []
     for it in items:
-        body = it.body_text if it.body_text is not None else existing.get((it.source, it.external_id))
-        rows.append((
+        old = existing.get((it.source, it.external_id))
+        body = it.body_text
+        if body is None and old is not None and old[_COLS.index("url")] == it.url:
+            body = old[_COLS.index("body_text")]
+        row = (
             it.source, it.external_id, it.published_at,
             it.ticker, it.category, it.title, it.summary, body, it.url, it.language,
             it.raw_json or json.dumps(asdict(it), ensure_ascii=False, default=str),
-        ))
+        )
+        if old is not None and tuple(old) == row:
+            continue
+        rows.append(row)
+    if not rows:
+        return 0
     cur = conn.executemany(
         """INSERT OR REPLACE INTO news_items
            (source, external_id, published_at, ticker, category, title,

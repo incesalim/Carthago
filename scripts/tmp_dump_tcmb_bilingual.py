@@ -29,6 +29,7 @@ def get(url: str) -> str | None:
 
 
 def main() -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
     years = [2022, 2023, 2024, 2025, 2026]
     tr = tcmb.fetch(years=years, lang="tr")
     en = {i.external_id: i for i in tcmb.fetch(years=years, lang="en")}
