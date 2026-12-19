@@ -5741,5 +5741,9 @@
   "In force since": "Yürürlük tarihi",
   "· reserve ratios in force since": "· zorunlu karşılık oranları yürürlükte:",
   "Who moved?": "Kim ayrıştı?",
-  "Other findings": "Diğer bulgular"
+  "Other findings": "Diğer bulgular",
+  "No better side:": "Yönsüz ölçüt:",
+  "Lower": "Daha düşük",
+  "Higher": "Daha yüksek",
+  "For these metrics a higher value is neither better nor worse, so blue only shows low to high.": "Bu ölçütlerde yüksek değer ne iyi ne kötü; mavi yalnızca düşükten yükseğe sıralar."
 }
