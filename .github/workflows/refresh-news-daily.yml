@@ -169,6 +169,24 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python scripts/translate_news_titles.py --alert
 
+      # DeepSeek reads each new or changed TCMB rule release (rates, loan caps,
+      # reserve ratios) into regulation_rule_reads, with its gate failures
+      # (literal number, continuity, shape) and the parser's reading beside it.
+      # /regulation shows agreement and keeps the parser's figure on a
+      # disagreement, which alerts on Telegram. Unchanged releases are not read
+      # again. Never fails the run.
+      - name: Read TCMB rule releases with the model (gated)
+        continue-on-error: true
+        env:
+          KIMI_API_KEY: ${{ secrets.OPEN_ROUTER_API }}
+          KIMI_API_URL: https://openrouter.ai/api/v1/chat/completions
+          KIMI_MODEL: deepseek/deepseek-v4-flash
+          LLM_PROVIDER_ORDER: deepinfra/fp8,cohere/fp8
+          LLM_ALLOW_FALLBACKS: "false"
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python scripts/extract_regulation_rules.py --store --alert
+
       - name: Setup Node (for wrangler)
         uses: actions/setup-node@v7
         with:

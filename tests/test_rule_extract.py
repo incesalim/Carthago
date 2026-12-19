@@ -73,3 +73,55 @@ def test_compare_with_the_parser():
     cmp = rx.compare(mv, {"loan_general": 3.5, "loan_sme": 5.0, "loan_vehicle": 3.5})
     assert cmp == {"agree": ["loan_general"], "disagree": ["loan_sme"],
                    "model_only": ["loan_nonsme"], "parser_only": ["loan_vehicle"]}
+
+
+def test_store_reads_only_new_or_changed_releases(tmp_path, monkeypatch):
+    """The daily lane: one model call per new release, none for an unchanged
+    one, a fresh read when the body changes; rows land in regulation_rule_reads."""
+    import importlib.util
+    import json
+    import sqlite3
+    import sys
+    from pathlib import Path
+
+    from src.news import schema
+
+    path = Path(__file__).resolve().parents[1] / "scripts" / "extract_regulation_rules.py"
+    spec = importlib.util.spec_from_file_location("extract_regulation_rules", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    db = tmp_path / "bddk_data.db"
+    with sqlite3.connect(db) as conn:
+        schema.init_schema(conn)
+        conn.execute(
+            "INSERT INTO news_items (source, external_id, published_at, category, title, body_text, url, language)"
+            " VALUES ('tcmb', 'DUY2026-50', '2026-11-20T00:00:00+00:00', 'press',"
+            " 'Makroihtiyati Çerçeveye İlişkin Basın Duyurusu', ?, 'https://x/1', 'tr')", (BODY,))
+    monkeypatch.setattr(mod, "DB_PATH", db)
+    calls = []
+
+    def fake_extract(title, body):
+        calls.append(body)
+        return GOOD, "deepseek/deepseek-v4-flash"
+
+    monkeypatch.setattr(mod.rule_extract, "extract", fake_extract)
+    monkeypatch.setattr(mod.time, "sleep", lambda s: None)
+    monkeypatch.setattr(sys, "argv", ["x", "--store"])
+
+    assert mod.main() == 0
+    assert len(calls) == 1
+    with sqlite3.connect(db) as conn:
+        row = conn.execute("SELECT problems_json, compare_json FROM regulation_rule_reads").fetchone()
+    assert json.loads(row[0]) == []
+    cmp = json.loads(row[1])
+    assert sorted(cmp) == ["agree", "disagree", "model_only", "parser_only"]
+    assert sum(len(v) for v in cmp.values()) >= 3   # the three caps, bucketed
+
+    assert mod.main() == 0
+    assert len(calls) == 1          # unchanged body → no second call
+
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE news_items SET body_text = body_text || ' Ek.'")
+    assert mod.main() == 0
+    assert len(calls) == 2          # changed body → read again

@@ -520,13 +520,15 @@ describe("loan growth caps across documents", () => {
   it("states the caps in force after the November 2026 table", () => {
     const caps = deriveGrowthCaps(FEED)!;
     expect(caps.decidedAt).toBe("2026-11-11");
-    expect(caps.caps).toEqual([
+    expect(caps.caps.map(({ label, prev, next }) => ({ label, prev, next }))).toEqual([
       { label: "General-purpose & vehicle", prev: 3, next: 3.5 },
       { label: "Consumer overdraft", prev: 2, next: 1 },
       { label: "TL loans to SMEs", prev: 5, next: 5.5 },
       { label: "TL loans to non-SMEs", prev: 2, next: 2.5 },
       { label: "FX loans", prev: 1, next: 0.5 },
     ]);
+    // The merged row stands for both caps, for the model check (rule-reads.ts).
+    expect(caps.caps[0]).toMatchObject({ keys: ["gpl", "vehicle"], since: "2026-11-11" });
   });
 
   it("backs each cap to the regime start with the former ratio it replaced", () => {

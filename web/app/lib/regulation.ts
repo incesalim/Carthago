@@ -787,6 +787,10 @@ export interface GrowthCap {
   label: string;
   prev: number;
   next: number;
+  /** The caps this row stands for (two when general-purpose and vehicle merge). */
+  keys?: CapKey[];
+  /** The day the value in force was set. */
+  since?: string;
 }
 
 export interface GrowthCaps {
@@ -1117,7 +1121,7 @@ export function deriveGrowthCaps(items: NewsItem[]): GrowthCaps | null {
     const last = steps[steps.length - 1];
     const prevStep = steps.length > 1 ? steps[steps.length - 2] : null;
     const change = [...changes].reverse().find((c) => c.key === k);
-    return { next: last.value, prev: prevStep?.value ?? change?.prev ?? last.value };
+    return { next: last.value, prev: prevStep?.value ?? change?.prev ?? last.value, since: last.from };
   };
   const gpl = current("gpl");
   const veh = current("vehicle");
@@ -1126,7 +1130,13 @@ export function deriveGrowthCaps(items: NewsItem[]): GrowthCaps | null {
     const c = current(k);
     if (!c) continue;
     if (merged && k === "vehicle") continue;
-    caps.push({ label: merged && k === "gpl" ? "General-purpose & vehicle" : CAP_LABEL[k], prev: c.prev, next: c.next });
+    caps.push({
+      label: merged && k === "gpl" ? "General-purpose & vehicle" : CAP_LABEL[k],
+      prev: c.prev,
+      next: c.next,
+      keys: merged && k === "gpl" ? ["gpl", "vehicle"] : [k],
+      since: c.since,
+    });
   }
   const latest = changes[changes.length - 1];
   return { caps, decidedAt: latest.date, url: latest.url, title: latest.title };
