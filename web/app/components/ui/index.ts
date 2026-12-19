@@ -8,6 +8,7 @@ export * from "./card";
 export * from "./chart-card";
 export * from "./chart-csv";
 export * from "./delta-badge";
+export * from "./info-tip";
 export * from "./page-header";
 export * from "./section";
 export * from "./segmented";
