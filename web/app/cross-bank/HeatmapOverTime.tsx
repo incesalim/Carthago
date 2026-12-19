@@ -30,6 +30,7 @@ import {
 import { Segmented } from "@/app/components/ui";
 import HeatmapLegend from "./HeatmapLegend";
 import { PICK_COLORS } from "./picks";
+import BankMark from "@/app/components/BankMark";
 
 export interface HeatmapTimeRow {
   ticker: string;
@@ -185,6 +186,7 @@ export default function HeatmapOverTime({ metrics, banks, periods, panel, picks,
           {pinIndex != null && (
             <span aria-hidden className="mr-2 inline-block size-2 rounded-full align-[1px]" style={{ background: PICK_COLORS[pinIndex] }} />
           )}
+          <BankMark ticker={bank.ticker} className="mr-2 align-middle" />
           <span className={`text-[13.5px] text-foreground ${pinIndex != null ? "font-semibold" : "font-medium"}`}>{tx(bank.name)}</span>
           <span className="ml-1.5 text-[11.5px] tracking-wide text-faint">{tx(bank.ticker)}</span>
         </td>

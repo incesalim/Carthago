@@ -37,7 +37,6 @@ audit lane and its repair playbook are in [`docs/AUDIT_PIPELINE.md`](../docs/AUD
 | `audit_d1.py` | Shared D1/R2 helpers (remote exec, retry semantics) for the audit repair scripts. Library, no `__main__`. | imported | pipeline (lib) |
 | `generate_presentation.py` | One-off HTML/PDF presentation from live data → `reports/`. | by hand | operational |
 | `make_brand_assets.py` | Regenerate brand assets (icons, OG images). | by hand | operational |
-| `fetch_bank_logos.py` | Fetch bank logos → `web/app/lib/bank-logos.generated.ts`. | by hand | operational |
 | `fetch_bddk_english_labels.py` | Fetch BDDK's English series labels → `data/bddk_labels_en.json`. | by hand | operational |
 
 ## CI gates (`check_*.py`)

@@ -27,6 +27,7 @@ import { InfoTip } from "@/app/components/ui";
 import { ScrollX } from "@/app/components/ui/scroll-x";
 import HeatmapLegend from "./HeatmapLegend";
 import { PICK_COLORS, type BoardBank } from "./picks";
+import BankMark from "@/app/components/BankMark";
 
 /** Column statistics over one metric across the framed banks. */
 export interface Col {
@@ -131,6 +132,7 @@ export default function Scorecard({
           >
             <div className="flex items-center gap-2">
               <Dot color={PICK_COLORS[i]} />
+              <BankMark ticker={t} size={20} />
               <span className="truncate text-[15px] font-semibold text-foreground">{tx(nameOf(t))}</span>
               <span className="text-[12px] text-faint">{tx(t)}</span>
             </div>

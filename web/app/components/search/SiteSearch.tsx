@@ -12,6 +12,7 @@ import { Search } from "lucide-react";
 import { useText } from "@/i18n/use-text";
 import { cn } from "@/app/lib/cn";
 import { searchSite, type SearchResult } from "@/app/lib/site-search";
+import BankMark from "@/app/components/BankMark";
 
 export default function SiteSearch({ className }: { className?: string }) {
   const tx = useText();
@@ -137,8 +138,9 @@ export default function SiteSearch({ className }: { className?: string }) {
                   i === active ? "bg-accent" : "",
                 )}
               >
-                <span className="min-w-0 truncate text-[14px] font-medium text-foreground">
-                  {r.kind === "bank" ? tx(r.name) : tx(r.label)}
+                <span className="flex min-w-0 items-center gap-2 self-center text-[14px] font-medium text-foreground">
+                  {r.kind === "bank" && <BankMark ticker={r.ticker} />}
+                  <span className="truncate">{r.kind === "bank" ? tx(r.name) : tx(r.label)}</span>
                 </span>
                 <span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">
                   {r.kind === "bank" ? tx(r.ticker) : r.kind === "measure" ? tx(r.page) : tx(r.section)}

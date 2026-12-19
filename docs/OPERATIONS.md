@@ -839,32 +839,27 @@ still exist in D1 with their history — nothing reads them, and `bot-sql.ts`
 denies them to the public Q&A bot by name. Do not re-enable a fetch without a
 licensed feed. Detail: METRICS.md §17.
 
-### Bank logos (rare — when a bank is added)
+### Bank logos (rare — when a bank is added or rebrands)
 
-Per-bank brand marks live as committed static PNGs in `web/public/logos/<TICKER>.png`
-and render on the `/banks` index cards + per-bank header via `BankLogo`
-(`web/app/components/BankLogo.tsx`). They are **not** in D1 — no cron, no runtime
-fetch (CSP-safe, offline-stable).
+Every bank carries a square brand mark at `web/public/logos/<TICKER>.png`,
+rendered by `BankMark` (`web/app/components/BankMark.tsx`) at the left edge of
+every row that names a bank: `/banks`, the Compare picker, scorecard, heatmaps
+and market-share table, `/capital`, `/products`, `/actions` and site search.
+Static files, **not** in D1 — no cron, no runtime fetch (CSP-safe).
 
-```
-# Fetch any missing logos (skips those already present):
-python scripts/fetch_bank_logos.py
-# Re-fetch a specific bank (e.g. after a rebrand):
-python scripts/fetch_bank_logos.py --force GARAN
-```
+The rules, so the column reads as one set: the bank's own *symbol*, never its
+wordmark (the name is printed beside it); trimmed and centred on a white 64×64
+tile at ~80% of the edge (90% for a wide mark); the tile stays white in dark
+mode so navy and black marks don't vanish. A ticker with no mark gets the same
+tile with the name's initials — never a broken image.
 
-The fetcher sources each bank's own `apple-touch-icon`, falling back to curated
-Wikimedia / site-header logos (`WIKIMEDIA` / `OVERRIDES` in the script) for banks
-that expose no usable square mark. SVG sources are rasterised via Wikimedia's
-thumbnail renderer or the weserv proxy (no local SVG renderer needed). Every logo
-is trimmed to its natural aspect ratio; the UI renders them at a fixed height, so
-square marks and wide wordmarks line up. The script also regenerates
-`web/app/lib/bank-logos.generated.ts` (each committed logo's intrinsic
-`[width, height]`) — commit it alongside the PNGs so the UI never points at a
-missing file. Banks with no sourceable logo (a small tail — currently ATBANK,
-PASHA, TSKB) fall back to a neutral ticker chip; drop a hand-made square PNG at
-`web/public/logos/<TICKER>.png` and re-run `--renorm` to adopt it. Domain map:
-`data/banks/bank_logo_domains.json` (keep in sync with `bank_names.ts`).
+There is no fetcher: CI has no network route to bank sites, and most banks only
+publish a wordmark, so each mark was cut by hand (Dec 2026) from the official
+source recorded in `data/banks/bank_logo_sources.json`. To add or replace one,
+export the symbol from the bank's site, centre it on white at 64×64, add the
+ticker to `web/app/lib/bank-marks.ts`, and update the sources file.
+`bank-marks.test.ts` fails if a bank in `bank_names.ts` has no mark or a PNG is
+unlisted.
 
 ### Generate a presentation deck (PDF)
 

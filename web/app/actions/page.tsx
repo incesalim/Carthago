@@ -33,6 +33,7 @@ import {
   SectorSection,
 } from "@/app/components/sector-report";
 import { monthLabel } from "@/app/lib/desk";
+import BankMark from "@/app/components/BankMark";
 
 export const dynamic = "force-dynamic";
 
@@ -78,8 +79,9 @@ function FilingRow({ r, right }: { r: ClassifiedRow; right?: ReactNode }) {
       <td className="border-b border-hair py-2.5 pr-3 align-top">
         <Link
           href={`/actions?ticker=${r.ticker}`}
-          className="text-[12.5px] font-semibold text-foreground hover:text-primary"
+          className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-foreground hover:text-primary"
         >
+          <BankMark ticker={r.ticker} size={16} />
           {tx(r.ticker)}
         </Link>
       </td>
@@ -159,11 +161,12 @@ function FundingStrip({ data }: { data: ActionsData }) {
   return (
     <div className="grid gap-1.5">
       {data.funding.byBank.map((b) => (
-        <div key={b.ticker} className="grid grid-cols-[56px_1fr_92px] items-center gap-3">
+        <div key={b.ticker} className="grid grid-cols-[80px_1fr_92px] items-center gap-3">
           <Link
             href={`/actions?ticker=${b.ticker}`}
-            className="font-mono text-[11px] font-semibold text-foreground hover:text-primary"
+            className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-foreground hover:text-primary"
           >
+            <BankMark ticker={b.ticker} size={16} />
             {tx(b.ticker)}
           </Link>
           <span className="h-3 rounded-[1px]" aria-hidden>
@@ -470,7 +473,8 @@ export default async function ActionsPage({ searchParams }: Props) {
                       {tx(shortDate(r.published_at))}
                     </td>
                     <td className="border-b border-hair py-2.5 pr-3">
-                      <Link href={`/actions?ticker=${r.ticker}`} className="text-[12.5px] font-semibold text-foreground hover:text-primary">
+                      <Link href={`/actions?ticker=${r.ticker}`} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-foreground hover:text-primary">
+                        <BankMark ticker={r.ticker} size={16} />
                         {tx(r.ticker)}
                       </Link>
                     </td>
@@ -519,7 +523,8 @@ export default async function ActionsPage({ searchParams }: Props) {
                       {tx(shortDate(b.filed))}
                     </td>
                     <td className="border-b border-hair py-2.5 pr-3">
-                      <Link href={`/actions?ticker=${b.ticker}`} className="text-[12.5px] font-semibold text-foreground hover:text-primary">
+                      <Link href={`/actions?ticker=${b.ticker}`} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-foreground hover:text-primary">
+                        <BankMark ticker={b.ticker} size={16} />
                         {tx(b.ticker)}
                       </Link>
                     </td>

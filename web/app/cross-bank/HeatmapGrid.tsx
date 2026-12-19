@@ -38,6 +38,7 @@ import {
 import { Segmented } from "@/app/components/ui";
 import HeatmapLegend from "./HeatmapLegend";
 import { PICK_COLORS, type BoardBank } from "./picks";
+import BankMark from "@/app/components/BankMark";
 
 export interface HeatmapBankRow extends BoardBank {
   /** Raw values, aligned to the full METRIC_DEFS order. */
@@ -141,6 +142,7 @@ export default function HeatmapGrid({ metrics, rows, picks }: Props) {
           style={{ background: PICK_COLORS[pinIndex] }}
         />
       )}
+      <BankMark ticker={row.ticker} className="mr-2 align-middle" />
       <span className={`text-[13.5px] text-foreground ${pinIndex != null ? "font-semibold" : "font-medium"}`}>
         {tx(row.name)}
       </span>

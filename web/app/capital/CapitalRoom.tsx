@@ -13,6 +13,7 @@ import { bankDisplayName } from "@/app/lib/bank_names";
 import type { RoomRow, RoomSummary } from "@/app/lib/capital-room";
 import { formatUnitLabel } from "@/i18n/format";
 import { useText } from "@/i18n/use-text";
+import BankMark from "@/app/components/BankMark";
 
 const SHOW = 12;
 
@@ -117,7 +118,10 @@ function Row({ r, maxRoom }: { r: RoomRow; maxRoom: number }) {
   return (
     <tr className="border-b border-hair align-middle">
       <td className="py-1.5 pr-3">
-        <Link href={`/banks/${r.bank_ticker}?tab=risk`} className="text-foreground hover:text-primary">{bankDisplayName(r.bank_ticker)}</Link>
+        <Link href={`/banks/${r.bank_ticker}?tab=risk`} className="flex items-center gap-2 text-foreground hover:text-primary">
+          <BankMark ticker={r.bank_ticker} />
+          {bankDisplayName(r.bank_ticker)}
+        </Link>
       </td>
       <td className="py-1.5 pr-3 text-right tabular-nums">{pct(r.car)}</td>
       <td className="hidden py-1.5 pr-3 sm:table-cell">
