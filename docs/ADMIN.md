@@ -86,6 +86,16 @@ old figure changes the replayed past. Inputs that are only a latest snapshot (th
 stage ladder, the per-bank capital table) have no history, and those signals read
 `unknown` rather than borrowing the present.
 
+The Signals page uses it (`signalAge` / `groupByAge` in
+`web/app/admin/signals/model.ts`). The Triggered tab splits into **Started this
+period** and **Running**, each with the most recent start first. Every triggered
+card shows "Since <date> · N readings" ("or earlier" when the replay ran out of
+data first), and a just-cleared signal shows "Ended this period". "New" follows
+the signal's own clock. A monthly or quarterly signal is new only when it started
+at its latest print. A weekly or daily one is new when it started under 31 days
+before its latest observation. A start that is only where the data begins reads
+as unknown, never as new.
+
 ## Capital tables with their qualifications (2026-09-13)
 
 “Read disclosure and qualifications” opens the enclosing printed disclosure
