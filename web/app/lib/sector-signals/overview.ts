@@ -92,11 +92,15 @@ export function evaluateOverviewSignals(input: OverviewSignalInputs): SectorSign
   ];
 }
 
-export async function loadOverviewSignals(): Promise<SectorSignal[]> {
+export async function loadOverviewInputs(): Promise<OverviewSignalInputs> {
   const { ratioRoe, ratioCar, evdsSeries, BANK_TYPES } = await import("../metrics");
   const sector = [BANK_TYPES.SECTOR];
   const [roe, car, cpi] = await Promise.all([
     ratioRoe(sector), ratioCar(sector), evdsSeries("TP.TUKFIY2025.GENEL", 10),
   ]);
-  return evaluateOverviewSignals({ roe, car, cpiAverage: overviewCpiAverage(cpi) });
+  return { roe, car, cpiAverage: overviewCpiAverage(cpi) };
+}
+
+export async function loadOverviewSignals(): Promise<SectorSignal[]> {
+  return evaluateOverviewSignals(await loadOverviewInputs());
 }

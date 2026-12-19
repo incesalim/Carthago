@@ -10,13 +10,15 @@ const mocks = vi.hoisted(() => ({
   capital: vi.fn<() => Promise<SectorSignal[]>>(),
   profitability: vi.fn<() => Promise<SectorSignal[]>>(),
 }));
-vi.mock("./overview", () => ({ loadOverviewSignals: mocks.overview }));
-vi.mock("./credit", () => ({ loadCreditSignals: mocks.credit }));
-vi.mock("./deposits", () => ({ loadDepositsSignals: mocks.deposits }));
-vi.mock("./liquidity", () => ({ loadLiquiditySignals: mocks.liquidity }));
-vi.mock("./asset-quality", () => ({ loadAssetQualitySignals: mocks.asset }));
-vi.mock("./capital", () => ({ loadCapitalSignals: mocks.capital }));
-vi.mock("./profitability", () => ({ loadProfitabilitySignals: mocks.profitability }));
+// Each sector's loader resolves to its signals and its evaluator is the identity,
+// so the mocks drive the snapshot exactly as before while the replay runs for real.
+vi.mock("./overview", () => ({ loadOverviewInputs: mocks.overview, evaluateOverviewSignals: (input: unknown) => input }));
+vi.mock("./credit", () => ({ loadCreditInputs: mocks.credit, buildCreditSignals: (input: unknown) => input }));
+vi.mock("./deposits", () => ({ loadDepositsInputs: mocks.deposits, buildDepositsSignals: (input: unknown) => input }));
+vi.mock("./liquidity", () => ({ loadLiquidityInputs: mocks.liquidity, buildLiquiditySignals: (input: unknown) => input }));
+vi.mock("./asset-quality", () => ({ loadAssetQualityInputs: mocks.asset, evaluateAssetQualitySignals: (input: unknown) => input }));
+vi.mock("./capital", () => ({ loadCapitalInputs: mocks.capital, evaluateCapitalSignals: (input: unknown) => input }));
+vi.mock("./profitability", () => ({ loadProfitabilityInputs: mocks.profitability, evaluateProfitabilitySignals: (input: unknown) => input }));
 import { loadSignalSnapshot } from "./index";
 
 const signal: SectorSignal = {
@@ -39,7 +41,11 @@ describe("research snapshot failure boundaries", () => {
     mocks.deposits.mockRejectedValue(new Error("D1 unavailable"));
     const snapshot = await loadSignalSnapshot();
     expect(snapshot.failedSectors).toEqual(["deposits"]);
-    expect(snapshot.signals).toEqual([signal]);
+    expect(snapshot.signals).toHaveLength(1);
+    expect(snapshot.signals[0]).toMatchObject(signal);
+    // Unavailable now, no observation date: nothing to replay.
+    expect(snapshot.signals[0].history).toMatchObject({ previous: null, run: 1 });
+    expect(snapshot.signals[0].novelty).toBeNull();
     expect(snapshot.basis).toBe("latest-available");
     expect(JSON.parse(JSON.stringify(snapshot)).signals[0].facts[0].value).toBeNull();
   });

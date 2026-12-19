@@ -139,12 +139,16 @@ export function buildLiquiditySignals(input: LiquiditySignalInput): SectorSignal
   ];
 }
 
-export async function loadLiquiditySignals(): Promise<SectorSignal[]> {
+export async function loadLiquidityInputs(): Promise<LiquiditySignalInput> {
   const { weeklyOwnershipRatio, weeklyDollarization, evdsMulti, evdsSeries } = await import("../metrics");
   const { sectorLiquidityRatios } = await import("../audit-ratios");
   const [ldr, dollarization, ratios, evds, forwards] = await Promise.all([
     weeklyOwnershipRatio("krediler", "1.0.1", "mevduat", "4.0.1", "TL"), weeklyDollarization(), sectorLiquidityRatios(),
     evdsMulti(["TP.APIFON3", ...RESERVE_CODES], 3), evdsSeries("TP.DOVVARNC.K15", FWD_YEARS_BACK),
   ]);
-  return buildLiquiditySignals({ privateLdr: ldr.filter((r) => r.bank_type_code === "PRIVATE"), dollarization: dollarization.filter((r) => r.bank_type_code === "SECTOR"), lcr: ratios.filter((r) => r.bank_type_code === "LCR"), nsfr: ratios.filter((r) => r.bank_type_code === "NSFR"), evds, forwards });
+  return { privateLdr: ldr.filter((r) => r.bank_type_code === "PRIVATE"), dollarization: dollarization.filter((r) => r.bank_type_code === "SECTOR"), lcr: ratios.filter((r) => r.bank_type_code === "LCR"), nsfr: ratios.filter((r) => r.bank_type_code === "NSFR"), evds, forwards };
+}
+
+export async function loadLiquiditySignals(): Promise<SectorSignal[]> {
+  return buildLiquiditySignals(await loadLiquidityInputs());
 }
