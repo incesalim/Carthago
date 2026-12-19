@@ -5,14 +5,15 @@
  * quarter, scored against the peer frame the scorecard is using.
  *
  * This is the EVIDENCE layer: the scorecard above it carries the comparison, so
- * the grid's job is to let you check any bank against any metric, not to shout.
- * Hence:
+ * the grid's job is to let you check any bank against any metric. Hence:
  *   • one metric FAMILY at a time — all 21 columns at once meant 14 of them
  *     lived behind a horizontal scroll nobody drags;
- *   • the picks pinned to the top, above an ink rule, wearing their scorecard
- *     colour;
- *   • a much quieter colour ramp (see scoreToColor) — the value is always
- *     printed, so colour only sorts the eye.
+ *   • the picks pinned to the top, each with its scorecard colour dot;
+ *   • the rest under bank-type headings that carry the type's median, instead
+ *     of a coloured type pill on every row (the pills fought the heat colours
+ *     and doubled each row's height);
+ *   • five-step tiles (scoreToTile): each colour is a fifth of the banks shown;
+ *   • the unit once in the header, bare locale-formatted figures in the cells.
  *
  * Scores are computed HERE, from the rows actually on screen, so the colour and
  * the rank can never describe a different population than the one displayed.
@@ -26,11 +27,15 @@ import {
   type MetricKey,
 } from "@/app/lib/heatmap";
 import {
+  NO_DATA_FILL,
+  formatMetricBare,
   formatMetricValue,
+  median,
+  metricUnitLabel,
   normalizeColumn,
-  scoreToColor,
+  scoreToTile,
 } from "@/app/lib/heatmap-normalize";
-import BankTypeBadge from "@/app/components/BankTypeBadge";
+import { Segmented } from "@/app/components/ui";
 import HeatmapLegend from "./HeatmapLegend";
 import { PICK_COLORS, type BoardBank } from "./picks";
 
@@ -42,7 +47,7 @@ export interface HeatmapBankRow extends BoardBank {
 interface Props {
   metrics: MetricDef[];
   rows: HeatmapBankRow[];
-  /** Tickers on the scorecard — pinned above the rule, in their pick colour. */
+  /** Tickers on the scorecard — pinned above the type groups, in their pick colour. */
   picks: string[];
 }
 
@@ -51,6 +56,20 @@ function directionArrow(dir: MetricDef["direction"]): string {
   if (dir === "higher_better") return "↑";
   if (dir === "higher_worse") return "↓";
   return "";
+}
+
+/** Bank-type groups in the order the page supplied the rows (type, then size). */
+function groupsOf(rows: HeatmapBankRow[]): { code: string; label: string; rows: HeatmapBankRow[] }[] {
+  const out: { code: string; label: string; rows: HeatmapBankRow[] }[] = [];
+  for (const r of rows) {
+    let g = out.find((x) => x.code === r.groupCode);
+    if (!g) {
+      g = { code: r.groupCode, label: r.groupLabel, rows: [] };
+      out.push(g);
+    }
+    g.rows.push(r);
+  }
+  return out;
 }
 
 export default function HeatmapGrid({ metrics, rows, picks }: Props) {
@@ -82,154 +101,217 @@ export default function HeatmapGrid({ metrics, rows, picks }: Props) {
     return { scores: s, ranks: rk };
   }, [metrics, rows]);
 
-  /** Picks first (in pick order), then the rest — sorted by the clicked metric
-   *  if there is one, otherwise left in the order the page supplied (group,
-   *  then size). */
-  const ordered = useMemo(() => {
-    const pinned = picks
-      .map((t) => rows.find((r) => r.ticker === t))
-      .filter((r): r is HeatmapBankRow => r != null);
-    let rest = rows.filter((r) => !picks.includes(r.ticker));
-    if (sortMetric != null) {
-      const ci = metrics.findIndex((m) => m.key === sortMetric);
-      rest = [...rest].sort((a, b) => {
-        const ia = rows.indexOf(a);
-        const ib = rows.indexOf(b);
-        const sa = scores[ci][ia];
-        const sb = scores[ci][ib];
-        if (sa == null && sb == null) return 0;
-        if (sa == null) return 1;
-        if (sb == null) return -1;
-        return sb - sa;
-      });
-    }
-    return { pinned, rest };
-  }, [rows, picks, sortMetric, metrics, scores]);
+  const pinned = useMemo(
+    () =>
+      picks
+        .map((t) => rows.find((r) => r.ticker === t))
+        .filter((r): r is HeatmapBankRow => r != null),
+    [rows, picks],
+  );
+
+  /** Ranked by the clicked metric: one flat list, best first (ties by name). */
+  const ranked = useMemo(() => {
+    if (sortMetric == null) return null;
+    const ci = metrics.findIndex((m) => m.key === sortMetric);
+    return rows
+      .filter((r) => !picks.includes(r.ticker))
+      .map((r) => ({ r, s: scores[ci][rows.indexOf(r)] }))
+      .sort((a, b) => {
+        if (a.s == null && b.s == null) return a.r.name.localeCompare(b.r.name, "tr");
+        if (a.s == null) return 1;
+        if (b.s == null) return -1;
+        return b.s - a.s || a.r.name.localeCompare(b.r.name, "tr");
+      })
+      .map((e) => e.r);
+  }, [sortMetric, metrics, rows, picks, scores]);
+
+  const groups = useMemo(() => groupsOf(rows), [rows]);
 
   const toggleSort = (key: MetricKey) =>
     setSortMetric((cur) => (cur === key ? null : key));
 
-  const renderRow = (row: HeatmapBankRow, pinIndex: number | null, last: boolean) => {
+  const colSpan = shown.length + 1;
+
+  const bankCell = (row: HeatmapBankRow, pinIndex: number | null) => (
+    <td className="sticky left-0 z-10 h-[34px] max-w-0 truncate whitespace-nowrap bg-card px-2.5">
+      {pinIndex != null && (
+        <span
+          aria-hidden
+          className="mr-2 inline-block size-2 rounded-full align-[1px]"
+          style={{ background: PICK_COLORS[pinIndex] }}
+        />
+      )}
+      <span className={`text-[13.5px] text-foreground ${pinIndex != null ? "font-semibold" : "font-medium"}`}>
+        {tx(row.name)}
+      </span>
+      <span className="ml-1.5 text-[11.5px] tracking-wide text-faint">{tx(row.ticker)}</span>
+    </td>
+  );
+
+  const renderRow = (row: HeatmapBankRow, pinIndex: number | null) => {
     const i = rows.indexOf(row);
-    const pinned = pinIndex != null;
     return (
-      <Fragment key={row.ticker}>
-        <div
-          className={`sticky left-0 z-10 flex items-center gap-2 bg-card px-3 py-1.5 ${
-            last ? "border-b border-foreground" : "border-b border-hair"
-          }`}
-          style={
-            pinned ? { boxShadow: `inset 3px 0 0 ${PICK_COLORS[pinIndex]}` } : undefined
-          }
-        >
-          <div className="min-w-0">
-            <div
-              className={`truncate text-xs ${pinned ? "font-semibold" : "font-medium"} text-foreground`}
-            >
-              {tx(row.name)}
-            </div>
-            <div className="mt-0.5 flex items-center gap-1.5">
-              <span className="font-mono text-[10px] tabular-nums text-faint">{tx(row.ticker)}</span>
-              <BankTypeBadge code={row.groupCode} label={tx(row.groupLabel)} />
-            </div>
-          </div>
-        </div>
+      <tr key={row.ticker}>
+        {bankCell(row, pinIndex)}
         {shown.map((m) => {
           const ci = metrics.findIndex((x) => x.key === m.key);
           const raw = row.raw[ci];
-          const score = scores[ci][i];
-          const text = formatMetricValue(raw, m.unit, m.decimals);
-          const rank = score != null ? ranks[ci].get(row.ticker) : null;
+          const tile = scoreToTile(scores[ci][i], m.direction === "neutral");
+          const rank = tile ? ranks[ci].get(row.ticker) : null;
+          const full = formatMetricValue(raw, m.unit, m.decimals);
           return (
-            <div
+            <td
               key={m.key}
-              title={tx(`${row.name} · ${m.label}: ${text}${rank ? tx(" (rank {0})", {0: rank}) : ""}`)}
-              style={{ background: scoreToColor(score, m.direction === "neutral") }}
-              className={`flex items-center justify-end px-2 py-1.5 text-right font-mono text-[11.5px] tabular-nums text-foreground ${
-                last ? "border-b border-foreground" : "border-b border-hair"
-              }`}
+              title={tx("{0} · {1}: {2}", { 0: row.name, 1: m.label, 2: full }) + (rank ? tx(" (rank {0})", { 0: rank }) : "")}
+              style={tile ? { background: tile.bg, color: tile.fg } : { background: NO_DATA_FILL }}
+              className="relative h-[34px] rounded-[3px] text-center text-[13px] tabular-nums"
             >
-              {raw == null ? <span className="text-faint">—</span> : text}
-            </div>
+              {raw == null || !tile ? (
+                <span className="sr-only">{tx("No data")}</span>
+              ) : (
+                formatMetricBare(raw, m.unit, m.decimals, tx.locale)
+              )}
+            </td>
           );
         })}
-      </Fragment>
+      </tr>
     );
   };
 
-  return (
-    <div className="space-y-3">
-      {/* metric family chooser */}
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5 border-b border-hair pb-1.5">
-        {METRIC_FAMILIES.map((f) => {
-          const n = metrics.filter((m) => m.family === f).length;
-          if (!n) return null;
+  /** A section heading row: label, count, and (for type groups) the median. */
+  const headingRow = (key: string, label: string, note: string, list: HeatmapBankRow[] | null, first = false) => (
+    <tr key={`h-${key}`}>
+      {/* The label sits in the pinned first column even on a full-width
+          heading, so it stays put while the table scrolls sideways. */}
+      <td
+        className={`sticky left-0 z-10 border-b border-border bg-card px-2.5 pb-1.5 ${first ? "pt-1.5" : "pt-4"} text-[13px] font-semibold text-foreground`}
+      >
+        {tx(label)}
+        <span className="ml-1.5 font-normal text-faint">{tx(note)}</span>
+      </td>
+      {!list && <td colSpan={colSpan - 1} className="border-b border-border bg-card" />}
+      {list &&
+        shown.map((m) => {
+          const ci = metrics.findIndex((x) => x.key === m.key);
+          const med = median(list.map((r) => r.raw[ci]));
           return (
-            <button
-              key={f}
-              type="button"
-              onClick={() => {
-                setFamily(f);
-                setSortMetric(null);
-              }}
-              aria-pressed={family === f}
-              className={`border-b-[1.5px] pb-0.5 text-[13px] transition-colors ${
-                family === f
-                  ? "border-foreground font-semibold text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
+            <td
+              key={m.key}
+              className={`border-b border-border bg-card pb-1.5 ${first ? "pt-1.5" : "pt-4"} text-center text-[12.5px] tabular-nums text-muted-foreground`}
             >
-              {tx(f)} <span className="text-faint">{tx(n)}</span>
-            </button>
+              {med == null ? "" : formatMetricBare(med, m.unit, m.decimals, tx.locale)}
+            </td>
           );
         })}
+    </tr>
+  );
+
+  const countNote = (n: number, withMedian: boolean) =>
+    tx(n === 1 ? "1 bank" : "{0} banks", { 0: n }) + (withMedian ? tx(" · median") : "");
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Segmented<MetricFamily>
+          aria-label="Metric family"
+          className="flex-wrap [&>button]:text-[13px]"
+          value={family}
+          onChange={(f) => {
+            setFamily(f);
+            setSortMetric(null);
+          }}
+          options={METRIC_FAMILIES.filter((f) => metrics.some((m) => m.family === f)).map((f) => ({
+            value: f,
+            label: (
+              <>
+                {tx(f)}
+                <span className="ml-1 font-normal opacity-70">{tx(metrics.filter((m) => m.family === f).length)}</span>
+              </>
+            ),
+          }))}
+        />
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <p className="text-[12.5px] text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <p className="max-w-[62ch] text-[13px] leading-snug text-muted-foreground">
           {tx(sortMetric == null
-            ? "Your picks are pinned to the top; the rest keep their type order. Click a metric to rank every bank by it."
-            : "Ranked by the highlighted metric — click it again to restore the type order.")}
+            ? "Each colour is a fifth of the banks shown: dark red the worst 20%, dark green the best 20%. Metrics with no better side run blue, low to high. Click a column to rank every bank by it."
+            : "Ranked by the highlighted metric, best first. Click it again to return to the bank-type groups.")}
         </p>
         <HeatmapLegend mode="both" />
       </div>
 
-      <div className="overflow-auto">
-        <div
-          className="grid min-w-max"
-          style={{
-            gridTemplateColumns: `minmax(200px, 1.6fr) repeat(${shown.length}, minmax(84px, 1fr))`,
-          }}
-        >
-          {/* header */}
-          <div className="sticky left-0 top-0 z-30 border-b border-foreground bg-card px-3 py-2 text-[12px] font-medium text-faint">{tx("Bank")}</div>
-          {shown.map((m) => {
-            const active = sortMetric === m.key;
-            return (
-              <button
-                key={m.key}
-                type="button"
-                onClick={() => toggleSort(m.key)}
-                title={tx(`${m.rule}${
-                  m.direction === "neutral" ? "" : tx(" · {0} = better", {0: directionArrow(m.direction)})
-                }`)}
-                className={`sticky top-0 z-20 flex items-center justify-end gap-1 border-b border-foreground bg-card px-2 py-2 text-right text-[12px] font-medium transition-colors ${
-                  active ? "text-foreground" : "text-faint hover:text-foreground"
-                }`}
-              >
-                <span className="truncate">{tx(m.short)}</span>
-                <span className="text-faint">{tx(directionArrow(m.direction))}</span>
-                {active && <span aria-hidden>▾</span>}
-              </button>
-            );
-          })}
-
-          {tx(ordered.pinned.map((row, i) =>
-            renderRow(row, i, i === ordered.pinned.length - 1),
-          ))}
-          {tx(ordered.rest.map((row) => renderRow(row, null, false)))}
-        </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] table-fixed border-separate border-spacing-[2px]">
+          <colgroup>
+            <col className="w-[230px] max-sm:w-[150px]" />
+            {shown.map((m) => (
+              <col key={m.key} />
+            ))}
+          </colgroup>
+          <thead>
+            <tr>
+              <th className="sticky left-0 z-20 border-b-[1.5px] border-foreground bg-card px-2.5 pb-2 text-left align-bottom text-[13px] font-medium text-foreground">
+                {tx("Bank")}
+              </th>
+              {shown.map((m) => {
+                const active = sortMetric === m.key;
+                const unit = metricUnitLabel(m.unit);
+                return (
+                  <th
+                    key={m.key}
+                    aria-sort={active ? "descending" : undefined}
+                    className="border-b-[1.5px] border-foreground px-1 pb-2 align-bottom"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleSort(m.key)}
+                      title={tx(m.rule)}
+                      className={`w-full text-center text-[13px] font-medium leading-tight transition-colors ${
+                        active ? "text-primary" : "text-foreground hover:text-primary"
+                      }`}
+                    >
+                      {tx(m.label)}
+                      {directionArrow(m.direction) && (
+                        <span className="ml-1 font-normal text-faint">{tx(directionArrow(m.direction))}</span>
+                      )}
+                      {active && <span aria-hidden className="ml-1">▾</span>}
+                      {unit && <span className="mt-0.5 block text-[12px] font-normal text-faint">{tx(unit)}</span>}
+                    </button>
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {pinned.length > 0 && (
+              <>
+                {headingRow("picks", "Your picks", countNote(pinned.length, false), null, true)}
+                {pinned.map((r, i) => renderRow(r, i))}
+              </>
+            )}
+            {ranked
+              ? (
+                <>
+                  {headingRow("ranked", "All other banks", countNote(ranked.length, false), null, pinned.length === 0)}
+                  {ranked.map((r) => renderRow(r, null))}
+                </>
+              )
+              : groups.map((g, gi) => {
+                  const rest = g.rows.filter((r) => !picks.includes(r.ticker));
+                  return (
+                    <Fragment key={g.code}>
+                      {headingRow(g.code, g.label, countNote(g.rows.length, true), g.rows, pinned.length === 0 && gi === 0)}
+                      {rest.map((r) => renderRow(r, null))}
+                    </Fragment>
+                  );
+                })}
+          </tbody>
+        </table>
       </div>
+      <p className="text-[12.5px] leading-relaxed text-faint">
+        {tx("Your picks sit on top; the other banks follow their type, largest first. A type’s median includes any picks of that type. Colours and ranks are over every bank in the frame.")}
+      </p>
     </div>
   );
 }

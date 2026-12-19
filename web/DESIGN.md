@@ -293,8 +293,12 @@ Worked example, on real rows, with the arithmetic:
 - **Rank is not distance.** A rank-coloured cell hides how FAR apart two banks
   are. Where the page's job is to compare, put the metric on a real value axis
   (the `/cross-bank` scorecard: peer ticks + IQR band + median + the picks as
-  dots) and let the grid be evidence, not argument. The heat ramp is therefore
-  deliberately quiet (`scoreToColor` caps at 26% / 12%).
+  dots) and let the grid be evidence, not argument. The grid's colour is five
+  named steps (`scoreToTile`: each a fifth of the banks shown, full token at the
+  ends with `--card` ink, 22% tints inside) — a continuous ramp capped at a 26%
+  tint (until 2026-12-19) left most cells the same pale pink and sorted
+  nothing. Cells print bare locale-formatted figures; the header states the
+  unit once.
 - **A rank needs a stated peer set.** Any rank, median or axis must name the
   population it was computed over, and the reader must be able to change it
   (the peer frame). Ranking a ₺11bn digital bank against a ₺8.7trn state bank
