@@ -57,6 +57,8 @@ function BankChips({ tickers }: { tickers: string }) {
             }
           }}
           className="inline-block rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary hover:bg-primary/20"
+          // A tag on a headline, not a row in a list of banks: no mark (check-bank-marks.mjs).
+          data-bank-mark-skip=""
         >
           {tx(t)}
         </span>

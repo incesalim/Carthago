@@ -1,0 +1,157 @@
+{
+  "_note": "Where each web/public/logos/<TICKER>.png came from (Dec 2026). Every file is the bank's own square symbol, never its wordmark, trimmed and centred on a white 64x64 tile at ~80% of the edge (90% for wide marks). Made by hand from the official source below, because CI has no network route to bank sites; to replace one, export the symbol from its source, centre it on white at 64x64, and keep web/app/lib/bank-marks.ts in step (bank-marks.test.ts checks it). Keep in sync with web/app/lib/bank_names.ts.",
+  "sources": {
+    "AKBNK": {
+      "url": "https://www.akbank.com/SiteAssets/img/logo.svg",
+      "note": "the 'A' of the wordmark, as in the site favicon"
+    },
+    "AKTIF": {
+      "url": "https://www.aktifbank.com.tr/",
+      "note": "site apple-touch-icon ('ab' mark)"
+    },
+    "ALBRK": {
+      "url": "https://www.albaraka.com.tr/_assets/img/albaraka-logo.svg",
+      "note": "drop symbol, wordmark cropped"
+    },
+    "ALNTF": {
+      "url": "https://alternatifbank-media.mncdn.com/images/logo/logo.svg",
+      "note": "symbol, wordmark cropped"
+    },
+    "ANADOLU": {
+      "url": "https://www.anadolubank.com.tr/images/logo-badge.svg",
+      "note": "badge"
+    },
+    "ATBANK": {
+      "url": "https://www.atbank.com.tr/",
+      "note": "header icon-font glyph (i.icon-logo), swoosh only, site blue"
+    },
+    "BURGAN": {
+      "url": "https://www.burgan.com.tr/",
+      "note": "site apple-touch-icon"
+    },
+    "COLENDI": {
+      "url": "https://www.colendibank.com/icon.svg",
+      "note": "icon"
+    },
+    "DENIZ": {
+      "url": "https://www.denizbank.com/",
+      "note": "site apple-touch-icon, grey backdrop removed"
+    },
+    "DUNYAK": {
+      "url": "https://dunyakatilim.com.tr/site/images/dunya-katilim-logo.svg",
+      "note": "symbol, wordmark cropped"
+    },
+    "EMLAK": {
+      "url": "https://www.emlakkatilim.com.tr/",
+      "note": "site apple-touch-icon"
+    },
+    "ENPARA": {
+      "url": "https://www.enpara.com/images/default-source/general/enpara-bank-2026-logo.svg",
+      "note": "'en' circle, wordmark cropped"
+    },
+    "EXIM": {
+      "url": "https://www.eximbank.gov.tr/favicons/android-icon-192x192.png",
+      "note": "site icon"
+    },
+    "FIBA": {
+      "url": "https://www.fibabanka.com.tr/",
+      "note": "site apple-touch-icon"
+    },
+    "GARAN": {
+      "url": "https://www.garantibbva.com.tr/apple-touch-icon-180x180.png",
+      "note": "clover"
+    },
+    "HALKB": {
+      "url": "https://www.halkbank.com.tr/",
+      "note": "site apple-touch-icon"
+    },
+    "HAYATK": {
+      "url": "https://hayatfinans.com.tr/getmedia/e7ea2bcb-9f1e-4171-92f6-d3a5a11b2197/logo_1",
+      "note": "globe symbol, wordmark cropped"
+    },
+    "HSBC": {
+      "url": "https://www.hsbc.com.tr/",
+      "note": "site icon (hexagon)"
+    },
+    "ICBCT": {
+      "url": "https://www.icbc.com.tr/tr/images/logo/logo.png",
+      "note": "symbol, wordmark cropped (source is 43px tall)"
+    },
+    "ING": {
+      "url": "https://www.ing.com.tr/",
+      "note": "site apple-touch-icon"
+    },
+    "ISCTR": {
+      "url": "https://gorsel.isbank.com.tr/sttk/StaticFiles/Isbank/images/logo/isbank_logo_M.png",
+      "note": "white mark, recoloured to the site icon's navy on white"
+    },
+    "KLNMA": {
+      "url": "https://www.kalkinma.com.tr/",
+      "note": "site apple-touch-icon"
+    },
+    "KUVEYT": {
+      "url": "https://www.kuveytturk.com/",
+      "note": "site apple-touch-icon, grey backdrop removed"
+    },
+    "ODEA": {
+      "url": "https://www.odeabank.com.tr/_assets/img/icons/qr-logo.svg",
+      "note": "round mark"
+    },
+    "PASHA": {
+      "url": "https://www.pashabank.az/favicon.svg",
+      "note": "group mark (the Turkish site's logo is 45px)"
+    },
+    "QNBFB": {
+      "url": "https://www.qnb.com.tr/_assets/img/logo.png",
+      "note": "symbol, wordmark cropped"
+    },
+    "SKBNK": {
+      "url": "https://www.sekerbank.com.tr/icons/sekerbankLogo73tr.svg",
+      "note": "symbol, wordmark and anniversary badge cropped"
+    },
+    "TAKAS": {
+      "url": "https://www.takasbank.com.tr/Templates/Default/assets/img/logo@2x.png",
+      "note": "symbol, wordmark cropped"
+    },
+    "TEB": {
+      "url": "https://commons.wikimedia.org/wiki/File:TEB_LOGO.png",
+      "note": "green square, wordmark cropped"
+    },
+    "TFKB": {
+      "url": "https://www.turkiyefinans.com.tr/SiteAssets/img/tfkb-logo_2x.png",
+      "note": "flower symbol, wordmark cropped"
+    },
+    "TOMK": {
+      "url": "https://www.tombank.com.tr/assets/images/logo.svg",
+      "note": "'hadi' — the bank now trades as Hadi Katılım Bankası"
+    },
+    "TSKB": {
+      "url": "https://www.tskb.com.tr/assets/svg/logotype-color.svg",
+      "note": "short wordmark is the mark"
+    },
+    "VAKBN": {
+      "url": "https://www.vakifbank.com.tr/Templates/Default/assets/img/logo.svg",
+      "note": "VB symbol, wordmark cropped"
+    },
+    "VAKIFK": {
+      "url": "https://www.vakifkatilim.com.tr/",
+      "note": "site apple-touch-icon"
+    },
+    "YKBNK": {
+      "url": "https://www.yapikredi.com.tr/assets/yapikredi-logo.svg",
+      "note": "symbol, wordmark cropped"
+    },
+    "ZIRAAT": {
+      "url": "https://www.ziraatbank.com.tr/SiteAssets/images/logo.svg",
+      "note": "wheat symbol, wordmark cropped"
+    },
+    "ZIRAATD": {
+      "url": "https://www.ziraatdinamik.com.tr/SiteAssets/img/logo-wide.svg",
+      "note": "ZD symbol, wordmark cropped"
+    },
+    "ZIRAATK": {
+      "url": "https://www.ziraatkatilim.com.tr/",
+      "note": "site apple-touch-icon"
+    }
+  }
+}

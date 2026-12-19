@@ -23,6 +23,7 @@ import { BANK_NAMES } from "@/app/lib/bank_names";
 import { SecHead } from "@/app/components/desk";
 import { CAR_TARGET, CET1_MIN, CET1_TARGET } from "@/app/lib/capital-thresholds";
 import type { BankCapitalRow } from "@/app/lib/audit-ratios";
+import BankMark from "@/app/components/BankMark";
 
 const DOMAIN_MAX = 25; // bar-track ceiling; a few specialists run far above it
 
@@ -96,7 +97,8 @@ export default function CapitalByBank({
             return (
               <tr key={b.bank_ticker} className="hover:bg-muted">
                 <td className="border-b border-hair py-3 pr-3 text-[14px]">
-                  <Link href={`/banks/${b.bank_ticker}`} className="font-medium text-foreground hover:text-primary">
+                  <Link href={`/banks/${b.bank_ticker}`} className="flex items-center gap-2 font-medium text-foreground hover:text-primary">
+                    <BankMark ticker={b.bank_ticker} />
                     {tx(name)}
                   </Link>
                 </td>

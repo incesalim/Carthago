@@ -45,6 +45,7 @@ import {
   type FrameKey,
 } from "./picks";
 import Scorecard, { type Col } from "./Scorecard";
+import BankMark from "@/app/components/BankMark";
 
 interface Props {
   metrics: MetricDef[];
@@ -409,6 +410,7 @@ export default function CompareBoard({
                           style={{ background: PICK_COLORS[i] }}
                         />
                       )}
+                      <BankMark ticker={b.ticker} size={16} className={on ? "" : "-ml-1"} />
                       {tx(b.name)}
                     </button>
                   );

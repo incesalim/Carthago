@@ -13,6 +13,7 @@ import * as React from "react";
 import { cn } from "@/app/lib/cn";
 import { normalizeSearchText } from "@/app/lib/search-text";
 import type { CellValue, ProductBenchmark, ProductBank } from "@/app/lib/products";
+import BankMark from "@/app/components/BankMark";
 
 const STATE_LABEL: Record<CellValue, string> = {
   yes: "Has it",
@@ -144,7 +145,10 @@ export default function ProductMatrix({ data }: { data: ProductBenchmark }) {
                   onClick={() => setDetail({ kind: "bank", ticker: b.ticker })}
                   className="sticky left-0 z-[5] min-w-[128px] cursor-pointer border-b border-r border-border bg-card px-3 py-1.5 group-hover:bg-accent"
                 >
-                  <div className="text-[12.5px] font-semibold tracking-[0.02em] text-foreground">{tx(b.ticker)}</div>
+                  <div className="flex items-center gap-1.5 text-[12.5px] font-semibold tracking-[0.02em] text-foreground">
+                    <BankMark ticker={b.ticker} size={16} />
+                    {tx(b.ticker)}
+                  </div>
                   <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-faint">
                     <span className="inline-block h-1 w-8 overflow-hidden rounded-full bg-border">
                       <span className="block h-full bg-positive" style={{ width: pct(b.shelf) }} />

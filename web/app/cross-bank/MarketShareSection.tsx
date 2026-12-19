@@ -16,6 +16,7 @@ import { nf } from "@/app/lib/chart-format";
 import { SecHead } from "@/app/components/desk";
 import type { LeagueEntry, HhiPoint } from "@/app/lib/market-share";
 import { ScrollX } from "@/app/components/ui/scroll-x";
+import BankMark from "@/app/components/BankMark";
 
 const pct = (v: number | null, d = 2): string => (v == null ? "—" : `${(v * 100).toFixed(d)}%`);
 
@@ -117,7 +118,10 @@ export default function MarketShareSection({
               <tr key={e.bank_ticker}>
                 <td className={`${cell} text-left text-faint`}>{tx(e.rank)}</td>
                 <td className="border-b border-hair py-1.5 text-[12.5px] font-medium text-foreground">
-                  {tx(bankDisplayName(e.bank_ticker))}
+                  <span className="flex items-center gap-2">
+                    <BankMark ticker={e.bank_ticker} />
+                    {tx(bankDisplayName(e.bank_ticker))}
+                  </span>
                 </td>
                 <td className={`${cell} text-right`}>{tx(pct(e.assets_share))}</td>
                 <td className={`${cell} text-right`}>{tx(pct(e.loans_share))}</td>

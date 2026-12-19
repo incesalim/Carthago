@@ -29,6 +29,7 @@ import Link from "next/link";
 import { median } from "@/app/lib/heatmap-normalize";
 import { normalizeSearchText } from "@/app/lib/search-text";
 import { Search } from "lucide-react";
+import BankMark from "@/app/components/BankMark";
 
 export interface RegisterRow {
   ticker: string;
@@ -200,6 +201,7 @@ export default function Register({ rows, groups, latest, youngQuarters = 12, cap
             {rank != null && (
               <span className="w-5 shrink-0 text-right text-[12px] tabular-nums text-faint">{tx(rank)}</span>
             )}
+            <BankMark ticker={r.ticker} size={28} />
             <span className="flex min-w-0 flex-col leading-tight">
               <span className="flex items-center gap-2">
                 <span className="truncate text-[14px] font-medium text-foreground group-hover:text-primary">{tx(r.name)}</span>

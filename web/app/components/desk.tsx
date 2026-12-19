@@ -4,6 +4,7 @@ import Link from "next/link";
 import Sparkline from "@/app/components/Sparkline";
 import { cn } from "@/app/lib/cn";
 import { cadenceLabel, type ObservationMeta } from "@/app/lib/cadence";
+import BankMark from "@/app/components/BankMark";
 
 /**
  * "The Desk" briefing layer — the shared skeleton every tab's brief is built
@@ -759,7 +760,8 @@ export function Flags({
 
 export interface StandingsGroup {
   heading: string;
-  rows: { rank: number; name: string; value: string; tone?: "up" | "dn" }[];
+  /** `ticker` set → the row is a bank and carries its mark. */
+  rows: { rank: number; name: string; ticker?: string; value: string; tone?: "up" | "dn" }[];
 }
 
 export function Standings({ groups }: { groups: StandingsGroup[] }) {
@@ -778,7 +780,16 @@ export function Standings({ groups }: { groups: StandingsGroup[] }) {
                   <td className="w-5 border-b border-hair py-1 font-mono text-[12px] text-faint">
                     {tx(r.rank)}
                   </td>
-                  <td className="border-b border-hair py-1 text-[12px] text-foreground">{tx(r.name)}</td>
+                  <td className="border-b border-hair py-1 text-[12px] text-foreground">
+                    {r.ticker ? (
+                      <span className="flex items-center gap-1.5">
+                        <BankMark ticker={r.ticker} size={16} />
+                        {tx(r.name)}
+                      </span>
+                    ) : (
+                      tx(r.name)
+                    )}
+                  </td>
                   <td
                     className={cn(
                       "border-b border-hair py-1 text-right font-mono text-[12px] font-semibold",

@@ -293,6 +293,7 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
         .map((b, i) => ({
           rank: i + 1,
           name: BANK_NAMES[b.bank_ticker] ?? b.bank_ticker,
+          ticker: b.bank_ticker,
           value: fmtPct(b.cet1, 2),
           tone: "dn" as const,
         })),
@@ -308,6 +309,7 @@ export default async function CapitalPage({ searchParams }: { searchParams: Prom
         .map((b, i) => ({
           rank: i + 1,
           name: BANK_NAMES[b.bank_ticker] ?? b.bank_ticker,
+          ticker: b.bank_ticker,
           value: `${((b.car as number) - (b.cet1 as number)).toFixed(1)}pp`,
         })),
     },

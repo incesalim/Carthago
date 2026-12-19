@@ -154,3 +154,12 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
         run: node web/scripts/check-hover-shift.mjs --viewport 390x844 --locale en
+
+      # Same browser, a different promise: every list of banks shows each
+      # bank's square mark beside its name (2026-12-19). Fails when a list
+      # prints bank names without BankMark.
+      - name: Every bank list carries the bank marks
+        if: always()
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: node web/scripts/check-bank-marks.mjs --viewport 1440x900
