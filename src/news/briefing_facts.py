@@ -36,29 +36,29 @@ FACTS: list[dict] = [
     # --- 2026-05-23 loan growth limits (the table that was missing entirely) ---
     dict(id="loan_general", section="Loan Growth Caps", value="3",
          keywords=[r"general[- ]purpose|general purpose"], stale="4",
-         source="tcmb:ANO2026-21 (2026-05-23)",
+         source="tcmb:DUY2026-21 (2026-05-23)",
          hint="the 8-week growth cap for general-purpose consumer loans "
-              "(tcmb:ANO2026-21, 2026-05-23, limits table)"),
+              "(tcmb:DUY2026-21, 2026-05-23, limits table)"),
     dict(id="loan_vehicle", section="Loan Growth Caps", value="3",
          keywords=[r"vehicle|auto"], stale="4",
-         source="tcmb:ANO2026-21 (2026-05-23)",
+         source="tcmb:DUY2026-21 (2026-05-23)",
          hint="the 8-week growth cap for vehicle loans "
-              "(tcmb:ANO2026-21, 2026-05-23, limits table)"),
+              "(tcmb:DUY2026-21, 2026-05-23, limits table)"),
     dict(id="loan_overdraft", section="Loan Growth Caps", value="1",
          keywords=[r"overdraft"], stale="2",
-         source="tcmb:ANO2026-21 (2026-05-23)",
+         source="tcmb:DUY2026-21 (2026-05-23)",
          hint="the 8-week growth cap for consumer overdraft account limits "
-              "(tcmb:ANO2026-21, 2026-05-23 — the latest revision)"),
+              "(tcmb:DUY2026-21, 2026-05-23 — the latest revision)"),
     dict(id="loan_sme", section="Loan Growth Caps", value="4.5",
          keywords=[r"\bSMEs?\b"], stale="5",
-         source="tcmb:ANO2026-21 (2026-05-23)",
+         source="tcmb:DUY2026-21 (2026-05-23)",
          hint="the 8-week growth cap for TL loans to SMEs "
-              "(tcmb:ANO2026-21, 2026-05-23, limits table)"),
+              "(tcmb:DUY2026-21, 2026-05-23, limits table)"),
     dict(id="loan_nonsme", section="Loan Growth Caps", value="2",
          keywords=[r"non-?SME"], stale="3",
-         source="tcmb:ANO2026-21 (2026-05-23)",
+         source="tcmb:DUY2026-21 (2026-05-23)",
          hint="the 8-week growth cap for TL loans to non-SME enterprises "
-              "(tcmb:ANO2026-21, 2026-05-23, limits table)"),
+              "(tcmb:DUY2026-21, 2026-05-23, limits table)"),
     # --- 2026-01-31 FX loan cap. The keyword must bind FX to LOANS: a bare
     # `FX` matched "foreign currency deposits … up to 1 month" in an RR bullet
     # and read its "1" as a superseded FX-loan cap (false CONTRADICTED,
@@ -66,9 +66,9 @@ FACTS: list[dict] = [
     dict(id="loan_fx", section="Loan Growth Caps", value="0.5",
          keywords=[r"(?:foreign[- ]currency|\bFX\b|\bFC\b)[^.;]{0,40}?loans?"],
          stale="1",
-         source="tcmb:ANO2026-06 (2026-01-31)",
+         source="tcmb:DUY2026-06 (2026-01-31)",
          hint="the 8-week growth cap for foreign-currency loans "
-              "(tcmb:ANO2026-06, 2026-01-31)"),
+              "(tcmb:DUY2026-06, 2026-01-31)"),
     # --- 2026-07-01 FX reserve requirements (post-fix release, table present) ---
     # ⚠️ These MUST exclude precious metal. The 2026-07-01 release revised only
     # "foreign currency deposits/participation funds"; precious metal accounts
@@ -110,17 +110,17 @@ FACTS: list[dict] = [
     # --- policy rates (prose releases; unaffected by the table bug — the control) ---
     dict(id="policy_rate", section="Monetary Policy Stance", value="37",
          keywords=[r"policy rate|one-week repo|week repo"], stale="38",
-         source="tcmb:ANO2026-24 (2026-06-11)",
+         source="tcmb:DUY2026-23 (2026-06-11)",
          hint="the current policy rate, i.e. the one-week repo auction rate "
               "(latest Press Release on Interest Rates)"),
     dict(id="on_lending", section="Monetary Policy Stance", value="40",
          keywords=[r"lending"], stale="41",
-         source="tcmb:ANO2026-24 (2026-06-11)",
+         source="tcmb:DUY2026-23 (2026-06-11)",
          hint="the overnight lending rate of the corridor "
               "(latest Press Release on Interest Rates)"),
     dict(id="on_borrowing", section="Monetary Policy Stance", value="35.5",
          keywords=[r"borrowing"], stale="36.5",
-         source="tcmb:ANO2026-24 (2026-06-11)",
+         source="tcmb:DUY2026-23 (2026-06-11)",
          hint="the overnight borrowing rate of the corridor "
               "(latest Press Release on Interest Rates)"),
     # --- 2026-03-01 repo auction suspension (a fact with no number). The
@@ -130,8 +130,8 @@ FACTS: list[dict] = [
          keywords=[r"suspend|halted|paused|not (?:be )?(?:conduct|held)|"
                    r"no longer (?:be )?(?:conduct|held)|ceased"],
          stale=None,
-         source="tcmb:ANO2026-11 (2026-03-01) — one-week repo auctions suspended",
-         hint="the CURRENT status of one-week repo auctions (tcmb:ANO2026-11, "
+         source="tcmb:DUY2026-11 (2026-03-01) — one-week repo auctions suspended",
+         hint="the CURRENT status of one-week repo auctions (tcmb:DUY2026-11, "
               "2026-03-01, and any later release that changes it)"),
 ]
 
@@ -205,6 +205,99 @@ _FROM_TO_RE = re.compile(r"from\s+" + _N + r"\s*%\s+to\s+" + _N + r"\s*%", re.I)
 _TO_FROM_RE = re.compile(r"to\s+" + _N + r"\s*%\s+from\s+" + _N + r"\s*%", re.I)
 _INTRODUCED_RE = re.compile(r"limit of\s+" + _N + r"\s*%\s+has been introduced", re.I)
 
+# Turkish, since 2026-12-19 (the feed is TCMB's Turkish site — the regulator's
+# original text; the English page is a translation of it). Same instruments,
+# TCMB's Turkish phrasings: comma decimals, apostrophe case suffixes, "yüzde N".
+#   "…politika faizi olan bir hafta vadeli repo ihale faiz oranının yüzde 37’den yüzde 36’ya indirilmesine…"
+#   "…oranının yüzde 36’da sabit tutulmasına…" (the 2025-03-20 interim meeting: "oranını")
+#   "…borç verme faiz oranını yüzde 40’tan yüzde 39’a, … borçlanma faiz oranını ise yüzde 35,5’ten yüzde 34,5’e…"
+_NT = r"(\d+(?:,\d+)?)"
+_SFX = r"(?:['’]\w*)?"
+_POLICY_TR_RE = re.compile(
+    r"politika faizi olan bir hafta vadeli repo ihale faiz oranın(?:ın|ı)\s+yüzde\s+" + _NT + _SFX
+    + r"(?:\s+yüzde\s+" + _NT + r")?", re.I)
+_ON_TR_RE = re.compile(
+    r"(borç verme|borçlanma) faiz oranın(?:ı|ın)(?:\s+ise)?\s+yüzde\s+" + _NT + _SFX
+    + r"(?:\s+yüzde\s+" + _NT + r")?", re.I)
+# Narrowest first: "KOBİ dışı" contains "KOBİ". Matched on casefolded text.
+_CAP_LABELS_TR: list[tuple[str, re.Pattern]] = [
+    ("loan_nonsme", re.compile(r"kobi dışı")),
+    ("loan_sme", re.compile(r"kobi")),
+    ("loan_general", re.compile(r"ihtiyaç")),
+    ("loan_vehicle", re.compile(r"taşıt")),
+    ("loan_overdraft", re.compile(r"kredili mevduat")),
+    ("loan_fx", re.compile(r"(?:yabancı para|\byp\b|döviz)\s+(?:ticari\s+)?kredi")),
+]
+_TABLE_ROW_TR_RE = re.compile(
+    r"^\|\s*([^|]+?)\s*\|\s*%\s*" + _NT + r"\s*\|\s*%\s*" + _NT + r"\s*\|", re.M)
+#   "KOBİ kredileri için yüzde 4,5 olan büyüme sınırı yüzde 5’e yükseltilmiştir."
+_OLAN_TR_RE = re.compile(r"yüzde\s+" + _NT + r"\s+olan\s+(?:\w+\s+){0,2}?büyüme sınırı\s+yüzde\s+" + _NT)
+#   "…büyüme sınırı yüzde 4,5’ten yüzde 5’e yükseltilmiştir."
+_FROM_TO_TR_RE = re.compile(r"yüzde\s+" + _NT + r"['’]\w+\s+yüzde\s+" + _NT + r"['’]\w*\s+"
+                            r"(?:yükseltil|düşürül|indiril|artırıl)")
+#   "…limitlerine büyüme sınırı getirilerek … büyüme sınırı yüzde 2 olarak belirlenmiştir."
+_INTRODUCED_TR_RE = re.compile(r"büyüme sınırı getiril[^.;\n]{0,80}?yüzde\s+" + _NT)
+
+
+def _tr_fold(text: str) -> str:
+    """Turkish lower-casing: str.lower() turns "İ" into "i̇" (i + dot), which no
+    pattern written as "kobi" would match."""
+    return text.replace("I", "ı").replace("İ", "i").lower()
+
+
+def _tr_num(v: str | None) -> str | None:
+    return None if v is None else v.replace(",", ".")
+
+
+def _cap_label_tr(text: str) -> str | None:
+    t = _tr_fold(text)
+    hits = [fid for fid, rx in _CAP_LABELS_TR if rx.search(t)]
+    if "loan_nonsme" in hits:
+        hits = [h for h in hits if h != "loan_sme"]
+    return hits[0] if len(hits) == 1 else None
+
+
+def _observations_tr(it: dict) -> list[tuple[str, str | None, str, dict]]:
+    """The Turkish half of `_observations`, for one release."""
+    out: list[tuple[str, str | None, str, dict]] = []
+    title = _tr_fold(it.get("title") or "")
+    body = _tr_fold(it.get("body") or "")
+    if re.search(r"faiz oranlarına ilişkin basın duyurusu", title):
+        if m := _POLICY_TR_RE.search(body):
+            prev, cur = (m.group(1), m.group(2)) if m.group(2) else (None, m.group(1))
+            out.append(("policy_rate", _tr_num(prev), _tr_num(cur), it))
+        for m in _ON_TR_RE.finditer(body):
+            fid = "on_lending" if m.group(1) == "borç verme" else "on_borrowing"
+            prev, cur = (m.group(2), m.group(3)) if m.group(3) else (None, m.group(2))
+            out.append((fid, _tr_num(prev), _tr_num(cur), it))
+    elif re.search(r"makro ?ihtiyati çerçeve", title) and "büyüme sınır" in body:
+        for m in _TABLE_ROW_TR_RE.finditer(body):
+            if fid := _cap_label_tr(m.group(1)):
+                out.append((fid, _tr_num(m.group(2)), _tr_num(m.group(3)), it))
+        for sent in re.split(r"(?<=[.;])\s+|\n+", body):
+            if "|" in sent or "büyüme sınır" not in sent:
+                continue
+            # The label precedes the figures; a clause after them must not lend
+            # its loan type ("…yüzde 1’e indirilirken Türk lirası ticari…").
+            fid = _cap_label_tr(sent.split("yüzde", 1)[0])
+            if not fid:
+                continue
+            if m := _OLAN_TR_RE.search(sent):
+                out.append((fid, _tr_num(m.group(1)), _tr_num(m.group(2)), it))
+            elif m := _FROM_TO_TR_RE.search(sent):
+                out.append((fid, _tr_num(m.group(1)), _tr_num(m.group(2)), it))
+            elif m := _INTRODUCED_TR_RE.search(sent):
+                out.append((fid, None, _tr_num(m.group(1)), it))
+    elif re.search(r"likidite yönetim", title) and re.search(r"(?:bir|1) hafta vadeli repo ihale", body):
+        # Resumption first: "1 Mart 2026 tarihinde ara verilen … ihalelerine
+        # tekrar başlanmasına" names both, and it is a resumption.
+        if re.search(r"tekrar başla|yeniden başla", body):
+            out.append(("repo_suspended", None, "active", it))
+        elif re.search(r"ara veril", body):
+            out.append(("repo_suspended", None, "suspended", it))
+    return out
+
+
 _REPO_ACTIVE_KEYWORDS = [r"resum|\bactive\b|reinstat|restart|"
                          r"(?:are|is) (?:being |again )?(?:conducted|held)"]
 
@@ -228,7 +321,11 @@ def _observations(items: list[dict]) -> list[tuple[str, str | None, str, dict]]:
     for it in sorted(items, key=lambda x: x.get("date") or ""):
         title = it.get("title") or ""
         body = it.get("body") or ""
-        if re.search(r"Press Release on Interest Rates", title, re.I):
+        # Turkish letters mark a Turkish title, except in the country's name,
+        # which TCMB's English titles carry too ("…Republic of Türkiye…").
+        if re.search(r"[çğıöşüİ]", re.sub(r"(?i)türkiye", "", title)):
+            out.extend(_observations_tr(it))
+        elif re.search(r"Press Release on Interest Rates", title, re.I):
             m = _POLICY_RE.search(body)
             if m:
                 out.append(("policy_rate", m.group(1), m.group(2), it))

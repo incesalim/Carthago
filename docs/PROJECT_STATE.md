@@ -2407,7 +2407,20 @@ A qualitative-data layer feeds four tabs from the `news_items` table
 (`scripts/sync_news.py`, daily cron):
 
 - **/regulation** — primary regulator feeds: TCMB press releases + BDDK board
-  decisions, with a weekly AI thematic briefing. Per-bank KAP disclosures
+  decisions, with a weekly AI thematic briefing. **The source is single-language
+  Turkish since 2026-12-19** (TCMB read from its Turkish site, ids `DUY…`; the
+  English site's `ANO…` numbering differs by up to two from Nov 2025, so they are
+  not the same ids). The English page is a translation: archive titles from
+  `news_item_translations` (TCMB's own English title where it published one,
+  otherwise DeepSeek with a digit check), bodies shown in the original Turkish
+  and labelled so. The briefing is written in Turkish first with an English
+  translation per bullet (`text_tr` / `text`); a bullet whose two languages state
+  different percentages is dropped, and every existing gate still reads the
+  English. The parsers read the Turkish bodies; before switching they were run
+  against the English ones over 297 releases since 2022 and the policy path,
+  corridor, reserve ratios and 8-week caps were identical. One known gap: TCMB's
+  Turkish page for 2024-05-23 omits the 2% FX-loan cap the English page states
+  (before the 8-week regime, so no chart is affected). Per-bank KAP disclosures
   surface on each bank's page.
 - **/news** (Sector Press) — banking-sector *journalism* aggregated from TR
   financial-media RSS feeds (Bloomberg HT, Dünya, Ekonomim, AA, NTV) via

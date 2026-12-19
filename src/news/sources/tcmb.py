@@ -19,16 +19,19 @@ Each list row is structured as:
   …whitespace…
   <div class="collection-tag">DD/MM/YYYY</div>
 
-IDENTITY. The Turkish release is DUY{year}-{nn}; its English translation is
-ANO{year}-{nn}, and the numbers are the same document (checked for every year
-2022-2026: the Turkish list is a superset — a handful of releases have no
-English version). `external_id` stays ``ANO{year}-{nn}``, the id every stored
-row, briefing citation ("tcmb:ANO2026-21") and hand-verified fact already uses,
-so switching language replaces each row in place instead of leaving an English
-twin beside a Turkish one.
+IDENTITY. `external_id` is the Turkish release's own number, DUY{year}-{nn}.
+Its English translation is published separately as ANO{year}-{nn}, but the
+numbers are NOT the same document everywhere: the Turkish list carries a few
+releases with no English version, and from November 2025 the two sequences
+are offset by two (DUY2025-61 is the 2 December macroprudential release,
+ANO2025-61 the 11 December rate decision). The English rows this lane held
+until 2026-12-19 (ANO…) are retired by sync_news.py once the Turkish rows are
+stored; the English TITLES are matched by date (`pair_english_titles`), never
+by number.
 """
 from __future__ import annotations
 
+import html
 import json
 import re
 from datetime import datetime, timezone
@@ -128,15 +131,15 @@ def parse_list(page: str, lang: str = LANGUAGE) -> list[NewsItem]:
     items: list[NewsItem] = []
     seen: set[str] = set()
     for m in _ROW_RE.finditer(page):
-        ext_id = f"ANO{m.group('year')}-{m.group('num')}"
+        ext_id = f"{DOC_PREFIX[lang]}{m.group('year')}-{m.group('num')}"
         if ext_id in seen:
             continue
         seen.add(ext_id)
-        label = re.sub(r"\s+", " ", m.group("label")).strip()
+        # The list escapes its titles ("Karahan&rsquo;ın", "EVDS-MCP&#39;nin").
+        label = re.sub(r"\s+", " ", html.unescape(m.group("label"))).strip()
         # Strip the trailing "(YYYY-NN)" tag that duplicates the ID
         label = re.sub(r"\s*\(\d{4}-\d+\)\s*$", "", label)
         date_str = m.group("date")
-        doc = f"{DOC_PREFIX[lang]}{m.group('year')}-{m.group('num')}"
         items.append(NewsItem(
             source="tcmb",
             external_id=ext_id,
@@ -148,7 +151,7 @@ def parse_list(page: str, lang: str = LANGUAGE) -> list[NewsItem]:
             url=BASE + m.group("href"),
             language=lang,
             raw_json=json.dumps(
-                {"ano": ext_id, "doc": doc, "label": label, "date": date_str},
+                {"doc": ext_id, "label": label, "date": date_str},
                 ensure_ascii=False,
             ),
         ))
@@ -175,3 +178,38 @@ def fetch(years: list[int] | None = None, years_back: int = 5,
         items.extend(parse_list(r.text, lang))
     items.sort(key=lambda x: x.published_at, reverse=True)
     return items
+
+
+def _num(ext_id: str) -> tuple[int, int]:
+    m = re.search(r"(\d{4})-(\d+)$", ext_id)
+    return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+
+
+def pair_english_titles(tr_items: list[NewsItem], en_items: list[NewsItem]) -> dict[str, str]:
+    """TCMB's own English title for each Turkish release it translated, as
+    {DUY id: English title}.
+
+    Matched on the PUBLICATION DATE, in number order within the day — and only
+    for a day on which both lists carry the same number of releases. Numbers
+    cannot be used (the sequences drift apart; see the module docstring), and a
+    day where the Turkish list has a release the English one lacks cannot be
+    paired safely, so that day's releases are left for the model to translate.
+    """
+    def by_day(items: list[NewsItem]) -> dict[str, list[NewsItem]]:
+        out: dict[str, list[NewsItem]] = {}
+        for it in items:
+            out.setdefault(it.published_at[:10], []).append(it)
+        for v in out.values():
+            v.sort(key=lambda it: _num(it.external_id))
+        return out
+
+    tr_days, en_days = by_day(tr_items), by_day(en_items)
+    out: dict[str, str] = {}
+    for day, trs in tr_days.items():
+        ens = en_days.get(day) or []
+        if len(ens) != len(trs):
+            continue
+        for t, e in zip(trs, ens):
+            if e.title and e.title.strip():
+                out[t.external_id] = e.title.strip()
+    return out

@@ -2,7 +2,12 @@
 
 The public dashboard supports English and Turkish. The operator-only admin tools,
 source documents, news headlines, transcripts and stored research prose retain
-their original language. No data is translated or written back to D1.
+their original language. One exception since 2026-12-19: regulator
+announcement titles (TCMB, BDDK) have English versions in D1's
+`news_item_translations` (TCMB's own where it published one, otherwise a model
+translation kept only if its digits match), and the weekly regulation briefing
+stores each bullet in both languages (`text_tr`, `text`). The page picks by
+locale; data text is never run through this dictionary.
 
 `next-intl` supplies a request-scoped locale to server and client components.
 `request.ts` chooses the supported `carthago-locale` cookie first, and otherwise

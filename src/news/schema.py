@@ -5,6 +5,8 @@ Three synced tables:
 - `news_item_banks` — bank-mention tags for press/google_news items
   (one row per article × bank; see src/news/bank_tagger.py). Mirrored in
   web/migrations/0018_news_item_banks.sql — keep the DDL byte-identical.
+- `news_item_translations` — English titles of the Turkish TCMB/BDDK rows
+  (display only; see src/news/translate.py).
 - `regulation_briefings` — weekly Kimi-generated thematic summaries
   over recent TCMB+BDDK news items.
 """
@@ -61,6 +63,22 @@ CREATE INDEX IF NOT EXISTS idx_nib_ticker
 CREATE TABLE IF NOT EXISTS d1_pending_deletes (
     sql        TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- English titles for the Turkish regulator feed (TCMB + BDDK). Display text
+-- only: the regulation lane's source is the Turkish original, and nothing
+-- parses, classifies or cites from a translation (src/news/translate.py).
+-- Mirrored in web/migrations/0060_news_item_translations.sql — keep the DDL
+-- byte-identical.
+CREATE TABLE IF NOT EXISTS news_item_translations (
+    source        TEXT NOT NULL,            -- FK half -> news_items(source, external_id)
+    external_id   TEXT NOT NULL,
+    language      TEXT NOT NULL,            -- target language: 'en'
+    title         TEXT NOT NULL,            -- the translated title
+    source_title  TEXT NOT NULL,            -- the original title it translates
+    model         TEXT NOT NULL,            -- 'official:tcmb' | the LLM id
+    fetched_at    TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (source, external_id, language)
 );
 
 CREATE TABLE IF NOT EXISTS regulation_briefings (

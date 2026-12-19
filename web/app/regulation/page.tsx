@@ -100,6 +100,24 @@ const CHIP: Record<string, { label: string; cls: string }> = {
 
 export default async function RegulationPage() {
   const tx = await getText();
+  // One source language (Turkish, since 2026-12-19); the English page is its
+  // translation. Briefing bullets carry both (text_tr written first from the
+  // Turkish sources, text its English); instrument titles are the Turkish
+  // originals with an English title stored for display. Data text is printed
+  // as stored — never run through the UI dictionary.
+  const isTr = tx.locale === "tr";
+  const said = (r: ChangeRow) => (isTr ? (r.textTr ?? r.text) : r.text);
+  // "FX deposits · ≤1 month": each half is site copy, the maturity carries a number.
+  const reserveLabel = (c: Parameters<typeof reserveCellLabel>[0]) =>
+    reserveCellLabel(c)
+      .split(" · ")
+      .map((part) => {
+        const m = /^≤(\d+) (month|year)$/.exec(part);
+        if (m && isTr) return `≤${m[1]} ${m[2] === "month" ? "ay" : "yıl"}`;
+        return tx(part);
+      })
+      .join(" · ");
+  const cited = (r: ChangeRow) => (isTr ? r.title : (r.titleEn ?? r.title));
   const [feed, evds, banks, summary, briefing, ratios] = await Promise.all([
     regulationFeed(),
     policyRateFromEvds(),
@@ -178,6 +196,8 @@ export default async function RegulationPage() {
     .slice(0, 220)
     .map((r, i) => (i < 120 ? r : { ...r, item: { ...r.item, body_text: null } }));
 
+  const capsItem = caps ? feed.find((it) => it.url === caps.url) : undefined;
+  const capsTitle = caps ? (isTr || !capsItem?.title_en ? caps.title : capsItem.title_en) : "";
   const consumerCap = caps?.caps.find((c) => c.label === "General-purpose & vehicle") ?? caps?.caps[0];
   const anchor = feed[0]?.published_at.slice(0, 10) ?? null;
   // The reserve change's maintenance date stays in the instrument after it has
@@ -265,7 +285,7 @@ export default async function RegulationPage() {
         {reserves?.changes.slice(0, 2).map((c) => (
           <Vital
             key={c.label}
-            label={tx(reserveCellLabel(c))}
+            label={reserveLabel(c)}
             value={pct(c.next)}
             unit="%"
             note={
@@ -357,7 +377,7 @@ export default async function RegulationPage() {
                   rel="noopener noreferrer"
                   className="font-semibold text-primary"
                 >
-                  {tx(caps.title)}, {tx(longDate(caps.decidedAt))} ↗
+                  {capsTitle}, {tx(longDate(caps.decidedAt))} ↗
                 </a>
               </p>
             </div>
@@ -433,7 +453,7 @@ export default async function RegulationPage() {
                         {tx(chip.label)}
                       </span>
                       <span className="col-span-2 text-[12.5px] leading-snug text-foreground sm:col-span-1">
-                        {tx(r.text)}
+                        {said(r)}
                         {r.agrees && (
                           <span
                             className="ml-1.5 inline-block border border-positive px-1 font-mono text-[11px] font-semibold whitespace-nowrap text-positive"
@@ -456,7 +476,7 @@ export default async function RegulationPage() {
                           rel="noopener noreferrer"
                           className="mt-0.5 block text-[12px] font-semibold text-primary"
                         >
-                          {tx(r.title)} ↗
+                          {cited(r)} ↗
                         </a>
                       </span>
                     </li>
@@ -522,7 +542,7 @@ export default async function RegulationPage() {
                       key={i}
                       className="border-t border-hair py-1.5 text-[11.5px] leading-snug text-muted-foreground"
                     >
-                      {tx(r.text.length > 150 ? `${r.text.slice(0, 148)}…` : r.text)}
+                      {said(r).length > 150 ? `${said(r).slice(0, 148)}…` : said(r)}
                       <span className="ml-1 font-mono text-[11px] whitespace-nowrap text-faint">
                         {tx(shortDate(r.date))}
                       </span>
