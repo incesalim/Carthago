@@ -188,7 +188,7 @@ export default function HeatmapOverTime({ metrics, banks, periods, panel, picks,
           )}
           <BankMark ticker={bank.ticker} className="mr-2 align-middle" />
           <span className={`text-[13.5px] text-foreground ${pinIndex != null ? "font-semibold" : "font-medium"}`}>{tx(bank.name)}</span>
-          <span className="ml-1.5 text-[11.5px] tracking-wide text-faint">{tx(bank.ticker)}</span>
+          <span className="ml-1.5 text-[11.5px] tracking-wide text-faint max-sm:hidden">{tx(bank.ticker)}</span>
         </td>
         {periods.map((p) => {
           const raw = valueAt(bank.ticker, p);
@@ -294,7 +294,7 @@ export default function HeatmapOverTime({ metrics, banks, periods, panel, picks,
           style={{ width: `max(100%, ${230 + periods.length * 62 + 92}px)` }}
         >
           <colgroup>
-            <col className="w-[230px] max-sm:w-[150px]" />
+            <col className="w-[230px] max-sm:w-[176px]" />
             {periods.map((p) => (
               <col key={p} />
             ))}
