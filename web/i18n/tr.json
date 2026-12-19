@@ -5750,5 +5750,9 @@
   "Regulations on RRs": "Zorunlu karşılık düzenlemeleri",
   "Regulations for TL Deposit Share": "TL mevduat payı düzenlemeleri",
   "Other Regulatory Actions": "Diğer düzenleyici adımlar",
-  "The regulator's original text, in Turkish.": "Düzenleyicinin orijinal Türkçe metni."
+  "The regulator's original text, in Turkish.": "Düzenleyicinin orijinal Türkçe metni.",
+  "No better side:": "Yönsüz ölçüt:",
+  "Lower": "Daha düşük",
+  "Higher": "Daha yüksek",
+  "For these metrics a higher value is neither better nor worse, so blue only shows low to high.": "Bu ölçütlerde yüksek değer ne iyi ne kötü; mavi yalnızca düşükten yükseğe sıralar."
 }
