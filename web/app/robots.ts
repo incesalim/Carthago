@@ -11,7 +11,11 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/admin", "/api/"],
+      // The month views (?asof=YYYY-MM, ?cmp=) are copies of the same pages at
+      // an earlier month. From 2026-12-11 crawlers walked every month of every
+      // page through the ‹ › links — ~200k requests a day, each a KV/D1 cache
+      // miss — so they are closed to crawlers; every page itself stays open.
+      disallow: ["/admin", "/api/", "/*?asof=", "/*&asof=", "/*?cmp=", "/*&cmp="],
     },
     sitemap: `${BASE}/sitemap.xml`,
   };
