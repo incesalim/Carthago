@@ -28,6 +28,14 @@ DEFAULT_API_URL = "https://api.moonshot.ai/v1/chat/completions"
 DEFAULT_MODEL = "moonshot-v1-128k"
 
 
+def _body(r: requests.Response, limit: int = 300) -> str:
+    """The error body, short and on one line, for the log. Never the request."""
+    try:
+        return r.content.decode("utf-8", "replace").replace("\n", " ")[:limit]
+    except Exception:  # noqa: BLE001 — a log helper must not raise
+        return "<unreadable body>"
+
+
 def chat_completion(
     messages: list[dict[str, str]],
     *,
@@ -96,15 +104,20 @@ def chat_completion(
                 # "failed after 3 attempts: None" — the one diagnosis the
                 # message should have made obvious. Seen for real when three
                 # concurrent benches hit one pinned provider.
+                # Keep the body too: OpenRouter's 429 says WHY (account limit
+                # vs. a pinned upstream that is down). On 2026-12-19 the bare
+                # status hid that Baidu had stopped serving the model.
                 last_err = RuntimeError(
                     f"HTTP 429 rate limited by {url.split('/')[2]}"
                     + (f" (Retry-After: {r.headers['Retry-After']})"
                        if r.headers.get("Retry-After") else "")
+                    + f": {_body(r)}"
                 )
                 wait = float(r.headers.get("Retry-After", "5"))
                 time.sleep(wait)
                 continue
-            r.raise_for_status()
+            if r.status_code >= 400:
+                raise RuntimeError(f"HTTP {r.status_code} from {url.split('/')[2]}: {_body(r)}")
             # Decode as UTF-8 explicitly: Moonshot's response omits a charset,
             # so requests' r.json() guesses (often latin-1) and mangles Turkish
             # characters ("Türkiye" -> "TÃ¼rkiye"). Decode the raw bytes.

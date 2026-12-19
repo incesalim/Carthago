@@ -193,7 +193,7 @@ The hypothesis ledger (id, statement, status, materiality, confidence,
 supporting/counter evidence ids, open questions) is the model's to maintain
 and is persisted whole.
 
-Model chain: `deepseek-v4-flash` (paid, pinned @Baidu, seeded) →
+Model chain: `deepseek-v4-flash` (paid, pinned DeepInfra→Cohere, seeded) →
 `gpt-5.6-luna-pro` (paid, 1.05M context) → the free OSS chain; nemotron
 excluded (measured reasoning-leak).
 

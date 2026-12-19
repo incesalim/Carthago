@@ -119,10 +119,13 @@ jobs:
           KIMI_API_KEY: ${{ env.BRIEFING_LLM == 'deepseek-flash' && secrets.OPEN_ROUTER_API || secrets.KIMI_API_TOKEN }}
           KIMI_API_URL: ${{ env.BRIEFING_LLM == 'deepseek-flash' && 'https://openrouter.ai/api/v1/chat/completions' || '' }}
           KIMI_MODEL: ${{ env.BRIEFING_LLM == 'deepseek-flash' && 'deepseek/deepseek-v4-flash' || '' }}
-          # Pin the upstream (Baidu: best latency + throughput of 18, fp8, 100%
-          # uptime). No fallback — a bad name or an outage fails loudly rather
-          # than silently drawing a slower, pricier or JSON-incapable provider.
-          LLM_PROVIDER_ORDER: ${{ env.BRIEFING_LLM == 'deepseek-flash' && 'Baidu' || '' }}
+          # Pin the upstream to two named endpoints that both honour
+          # response_format AND seed. OpenRouter tries them in order and never a
+          # third — a bad name fails loudly rather than silently drawing a
+          # slower, pricier or JSON-incapable provider. Was Baidu alone until
+          # 2026-12-19, when Baidu stopped serving this model (0 traffic for a
+          # day on OpenRouter's endpoint list) and every call came back 429.
+          LLM_PROVIDER_ORDER: ${{ env.BRIEFING_LLM == 'deepseek-flash' && 'deepinfra/fp8,cohere/fp8' || '' }}
           LLM_ALLOW_FALLBACKS: "false"
           # Post the briefing itself to Telegram whenever the LLM actually runs.
           # Absent these, notify() no-ops to stderr — which is what keeps the

@@ -142,7 +142,7 @@ jobs:
           KIMI_API_KEY: ${{ secrets.OPEN_ROUTER_API }}
           KIMI_API_URL: https://openrouter.ai/api/v1/chat/completions
           KIMI_MODEL: deepseek/deepseek-v4-flash
-          LLM_PROVIDER_ORDER: Baidu
+          LLM_PROVIDER_ORDER: deepinfra/fp8,cohere/fp8
           LLM_ALLOW_FALLBACKS: "false"
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

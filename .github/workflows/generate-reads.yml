@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      # Head of the headline chain since 2026-08-17 (deepseek-flash @Baidu, PAID).
+      # Head of the headline chain since 2026-08-17 (deepseek-flash, PAID; pinned upstream in src/news/free_llm.py).
       # Absent this key the lane silently degrades to the free Cerebras/Groq tier
       # — the chain skips a provider it has no key for, exactly as designed, so a
       # missing secret looks like a normal run. Check the model name the script

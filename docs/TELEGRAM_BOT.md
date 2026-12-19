@@ -83,7 +83,7 @@ requires the answer be in **the same language as the question**.
 ## LLM provider chain
 
 `llm.ts` tries, in order: **OpenRouter `deepseek/deepseek-v4-flash` (pinned to the
-`Baidu` upstream, seeded) → OpenRouter `nvidia/nemotron-3-super-120b-a12b:free`
+`deepinfra/fp8` then `cohere/fp8` upstreams, seeded) → OpenRouter `nvidia/nemotron-3-super-120b-a12b:free`
 → Groq `openai/gpt-oss-120b` → Cerebras `gpt-oss-120b` → Cerebras `gemma-4-31b`**.
 
 > ⚠️ **This lane is metered since 2026-08-17.** It was free top to bottom until
@@ -92,7 +92,7 @@ requires the answer be in **the same language as the question**.
 > tokens per question** — so `BOT_GLOBAL_DAILY` (default 300) is now a spend
 > ceiling as much as an abuse ceiling: ~25M input tokens/day at the cap. The
 > static prefix is an obvious prompt-caching target and is **not** cached yet.
-> The free chain below the head is unchanged and is what a Baidu outage or an
+> The free chain below the head is unchanged and is what an upstream outage or an
 > exhausted budget falls into.
 
 ### The waitUntil trap (2026-08-01 outage, and the two fixes)
