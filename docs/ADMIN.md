@@ -1,5 +1,64 @@
 # Admin control center
 
+## Redesign around four operator questions (2026-12-19)
+
+`/admin` was rebuilt from the operator's questions instead of a list of panels:
+**what needs me, did the jobs run, is the data current, what does it cost**.
+A tab bar (`AdminHeader` in `web/app/admin/admin-ui.tsx`) joins five pages:
+
+| Tab | Route | Holds |
+|---|---|---|
+| Overview | `/admin` | verdict sentence · **Needs you** · Automatic jobs · Data on the site + What lands next · Cost and load · Readers · Audit filings · Tools |
+| Coverage | `/admin/coverage` | filing season + the audit coverage matrix (moved off the overview) |
+| Documents | `/admin/documents` | the complete-audit-documents corpus reader (moved off the overview) |
+| Signals | `/admin/signals` | unchanged workspace, now under the shared header |
+| Agents | `/admin/agents` | rebuilt: verdict, at-a-glance table, one card per agent with its run control |
+
+**Job state comes from each workflow's own run history**
+(`listWorkflowRuns(file)` → `GET /actions/workflows/{file}/runs`). The old
+Pipeline panel and Agents page read the newest 25/50 runs of the whole repo
+(`listRuns`), which CI and deploys fill, so healthy jobs showed "no runs" and
+agents with 20 runs showed "never dispatched". `listRuns` now carries a warning;
+the public `/api/pipeline/runs` still uses it (same bug class, not changed here).
+
+**The scheduled-job list is hand-authored** in `web/app/lib/admin-jobs.ts`
+(`SCHEDULED_JOBS`: label, group, crons, Turkey-time schedule text).
+`admin-jobs.test.ts` reads `.github/workflows/*.yml` and fails if a scheduled
+workflow or one of its crons is missing or different, so it cannot drift.
+A job is **failing** when its latest finished run failed (a run in progress does
+not hide that), **missed** when no run started within `MISSED_GRACE_HOURS` (24 h)
+of a cron slot — GitHub started scheduled runs 5–19 h late in December 2026 — and
+the row shows how late GitHub started the last scheduled run. A job whose latest
+run passed by hand but whose recent scheduled runs failed is shown as passing
+with a warning that the next scheduled run will tell.
+
+**Needs you** (`web/app/lib/admin-attention.ts`) lists only what will not fix
+itself: failing or missed jobs, sources that are late with no failing job to
+explain them, audit statements failing their checks (grouped per bank and
+statement, linked to Coverage), and D1 writes above 50 % / 80 % of the 50M cycle
+allowance. Empty means nothing needs the operator.
+
+**Cost and load** (`web/app/lib/cf-usage.ts`) reads Cloudflare GraphQL
+(`d1AnalyticsAdaptiveGroups` for the bddk-data database, `workersInvocationsAdaptive`
+for the `carthago` Worker) with the existing `CF_ANALYTICS_TOKEN` / `CF_ACCOUNT_TAG`;
+no new secret. The billing cycle runs from the 11th to the 10th. If the token
+cannot read a dataset the panel says "not readable" — never a zero. Billed
+amounts stay in the Cloudflare dashboard (Billing link).
+
+**Audit "missing" is split**: cells in lanes that are not built yet (under 5 %
+filled sector-wide) are counted separately from real gaps in built lanes.
+
+Removed from the overview: the Pipeline, Traffic, Filing season, Document corpus
+and Coverage matrix panels and the Presentation section (the deck's Generate PDF
+and Preview links are under Tools; the deck itself is unchanged).
+`GET /api/admin/runs` is gone (only the Pipeline panel used it).
+Small admin type was raised to the DESIGN.md floor (labels 11–12 px, nothing a
+reader needs below 13 px).
+
+Signals: two duplicates were removed from the overview topic —
+`overview:npl-streak` (same as `asset-quality:npl_ratio_streak`) and
+`overview:funding-stretch` (same as `deposits:funding-stretch`).
+
 ## Signals research workspace (2026-09-13)
 
 Choose **Signals** from the authenticated control center to open
@@ -323,10 +382,14 @@ misleading and has been corrected in code (2026-09-06).
 | D1 health queries | `web/app/lib/admin-health.ts` |
 | GitHub Actions client | `web/app/lib/github.ts` |
 | Web Analytics client | `web/app/lib/cf-analytics.ts` |
-| Page + panels + login form | `web/app/admin/{page,PipelinePanel,TrafficPanel,PurgeCacheButton,LoginForm}.tsx` |
+| Overview page + shared header + buttons + login form | `web/app/admin/{page,admin-ui,RunButton,PurgeCacheButton,LoginForm}.tsx` |
+| Scheduled jobs (roster, cron, state) | `web/app/lib/{admin-jobs,cron}.ts` |
+| Needs-you items | `web/app/lib/admin-attention.ts` |
+| Cloudflare usage (D1 + Worker) | `web/app/lib/cf-usage.ts` |
+| Coverage / Documents tabs | `web/app/admin/{coverage,documents}/page.tsx` |
 | Coverage matrix + drawer | `web/app/admin/coverage/{CoverageMatrix,CoverageDrawer,status}.{tsx,ts}` |
 | Coverage queries | `web/app/lib/coverage.ts` |
-| Runs / dispatch / coverage / purge-cache endpoints | `web/app/api/admin/{runs,dispatch,coverage,purge-cache}/route.ts` |
+| Dispatch / coverage / purge-cache endpoints | `web/app/api/admin/{dispatch,coverage,purge-cache}/route.ts` |
 | Presentation deck (route + data + HTML builder) | `web/app/api/presentation/route.ts`, `web/app/lib/presentation-data.ts`, `web/app/lib/presentation-deck.ts` |
 | Telegram webhook self-register | `web/app/api/admin/telegram-register/route.ts` |
 | Telegram bot test harness (gated by `BOT_TEST_KEY`; 404s while unset) | `web/app/api/admin/bot-ask/route.ts` |
@@ -431,10 +494,10 @@ for targeted repairs and for manual checks outside those windows.
   yet extracted — click Re-extract"; one that's been extracted but has an empty statement says
   "likely scanned-image — hand-transcribe." The drawer's **Re-extract** dispatches
   `reextract-statement.yml` for just that `bank` + `period` + `kind` + statement.
-- **Pipeline panel** — three audit cards: **Acquire audit PDFs** (`acquire-audit.yml`, no inputs),
-  **Extract audit reports** (`refresh-audit.yml`, optional bank), and **Analyst memos**
-  (`analyst-daily.yml` — detectors + grounded LLM memos, artifacts-only while the D1 write
-  freeze holds; `banks=CALIBRATE` runs the ALBRK+SKBNK feasibility pair).
+- **Run buttons** (since 2026-12-19) — **Acquire audit PDFs** (`acquire-audit.yml`, no inputs)
+  is under Tools on the overview; **Audit reports** (`refresh-audit.yml`, optional bank) is a
+  row of the Automatic jobs table; **Analyst memos** (`analyst-daily.yml`) run from
+  `/admin/agents` (`banks=CALIBRATE` runs the ALBRK+SKBNK feasibility pair).
 
 Data comes from `bank_audit_coverage` / `bank_audit_expected` / `bank_audit_statement_types`,
 rebuilt by `scripts/sync_audit_expected.py` (in both the acquire and extract workflows).
@@ -445,8 +508,8 @@ quarterly, so it reads `fresh` when every extracted partition succeeded, else `l
 ## Agents (`/admin/agents`)
 
 The register of every model-driven lane: what question each one answers and for
-whom, its workflow stage by stage, and a Run control. Linked from the control
-center header; same `requireAdmin()` gate, `noindex`.
+whom, its workflow stage by stage, and a Run control. The Agents tab of the control
+center; same `requireAdmin()` gate, `noindex`.
 
 **The roster is hand-authored** in `web/app/lib/agents-registry.ts`. One
 `AgentDef` per agent carries its audience and question, the `stages` + `edges`
@@ -558,10 +621,11 @@ Fine-grained PAT scoped to `incesalim/turkish-banking-sector`, **Actions: Read
 and write** → add as a secret named `GITHUB_DISPATCH_TOKEN` (same Variables and
 Secrets screen, or `npx wrangler secret put GITHUB_DISPATCH_TOKEN`).
 
-### 3. Cloudflare Web Analytics (optional — traffic panel)
+### 3. Cloudflare Web Analytics (optional — Readers and Cost panels)
 
-Enable Web Analytics for the site, create an account API token with **Analytics:
-Read**, then set:
+Enable Web Analytics for the site, create an account API token with **Account
+Analytics: Read** (the Cost and load panel also reads D1 and Workers analytics
+with it), then set:
 - vars `CF_ANALYTICS_SITE_TAG`, `CF_ANALYTICS_SITE_TOKEN`, `CF_ACCOUNT_TAG`
   (in `web/wrangler.jsonc`)
 - secret `CF_ANALYTICS_TOKEN`

@@ -1,296 +1,332 @@
 /**
- * /admin/agents — the agent register.
+ * /admin/agents — the model-driven lanes, read as an operator reads them:
+ * is each one working, is anyone using it, what does a run write, how to run it.
  *
- * One page answering three questions about every model-driven lane we run:
- * whose question it answers, how it works stage by stage, and what happens if
- * you press Run. Gated by requireAdmin() like /admin, and noindex.
+ * Run state comes from each agent's OWN workflow history (listWorkflowRuns).
+ * Until 2026-12-19 this page read the newest 50 runs in the whole repository,
+ * which CI and deploys fill, so agents that had run 14–20 times showed "never
+ * dispatched". The Q&A bot has no workflow; its use is read from D1 `bot_usage`.
  *
- * The roster is hand-authored in `app/lib/agents-registry.ts`; latest run state
- * is fetched here on the server so each card can render its status without a
- * client round trip. Dispatch itself is a client island per agent.
+ * The roster stays hand-authored in `app/lib/agents-registry.ts` (CI-gated
+ * against the workflows). The stage diagrams moved under "How it works".
  */
 import type { Metadata } from "next";
-import { AdminAuthError, requireAdmin } from "@/app/lib/admin-auth";
 import { AGENTS, type AgentDef } from "@/app/lib/agents-registry";
-import { GitHubNotConfigured, listRuns, type WorkflowRun } from "@/app/lib/github";
-import { relativeFromIso } from "@/app/lib/format-time";
-import { Card } from "@/app/components/ui";
-import { Colophon, SecHead } from "@/app/components/desk";
+import { GitHubNotConfigured, listWorkflowRuns, type WorkflowHistory } from "@/app/lib/github";
+import { allDirect } from "@/app/lib/db";
+import { plainDate, trDate, trWhen } from "@/app/lib/admin-format";
+import { AdminHeader, AdminSection, RunStrip, adminGate } from "../admin-ui";
 import AgentFlow from "./AgentFlow";
 import AgentRunControls from "./AgentRunControls";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Agents",
+  title: "Agents · Admin",
   robots: { index: false, follow: false },
 };
 
-const STATUS_STYLE: Record<AgentDef["status"], { text: string; dot: string; label: string }> = {
-  live: { text: "text-positive", dot: "bg-positive", label: "live" },
-  evaluation: { text: "text-warning", dot: "bg-warning", label: "evaluation" },
-  planned: { text: "text-faint", dot: "bg-context", label: "planned" },
-};
+const IDLE_DAYS = 30;
+const DAY = 86_400_000;
 
-/** What a run persists. A D1 write is a cost event and is called one. */
-const WRITES_LABEL: Record<AgentDef["writes"], string> = {
-  artifacts: "run artifacts only",
-  d1: "writes to D1",
-  none: "writes nothing",
-};
+type Outcome = "success" | "failure" | "cancelled" | "running";
 
-function Forbidden() {
-  return (
-    <main className="mx-auto max-w-md px-4 py-24">
-      <Card className="p-8 text-center">
-        <h1 className="text-lg font-semibold text-foreground">Admin not configured</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Set an <code className="rounded bg-muted px-1">ADMIN_PASSWORD</code> secret on the Worker
-          to enable the password login. See{" "}
-          <code className="rounded bg-muted px-1">docs/ADMIN.md</code>.
-        </p>
-      </Card>
-    </main>
-  );
+interface AgentState {
+  agent: AgentDef;
+  history: WorkflowHistory | null;
+  marks: { outcome: Outcome; at: string; event: string; url: string }[];
+  lastAt: string | null;
+  lastGoodAt: string | null;
+  failing: boolean;
+  idle: boolean;
 }
 
-function runLine(run: WorkflowRun | undefined) {
-  if (!run) return { text: "text-faint", dot: "bg-context", label: "no runs", detail: "never dispatched" };
-  const detail = `${relativeFromIso(run.createdAt)} · ${run.event}`;
-  if (run.status && run.status !== "completed") {
-    return { text: "text-muted-foreground", dot: "bg-context", label: run.status.replace("_", " "), detail };
-  }
-  switch (run.conclusion) {
-    case "success":
-      return { text: "text-positive", dot: "bg-positive", label: "success", detail };
-    case "failure":
-      return { text: "text-negative", dot: "bg-negative", label: "failure", detail };
-    default:
-      return { text: "text-faint", dot: "bg-context", label: run.conclusion ?? "unknown", detail };
+interface BotUse {
+  last30: number;
+  lastDay: string | null;
+  previousDay: string | null;
+  peak: { day: string; n: number } | null;
+}
+
+function outcomeOf(status: string | null, conclusion: string | null): Outcome {
+  if (status && status !== "completed") return "running";
+  if (conclusion === "success") return "success";
+  if (conclusion === "cancelled" || conclusion === "skipped") return "cancelled";
+  return "failure";
+}
+
+async function botUse(now: Date): Promise<BotUse | null> {
+  try {
+    const rows = await allDirect<{ day: string; n: number }>(
+      "SELECT day, SUM(count) AS n FROM bot_usage GROUP BY day ORDER BY day DESC LIMIT 400",
+    );
+    const since = new Date(now.getTime() - 30 * DAY).toISOString().slice(0, 10);
+    const peak = rows.reduce<{ day: string; n: number } | null>((p, r) => (!p || r.n > p.n ? r : p), null);
+    return {
+      last30: rows.filter((r) => r.day >= since).reduce((n, r) => n + r.n, 0),
+      lastDay: rows[0]?.day ?? null,
+      previousDay: rows[1]?.day ?? null,
+      peak,
+    };
+  } catch {
+    return null;
   }
 }
 
-function Meta({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="border-t border-hair pt-2">
-      <div className="font-mono text-[8.5px] uppercase tracking-[0.07em] text-muted-foreground">
-        {label}
-      </div>
-      <div className="mt-1 text-[12px] leading-relaxed text-foreground">{children}</div>
-    </div>
-  );
+function list(names: string[]): string {
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
 export default async function AgentsPage() {
-  try {
-    await requireAdmin();
-  } catch (e) {
-    if (e instanceof AdminAuthError && e.mode === "login") {
-      // The login form lives on /admin; send an unauthenticated visitor there
-      // rather than duplicating the form.
-      return (
-        <main className="mx-auto max-w-md px-4 py-24">
-          <Card className="p-8 text-center">
-            <h1 className="text-lg font-semibold text-foreground">Sign in required</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              <a href="/admin" className="text-primary hover:underline">
-                Sign in on the control center
-              </a>{" "}
-              and come back.
-            </p>
-          </Card>
-        </main>
-      );
-    }
-    return <Forbidden />;
-  }
+  const gate = await adminGate();
+  if (gate) return gate;
 
-  // Latest run per workflow. A missing token is a state to render, not an error.
-  let latest: Record<string, WorkflowRun> = {};
-  let configured = true;
-  let ghError: string | null = null;
-  const files = new Set(AGENTS.map((a) => a.workflowFile).filter(Boolean) as string[]);
-  try {
-    for (const run of await listRuns(50)) {
-      if (files.has(run.workflowFile) && !latest[run.workflowFile]) latest[run.workflowFile] = run;
-    }
-  } catch (e) {
-    if (e instanceof GitHubNotConfigured) {
-      configured = false;
-      latest = {};
-    } else {
-      ghError = e instanceof Error ? e.message : "failed to list runs";
-    }
-  }
+  const now = new Date();
+  const [histories, bot] = await Promise.all([
+    Promise.allSettled(AGENTS.map((a) => (a.workflowFile ? listWorkflowRuns(a.workflowFile, 8) : Promise.resolve(null)))),
+    botUse(now),
+  ]);
 
-  const runnable = AGENTS.filter((a) => a.workflowFile).length;
-  const record = `internal · ${AGENTS.length} agents · ${runnable} dispatchable · ${
-    AGENTS.filter((a) => a.status === "live").length
-  } live`;
+  const rejected = histories.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+  const configured = !rejected.some((r) => r.reason instanceof GitHubNotConfigured);
+  const firstError = rejected.find((r) => !(r.reason instanceof GitHubNotConfigured));
+  const ghError = firstError
+    ? firstError.reason instanceof Error ? firstError.reason.message : "GitHub request failed"
+    : null;
+
+  const states: AgentState[] = AGENTS.map((agent, i) => {
+    const r = histories[i];
+    const history: WorkflowHistory | null = r.status === "fulfilled" ? r.value : null;
+    const marks = (history?.runs ?? []).map((run) => ({
+      outcome: outcomeOf(run.status, run.conclusion),
+      at: run.createdAt,
+      event: run.event,
+      url: run.url,
+    }));
+    const finished = marks.find((m) => m.outcome === "success" || m.outcome === "failure");
+    const lastAt = agent.runtime === "worker" ? (bot?.lastDay ?? null) : (marks[0]?.at ?? null);
+    return {
+      agent,
+      history,
+      marks,
+      lastAt,
+      lastGoodAt: marks.find((m) => m.outcome === "success")?.at ?? null,
+      failing: agent.status === "live" && finished?.outcome === "failure",
+      idle: lastAt != null && now.getTime() - new Date(lastAt).getTime() > IDLE_DAYS * DAY,
+    };
+  });
+
+  // Live first, failing first within that; then evaluation.
+  const rank = (s: AgentState) => (s.agent.status === "live" ? 0 : s.agent.status === "evaluation" ? 2 : 3) - (s.failing ? 1 : 0);
+  const ordered = [...states].sort((a, b) => rank(a) - rank(b));
+
+  const failing = ordered.filter((s) => s.failing);
+  const idle = ordered.filter((s) => s.agent.runtime === "actions" && s.idle && !s.failing);
+  const sentences: string[] = [];
+  if (failing.length) {
+    const publisher = failing.find((s) => s.agent.writes === "d1");
+    sentences.push(
+      publisher && AGENTS.filter((a) => a.writes === "d1").length === 1
+        ? "The only agent that publishes is failing."
+        : `${list(failing.map((s) => s.agent.name))} ${failing.length === 1 ? "is" : "are"} failing.`,
+    );
+  }
+  if (idle.length) {
+    const latest = idle.map((s) => s.lastAt!).sort().at(-1)!;
+    sentences.push(`${list(idle.map((s) => s.agent.name))} ${idle.length === 1 ? "has" : "have"} not run since ${trDate(latest, now)}.`);
+  }
+  if (bot) sentences.push(`The Telegram bot answered ${bot.last30} ${bot.last30 === 1 ? "question" : "questions"} in the last 30 days.`);
+  const lead = failing.length ? sentences.shift()! : null;
 
   return (
-    <main className="mx-auto w-full max-w-[1200px] px-4 py-8 sm:px-6 lg:px-8">
-      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div>
-          <h1 className="text-[24px] font-bold tracking-tight text-foreground">Agents</h1>
-          <p className="mt-1.5 font-mono text-[9.5px] uppercase tracking-[0.07em] text-muted-foreground">
-            {record}
-          </p>
-        </div>
-        <a
-          href="/admin"
-          className="font-mono text-[9.5px] uppercase tracking-[0.06em] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-current"
-        >
-          ← Control center
-        </a>
-      </header>
+    <main className="mx-auto w-full max-w-[1200px] px-4 py-7 sm:px-6 lg:px-8">
+      <AdminHeader active="agents" right={<span>Checked {trWhen(now.toISOString(), now)} Turkey time</span>} />
 
-      <p className="mt-5 max-w-[70ch] text-[13px] leading-relaxed text-muted-foreground">
-        Every model-driven lane, with the question it answers and for whom. Deterministic code finds
-        and proves; the model investigates and writes; a guard decides what survives. The diagrams
-        colour those apart — where judgment enters is the thing worth seeing at a glance.
+      <p className="mt-8 max-w-[920px] text-[28px] font-semibold leading-[1.18] tracking-[-0.02em] text-foreground">
+        {lead && <span className="text-negative">{lead} </span>}
+        {sentences.join(" ") || "Every agent's latest run succeeded."}
+      </p>
+      <p className="mt-2 text-[14px] text-muted-foreground">
+        {AGENTS.length} model-driven lanes. For each: is it working, is anyone using it, what a run writes, and how to run it.
       </p>
 
       {!configured && (
-        <p className="mt-4 text-[12.5px] leading-relaxed text-muted-foreground">
-          <span className="font-medium text-foreground">GitHub control not configured.</span> Run
-          status and triggers need a token —{" "}
-          <code className="rounded bg-muted px-1 font-mono text-[11px]">
-            npx wrangler secret put GITHUB_DISPATCH_TOKEN
-          </code>
-          . The roster below still reads correctly.
+        <p className="mt-4 text-[13px] text-muted-foreground">
+          GitHub control is not configured (<code className="rounded bg-muted px-1">GITHUB_DISPATCH_TOKEN</code>), so run history is missing below.
         </p>
       )}
-      {ghError && (
-        <p className="mt-4 text-[12.5px] text-muted-foreground">
-          <span className="font-mono text-[9px] uppercase tracking-[0.06em] text-warning">
-            GitHub error
-          </span>{" "}
-          — {ghError}
-        </p>
-      )}
+      {ghError && <p className="mt-4 text-[13px] text-warning">Some run history could not be read from GitHub: {ghError}</p>}
 
-      {AGENTS.map((agent) => {
-        const st = STATUS_STYLE[agent.status];
-        const run = agent.workflowFile ? latest[agent.workflowFile] : undefined;
-        const rl = runLine(run);
-        return (
-          <section key={agent.id} className="mt-9">
-            <SecHead
-              title={agent.name}
-              meta={agent.tagline}
-              action={
-                <span className="flex items-center gap-3">
-                  <span
-                    className={`inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.06em] ${st.text}`}
-                  >
-                    <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
-                    {st.label}
-                  </span>
-                  <span className="font-mono text-[9px] uppercase tracking-[0.06em] text-faint">
-                    {agent.runtime === "actions" ? "GitHub Actions" : "Worker"}
-                  </span>
-                </span>
-              }
-              className="mb-1"
-            />
-
-            <div className="mt-2 grid gap-x-8 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-              <p className="text-[13px] leading-relaxed text-foreground">
-                <span className="font-mono text-[8.5px] uppercase tracking-[0.07em] text-muted-foreground">
-                  Answers
-                </span>
-                <br />
-                {agent.question}
-              </p>
-              <p className="text-[13px] leading-relaxed text-foreground">
-                <span className="font-mono text-[8.5px] uppercase tracking-[0.07em] text-muted-foreground">
-                  For
-                </span>
-                <br />
-                {agent.audience}
-              </p>
-            </div>
-
-            <AgentFlow stages={agent.stages} edges={agent.edges} />
-
-            <div className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-3">
-              <Meta label="Models">{agent.models}</Meta>
-              <Meta label="What proves it">{agent.guardrail}</Meta>
-              <Meta label="Output">
-                <ul className="space-y-0.5">
-                  {agent.outputs.map((o) => (
-                    <li key={o} className="font-mono text-[10.5px] text-muted-foreground">
-                      {o}
-                    </li>
-                  ))}
-                </ul>
-              </Meta>
-            </div>
-
-            {agent.notes && agent.notes.length > 0 && (
-              <ul className="mt-3 space-y-1">
-                {agent.notes.map((n) => (
-                  <li key={n} className="text-[12px] leading-relaxed text-muted-foreground">
-                    — {n}
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-hair pt-3">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                <span
-                  className={`inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.05em] ${rl.text}`}
+      <AdminSection title="At a glance" question="run history from GitHub Actions · bot use from D1" className="mt-9">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[820px] border-collapse text-left">
+            <thead>
+              <tr className="border-b border-border text-[12px] text-faint">
+                <th className="py-2 pr-3 font-medium">Agent</th>
+                <th className="py-2 pr-3 font-medium">What it produces</th>
+                <th className="py-2 pr-3 font-medium">Last 8 runs</th>
+                <th className="py-2 pr-3 font-medium">Last run</th>
+                <th className="py-2 font-medium">Writes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ordered.map((s) => (
+                <tr
+                  key={s.agent.id}
+                  className={`border-b border-hair align-top text-[13.5px] ${s.failing ? "bg-negative/[0.05] shadow-[inset_3px_0_0_var(--negative)]" : ""}`}
                 >
-                  <span className={`h-1.5 w-1.5 rounded-full ${rl.dot}`} />
-                  {rl.label}
-                </span>
-                <span className="font-mono text-[10.5px] text-muted-foreground">
-                  {rl.detail}
-                  {run && (
+                  <td className={`py-2.5 pr-3 ${s.failing ? "pl-3" : ""}`}>
+                    <a href={`#${s.agent.id}`} className="font-semibold text-foreground hover:underline">{s.agent.name}</a>
+                    <div className="mt-0.5 text-[12px] text-faint">
+                      {s.agent.status === "evaluation" ? "in evaluation · " : ""}
+                      {s.agent.runtime === "worker" ? "answers per message" : s.agent.workflowFile === "summarize-regulations.yml" ? "weekly, Sunday 09:00" : "manual"}
+                    </div>
+                  </td>
+                  <td className="py-2.5 pr-3 text-foreground">{s.agent.tagline}</td>
+                  <td className="py-2.5 pr-3">
+                    {s.agent.runtime === "worker" ? (
+                      <span className="text-[12px] text-faint">no runs; it answers per message</span>
+                    ) : (
+                      <RunStrip marks={[...s.marks].reverse()} />
+                    )}
+                  </td>
+                  <td className="py-2.5 pr-3">
+                    {s.agent.runtime === "worker" ? (
+                      bot ? (
+                        <>
+                          <span className="text-foreground">{bot.lastDay ? plainDate(bot.lastDay, false) : "never"}</span>
+                          <div className="mt-0.5 text-[12px] text-faint">
+                            {bot.last30} {bot.last30 === 1 ? "question" : "questions"} in 30 days
+                            {bot.previousDay ? ` · before that ${plainDate(bot.previousDay, false)}` : ""}
+                          </div>
+                        </>
+                      ) : (
+                        <span className="text-faint">usage not readable</span>
+                      )
+                    ) : s.marks[0] ? (
+                      <>
+                        <a
+                          href={s.marks[0].url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className={`hover:underline ${s.marks[0].outcome === "success" ? "text-positive" : s.marks[0].outcome === "failure" ? "text-negative" : "text-muted-foreground"}`}
+                        >
+                          {s.marks[0].outcome === "success" ? "✓ " : s.marks[0].outcome === "failure" ? "✗ " : ""}
+                          {trWhen(s.marks[0].at, now)}
+                        </a>
+                        {s.marks[0].event !== "schedule" && <span className="ml-1 text-[12px] text-faint">manual</span>}
+                        <div className="mt-0.5 text-[12px] text-faint">
+                          {s.failing && s.lastGoodAt ? `last good ${trDate(s.lastGoodAt, now)} · ` : ""}
+                          {s.history?.totalCount ?? 0} runs in all
+                        </div>
+                      </>
+                    ) : (
+                      <span className="text-faint">never run</span>
+                    )}
+                  </td>
+                  <td className={`py-2.5 ${s.agent.writes === "d1" ? "font-semibold text-warning" : "text-foreground"}`}>
+                    {s.agent.writes === "d1" ? "D1, publishes" : s.agent.writes === "artifacts" ? "files only" : "nothing"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-[12px] text-faint">
+          Grey in a strip is a cancelled run. A red memo run can be its figure guard doing its job, so red
+          means &ldquo;read the log&rdquo;, not always &ldquo;broken&rdquo;. Model spend per run is not recorded anywhere yet.
+        </p>
+      </AdminSection>
+
+      <AdminSection title="Agents" question="what each one is for, and how to run it">
+        {ordered.map((s, i) => {
+          const a = s.agent;
+          const stateWord = s.failing
+            ? { t: `Failing · last good ${s.lastGoodAt ? trDate(s.lastGoodAt, now) : "not in the last 8 runs"}`, c: "text-negative" }
+            : a.runtime === "worker" && bot && bot.last30 < 10
+              ? { t: "Live · barely used", c: "text-muted-foreground" }
+              : s.idle && s.lastAt
+                ? { t: `${a.status === "evaluation" ? "In evaluation · " : ""}idle since ${trDate(s.lastAt, now)}`, c: "text-muted-foreground" }
+                : { t: a.status === "evaluation" ? "In evaluation" : "Live", c: "text-positive" };
+          return (
+            <article
+              key={a.id}
+              id={a.id}
+              className={`grid scroll-mt-6 grid-cols-1 gap-x-10 gap-y-4 py-5 lg:grid-cols-[minmax(0,1fr)_340px] ${i < ordered.length - 1 ? "border-b border-hair" : ""}`}
+            >
+              <div>
+                <h3 className="flex flex-wrap items-baseline gap-x-3 text-[18px] font-semibold text-foreground">
+                  {a.name}
+                  <span className={`text-[12px] font-semibold ${stateWord.c}`}>{stateWord.t}</span>
+                </h3>
+                <dl className="mt-3 grid grid-cols-[130px_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[13.5px] leading-relaxed">
+                  <dt className="text-faint">Answers</dt>
+                  <dd className="text-foreground">{a.question}</dd>
+                  <dt className="text-faint">For</dt>
+                  <dd className="text-foreground">{a.audience}</dd>
+                  {a.runtime === "worker" && bot?.peak && (
                     <>
-                      {" · "}
-                      <a
-                        href={run.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-primary hover:underline"
-                      >
-                        view run
-                      </a>
+                      <dt className="text-faint">Use</dt>
+                      <dd className="text-foreground">
+                        {bot.last30} in the last 30 days; busiest day {plainDate(bot.peak.day, false)} {bot.peak.day.slice(0, 4)} with {bot.peak.n}.
+                      </dd>
                     </>
                   )}
-                </span>
-                <span
-                  className={`font-mono text-[9px] uppercase tracking-[0.05em] ${
-                    agent.writes === "d1" ? "text-warning" : "text-faint"
-                  }`}
-                >
-                  {WRITES_LABEL[agent.writes]}
-                </span>
-                {agent.docs && (
-                  <span className="font-mono text-[10.5px] text-faint">{agent.docs}</span>
+                  {s.failing && s.marks[0] && (
+                    <>
+                      <dt className="text-faint">Last failure</dt>
+                      <dd className="text-foreground">
+                        {trWhen(s.marks[0].at, now)}.{" "}
+                        <a href={s.marks[0].url} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-2">Open the log</a>
+                      </dd>
+                    </>
+                  )}
+                  <dt className="text-faint">What proves it</dt>
+                  <dd className="text-foreground">{a.guardrail}</dd>
+                  <dt className="text-faint">Models</dt>
+                  <dd className="text-foreground">{a.models}</dd>
+                </dl>
+                <details className="mt-3 text-[13px]">
+                  <summary className="cursor-pointer text-primary">How it works</summary>
+                  <AgentFlow stages={a.stages} edges={a.edges} />
+                  <div className="mt-3 text-[12px] text-faint">Output</div>
+                  <ul className="mt-1 space-y-0.5">
+                    {a.outputs.map((o) => (
+                      <li key={o} className="text-[13px] text-muted-foreground">{o}</li>
+                    ))}
+                  </ul>
+                  {a.notes && a.notes.length > 0 && (
+                    <ul className="mt-3 space-y-1">
+                      {a.notes.map((n) => (
+                        <li key={n} className="text-[13px] leading-relaxed text-muted-foreground">— {n}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {a.docs && <p className="mt-2 text-[12px] text-faint">More in {a.docs}</p>}
+                </details>
+              </div>
+              <div>
+                {a.workflowFile ? (
+                  <AgentRunControls agent={a} disabled={!configured} />
+                ) : (
+                  <div className="rounded-lg bg-background p-4 text-[13px] leading-relaxed text-muted-foreground">
+                    <div className="mb-1 font-semibold text-foreground">Nothing to run</div>
+                    It answers each message inside the Worker. Ask it on Telegram; the How it works notes
+                    show how to test it with a full query trace.
+                  </div>
                 )}
               </div>
+            </article>
+          );
+        })}
+      </AdminSection>
 
-              {agent.workflowFile ? (
-                <AgentRunControls agent={agent} disabled={!configured} />
-              ) : (
-                <span className="text-[12px] text-faint">
-                  Runs per request in the Worker — nothing to dispatch.
-                </span>
-              )}
-            </div>
-          </section>
-        );
-      })}
-
-      <Colophon>
-        Internal agent register · roster hand-authored in app/lib/agents-registry.ts and CI-gated
-        against .github/workflows · run status from GitHub Actions · dispatch is admin-gated and
-        validated against each agent&rsquo;s declared inputs
-      </Colophon>
+      <footer className="mt-12 border-t border-hair pt-3 text-[12px] leading-relaxed text-faint">
+        Roster hand-authored in app/lib/agents-registry.ts and CI-gated against .github/workflows. Run
+        history from each agent&rsquo;s own GitHub Actions workflow; dispatch is admin-gated and checked
+        against each agent&rsquo;s declared inputs.
+      </footer>
     </main>
   );
 }

@@ -246,7 +246,7 @@ async function auditSource(db: DB): Promise<SourceHealth> {
     ageHours: hoursSince(agg?.last_refresh),
     cadenceHours: WEEK,
     status,
-    note: `${n.toLocaleString("en-US")} filings · balance sheet and income statement extraction`,
+    note: `${n.toLocaleString("en-US")} filings${(agg?.failed ?? 0) > 0 ? ` · ${agg?.failed} failed core extraction` : ""}`,
   };
 }
 

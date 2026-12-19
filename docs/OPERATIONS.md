@@ -1686,7 +1686,7 @@ degrades gracefully when its key is unset:
 | `ADMIN_PASSWORD` | unlocks `/admin` (password login) — **required to open /admin** |
 | `ADMIN_DEV_BYPASS` | skips `/admin` auth for local dev — **never set in production** |
 | `GITHUB_DISPATCH_TOKEN` | `/admin` run status + trigger buttons (fine-grained PAT, Actions: read+write) |
-| `CF_ANALYTICS_TOKEN` | `/admin` traffic panel (optional) |
+| `CF_ANALYTICS_TOKEN` | `/admin` Readers and Cost panels (optional; Account Analytics: Read) |
 | `TELEGRAM_BOT_TOKEN` | the Q&A bot's Telegram API calls |
 | `TELEGRAM_WEBHOOK_SECRET` | matched against the `setWebhook` secret_token on every update |
 | `OPEN_ROUTER_API` (or `OPENROUTER_API_KEY`) | **the bot's primary LLM provider** — OpenRouter. Serves BOTH the head of the chain (`deepseek/deepseek-v4-flash`, PAID, pinned to `deepinfra/fp8` then `cohere/fp8` (Baidu until 2026-12-19), primary since 2026-08-17) and the free nemotron behind it. ⚠️ The identically-named **Actions** secret does not reach the Worker; set it separately with `wrangler secret put OPEN_ROUTER_API`. While unset BOTH OpenRouter providers are skipped and the chain starts at Groq, so the bot keeps answering — for free, on a weaker model, with nothing announcing the downgrade. ⚠️ The `:free` suffix on the nemotron id is load-bearing: the paid twin is a different id and would bill |
@@ -1698,7 +1698,7 @@ degrades gracefully when its key is unset:
 | `APP_API_DISABLED` | kill switch for the mobile app's `/api/app/v1` API. **Separate from `PUBLIC_API_DISABLED` on purpose** — that one sheds third-party load in an incident, and reusing it would black out every installed app at the same moment. Setting this 503s the app while the website and public API stay up |
 
 Bot detail: [TELEGRAM_BOT.md](TELEGRAM_BOT.md). Public API: [API.md](API.md). Non-secret vars live in
-`web/wrangler.jsonc`: `CF_ANALYTICS_SITE_TAG` (the traffic panel's GraphQL
+`web/wrangler.jsonc`: `CF_ANALYTICS_SITE_TAG` (the Readers panel's GraphQL
 filter), `CF_ANALYTICS_SITE_TOKEN` (the public client-beacon token),
 `CF_ACCOUNT_TAG`, `GA_MEASUREMENT_ID`
 (the Google Analytics 4 gtag.js measurement ID, `G-…`; the tag is only emitted

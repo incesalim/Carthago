@@ -73,7 +73,7 @@ export default function PurgeCacheButton() {
       onClick={() => void purge()}
       disabled={busy}
       title="Clear the dashboard's KV cache so a just-refreshed source appears in the graphs without waiting for the 12h cache window."
-      className="font-mono text-[9.5px] uppercase tracking-[0.06em] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-current disabled:opacity-50"
+      className="text-[13px] text-primary hover:underline disabled:opacity-50"
     >
       {busy ? "Purging…" : "Purge cache"}
     </button>

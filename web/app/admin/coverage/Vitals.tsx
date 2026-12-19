@@ -40,7 +40,7 @@ export default function Vitals({
   const deltas = trendDeltas(vitals?.trend ?? []);
 
   return (
-    <p className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[10px] uppercase tracking-[0.04em]">
+    <p className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[12px] uppercase tracking-[0.04em]">
       <span className="text-negative">
         <span className="font-semibold">{error}</span> errors
       </span>

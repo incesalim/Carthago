@@ -15,16 +15,16 @@ function sourceIds(node: LayoutNode): string[] {
 
 function SourceElements({ elements, raw = false }: { elements: Narrative[]; raw?: boolean }) {
   return <div className="border-b border-border py-3">
-    <div className="flex flex-wrap gap-x-3 text-[10px] text-faint">
+    <div className="flex flex-wrap gap-x-3 text-[12px] text-faint">
       {elements.map((element) => <span key={element.id} className="font-mono"
         title={`Source spans: ${element.span_ids.join(", ")}`}>{element.id}</span>)}
       {raw && <span>{elements[0].kind.replaceAll("_", " ")}</span>}
     </div>
-    {raw && elements[0].heading_path.length > 0 && <p className="mt-1 text-[10px] text-muted-foreground">
+    {raw && elements[0].heading_path.length > 0 && <p className="mt-1 text-[12px] text-muted-foreground">
       {elements[0].heading_path.map((heading) => heading.text).join(" / ")}</p>}
-    {elements.some((element) => element.table_ids.length > 0) && <p className="mt-1 text-[10px] text-faint">
+    {elements.some((element) => element.table_ids.length > 0) && <p className="mt-1 text-[12px] text-faint">
       Table: {[...new Set(elements.flatMap((element) => element.table_ids))].join(", ")}</p>}
-    {elements.some((element) => element.candidate_table_ids?.length) && <p className="mt-1 text-[10px] text-faint">
+    {elements.some((element) => element.candidate_table_ids?.length) && <p className="mt-1 text-[12px] text-faint">
       Overlapping table candidates: {[...new Set(elements.flatMap((element) => element.candidate_table_ids ?? []))].join(", ")}</p>}
     <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed">{elements.map((element) => raw ? element.text : element.text.trim()).join(" ")}</p>
   </div>;

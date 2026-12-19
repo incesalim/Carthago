@@ -109,7 +109,7 @@ at the gate.
 
 From `/admin/agents` — the agent register, which carries both analyst lanes with
 their inputs, stage diagrams and a Run control (see [ADMIN.md](ADMIN.md)) — or
-`/admin` → Pipeline panel → **Analyst memos**, or:
+or:
 
 ```
 gh workflow run analyst-daily.yml -f banks=GARAN -f period=2026Q1 -f kind=consolidated

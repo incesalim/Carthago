@@ -1,15 +1,12 @@
-import { cpiFromIndex, streak, type Pt } from "../desk";
+import { cpiFromIndex, type Pt } from "../desk";
 import { realRate } from "../real-terms";
-import { LDR_PUBLISHED } from "../ldr";
 import { CAR_TARGET } from "../capital-thresholds";
 import { signalState, signalText as text, type SectorSignal, type SignalFact } from "./types";
 
 export interface OverviewSignalInputs {
   roe: Pt[];
   cpiAverage: Pt[];
-  npl: Pt[];
   car: Pt[];
-  ldr: Pt[];
 }
 
 const finite = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value);
@@ -36,9 +33,14 @@ export function overviewCpiAverage(raw: { period_date: string; value: number | n
   }));
 }
 
-/** Four legacy overview rules, with explicit availability and observation dates. */
+/**
+ * Two overview rules, with explicit availability and observation dates.
+ * The NPL-streak and all-currency loan/deposit rules were removed on 2026-12-19:
+ * they duplicated `asset-quality:npl_ratio_streak` and `deposits:funding-stretch`
+ * (same BDDK series, same thresholds), so the signals list showed each twice.
+ */
 export function evaluateOverviewSignals(input: OverviewSignalInputs): SectorSignal[] {
-  const roe = monthly(input.roe), cpi = monthly(input.cpiAverage), npl = monthly(input.npl), car = monthly(input.car), ldr = monthly(input.ldr);
+  const roe = monthly(input.roe), cpi = monthly(input.cpiAverage), car = monthly(input.car);
   const source = text("BDDK monthly bulletin; published banking-sector ratios.", "BDDK aylık bülteni; yayımlanan bankacılık sektörü oranları.");
   const unavailable = text("The observations needed to evaluate this criterion are not available.", "Bu ölçütü değerlendirmek için gereken gözlemler mevcut değil.");
   const fact = (key: string, en: string, tr: string, value: number | null | undefined, unit: SignalFact["unit"], asOf: string | null): SignalFact => ({ key, label: text(en, tr), value: finite(value) ? value : null, unit, asOf });
@@ -51,23 +53,10 @@ export function evaluateOverviewSignals(input: OverviewSignalInputs): SectorSign
   const realRoe = realRate(roePoint?.value ?? null, cpiPoint?.value ?? null);
   const realAvailable = finite(realRoe);
 
-  const nplDate = latest(npl)?.period ?? null;
-  const nplWindow: Pt[] = [];
-  for (let i = npl.length - 1; i >= 0; i--) {
-    const row = npl[i];
-    if (!finite(row.value) || (nplWindow.length > 0 && row.period !== monthBefore(nplWindow[0].period, 1))) break;
-    nplWindow.unshift(row);
-  }
-  const nplAvailable = nplWindow.length >= 7;
-  const nplRun = nplAvailable ? streak(nplWindow, "up") : null;
-  const nplStart = nplRun != null ? nplWindow.at(-1 - nplRun) : undefined;
-  const nplNow = latest(npl)?.value ?? null;
-
   const carPoint = latest(car), carDate = carPoint?.period ?? null;
   const carPrior = carDate ? car.find(row => row.period === monthBefore(carDate, 12)) : undefined;
   const carChange = finite(carPoint?.value) && finite(carPrior?.value) ? carPoint.value - carPrior.value : null;
   const carBuffer = finite(carPoint?.value) ? carPoint.value - CAR_TARGET : null;
-  const ldrPoint = latest(ldr), ldrDate = ldrPoint?.period ?? null;
 
   return [
     {
@@ -86,21 +75,6 @@ export function evaluateOverviewSignals(input: OverviewSignalInputs): SectorSign
       ],
     },
     {
-      id: "overview:npl-streak", sector: "overview", state: signalState(nplAvailable, nplRun != null && nplRun >= 6),
-      title: text("Consecutive NPL-ratio increases", "Takipteki kredi oranında ardışık artış"),
-      summary: !nplAvailable ? unavailable : nplRun != null && nplRun >= 6
-        ? text("The sector NPL ratio has risen for at least six consecutive months. Quarterly Stage 2 disclosures provide additional context.", "Sektörün takipteki kredi oranı en az altı ay üst üste yükseldi. Üç aylık ikinci aşama kredi açıklamaları ek bağlam sağlar.")
-        : text("The latest uninterrupted rise in the sector NPL ratio is shorter than six months.", "Sektörün takipteki kredi oranındaki son kesintisiz artış dönemi altı aydan kısa."),
-      criterion: text("At least six consecutive strictly positive monthly changes in the sector NPL ratio. Seven consecutive monthly observations are required; 3% is a level comparison, not the trigger.", "Sektörün takipteki kredi oranında en az altı ardışık aylık artış. Yedi ardışık aylık gözlem gerekir; %3 düzey karşılaştırmasıdır, tetikleme eşiği değildir."),
-      rule: "consecutive_rise(npl) ≥ 6m", asOf: nplDate, cadence: "monthly", source, href: "/asset-quality#npl",
-      facts: [
-        fact("consecutive-rises", "Consecutive monthly increases", "Ardışık aylık artış", nplRun, "months", nplDate),
-        fact("npl-start", "NPL ratio at start of the run", "Artış dönemi başındaki takipteki kredi oranı", nplStart?.value, "percent", nplStart?.period ?? null),
-        fact("npl-current", "Latest NPL ratio", "Son takipteki kredi oranı", nplNow, "percent", nplDate),
-        fact("level-reference", "NPL level reference", "Takipteki kredi oranı düzey referansı", 3, "percent", nplDate),
-      ],
-    },
-    {
       id: "overview:car-drift", sector: "overview", state: signalState(carChange != null, carChange != null && carChange < -0.5),
       title: text("Annual change in capital adequacy", "Sermaye yeterliliğinde yıllık değişim"),
       summary: carChange == null ? unavailable : carChange < -0.5
@@ -115,28 +89,14 @@ export function evaluateOverviewSignals(input: OverviewSignalInputs): SectorSign
         fact("capital-buffer", "Buffer over the 12% target", "%12 hedef üzerindeki tampon", carBuffer, "pp", carDate),
       ],
     },
-    {
-      id: "overview:funding-stretch", sector: "overview", state: signalState(finite(ldrPoint?.value), finite(ldrPoint?.value) && ldrPoint.value > LDR_PUBLISHED.line),
-      title: text("Loan-to-deposit ratio, all currencies", "Kredi/mevduat oranı, tüm para birimleri"),
-      summary: !finite(ldrPoint?.value) ? unavailable : ldrPoint.value > LDR_PUBLISHED.line
-        ? text("The published sector loan-to-deposit ratio exceeds 100%. The weekly TL-only funding ratio is a separate measure.", "Yayımlanmış sektör kredi/mevduat oranı %100'ü aşıyor. Haftalık TL kredi/mevduat oranı ayrı bir ölçüdür.")
-        : text("The published sector loan-to-deposit ratio is at or below 100%.", "Yayımlanmış sektör kredi/mevduat oranı %100 düzeyinde veya altında."),
-      criterion: text("BDDK's published monthly sector loan-to-deposit ratio, including TL and foreign currency, is above 100%.", "BDDK'nın yayımladığı, TL ve yabancı para kalemlerini içeren aylık sektör kredi/mevduat oranı %100'ün üzerinde."),
-      rule: LDR_PUBLISHED.rule, asOf: ldrDate, cadence: "monthly",
-      source: text(LDR_PUBLISHED.basis, "BDDK yayımlanmış sektör oranı; aylık, tüm para birimleri."), href: "/deposits#loan-funding",
-      facts: [
-        fact("loan-deposit", "Published loan-to-deposit ratio, TL+FC", "Yayımlanmış kredi/mevduat oranı, TL+YP", ldrPoint?.value, "percent", ldrDate),
-        fact("reference", "Comparison threshold", "Karşılaştırma eşiği", LDR_PUBLISHED.line, "percent", ldrDate),
-      ],
-    },
   ];
 }
 
 export async function loadOverviewSignals(): Promise<SectorSignal[]> {
-  const { ratioRoe, ratioNpl, ratioCar, ratioLdr, evdsSeries, BANK_TYPES } = await import("../metrics");
+  const { ratioRoe, ratioCar, evdsSeries, BANK_TYPES } = await import("../metrics");
   const sector = [BANK_TYPES.SECTOR];
-  const [roe, npl, car, ldr, cpi] = await Promise.all([
-    ratioRoe(sector), ratioNpl(sector), ratioCar(sector), ratioLdr(sector), evdsSeries("TP.TUKFIY2025.GENEL", 10),
+  const [roe, car, cpi] = await Promise.all([
+    ratioRoe(sector), ratioCar(sector), evdsSeries("TP.TUKFIY2025.GENEL", 10),
   ]);
-  return evaluateOverviewSignals({ roe, npl, car, ldr, cpiAverage: overviewCpiAverage(cpi) });
+  return evaluateOverviewSignals({ roe, car, cpiAverage: overviewCpiAverage(cpi) });
 }

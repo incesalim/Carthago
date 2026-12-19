@@ -36,7 +36,7 @@ function KindChips({ bank }: { bank: BankFiling }) {
         <span
           key={kind}
           title={`${kind}: ${KIND_STATE_WORD[state]}`}
-          className={`font-mono text-[8.5px] uppercase tracking-[0.06em] ${KIND_STATE_STYLE[state]}`}
+          className={`font-mono text-[11px] uppercase tracking-[0.06em] ${KIND_STATE_STYLE[state]}`}
         >
           {KIND_SHORT[kind] ?? kind}
           {state === "failed" ? " ✕" : state === "extracted" ? " ✓" : ""}
@@ -51,13 +51,13 @@ function BankRow({ bank }: { bank: BankFiling }) {
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-hair py-1.5 last:border-b-0">
       <div className="flex items-baseline gap-2">
         <span className="text-[12.5px] text-foreground">{bank.name}</span>
-        <span className="font-mono text-[9px] uppercase tracking-[0.06em] text-faint">
+        <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-faint">
           {bank.ticker}
         </span>
       </div>
       <div className="flex items-baseline gap-4">
         {bank.resultsAt && (
-          <span className="text-[10.5px] text-muted-foreground">
+          <span className="text-[12px] text-muted-foreground">
             results on{" "}
             {bank.resultsUrl ? (
               <a
@@ -94,14 +94,14 @@ function Group({
   return (
     <div className="mt-4 first:mt-0">
       <div className="flex items-baseline gap-2">
-        <h3 className="font-mono text-[9px] uppercase tracking-[0.07em] text-muted-foreground">
+        <h3 className="font-mono text-[11px] uppercase tracking-[0.07em] text-muted-foreground">
           {title}
         </h3>
-        <span className="font-mono text-[9px] tabular-nums text-faint">{banks.length}</span>
+        <span className="font-mono text-[11px] tabular-nums text-faint">{banks.length}</span>
       </div>
-      {hint && <p className="mt-0.5 text-[9.5px] leading-snug text-faint">{hint}</p>}
+      {hint && <p className="mt-0.5 text-[12px] leading-snug text-faint">{hint}</p>}
       {compact ? (
-        <p className="mt-1.5 font-mono text-[9.5px] uppercase leading-relaxed tracking-[0.05em] text-muted-foreground">
+        <p className="mt-1.5 font-mono text-[12px] uppercase leading-relaxed tracking-[0.05em] text-muted-foreground">
           {banks.map((b) => b.ticker).join(" · ")}
         </p>
       ) : (
@@ -136,7 +136,7 @@ export default function FilingSeason({ report }: { report: FilingSeasonReport })
   return (
     <div>
       <SecHead title="Filing season" meta={meta} className="mb-1.5" />
-      <p className="mb-2 font-mono text-[9.5px] uppercase tracking-[0.06em] tabular-nums text-muted-foreground">
+      <p className="mb-2 font-mono text-[12px] uppercase tracking-[0.06em] tabular-nums text-muted-foreground">
         {summary}
       </p>
 

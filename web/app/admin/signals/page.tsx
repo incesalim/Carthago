@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AdminAuthError, requireAdmin } from "../../lib/admin-auth";
 import { loadSignalSnapshot } from "../../lib/sector-signals";
 import SignalsView from "./SignalsView";
+import { AdminHeader } from "../admin-ui";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata() {
@@ -23,5 +24,5 @@ export default async function SignalsPage() {
     throw error;
   }
   const [snapshot, locale] = await Promise.all([loadSignalSnapshot(), getLocale()]);
-  return <SignalsView snapshot={snapshot} locale={locale} />;
+  return <SignalsView snapshot={snapshot} locale={locale} nav={<AdminHeader active="signals" />} />;
 }

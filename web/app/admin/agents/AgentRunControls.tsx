@@ -76,15 +76,19 @@ export default function AgentRunControls({
   }
 
   const field =
-    "h-6 rounded border border-border bg-transparent px-1.5 font-mono text-[10px] text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50";
+    "h-8 w-full rounded-md border border-border bg-card px-2 text-[13px] text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50";
 
   return (
-    <div className="flex flex-wrap items-end gap-x-3 gap-y-2 justify-self-end">
+    <div className="rounded-lg bg-background p-4">
+      <div className="text-[13px] font-semibold text-foreground">Run</div>
+      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2.5">
       {agent.inputs.map((input) => (
-        <label key={input.name} className="flex flex-col gap-1" title={input.help}>
-          <span className="font-mono text-[8.5px] uppercase tracking-[0.06em] text-muted-foreground">
-            {input.label}
-          </span>
+        <label
+          key={input.name}
+          className={`flex flex-col gap-1 ${input.type === "text" && (input.placeholder?.length ?? 0) > 12 ? "col-span-2" : ""}`}
+          title={input.help}
+        >
+          <span className="text-[12px] text-faint">{input.label}</span>
           {input.type === "choice" ? (
             <select
               aria-label={input.label}
@@ -118,20 +122,25 @@ export default function AgentRunControls({
               placeholder={input.placeholder}
               onChange={(e) => set(input.name, e.target.value)}
               disabled={disabled || busy}
-              size={Math.max(8, (input.placeholder?.length ?? 10) - 1)}
               className={field}
             />
           )}
         </label>
       ))}
-      <button
-        type="button"
-        onClick={() => void run()}
-        disabled={disabled || busy}
-        className="font-mono text-[9.5px] uppercase tracking-[0.06em] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-current disabled:opacity-40"
-      >
-        {busy ? "Dispatching…" : "Run"}
-      </button>
+      </div>
+      <div className="mt-3.5 flex items-center justify-between gap-3">
+        <span className={`text-[12px] ${agent.writes === "d1" ? "font-semibold text-warning" : "text-faint"}`}>
+          {agent.writes === "d1" ? "Writes to D1" : agent.writes === "artifacts" ? "Files only, nothing publishes" : "Writes nothing"}
+        </span>
+        <button
+          type="button"
+          onClick={() => void run()}
+          disabled={disabled || busy}
+          className="rounded-md bg-foreground px-4 py-1.5 text-[13px] font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-40"
+        >
+          {busy ? "Starting…" : "Run"}
+        </button>
+      </div>
     </div>
   );
 }

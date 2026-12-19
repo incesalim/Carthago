@@ -142,6 +142,9 @@ export interface WorkflowRun {
   conclusion: string | null; // success | failure | cancelled | …
   event: string;
   createdAt: string;
+  /** When GitHub queued the run. For a scheduled run, minus the cron slot, this
+   *  is how late GitHub started it (often hours). */
+  queuedAt: string;
   updatedAt: string;
   url: string;
 }
@@ -181,6 +184,27 @@ interface RawRun {
   html_url: string;
 }
 
+function toRun(r: RawRun): WorkflowRun {
+  return {
+    id: r.id,
+    name: r.name,
+    workflowFile: (r.path ?? "").split("/").pop() ?? "",
+    status: r.status,
+    conclusion: r.conclusion,
+    event: r.event,
+    createdAt: r.run_started_at ?? r.created_at,
+    queuedAt: r.created_at,
+    updatedAt: r.updated_at,
+    url: r.html_url,
+  };
+}
+
+/**
+ * The newest runs across the WHOLE repository. ⚠️ Not a per-workflow view: CI
+ * and deploy runs fill it, so a job that ran yesterday is usually absent. The
+ * admin pages showed "no runs" / "never dispatched" for healthy jobs because
+ * of exactly that until 2026-12-19. For one job's state use `listWorkflowRuns`.
+ */
 export async function listRuns(perPage = 25): Promise<WorkflowRun[]> {
   const res = await fetch(`${API}/repos/${REPO}/actions/runs?per_page=${perPage}`, {
     headers: ghHeaders(await token()),
@@ -189,17 +213,29 @@ export async function listRuns(perPage = 25): Promise<WorkflowRun[]> {
     throw new Error(`GitHub API ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
   }
   const data = (await res.json()) as { workflow_runs?: RawRun[] };
-  return (data.workflow_runs ?? []).map((r) => ({
-    id: r.id,
-    name: r.name,
-    workflowFile: (r.path ?? "").split("/").pop() ?? "",
-    status: r.status,
-    conclusion: r.conclusion,
-    event: r.event,
-    createdAt: r.run_started_at ?? r.created_at,
-    updatedAt: r.updated_at,
-    url: r.html_url,
-  }));
+  return (data.workflow_runs ?? []).map(toRun);
+}
+
+export interface WorkflowHistory {
+  file: string;
+  /** Newest first. */
+  runs: WorkflowRun[];
+  /** Every run this workflow has ever had, not just the page returned. */
+  totalCount: number;
+}
+
+/** One workflow's own run history, newest first. */
+export async function listWorkflowRuns(file: string, perPage = 8): Promise<WorkflowHistory> {
+  const res = await fetch(
+    `${API}/repos/${REPO}/actions/workflows/${encodeURIComponent(file)}/runs?per_page=${perPage}&exclude_pull_requests=true`,
+    { headers: ghHeaders(await token()) },
+  );
+  if (!res.ok) {
+    throw new Error(`GitHub API ${res.status} for ${file}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
+  }
+  const data = (await res.json()) as { workflow_runs?: RawRun[]; total_count?: number };
+  const runs = (data.workflow_runs ?? []).map(toRun);
+  return { file, runs, totalCount: data.total_count ?? runs.length };
 }
 
 export async function dispatchWorkflow(

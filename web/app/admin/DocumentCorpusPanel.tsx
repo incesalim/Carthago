@@ -68,7 +68,7 @@ function FilingPreview({ filing }: { filing: CorpusFiling }) {
       {source && <a className="text-primary hover:underline" href={`${endpoint}?${query}&artifact=original#page=${page}`} target="_blank" rel="noreferrer">Open original PDF at page {page}</a>}
     </div>
     {filing.capture?.last_error && <p className="mt-2 text-xs text-negative">{filing.capture.last_error}</p>}
-    {source && <p className="mt-2 break-all font-mono text-[10px] text-faint">Source SHA-256: {source.pdf_sha256}</p>}
+    {source && <p className="mt-2 break-all font-mono text-[12px] text-faint">Source SHA-256: {source.pdf_sha256}</p>}
     <DocumentOriginPanel filing={id(filing)} sourceHash={source?.pdf_sha256} />
     {source && <DocumentContentReviews filing={id(filing)} sourceHash={source.pdf_sha256} />}
     {filing.capture?.structure_engine && <>
@@ -112,7 +112,7 @@ function FilingPreview({ filing }: { filing: CorpusFiling }) {
         <details className="mt-5" open={!preview.page.narrative_elements}><summary className="cursor-pointer text-xs font-semibold">All page text · {count(preview.page.text_blocks.length)} source blocks</summary>
           <p className="my-2 text-xs text-faint">Includes table text. Paragraph roles and reading order still require review.</p>
           {preview.page.text_blocks.map((block) => <div key={block.id} className="border-b border-border py-3">
-            <span className="font-mono text-[10px] text-faint">{block.id}</span>
+            <span className="font-mono text-[12px] text-faint">{block.id}</span>
             <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed">{block.text}</p>
           </div>)}
         </details>
@@ -153,7 +153,7 @@ export default function DocumentCorpusPanel() {
           ["Source preserved", catalog.summary.source_preserved], ["Structure captured", catalog.summary.structured_candidates],
           ["Fully verified", catalog.summary.semantically_verified], ["Failed", catalog.summary.failed],
           ["Needs updating", catalog.summary.stale], ["Inventory filings", catalog.summary.filings] ] as const).map(([label, value]) =>
-          <div key={label}><dt className="text-[10px] text-muted-foreground">{label}</dt><dd className="mt-1 font-mono text-xl">{count(value)}</dd></div>)}
+          <div key={label}><dt className="text-[12px] text-muted-foreground">{label}</dt><dd className="mt-1 font-mono text-xl">{count(value)}</dd></div>)}
       </dl>
       <p className="my-3 text-xs text-muted-foreground">Counts are filings, including both reporting bases. Captured structure remains unreviewed; zero fully verified is an explicit quality status.</p>
       <div className="flex flex-wrap items-center gap-4">

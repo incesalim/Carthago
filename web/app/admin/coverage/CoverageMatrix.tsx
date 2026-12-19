@@ -85,7 +85,7 @@ const fmtPeriod = (p: string) => p.replace("20", "’");
 // Desk segmented control — mono-caps, hairline box, no pills, no blue.
 const SEG = "inline-flex overflow-hidden rounded-[6px] border border-border";
 const segBtn = (active: boolean) =>
-  `px-2.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.05em] transition-colors ${
+  `px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-[0.05em] transition-colors ${
     active ? "bg-foreground/[0.08] text-foreground" : "text-muted-foreground hover:text-foreground"
   }`;
 
@@ -178,7 +178,7 @@ export default function CoverageMatrix() {
 
   useEffect(() => {
     // load() synchronously flips `loading` — the intended fetch-on-mount
-    // pattern (PipelinePanel does the same).
+    // pattern (the overview page does the same).
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
@@ -408,8 +408,8 @@ export default function CoverageMatrix() {
     );
   }
 
-  const th = "px-2 pb-1.5 text-right font-normal font-mono text-[8.5px] uppercase tracking-[0.06em] text-faint";
-  const grp = "px-0 pt-4 pb-1 font-mono text-[8.5px] uppercase tracking-[0.07em] text-muted-foreground";
+  const th = "px-2 pb-1.5 text-right font-normal font-mono text-[11px] uppercase tracking-[0.06em] text-faint";
+  const grp = "px-0 pt-4 pb-1 font-mono text-[11px] uppercase tracking-[0.07em] text-muted-foreground";
 
   const summaryTable = (
     <div className="overflow-x-auto">
@@ -455,7 +455,7 @@ export default function CoverageMatrix() {
             <button
               type="button"
               onClick={() => patchParams({ lane: null })}
-              className="font-mono text-[9px] uppercase tracking-[0.05em] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+              className="font-mono text-[11px] uppercase tracking-[0.05em] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
             >
               all lanes
             </button>
@@ -483,11 +483,11 @@ export default function CoverageMatrix() {
           onBlur={() => patchParams({ q: bankQuery || null })}
           onKeyDown={(e) => e.key === "Enter" && patchParams({ q: bankQuery || null })}
           placeholder="filter bank — e.g. GARAN, AK"
-          className="mt-2 h-7 w-full border-b border-border bg-transparent px-0.5 text-[11.5px] outline-none placeholder:text-faint focus:border-foreground"
+          className="mt-2 h-7 w-full border-b border-border bg-transparent px-0.5 text-[12.5px] outline-none placeholder:text-faint focus:border-foreground"
         />
         {topBanks.length > 1 && (
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="font-mono text-[9px] uppercase tracking-[0.04em] text-faint">top</span>
+            <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">top</span>
             {topBanks.map(([bank, n]) => (
               <button
                 key={bank}
@@ -496,7 +496,7 @@ export default function CoverageMatrix() {
                   setBankQuery(bank);
                   patchParams({ q: bank });
                 }}
-                className="font-mono text-[10px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                className="font-mono text-[12px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
                 title={`Filter to ${bank} (${n} cells)`}
               >
                 {bank} <span className="text-faint">{n}</span>
@@ -504,7 +504,7 @@ export default function CoverageMatrix() {
             ))}
           </div>
         )}
-        <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.04em] text-faint">
+        <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
           {visibleProblems.length} cell{visibleProblems.length === 1 ? "" : "s"}
           {overflow > 0 ? ` · first ${LIST_CAP}` : ""} · click to inspect / re-extract
         </p>
@@ -512,7 +512,7 @@ export default function CoverageMatrix() {
 
       <div className="max-h-[28rem] overflow-y-auto">
         {shown.length === 0 ? (
-          <p className="py-6 text-center text-[11px] text-muted-foreground">Nothing here — clean.</p>
+          <p className="py-6 text-center text-[12px] text-muted-foreground">Nothing here — clean.</p>
         ) : (
           <ul className="flex flex-col gap-1">
             {shown.map((p) => (
@@ -520,7 +520,7 @@ export default function CoverageMatrix() {
                 <button
                   type="button"
                   onClick={() => openProblem(p)}
-                  className={`w-full rounded border px-2 py-1.5 text-left text-[11.5px] transition-colors hover:ring-1 hover:ring-ring ${
+                  className={`w-full rounded border px-2 py-1.5 text-left text-[12.5px] transition-colors hover:ring-1 hover:ring-ring ${
                     p.status === "error"
                       ? "border-negative/25 bg-negative/[0.06]"
                       : "border-warning/25 bg-warning/[0.06]"
@@ -528,11 +528,11 @@ export default function CoverageMatrix() {
                 >
                   <span className="flex items-center justify-between gap-2">
                     <span className="truncate font-medium text-foreground">{p.bank_ticker}</span>
-                    <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                    <span className="shrink-0 font-mono text-[12px] text-muted-foreground">
                       {fmtPeriod(p.period)} · {KIND_TAG[p.kind] ?? p.kind}
                     </span>
                   </span>
-                  <span className="mt-0.5 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                  <span className="mt-0.5 flex items-center justify-between gap-2 text-[12px] text-muted-foreground">
                     <span className="truncate">
                       {selected === "all" ? labelOf(p.statement_type) + " · " : ""}
                       {p.status === "error"
@@ -542,7 +542,7 @@ export default function CoverageMatrix() {
                           : "no PDF"}
                     </span>
                     <span
-                      className={`shrink-0 font-mono text-[9px] uppercase tracking-[0.05em] ${
+                      className={`shrink-0 font-mono text-[11px] uppercase tracking-[0.05em] ${
                         STATUS_TONE[p.status] ?? "text-faint"
                       }`}
                     >
@@ -605,7 +605,7 @@ export default function CoverageMatrix() {
               type="button"
               onClick={() => void load()}
               disabled={loading}
-              className="font-mono text-[9.5px] uppercase tracking-[0.06em] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-current disabled:opacity-50"
+              className="font-mono text-[12px] uppercase tracking-[0.06em] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-current disabled:opacity-50"
             >
               {loading ? "Refreshing…" : "Refresh"}
             </button>
@@ -633,14 +633,14 @@ export default function CoverageMatrix() {
             <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
               <div className="min-w-0 flex-1">
                 <div className="mb-3 flex flex-wrap items-center gap-2">
-                  <label className="font-mono text-[9px] uppercase tracking-[0.05em] text-faint" htmlFor="cov-grid-lane">
+                  <label className="font-mono text-[11px] uppercase tracking-[0.05em] text-faint" htmlFor="cov-grid-lane">
                     lane
                   </label>
                   <select
                     id="cov-grid-lane"
                     value={gridLane}
                     onChange={(e) => patchParams({ lane: e.target.value })}
-                    className="h-6 rounded border border-border bg-transparent px-1.5 font-mono text-[10px] text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="h-6 rounded border border-border bg-transparent px-1.5 font-mono text-[12px] text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   >
                     {groups.map((g) => (
                       <Fragment key={g.section}>
@@ -655,7 +655,7 @@ export default function CoverageMatrix() {
                       </Fragment>
                     ))}
                   </select>
-                  <span className="font-mono text-[9px] uppercase tracking-[0.05em] text-faint">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-faint">
                     {KIND_TAG[gridKind]} · bank × period
                   </span>
                 </div>

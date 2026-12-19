@@ -70,7 +70,7 @@ export default function DocumentTablePreview({ table, context, sourceRows, notes
       {sourceRows.split_rows.some(r => r.row_group) && <p className="mt-1">A cell spans several physical rows here. This view keeps their text together in its original columns and shows each source line once. Switch this option off to inspect the original cell spans.</p>}
     </div>}
     <div className="mt-2 overflow-x-auto">
-      <table className="w-full border-collapse text-[11px]">
+      <table className="w-full border-collapse text-[12px]">
         <thead><tr className="border-b border-border text-left text-muted-foreground">
           {numeric && <th className="p-2 font-normal">Source row label</th>}
           {Array.from({ length: table.n_cols }, (_, c) => <th key={c} className="p-2 font-normal">{table.col_labels?.[c] || `Column ${c + 1}`}</th>)}

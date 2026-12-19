@@ -2,13 +2,14 @@
  * GET /api/admin/agents — the agent registry plus the latest Actions run for
  * each dispatchable one. Admin-gated.
  *
- * Mirrors /api/admin/runs: a missing GitHub token is `configured: false`, not
- * an error, so the panel renders the roster and explains what is missing
- * instead of collapsing into an error state.
+ * A missing GitHub token is `configured: false`, not an error, so a caller
+ * renders the roster and explains what is missing. Each agent's latest run is
+ * read from its OWN workflow history: the repository-wide run list is filled by
+ * CI and deploys and used to make healthy agents look "never dispatched".
  */
 import { requireAdminOr403 } from "@/app/lib/admin-auth";
 import { AGENTS } from "@/app/lib/agents-registry";
-import { GitHubNotConfigured, listRuns, type WorkflowRun } from "@/app/lib/github";
+import { GitHubNotConfigured, listWorkflowRuns, type WorkflowRun } from "@/app/lib/github";
 
 export const dynamic = "force-dynamic";
 
@@ -19,14 +20,12 @@ export async function GET() {
   const files = new Set(AGENTS.map((a) => a.workflowFile).filter(Boolean) as string[]);
 
   try {
-    // One list call covers every agent — the runs endpoint is per-repo, not
-    // per-workflow, so filtering here beats N round trips from the client.
-    const runs = (await listRuns(50)).filter((r) => files.has(r.workflowFile));
+    const histories = await Promise.all([...files].map((f) => listWorkflowRuns(f, 5)));
     const latest: Record<string, WorkflowRun> = {};
-    for (const run of runs) {
-      // listRuns returns newest-first; keep the first sighting per workflow.
-      if (!latest[run.workflowFile]) latest[run.workflowFile] = run;
-    }
+    for (const h of histories) if (h.runs[0]) latest[h.file] = h.runs[0];
+    const runs = histories
+      .flatMap((h) => h.runs)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return Response.json({ configured: true, agents: AGENTS, latest, runs: runs.slice(0, 20) });
   } catch (e) {
     if (e instanceof GitHubNotConfigured) {
