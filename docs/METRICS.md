@@ -321,8 +321,13 @@ server-side in [`valuation-data.ts`](../web/app/lib/valuation-data.ts), presets 
 | Equity beta | `cov(r_bank, r_index) / var(r_index)` | weekly returns; `bankBeta` in `valuation-data.ts` |
 | Peer P/B-vs-ROE fit | OLS `P/B = a + b·ROE` across listed banks | residual ranks rich/cheap; `regressPbOnRoe` |
 
-Caveat: book/earnings are TAS-29 hyperinflation-restated, so absolute fair
-values are indicative; the durable driver is the real (ROE − COE) spread.
+Caveat: book/earnings are **nominal**. Banks do not apply TAS-29 (BDDK
+decisions 10744, 11021 and 11340; see `data/context/turkiye_baglam.json`,
+event `2023-12-12-enflasyon-muhasebesi`), so the book is not inflation-restated
+and a real return must be computed against CPI explicitly. Absolute fair values
+are indicative; the durable driver is the (ROE − COE) spread. (The valuation
+page itself was removed with the BIST lane on 2026-08-01; `valuation.ts` is
+kept with its tests only.)
 
 ---
 
@@ -791,7 +796,7 @@ are stable across months. All values are YTD cumulative; annualize with
 | 41 | Ücret ve komisyon giderleri | **not** subtracted from fees in BBVA chart |
 | **46** | **Net ticari kar/zarar (securities trading only)** | "Trading" bucket |
 | **47** | **Net kambiyo (FX) kar/zarar** | **"Other NII" in BBVA — NOT "Trading"** |
-| 49 | Net parasal pozisyon kar/zarar | Hyperinflation monetary gain; not in "Trading" |
+| 49 | Net parasal pozisyon kar/zarar | TAS-29 monetary gain line of the BRSA template; banks do not apply TAS-29 (BDDK 10744/11021/11340), so it is 0 in practice. Not in "Trading" |
 | 50 | Toplam diğer faiz dışı gelir/gider (net) | Total non-int net — revenue denominator |
 | 52 | Vergi karşılığı | "Other/tax" bucket |
 

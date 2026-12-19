@@ -16,8 +16,11 @@
  *    (excess-return) income model, a two-stage dividend discount model, and the
  *    warranted price-to-book identity. The value driver throughout is the spread
  *    of return over the cost of equity (ROE − COE), which is broadly invariant
- *    to the nominal inflation level — the relevant caveat for Turkish banks is
- *    TAS-29 hyperinflation restatement of the book itself, surfaced in the UI.
+ *    to the nominal inflation level. Turkish bank statements are NOT TAS-29
+ *    restated: BDDK decisions 10744 (2023), 11021 (2024) and 11340 (2025,
+ *    repealing the 1.1.2025 start set by 10825) kept banks off inflation
+ *    accounting, so book and earnings are nominal and a real return has to be
+ *    taken against CPI explicitly (see data/context/turkiye_baglam.json).
  */
 
 // ---------------------------------------------------------------------------
