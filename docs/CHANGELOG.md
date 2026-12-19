@@ -6,6 +6,26 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-19 — Turkey context registry (Türkiye bağlam kaydı)
+
+Salim asked for a dated reference of Turkish policy regimes, regulations and
+structural breaks, with sources, so an analyst can tell a regulation effect from
+bank performance.
+
+- `data/context/turkiye_baglam.json`: 77 events (2005 background, 2018 → Dec
+  2026 in detail), six contiguous policy regimes from 2018-08, the EVDS policy
+  rate path and Carthago's data-coverage start dates. Every event cites Turkish
+  originals (BDDK board decisions and press PDFs, Resmî Gazete, TCMB press
+  release numbers) and is marked `dogrulandi` (issuer text read, 61) or
+  `ikincil` (16). Guide and known gaps: [TURKIYE_BAGLAM.md](TURKIYE_BAGLAM.md).
+- `tests/test_turkiye_baglam.py` guards its shape: ids, ISO dates, sort order,
+  vocabulary, at least one primary source per verified entry, no English-page
+  URLs, contiguous regimes.
+- Not wired into any code yet (analyst V2, `/regulation` are next steps). Found
+  while writing it: METRICS.md, PROJECT_STATE.md and `valuation.ts` say bank
+  statements are TAS-29 restated; BDDK decisions 10744, 11021 and 11340 say
+  banks did not apply TAS-29 for 2023–2025. Left for a separate fix.
+
 ### 2026-12-14 — Weekly chapters load their full history
 
 Salim: choosing 5Y or All in the chart-period selector showed nothing older,
