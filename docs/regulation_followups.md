@@ -2,6 +2,19 @@
 
 _Last updated: 2026-12-13_
 
+## FIXED (H): a status fact passed on someone else's word (2026-12-19)
+
+The first bilingual briefing said "One-week repo auctions were resumed on
+August 23, 2026" (DUY2026-35), although DUY2026-51 suspended them again on
+2026-11-26, and still scored 100%. `repo_suspended` was matched on a keyword
+alone, so "the easing cycle was **paused**" in the policy-rate bullet satisfied
+it, and a status fact had no stale form, so nothing stripped the resumed
+claim. **Fix:** the status word must share a line with "repo auction(s)"
+(`all_keywords`; "repo auction rate" is the policy rate and does not count),
+and a line asserting the opposite status without the current one is stale
+(`stale_all_keywords`), stripped like a superseded number. A transition naming
+both statuses stays.
+
 ## FIXED (G): the gate froze the page for seven weeks (2026-11-01 → 2026-12-13)
 
 **Symptom.** `summarize-regulations.yml` failed every Sunday from 2026-11-01
