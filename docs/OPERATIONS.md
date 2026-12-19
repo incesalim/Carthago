@@ -1086,6 +1086,19 @@ Billing → Billable usage and on D1 → bddk-data → Overview (the Queries tab
 and Cloudflare's index recommendations). A new query-string view on a public
 page needs the same robots line.
 
+Two **zone settings** (dashboard only; the repo's API token cannot read them)
+carry the rest, both set 2026-12-19 at the owner's direction:
+- **AI Crawl Control → Security:** every AI crawler, AI search, AI assistant
+  and agent is blocked (GPTBot, OAI-SearchBot, ClaudeBot, Amazonbot, Applebot,
+  Perplexity, Meta and the rest). Search-engine crawlers (Googlebot, BingBot)
+  and archivers stay allowed. Undo by switching the toggles off there.
+- **Security rules → custom rule "Challenge month views (asof/cmp)":**
+  `(http.request.uri.query contains "asof=" or http.request.uri.query contains "cmp=") and not starts_with(http.request.uri.path, "/api/")`
+  → Managed Challenge. Crawlers posing as browsers on rotating IPs ignored
+  robots.txt and kept walking the month views; a real browser passes the check
+  without a click. A client-side month change whose RSC fetch is challenged
+  falls back to a full page load, which then passes.
+
 ### D1 write budget
 
 D1 bills **rows written**: the Workers Paid plan includes 50 million a month and
