@@ -6,6 +6,25 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-19 — Turkey context registry: global events, profile, data notes
+
+Salim asked how the registry compares with BIS MaRCo's knowledge base (which
+ships as an empty template) and said the context cannot ignore global
+developments, while staying simple for the analyst agent.
+
+- 8 global events in the same `events` list and schema, titled "Küresel:",
+  admitted only with a transmission channel to Turkish banking shown in a TCMB
+  MPC summary or a series we hold (Brent, banks' external debt, non-resident
+  flows). Fed/ECB decisions cite the institution's own release (new source type
+  `yabanci_kurum`); Turkish issuers stay Turkish-only (test-enforced).
+- `profile`: seven sourced lines on Turkey's structure (policy framework,
+  administrative steering of credit, nominal accounting, dollarisation,
+  external funding, energy imports, bank groups), MaRCo's economy-profile
+  idea kept to what an analyst needs.
+- `data_coverage` gains four data notes (units, sector-level rates, P&L row
+  numbering, null ≠ 0). No concept→series map: the EVDS registry and
+  METRICS.md already hold it, a copy would drift.
+
 ### 2026-12-19 — Turkey context registry (Türkiye bağlam kaydı)
 
 Salim asked for a dated reference of Turkish policy regimes, regulations and
