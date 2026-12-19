@@ -18,8 +18,10 @@ A tab bar (`AdminHeader` in `web/app/admin/admin-ui.tsx`) joins five pages:
 (`listWorkflowRuns(file)` → `GET /actions/workflows/{file}/runs`). The old
 Pipeline panel and Agents page read the newest 25/50 runs of the whole repo
 (`listRuns`), which CI and deploys fill, so healthy jobs showed "no runs" and
-agents with 20 runs showed "never dispatched". `listRuns` now carries a warning;
-the public `/api/pipeline/runs` still uses it (same bug class, not changed here).
+agents with 20 runs showed "never dispatched". `listRuns` now carries a warning.
+The public `/api/pipeline/runs` (the `/pipeline` graph's badges) had the same bug;
+since 2026-12-20 it reads each graph workflow's latest run and keeps the answer in
+the Worker's edge cache for 5 minutes, so repeat hits never reach GitHub.
 
 **The scheduled-job list is hand-authored** in `web/app/lib/admin-jobs.ts`
 (`SCHEDULED_JOBS`: label, group, crons, Turkey-time schedule text).

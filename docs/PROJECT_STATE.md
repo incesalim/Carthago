@@ -2396,8 +2396,8 @@ ingestion lanes (`bddk-pipeline` vs `bddk-audit`) banded apart and shared infra
 D1 row counts + freshness (server-rendered via `getPipelineStatus()`, reusing
 `admin-health.ts` + graceful COUNT/MAX extensions, 12h `cachedAll`); workflow
 nodes show their last GitHub Actions run, fetched client-side from the public,
-**edge-cached** `/api/pipeline/runs` (`max-age=300`, never KV — keeps the daily
-free-tier KV write cap safe) and degrading to neutral badges when
+**edge-cached** `/api/pipeline/runs` (each workflow's own latest run since
+2026-12-20; the whole answer held 5 min in the Worker's Cache API, never KV) and degrading to neutral badges when
 `GITHUB_DISPATCH_TOKEN` is absent. The topology is a hand-authored, pure data
 model (`web/app/lib/pipeline-graph.ts`) with a deterministic layered layout
 (`pipeline-layout.ts`, no dagre/elkjs); keep it in sync with this file +
