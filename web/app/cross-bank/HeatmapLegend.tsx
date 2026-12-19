@@ -4,7 +4,8 @@
  * Colour key for the cross-bank heatmaps. Draws the same five `scoreToTile`
  * steps the cells use, so the legend can never drift from the encoding.
  *  - "directional" — red→green worse/better quintiles (most ratio metrics).
- *  - "neutral"     — ultramarine low→high quintiles (size / mix metrics).
+ *  - "neutral"     — ultramarine low→high quintiles for metrics with no
+ *                    better side (size, mix, yields); labelled as such.
  *  - "both"        — the snapshot grid mixes directional + neutral columns.
  * Always ends with the hatched "no data" chip the empty cells wear.
  */
@@ -52,10 +53,15 @@ export default function HeatmapLegend({
         </span>
       )}
       {(mode === "neutral" || mode === "both") && (
-        <span className="flex items-center gap-2">
-          <span>{tx("Low")}</span>
+        <span
+          className="flex items-center gap-2"
+          title={tx("For these metrics a higher value is neither better nor worse, so blue only shows low to high.")}
+        >
+          {/* Say why it is blue, so nobody has to ask (Salim, 2026-12-19). */}
+          <span className="font-medium text-foreground">{tx("No better side:")}</span>
+          <span>{tx("Lower")}</span>
           <Ramp neutral />
-          <span>{tx("High")}</span>
+          <span>{tx("Higher")}</span>
         </span>
       )}
       <span className="flex items-center gap-2">

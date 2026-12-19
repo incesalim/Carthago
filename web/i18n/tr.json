@@ -5750,5 +5750,22 @@
   "Regulations on RRs": "Zorunlu karşılık düzenlemeleri",
   "Regulations for TL Deposit Share": "TL mevduat payı düzenlemeleri",
   "Other Regulatory Actions": "Diğer düzenleyici adımlar",
-  "The regulator's original text, in Turkish.": "Düzenleyicinin orijinal Türkçe metni."
+  "The regulator's original text, in Turkish.": "Düzenleyicinin orijinal Türkçe metni.",
+  "No better side:": "Yönsüz ölçüt:",
+  "Lower": "Daha düşük",
+  "Higher": "Daha yüksek",
+  "For these metrics a higher value is neither better nor worse, so blue only shows low to high.": "Bu ölçütlerde yüksek değer ne iyi ne kötü; mavi yalnızca düşükten yükseğe sıralar.",
+  "Where your picks stand on every metric against the peer frame. A cell’s colour is the bank’s rank in the frame: dark green is the best fifth, dark red the worst fifth.": "Seçtiğin bankalar, emsal grubuna göre her ölçütte nerede duruyor. Hücre rengi bankanın grup içindeki sırasını gösterir: koyu yeşil en iyi beşte bir, koyu kırmızı en kötü beşte bir.",
+  "strong": "güçlü",
+  "weak": "zayıf",
+  "of {0} metrics": "/ {0} ölçüt",
+  "Best:": "En iyi:",
+  "Weakest:": "En zayıf:",
+  "Strong = top 40% of the frame · weak = bottom 40%": "Güçlü = grubun en iyi %40'ı · zayıf = en kötü %40'ı",
+  "Spread in the frame": "Gruptaki dağılım",
+  "only {0} filed": "yalnızca {0} banka bildirdi",
+  "Peer frame": "Emsal grubu",
+  "total assets": "toplam aktif",
+  "concentration (HHI)": "yoğunlaşma (HHI)",
+  "Spread: the grey line is the frame’s range, clipped to q₁/q₃ ± 1.5 × IQR so one freak value can’t flatten it (clipped banks are counted at the ends, ‹ ›); the shaded band is the middle half, the dark tick the median, the dots your picks. Assets use a log axis. Ranks are among the banks that filed the metric, by the same percentile rule the heatmap below colours by.": "Dağılım: gri çizgi grubun aralığıdır; tek bir uç değer onu ezmesin diye q₁/q₃ ± 1,5 × IQR'de kesilir (kesilen bankalar uçlarda sayılır, ‹ ›). Gölgeli bant ortadaki yarı, koyu çizgi medyan, noktalar seçtiklerin. Aktifler logaritmik eksende. Sıra, ölçütü bildiren bankalar arasındadır ve aşağıdaki ısı haritasının renklendirdiği yüzdelik kuralla hesaplanır."
 }
