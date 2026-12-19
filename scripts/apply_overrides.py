@@ -4,7 +4,12 @@ the deterministic extractor can't recover (one-off OCR artifacts) but whose
 correct values are legible in the PDF. Each override is transcribed by hand
 into data/audit_overrides.json.
 
-  python scripts/apply_overrides.py [--dry-run] [--no-push]
+  python scripts/apply_overrides.py [--dry-run] [--no-push] [--pull]
+
+--pull fetches the authoritative R2 snapshot even with --dry-run/--no-push.
+Without it those modes run against whatever data/bank_audit.db is on disk; on a
+fresh CI runner that is an EMPTY database, so every override reads as an insert
+and every named partition as "changed" — a dry run that says nothing.
 
 Override entry (data/audit_overrides.json "overrides" list):
   BS:  {bank_ticker, period, kind, statement: assets|liabilities|off_balance,
@@ -585,6 +590,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--no-push", action="store_true")
+    ap.add_argument("--pull", action="store_true",
+                    help="pull the R2 snapshot even with --dry-run/--no-push")
     args = ap.parse_args()
 
     overrides = json.loads(OVR.read_text(encoding="utf-8"))["overrides"]
@@ -607,8 +614,10 @@ def main() -> int:
         print(f"[ovr] ABORT before any change: {e}", file=sys.stderr)
         return 2
 
-    if not args.dry_run and not args.no_push:
+    writing = not args.dry_run and not args.no_push
+    if writing:
         _guard_against_ci_writers()
+    if writing or args.pull:
         r2_storage.download_to(SNAP, GZ)
         with gzip.open(GZ, "rb") as s, open(DB, "wb") as d:
             shutil.copyfileobj(s, d)
