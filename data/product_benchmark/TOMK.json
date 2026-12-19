@@ -1,6 +1,6 @@
 {
   "ticker": "TOMK",
-  "bank": "T.O.M. Katılım Bankası (TOM Bank / HADİ)",
+  "bank": "HADİ Katılım Bankası (eski adı T.O.M. Katılım, 2026-11-19'a kadar)",
   "domain": "tombank.com.tr",
   "researched_at": "2026-07-21",
   "attributes": {
@@ -64,7 +64,7 @@
     "F04": { "v": "unknown", "url": "", "note": "Açık bankacılık/API portalı doğrulanamadı" },
     "F05": { "v": "unknown", "url": "", "note": "Uygulama içi AI/sesli asistan doğrulanamadı" },
     "F06": { "v": "partial", "url": "https://www.tombank.com.tr/index.html", "note": "Kendi ATM ağı yok; A101 mağazalarından ücretsiz para çekme/yatırma" },
-    "F07": { "v": "no", "url": "https://www.tombank.com.tr/index.html", "note": "HADİ, TOM'un uygulama markası; ayrı markalı alt banka değil" },
+    "F07": { "v": "no", "url": "https://www.tombank.com.tr/index.html", "note": "HADİ uygulama markasıydı, 2026-11-19'dan beri bankanın yasal adı; ayrı markalı alt banka değil" },
     "F08": { "v": "no", "url": "https://www.tombank.com.tr/index.html", "note": "Tam İngilizce site yok" },
     "F09": { "v": "unknown", "url": "", "note": "WhatsApp bankacılığı doğrulanamadı" },
     "F10": { "v": "no", "url": "https://www.tombank.com.tr/index.html", "note": "Tümüyle şubesiz dijital banka" },
@@ -122,6 +122,6 @@
     "HADİ kredi kartı + banka kartı + sanal kart; kendi ATM ağı yok, A101 mağazalarından kartsız para çek/yatır.",
     "KOBİ/kurumsal/dış ticaret/hazine ürünü hiç yok — saf bireysel banka; sigorta yalnızca kredili hayat sigortası."
   ],
-  "shelf_notes": "TOM Katılım (HADİ), Turgut Aydın Holding'in şubesiz dijital KATILIM bankası ve saf bir bireysel/tüketici neobankı. Rafı: katılma/cari/Mega Günlük hesap, güçlü kıymetli maden hattı (altın+gümüş, otomatik altın birikimi), alışveriş odaklı finansman (BNPL/taksit), HADİ kredi+banka+sanal kart, ve temel yatırım hesabı (hisse+fon+halka arz). İşletme/KOBİ, POS, dış ticaret, kurumsal/hazine ve geniş sigorta-BES rafı yok; sigorta yalnızca krediye bağlı hayat sigortası. Sahiplik perakende grubu olduğundan grup içi finansal iştirak bulunmuyor. Terminoloji katılım: mevduat=katılma hesabı, kredi=finansman, faiz=kâr payı.",
+  "shelf_notes": "Hadi Katılım (eski adı T.O.M. Katılım), Turgut Aydın Holding'in şubesiz dijital KATILIM bankası ve saf bir bireysel/tüketici neobankı. Rafı: katılma/cari/Mega Günlük hesap, güçlü kıymetli maden hattı (altın+gümüş, otomatik altın birikimi), alışveriş odaklı finansman (BNPL/taksit), HADİ kredi+banka+sanal kart, ve temel yatırım hesabı (hisse+fon+halka arz). İşletme/KOBİ, POS, dış ticaret, kurumsal/hazine ve geniş sigorta-BES rafı yok; sigorta yalnızca krediye bağlı hayat sigortası. Sahiplik perakende grubu olduğundan grup içi finansal iştirak bulunmuyor. Terminoloji katılım: mevduat=katılma hesabı, kredi=finansman, faiz=kâr payı.",
   "coverage": { "yes": 15, "no": 68, "partial": 2, "unknown": 15 }
 }
