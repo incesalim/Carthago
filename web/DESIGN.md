@@ -281,6 +281,14 @@ take on trust. Pick the form from the question, then check it against these.
   a dot on each line. A finger keeps the reading after it lifts. Each readout
   entry pairs the colour with the series name, so a colour is never the only
   key.
+- **Nothing moves under the pointer** (2026-12-19). Any text that changes as
+  the pointer crosses a plot (a readout's date, value, change or lag note) sits
+  in `SteadyText` with every string it can show as `sizes`: it reserves the
+  width of the longest, never wraps, and a note kind the series can show keeps
+  its line when it has nothing to say. A slot that grew a line pushed entries
+  onto a new row and the plot jumped (22–87px on four sector pages). The daily
+  `hover-shift` job in `healthcheck.yml` (`web/scripts/check-hover-shift.mjs`)
+  moves a real mouse across every chart and table and fails if anything moves.
 - **Bands are separated by the surface, not by a border** — a 2px gap in the
   surface colour between stacked fills; no outlines.
 

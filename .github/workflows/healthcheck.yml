@@ -5,6 +5,7 @@ name: Health check (data freshness)
 # source is stale or extractions are failing. Also verifies the reproduced charts
 # in web/app/lib/chart-specs.catalog.json still resolve + match their anchors
 # (catches silent 0-row breakage). Free: public-repo Actions + read-only D1 queries.
+# The hover-shift job checks that nothing on the live pages moves under the pointer.
 on:
   schedule:
     - cron: "0 6 * * *" # 06:00 UTC daily, after the EVDS daily refresh (05:00)
@@ -120,3 +121,36 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: python scripts/check_body_freshness.py --d1 --limit 20 --alert
+
+  # A chart readout follows the pointer; when its text grew a line, the plot
+  # under it jumped (22-87px on four sector pages, 2026-12-19). This moves a
+  # real mouse across every chart and table on the main pages, on a desktop
+  # and a phone width, and fails if anything on the page moves. Read-only GETs
+  # against the live site; a separate job so it never delays the data checks.
+  hover-shift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Install Playwright (scratch folder, not a web/ dependency)
+        run: |
+          npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
+          npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
+
+      - name: Nothing moves under the pointer (desktop)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: node web/scripts/check-hover-shift.mjs --viewport 1440x900
+
+      - name: Nothing moves under the pointer (phone, English)
+        if: always()
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: node web/scripts/check-hover-shift.mjs --viewport 390x844 --locale en

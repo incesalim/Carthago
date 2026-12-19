@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useText } from "@/i18n/use-text";
+import { SteadyText, widestTexts } from "./steady-text";
 
 /**
  * The chart kit's readout: series names and values outside the SVG, where
@@ -10,11 +11,24 @@ import { useText } from "@/i18n/use-text";
  * nothing floats over the lines.
  *
  * Hover or focus an entry to isolate its line; click to pin it.
+ *
+ * Nothing in it changes size as the pointer moves: the heading, each value and
+ * each note reserve the width of the longest text they can show (`sizes`,
+ * `headingSizes`, see SteadyText) and never wrap, so a longer value can't push
+ * an entry onto a new row and the plot below never jumps.
  */
-export function ChartReadout({ entries, heading, focused = false, active, pinned, onHover, onPin }: {
-  entries: { key: string; name: string; value: string; color: string; note?: string }[];
+export function ChartReadout({ entries, heading, headingSizes, focused = false, active, pinned, onHover, onPin }: {
+  entries: {
+    key: string; name: string; value: string; color: string; note?: string;
+    /** Every value this entry can show (at rest and at each period). */
+    sizes?: readonly string[];
+    /** Every note this entry can show. */
+    noteSizes?: readonly string[];
+  }[];
   /** "Latest · Nov 2026" at rest, or the focused date. */
   heading?: string;
+  /** Every heading the readout can show. */
+  headingSizes?: readonly string[];
   focused?: boolean;
   active: string | null;
   pinned: string | null;
@@ -27,11 +41,12 @@ export function ChartReadout({ entries, heading, focused = false, active, pinned
   // moves; once one has shown, every entry keeps the line, so the plot under
   // the readout never jumps up and down.
   const [reserveNote, setReserveNote] = useState(false);
-  if (!reserveNote && entries.some((entry) => entry.note)) setReserveNote(true);
+  const notesPossible = entries.some((entry) => entry.note || entry.noteSizes?.length);
+  if (!reserveNote && notesPossible) setReserveNote(true);
   return <div data-chart-readout className="mb-3">
     {heading && <div aria-live="polite"
       className={`mb-1.5 text-[14px] leading-5 tabular-nums ${focused ? "text-foreground" : "text-muted-foreground"}`}>
-      {heading}
+      <SteadyText sizes={widestTexts([heading, ...(headingSizes ?? [])], 6)}>{heading}</SteadyText>
     </div>}
     <div className="flex flex-wrap gap-x-7 gap-y-2" role="group" aria-label={tx("Values")}>
       {entries.map(entry => <button key={entry.key} type="button" aria-pressed={pinned === entry.key}
@@ -45,9 +60,11 @@ export function ChartReadout({ entries, heading, focused = false, active, pinned
           {entry.name}
         </span>}
         <span className={`${single ? "text-[24px] leading-8" : "ml-6 text-[17px] leading-6"} block font-medium tabular-nums text-foreground`}>
-          {entry.value}
+          <SteadyText sizes={widestTexts([entry.value, ...(entry.sizes ?? [])])}>{entry.value}</SteadyText>
         </span>
-        {(entry.note || reserveNote) && <span className={`${single ? "" : "ml-6"} block text-[13px] leading-[18px] text-muted-foreground`} aria-hidden={entry.note ? undefined : true}>{entry.note || "\u00a0"}</span>}
+        {(entry.note || reserveNote) && <span className={`${single ? "" : "ml-6"} block text-[13px] leading-[18px] text-muted-foreground`} aria-hidden={entry.note ? undefined : true}>
+          <SteadyText sizes={widestTexts([entry.note, ...(entry.noteSizes ?? [])])}>{entry.note || "\u00a0"}</SteadyText>
+        </span>}
       </button>)}
     </div>
   </div>;

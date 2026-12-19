@@ -81,25 +81,37 @@ export function sectorCadence(periods: string[]): SectorCadence {
  * published observation and over `deltaPeriods`. A series with no value at the
  * chosen period reads null there: the readout never borrows a neighbour.
  */
-export function sectorValuesAt(
+export type SectorReading = { code: string; value: number | null; period: string | null; delta: number | null; change: number | null };
+
+/**
+ * A reader for one series: the value at a period (`null` = its latest
+ * published value), the change from the previous published value, and the
+ * change over `deltaPeriods`. Sorting and indexing happen once, so the readout
+ * can ask about every period (to size itself for the longest text) cheaply.
+ */
+export function sectorReader(
   data: SectorTrendPoint[],
-  codes: string[],
-  period: string | null,
+  code: string,
   deltaPeriods?: number,
   deltaBasis: "periods" | "published" = "periods",
-) {
-  return codes.map((code) => {
-    const rows = data.filter((row) => row.bank_type_code === code)
-      .toSorted((a, b) => a.period.localeCompare(b.period));
-    const finite = (row: SectorTrendPoint | undefined) => row != null && typeof row.value === "number" && Number.isFinite(row.value);
-    const index = period == null ? rows.findLastIndex(finite) : rows.findIndex((row) => row.period === period);
+): (period: string | null) => SectorReading {
+  const finite = (row: SectorTrendPoint | undefined) => row != null && typeof row.value === "number" && Number.isFinite(row.value);
+  const rows = data.filter((row) => row.bank_type_code === code)
+    .toSorted((a, b) => a.period.localeCompare(b.period));
+  const published = rows.filter(finite);
+  const rowIndex = new Map<string, number>();
+  rows.forEach((row, i) => { if (!rowIndex.has(row.period)) rowIndex.set(row.period, i); });
+  const pubIndex = new Map<string, number>();
+  published.forEach((row, i) => { if (!pubIndex.has(row.period)) pubIndex.set(row.period, i); });
+  const lastFinite = rows.findLastIndex(finite);
+  return (period) => {
+    const index = period == null ? lastFinite : (rowIndex.get(period) ?? -1);
     const current = index >= 0 && finite(rows[index]) ? rows[index] : undefined;
     if (!current) return { code, value: null, period: period ?? null, delta: null, change: null };
-    const published = rows.filter(finite);
-    const pubIndex = published.findIndex((row) => row.period === current.period);
-    const previous = pubIndex > 0 ? published[pubIndex - 1] : undefined;
+    const at = pubIndex.get(current.period) ?? -1;
+    const previous = at > 0 ? published[at - 1] : undefined;
     const prior = deltaPeriods != null && deltaPeriods > 0
-      ? (deltaBasis === "published" ? published[pubIndex - deltaPeriods] : rows[index - deltaPeriods])
+      ? (deltaBasis === "published" ? published[at - deltaPeriods] : rows[index - deltaPeriods])
       : undefined;
     const value = current.value as number;
     return {
@@ -109,7 +121,17 @@ export function sectorValuesAt(
       delta: prior != null && finite(prior) ? value - (prior.value as number) : null,
       change: previous ? value - (previous.value as number) : null,
     };
-  });
+  };
+}
+
+export function sectorValuesAt(
+  data: SectorTrendPoint[],
+  codes: string[],
+  period: string | null,
+  deltaPeriods?: number,
+  deltaBasis: "periods" | "published" = "periods",
+): SectorReading[] {
+  return codes.map((code) => sectorReader(data, code, deltaPeriods, deltaBasis)(period));
 }
 
 /**
