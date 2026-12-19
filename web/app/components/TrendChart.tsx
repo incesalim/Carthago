@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale } from "next-intl";
+
 import type React from "react";
 
 /**
@@ -40,7 +42,7 @@ import {
 } from "@/app/lib/chart-theme";
 import { wideToTable } from "@/app/lib/chart-csv";
 import { type FormatKind } from "@/app/lib/chart-format";
-import { isoPeriods, plotReading, tickDecimals } from "@/app/lib/plot-reading";
+import { isoPeriods, plotReading, readingTexts, tickDecimals } from "@/app/lib/plot-reading";
 import { sectorTimeTicks, sectorTrendScale } from "@/app/lib/sector-trend";
 import { useRangeFilter } from "@/app/lib/use-date-range";
 
@@ -179,6 +181,17 @@ export default function TrendChart({
   const allMonthStart = calendar && periods.every((p) => p.length === 7 || p.slice(8, 10) === "01");
   const dateText = (p: string) => tx(allMonthStart ? p.slice(0, 7) : p);
   const latest = periods.at(-1) ?? null;
+  // Every text the readout can show, so it reserves room for the longest
+  // and nothing moves as the pointer crosses the plot (see SteadyText).
+  const locale = useLocale();
+  const readoutSizes = useMemo(() => ({
+    heading: [...periods.map(dateText), ...(latest ? [tx("Latest · {0}", { 0: dateText(latest) })] : [])],
+    entries: new Map(codes.map((key) => [key, readingTexts(wide, "period", key, (v) => fmt(v, decimals), dateText)])),
+  }),
+  // The formatters are rebuilt every render but depend only on the locale.
+  // `wide` is rebuilt every render; it changes only with these.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [filtered, seriesLabels, locale, yFormat, decimals]);
   const heading = focus
     ? dateText(focus)
     : latest
@@ -204,6 +217,7 @@ export default function TrendChart({
       <div data-chart-split>
       <ChartReadout
         heading={heading}
+        headingSizes={readoutSizes.heading}
         focused={focus != null}
         entries={codes.map((code, i) => {
           const reading = plotReading(wide, "period", code, focus);
@@ -213,6 +227,8 @@ export default function TrendChart({
             value: reading ? fmt(reading.value, decimals) : "—",
             color: lineColor(code, i),
             note: reading?.lagged ? dateText(reading.period) : undefined,
+            sizes: readoutSizes.entries.get(code)?.values,
+            noteSizes: readoutSizes.entries.get(code)?.notes,
           };
         })}
         active={active}

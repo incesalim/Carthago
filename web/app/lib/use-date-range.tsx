@@ -12,6 +12,7 @@
  *                   arrays (TimeSeriesChart filters each series in place).
  * The selector itself is global, so there's no per-chart control to render.
  */
+import { useCallback, useMemo } from "react";
 import { useChartRange } from "@/app/components/range-context";
 import { lowerBound } from "@/app/lib/chart-range";
 
@@ -34,7 +35,15 @@ export function useRangeFilter<T>(
   }
 
   const lb = lowerBound(max, range);
-  const predicate = (period: string) => lb === "" || period >= lb;
-  const filtered = lb === "" ? rows : rows.filter((r) => predicate(accessor(r)));
+  // Stable between renders while the rows and the range hold, so a chart can
+  // memoise on them (the readout sizes itself from every period once, not on
+  // every pointer move).
+  const predicate = useCallback((period: string) => lb === "" || period >= lb, [lb]);
+  const filtered = useMemo(
+    () => (lb === "" ? rows : rows.filter((r) => predicate(accessor(r)))),
+    // `accessor` is an inline function at every call site; it reads the same field.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, predicate],
+  );
   return { filtered, predicate };
 }

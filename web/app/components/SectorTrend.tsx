@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useLocale } from "next-intl";
 import {
   CartesianGrid, Line, LineChart, ReferenceArea, ReferenceDot, ReferenceLine,
   ResponsiveContainer, XAxis, YAxis,
@@ -8,6 +9,7 @@ import {
 import { ChartCard } from "@/app/components/ui/chart-card";
 import { ChartData } from "@/app/components/ui/chart-csv";
 import { usePlotFocus } from "@/app/components/use-plot-focus";
+import { SteadyText, widestTexts } from "@/app/components/steady-text";
 import { type ChartAnnotation } from "@/app/components/chart-end-labels";
 import { crosshairCursor, PLOT_MARGIN_LEFT, seriesColor, useChartTheme, Y_AXIS_WIDTH } from "@/app/lib/chart-theme";
 import { type FormatKind } from "@/app/lib/chart-format";
@@ -15,7 +17,7 @@ import { wideToTable } from "@/app/lib/chart-csv";
 import { useRangeFilter } from "@/app/lib/use-date-range";
 import {
   pivotSectorTrend, sectorCadence, sectorLatestValues, sectorSeriesCodes,
-  sectorTimeTicks, sectorTrendScale, sectorValuesAt, type SectorTrendPoint, type SectorTrendReference,
+  sectorReader, sectorTimeTicks, sectorTrendScale, type SectorReading, type SectorTrendPoint, type SectorTrendReference,
 } from "@/app/lib/sector-trend";
 import { useChartFormat } from "@/i18n/use-chart-format";
 import { useText } from "@/i18n/use-text";
@@ -98,10 +100,13 @@ export default function SectorTrend({
   const { focus, handlers: pointerHandlers, ref: plotsRef } = usePlotFocus(periods);
   const timeTicks = useMemo(() => sectorTimeTicks(wide.map((row) => row.period)), [wide]);
   const cadence = useMemo(() => sectorCadence(wide.map((row) => row.period)), [wide]);
-  const readout = useMemo(() => {
-    const at = sectorValuesAt(deltaFromFullHistory ? data : filtered, codes, focus, deltaPeriods, deltaBasis);
-    return at;
-  }, [data, filtered, codes, focus, deltaPeriods, deltaBasis, deltaFromFullHistory]);
+  const readers = useMemo(() => {
+    const source = deltaFromFullHistory ? data : filtered;
+    return codes.map((code) => sectorReader(source, code, deltaPeriods, deltaBasis));
+  }, [data, filtered, codes, deltaPeriods, deltaBasis, deltaFromFullHistory]);
+  const readout = useMemo(() => readers.map((read) => read(focus)), [readers, focus]);
+  // Every reading the readout can show: at rest, and at each period.
+  const everyReading = useMemo(() => [null, ...periods].map((period) => readers.map((read) => read(period))), [readers, periods]);
   const [pinned, setPinned] = useState<string | null>(null);
   const selected = hovered ?? pinned;
   const name = (code: string) => tx(seriesLabels[code] ?? code);
@@ -133,6 +138,36 @@ export default function SectorTrend({
     const unit = { d: "days", w: "weeks", m: "months", q: "quarters", y: "years" }[m[2] as "d" | "w" | "m" | "q" | "y"];
     return tx(`{0} over {1} ${unit}`, { 0: formatDelta(value), 1: m[1] });
   };
+  // What each readout slot can ever say, so it reserves the width of its
+  // longest text up front and nothing beside or below it moves as the
+  // pointer crosses the plot (see SteadyText).
+  const locale = useLocale();
+  const showsChange = deltaPeriods !== 1;
+  const showsDelta = deltaPeriods != null;
+  const slots = useMemo(() => {
+    const at = (reading: SectorReading[], code: string) => reading.find((row) => row.code === code);
+    const lagged = (code: string) => {
+      const entry = at(everyReading[0], code);
+      return entry?.period != null && entry.period !== latestPeriod ? tx(entry.period) : null;
+    };
+    const heading = widestTexts([
+      ...periods.map((period) => tx(period)),
+      latestPeriod ? tx("Latest · {0}", { 0: tx(latestPeriod) }) : "—",
+    ], 6);
+    const byCode = new Map(codes.map((code) => {
+      const readings = everyReading.map((reading) => at(reading, code));
+      return [code, {
+        value: widestTexts(readings.map((entry) => entry?.value == null ? "—" : formatValue(entry.value))),
+        change: showsChange ? widestTexts(readings.map((entry) => entry?.change == null ? null : changeText(entry.change))) : [],
+        delta: showsDelta ? widestTexts(readings.map((entry) => entry?.delta == null ? null : deltaText(entry.delta))) : [],
+        lagged: lagged(code),
+      }];
+    }));
+    return { heading, byCode };
+    // The formatters are rebuilt every render but depend only on the locale.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [everyReading, periods, codes, latestPeriod, locale, yFormat, decimals, deltaLabel, cadence, showsChange, showsDelta]);
+  const headingText = focus ? tx(focus) : latestPeriod ? tx("Latest · {0}", { 0: tx(latestPeriod) }) : "—";
   const markerEvents = [
     ...(annotations ?? []),
     ...(referencePeriod ? [{ period: referencePeriod, label: referenceLabel }] : []),
@@ -201,7 +236,7 @@ export default function SectorTrend({
         onKeyDown={(event) => { if (event.key === "Escape") { setPinned(null); setHovered(null); } }}>
         <div className={styles.histories} ref={plotsRef}>
           {groups && <div className={styles.railHeading} data-focus={focus != null || undefined} aria-live="polite">
-            <span>{focus ? tx(focus) : latestPeriod ? tx("Latest · {0}", { 0: tx(latestPeriod) }) : "—"}</span>
+            <SteadyText sizes={slots.heading}>{headingText}</SteadyText>
           </div>}
           {groups ? <div className={styles.facets} data-count={codes.length}>
             {codes.map((code) => <section className={styles.facet} key={code} data-hero={code === heroCode || undefined}>
@@ -210,7 +245,7 @@ export default function SectorTrend({
                 onFocus={() => setHovered(code)} onBlur={() => setHovered(null)} onClick={() => toggle(code)}>
                 <span className={styles.keyMark} style={{ background: color(code) }} />
                 <span className={styles.facetName}>{name(code)}</span>
-                {(() => { const at = readout.find((row) => row.code === code); return <strong className={styles.facetValue}>{at?.value == null ? "—" : formatValue(at.value)}</strong>; })()}
+                {(() => { const at = readout.find((row) => row.code === code); return <strong className={styles.facetValue}><SteadyText align="end" sizes={slots.byCode.get(code)?.value ?? []}>{at?.value == null ? "—" : formatValue(at.value)}</SteadyText></strong>; })()}
               </button>
               {(() => {
                 // The note line is always there, empty or not: at a period
@@ -231,13 +266,23 @@ export default function SectorTrend({
         </div>
         {groups ? null : <aside className={styles.rail} aria-label={tx("Values")} aria-live="polite" data-single={single || undefined}>
           <div className={styles.railHeading} data-focus={focus != null || undefined}>
-            <span>{focus ? tx(focus) : latestPeriod ? tx("Latest · {0}", { 0: tx(latestPeriod) }) : "—"}</span>
+            <SteadyText sizes={slots.heading}>{headingText}</SteadyText>
           </div>
           <div className={styles.entries}>
             {railEntries.map((base) => {
               const entry = readout.find((row) => row.code === base.code) ?? { ...base, change: null };
+              const slot = slots.byCode.get(entry.code);
               const lagged = focus == null && entry.period && entry.period !== latestPeriod;
-              const showChange = entry.change != null && deltaPeriods !== 1;
+              const change = showsChange && entry.change != null ? changeText(entry.change) : null;
+              const delta = showsDelta && entry.delta != null ? deltaText(entry.delta) : null;
+              // One line per kind of note this series can ever show, each as
+              // wide as its longest text and kept (blank) when it has nothing
+              // to say, so the entry has one size at every period.
+              const notes = [
+                slot?.change.length ? { key: "change", text: change, sizes: slot.change } : null,
+                slot?.delta.length ? { key: "delta", text: delta, sizes: slot.delta } : null,
+                slot?.lagged ? { key: "lagged", text: lagged ? tx(entry.period as string) : null, sizes: [slot.lagged] } : null,
+              ].filter((note) => note != null);
               return <button key={entry.code} type="button" className={styles.entry}
               data-hero={entry.code === heroCode || undefined} data-muted={selected != null && selected !== entry.code || undefined}
               aria-pressed={pinned === entry.code} onClick={() => toggle(entry.code)}
@@ -246,20 +291,18 @@ export default function SectorTrend({
               <span className={styles.entryHeading}>
                 {!single && <span className={styles.keyMark} style={{ background: color(entry.code) }} />}
                 {!single && <span className={styles.entryName}>{name(entry.code)}</span>}
-                <strong className={styles.entryValue}>{entry.value == null ? "—" : formatValue(entry.value)}</strong>
+                <strong className={styles.entryValue}><SteadyText sizes={slot?.value ?? []}>{entry.value == null ? "—" : formatValue(entry.value)}</SteadyText></strong>
               </span>
               {!compact && <span className={styles.dotTrack} aria-hidden="true">
                 {references.map((reference, i) => <i className={styles.referenceTick} key={i}
                   style={{ left: `${(reference.value - scale.domain[0]) / (scale.domain[1] - scale.domain[0]) * 100}%`, borderColor: theme.warning }} />)}
                 {entry.value != null && <i className={styles.dot} style={{ left: `${(entry.value - scale.domain[0]) / (scale.domain[1] - scale.domain[0]) * 100}%`, background: color(entry.code) }} />}
               </span>}
-              {/* Always rendered, so the rail keeps its height as the pointer
-                  crosses a period with nothing to compare against. */}
               <span className={styles.entryNote}>
-                {showChange && <span>{changeText(entry.change as number)}</span>}
-                {deltaPeriods != null && entry.delta != null && <span>{deltaText(entry.delta)}</span>}
-                {lagged && <span>{tx(entry.period as string)}</span>}
-                {!showChange && !(deltaPeriods != null && entry.delta != null) && !lagged && <span aria-hidden="true">{"\u00a0"}</span>}
+                {notes.length === 0 && <span aria-hidden="true">{"\u00a0"}</span>}
+                {notes.map((note) => <SteadyText key={note.key} sizes={note.sizes}>
+                  {note.text ?? <span aria-hidden="true">{"\u00a0"}</span>}
+                </SteadyText>)}
               </span>
             </button>;
             })}

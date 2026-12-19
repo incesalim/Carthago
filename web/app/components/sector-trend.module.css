@@ -14,7 +14,7 @@
 .entryHeading { display: flex; gap: 9px; align-items: baseline; }
 .keyMark { display: inline-block; flex: 0 0 12px; width: 12px; height: 3px; align-self: center; border-radius: 1px; }
 .entryName { flex: 1; font-size: 15px; line-height: 1.4; color: var(--foreground); overflow-wrap: anywhere; }
-.entryValue { flex-shrink: 0; font-size: 17px; line-height: 1.4; font-weight: 600; font-family: var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: -.01em; color: var(--foreground); white-space: nowrap; }
+.entryValue { flex-shrink: 0; font-size: 17px; line-height: 1.4; font-weight: 600; font-family: var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: -.01em; color: var(--foreground); white-space: nowrap; --steady-align: end; }
 .entry[data-hero] .entryName, .entry[data-hero] .entryValue { font-weight: 700; }
 .dotTrack { display: block; position: relative; height: 1px; margin: 13px 5px 7px 21px; background: var(--border); }
 .dot { position: absolute; top: -4px; width: 9px; height: 9px; border-radius: 50%; transform: translateX(-50%); }
@@ -53,7 +53,7 @@
 .layout[data-compact] .entries { display: flex; flex-wrap: wrap; gap: 12px 28px; }
 .layout[data-compact] .entry { width: auto; min-width: 140px; padding: 0; border-bottom: 0; }
 .layout[data-compact] .entryHeading { display: grid; grid-template-columns: 12px 1fr; gap: 2px 8px; }
-.layout[data-compact] .entryValue { grid-column: 2; font-size: 24px; line-height: 1.25; letter-spacing: -.02em; }
+.layout[data-compact] .entryValue { grid-column: 2; font-size: 24px; line-height: 1.25; letter-spacing: -.02em; --steady-align: start; }
 .layout[data-compact] .rail[data-single] .entryHeading { display: block; }
 .layout[data-compact] .rail[data-single] .entryNote { margin-left: 0; }
 .plot { touch-action: pan-y; }
@@ -109,7 +109,7 @@
   .layout:not([data-compact]) .entries { grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 24px; }
   .layout:not([data-compact]) .entryHeading { flex-wrap:wrap; }
   .layout:not([data-compact]) .entryName { flex-basis:calc(100% - 24px); }
-  .layout:not([data-compact]) .entryValue { margin-left:21px; }
+  .layout:not([data-compact]) .entryValue { margin-left:21px; --steady-align:start; }
 }
 
 /* The plot is driven by pointer and the readout; Recharts' keyboard layer keeps

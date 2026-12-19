@@ -30,6 +30,7 @@ import { ChartData } from "@/app/components/ui/chart-csv";
 import { useChartFormat } from "@/i18n/use-chart-format";
 import { useText } from "@/i18n/use-text";
 import { usePlotFocus } from "@/app/components/use-plot-focus";
+import { SteadyText, widestTexts } from "@/app/components/steady-text";
 import {
   crosshairCursor,
   seriesColor,
@@ -177,6 +178,34 @@ export default function SmallMultiplesTrend({
     ? tx("{0} pp", { 0: signed(delta, formatters.raw(Math.abs(delta), decimals)) })
     : tx(signed(delta, fmt(Math.abs(delta), decimals)));
 
+  // A panel's readout: the value at the focus (or the latest), and under it
+  // the limit, the peer band (under the pointer) or the change. Written as
+  // plain text so each panel can reserve the width of its longest line up
+  // front (SteadyText): the title beside it then wraps the same way at every
+  // period, and the plot under it never moves.
+  type PanelRow = typeof grouped[number]["rows"][number];
+  const valueText = (current: PanelRow | undefined) => current?.value != null ? tx(fmt(current.value, decimals)) : "—";
+  const noteText = (rows: PanelRow[], at: number, focused: boolean) => {
+    const current = at >= 0 ? rows[at] : undefined;
+    if (hasLimits) {
+      if (current?.limit == null) return "—";
+      const limit = tx("{0} {1}", { 0: tx(limitLabel), 1: fmt(current.limit, decimals) });
+      if (current.value == null) return limit;
+      const gap = Math.abs(current.value - current.limit);
+      const gapText = yFormat === "pct" ? tx("{0} pp", { 0: formatters.raw(gap, decimals) }) : fmt(gap, decimals);
+      return `${limit} · ${tx(current.value > current.limit ? "{0} above" : "{0} below", { 0: gapText })}`;
+    }
+    if (focused && current?.band) return tx("Peers {0}–{1}", { 0: fmt(current.band[0], decimals), 1: fmt(current.band[1], decimals) });
+    const prior = at >= deltaPeriods ? rows[at - deltaPeriods] : undefined;
+    const delta = current?.value != null && prior?.value != null ? current.value - prior.value : null;
+    return delta == null ? "—" : `${formatChange(delta)} · ${tx(deltaLabel)}`;
+  };
+  const panelSizes = (rows: PanelRow[]) => ({
+    value: widestTexts(["—", ...rows.map((row) => valueText(row))]),
+    note: widestTexts(["—", noteText(rows, rows.length - 1, false), ...rows.map((_, i) => noteText(rows, i, true))]),
+  });
+  const headingSizes = widestTexts([...periods.map((period) => tx(period)), ...(latest ? [tx("Latest · {0}", { 0: tx(latest) })] : [])], 6);
+
   const values = grouped.flatMap((group) => group.rows.flatMap((row) => row.value == null ? [] : [row.value]));
   // Nice, evenly stepped ticks from the kit's scale; the band counts too.
   const scaleOf = (rows: typeof grouped[number]["rows"][]) =>
@@ -246,7 +275,7 @@ export default function SmallMultiplesTrend({
       )}
       {values.length > 0 && (
         <div aria-live="polite" className={cn("mb-2 text-[13px] leading-5 tabular-nums", focus ? "text-foreground" : "text-muted-foreground")}>
-          {focus ? tx(focus) : latest ? tx("Latest · {0}", { 0: tx(latest) }) : null}
+          <SteadyText sizes={headingSizes}>{focus ? tx(focus) : latest ? tx("Latest · {0}", { 0: tx(latest) }) : null}</SteadyText>
         </div>
       )}
       <div
@@ -260,8 +289,7 @@ export default function SmallMultiplesTrend({
           // focused period's value, its change from that point, and the band.
           const at = focus == null ? group.rows.length - 1 : group.rows.findIndex((row) => row.period === focus);
           const current = at >= 0 ? group.rows[at] : undefined;
-          const prior = at >= deltaPeriods ? group.rows[at - deltaPeriods] : undefined;
-          const delta = current?.value != null && prior?.value != null ? current.value - prior.value : null;
+          const sizes = panelSizes(group.rows);
           const isSector = seriesLabels[group.code] === "Sector";
           const color = oneInk ? t.hero : seriesColor(t, group.code, originalCodes.indexOf(group.code), seriesLabels[group.code]);
           const scale = independentScales ? scaleOf([group.rows]) : shared;
@@ -274,20 +302,12 @@ export default function SmallMultiplesTrend({
                 <div className="text-[13px] font-medium leading-5 text-foreground">
                   {tx(seriesLabels[group.code])}
                 </div>
-                <div className="text-right tabular-nums">
+                <div className="shrink-0 text-right tabular-nums">
                   <div className="text-[17px] font-medium leading-6 text-foreground">
-                    {current?.value != null ? tx(fmt(current.value, decimals)) : "—"}
+                    <SteadyText align="end" sizes={sizes.value}>{valueText(current)}</SteadyText>
                   </div>
                   <div className="text-[12px] leading-4 text-muted-foreground">
-                    {hasLimits
-                      ? current?.limit != null
-                        ? <>{tx("{0} {1}", { 0: tx(limitLabel), 1: fmt(current.limit, decimals) })}{current.value != null && (
-                            <> · {tx(current.value > current.limit ? "{0} above" : "{0} below", { 0: yFormat === "pct" ? tx("{0} pp", { 0: formatters.raw(Math.abs(current.value - current.limit), decimals) }) : fmt(Math.abs(current.value - current.limit), decimals) })}</>
-                          )}</>
-                        : "—"
-                      : focus != null && current?.band
-                      ? tx("Peers {0}–{1}", { 0: fmt(current.band[0], decimals), 1: fmt(current.band[1], decimals) })
-                      : delta == null ? "—" : <>{formatChange(delta)} · {tx(deltaLabel)}</>}
+                    <SteadyText align="end" sizes={sizes.note}>{noteText(group.rows, at, focus != null)}</SteadyText>
                   </div>
                 </div>
               </div>

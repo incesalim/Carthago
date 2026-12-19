@@ -29,7 +29,7 @@ dispatching operations.
 | `refresh-transcripts-weekly.yml` | Sat 07:00 | `update_transcripts.py` → `bank_call_transcripts` |
 | `summarize-regulations.yml` | Sun 06:00 | Kimi weekly briefing → `regulation_briefings` (publication-gated) |
 | `generate-reads.yml` | Sun 07:30 | free-LLM tab lead → `read_headlines` (number-validated) |
-| `healthcheck.yml` | Daily 06:00 | **reads** D1 freshness + audit failures; alerts Telegram/Discord |
+| `healthcheck.yml` | Daily 06:00 | **reads** D1 freshness + audit failures; alerts Telegram/Discord; `hover-shift` job checks live charts don't move under the pointer |
 | `deploy-cloudflare.yml` | after green CI on `master`; dispatch for manual/rollback | migrate + build + deploy the Worker |
 
 ## Acquire / corpus capture — manual diagnostics that preserve evidence

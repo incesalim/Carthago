@@ -6,6 +6,25 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-19 — Charts no longer jump under the pointer
+
+Salim saw charts change shape when the pointer moved over them, on many pages:
+readout text grew a line and pushed the plot down.
+
+- Measured first: a sweep that moves a real mouse across every chart and table
+  on 27 live pages (1440px and 390px) found 22–87px jumps on /credit, /funding,
+  /liquidity and /deposits (SectorTrend's rail: change notes and values grew
+  and pushed entries onto a new row) and 7px on bank pages and /credit facets
+  on a phone (SmallMultiplesTrend's panel readout). No table moved on its own.
+- Fix: `SteadyText` (`web/app/components/steady-text.tsx`) reserves the width
+  of the longest text a slot can show and never wraps. SectorTrend,
+  SmallMultiplesTrend and ChartReadout (TrendChart, TimeSeriesChart) size every
+  heading, value and note from all their periods; `sectorReader` reads a
+  series at any period without re-sorting, and `useRangeFilter` now returns
+  stable `filtered`/`predicate` so the sizes are computed once, not per move.
+- Guard: `web/scripts/check-hover-shift.mjs`, run daily as the `hover-shift`
+  job in `healthcheck.yml` (desktop TR, phone EN); fails on any move over 1px.
+
 ### 2026-12-19 — Turkey context registry: global events, profile, data notes
 
 Salim asked how the registry compares with BIS MaRCo's knowledge base (which

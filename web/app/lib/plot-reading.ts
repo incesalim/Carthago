@@ -42,3 +42,34 @@ export function tickDecimals(step: number): number {
 export function isoPeriods(periods: readonly string[]): boolean {
   return periods.length > 0 && periods.every((p) => /^\d{4}-\d{2}(-\d{2})?$/.test(p));
 }
+
+/**
+ * Everything a readout entry can show for one series, at rest and at every
+ * period: its formatted values and its lag notes (the earlier period shown
+ * when the focused one has no value). The readout reserves the width of the
+ * longest of each, so moving the pointer never reflows it.
+ */
+export function readingTexts(
+  rows: ReadonlyArray<Row>,
+  periodKey: string,
+  key: string,
+  format: (value: number) => string,
+  dateText: (period: string) => string,
+): { values: string[]; notes: string[] } {
+  const values = new Set<string>();
+  const notes = new Set<string>();
+  let lastPeriod: string | null = null;
+  for (const row of rows) {
+    const v = row[key];
+    if (typeof v === "number" && Number.isFinite(v)) {
+      values.add(format(v));
+      lastPeriod = String(row[periodKey]);
+    } else if (lastPeriod != null) {
+      notes.add(dateText(lastPeriod));
+    } else {
+      values.add("—");
+    }
+  }
+  if (lastPeriod == null) values.add("—");
+  return { values: [...values], notes: [...notes] };
+}
