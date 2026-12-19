@@ -74,6 +74,22 @@ def live_state() -> dict[str, str] | None:
     return {r["path"].split("/")[-1]: r["state"] for r in rows}
 
 
+def _new_in_this_change(name: str) -> bool:
+    """True when the workflow file does not exist on the default branch.
+    Asked of the API, not of a local ref: CI checks out one shallow commit."""
+    repo = os.environ.get("GITHUB_REPOSITORY") or "incesalim/Carthago"
+    try:
+        proc = subprocess.run(
+            ["gh", "api", "-i", f"repos/{repo}/contents/.github/workflows/{name}"],
+            capture_output=True, text=True, timeout=60,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    first = (proc.stdout or "").splitlines()[:1]
+    # Only a definite 404 counts as new; any other failure stays a problem.
+    return bool(first) and " 404" in first[0]
+
+
 def main() -> int:
     if not REGISTRY.exists():
         print(f"check_workflow_state: missing {REGISTRY.relative_to(REPO_ROOT)}", file=sys.stderr)
@@ -127,6 +143,14 @@ def main() -> int:
             if f in IGNORE:
                 continue
             actual = live.get(f)
+            if actual is None and _new_in_this_change(f):
+                # GitHub registers a workflow when it lands on the default
+                # branch, so a PR that adds one can never see it live. The
+                # registry entry is still required (checks 1 + 2), and the
+                # first CI run on the default branch verifies its state.
+                print(f"check_workflow_state: {f} is new in this change "
+                      "(not on the default branch yet) — live state checked after merge")
+                continue
             if actual is None:
                 problems.append(f"{f} is in the registry but the API does not know it")
             elif actual != entry.get("state"):

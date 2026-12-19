@@ -83,6 +83,7 @@ export const PIPELINE_NODES: PipelineNode[] = [
   { id: "wf-backfill-nonbank", kind: "workflow", layer: "ingestion", lane: "bulletin", label: "backfill-nonbank", sublabel: "manual · non-bank sector history (2020→)", workflowFile: "backfill-nonbank.yml" },
   { id: "wf-news-daily", kind: "workflow", layer: "ingestion", lane: "bulletin", label: "refresh-news-daily", sublabel: "daily 02:00 · sync_news.py", workflowFile: "refresh-news-daily.yml" },
   { id: "wf-summarize", kind: "workflow", layer: "ingestion", lane: "bulletin", label: "summarize-regulations", sublabel: "weekly Thu · LLM briefing", workflowFile: "summarize-regulations.yml" },
+  { id: "wf-extract-rules", kind: "workflow", layer: "ingestion", lane: "bulletin", label: "extract-regulation-rules", sublabel: "manual · model backtest, no writes", workflowFile: "extract-regulation-rules.yml" },
   { id: "wf-presentations", kind: "workflow", layer: "ingestion", lane: "bulletin", label: "refresh-presentations-weekly", sublabel: "Sat 06:00 · update_presentations.py", workflowFile: "refresh-presentations-weekly.yml" },
   { id: "wf-transcripts", kind: "workflow", layer: "ingestion", lane: "bulletin", label: "refresh-transcripts-weekly", sublabel: "Sat 07:00 · update_transcripts.py", workflowFile: "refresh-transcripts-weekly.yml" },
   { id: "wf-advertised-rates", kind: "workflow", layer: "ingestion", lane: "bulletin", label: "refresh-advertised-rates", sublabel: "Mon 06:00 · src.rates.scraper → push_to_d1", workflowFile: "refresh-advertised-rates.yml" },
