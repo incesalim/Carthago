@@ -6,6 +6,31 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-20 — Analyst V2 reads the sector first; V1 mix wording follows the sign
+
+The 2026Q1 V1 memos on the bank page called a ~3pp CET1 fall at GARAN and
+AKBNK a bank-specific capital problem. In D1 (solo, 2025Q4 → 2026Q1) CET1 fell
+at 32 of 36 banks, aggregate CET1 12.85% → 10.60% and RWA +23.5% in a quarter,
+because BDDK's fixed-FX RWA forbearance ended on 1 January 2026 (decision
+11286, already in `data/context/turkiye_baglam.json`, which no analyst read).
+A no-publish V1 run for 2026Q3 the same day repeated the misreading.
+
+- Analyst V2 gains `compare_sector_move` (bank's change vs every bank's,
+  `sector_wide` at ≥70% of ≥8 reporters, reading written by code) and
+  `get_context_registry` (registry entries dated, effective or ending in the
+  quarter or the one before). The loop prints the bank's sector-wide moves in
+  its briefing; the verifier fails a finding on such a metric that cites
+  neither (check S1). `web/app/lib/analyst/v2/sector.ts`, tests in
+  `sector.test.ts` against the real registry.
+- Eval corpus: `isctr_2026q1_forbearance_end`.
+- V1 `prompt.ts`: the coverage decomposition labelled mix "new NPL landing in
+  lightly-provisioned buckets" whatever its sign, so GARAN's negative mix
+  (bucket shift raised coverage) was read as the cause of the fall. The
+  wording now follows the signs.
+- Left open: V1 is not wired to the registry or the sector reading; neither
+  lane publishes. Design and data-gap plan: the "Gerçek bir banka analisti"
+  doc (internal).
+
 ### 2026-12-19 — Sector deck rebuilt on the home page's engine, in Turkish
 
 The admin deck still wore the retired navy + serif look, said "BDDK · Sector

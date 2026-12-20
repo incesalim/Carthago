@@ -387,6 +387,33 @@ describe("storyGates — the deterministic editorial layer", () => {
     expect(by.npl_coverage_divergence.reason).toContain("12.13pp mix");
   });
 
+  it("words the coverage decomposition by sign (GARAN 2026Q1: negative mix offset the fall)", async () => {
+    const { coverageDecompositionLines } = await import("./prompt");
+    const garan = coverageDecompositionLines({
+      window_start: "2025Q1", coverage_then_pct: 65.7, coverage_now_pct: 62.76,
+      total_fall_pp: 2.94, counterfactual_now_balances_then_rates_pct: 67.27,
+      mix_pp: -1.58, erosion_pp: 4.51,
+    }).join(" ");
+    expect(garan).toContain("fell 2.94pp");
+    expect(garan).toContain("MIX RAISED coverage by 1.58pp");
+    expect(garan).toContain("did not cause it");
+    expect(garan).toContain("lowered coverage by 4.51pp");
+    expect(garan).not.toContain("lightly-provisioned");
+    const skbnk = coverageDecompositionLines({
+      window_start: "2025Q1", coverage_then_pct: 67.26, coverage_now_pct: 48.32,
+      total_fall_pp: 18.94, counterfactual_now_balances_then_rates_pct: 55.13,
+      mix_pp: 12.13, erosion_pp: 6.81,
+    }).join(" ");
+    expect(skbnk).toContain("MIX lowered coverage by 12.13pp");
+    const rose = coverageDecompositionLines({
+      window_start: "2025Q1", coverage_then_pct: 60, coverage_now_pct: 63,
+      total_fall_pp: -3, counterfactual_now_balances_then_rates_pct: 61,
+      mix_pp: -1, erosion_pp: -2,
+    }).join(" ");
+    expect(rose).toContain("rose 3pp");
+    expect(rose).toContain("within-group coverage rates RAISED coverage by 2pp");
+  });
+
   it("renders discontinued-ops signals as an exit, never as new business", async () => {
     const { signalSentence } = await import("./prompt");
     const s = signalSentence({

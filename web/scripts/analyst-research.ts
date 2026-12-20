@@ -21,6 +21,7 @@ import { DatabaseSync } from "node:sqlite";
 import type { Queryable } from "../app/lib/analyst/data";
 import { EvidenceLog } from "../app/lib/analyst/v2/evidence";
 import { runScout } from "../app/lib/analyst/v2/scout";
+import type { ContextRegistry } from "../app/lib/analyst/v2/sector";
 import { snapshotIdOf, type FilingTextStore, type ToolContext } from "../app/lib/analyst/v2/tools";
 
 function arg(name: string): string | undefined {
@@ -57,6 +58,21 @@ function loadFilingText(root: string, bank: string, period: string, kind: string
   }
 }
 
+/** The Türkiye context registry (hand-edited JSON in the repo, outside web/). */
+function loadContextRegistry(root: string): ContextRegistry | null {
+  const p = resolve(root, "data/context/turkiye_baglam.json");
+  if (!existsSync(p)) {
+    console.warn(`analyst-research: ${p} missing — get_context_registry will report context as unknown`);
+    return null;
+  }
+  try {
+    return JSON.parse(readFileSync(p, "utf-8")) as ContextRegistry;
+  } catch {
+    console.warn(`analyst-research: ${p} unreadable — get_context_registry disabled`);
+    return null;
+  }
+}
+
 async function main(): Promise<number> {
   const bank = arg("bank");
   const period = arg("period");
@@ -76,6 +92,7 @@ async function main(): Promise<number> {
     log: new EvidenceLog(),
     defaults: { bank, period, kind },
     filingText: loadFilingText(root, bank, period, kind),
+    contextRegistry: loadContextRegistry(root),
   };
 
   const scout = await runScout(ctx);
@@ -92,7 +109,7 @@ async function main(): Promise<number> {
     const { runResearch } = await import("../app/lib/analyst/v2/loop");
     const { verifyFindings } = await import("../app/lib/analyst/v2/verifier");
     const research = await runResearch(ctx, scout, process.env as Record<string, string | undefined>);
-    const verification = verifyFindings(research.findings, ctx.log, { bank, period, kind });
+    const verification = verifyFindings(research.findings, ctx.log, { bank, period, kind }, { sectorGate: ctx.sectorGate });
     writeFileSync(resolve(outDir, `research_trace_${tag}.jsonl`), research.traceJsonl, "utf-8");
     // The plan is the audit trail for what the run committed to and what it
     // actually closed — a lead left open is unfinished work, and that has to
