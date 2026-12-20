@@ -6,6 +6,13 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-20 — Transcript job fails on a source outage instead of passing
+
+`refresh-transcripts-weekly.yml` stayed green while alphaspread returned 403
+for all eight banks (no call stored after 2026Q2). `update_transcripts.py`
+still treats one unreachable bank or quarter as a warning, but exits 2 when the
+index is unreachable for half or more of the banks in scope. Expect the
+Saturday run to go red until a replacement source is chosen.
 ### 2026-12-20 — The graduated note tables get an Actions build (one-bank trial first)
 
 The 26 `bank_audit_*_full` lanes (full own-funds template, OV1/CR4/risk

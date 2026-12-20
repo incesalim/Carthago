@@ -152,8 +152,20 @@ def main() -> int:
     print(f"[calls] upserted {total} call(s) across {len(tickers)} bank(s)")
     for f in failures:
         print(f"[calls] FAILED — {f}", file=sys.stderr)
-    # Failures are reported, not fatal: a single unreachable quarter must not
-    # abort a run that successfully refreshed every other bank.
+    # One unreachable quarter or bank is reported, not fatal: it must not abort
+    # a run that refreshed every other bank. But when the source's index is
+    # unreachable for at least half the banks in scope the run learned nothing,
+    # and exiting 0 is how the lane stayed green for four months while the
+    # source answered 403 to every bank (Aug–Dec 2026). That is an outage.
+    return _exit_code(tickers, failures)
+
+
+def _exit_code(tickers: list[str], failures: list[str]) -> int:
+    unreachable = {f.split(":", 1)[0] for f in failures if "index unreachable" in f}
+    if tickers and len(unreachable) * 2 >= len(tickers):
+        print(f"[calls] SOURCE OUTAGE — index unreachable for {len(unreachable)} of "
+              f"{len(tickers)} bank(s): {', '.join(sorted(unreachable))}", file=sys.stderr)
+        return 2
     return 0
 
 
