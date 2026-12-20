@@ -41,6 +41,8 @@ function openStaging(root: string): Queryable {
   };
   attach("data/bddk_data.db", "bulletin");
   attach("data/analyst.db", "analyst");
+  // the 26 footnote lanes + their per-filing verdicts (build-analyst-tables.yml)
+  attach("data/bank_audit_tables.db", "notes");
   return {
     all: async <T>(sql: string, binds: unknown[] = []) =>
       db.prepare(sql).all(...(binds as (string | number | null)[])) as T[],
