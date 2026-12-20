@@ -12,9 +12,8 @@
  * is shareable and back/forward work.
  */
 import { useText } from "@/i18n/use-text";
-import { SideRail } from "@/app/components/sector-contents";
+import Link from "next/link";
 import type { ReactNode } from "react";
-import styles from "@/app/components/sector-report.module.css";
 
 export type BankTab = "desk" | "financials" | "risk" | "ownership" | "news";
 
@@ -53,14 +52,28 @@ export function BankTabs({
 }) {
   const tx = useText();
   const tabs = BANK_TABS.filter((t) => !hide.includes(t.id));
-  // The same side rail as a chapter's sections (sector-contents.tsx), always
-  // shown: these are the page's views, so they are there from the top. The
-  // chart-period control sits under the header, as on a chapter.
+  // The views as a visible text bar under the header (2026-12-20 redesign):
+  // the side rail only printed names from 1800px, so on most screens the
+  // views were unlabelled lines. The chart-period control sits at its right
+  // end on the views that have range-driven charts.
   return (
-    <>
-      <SideRail label={tx("Bank sections")} shown
-        items={tabs.map((t) => ({ key: t.id, href: bankTabHref(ticker, t.id, query), label: tx(t.label), current: t.id === active }))} />
-      {controls && <div className={styles.period}><span>{tx("Chart period")}</span>{controls}</div>}
-    </>
+    <div className="mt-4 flex flex-col gap-2 border-b border-border md:flex-row md:items-center md:justify-between md:gap-6">
+      <nav aria-label={tx("Bank sections")} className="-mb-px flex gap-6 overflow-x-auto whitespace-nowrap">
+        {tabs.map((t) => {
+          const current = t.id === active;
+          return (
+            <Link
+              key={t.id}
+              href={bankTabHref(ticker, t.id, query)}
+              aria-current={current ? "page" : undefined}
+              className={`flex h-11 items-center border-b-2 text-[14px] ${current ? "border-foreground font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+            >
+              {tx(t.label)}
+            </Link>
+          );
+        })}
+      </nav>
+      {controls && <div className="flex items-center gap-2 pb-2 text-[13px] text-muted-foreground md:pb-0"><span>{tx("Chart period")}</span>{controls}</div>}
+    </div>
   );
 }
