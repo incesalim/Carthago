@@ -318,6 +318,12 @@ def continuity(tab: sqlite3.Connection) -> dict[tuple, tuple[int, int, str]]:
                 refs = [o for o in years if cur.get((b, o, k), {}).get(g)]
                 if not refs:
                     continue
+                # both year references print this kind of table: a miss is
+                # informative. With only one, a balance note compared with
+                # the same quarter last year (DENIZ 2025Q1 cash: 2024Q4's
+                # cash note was not read, 2024Q1's was) reads 0% while the
+                # note is right — such a block can vouch, never condemn.
+                complete = len(refs) == len(years)
                 if cur.get((b, prev, k), {}).get(g) and prev not in refs:
                     refs.append(prev)
                 best = (-1, None)
@@ -329,6 +335,8 @@ def continuity(tab: sqlite3.Connection) -> dict[tuple, tuple[int, int, str]]:
                     f = sum(min(c, ref[v]) for v, c in mine.items())
                     if f > best[0]:
                         best = (f, other)
+                if not complete and best[0] < CONTINUITY_PASS * len(vals):
+                    continue
                 n += len(vals)
                 found += best[0]
                 used[best[1]] += len(vals)
