@@ -295,6 +295,24 @@ function compactEvidence(rec: EvidenceRecord): string {
   return s.length > RESULT_CHARS ? s.slice(0, RESULT_CHARS) + `…(truncated of ${s.length} chars — narrow the query)` : s;
 }
 
+const RESEARCH_CHAIN = [
+  "openrouter/deepseek-v4-flash",
+  "openrouter/gpt-5.6-luna-pro",
+  "cerebras/gpt-oss-120b",
+  "groq/openai/gpt-oss-120b",
+];
+
+/**
+ * The research chain, optionally with one of its own members moved to the
+ * front (ANALYST_RESEARCH_LEAD, a workflow input) — for measuring a lead
+ * change without editing code. An unknown name is ignored, never added.
+ */
+export function researchChain(lead: string | undefined): string[] {
+  const l = (lead ?? "").trim();
+  if (!l || !RESEARCH_CHAIN.includes(l)) return [...RESEARCH_CHAIN];
+  return [l, ...RESEARCH_CHAIN.filter((p) => p !== l)];
+}
+
 export async function runResearch(
   ctx: ToolContext,
   scout: ScoutResult,
@@ -513,12 +531,7 @@ export async function runResearch(
         // LEAD. Re-run the eval corpus (scripts/analyst/eval_research.py) before
         // treating that result as still current under this chain — the loop is
         // budgeted in turns, so a lead change moves the discovery ceiling.
-        providerOrder: [
-          "openrouter/deepseek-v4-flash",
-          "openrouter/gpt-5.6-luna-pro",
-          "cerebras/gpt-oss-120b",
-          "groq/openai/gpt-oss-120b",
-        ],
+        providerOrder: researchChain(env.ANALYST_RESEARCH_LEAD),
       });
     } catch (e) {
       aborted = `llm_error: ${e instanceof Error ? e.message.slice(0, 200) : String(e)}`;

@@ -33,7 +33,9 @@ def test_workflow_input_scan_reads_dispatch_inputs():
     from check_agents_registry import WORKFLOW_DIR
 
     found = workflow_inputs(WORKFLOW_DIR / "analyst-research.yml")
-    assert found == {"banks", "period", "kind", "scout_only"}
+    # lead_model is an eval knob for measuring a model change; it is not
+    # exposed in the admin registry, which may be a subset of the inputs.
+    assert found == {"banks", "period", "kind", "scout_only", "lead_model"}
 
 
 def test_gate_passes_on_the_current_tree():
