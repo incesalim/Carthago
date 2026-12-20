@@ -7,7 +7,7 @@ import { useText } from "@/i18n/use-text";
 import { SECTOR_PAGES, type SectorKey } from "../../lib/sector-pages";
 import type { SignalSnapshot } from "../../lib/sector-signals";
 import type { SectorSignal, SignalState } from "../../lib/sector-signals/types";
-import { filterSignals, formatSignalFact, localText, type SignalFilters } from "./model";
+import { filterSignals, formatSignalFact, groupByAge, localText, signalAge, type SignalFilters } from "./model";
 import styles from "./signals.module.css";
 
 const copy = {
@@ -21,6 +21,9 @@ const copy = {
     partial: "Verileri yüklenemeyen konular", note: "Sinyaller araştırma başlangıcıdır. Yazılarda kullanılacak değerlendirmeler, kaynaklar ve karşı bulgular incelendikten sonra oluşturulur.",
     daily: "Günlük", weekly: "Haftalık", monthly: "Aylık", quarterly: "Çeyreklik", mixed: "Farklı dönemler",
     dataTime: "Veri kontrolü", facts: "Dayanak veriler", formula: "Hesaplama kuralı", date: "Dönem",
+    fresh: "Yeni", freshGroup: "Bu dönem başlayanlar", freshEmpty: "Bu dönem yeni başlayan sinyal yok.",
+    running: "Süregelenler", start: "Başlangıç", orEarlier: "veya önce", readings: "gözlem", ended: "Bu dönem sona erdi",
+    ageNote: "Başlangıç tarihi, bugünkü veriyle kural geriye doğru yeniden çalıştırılarak bulunur; eski bir rakam revize edilirse değişebilir.",
   },
   en: {
     title: "Signals", description: "Conditions and divergences in banking data worth investigating.",
@@ -32,8 +35,28 @@ const copy = {
     partial: "Topics whose data could not be loaded", note: "Signals are starting points for research. Assessments used in articles follow a review of sources and counterevidence.",
     daily: "Daily", weekly: "Weekly", monthly: "Monthly", quarterly: "Quarterly", mixed: "Mixed periods",
     dataTime: "Data checked", facts: "Supporting data", formula: "Calculation rule", date: "Period",
+    fresh: "New", freshGroup: "Started this period", freshEmpty: "No signal started this period.",
+    running: "Running", start: "Since", orEarlier: "or earlier", readings: "readings", ended: "Ended this period",
+    ageNote: "The start date comes from re-running the rule backwards on today's data; a later revision of an old figure can move it.",
   },
 };
+
+/** How long the signal has held: "New" for one that started this period, "Since
+ *  Jun 2022 · 53 readings" for one that has been running, "Ended this period" for
+ *  one that just cleared. Nothing when there is no replayed history. */
+function SignalAgeLine({ signal, locale }: { signal: SectorSignal; locale: string }) {
+  const tx = useText();
+  const c = copy[locale === "tr" ? "tr" : "en"];
+  const h = signal.history;
+  if (signal.state === "clear" && signal.novelty === "cleared") return <span className={styles.age}>{c.ended}</span>;
+  if (signal.state !== "active" || !h?.since) return null;
+  const age = signalAge(signal);
+  const since = `${c.start}: ${tx(h.since)}${h.complete ? "" : ` ${c.orEarlier}`}`;
+  return <span className={styles.age}>
+    {age === "new" && <span className={styles.fresh}>{c.fresh}</span>}
+    <span>{since}{h.run > 1 && ` · ${h.run} ${c.readings}`}</span>
+  </span>;
+}
 
 function SignalCard({ signal, locale }: { signal: SectorSignal; locale: string }) {
   const tx = useText();
@@ -44,6 +67,7 @@ function SignalCard({ signal, locale }: { signal: SectorSignal; locale: string }
       <span className={styles.status} data-state={signal.state}>{c[signal.state]}</span>
       <span>{tx(SECTOR_PAGES[signal.sector].title)}</span>
       <span>{c[signal.cadence]}{signal.asOf ? ` · ${tx(signal.asOf)}` : ` · ${c.noDate}`}</span>
+      <SignalAgeLine signal={signal} locale={locale} />
     </div>
     <div className={styles.signalBody}>
       <h2>{text(signal.title)}</h2>
@@ -77,6 +101,7 @@ export default function SignalsView({ snapshot, locale, nav }: { snapshot: Signa
   const c = copy[locale === "tr" ? "tr" : "en"];
   const [filters, setFilters] = useState<SignalFilters>({ sector: "all", state: "active", query: "" });
   const filtered = filterSignals(snapshot.signals, filters, locale);
+  const groups = groupByAge(filtered);
   const topics = (Object.keys(SECTOR_PAGES) as SectorKey[]).filter(sector => snapshot.signals.some(signal => signal.sector === sector) || snapshot.failedSectors.includes(sector));
   const withinTopic = filterSignals(snapshot.signals, { ...filters, state: "all" }, locale);
   const counts = (state: SignalState | "all") => state === "all" ? withinTopic.length : withinTopic.filter(signal => signal.state === state).length;
@@ -106,10 +131,22 @@ export default function SignalsView({ snapshot, locale, nav }: { snapshot: Signa
     </div>
     {snapshot.failedSectors.length > 0 && <p className={styles.error} role="status">{c.partial}: {snapshot.failedSectors.map(key => tx(SECTOR_PAGES[key].title)).join(", ")}</p>}
     <div className={styles.resultBar}><span role="status">{filtered.length} {c.count}</span><span>{c.dataTime}: {new Intl.DateTimeFormat(locale === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(new Date(snapshot.evaluatedAt))}</span></div>
-    <div className={styles.list}>
+    {filters.state === "active" && filtered.length > 0 ? <>
+      <section className={styles.group} aria-labelledby="signals-fresh">
+        <h2 id="signals-fresh" className={styles.groupTitle}>{c.freshGroup}<span>{groups.fresh.length}</span></h2>
+        <div className={styles.list}>
+          {groups.fresh.map(signal => <SignalCard key={signal.id} signal={signal} locale={locale} />)}
+          {!groups.fresh.length && <p className={styles.groupEmpty}>{c.freshEmpty}</p>}
+        </div>
+      </section>
+      {groups.running.length > 0 && <section className={styles.group} aria-labelledby="signals-running">
+        <h2 id="signals-running" className={styles.groupTitle}>{c.running}<span>{groups.running.length}</span></h2>
+        <div className={styles.list}>{groups.running.map(signal => <SignalCard key={signal.id} signal={signal} locale={locale} />)}</div>
+      </section>}
+    </> : <div className={styles.list}>
       {filtered.map(signal => <SignalCard key={signal.id} signal={signal} locale={locale} />)}
       {!filtered.length && <div className={styles.empty}><p>{c.empty}</p><button onClick={() => setFilters({ sector: "all", state: "all", query: "" })}>{c.reset}</button></div>}
-    </div>
-    <footer className={styles.note}>{c.note}</footer>
+    </div>}
+    <footer className={styles.note}>{c.note} {c.ageNote}</footer>
   </main>;
 }
