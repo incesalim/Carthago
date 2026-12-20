@@ -89,20 +89,49 @@ def _division_factor(profit, shares, eps) -> float | None:
     return None
 
 
-def repair_eps(profit, shares, eps) -> tuple[float | None, float | None]:
+_SHARES_THOUSANDS = R(r"\(BIN\)|\bBIN ADET|IN THOUSANDS|\(THOUSAND")
+_SHARES_MILLIONS = R(r"\(MILYON\)|\bMILYON ADET|\(MILLION\)|IN MILLIONS")
+_PER_1000 = R(r"1\.?000 (NOMINAL|ADET|HISSE|SHARES)|PER 1\.?000\b")
+
+
+def expected_factor(shares_label: str | None, eps_label: str | None) -> float | None:
+    """The division factor the labels themselves imply, profit being in
+    thousand TL: shares "(Bin)" → 1, "(Milyon)" → 0.001, times 1,000 when the
+    EPS is per 1,000 nominal. None when the share label states no unit
+    (HSBC prints a bare "Hisse Adedi"): then only the arithmetic decides."""
+    sl = fold(shares_label or "")
+    if _SHARES_THOUSANDS.search(sl):
+        f = 1.0
+    elif _SHARES_MILLIONS.search(sl):
+        f = 0.001
+    else:
+        return None
+    return f * 1000.0 if _PER_1000.search(fold(eps_label or "")) else f
+
+
+def repair_eps(profit, shares, eps, expected: float | None = None) -> tuple[float | None, float | None]:
     """(eps, factor) with the printed EPS repaired where the capture lost its
     decimal comma — BURGAN prints "1,640" for 1.640 TL per 1,000 nominal and
     the capture reads 1640. Only a bare integer is repaired, and only when
     the repair is what makes profit / shares come out: the arithmetic, not a
-    guess about the format, decides."""
+    guess about the format, decides.
+
+    `expected` is the factor the labels imply. A lost comma can also pass
+    the division at the wrong factor — ODEA prints "(0,414)" with shares
+    "(Bin)"; read as -414 it divides at 1,000 (shares as units) — so when the
+    labels name a unit and the as-read factor contradicts them, the repaired
+    reading wins if it divides at exactly the labelled factor. With no repair
+    that fits, the as-read result stands as before."""
     f = _division_factor(profit, shares, eps)
-    if f is not None or eps is None or not float(eps).is_integer() or abs(eps) < 10:
+    if f is not None and (expected is None or f == expected):
+        return eps, f
+    if eps is None or not float(eps).is_integer() or abs(eps) < 10:
         return eps, f
     for div in (1000.0, 100.0):
-        f = _division_factor(profit, shares, eps / div)
-        if f is not None:
-            return eps / div, f
-    return eps, None
+        f2 = _division_factor(profit, shares, eps / div)
+        if f2 is not None and (f is None or f2 == expected):
+            return eps / div, f2
+    return eps, f
 
 
 def assemble(tab: sqlite3.Connection, key: tuple) -> dict | None:
@@ -199,7 +228,8 @@ def main() -> int:
         detected += 1
         kept = []
         for inst in got["instances"]:
-            ec, f = repair_eps(inst["profit"][0], inst["shares"][0], inst["eps"][0])
+            ec, f = repair_eps(inst["profit"][0], inst["shares"][0], inst["eps"][0],
+                               expected_factor(inst["labels"][1], inst["labels"][2]))
             if f is None:
                 gated += 1
                 continue

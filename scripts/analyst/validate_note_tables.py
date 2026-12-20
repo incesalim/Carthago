@@ -69,6 +69,8 @@ AUDIT_DB = REPO / "data" / "bank_audit.db"
 STRUCTURAL = {"page", "block_id", "row_order", "instance_no", "template_row",
               "band_order", "col_order", "logical_row"}
 CONTINUITY_PASS = 0.90       # share of the prior figures found in the other filing
+CONTINUITY_FAIL = 0.50       # below this (with enough figures) the filing contradicts
+CONTINUITY_FAIL_MIN = 10     # a failure needs at least this many prior figures
 CONTINUITY_MIN_FIGURES = 5   # fewer than this and the comparison says nothing
 PDF_MAX_MISSING = 0.01       # share of a filing's figures allowed off their page
 
@@ -205,62 +207,104 @@ def row_identities(tab: sqlite3.Connection) -> dict[tuple, list]:
 
 
 # ---------------------------------------------------------------- continuity
-def _key(v: float) -> float:
+def _key(v: float, div: float = 1.0) -> float:
+    """A figure as both filings can print it. Amounts are canonical thousand
+    TL; when either filing prints in millions, both sides are compared in
+    millions (a 2026Q2 filing in "Milyon TL" prints the 2025Q4 figures
+    rounded to the million). Ratios and small figures compare to 2 decimals."""
     a = abs(v)
-    return round(a) if a >= 1000 else round(a, 2)
+    if a >= 1000:
+        return round(a / div)
+    return round(a, 2)
 
 
-def _figures(tab, table) -> tuple[dict, dict]:
-    """(current figures, prior figures) per (b, p, k), as Counters."""
+def _figures(tab, table) -> tuple[dict, dict, dict]:
+    """(current figures per filing, prior figures per filing per printed
+    block, source unit per filing). Figures are kept raw; the key is taken at
+    comparison time, at the coarser unit of the two filings."""
     cols = _cols(tab, table)
     names = [c for c, _ in cols]
     num = [c for c, d in cols if d in {"REAL", "NUMERIC", "INTEGER"}
            and c not in STRUCTURAL and c not in {"bank_ticker", "period", "kind"}]
     prior_cols = [c for c in num if c.endswith("_prior") or c.startswith("prior") or c == "prior"]
     has_label = "period_label" in names
-    cur: dict[tuple, Counter] = defaultdict(Counter)
-    pri: dict[tuple, Counter] = defaultdict(Counter)
-    sel = ["bank_ticker", "period", "kind"] + (["period_label"] if has_label else []) + num
+    has_unit = "source_unit" in names
+    cur: dict[tuple, list] = defaultdict(list)
+    pri: dict[tuple, dict] = defaultdict(lambda: defaultdict(list))
+    unit: dict[tuple, str | None] = {}
+    sel = (["bank_ticker", "period", "kind", "page", "block_id"]
+           + (["source_unit"] if has_unit else ["NULL"])
+           + (["period_label"] if has_label else ["NULL"]) + num)
     for r in tab.execute(f"SELECT {', '.join(sel)} FROM {table}"):
-        b, p, k = r[:3]
-        lab = r[3] if has_label else None
-        vals = dict(zip(num, r[4 if has_label else 3:]))
-        for c, v in vals.items():
+        b, p, k, pg, blk, u, lab = r[:7]
+        unit.setdefault((b, p, k), u)
+        for c, v in zip(num, r[7:]):
             if v is None or v == 0:
                 continue
-            if has_label and lab == "prior" and c in prior_cols:
+            if lab == "prior" and c in prior_cols:
                 continue           # a prior table's own prior column is two periods back
             # a prior COLUMN on a current row (leverage, OV1 print both
             # periods side by side) is a prior figure as much as a prior table
-            is_prior = c in prior_cols or (has_label and lab == "prior")
-            (pri if is_prior else cur)[(b, p, k)][_key(v)] += 1
-    return cur, pri
+            if c in prior_cols or lab == "prior":
+                pri[(b, p, k)][(pg, blk)].append(v)
+            else:
+                cur[(b, p, k)].append(v)
+    return cur, pri, unit
 
 
 def _earlier(period: str) -> list[str]:
+    """The filings a printed prior figure can belong to: last year-end (a
+    balance), the same quarter last year (a flow, year to date), and the
+    previous quarter (leverage, LCR averages print the quarter before)."""
     y, q = int(period[:4]), int(period[-1])
-    return [f"{y - 1}Q4", f"{y - 1}Q{q}"]
+    prev = f"{y - 1}Q4" if q == 1 else f"{y}Q{q - 1}"
+    return list(dict.fromkeys([f"{y - 1}Q4", f"{y - 1}Q{q}", prev]))
 
 
 def continuity(tab: sqlite3.Connection) -> dict[tuple, tuple[int, int, str]]:
-    """{(lane, b, p, k): (prior figures, not found, filing compared)}"""
+    """{(lane, b, p, k): (prior figures, not found, filings compared)}.
+
+    Each printed block of prior figures is matched against whichever earlier
+    filing it agrees with best: one note can hold a balance (prior = last
+    year-end) next to a flow (prior = same quarter last year) — GARAN's
+    deposit note prints the maturity table and the interest-expense table
+    side by side — and a single reference filing would call half of it
+    missing."""
     out = {}
     for lane in lanes(tab):
-        cur, pri = _figures(tab, f"bank_audit_{lane}_full")
-        for (b, p, k), prior in pri.items():
-            n = sum(prior.values())
+        cur, pri, unit = _figures(tab, f"bank_audit_{lane}_full")
+        cache: dict[tuple, Counter] = {}
+
+        def there(b, other, k, div):
+            key = (b, other, k, div)
+            if key not in cache:
+                cache[key] = Counter(_key(v, div) for v in cur.get((b, other, k), ()))
+            return cache[key]
+
+        for (b, p, k), blocks in pri.items():
+            n = sum(len(v) for v in blocks.values())
             if n < CONTINUITY_MIN_FIGURES:
                 continue
-            best = None
-            for other in dict.fromkeys(_earlier(p)):
-                there = cur.get((b, other, k))
-                if not there or sum(there.values()) < CONTINUITY_MIN_FIGURES:
-                    continue
-                found = sum(min(c, there[v]) for v, c in prior.items())
-                if best is None or found > best[0]:
-                    best = (found, other)
-            if best is not None:
-                out[(lane, b, p, k)] = (n, n - best[0], best[1])
+            found, used = 0, Counter()
+            ran = False
+            for vals in blocks.values():
+                best = (0, None)
+                for other in _earlier(p):
+                    if len(cur.get((b, other, k), ())) < CONTINUITY_MIN_FIGURES:
+                        continue
+                    ran = True
+                    div = max(UNIT_SCALE.get(unit.get((b, p, k)) or "bin", 1),
+                              UNIT_SCALE.get(unit.get((b, other, k)) or "bin", 1))
+                    mine = Counter(_key(v, div) for v in vals)
+                    ref = there(b, other, k, div)
+                    f = sum(min(c, ref[v]) for v, c in mine.items())
+                    if best[1] is None or f > best[0]:
+                        best = (f, other)
+                found += best[0]
+                if best[1]:
+                    used[best[1]] += len(vals)
+            if ran:
+                out[(lane, b, p, k)] = (n, n - found, "/".join(sorted(used)) or "-")
     return out
 
 
@@ -279,12 +323,19 @@ def validate(tab: sqlite3.Connection, aud: sqlite3.Connection) -> tuple[list, li
     for lane in lanes(tab):
         covered = {tuple(r) for r in tab.execute(
             f"SELECT DISTINCT bank_ticker, period, kind FROM bank_audit_{lane}_full")}
-        banks = {b for b, _p, _k in covered}
-        # from the lane's first period on: a disclosure that starts in 2024
-        # is not "missing" in 2022, but one the reader lost in the newest
-        # quarter for every bank must still show
-        first = min((p for _b, p, _k in covered), default=None)
-        scope = {x for x in universe if x[0] in banks and first and x[1] >= first} | covered
+        # in scope: a (bank, kind) that prints the lane in that quarter of the
+        # year in some other year, and the filing exists. Several Pillar 3
+        # tables are semi-annual or annual (CR1 / CR2 at Q2 and Q4), so a Q1
+        # without them is not "missing"; a Q2 the reader lost is
+        quarters = defaultdict(set)
+        for b, p, k in covered:
+            quarters[(b, k)].add(p[-2:])
+        first = {}
+        for b, p, k in covered:
+            first[(b, k)] = min(first.get((b, k), p), p)
+        scope = {x for x in universe
+                 if x[1][-2:] in quarters.get((x[0], x[2]), ())
+                 and x[1] >= first[(x[0], x[2])]} | covered
         for key in sorted(scope):
             if key not in covered:
                 status.append((lane, *key, "missing", "in scope, no rows (not read or not printed)"))
@@ -305,10 +356,19 @@ def validate(tab: sqlite3.Connection, aud: sqlite3.Connection) -> tuple[list, li
             c = cont.get((lane, *key))
             if c:
                 share = 1 - c[1] / c[0]
-                ok = share >= CONTINUITY_PASS
-                checks.append((lane, *key, "continuity", "pass" if ok else "fail", c[0], c[1],
+                if share >= CONTINUITY_PASS:
+                    st_c = "pass"
+                    passed.append(f"continuity {share:.0%} vs {c[2]}")
+                elif share < CONTINUITY_FAIL and c[0] >= CONTINUITY_FAIL_MIN:
+                    st_c = "fail"
+                    failed.append(f"continuity {share:.0%} vs {c[2]}")
+                else:
+                    # between the bars: restatements and reclassified lines
+                    # make a partial match normal; it vouches for nothing and
+                    # condemns nothing
+                    st_c = "weak"
+                checks.append((lane, *key, "continuity", st_c, c[0], c[1],
                                f"vs {c[2]}: {share:.0%} of prior figures found"))
-                (passed if ok else failed).append(f"continuity {share:.0%} vs {c[2]}")
             d = pdf.get((lane, *key))
             if d and d[0]:
                 ok = d[1] <= PDF_MAX_MISSING * d[0]
