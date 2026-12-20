@@ -125,3 +125,40 @@ def test_store_reads_only_new_or_changed_releases(tmp_path, monkeypatch):
         conn.execute("UPDATE news_items SET body_text = body_text || ' Ek.'")
     assert mod.main() == 0
     assert len(calls) == 2          # changed body → read again
+
+
+def test_store_reads_again_when_the_model_misses_every_parser_figure(tmp_path, monkeypatch):
+    import importlib.util
+    import sqlite3
+    import sys
+    from pathlib import Path
+
+    from src.news import schema
+
+    path = Path(__file__).resolve().parents[1] / "scripts" / "extract_regulation_rules.py"
+    spec = importlib.util.spec_from_file_location("extract_regulation_rules_retry", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    db = tmp_path / "bddk_data.db"
+    with sqlite3.connect(db) as conn:
+        schema.init_schema(conn)
+        conn.execute(
+            "INSERT INTO news_items (source, external_id, published_at, category, title, body_text, url, language)"
+            " VALUES ('tcmb', 'DUY2026-50', '2026-11-20T00:00:00+00:00', 'press',"
+            " 'Makroihtiyati Çerçeveye İlişkin Basın Duyurusu', ?, 'https://x/1', 'tr')", (BODY,))
+    monkeypatch.setattr(mod, "DB_PATH", db)
+    seeds = []
+
+    def flaky(title, body, seed=rx.SEED):
+        seeds.append(seed)
+        return ({} if len(seeds) == 1 else GOOD), "m"
+
+    monkeypatch.setattr(mod.rule_extract, "extract", flaky)
+    monkeypatch.setattr(mod.time, "sleep", lambda s: None)
+    monkeypatch.setattr(sys, "argv", ["x", "--store"])
+    assert mod.main() == 0
+    assert seeds == [rx.SEED, rx.SEED + 1]
+    with sqlite3.connect(db) as conn:
+        stored = conn.execute("SELECT extraction_json FROM regulation_rule_reads").fetchone()[0]
+    assert "growth_caps" in stored

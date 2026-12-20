@@ -158,6 +158,18 @@ def main() -> int:
                     print(f"  [FAIL] {ext_id}: {type(e).__name__}: {e}", flush=True)
                     report.append({"id": ext_id, "date": published[:10], "title": title, "error": str(e)})
                     continue
+                # A reading with none of the figures the parser found is read
+                # once more with another seed: the same request does not always
+                # return the same answer, and an empty one is the common miss.
+                if parser and not rule_extract.model_values(ext) and calls < args.max_calls:
+                    calls += 1
+                    try:
+                        again, model2 = rule_extract.extract(title, body, seed=rule_extract.SEED + 1)
+                        if rule_extract.model_values(again):
+                            ext, model = again, model2
+                            print(f"  [retry] {ext_id}: second read found figures", flush=True)
+                    except Exception as e:
+                        print(f"  [retry] {ext_id}: {type(e).__name__}: {e}", flush=True)
                 probs = rule_extract.problems(ext, body, prior)
                 time.sleep(0.2)
             mv = rule_extract.model_values(ext)
