@@ -364,7 +364,7 @@
   "{0} · chain-linked volume": "{0} · zincirlenmiş hacim",
   "{0} · every group · BDDK monthly bulletin": "{0} · tüm gruplar · BDDK aylık bülteni",
   "{0} · KAP filing dates · IR decks": "{0} · KAP bildirim tarihleri · yatırımcı sunumları",
-  "{0} · share of total assets · real y/y": "{0} · toplam aktiflerdeki pay · reel yıllık",
+  "{0} · share of total assets": "{0} · toplam aktiflerdeki pay",
   "{0} ({1}), against what the series have actually printed since. {2} of {3} rows are scorable from data we hold on the same basis; the rest state why not.": "{0} ({1}), sonraki gerçekleşmelerle karşılaştırma. {3} satırdan {2} adedi aynı tanımdaki verilerle puanlanabilir; diğerlerinde neden belirtilir.",
   "{0} (USD bn).": "{0} (milyar USD).",
   "{0} {1} in real, constant-FX terms.": "reel ve sabit kurla {1} {0}.",
