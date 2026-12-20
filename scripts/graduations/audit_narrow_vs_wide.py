@@ -114,8 +114,24 @@ def close(a, b, rel=1e-3, absolute=2.0) -> bool:
     return abs(a - b) <= max(absolute, rel * abs(b))
 
 
-def audit(tab: sqlite3.Connection, aud: sqlite3.Connection) -> dict[str, list[tuple]]:
+def audit(tab: sqlite3.Connection, aud: sqlite3.Connection,
+          seen: dict[tuple, list[int]] | None = None) -> dict[str, list[tuple]]:
+    """Every narrow row a wide lane contradicts, by bucket.
+
+    `seen`, when given, also collects EVERY comparison made — agreements
+    included — as {(wide_lane, bank, period, kind): [compared, disagreed]}.
+    The repair list only needs the disagreements; a per-filing verdict on the
+    WIDE lane (scripts/analyst/validate_note_tables.py) needs to know which
+    filings were compared at all, since "no disagreement" and "never checked"
+    are different facts.
+    """
     out: dict[str, list[tuple]] = defaultdict(list)
+
+    def saw(lane: str, b: str, p: str, k: str, ok: bool) -> None:
+        if seen is not None:
+            c = seen.setdefault((lane, b, p, k), [0, 0])
+            c[0] += 1
+            c[1] += 0 if ok else 1
 
     # --- capital: narrow total_capital / tier1 / cet1 vs the wide capital lane
     wide = {}
@@ -128,6 +144,8 @@ def audit(tab: sqlite3.Connection, aud: sqlite3.Connection) -> dict[str, list[tu
             "FROM bank_audit_capital WHERE period_type='current'"):
         for role, narrow in (("cet1_total", cet1), ("tier1_total", t1), ("total_own_funds", tot)):
             w = wide.get((bank, per, kind, role))
+            if narrow is not None and w is not None:
+                saw("capital", bank, per, kind, close(narrow, w))
             if narrow is not None and w is not None and not close(narrow, w):
                 out["bank_audit_capital"].append((bank, per, kind, role, narrow, w))
 
@@ -142,9 +160,13 @@ def audit(tab: sqlite3.Connection, aud: sqlite3.Connection) -> dict[str, list[tu
             "SELECT bank_ticker, period, kind, lcr_total, nsfr FROM bank_audit_liquidity "
             "WHERE period_type='current'"):
         w = lcr.get((bank, per, kind))
+        if n_lcr is not None and w is not None:
+            saw("lcr", bank, per, kind, close(n_lcr, w, rel=5e-3, absolute=0.05))
         if n_lcr is not None and w is not None and not close(n_lcr, w, rel=5e-3, absolute=0.05):
             out["bank_audit_liquidity.lcr_total"].append((bank, per, kind, "lcr_total", n_lcr, w))
         w = nsfr.get((bank, per, kind))
+        if n_nsfr is not None and w is not None:
+            saw("nsfr", bank, per, kind, close(n_nsfr, w, rel=5e-3, absolute=0.05))
         if n_nsfr is not None and w is not None and not close(n_nsfr, w, rel=5e-3, absolute=0.05):
             out["bank_audit_liquidity.nsfr"].append((bank, per, kind, "nsfr", n_nsfr, w))
 
@@ -159,6 +181,8 @@ def audit(tab: sqlite3.Connection, aud: sqlite3.Connection) -> dict[str, list[tu
         sums[(b, p, k)] += v
     for key, narrow in sums.items():
         w = cr1.get(key)
+        if w is not None:
+            saw("credit_quality", *key, close(narrow, w))
         if w is not None and not close(narrow, w):
             out["bank_audit_npl_movement.closing_sum"].append((*key, "closing III+IV+V", narrow, w))
 
@@ -187,6 +211,8 @@ def audit(tab: sqlite3.Connection, aud: sqlite3.Connection) -> dict[str, list[tu
             "FROM bank_audit_loans_by_sector WHERE period_type='current'"):
         for col, narrow in (("stage2", s2), ("stage3", s3), ("ecl", e)):
             w = wide_cells.get((b, p, k, sector, col))
+            if narrow is not None and w is not None:
+                saw("sector", b, p, k, close(narrow, w))
             if narrow is not None and w is not None and not close(narrow, w):
                 out["bank_audit_loans_by_sector"].append((b, p, k, f"{sector}.{col}", narrow, w))
 
@@ -213,6 +239,8 @@ def audit(tab: sqlite3.Connection, aud: sqlite3.Connection) -> dict[str, list[tu
         fb = fold(bucket or "")
         band = next((bd for bd, needles in bucket_of.items() if any(n in fb for n in needles)), None)
         w = wide_rp.get((b, p, k, band)) if band else None
+        if w is not None:
+            saw("section4_matrix", b, p, k, close(ta, w))
         if w is not None and not close(ta, w):
             out["bank_audit_repricing.rate_sensitive_assets"].append((b, p, k, bucket, ta, w))
 
@@ -231,6 +259,8 @@ def audit(tab: sqlite3.Connection, aud: sqlite3.Connection) -> dict[str, list[tu
                 else "other_fc" if "DIGER" in c or "OTHER" in c else "total" if "TOPLAM" in c or "TOTAL" in c
                 else None)
         w = wide_fx.get((b, p, k, band)) if band else None
+        if w is not None:
+            saw("section4_matrix", b, p, k, close(ta, w))
         if w is not None and not close(ta, w):
             out["bank_audit_fx_position.on_bs_assets"].append((b, p, k, cur, ta, w))
 
@@ -265,6 +295,8 @@ def audit(tab: sqlite3.Connection, aud: sqlite3.Connection) -> dict[str, list[tu
             # banks that print signed. Compare the magnitude, and keep the
             # cells that agree there but differ in sign as their own bucket
             # rather than folding them away.
+            saw("npl_movement", b, p, k,
+                close(abs(narrow), abs(w)) if role in _NPL_OUTFLOWS else close(narrow, w))
             if role in _NPL_OUTFLOWS:
                 if close(abs(narrow), abs(w)):
                     if (narrow < 0) != (w < 0) and narrow and w:
@@ -294,6 +326,8 @@ def audit(tab: sqlite3.Connection, aud: sqlite3.Connection) -> dict[str, list[tu
             continue
         for band, narrow in (("stage1", s1), ("stage2", s2), ("stage3", s3)):
             wv = w.get(band)
+            if narrow is not None and wv is not None:
+                saw("stage_movement", b, p_, k, close(narrow, wv))
             if narrow is None or wv is None or close(narrow, wv):
                 continue
             out["bank_audit_stages"].append((b, p_, k, band, narrow, wv))
@@ -370,6 +404,8 @@ def audit(tab: sqlite3.Connection, aud: sqlite3.Connection) -> dict[str, list[tu
                     cands = cands + [c + res[0] for c in cands]
             if not cands:
                 continue                           # no narrow line at all: a gap, not a contradiction
+            saw(table.removeprefix("bank_audit_").removesuffix("_full"), b, p, k,
+                any(close(wv, v) for v in cands))
             if not any(close(wv, v) for v in cands):
                 out[f"{fam} (narrow statement line)"].append((b, p, k, f"{fam}.total", cands[0], wv))
 
@@ -421,10 +457,15 @@ def audit(tab: sqlite3.Connection, aud: sqlite3.Connection) -> dict[str, list[tu
             # their sum.
             tree = bs_tree.get((b, p, k), [])
             cands = cands + _sec_children(tree, rx_c, foot)
+            # a total inside the classification band is a perimeter
+            # difference, not a contradiction: it counts as compared and
+            # agreeing for the per-filing verdict, and stays listed apart
+            in_band = _in_classification_band(tree, rx_c, foot, wv)
+            saw("securities", b, p, k, any(close(wv, v) for v in cands) or in_band)
             if any(close(wv, v) for v in cands):
                 continue
             lane = "narrow balance-sheet line"
-            if _in_classification_band(tree, rx_c, foot, wv):
+            if in_band:
                 lane = "classification band"
             out[f"securities.{portfolio} ({lane})"].append(
                 (b, p, k, f"securities.{portfolio}", cands[0], wv))
@@ -443,6 +484,8 @@ def audit(tab: sqlite3.Connection, aud: sqlite3.Connection) -> dict[str, list[tu
     for (b, p, k), wv in dep_total.items():
         rows = bs_rows.get((b, p, k, "liabilities"), [])
         cands = [v for name, v in rows if _DEPOSITS_BS.search(name) or _DEPOSITS_BS.search(foot.sub("", name))]
+        if cands:
+            saw("deposit_maturity", b, p, k, any(close(wv, v) for v in cands))
         if not cands or any(close(wv, v) for v in cands):
             continue
         out["deposit_maturity (narrow balance-sheet line)"].append(
@@ -460,6 +503,8 @@ def audit(tab: sqlite3.Connection, aud: sqlite3.Connection) -> dict[str, list[tu
             "SELECT bank_ticker, period, kind, amount FROM bank_audit_capital_full "
             "WHERE row_role='total_rwa' AND amount IS NOT NULL"):
         other = ov1.get((b, p, k))
+        if other is not None:
+            saw("rwa", b, p, k, close(wv, other))
         if other is None or close(wv, other):
             continue
         out["capital.total_rwa vs the OV1 form (wide vs wide)"].append(
@@ -491,6 +536,7 @@ def audit(tab: sqlite3.Connection, aud: sqlite3.Connection) -> dict[str, list[tu
             if not cands:
                 continue
             totals = [wv] + ([wv + hedged] if hedged is not None else [])
+            saw("derivative", b, p, k, any(close(t, v) for v in cands for t in totals))
             if any(close(t, v) for v in cands for t in totals):
                 continue
             out[f"derivative.{ctx} (narrow balance-sheet line)"].append(
