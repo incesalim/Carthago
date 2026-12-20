@@ -6,6 +6,16 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-20 — Bank Financials: single-quarter view and one profit bridge
+
+`/banks/[ticker]?view=financials` gets a Period control (Quarter / Year to date /
+Last 12 months / Full year) for the income statement and cash flow; Quarter is
+the default and is YTD minus the previous YTD (`web/app/lib/pl-basis.ts`; a line
+missing from either leg stays null). The waterfall and the interest flow are
+merged into one vertical bridge (`ProfitBridge.tsx`, `profit-bridge.ts`) whose
+first two columns split interest income/expense by source; it follows the
+selected column (`?at=`) and its title names the basis and months. Type is
+13/14px throughout, no mono. Balance sheet keeps Quarter-end / Year-end only.
 ### 2026-12-20 — Figure guard: `9.561` and signed movement rows stop false-failing
 
 The 2026Q3 V1 dry run lost the peer table from all three memos because VAKBN's
