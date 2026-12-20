@@ -150,8 +150,13 @@ def _step(unit: str | None) -> float:
     return float(UNIT_SCALE.get(unit or "", 1) or 1)
 
 
-def _band_rows(tab, table, group_cols, band_col="band", total="total", skip=("total", "total_prior", None)):
-    """total = Σ other bands, per printed row. Yields (key, ok, label)."""
+def _band_rows(tab, table, group_cols, band_col="band", total="total", skip=("total", "total_prior")):
+    """total = Σ other bands, per printed row. Yields (key, ok, label).
+
+    A value whose column header no band pattern matched is stored with band
+    NULL and is still one of the printed columns: it counts in the sum, as it
+    does in the builders' own gates (AKBNK prints "6 Ay - 1 Yıl" / "1 Yıl ve
+    Üstü" in a form the band patterns miss; skipping them broke 300 rows)."""
     q = (f"SELECT bank_ticker, period, kind, {', '.join(group_cols)}, {band_col}, amount, source_unit, label "
          f"FROM {table} WHERE amount IS NOT NULL")
     rows: dict[tuple, dict] = defaultdict(lambda: {"parts": [], "total": None, "unit": None, "label": ""})
@@ -169,7 +174,11 @@ def _band_rows(tab, table, group_cols, band_col="band", total="total", skip=("to
         if x["total"] is None or not x["parts"]:
             continue
         tol = max(_step(x["unit"]) * max(2, len(x["parts"])), 1e-5 * abs(x["total"]))
-        yield key[:3], abs(sum(x["parts"]) - x["total"]) <= tol, x["label"]
+        ok = abs(sum(x["parts"]) - x["total"]) <= tol
+        # the broken row's own arithmetic, so a log line is enough to see
+        # whether the reader or the check is wrong
+        yield key[:3], ok, (x["label"] if ok else
+                            f"{x['label']}: Σ{len(x['parts'])} {sum(x['parts']):,.0f} vs total {x['total']:,.0f}")
 
 
 def row_identities(tab: sqlite3.Connection) -> dict[tuple, list]:

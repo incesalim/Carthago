@@ -6,6 +6,20 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-20 — Fleet note-table run: unlabelled columns count, prose rows dropped
+
+The first fleet run (1,211 filings; 1,634,740 figures, 99.8% found on their
+page; 13,388 verified, 6,039 arithmetic-only, 1,141 contradicting, 1,314
+missing) quarantined 319 deposit-maturity filings. AKBNK showed why: its
+"6 Ay - 1 Yıl" / "1 Yıl ve Üstü" columns match no band pattern and are
+stored with band NULL, which the builder's gate sums and the validator
+skipped. The validator now counts them (AKBNK: 23 broken filings → 11).
+What was left was real: the KKM paragraph under the table taken for a row;
+`build_deposit_maturity_full._is_prose` drops such sentences (a row whose
+cells slid into its label ends in a figure and stays, so it is quarantined,
+never dropped). The verdict detail now carries the broken row's Σ and total,
+and the job log lists every contradicting filing.
+
 ### 2026-12-20 — Bank Overview rebuilt: one peer basis, profit structure, balance-sheet mix
 
 `/banks/[ticker]` (Overview) drops the vitals cards, Where it stands, Trends,

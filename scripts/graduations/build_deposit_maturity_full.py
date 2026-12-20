@@ -260,6 +260,23 @@ def assemble(tab: sqlite3.Connection, key: tuple) -> dict | None:
             "instances": instances}
 
 
+_ENDS_IN_FIGURE = re.compile(r"[\d][\d.,]*\)?\s*$")
+
+
+def _is_prose(label: str) -> bool:
+    """A sentence the capture took for a table row: the KKM paragraph under
+    AKBNK's deposit table ("... bu kapsamdaki 198.139.000 TL (31 Aralık
+    2023: ...") came in with 31 as a band value and a printed total, and as
+    a role ("TCMB tarafından ..." read as cbrt, "toplam mevduat tutarı ..."
+    as grand_total). A label that ends in a figure is a real row whose cells
+    slid into it and stays (it then fails its row sum and is quarantined
+    downstream, never silently dropped)."""
+    t = label.strip()
+    if _ENDS_IN_FIGURE.search(t):
+        return False
+    return len(t) > 90 or (len(t) > 45 and t.endswith("."))
+
+
 def _instances_of_stream(stream, factor):
     """Split the row stream into instances on header rows / a repeating
     saving row, tagging each with current / prior from the header text."""
@@ -281,7 +298,7 @@ def _instances_of_stream(stream, factor):
             elif re.search(r"CARI DONEM|CURRENT PERIOD", text):
                 label_hint = "current"
             continue
-        if not label:
+        if not label or _is_prose(label):
             continue
         role = role_of(label, in_bank_group)
         if role in ("saving", "current_real_tl") and role in seen and cur:
