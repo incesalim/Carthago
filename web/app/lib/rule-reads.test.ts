@@ -2,13 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./db", () => ({ cachedAll: vi.fn() }));
 
-import { readFacts, verdict, type RuleRead } from "./rule-reads";
+import { readFacts, readReserves, reserveVerdict, verdict, type RuleRead } from "./rule-reads";
 
 const read = (date: string, facts: Record<string, number>, passed = true): RuleRead => ({
   externalId: `DUY-${date}`,
   date,
   facts,
   passed,
+  reserves: [],
 });
 
 describe("readFacts", () => {
@@ -73,5 +74,27 @@ describe("verdict", () => {
   it("does not offer a superseded model-only figure", () => {
     const old = [read("2026-06-01", { on_borrowing: 40 })];
     expect(verdict(old, "on_borrowing", null, "2026-12-11")).toBeNull();
+  });
+});
+
+describe("reserve cells", () => {
+  const ext = {
+    reserve_ratios: [
+      { liability: "YP mevduat", maturity: "1 aya kadar", prev: 30, new: 32 },
+      { liability: "TL mevduat", maturity: "3 aya kadar", prev: null, new: 17 },
+      { liability: "repo", maturity: "1 yıla kadar", prev: 200, new: 400 },
+    ],
+  };
+  const r: RuleRead = { externalId: "DUY2026-55", date: "2026-12-17", facts: {}, passed: false, reserves: readReserves(ext) };
+
+  it("keeps only ratios within 0–100", () => {
+    expect(r.reserves).toEqual([{ prev: 30, next: 32 }, { prev: null, next: 17 }]);
+  });
+
+  it("confirms a cell by its previous → new pair, and marks nothing it cannot match", () => {
+    expect(reserveVerdict(r, { prev: 30, next: 32 })).toEqual({ state: "agree", date: "2026-12-17" });
+    expect(reserveVerdict(r, { prev: 15, next: 17 })).toEqual({ state: "agree", date: "2026-12-17" });
+    expect(reserveVerdict(r, { prev: 30, next: 33 })).toBeNull();
+    expect(reserveVerdict(undefined, { prev: 30, next: 32 })).toBeNull();
   });
 });
