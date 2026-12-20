@@ -12,6 +12,10 @@ import type { Queryable } from "../data";
 import { buildPeerContext } from "../peers";
 import { canonical, evidenceId, EvidenceLog, type EvidenceRecord, type SnapshotId } from "./evidence";
 import { PEER_METRICS, RECONCILIATIONS, STATEMENTS, type ReconciliationName } from "./registry";
+import {
+  contextForPeriod, HORIZONS, METRIC_SPECS, SECTOR_METRICS, sectorMove,
+  type ContextRegistry, type Horizon, type SectorMetric, type SectorGateEntry,
+} from "./sector";
 
 /* ------------------------------------------------------------------ types */
 
@@ -28,6 +32,10 @@ export interface ToolContext {
   log: EvidenceLog;
   defaults: { bank: string; period: string; kind: string };
   filingText?: FilingTextStore | null;
+  /** data/context/turkiye_baglam.json, loaded by the entry point (it lives outside web/). */
+  contextRegistry?: ContextRegistry | null;
+  /** Sector-wide moves for the run's bank, built once by the loop; read by the verifier. */
+  sectorGate?: SectorGateEntry[];
 }
 
 interface ParamSpec {
@@ -452,6 +460,53 @@ export const TOOLS: ToolSpec[] = [
         data: { licence_class: peers.licence_class, metric, bank_value: mine, peers: rows, medians: peers.medians },
         warnings, tables: ["bank_audit_capital", "bank_audit_stages", "bank_audit_balance_sheet", "bank_audit_profit_loss", "bank_audit_equity_change"],
         rows: rows.length,
+      };
+    },
+  },
+  {
+    name: "compare_sector_move",
+    description: "Sector-first check: the bank's CHANGE in one metric (qoq or yoy) against every bank's change — how many moved the same way, fleet median and middle half, the bank's residual, and whether the move is sector_wide or mixed, with the reading spelled out. Call this before interpreting any moved capital, asset-quality or liquidity ratio.",
+    params: [
+      P_BANK, P_PERIOD, P_KIND,
+      { name: "metric", type: "string", required: true, enum: SECTOR_METRICS, description: "which metric" },
+      { name: "horizon", type: "string", enum: HORIZONS, default: "qoq", description: "qoq (vs prior quarter) or yoy (vs same quarter a year earlier)" },
+    ],
+    run: async (ctx, a) => {
+      const move = await sectorMove(ctx.db, a.bank as string, a.period as string, a.kind as string,
+        a.metric as SectorMetric, a.horizon as Horizon);
+      const warnings: string[] = [];
+      if (move.classification === "insufficient_data") warnings.push("too few reporters (or no bank value) for a sector reading — say so rather than inferring");
+      if (move.metric.startsWith("stage")) warnings.push("stage definitions differ across banks (SICR/DPD thresholds) — fleet changes are comparable in direction more than in level");
+      return {
+        data: move,
+        warnings,
+        tables: ["bank_audit_capital", "bank_audit_stages", "bank_audit_liquidity", "bank_audit_balance_sheet"],
+        rows: move.fleet.reporting_banks,
+      };
+    },
+  },
+  {
+    name: "get_context_registry",
+    description: "The Türkiye context registry for the quarter: rule changes, forbearances and shocks dated, effective or ending in this quarter or the one before (each with what it affects, an analyst note and its source), plus the policy regime in force. Filter by metric or by affects tag. Check it before attributing any sector-wide move to the bank.",
+    params: [
+      P_PERIOD,
+      { name: "metric", type: "string", enum: SECTOR_METRICS, description: "optional: only entries that bear on this metric" },
+      { name: "affects", type: "string", description: "optional: a registry affects tag (e.g. sermaye_yeterliligi, kredi_karti, zorunlu_karsilik)" },
+    ],
+    run: async (ctx, a) => {
+      if (!ctx.contextRegistry) {
+        return { data: null, warnings: ["context registry not loaded in this run — regulatory context is unknown, not absent"], tables: [], rows: 0 };
+      }
+      const tags = a.metric ? METRIC_SPECS[a.metric as SectorMetric].affects : a.affects ? [String(a.affects)] : null;
+      const res = contextForPeriod(ctx.contextRegistry, a.period as string, tags);
+      const warnings: string[] = [];
+      if (!res.changes.length) warnings.push("no registry entry in the window for this filter — the registry is curated, so absence means none recorded, not proof none happened");
+      if (res.changes.some((c) => c.verification === "ikincil")) warnings.push("some entries are verification=ikincil (secondary source) — attribute them as such");
+      return {
+        data: { registry_as_of: ctx.contextRegistry.as_of ?? null, ...res },
+        warnings,
+        tables: ["data/context/turkiye_baglam.json"],
+        rows: res.changes.length,
       };
     },
   },

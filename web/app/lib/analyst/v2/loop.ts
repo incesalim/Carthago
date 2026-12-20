@@ -18,6 +18,7 @@ import { STATEMENTS } from "./registry";
 import type { ScoutResult } from "./scout";
 import { runTool, toolCatalog, ToolError, type ToolContext } from "./tools";
 import { verifyFindings } from "./verifier";
+import { allSectorMoves, buildSectorGate } from "./sector";
 
 /**
  * A committed line of inquiry. The plan is the model's own answer to "what am I
@@ -141,6 +142,13 @@ METHOD — this is an investigation, not a report:
    test it or close it, and "closed: looked, nothing there" is a fine answer.
    An open lead you never examined is not an unresolved hypothesis, it is
    unfinished work.
+0c. SECTOR FIRST. Before you interpret ANY moved capital, asset-quality or
+   liquidity ratio, ask whether it happened to everyone: compare_sector_move
+   gives the fleet's change beside the bank's, and get_context_registry gives
+   the rule changes, forbearances and shocks of the quarter. A move most banks
+   shared is a sector or regulatory story first; only the residual against
+   the fleet median belongs to this bank. Findings that skip this on a
+   sector-wide move are rejected by the verifier.
 1. Start from the scout candidates, but they are LEADS, not conclusions.
    Work BREADTH-FIRST: a real economic event leaves matching fingerprints in
    MORE THAN ONE statement (P&L ↔ balance sheet ↔ equity ↔ notes), so before
@@ -287,6 +295,17 @@ export async function runResearch(
 ): Promise<ResearchResult> {
   const t0 = Date.now();
   const deadlineAt = t0 + WALL_MS;
+  // Sector-first: which of the bank's headline moves the fleet shared, built
+  // once — shown to the model in the briefing and held against every finding
+  // by the verifier. A failed read leaves the gate empty, never blocks a run.
+  if (ctx.sectorGate === undefined) {
+    try {
+      const moves = await allSectorMoves(ctx.db, ctx.defaults.bank, ctx.defaults.period, ctx.defaults.kind);
+      ctx.sectorGate = buildSectorGate(moves, ctx.contextRegistry, ctx.defaults.period);
+    } catch {
+      ctx.sectorGate = [];
+    }
+  }
   const trace: TraceLine[] = [];
   const findings: Finding[] = [];
   let plan: Lead[] = [];
@@ -438,7 +457,11 @@ export async function runResearch(
   const briefing =
     `INVESTIGATION: ${ctx.defaults.bank} ${ctx.defaults.period} ${ctx.defaults.kind} · snapshot ${ctx.snapshot.id}\n\n` +
     `SCOUT — ranked movements (leads, not conclusions; scores are surprise-weighted):\n` +
-    scout.candidates.slice(0, 28).map((c) => `  [${c.score}] ${c.source} ${c.statement ?? ""} ${c.row ?? c.metric ?? ""} — ${c.description} :: ${JSON.stringify(c.values)}`).join("\n");
+    scout.candidates.slice(0, 28).map((c) => `  [${c.score}] ${c.source} ${c.statement ?? ""} ${c.row ?? c.metric ?? ""} — ${c.description} :: ${JSON.stringify(c.values)}`).join("\n") +
+    (ctx.sectorGate?.length
+      ? `\n\nSECTOR-WIDE MOVES — this bank moved WITH the fleet on these; any finding about them must cite compare_sector_move (and get_context_registry where a rule change is listed) and explain the sector effect before the bank-specific residual:\n` +
+        ctx.sectorGate.map((g) => `  [${g.metric} ${g.horizon}] ${g.reading}` + (g.context_ids.length ? ` · registry entries in window: ${g.context_ids.join(", ")}` : "")).join("\n")
+      : "");
 
   let lastResult = "(seed evidence is on file above — begin the investigation)";
   let turn = 0;
@@ -591,7 +614,7 @@ export async function runResearch(
       // final report) — a wrong number or wrong evidence pointer comes back
       // as a named failing check with ONE repair chance, instead of silently
       // dying at publication.
-      const verdict = verifyFindings([...findings, cand], ctx.log, ctx.defaults).findings.at(-1);
+      const verdict = verifyFindings([...findings, cand], ctx.log, ctx.defaults, { sectorGate: ctx.sectorGate }).findings.at(-1);
       if (verdict && verdict.verdict === "fail") {
         verifierBounces++;
         const failed = verdict.checks.filter((c) => !c.ok && c.severity === "fail").map((c) => `${c.check} — ${c.detail}`).slice(0, 6);

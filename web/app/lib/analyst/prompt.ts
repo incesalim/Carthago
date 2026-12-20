@@ -426,12 +426,7 @@ export function renderDataBlock(input: AnalystInput): string {
   const d = s.asset_quality.coverage_decomposition;
   if (d) {
     out.push("## Coverage-fall decomposition (PRECOMPUTED — cite, do not re-derive)");
-    out.push(
-      `  Stage-3 coverage fell ${d.total_fall_pp}pp (${d.coverage_then_pct}% at ${d.window_start} -> ${d.coverage_now_pct}%).`,
-      `  Holding today's balances at ${d.window_start} within-bucket rates gives ${d.counterfactual_now_balances_then_rates_pct}%:`,
-      `  ${d.mix_pp}pp of the fall is MIX (new NPL landing in lightly-provisioned buckets), ${d.erosion_pp}pp is genuine within-bucket erosion.`,
-      "",
-    );
+    out.push(...coverageDecompositionLines(d), "");
   }
 
   if (s.asset_quality.npl_movement.length) {
@@ -721,4 +716,38 @@ export function buildMemoMessages(input: AnalystInput): { system: string; user: 
     // 30906921912 is the measurement).
     user: renderDataBlock(input) + "\n" + SKELETON_REMINDER,
   };
+}
+
+/**
+ * The coverage decomposition in words whose DIRECTION follows the signs.
+ * The old template labelled mix "new NPL landing in lightly-provisioned
+ * buckets" whatever its sign, so a NEGATIVE mix (the bucket shift RAISED
+ * coverage, as at GARAN 2026Q1 and 2026Q3) was read back as the cause of the
+ * fall. mix_pp + erosion_pp = total_fall_pp; positive parts push coverage down.
+ */
+export function coverageDecompositionLines(d: {
+  window_start: string;
+  coverage_then_pct: number;
+  coverage_now_pct: number;
+  total_fall_pp: number;
+  counterfactual_now_balances_then_rates_pct: number;
+  mix_pp: number;
+  erosion_pp: number;
+}): string[] {
+  const moved = d.total_fall_pp >= 0 ? `fell ${d.total_fall_pp}pp` : `rose ${Math.abs(d.total_fall_pp)}pp`;
+  const mix = d.mix_pp > 0
+    ? `MIX lowered coverage by ${d.mix_pp}pp (balances shifted toward the less-provisioned BRSA groups)`
+    : d.mix_pp < 0
+      ? `MIX RAISED coverage by ${Math.abs(d.mix_pp)}pp (balances shifted toward the better-provisioned BRSA groups) — mix offset the fall, it did not cause it`
+      : "MIX had no effect";
+  const erosion = d.erosion_pp > 0
+    ? `within-group coverage rates lowered coverage by ${d.erosion_pp}pp (fresh NPL entering at low initial provisioning leaves the same trace as under-provisioning of old NPL — do not call it either without more evidence)`
+    : d.erosion_pp < 0
+      ? `within-group coverage rates RAISED coverage by ${Math.abs(d.erosion_pp)}pp`
+      : "within-group rates had no effect";
+  return [
+    `  Stage-3 coverage ${moved} (${d.coverage_then_pct}% at ${d.window_start} -> ${d.coverage_now_pct}%).`,
+    `  Holding today's balances at ${d.window_start} within-group rates gives ${d.counterfactual_now_balances_then_rates_pct}%:`,
+    `  ${mix}; ${erosion}.`,
+  ];
 }

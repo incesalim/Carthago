@@ -11,6 +11,7 @@
  */
 import type { EvidenceLog, EvidenceRecord } from "./evidence";
 import type { ClaimSubject, Finding } from "./findings";
+import { metricsTouched, type SectorGateEntry } from "./sector";
 
 export interface CheckResult {
   check: string;
@@ -130,6 +131,7 @@ export function verifyFindings(
   findings: Finding[],
   log: EvidenceLog,
   run: { bank: string; period: string; kind: string },
+  opts: { sectorGate?: SectorGateEntry[] } = {},
 ): VerificationReport {
   const verdicts: FindingVerdict[] = [];
   let unsupported = 0;
@@ -280,6 +282,37 @@ export function verifyFindings(
     if (failedPartitionCited.length) {
       const caveated = (f.caveats ?? []).some((c) => /valid|extract|defect|failing/i.test(c));
       push("failed_partition_caveated", caveated, "fail", caveated ? "caveat present" : `cites evidence from failing partitions without a caveat (${failedPartitionCited[0]})`);
+    }
+
+    /* S1 — sector first. A finding about a metric the bank moved WITH the
+       fleet (sector_wide in the run's gate) must cite the sector comparison
+       for that metric, and — where the context registry holds a rule change
+       bearing on it in the window — the registry too. The 2026Q1 memos called
+       a 32-of-36-banks CET1 fall a bank-specific capital problem; this check
+       makes that class unpublishable. Citation is structural (evidence ids
+       in claims or counterevidence), not wording. */
+    if (opts.sectorGate?.length) {
+      const touched = metricsTouched(f.claims ?? [], `${f.thesis} ${f.materiality_rationale}`);
+      const cited = new Set<string>([
+        ...(f.claims ?? []).flatMap((c) => c.evidence_ids ?? []),
+        ...(f.counterevidence ?? []).flatMap((c) => c.evidence_ids ?? []),
+      ]);
+      const citedRecs = [...cited].map((id) => log.get(id)).filter((e): e is EvidenceRecord => !!e);
+      for (const metric of touched) {
+        const gates = opts.sectorGate.filter((g) => g.metric === metric);
+        if (!gates.length) continue;
+        const sectorCited = citedRecs.some((e) => e.tool === "compare_sector_move" && e.args.metric === metric);
+        push(`sector_move_cited: ${metric}`, sectorCited, "fail", sectorCited
+          ? "sector comparison cited"
+          : `${metric} moved with the fleet (${gates.map((g) => g.horizon).join("/")}) — cite compare_sector_move for it and separate the sector effect from the bank-specific residual. ${gates[0].reading}`);
+        const ctxIds = [...new Set(gates.flatMap((g) => g.context_ids))];
+        if (ctxIds.length) {
+          const ctxCited = citedRecs.some((e) => e.tool === "get_context_registry");
+          push(`context_cited: ${metric}`, ctxCited, "fail", ctxCited
+            ? "context registry cited"
+            : `the context registry holds ${ctxIds.join(", ")} in this quarter's window, bearing on ${metric} — cite get_context_registry and weigh it before attributing the move to the bank`);
+        }
+      }
     }
 
     /* Interpretation presented as fact: fact-classified finding with hedged

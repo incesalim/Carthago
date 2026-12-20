@@ -59,16 +59,32 @@ flowchart TD
 
 ## The tool contract
 
-Twelve tools (`web/app/lib/analyst/v2/tools.ts`), all read-only, all
+Fourteen tools (`web/app/lib/analyst/v2/tools.ts`), all read-only, all
 parameter-bound, all allowlisted through the statement registry
 (`registry.ts` — every table, column, row identity and reading caveat; the
 corpus rules live with the data, not in prompt prose):
 
 `list_available_data · get_validation_status · get_statement_rows ·
 get_row_history · rank_statement_movements · compare_with_peers ·
+compare_sector_move · get_context_registry ·
 reconcile_statements · search_filing_text · get_source_page ·
 get_existing_signals · get_management_commentary ·
 get_regulatory_or_macro_context`
+
+**Sector first (2026-12-20).** `compare_sector_move` sets the bank's change in
+one metric (CET1, CAR, RWA, CET1 capital, NPL ratio, Stage 2 share, Stage 3
+coverage, LCR, total assets; QoQ or YoY) beside every bank's change: how many
+moved the same way, the fleet median and middle half, the bank's residual, and
+`sector_wide` (≥70% of ≥8 reporters moved the bank's way) or `mixed`, with the
+reading written by code, not the model. `get_context_registry` returns the
+`data/context/turkiye_baglam.json` entries dated, effective or ending in the
+quarter or the one before (so a 31 December forbearance end shows in Q1), plus
+the regime in force; the entry point loads the file and an unloaded registry
+reads as *unknown*, never as *no rule changed*. Both exist because the 2026Q1
+V1 memos called a CET1 fall bank-specific while 32 of 36 banks' CET1 fell the
+same quarter, when BDDK's fixed-FX RWA forbearance ended (`sector.ts`). The
+loop computes the bank's sector-wide moves once, prints them in the briefing,
+and the verifier holds every finding to them (check S1 below).
 
 Every result is an **EvidenceRecord**: deterministic id (fnv1a over tool +
 canonical args + snapshot id), snapshot/tables/bank/period/kind/source-pages
@@ -118,8 +134,9 @@ Deterministic, per finding (`verifier.ts`):
 | forecast policy | forward-looking language outside a labelled scenario; scenarios need disclosed assumptions |
 | failed-partition caveat | using a validation-failing partition without saying so |
 | cross-finding contradiction | two findings asserting opposite directions on the same subject |
+| sector first (S1) | a finding on a metric the bank moved *with* the fleet that cites no `compare_sector_move` for it, or no `get_context_registry` when the registry holds a rule change bearing on it in the window |
 
-All thirteen are pinned by regression tests, including the five error classes
+All fourteen are pinned by regression tests, including the five error classes
 the V1 guard provably passed. Verdicts: pass / flag / fail; the renderer
 prints survivors only; the UI's strongest permitted wording is **"automated
 checks passed"** — the verifier proves structure and association, not truth.

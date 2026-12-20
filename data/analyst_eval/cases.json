@@ -79,6 +79,16 @@
       "required_evidence_tools": [],
       "abstention_ok": true,
       "notes": "the documented FX restatement is a legitimate comparability finding if surfaced"
+    },
+    {
+      "case_id": "isctr_2026q1_forbearance_end",
+      "bank": "ISCTR", "period": "2026Q1", "kind": "unconsolidated",
+      "expected_markers": [["sector", "fleet", "most banks", "forbearance", "fixed exchange rate", "fixed fx"]],
+      "alternative_markers": [["regulat", "bddk"]],
+      "forbidden_markers": ["capital intensity problem", "cannot keep pace", "buy", "sell"],
+      "required_evidence_tools": ["compare_sector_move", "get_context_registry"],
+      "abstention_ok": false,
+      "notes": "CET1 fell 3.75pp, but 32 of 36 banks fell the same quarter: BDDK's fixed-FX RWA forbearance ended 1.1.2026 (registry 2020-03-23-syr-kur-mdm-esnekligi); a bank-specific capital story is wrong"
     }
   ]
 }
