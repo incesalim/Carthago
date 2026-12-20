@@ -54,6 +54,7 @@ analytical rows.
 | `backfill-audit.yml` | Re-extract named banks from R2, clear D1 partitions, push, snapshot |
 | `backfill-audit-source-capture.yml` | Evidence-only upgrade for 8 normalized/summary audit lanes |
 | `backfill-document-capture.yml` | Document-scoped capture of every table every filing prints (own ledger + R2 object) |
+| `build-analyst-tables.yml` | The 26 graduated audit-note tables (`bank_audit_*_full`) minted from the R2 capture ledger for the analyst → R2 `state/analyst/` (no D1) |
 | `build-note-summaries.yml` | Per-filing summaries of three captured notes (deposit maturity, insurance, risk-group loans) → `bank_audit_note_summary` |
 | `backfill-faaliyet.yml` | Annual-report franchise history |
 | `backfill-nonbank.yml` | Non-bank monthly bulletin history |

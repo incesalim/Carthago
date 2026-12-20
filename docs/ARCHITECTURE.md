@@ -230,12 +230,12 @@ knows is running:
 | `extract-regulation-rules.yml` | manual | `extract_regulation_rules.py --backtest` — DeepSeek reads TCMB rule releases, gated by `src/news/rule_extract.py`; report artifact only, no writes |
 | `generate-reads.yml` | Sun 07:30 UTC | `generate_read_headlines.py` → `read_headlines` (free-LLM rewrite of the one-sentence lead on each T1 tab; number-validated, and shown only while its `det_hash` matches the live page) |
 
-Eight more workflows are **manual dispatch only**. Seven exist to load or strengthen
+Nine more workflows are **manual dispatch only**. Eight exist to load or strengthen
 history, not to keep it fresh: `backfill-audit.yml`,
 `backfill-audit-source-capture.yml`, `backfill-document-capture.yml`,
-`build-note-summaries.yml`,
+`build-note-summaries.yml`, `build-analyst-tables.yml`,
 `backfill-faaliyet.yml`,
-`backfill-nonbank.yml` and `backfill-tefas.yml`. The eighth,
+`backfill-nonbank.yml` and `backfill-tefas.yml`. The ninth,
 `repair-loans-zeros.yml`, is a one-time idempotent correction — it re-derives the
 zeros `_save_loans` discarded (falsy `or` chains turned every reported 0 into
 NULL) from the raw responses already on disk. Recipes in
