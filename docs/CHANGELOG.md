@@ -6,6 +6,37 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-20 — Bank Overview rebuilt: one peer basis, profit structure, balance-sheet mix
+
+`/banks/[ticker]` (Overview) drops the vitals cards, Where it stands, Trends,
+What changed, Flags, the margin engine, Franchise and In depth for four blocks
+(`Overview.tsx`, maths in `lib/bank-overview.ts`, fleet selects in
+`lib/bank-overview-data.ts`), all on the licence-class peer basis:
+a computed lead on the metric with the strongest story (`pickHero`: a run of
+3+ quarters the wrong way, then a first/last rank, then the widest gap) with the
+bank's line on the peers' middle half (FrontChart gained a `band` prop);
+"Among peers" (value, change, 8-quarter path, the field as dots, rank; a row
+switches the lead via `?m=`); "How the profit is made" (TTM P&L per ₺100 of
+five-quarter average assets from the same reconciled bridge as Financials, so
+it adds to ROA; per-line medians; ROA → leverage → ROE → real ROE; quarterly
+stacked columns; an NII bridge from the class TOTAL to the bank, rate vs mix,
+additive); "Balance sheet, funding and loan quality" (mix vs median, stages and
+coverage vs median, coverage over time). Liability buckets are read by item NAME:
+the romans shift between the deposit and participation templates. The views are
+a visible tab bar (the side rail only named them from 1800px). Checked against
+the approved mockup on 2026Q3 filings (ZIRAAT ROA 1.94 vs median 1.85, opex
+rank 1 of 23, NII 5.13 vs total 5.04).
+
+### 2026-12-20 — Bank Financials: single-quarter view and one profit bridge
+
+`/banks/[ticker]?view=financials` gets a Period control (Quarter / Year to date /
+Last 12 months / Full year) for the income statement and cash flow; Quarter is
+the default and is YTD minus the previous YTD (`web/app/lib/pl-basis.ts`; a line
+missing from either leg stays null). The waterfall and the interest flow are
+merged into one vertical bridge (`ProfitBridge.tsx`, `profit-bridge.ts`) whose
+first two columns split interest income/expense by source; it follows the
+selected column (`?at=`) and its title names the basis and months. Type is
+13/14px throughout, no mono. Balance sheet keeps Quarter-end / Year-end only.
 ### 2026-12-20 — Note-table verdicts tuned on GARAN; EPS comma repair; the analyst reads the notes
 
 Three GARAN runs of `build-analyst-tables.yml` (contradicting filings 160 → 99
