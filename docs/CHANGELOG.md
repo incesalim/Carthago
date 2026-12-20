@@ -15,6 +15,13 @@ carries the other reading of that one ambiguous form (`alt`), and
 `unsupportedFigures` clears it if either reading is in the data; neither still
 flags. The match is also sign-blind both ways now (AKBNK's NPL movement table,
 collections printed negative, was dropped). Shared with the site bot's guard.
+### 2026-12-20 — Transcript job fails on a source outage instead of passing
+
+`refresh-transcripts-weekly.yml` stayed green while alphaspread returned 403
+for all eight banks (no call stored after 2026Q2). `update_transcripts.py`
+still treats one unreachable bank or quarter as a warning, but exits 2 when the
+index is unreachable for half or more of the banks in scope. Expect the
+Saturday run to go red until a replacement source is chosen.
 ### 2026-12-20 — The graduated note tables get an Actions build (one-bank trial first)
 
 The 26 `bank_audit_*_full` lanes (full own-funds template, OV1/CR4/risk
