@@ -29,9 +29,9 @@ on:
         options: [unconsolidated, consolidated]
         default: unconsolidated
       lead_model:
-        description: "Research-loop lead (a member of the loop's chain); empty = default (deepseek-v4-flash)."
+        description: "Research-loop lead (a member of the loop's chain); empty = default (gpt-5.6-luna-pro)."
         type: choice
-        options: ["", "openrouter/gpt-5.6-luna-pro", "cerebras/gpt-oss-120b", "groq/openai/gpt-oss-120b"]
+        options: ["", "openrouter/deepseek-v4-flash", "cerebras/gpt-oss-120b", "groq/openai/gpt-oss-120b"]
         default: ""
       scout_only:
         description: "Run only the deterministic scout (no LLM)."

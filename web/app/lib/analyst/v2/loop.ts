@@ -296,8 +296,8 @@ function compactEvidence(rec: EvidenceRecord): string {
 }
 
 const RESEARCH_CHAIN = [
-  "openrouter/deepseek-v4-flash",
   "openrouter/gpt-5.6-luna-pro",
+  "openrouter/deepseek-v4-flash",
   "cerebras/gpt-oss-120b",
   "groq/openai/gpt-oss-120b",
 ];
@@ -522,15 +522,13 @@ export async function runResearch(
         maxTokens: 1700,
         timeoutMs: 120_000,
         deadline: deadlineAt,
-        // deepseek-flash leads every lane (user decision, 2026-08-17). Luna-pro
-        // drops to second — it kept the lead here until then because multi-turn
-        // investigation is where model capability binds and its 1.05M context
-        // absorbs a full case file without truncation pressure.
-        // ⚠️ The docs/ANALYST_V2.md acceptance result (Albaraka free-provision
-        // story found cold, zero unsupported claims) was measured on a LUNA-PRO
-        // LEAD. Re-run the eval corpus (scripts/analyst/eval_research.py) before
-        // treating that result as still current under this chain — the loop is
-        // budgeted in turns, so a lead change moves the discovery ceiling.
+        // Luna-pro leads THIS loop again (2026-12-20, measured). deepseek-flash
+        // led every lane from 2026-08-17; on GARAN 2026Q3 consolidated it went
+        // 0 findings in 4 trials, re-sending an unchanged plan and never closing
+        // a lead, while one luna-pro run closed all 4 leads and emitted 2
+        // findings that passed verification (run 50625346703). Multi-turn
+        // investigation is where model capability binds; other lanes keep
+        // deepseek-flash. lead_model (ANALYST_RESEARCH_LEAD) still overrides.
         providerOrder: researchChain(env.ANALYST_RESEARCH_LEAD),
       });
     } catch (e) {

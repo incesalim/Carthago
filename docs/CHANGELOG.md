@@ -6,6 +6,16 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-20 — Analyst research loop: luna-pro leads again
+
+Measured on GARAN 2026Q3 consolidated with the footnote tools wired.
+deepseek-v4-flash went 0 findings in 4 trials: it re-sent an unchanged plan
+and never closed a lead, even after the stall guard. One gpt-5.6-luna-pro run
+(lead_model input, PR 264) closed all 4 leads, read the filing text, source
+pages and note-table list, and emitted 2 findings that passed verification
+(run 50625346703). Luna-pro is the default lead for this loop only; the other
+lanes keep deepseek-flash. The job log now prints each finding's thesis.
+
 ### 2026-12-20 — Analyst research loop: break the unchanged-plan fixed point
 
 The first trial with the footnote tools wired (GARAN 2026Q3 consolidated)

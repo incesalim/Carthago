@@ -228,15 +228,17 @@ The hypothesis ledger (id, statement, status, materiality, confidence,
 supporting/counter evidence ids, open questions) is the model's to maintain
 and is persisted whole.
 
-Model chain: `deepseek-v4-flash` (paid, pinned DeepInfra→Cohere, seeded) →
-`gpt-5.6-luna-pro` (paid, 1.05M context) → the free OSS chain; nemotron
-excluded (measured reasoning-leak).
+Model chain: `gpt-5.6-luna-pro` (paid, 1.05M context, $0.10/M in) →
+`deepseek-v4-flash` (paid, pinned DeepInfra→Cohere, seeded) → the free OSS
+chain; nemotron excluded (measured reasoning-leak). `lead_model` on the
+workflow moves another member to the front.
 
-> ⚠️ **The acceptance result below was measured on a luna-pro lead.** The chain
-> was reordered on 2026-08-17 (deepseek-flash primary on every lane). The loop is
-> budgeted in turns, not tokens, so the lead model sets the discovery ceiling —
-> re-run `scripts/analyst/eval_research.py` over the corpus before citing the
-> seventh-round Albaraka result as current.
+> Luna-pro leads this loop again since 2026-12-20. From 2026-08-17 deepseek-flash
+> led every lane; on GARAN 2026Q3 consolidated it produced 0 findings in 4 trials
+> (re-sent an unchanged plan, never closed a lead), while one luna-pro run closed
+> all 4 leads with 2 verified findings (run 50625346703). The loop is budgeted in
+> turns, so the lead model sets the discovery ceiling. Other lanes keep
+> deepseek-flash.
 
 ## Artifacts (per run of `analyst-research.yml`)
 

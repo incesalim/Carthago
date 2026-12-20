@@ -138,6 +138,9 @@ async function main(): Promise<number> {
     for (const l of research.plan) {
       console.log(`  lead ${l.lead_id} [${l.status}] ${l.question.slice(0, 160)}${l.resolution ? ` → ${l.resolution.slice(0, 160)}` : ""}`);
     }
+    for (const f of research.findings as { finding_id: string; thesis: string; confidence?: string }[]) {
+      console.log(`  finding ${f.finding_id} (${f.confidence ?? "?"}): ${f.thesis.slice(0, 500)}`);
+    }
     if (research.abstain_reason) console.log(`abstain reason: ${research.abstain_reason.slice(0, 600)}`);
     const failed = verification.findings.filter((f: { verdict: string }) => f.verdict === "fail").length;
     console.log(`verification: ${verification.findings.length - failed}/${verification.findings.length} findings pass`);
