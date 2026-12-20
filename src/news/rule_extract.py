@@ -29,7 +29,12 @@ import re
 
 from src.news import kimi
 
-PROMPT_VERSION = "2026-12-19.v1"  # gates changed 2026-12-20, prompt did not
+# Part of body_hash, so bumping it re-reads every release on the next run.
+# v2 (2026-12-20): the prompt is unchanged; the daily lane gained a second
+# read when the model returns none of the figures the parser found (the first
+# stored run missed the 2026-12-10 rate decision a backtest had read the night
+# before: the same request does not always return the same answer).
+PROMPT_VERSION = "2026-12-20.v2"
 SEED = 20261219
 
 CAP_KEYS = ("gpl", "vehicle", "overdraft", "sme", "nonsme", "fx")
@@ -75,12 +80,12 @@ def body_hash(body: str) -> str:
     return hashlib.sha256((PROMPT_VERSION + "\n" + body).encode()).hexdigest()[:16]
 
 
-def extract(title: str, body: str) -> tuple[dict, str]:
+def extract(title: str, body: str, seed: int = SEED) -> tuple[dict, str]:
     """One release → (extraction, model id). Temperature 0, fixed seed."""
     resp = kimi.chat_completion(
         [{"role": "system", "content": SYSTEM},
          {"role": "user", "content": f"BAŞLIK: {title}\n\nMETİN:\n{body}"}],
-        temperature=0.0, json_object=True, seed=SEED)
+        temperature=0.0, json_object=True, seed=seed)
     parsed = kimi.extract_json(resp)
     return (parsed if isinstance(parsed, dict) else {}), resp.get("model", "") or "llm"
 
