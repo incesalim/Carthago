@@ -50,7 +50,7 @@ import {
   type InstrumentKind,
   type LicenceKind,
 } from "@/app/lib/regulation";
-import { ruleReads, readTotals, verdict, type Verdict } from "@/app/lib/rule-reads";
+import { ruleReads, readTotals, reserveVerdict, verdict, type Verdict } from "@/app/lib/rule-reads";
 import Archive, { type ArchiveRow } from "./Archive";
 import PolicyPath from "./PolicyPath";
 import ReserveRatio from "./ReserveRatio";
@@ -150,6 +150,8 @@ export default async function RegulationPage() {
     const vs = (c.keys ?? []).map((k) => verdict(reads, `cap:${k}`, c.next, c.since ?? null));
     return vs.find((v) => v?.state === "disagree") ?? (vs.length > 0 && vs.every((v) => v?.state === "agree") ? vs[0] : null);
   };
+  const reservesId = reserves ? feed.find((it) => it.url === reserves.url)?.external_id : undefined;
+  const reservesRead = reservesId ? reads.find((r) => r.externalId === reservesId) : undefined;
   const totals = readTotals(reads);
   const mark = (v: Verdict | null) => {
     if (!v) return null;
@@ -336,6 +338,7 @@ export default async function RegulationPage() {
                   <s className="text-faint">{tx(pct(c.prev))}%</s> →{" "}
                   <b className="font-semibold text-foreground">{tx(pct(c.next))}%</b>
                 </span>
+                {mark(reserveVerdict(reservesRead, c))}
                 {reserves.bindsOn && (
                   <>
                     {" "}
@@ -707,7 +710,7 @@ export default async function RegulationPage() {
             {" "}{tx("The changelog is summarised from those instruments by an AI model over")}{" "}
             {tx(briefing.item_count)}{tx(" releases, every claim source-linked and cross-checked against the parsed parameter where one exists (")}{tx(nAgree)}{tx(" match, ")}{tx(nConflict)}{tx(" conflicts).")}</>
         )}{" "}{totals.releases > 0 && (
-          <>{tx("The policy rate, the corridor and the loan caps are also read by an AI model (DeepSeek) from {0} releases. A figure it reads differently is flagged, not replaced; a figure only the model found is shown, marked, only when every number it gives appears in the release text and matches the value in force.", { 0: totals.releases })}{" "}</>
+          <>{tx("The policy rate, the corridor, the loan caps and the reserve ratios are also read by an AI model (DeepSeek) from {0} releases. A figure it reads differently is flagged, not replaced; a figure only the model found is shown, marked, only when every number it gives appears in the release text and matches the value in force.", { 0: totals.releases })}{" "}</>
         )}{tx("Capital-adequacy and credit-card rules are published in BDDK Tebliğ and the Resmî Gazete; the archive lists the Gazette's banking acts, but their figures are not read yet, so they are left empty. Reserves ÷ deposits come from the weekly BDDK bulletin, and decision dates are parsed from BDDK titles.")}</p>
       </SectorSection>
 

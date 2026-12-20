@@ -16,6 +16,10 @@
  *   - only the model has a figure  → shown only if its reading passed every
  *                                    gate, and marked as a model reading
  *
+ * Rates and 8-week caps are compared by value. Reserve-ratio cells only get a
+ * ✓ when the model read the same (previous → new) pair: the model's row labels
+ * are the release's wording, so a cell it did not match gets no mark.
+ *
  * Backtest over 144 releases since 2022 (2026-12-19): 79 values agree, 0
  * disagree; 25 found by the model only, 15 by the parser only.
  */
@@ -30,6 +34,8 @@ export interface RuleRead {
   facts: Record<string, number>;
   /** True when the reading passed every gate. */
   passed: boolean;
+  /** Reserve-ratio cells the release sets, as (previous, new) pairs. */
+  reserves: { prev: number | null; next: number }[];
 }
 
 export type Verdict =
@@ -100,6 +106,37 @@ export function verdict(
     : { state: "disagree", model: m, date: any.date };
 }
 
+/**
+ * The reserve ratios the model read from one release. Its row labels are the
+ * release's own wording and do not map onto the parser's cells one to one, so
+ * a cell is confirmed by its (previous → new) pair; a cell without a matching
+ * pair gets no mark rather than a guessed disagreement.
+ */
+export function readReserves(extraction: unknown): { prev: number | null; next: number }[] {
+  if (!extraction || typeof extraction !== "object") return [];
+  const rows = (extraction as Record<string, unknown>).reserve_ratios;
+  if (!Array.isArray(rows)) return [];
+  const out: { prev: number | null; next: number }[] = [];
+  for (const r of rows as Record<string, unknown>[]) {
+    const next = num(r?.new);
+    const prev = num(r?.prev);
+    if (next == null || next < 0 || next > 100) continue;
+    out.push({ prev, next });
+  }
+  return out;
+}
+
+/** ✓ when the model read this reserve cell's change from the same release. */
+export function reserveVerdict(
+  read: RuleRead | undefined,
+  cell: { prev: number; next: number },
+): Verdict | null {
+  if (!read) return null;
+  const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+  const hit = read.reserves.some((r) => same(r.next, cell.next) && (r.prev == null || same(r.prev, cell.prev)));
+  return hit ? { state: "agree", date: read.date } : null;
+}
+
 /** Totals for the method note. */
 export function readTotals(reads: RuleRead[]): { releases: number; passed: number } {
   return { releases: reads.length, passed: reads.filter((r) => r.passed).length };
@@ -131,6 +168,7 @@ export async function ruleReads(): Promise<RuleRead[]> {
         date,
         facts: readFacts(ext, date),
         passed: Array.isArray(problems) && problems.length === 0,
+        reserves: readReserves(ext),
       };
     });
   } catch {
