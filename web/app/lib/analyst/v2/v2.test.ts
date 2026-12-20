@@ -678,6 +678,36 @@ describe("research loop — plan / execute separation", () => {
     expect(res.metrics.turns).toBe(1); // conclude went straight through
   });
 
+  it("breaks a re-committed unchanged plan instead of looping to the turn budget", async () => {
+    const { runResearch } = await import("./loop");
+    const c = await ctx();
+    llmScript.calls.length = 0;
+    llmScript.replies = [plan([L1, L2]), plan([L1, L2]), plan([L1, L2]), plan([L1, L2]), plan([L1, L2])];
+    const res = await runResearch(c, scout, {});
+    expect(llmScript.calls[2].user).toContain("PLAN UNCHANGED (1× in a row)");
+    expect(llmScript.calls[2].user).toContain("get_statement_rows on equity_change for L1");
+    expect(llmScript.calls[2].user).toContain("list_note_tables");
+    expect(llmScript.calls[3].user).toContain("One more unchanged plan ends the run");
+    expect(res.metrics.turns).toBe(4);
+    expect(res.abstained).toBe(true);
+    expect(res.abstain_reason).toContain("plan_stall");
+  });
+
+  it("a changed plan resets the stall count", async () => {
+    const { runResearch } = await import("./loop");
+    const c = await ctx();
+    llmScript.calls.length = 0;
+    llmScript.replies = [
+      plan([L1, L2]),
+      plan([L1, L2]),
+      plan([L1, { ...L2, status: "closed", resolution: "looked, nothing there" }]),
+      JSON.stringify({ action: "conclude", reason: "done" }),
+    ];
+    await runResearch(c, scout, {});
+    expect(llmScript.calls[2].user).toContain("PLAN UNCHANGED");
+    expect(llmScript.calls[3].user).not.toContain("PLAN UNCHANGED");
+  });
+
   it("a malformed plan is a protocol error, not a crash", async () => {
     const { runResearch } = await import("./loop");
     const c = await ctx();

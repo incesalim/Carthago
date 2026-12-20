@@ -162,7 +162,10 @@ JSON action protocol — one object per turn: `plan` / `tool` / `tools` /
 `hypotheses` / `finding` / `abstain` / `conclude`. Lenient balanced-brace extraction (no
 provider function-calling assumed); a protocol violation gets one repair
 message and costs the turn; three consecutive violations abort into
-abstention. Budgets: 32 turns, 14 minutes wall-clock, 9KB per rendered
+abstention. A plan re-committed unchanged gets a "PLAN UNCHANGED" nudge
+naming a concrete next call; three unchanged in a row abort (`plan_stall`) —
+each turn is stateless at temperature 0, so an unchanged plan is a fixed
+point (GARAN 2026Q3, 2026-12-20: 27 identical plans, no tool call). Budgets: 32 turns, 14 minutes wall-clock, 9KB per rendered
 result, ≤3 findings, 4 tool calls per turn. **Abstention is a first-class
 success** — "ordinary quarter, here is what was checked."
 

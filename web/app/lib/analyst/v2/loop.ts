@@ -76,6 +76,7 @@ const MAX_TURNS = 32;
 const WALL_MS = 14 * 60_000;
 const RESULT_CHARS = 9_000;
 const MAX_CONSECUTIVE_PROTOCOL = 3;
+const MAX_UNCHANGED_PLANS = 3;
 /**
  * Tool calls one "tools" action may carry. The loop is budgeted in TURNS, so
  * strictly-one-call-per-turn made turn economy the ceiling on breadth: measured
@@ -315,6 +316,13 @@ export async function runResearch(
   const trace: TraceLine[] = [];
   const findings: Finding[] = [];
   let plan: Lead[] = [];
+  // Each turn is stateless (system + one user message) at temperature 0, so a
+  // plan re-committed unchanged reproduces almost the same next prompt and the
+  // model can settle into a fixed point: GARAN 2026Q3 re-sent one plan for 27
+  // turns and burned the whole budget without a tool call. Count repeats, say
+  // so with a concrete next step, and stop after MAX_UNCHANGED_PLANS.
+  let lastPlanKey = "";
+  let unchangedPlans = 0;
   // The exit gate fires ONCE. Holding the model to its own plan is worth one
   // bounce; holding it there forever is the harness starving the model again,
   // and an agent that cannot leave is worse than one that leaves early.
@@ -562,7 +570,32 @@ export async function runResearch(
           ? ` ⚠ ${reopened.map((l) => l.lead_id).join(", ")} were closed with no resolution and have been RE-OPENED: closing a lead requires saying what settled it.`
           : "") +
         ` Investigate.`;
-      trace.push({ turn, raw_reply_head: head, action: "plan", detail: `${plan.length} leads, ${openCount} open` });
+      const planKey = JSON.stringify(plan.map((l) => [l.lead_id, l.status, l.question, l.resolution ?? ""]));
+      unchangedPlans = planKey === lastPlanKey ? unchangedPlans + 1 : 0;
+      lastPlanKey = planKey;
+      if (unchangedPlans > 0) {
+        const next = plan.find((l) => l.status === "open");
+        const unread = next ? next.statements.filter((st) => !examinedStatements.has(st)) : [];
+        const noteToolsUsed = trace.some((t) => t.action === "tool" && /^(repeat )?(list_note_tables|get_note_table)/.test(t.detail ?? ""));
+        const suggestion = next
+          ? (unread.length
+              ? `get_statement_rows on ${unread[0]} for ${next.lead_id}`
+              : `close ${next.lead_id} with a resolution from the evidence on file, or call a reconcile/compare tool for it`)
+          : "conclude";
+        lastResult =
+          `PLAN UNCHANGED (${unchangedPlans}× in a row) — re-committing the same plan advances nothing. ` +
+          `Your next action must be "tool"/"tools", "finding", or a plan that CLOSES a lead with its resolution. ` +
+          `Suggested: ${suggestion}` +
+          (noteToolsUsed ? "" : "; list_note_tables shows which footnote tables this filing has") +
+          `.` +
+          (unchangedPlans >= MAX_UNCHANGED_PLANS - 1 ? " One more unchanged plan ends the run." : "");
+      }
+      trace.push({
+        turn, raw_reply_head: head, action: "plan",
+        detail: `${plan.length} leads, ${openCount} open` + (reopened.length ? `, ${reopened.length} re-opened` : "") +
+          (unchangedPlans ? `, unchanged ×${unchangedPlans}` : ""),
+      });
+      if (unchangedPlans >= MAX_UNCHANGED_PLANS) { aborted = "plan_stall"; break; }
       continue;
     }
     if (a.action === "tool") {
