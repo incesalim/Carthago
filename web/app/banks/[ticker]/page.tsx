@@ -1280,7 +1280,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
               funding={fundingComp}
               lens={mode}
               lead={shapeLead}
-              meta={tx("{0} · share of total assets · real y/y", {0: latestPeriod ?? "—"})}
+              meta={tx("{0} · share of total assets", {0: latestPeriod ?? "—"})}
               footnote={cpiNote}
             />
           )}

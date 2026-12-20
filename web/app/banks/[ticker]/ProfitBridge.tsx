@@ -99,7 +99,7 @@ export default function ProfitBridge({
             let acc = opening ? 0 : bot;
             // Right-side labels run into the next column: keep each one above
             // that column's value text, or drop it when the segment can't hold it.
-            const nextTextTop = !opening && next ? y(Math.max(next.from, next.to)) - 26 : Infinity;
+            const nextTextTop = !opening && next ? y(Math.max(next.from, next.to)) - 30 : Infinity;
             segs = ordered.map((s, j) => {
               const shade = SHADES[Math.min(opening ? j : ordered.length - 1 - j, SHADES.length - 1)];
               const y1 = y(acc + s.value);
