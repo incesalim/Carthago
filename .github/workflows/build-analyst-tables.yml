@@ -16,6 +16,10 @@ run-name: ${{ format('Build analyst note tables ({0}{1})', inputs.bank, inputs.p
 # (scripts/analyst/tables_digest.py) so the build can be diffed against any
 # other copy without moving the file.
 #
+# Then every figure is looked up on its PDF page and each (lane, bank,
+# period, kind) gets a verdict — verified / arithmetic_only / contradicts /
+# missing (scripts/analyst/validate_note_tables.py) — stored in the same DB.
+#
 # NOTHING reaches D1. The audit snapshot is read, never written. publish=true
 # uploads the tables DB to R2 under state/analyst/ (one key per bank while
 # the trial runs; bank=all writes the fleet key the analyst will read).
@@ -173,6 +177,19 @@ jobs:
           run eps $T $A
           [ -n "$failed" ] && { echo "::error::lanes failed:$failed"; exit 1; }
           echo "all 26 lanes minted"
+
+      - name: Look up every figure on its PDF page
+        # Read-only on R2: each filing's PDF is downloaded, read with PyMuPDF
+        # and discarded. Writes note_table_pdf into the tables DB.
+        run: python scripts/analyst/check_note_tables_pdf.py --tables-db data/bank_audit_tables.db $BANK_ARGS
+
+      - name: Validate the note tables (verdict per lane, bank, period)
+        # Anchors to the validated main tables, row identities, continuity,
+        # the PDF lookup and coverage -> note_table_checks / note_table_status.
+        # The analyst reads only `verified`; `contradicts` is quarantined.
+        run: |
+          python scripts/analyst/validate_note_tables.py \
+            --tables-db data/bank_audit_tables.db --audit-db data/bank_audit.db --list 400
 
       - name: Coverage and per-filing digest
         run: |
