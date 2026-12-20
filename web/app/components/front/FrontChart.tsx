@@ -34,6 +34,8 @@ export interface FrontChartProps {
   streakBase?: string | null;
   streakLabel?: string;
   reference?: { pts: Pt[]; label: string } | null;
+  /** A shaded range behind the lines (e.g. the peers' middle half), per period of the hero series. */
+  band?: { period: string; lo: number | null; hi: number | null }[] | null;
   /** "dot": date and value beside the last point (one series); "side": series names at the right edge. */
   endLabels?: "dot" | "side";
   /** Period on this chart's axis to mark as pinned. */
@@ -96,7 +98,8 @@ export function FrontChart(p: FrontChartProps) {
   const side = p.endLabels === "side";
   const padL = compact ? 36 : 46, padR = side ? (compact ? 92 : 112) : 14, padT = p.streakBase ? 28 : 18, padB = 26;
   const refPts = p.reference?.pts.filter((r) => r.value != null && r.period >= pts0[0].period && r.period <= pts0[n - 1].period) ?? [];
-  const vals = [...p.series.flatMap((q) => q.pts.map((r) => r.value)), ...refPts.map((r) => r.value)].filter((v): v is number => v != null);
+  const bandPts = (p.band ?? []).filter((b) => b.lo != null && b.hi != null && pts0.some((r) => r.period === b.period));
+  const vals = [...p.series.flatMap((q) => q.pts.map((r) => r.value)), ...refPts.map((r) => r.value), ...bandPts.flatMap((b) => [b.lo, b.hi])].filter((v): v is number => v != null);
   let lo = Math.min(...vals), hi = Math.max(...vals);
   const pad = (hi - lo) * 0.12 || 1;
   lo -= pad; hi += pad;
@@ -195,6 +198,11 @@ export function FrontChart(p: FrontChartProps) {
         <text x={x(i)} y={H - 6} className={s.tick} textAnchor="middle">{pts0[i].period.slice(0, 4)}</text>
       </g>)}
       <line x1={padL} x2={W - padR} y1={H - padB} y2={H - padB} className={s.axis} />
+      {bandPts.length > 1 && (() => {
+        const at = bandPts.map((b) => ({ i: idxOf(b.period), lo: b.lo as number, hi: b.hi as number })).filter((b) => b.i >= 0);
+        const d = `M${at.map((b) => `${x(b.i).toFixed(1)},${y(b.hi).toFixed(1)}`).join("L")}L${[...at].reverse().map((b) => `${x(b.i).toFixed(1)},${y(b.lo).toFixed(1)}`).join("L")}Z`;
+        return <path d={d} className={s.peerBand} />;
+      })()}
       {sbIdx >= 0 && <rect x={x(sbIdx)} y={padT - 8} width={x(n - 1) - x(sbIdx)} height={H - padT - padB + 8} className={s.band} />}
       {refPath && <path d={refPath} className={s.ref} />}
       {refPts.length > 0 && p.reference && (() => {

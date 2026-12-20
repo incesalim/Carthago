@@ -88,7 +88,7 @@ const PEER_CLASS_LABEL: Record<string, string> = {
   devinv: "development & investment banks",
 };
 
-function peerClassOf(ticker: string): string | null {
+export function peerClassOf(ticker: string): string | null {
   switch (BANK_TYPE_BY_TICKER[ticker]) {
     case "10005":
     case "10006":

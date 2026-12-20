@@ -93,6 +93,7 @@
 .svg .ref { fill: none; stroke: var(--faint); stroke-width: 1.25; stroke-dasharray: 4 3; }
 .svg .refLabel { fill: var(--muted-foreground); font-size: 13px; }
 .svg .band { fill: color-mix(in srgb, var(--chart-1) 6%, transparent); }
+.svg .peerBand { fill: color-mix(in srgb, var(--context) 28%, transparent); }
 .svg .markTick { fill: var(--card); stroke: var(--chart-1); stroke-width: 1.5; }
 .svg .markLabel { fill: var(--muted-foreground); font-size: 13px; }
 .svg .dotNow { fill: var(--chart-1); stroke: var(--card); stroke-width: 2; }

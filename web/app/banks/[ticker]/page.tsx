@@ -46,18 +46,8 @@ import type { Metadata } from "next";
 import type { ReactElement } from "react";
 import Link from "next/link";
 import { Section, Stat } from "@/app/components/ui";
-import { Vital, type MoverRow } from "@/app/components/desk";
-import { cpiFromIndex, lastVal, monthLabel, signedPp, valAgo } from "@/app/lib/desk";
-import {
-  PEER_FIELDS,
-  bankFlags,
-  engineGate,
-  peerBands,
-  ordinal,
-  peerBandsOf,
-  peerStat,
-  risingStreak,
-} from "@/app/lib/bank-brief";
+import { cpiFromIndex, lastVal, monthLabel } from "@/app/lib/desk";
+import { ordinal, peerBandsOf } from "@/app/lib/bank-brief";
 import {
   balanceSheetLead,
   compositionRows,
@@ -67,15 +57,6 @@ import {
   type StatementMode,
 } from "@/app/lib/bank-financials";
 import {
-  Engine,
-  Franchise,
-  Identity,
-  MoversAndFlags,
-  WhereItStands,
-  type EngineRow,
-  type FundingSlice,
-} from "./BriefLayer";
-import {
   bankPeriods,
   balanceSheetMultiPeriod,
   balanceSheetLineNames,
@@ -84,18 +65,15 @@ import {
   plRolesByPeriod,
   cashFlowMultiPeriod,
   bankProfile,
-  bankStagesLatest,
   sectorLineShares,
   validationByPeriod,
   SECTOR_TOTAL_ASSETS_KEY,
   SECTOR_TOTAL_LE_KEY,
   SECTOR_TOTAL_LIABILITIES_KEY,
 } from "@/app/lib/audit";
-import { ordOf, ttmEndingAt, yoyPct } from "@/app/lib/period-math";
-import { realRate } from "@/app/lib/real-terms";
+import { ordOf, periodFromOrd, ttmEndingAt, yoyPct } from "@/app/lib/period-math";
 import { remapPlLines } from "@/app/lib/pl-sankey";
 import type { PlRow } from "@/app/lib/audit";
-import { LDR_AUDITED } from "@/app/lib/ldr";
 import { newsByTicker, pressNewsByBank } from "@/app/lib/news";
 import { earningsByTicker } from "@/app/lib/earnings";
 import { callsByTicker, TRANSCRIPT_BANKS } from "@/app/lib/transcripts";
@@ -112,10 +90,9 @@ import NplFormationPanel from "./NplFormationPanel";
 import { depositProfiles, relatedLendingRows, type DepositProfileRow, type RelatedLendingRow } from "@/app/lib/note-summary";
 import DepositProfilePanel from "./DepositProfilePanel";
 import RelatedLendingPanel from "./RelatedLendingPanel";
-import { BankTabs, bankTabHref, type BankTab } from "./BankTabs";
+import { BankTabs, type BankTab } from "./BankTabs";
 import { bankPeriodWindow } from "./period-window";
 import { queryChoice, type QueryValue } from "@/app/lib/query-params";
-import { MarginBridgeChart, MarketShareChart } from "./BankCharts";
 import MarketRiskSection from "./MarketRiskSection";
 import AnalystSection from "./AnalystSection";
 import OwnershipSummary from "./OwnershipSummary";
@@ -124,13 +101,16 @@ import CallTranscripts from "./CallTranscripts";
 import BankNewsSection from "./BankNewsSection";
 import BsShape from "./BsShape";
 import ProfitBridge from "./ProfitBridge";
+import { BalanceBlock, OverviewLead, PeerBlock, ProfitBlock } from "./Overview";
+import { balanceMix, niiBridge, peerTable, pickHero, profitStructure, quarterSlices, stageTable } from "@/app/lib/bank-overview";
+import { fleetBsLines, fleetPlRoles, fleetPlRows, fleetStages, type BsLine } from "@/app/lib/bank-overview-data";
+import type { BankStages } from "@/app/lib/audit";
 import { buildInterestFlow, buildWaterfall } from "@/app/lib/pl-shape";
 import { buildProfitBridge } from "@/app/lib/profit-bridge";
 import { basisSeries, basisSpan, basisValue, derivePlRows, type FlowBasis } from "@/app/lib/pl-basis";
 import CopyTableButton from "@/app/components/CopyTableButton";
-import { ReportHeader, SectorFooter, SectorMetrics, SectorReport } from "@/app/components/sector-report";
+import { ReportHeader, SectorFooter, SectorReport } from "@/app/components/sector-report";
 import { GlobalRangeSelector } from "@/app/components/range-context";
-import SmallMultiplesTrend from "@/app/components/SmallMultiplesTrend";
 import {
   BS_ASSET_LINES,
   BS_ASSET_ROMAN_HIERARCHIES,
@@ -146,7 +126,7 @@ import {
   indentLevel,
   type StandardLine,
 } from "@/app/lib/standard_lines";
-import { bankDisplayName, BANK_TYPE_BADGE_LABELS, BANK_TYPE_BY_TICKER, isPeerExcluded } from "@/app/lib/bank_names";
+import { bankDisplayName, BANK_TYPE_BADGE_LABELS, BANK_TYPE_BY_TICKER } from "@/app/lib/bank_names";
 import { notFound } from "next/navigation";
 
 /** '2026Q3' → 'Q3 2026'. */
@@ -156,7 +136,7 @@ export const dynamic = "force-dynamic";
 
 interface Props {
   params: Promise<{ ticker: string }>;
-  searchParams: Promise<{ view?: QueryValue; per?: QueryValue; at?: QueryValue; zeros?: QueryValue; kind?: QueryValue; statement?: QueryValue; mode?: QueryValue; tab?: QueryValue }>;
+  searchParams: Promise<{ view?: QueryValue; per?: QueryValue; at?: QueryValue; zeros?: QueryValue; kind?: QueryValue; statement?: QueryValue; mode?: QueryValue; tab?: QueryValue; m?: QueryValue }>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -455,10 +435,19 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   const allPeriods = Array.from(
     new Set(allPeriodMeta.filter((p) => p.kind === kind).map((p) => p.period)),
   ).sort().reverse();
-  const { periods, currentPeriod, queryPeriods, balanceSheetPeriods } = bankPeriodWindow(allPeriods, view, view === "quarterly" ? 5 : 4);
+  const { periods, queryPeriods, balanceSheetPeriods } = bankPeriodWindow(allPeriods, view, view === "quarterly" ? 5 : 4);
   const latestOrd = periods[0] ? ordOf(periods[0]) : null;
+  // The Overview's windows, on the bank's latest filed quarter: the three YTD
+  // legs of its trailing twelve months (fleet-wide, for the peer medians), six
+  // quarters of its own P&L (five single quarters), and the year-ago balance sheet.
+  const deskAt = tab === "desk" ? (allPeriods[0] ?? null) : null;
+  const deskOrd = deskAt ? ordOf(deskAt) : null;
+  const ttmLegs = deskAt && deskOrd != null
+    ? [deskAt, `${Number(deskAt.slice(0, 4)) - 1}Q4`, `${Number(deskAt.slice(0, 4)) - 1}${deskAt.slice(4)}`]
+    : [];
+  const deskQuarters = deskOrd != null ? [5, 4, 3, 2, 1, 0].map((k) => periodFromOrd(deskOrd - k)) : [];
 
-  const [bsPivot, bsNames, plPivot, plRows, plRoles, cfPivot, kapItems, profile, stages, validation, ownership, heatmap, sharePanel, earnings, calls, mrDetail, bankNews, cpiRaw, sectorShares, shockPanel, roomSummary, formationPanel, depositPanel, relatedPanel] =
+  const [bsPivot, bsNames, plPivot, plRows, plRoles, cfPivot, kapItems, profile, validation, ownership, heatmap, sharePanel, earnings, calls, mrDetail, bankNews, cpiRaw, sectorShares, shockPanel, roomSummary, formationPanel, depositPanel, relatedPanel, fleetPl, fleetRoles, fleetBs, fleetStg, deskPl, deskRoles] =
     await Promise.all([
       balanceSheetMultiPeriod(ticker, kind, balanceSheetPeriods),
       balanceSheetLineNames(ticker, kind, periods),
@@ -479,7 +468,6 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
       cashFlowMultiPeriod(ticker, kind, queryPeriods),
       newsByTicker(ticker, 12),
       bankProfile(ticker),
-      bankStagesLatest(ticker, kind),
       validationByPeriod(ticker, kind),
       bankOwnership(ticker),
       // Fleet-wide derived metrics + market share (both cached); filtered to this
@@ -513,6 +501,15 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
       tab === "risk" ? nplFormation(kind) : Promise.resolve([] as FormationRow[]),
       tab === "risk" ? depositProfiles(kind) : Promise.resolve([] as DepositProfileRow[]),
       tab === "ownership" ? relatedLendingRows(kind) : Promise.resolve([] as RelatedLendingRow[]),
+      // The Overview's fleet reads: one cached select each, shared by every
+      // bank page on the same quarter.
+      deskAt ? fleetPlRows(kind, ttmLegs) : Promise.resolve({} as Record<string, Record<string, PlRow[]>>),
+      deskAt ? fleetPlRoles(kind, [deskAt]) : Promise.resolve({} as Record<string, Record<string, Record<string, string>>>),
+      // Five quarter-ends: the NII bridge averages balances over the trailing year.
+      deskAt && deskOrd != null ? fleetBsLines(kind, [0, 1, 2, 3, 4].map((k) => periodFromOrd(deskOrd - k))) : Promise.resolve([] as BsLine[]),
+      deskAt ? fleetStages(kind, deskAt) : Promise.resolve([] as BankStages[]),
+      deskAt ? profitLossRowsMultiPeriod(ticker, kind, deskQuarters) : Promise.resolve({} as Record<string, PlRow[]>),
+      deskAt ? plRolesByPeriod(ticker, kind, deskQuarters) : Promise.resolve({} as Record<string, Record<string, string>>),
     ]);
 
   // Profitability & margins section inputs — this bank's rows, oldest→newest.
@@ -521,12 +518,6 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
     .sort((a, b) => (a.period < b.period ? -1 : 1));
   const shareRows = bankShareSeries(sharePanel, ticker);
   const perfLatest = perfRows[perfRows.length - 1];
-  const hasPerf =
-    !!perfLatest &&
-    [
-      perfLatest.roe, perfLatest.nim, perfLatest.loan_yield, perfLatest.deposit_cost,
-      perfLatest.spread, perfLatest.cost_of_risk, perfLatest.ppop_ratio, perfLatest.cost_income,
-    ].some((v) => v != null);
   // Rate shock (market-risk tab): this bank's rows and its peers' band, both
   // as % of capital per +1 point.
   const shockRows = shockPanel.filter((r) => r.bank_ticker === ticker);
@@ -599,415 +590,17 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   // (The old rank chips are gone: the identity strip carries the assets rank and
   // "Where it stands" places every other metric on the field's distribution —
   // which is the same fact, said once, with the distance to the median attached.)
-  const carRank = rankOf("car");
-  const ciRank = rankOf("cost_income", false);
-
-  // Per-bank Capital section (the audit's add_missing gap) — audited §4 buffers.
-  const hasCapital = !!perfLatest && (perfLatest.car != null || perfLatest.cet1 != null);
-
-  // ── The vitals band (DESIGN.md — the page's one signature element) ─────────
-  // Type-only cells computed from `perfRows` (the same heatmapPanel rows the
-  // Performance / Capital / Market-risk sections already read) — no new query.
-  // Units: car / cet1 / lcr arrive in percentage POINTS from the audited §4
-  // tables; roe / npl_ratio are FRACTIONS (×100 here); total_assets is in TL
-  // thousands. Notes are computed facts only (buffers, q/q deltas, ranks).
-  type VPt = { period: string; value: number };
-  const perfSeries = (
-    key: "total_assets" | "car" | "cet1" | "lcr" | "npl_ratio" | "roe",
-    scale = 1,
-  ): VPt[] =>
-    perfRows
-      .filter((r) => r[key] != null)
-      .map((r) => ({ period: r.period, value: (r[key] as number) * scale }));
-  const qoq = (s: VPt[]): number | null => {
-    const cur = lastVal(s);
-    const prev = valAgo(s, 1);
-    return cur != null && prev != null ? cur - prev : null;
-  };
-
-  const taNow = perfLatest?.total_assets ?? null;
-  // Big banks read in ₺trn, the long tail in ₺bn — same series, same scale as
-  // the headline so the sparkline and the figure agree.
-  const taTrn = taNow != null ? taNow / 1e9 : null;
-  const taUseTrn = taTrn != null && taTrn >= 1;
-  const assetsSeries = perfSeries("total_assets", taUseTrn ? 1 / 1e9 : 1 / 1e6);
-  const taAgo = valAgo(assetsSeries, 4);
-  const taLast = lastVal(assetsSeries);
-  const taYoY = taLast != null && taAgo != null && taAgo > 0 ? (taLast / taAgo - 1) * 100 : null;
-  const assetsRank = rankOf("total_assets");
-
-  const carSeries = perfSeries("car");
-  const carNow = perfLatest?.car ?? null;
-  const carBuffer = carNow != null ? carNow - 12 : null;
-  const carQoq = qoq(carSeries);
-
-  const cet1Series = perfSeries("cet1");
-  const cet1Now = perfLatest?.cet1 ?? null;
-  const at1T2 = carNow != null && cet1Now != null ? carNow - cet1Now : null;
-
-  const nplSeries = perfSeries("npl_ratio", 100);
-  const nplNow = perfLatest?.npl_ratio != null ? perfLatest.npl_ratio * 100 : null;
-  const nplQoq = qoq(nplSeries);
-
-  const roeSeries = perfSeries("roe", 100);
-
-  // ── Trend panels (redesign plan: the bank page's six trends) ─────────────
-  // One panel per measure, each on its own scale, from the same audited rows
-  // as the vitals. Fractions (roe, nim, npl, cost/income) ×100; car and lcr
-  // already arrive in points.
-  const TREND_KEYS = [
-    ["ROE", "roe", 100],
-    ["NIM", "nim", 100],
-    ["NPL", "npl_ratio", 100],
-    ["CI", "cost_income", 100],
-    ["CAR", "car", 1],
-    ["LCR", "lcr", 1],
-  ] as const;
-  const trendRows = TREND_KEYS.flatMap(([code, key, scale]) =>
-    perfRows.map((r) => ({ period: r.period, bank_type_code: code, value: r[key] != null ? (r[key] as number) * scale : null })),
-  );
-  // Peer bands behind each panel: the middle half of the bank's licence class
-  // (bank-brief.ts peerBands, same boundary as "Where it stands").
-  const trendBands = TREND_KEYS.map(([code, key, scale]) => [code, peerBands(heatmap, ticker, key, scale)] as const);
-  const bandUniverse = trendBands.find(([, b]) => b != null)?.[1]?.universe;
-  const trendBandRows = Object.fromEntries(
-    trendBands.filter(([, b]) => b != null && b.universe === bandUniverse).map(([code, b]) => [code, b!.rows]),
-  );
-  const trendLabels = Object.fromEntries(
-    TREND_KEYS.filter(([code]) => trendRows.some((r) => r.bank_type_code === code && r.value != null))
-      .map(([code]) => [code, { ROE: "ROE, TTM", NIM: "NIM, TTM", NPL: "NPL ratio", CI: "Cost / income, TTM", CAR: "CAR", LCR: "LCR" }[code]]),
-  );
-  const roeNow = perfLatest?.roe != null ? perfLatest.roe * 100 : null;
-  const roeRank = rankOf("roe");
-  // ROE with the discretionary free-provision swing stripped out (heatmap.ts).
-  // Equal to reported ROE for any bank that did not move its stock over the
-  // trailing year — most of the fleet — so the ladder only prints it when the
-  // two actually differ in the figure shown.
-  const roeAdjNow = perfLatest?.roeAdjusted != null ? perfLatest.roeAdjusted * 100 : null;
-  const roeFpGap = roeAdjNow != null && roeNow != null ? roeAdjNow - roeNow : null;
-
-  const lcrSeries = perfSeries("lcr");
-  const lcrNow = perfLatest?.lcr ?? null;
-
-  // The rank's field, named: the banks that filed this quarter (the Banks list
-  // also counts banks still on an earlier one).
-  const filedQuarter = perfLatest ? quarterText(perfLatest.period) : "";
-  const vitalCells: (ReactElement | null)[] = [
-    taNow != null ? (
-      <Vital
-        key="assets"
-        label={tx("Total assets")}
-        value={`₺${taUseTrn ? (taTrn as number).toFixed(2) : (taNow / 1e6).toFixed(0)}`}
-        unit={taUseTrn ? "trn" : "bn"}
-        series={assetsSeries.slice(-8)}
-        format="raw"
-        decimals={taUseTrn ? 2 : 0}
-        note={
-          <>
-            {taYoY != null ? tx("{0}{1}% on a year earlier.", {0: taYoY >= 0 ? "+" : "−", 1: Math.abs(taYoY).toFixed(0)}) : tx("Nominal, TL.")}
-            {assetsRank && <>{" "}{tx("{0} largest of the {1} banks that filed {2}.", {0: ord(assetsRank.rank), 1: assetsRank.n, 2: filedQuarter})}</>}
-          </>
-        }
-      />
-    ) : null,
-    carNow != null ? (
-      <Vital
-        key="car"
-        label={tx("Capital adequacy")}
-        value={carNow.toFixed(1)}
-        unit="%"
-        series={carSeries.slice(-8)}
-        decimals={1}
-        note={
-          // One voice for every note: plain, muted sentences. A colour on one
-          // note and not the next read as three styles in one band.
-          <>
-            {carBuffer != null && tx("{0}pp over the 12% target ratio.", {0: carBuffer.toFixed(1)})}
-            {carQoq != null && <>{" "}{tx("{0} on the quarter.", {0: signedPp(carQoq, 1)})}</>}
-          </>
-        }
-      />
-    ) : null,
-    cet1Now != null ? (
-      <Vital
-        key="cet1"
-        label={tx("CET1 ratio")}
-        value={cet1Now.toFixed(1)}
-        unit="%"
-        series={cet1Series.slice(-8)}
-        decimals={1}
-        note={
-          at1T2 != null
-            ? tx("{0}pp of capital adequacy is AT1 and Tier 2.", {0: at1T2.toFixed(1)})
-            : tx("Core equity ÷ risk-weighted assets.")
-        }
-      />
-    ) : null,
-    nplNow != null ? (
-      <Vital
-        key="npl"
-        label={tx("NPL ratio")}
-        value={nplNow.toFixed(2)}
-        unit="%"
-        series={nplSeries.slice(-8)}
-        decimals={2}
-        note={
-          <>
-            {nplQoq != null && <>{tx("{0} on the quarter.", {0: signedPp(nplQoq)})}{" "}</>}
-            {tx("Stage 3 ÷ gross loans.")}
-          </>
-        }
-      />
-    ) : null,
-    roeNow != null ? (
-      <Vital
-        key="roe"
-        label={tx("ROE (TTM)")}
-        value={roeNow.toFixed(1)}
-        unit="%"
-        series={roeSeries.slice(-8)}
-        decimals={1}
-        note={
-          <>
-            {tx("Trailing four quarters ÷ average equity.")}
-            {roeRank && <>{" "}{tx("{0} of the {1} banks that filed {2}.", {0: ord(roeRank.rank), 1: roeRank.n, 2: filedQuarter})}</>}
-          </>
-        }
-      />
-    ) : null,
-    lcrNow != null ? (
-      <Vital
-        key="lcr"
-        label={tx("Liquidity coverage")}
-        value={lcrNow.toFixed(0)}
-        unit="%"
-        series={lcrSeries.slice(-8)}
-        decimals={0}
-        note={
-          lcrNow < 100
-            ? tx("{0}pp under the 100% minimum.", {0: (100 - lcrNow).toFixed(0)})
-            : tx("{0}pp over the 100% minimum.", {0: (lcrNow - 100).toFixed(0)})
-        }
-      />
-    ) : null,
-  ];
-  const vitals = vitalCells.filter((c): c is ReactElement => c !== null);
-
-  // ── The brief (lib/bank-brief.ts) ─────────────────────────────────────────
-  // All of it computed from `heatmap` (the fleet panel this page already
-  // fetches), the balance-sheet pivot, and the CPI deflator. Nothing new is
-  // queried; anything that doesn't resolve is simply not rendered.
+  // The deflator for real ROE (12-month average CPI) and the Financials real lens.
   const cpi = cpiFromIndex(
     (cpiRaw as { period_date: string; value: number | null }[]).filter(
       (r): r is { period_date: string; value: number } => r.value != null,
     ),
   );
   const cpi12m = lastVal(cpi.avg12);
-  const cpiYoY = lastVal(cpi.yoy);
-  // Exact Fisher, not `roeNow - cpi12m`. real-terms.ts:16-27 exists precisely
-  // because `/` was doing that subtraction inline: at ~32% CPI the shortcut runs
-  // 1.2–1.8pp adrift and made the landing page disagree with /credit's own
-  // deflated figure. The fix landed on `/` and not here. NOTE the unit changes
-  // with the maths — a subtraction yields percentage POINTS, this yields a real
-  // RATE in percent, so the ladder row below prints "%" and no longer claims to
-  // be the arithmetic difference of the two rows above it.
-  const realRoe = realRate(roeNow, cpi12m);
-
-  /** '2026Q1' → 'Q1 2026'; used for the movers header. */
-  const qLabel = (p: string | null): string => {
-    const m = p ? /^(\d{4})Q([1-4])$/.exec(p) : null;
-    return m ? `Q${m[2]} ${m[1]}` : "—";
-  };
-  const prevPeriod = perfRows[perfRows.length - 2]?.period ?? null;
-
-  // Where it stands — this bank as a dot on each metric's field distribution.
   // Compare reads the bank-only panel; offer it only when this bank is on it.
   const inComparePanel = perfRows.length > 0;
-  const peerStats = perfLatest
-    ? PEER_FIELDS.map((spec) => ({ spec, stat: peerStat(heatmap, ticker, perfLatest.period, spec) }))
-        .filter((x): x is { spec: (typeof PEER_FIELDS)[number]; stat: NonNullable<ReturnType<typeof peerStat>> } => x.stat != null)
-    : [];
-
-  // The engine — TTM margin ladder, or the gate that explains its absence.
-  // `allPeriods` is what the bank actually filed (its own statement periods);
-  // `perfRows` is the peer panel, which excludes TAKAS by design — the gate
-  // needs both so it never claims a filed bank "has filed 0 quarters".
-  const gate = engineGate(perfRows, {
-    auditedQuarters: allPeriods.length,
-    peerExcluded: isPeerExcluded(ticker),
-  }, tx.locale);
-  const pctOf = (v: number | null | undefined) => (v == null ? null : v * 100);
-  const engineRows: EngineRow[] = gate.ready
-    ? ([
-        { label: "Loan yield", note: "Interest on loans ÷ average gross loans", value: pctOf(perfLatest?.loan_yield), unit: "%", kind: "in", scale: 30 },
-        { label: "− Deposit cost", note: "Interest on deposits ÷ average deposits", value: pctOf(perfLatest?.deposit_cost), unit: "%", kind: "out", scale: 30 },
-        { label: "= Spread", value: pctOf(perfLatest?.spread), unit: "pp", kind: "total", scale: 30 },
-        { label: "Net interest margin", note: "Net interest ÷ average assets", value: pctOf(perfLatest?.nim), unit: "%", kind: "sub", scale: 30 },
-        { label: "Pre-provision profit / assets", value: pctOf(perfLatest?.ppop_ratio), unit: "%", kind: "sub", scale: 30 },
-        { label: "− Cost of risk", value: pctOf(perfLatest?.cost_of_risk), unit: "%", kind: "sub", scale: 30 },
-        { label: "Cost / income", note: ciRank ? tx("{0} of {1} banks, lowest first", {0: ord(ciRank.rank), 1: ciRank.n}) : undefined, value: pctOf(perfLatest?.cost_income), unit: "%", kind: "sub", scale: 100 },
-        { label: "= ROE (TTM)", value: roeNow, unit: "%", kind: "total", scale: 50 },
-        // Only when the free-provision stock actually moved over the trailing year:
-        // otherwise this restates reported ROE to the digit and says nothing.
-        ...(roeFpGap != null && Math.abs(roeFpGap) >= 0.005
-          ? [{ label: "ROE ex free provision", note: "The change in free provisions added back", value: roeAdjNow, unit: "%", kind: "sub", scale: 50 }]
-          : []),
-        { label: "÷ Inflation", note: "12-month average CPI; real = (1+g)/(1+π)−1", value: cpi12m, unit: "%", kind: "out", scale: 50 },
-        { label: "= Real return on equity", value: realRoe, unit: "%", kind: "total", scale: 50 },
-      ].filter((r) => r.value != null) as EngineRow[])
-    : [];
-
-  // Flags — the registry; each prints the rule it fired on.
-  const nplRises = risingStreak(nplSeries.map((p) => p.value));
-  const nplMedian = peerStats.find((p) => p.spec.key === "npl_ratio")?.stat.median ?? null;
-  const assetsQoqPct =
-    taLast != null && valAgo(assetsSeries, 1) != null && (valAgo(assetsSeries, 1) as number) > 0
-      ? (taLast / (valAgo(assetsSeries, 1) as number) - 1) * 100
-      : null;
-  const stage2Share =
-    stages?.stage2_amount != null && stages.total_amount != null && stages.total_amount > 0
-      ? (stages.stage2_amount / stages.total_amount) * 100
-      : null;
-
-  // Match funding/equity/loans to the Desk's asset period, independently of
-  // the saved Financials view (annual selects older year-end columns).
-  const latestBsPeriod = perfLatest?.period ?? currentPeriod;
-  const liabAt = (hierarchy: string): number | null =>
-    latestBsPeriod ? (bsPivot.get(`liabilities::${hierarchy}`)?.get(latestBsPeriod) ?? null) : null;
-  const depositsTl = liabAt(isParticipation ? "I." : "I.");
-  const equityTl = liabAt(isParticipation ? BS_EQUITY_HIERARCHY_PARTICIPATION : BS_EQUITY_HIERARCHY);
-  const loansTl = latestBsPeriod ? (bsPivot.get("assets::2.1")?.get(latestBsPeriod) ?? null) : null;
-  const ldr = depositsTl != null && depositsTl > 0 && loansTl != null ? (loansTl / depositsTl) * 100 : null;
-
-  const fundingSlices: FundingSlice[] = taNow
-    ? ([
-        { label: "Deposits", value: depositsTl, className: "bg-data" },
-        { label: "Money market", value: liabAt("III."), className: "bg-chart-2" },
-        { label: "Borrowed", value: liabAt("II."), className: "bg-chart-3" },
-        { label: "Issued", value: liabAt("IV."), className: "bg-chart-6" },
-        { label: "Equity", value: equityTl, className: "bg-warning" },
-      ].filter((s) => s.value != null && s.value > 0) as FundingSlice[])
-    : [];
-  if (fundingSlices.length > 0 && taNow) {
-    const named = fundingSlices.reduce((a, s) => a + s.value, 0);
-    if (taNow - named > 0) {
-      fundingSlices.push({ label: "Other", value: taNow - named, className: "bg-muted-foreground/30" });
-    }
-  }
-
-  const franchiseStats: Array<{ k: string; v: string; note?: string }> = [];
-  if (ldr != null) {
-    franchiseStats.push({
-      k: LDR_AUDITED.label,
-      v: `${ldr.toFixed(0)}%`,
-      // Basis, because the sector's figure on /deposits is a different one — see lib/ldr.ts.
-      note: tx("{0} · audited, quarterly", {0: ldr < LDR_AUDITED.line ? "self-funded" : "leans on wholesale"}),
-    });
-  }
-  if (profile?.branches_total && taNow) {
-    franchiseStats.push({
-      k: "Assets per branch",
-      v: `₺${(taNow / 1e6 / profile.branches_total).toFixed(1)}bn`,
-      note: tx("{0} branches", {0: profile.branches_total.toLocaleString()}),
-    });
-  } else {
-    franchiseStats.push({ k: "Assets per branch", v: "—", note: "branch count not filed" });
-  }
-  if (profile?.personnel && taNow) {
-    franchiseStats.push({
-      k: "Assets per employee",
-      v: `₺${(taNow / 1e3 / profile.personnel).toFixed(0)}mn`,
-      note: tx("{0} staff", {0: profile.personnel.toLocaleString()}),
-    });
-  }
-  if (taNow && equityTl && equityTl > 0) {
-    franchiseStats.push({ k: "Leverage", v: `${(taNow / equityTl).toFixed(1)}×`, note: "assets ÷ equity" });
-  }
-
-  const stageSummary =
-    stages && stages.total_amount ? (
-      <table className="w-full border-collapse">
-        <tbody>
-          {(
-            [
-              ["Stage 1 — performing", stages.stage1_amount, stages.stage1_ecl],
-              ["Stage 2 — watchlist", stages.stage2_amount, stages.stage2_ecl],
-              ["Stage 3 — NPL", stages.stage3_amount, stages.stage3_ecl],
-            ] as Array<[string, number | null, number | null]>
-          ).map(([label, amt, ecl]) => (
-            <tr key={label}>
-              <td className="border-b border-hair py-1.5 text-[12px] text-foreground">{tx(label)}</td>
-              <td className="border-b border-hair py-1.5 text-right font-mono text-[12px] font-semibold tabular-nums text-foreground">
-                {tx(amt != null ? `₺${amt / 1e6 >= 100 ? NF.format(amt / 1e6) : (amt / 1e6).toFixed(1)}bn` : "—")}
-              </td>
-              <td className="border-b border-hair py-1.5 pl-3 text-right font-mono text-[12px] text-faint">
-                {tx(amt != null && stages.total_amount
-                  ? `${((amt / stages.total_amount) * 100).toFixed(1)}%`
-                  : "—")}
-                {tx(ecl != null && amt != null && amt > 0 ? tx(" · {0}% cover", {0: ((ecl / amt) * 100).toFixed(1)}) : "")}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    ) : undefined;
-
-  const flags = bankFlags({
-    car: carNow,
-    carQoq,
-    carRank,
-    assetsQoqPct,
-    roe: roeNow,
-    cpi12m,
-    npl: nplNow,
-    nplRises,
-    nplMedian,
-    stage2Share,
-    costIncome: pctOf(perfLatest?.cost_income),
-    filings: gate.filings,
-    lcr: lcrNow,
-    ldr,
-  }, tx.locale);
-
-  const spreadNow = pctOf(perfLatest?.spread);
-  const spreadPrev = pctOf(perfRows[perfRows.length - 2]?.spread);
-  const moverRows: MoverRow[] = (
-    [
-      carNow != null && carQoq != null
-        ? {
-            label: "Capital adequacy",
-            note: assetsQoqPct != null ? tx("while assets grew {0}% q/q", {0: assetsQoqPct.toFixed(1)}) : undefined,
-            prev: carNow - carQoq,
-            curr: carNow,
-            fmt: (v: number) => `${v.toFixed(1)}%`,
-            deltaDecimals: 1,
-            good: "up" as const,
-          }
-        : null,
-      spreadNow != null && spreadPrev != null
-        ? { label: "Loan–deposit spread", prev: spreadPrev, curr: spreadNow, good: "up" as const }
-        : null,
-      nplNow != null && nplQoq != null
-        ? {
-            label: "NPL ratio",
-            note: nplRises >= 2 ? tx("{0} consecutive rises", {0: nplRises}) : undefined,
-            prev: nplNow - nplQoq,
-            curr: nplNow,
-            good: "down" as const,
-          }
-        : null,
-      roeNow != null && pctOf(perfRows[perfRows.length - 2]?.roe) != null
-        ? {
-            label: "ROE (TTM)",
-            prev: pctOf(perfRows[perfRows.length - 2]?.roe) as number,
-            curr: roeNow,
-            fmt: (v: number) => `${v.toFixed(1)}%`,
-            deltaDecimals: 1,
-            good: "up" as const,
-          }
-        : null,
-    ].filter(Boolean) as MoverRow[]
-  ).slice(0, 5);
+  // Per-bank Capital section (the audit's add_missing gap) — audited §4 buffers.
+  const hasCapital = !!perfLatest && (perfLatest.car != null || perfLatest.cet1 != null);
 
   const identityItems: Array<{ k: string; v: ReactElement | string }> = [];
   // The assets rank is the total-assets vital's note; it is not repeated here.
@@ -1034,7 +627,6 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         ? tx("No shareholder named in the filing")
         : tx("No KAP shareholder data on file"),
   });
-  void cpiYoY;
 
   // ⚠ on a period column = that quarter's extraction failed one or more
   // internal-sum identity checks (TL+FC=Total, parent=Σchildren, TOTAL=Σromans,
@@ -1453,38 +1045,37 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
     ...(hasOwnership ? [] : (["ownership"] as BankTab[])),
     ...(hasBankNews || earnings.length > 0 || kapItems.length > 0 ? [] : (["news"] as BankTab[])),
   ];
-  // What each tab holds — printed on the Desk as the way in, so nothing the old
-  // one-page layout carried is now hidden behind an unlabelled tab.
-  const tabIndex: Array<{ id: BankTab; h: string; p: string; go: string }> = [
-    {
-      id: "financials",
-      h: "Financials",
-      p: "Balance sheet, income statement and cash flow: as filed, year on year, in real terms or as shares of the total, with the sector beside them.",
-      go: "Three statements",
-    },
-    ...(hasMarketRisk || hasCapital
-      ? [{
-          id: "risk" as BankTab,
-          h: "Risk and capital",
-          p: hasCapital
-            ? "Foreign-currency position, interest-rate repricing within a year, and capital with its buffer over the 12% target ratio."
-            : "Foreign-currency position and interest-rate repricing within a year.",
-          go: "Audited notes",
-        }]
-      : []),
-    ...(hasOwnership
-      ? [{ id: "ownership" as BankTab, h: "Ownership", p: "Disclosed shareholders and subsidiaries, from the bank's KAP company profile.", go: "KAP" }]
-      : []),
-    ...(hasBankNews || earnings.length > 0 || kapItems.length > 0
-      ? [{
-          id: "news" as BankTab,
-          h: "News and filings",
-          p: "Press coverage of this bank, quarterly results presentations and recent KAP disclosures.",
-          go: tx("{0} items", {0: bankNews.length + earnings.length + kapItems.length}),
-        }]
-      : []),
-  ];
   const finQuery = `statement=${statement}&per=${per}&mode=${mode}&kind=${kind}`;
+
+  // ── The Overview (lib/bank-overview.ts) ─────────────────────────────────
+  // One peer basis throughout (licence class); every block whose inputs do
+  // not resolve is left out rather than drawn half-empty.
+  const ovLocale = tx.locale === "tr" ? "tr" : "en";
+  const ovName = bankDisplayName(ticker);
+  const ovAt = deskAt;
+  const ovPeers = ovAt ? peerTable(heatmap, ticker, ovAt) : [];
+  const ovHero = pickHero(ovPeers, typeof sp.m === "string" ? sp.m : null);
+  const ovProfit = ovAt ? profitStructure(heatmap, fleetPl, fleetRoles, ticker, ovAt) : null;
+  const ovAssets = new Map(perfRows.map((r) => [r.period, r.total_assets]));
+  const ovQuarters = ovAt ? quarterSlices(deskPl, deskRoles, ovAssets, deskQuarters.slice(1)) : [];
+  const ovMix = ovAt ? balanceMix(fleetBs, ticker, ovAt) : null;
+  const ovNii = ovAt ? niiBridge(heatmap, fleetPl, fleetBs, ticker, ovAt) : null;
+  const ovStages = ovAt ? stageTable(fleetStg, ticker) : null;
+  const ovShare = (() => {
+    const last = shareRows[shareRows.length - 1];
+    if (!last || last.period !== ovAt) return null;
+    const ago = shareRows.find((r) => ovAt && ordOf(r.period) === (ordOf(ovAt) ?? 0) - 4);
+    return { assets: [last.assets_share, ago?.assets_share ?? null] as [number | null, number | null], deposits: [last.deposits_share, ago?.deposits_share ?? null] as [number | null, number | null] };
+  })();
+  const ovSpan = ovAt ? basisSpan(ovAt, "ttm") : null;
+  const ovSpanText = ovSpan
+    ? tx("Last 12 months · {0} {1}–{2} {3}", { 0: tx(MONTHS[ovSpan.fromMonth - 1]), 1: ovSpan.fromYear, 2: tx(MONTHS[ovSpan.toMonth - 1]), 3: ovSpan.toYear })
+    : "";
+  const ovHref = (key: string) => {
+    const q = new URLSearchParams(finQuery);
+    q.set("m", key);
+    return `/banks/${ticker}?${q.toString()}`;
+  };
 
   return (
     <SectorReport>
@@ -1505,9 +1096,12 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
           {BANK_TYPE_BY_TICKER[ticker] && <>{" · "}{tx(BANK_TYPE_BADGE_LABELS[BANK_TYPE_BY_TICKER[ticker]] ?? "Other")}</>}
           {allPeriods[0] && <>{" · "}{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(quarterText(allPeriods[0]))}</b></>}
           {" · "}{tx(tab === "financials" && kind === "consolidated" ? "Audited quarterly filings, consolidated" : "Audited quarterly filings, bank-only")}
+          {tab === "desk" && identityItems.map((it) => (
+            <span key={it.k}>{" · "}{tx(it.k)}: <b className="font-medium text-foreground">{it.v}</b></span>
+          ))}
         </>}
       />
-      <BankTabs ticker={ticker} active={tab} hide={hiddenTabs} query={finQuery} controls={<GlobalRangeSelector compact />} />
+      <BankTabs ticker={ticker} active={tab} hide={hiddenTabs} query={finQuery} controls={tab === "desk" ? undefined : <GlobalRangeSelector compact />} />
 
       {/* ══ THE DESK ═══════════════════════════════════════════════════════
           The brief: who this bank is, where it stands in the field, what moved,
@@ -1517,65 +1111,24 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
           seven screens long. */}
       {tab === "desk" && (
       <>
-      {identityItems.length > 0 && <Identity items={identityItems} />}
-
-      {/* The chapter's key-indicators card: inside the page column, compact
-          cells, the same type as every chapter's indicators. */}
-      {vitals.length >= 3 && <SectorMetrics>{vitals}</SectorMetrics>}
-
-      {/* ── The brief ─────────────────────────────────────────────────────
-          Where this bank sits in the field, what moved, what the rules say,
-          what the balance sheet earns and what it is made of. Every sentence
-          is computed in lib/bank-brief.ts; a section whose inputs don't
-          resolve is omitted, and the engine states why. */}
-      <WhereItStands stats={peerStats} ctx={{ buffer: carBuffer, realRoe, filings: gate.filings }} />
-
-      {Object.keys(trendLabels).length >= 3 && perfRows.length >= 3 && (
-        <div className="mt-8">
-          <SmallMultiplesTrend
-            data={trendRows}
-            seriesLabels={trendLabels}
-            title={tx("Trends")}
-            description={
-              bandUniverse
-                ? tx("Audited quarterly filings. The grey band is the middle half of {0} each quarter; each panel has its own scale.", { 0: tx(bandUniverse) })
-                : tx("Audited quarterly filings, this bank. Each panel has its own scale.")
-            }
-            bands={trendBandRows}
-            bandLabel={bandUniverse}
-            yFormat="pct"
-            decimals={1}
-            deltaPeriods={4}
-            deltaLabel="4q"
-            height={120}
-            independentScales
-            oneInk
-          />
-        </div>
-      )}
-
-      <MoversAndFlags
-        from={qLabel(prevPeriod)}
-        to={qLabel(perfLatest?.period ?? null)}
-        movers={moverRows}
-        flags={flags}
-      />
-
-      {(gate.ready || gate.reason) && (
-        <Engine
-          gate={gate}
-          rows={engineRows}
-          chart={hasPerf ? <MarginBridgeChart rows={perfRows} /> : undefined}
+      {ovHero && (
+        <OverviewLead
+          hero={ovHero}
+          bank={ovName}
+          l={ovLocale}
+          compareHref={`/cross-bank?view=time&m=${ovHero.row.spec.key}&banks=${encodeURIComponent(ticker)}`}
         />
       )}
-
-      {fundingSlices.length > 0 && taNow != null && (
-        <Franchise
-          assets={taNow}
-          funding={fundingSlices}
-          stats={franchiseStats}
-          stages={stageSummary}
-          chart={shareRows.length > 1 ? <MarketShareChart rows={shareRows} /> : undefined}
+      <PeerBlock rows={ovPeers} selected={ovHero?.row.spec.key ?? null} bank={ovName} l={ovLocale} hrefFor={ovHref} />
+      {ovProfit && <ProfitBlock ps={ovProfit} qs={ovQuarters} nii={ovNii} bank={ovName} cpi={cpi12m} l={ovLocale} spanText={ovSpanText} />}
+      {ovMix && (
+        <BalanceBlock
+          bm={ovMix}
+          stages={ovStages}
+          coverage={ovPeers.find((r) => r.spec.key === "npl_coverage") ?? null}
+          share={ovShare}
+          bank={ovName}
+          l={ovLocale}
         />
       )}
 
@@ -1583,24 +1136,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
           Comparability badge (live: opinion + assurance + unit) and the
           latest machine-checked memo (pending until the analyst tables reach
           D1 — the component degrades silently, read-headlines style). */}
-      <AnalystSection ticker={ticker} kind={kind} />
-
-      {/* The way in to the other tabs — named with what they hold, so nothing the
-          old one-page layout carried is now hidden behind an unlabelled tab. */}
-      <section className="mt-9 border-t-2 border-foreground pt-2">
-        <h2 className="text-[17px] font-semibold text-foreground">{tx("In depth")}</h2>
-        {tabIndex.map((d) => (
-          <Link
-            key={d.id}
-            href={bankTabHref(ticker, d.id, finQuery)}
-            className="grid items-baseline gap-x-6 gap-y-1 border-b border-hair py-3 lg:grid-cols-[200px_minmax(0,1fr)_180px]"
-          >
-            <h4 className="text-[14px] font-semibold text-primary">{tx(d.h)}</h4>
-            <p className="text-[13px] leading-snug text-muted-foreground">{tx(d.p)}</p>
-            <span className="whitespace-nowrap text-[12px] tabular-nums text-muted-foreground lg:text-right">{tx(d.go)}</span>
-          </Link>
-        ))}
-      </section>
+      <div className="mt-12"><AnalystSection ticker={ticker} kind={kind} /></div>
       </>
       )}
 
