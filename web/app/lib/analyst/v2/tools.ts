@@ -215,6 +215,39 @@ async function statementRows(
   return { rows, spec };
 }
 
+/** The graduated footnote lanes (bank_audit_<lane>_full in the note-tables
+ * snapshot, attached as `notes`), each gated per filing by
+ * scripts/analyst/validate_note_tables.py. */
+export const NOTE_LANES: Record<string, string> = {
+  capital: "own funds composition (CET1, AT1, Tier 2, deductions)",
+  consumer_loan: "consumer loans and cards by product, short/long term",
+  credit_quality: "CR1 credit quality: defaulted / non-defaulted gross, allowances",
+  defaulted_movement: "CR2 movement of defaulted loans",
+  deposit_insurance: "deposits covered / exceeding the insurance limit",
+  deposit_maturity: "deposits by type and maturity band; interest expense by maturity",
+  derivative: "derivative assets / liabilities by instrument, TL / FC",
+  eps: "earnings per share: profit, weighted shares, EPS",
+  exposure_class: "CR4 exposures by class pre/post CRM, RWA density",
+  lcr: "liquidity coverage ratio template",
+  leverage: "leverage ratio template",
+  loan_type: "loans by type: standard / watch-list (restructured, refinanced)",
+  movement_note: "movement tables (securities, fixed assets, provisions…)",
+  npl_by_borrower: "NPL groups III-V by borrower type, gross / provision / net",
+  npl_movement: "NPL movement by group (inflows, collections, write-offs, sales)",
+  nsfr: "net stable funding ratio template",
+  risk_group: "related-party (risk group) loans, deposits, income",
+  risk_weight: "CR5 exposures by risk weight",
+  rwa: "OV1 RWA by risk type and minimum capital",
+  section4_matrix: "repricing gap / FX position / maturity matrices",
+  sector: "loans and provisions by economic sector",
+  securities: "securities portfolios by type, TL / FC",
+  shareholder_loans: "loans to shareholders, cash / non-cash",
+  stage_movement: "stage 1/2/3 movements of loans and ECL",
+  tl_fc_note: "balance-sheet notes split TL / FC (cash, banks, borrowings…)",
+  two_period_note: "two-period notes (fees, other income/expense, taxes…)",
+};
+const NOTE_ROW_CAP = 300;
+
 /* ------------------------------------------------------------------ tools */
 
 export const TOOLS: ToolSpec[] = [
@@ -575,6 +608,90 @@ export const TOOLS: ToolSpec[] = [
       const page = ctx.filingText.pages.find((p) => p.page === a.page);
       if (!page) return { data: null, warnings: [`page ${a.page} not in the prepared text (${ctx.filingText.pages.length} pages)`], tables: [], rows: 0 };
       return { data: { page: page.page, text: page.text.slice(0, 8000) }, warnings: [], tables: [], rows: 1, sourcePages: [page.page] };
+    },
+  },
+  {
+    name: "list_note_tables",
+    description:
+      "The detailed footnote tables held for the partition (deposit maturity, loans by sector, securities, derivatives, LCR/NSFR, risk weights, related-party, NPL/stage movements, …) and each one's validation verdict: verified, arithmetic_only, contradicts (quarantined) or missing.",
+    params: [P_BANK, P_PERIOD, P_KIND],
+    run: async (ctx, a) => {
+      const rows = await ctx.db.all<{ lane: string; status: string; reasons: string | null }>(
+        "SELECT lane, status, reasons FROM notes.note_table_status WHERE bank_ticker = ? AND period = ? AND kind = ? ORDER BY lane",
+        [a.bank, a.period, a.kind],
+      ).catch(() => null);
+      if (rows === null) {
+        return { data: null, warnings: ["note tables are not loaded in this run — footnote detail unavailable"], tables: [], rows: 0 };
+      }
+      const data = rows.map((r) => ({
+        lane: r.lane, about: NOTE_LANES[r.lane] ?? null, status: r.status,
+        readable: r.status === "verified" || r.status === "arithmetic_only",
+        reasons: (r.reasons ?? "").slice(0, 200),
+      }));
+      return {
+        data,
+        warnings: rows.length ? [] : ["no note-table verdicts for this partition — footnote detail unavailable"],
+        tables: ["note_table_status"], rows: data.length,
+      };
+    },
+  },
+  {
+    name: "get_note_table",
+    description:
+      "Rows of one footnote table, ONLY when its validation verdict allows it. verified = checked against the main statements, the prior filing or every row's arithmetic; arithmetic_only = only the note's own sums vouch (say so when you use it); contradicts / missing = no rows, the table is quarantined or absent and its detail is unknown.",
+    params: [
+      P_BANK, P_PERIOD, P_KIND,
+      { name: "lane", type: "string", required: true, enum: Object.keys(NOTE_LANES), description: "which footnote table" },
+      { name: "label_like", type: "string", description: "optional row-label fragment (case-insensitive contains-match)" },
+    ],
+    run: async (ctx, a) => {
+      const lane = a.lane as string;
+      if (!(lane in NOTE_LANES)) bad(`unknown note table '${lane}'`);
+      const st = await ctx.db.all<{ status: string; reasons: string | null }>(
+        "SELECT status, reasons FROM notes.note_table_status WHERE lane = ? AND bank_ticker = ? AND period = ? AND kind = ?",
+        [lane, a.bank, a.period, a.kind],
+      ).catch(() => null);
+      if (st === null) {
+        return { data: null, warnings: ["note tables are not loaded in this run — footnote detail unavailable"], tables: [], rows: 0 };
+      }
+      const verdict = st[0]?.status ?? "unvalidated";
+      const why = (st[0]?.reasons ?? "").slice(0, 300);
+      if (verdict !== "verified" && verdict !== "arithmetic_only") {
+        const msg = verdict === "contradicts"
+          ? `QUARANTINED: this table failed validation (${why}). Its figures are withheld — do not estimate them; say this detail could not be verified.`
+          : verdict === "missing"
+            ? "this table was not read for this filing — the detail is unknown, do not infer it"
+            : "this table has no validation verdict — it is withheld";
+        return { data: { lane, status: verdict, rows: null }, warnings: [msg], tables: ["note_table_status"], rows: 0 };
+      }
+      const table = `notes.bank_audit_${lane}_full`;
+      const like = typeof a.label_like === "string" && a.label_like.trim() ? `%${a.label_like.trim()}%` : null;
+      const base = `SELECT * FROM ${table} WHERE bank_ticker = ? AND period = ? AND kind = ?`;
+      let rows = await ctx.db.all<Record<string, unknown>>(
+        like ? `${base} AND label LIKE ? ORDER BY page, block_id, rowid LIMIT ${NOTE_ROW_CAP + 1}` : `${base} ORDER BY page, block_id, rowid LIMIT ${NOTE_ROW_CAP + 1}`,
+        like ? [a.bank, a.period, a.kind, like] : [a.bank, a.period, a.kind],
+      ).catch(() => null);
+      if (rows === null && like) {   // a lane without a label column (eps)
+        rows = await ctx.db.all<Record<string, unknown>>(`${base} ORDER BY page LIMIT ${NOTE_ROW_CAP + 1}`, [a.bank, a.period, a.kind]).catch(() => []);
+      }
+      rows = rows ?? [];
+      const warnings: string[] = [];
+      if (verdict === "arithmetic_only") {
+        warnings.push("only the note's own arithmetic vouches for these figures (nothing outside the table could check them) — flag that when you cite them");
+      }
+      if (rows.length > NOTE_ROW_CAP) {
+        rows = rows.slice(0, NOTE_ROW_CAP);
+        warnings.push(`truncated to ${NOTE_ROW_CAP} rows — narrow with label_like`);
+      }
+      for (const r of rows) {
+        delete r.bank_ticker; delete r.period; delete r.kind; delete r.block_id;
+      }
+      warnings.push("amounts are thousand TL (source_unit says how the filing printed them); null = not printed, never zero");
+      return {
+        data: { lane, status: verdict, rows }, warnings, tables: [`bank_audit_${lane}_full`, "note_table_status"],
+        rows: rows.length,
+        sourcePages: [...new Set(rows.map((r) => r.page).filter((x): x is number => typeof x === "number" && x > 0))].sort((x, y) => x - y),
+      };
     },
   },
   {

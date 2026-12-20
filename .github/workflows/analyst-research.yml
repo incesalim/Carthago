@@ -73,7 +73,9 @@ jobs:
           for key, dest, required in (
               ("state/bank_audit.db.gz", "data/bank_audit.db", True),
               ("state/bddk_data.db.gz", "data/bddk_data.db", False),
-              ("state/analyst.db.gz", "data/analyst.db", False)):
+              ("state/analyst.db.gz", "data/analyst.db", False),
+              # footnote tables + per-filing verdicts (build-analyst-tables.yml)
+              ("state/analyst/bank_audit_tables.db.gz", "data/bank_audit_tables.db", False)):
               gz = pathlib.Path(dest + ".gz")
               db = pathlib.Path(dest)
               gz.parent.mkdir(parents=True, exist_ok=True)

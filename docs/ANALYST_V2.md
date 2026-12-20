@@ -59,7 +59,7 @@ flowchart TD
 
 ## The tool contract
 
-Fourteen tools (`web/app/lib/analyst/v2/tools.ts`), all read-only, all
+Sixteen tools (`web/app/lib/analyst/v2/tools.ts`), all read-only, all
 parameter-bound, all allowlisted through the statement registry
 (`registry.ts` — every table, column, row identity and reading caveat; the
 corpus rules live with the data, not in prompt prose):
@@ -68,8 +68,23 @@ corpus rules live with the data, not in prompt prose):
 get_row_history · rank_statement_movements · compare_with_peers ·
 compare_sector_move · get_context_registry ·
 reconcile_statements · search_filing_text · get_source_page ·
+list_note_tables · get_note_table ·
 get_existing_signals · get_management_commentary ·
 get_regulatory_or_macro_context`
+
+**Footnote tables behind a verdict (2026-12-20).** `list_note_tables` /
+`get_note_table` read the 26 graduated note lanes (deposit maturity, sector
+loans, securities, derivatives, LCR/NSFR templates, risk weights, related
+parties, NPL / stage movements, …) from the R2 snapshot
+`state/analyst/bank_audit_tables.db.gz` (built by `build-analyst-tables.yml`,
+attached as `notes`; absent = "unavailable", never an empty answer). Every
+read goes through `note_table_status`, stamped per (lane, bank, period, kind)
+by `scripts/analyst/validate_note_tables.py`: `verified` rows come back;
+`arithmetic_only` rows come back with a warning the analyst must repeat (only
+the note's own sums vouch); `contradicts`, `missing` and unvalidated tables
+return no figures, only the reason — the detail is unknown and the prompt
+(rule 0d) forbids estimating it. The lane name is an allowlist, so no table
+name the model writes reaches SQL.
 
 **Sector first (2026-12-20).** `compare_sector_move` sets the bank's change in
 one metric (CET1, CAR, RWA, CET1 capital, NPL ratio, Stage 2 share, Stage 3

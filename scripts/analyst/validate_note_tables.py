@@ -71,6 +71,12 @@ STRUCTURAL = {"page", "block_id", "row_order", "instance_no", "template_row",
 CONTINUITY_PASS = 0.90       # share of the prior figures found in the other filing
 CONTINUITY_FAIL = 0.50       # below this (with enough figures) the filing contradicts
 CONTINUITY_FAIL_MIN = 10     # a failure needs at least this many prior figures
+# Lanes whose prior columns are AVERAGES over a window the filings choose
+# differently (GARAN's LCR: the year-end filing prints the last quarter's
+# average, the next interim prints another averaging of the same quarter —
+# 23 of 70 prior figures match, both read right off the page). Continuity
+# says nothing there; their anchors to the main liquidity table still run.
+CONTINUITY_SKIP = {"lcr", "nsfr"}
 CONTINUITY_MIN_FIGURES = 5   # fewer than this and the comparison says nothing
 PDF_MAX_MISSING = 0.01       # share of a filing's figures allowed off their page
 
@@ -284,6 +290,8 @@ def continuity(tab: sqlite3.Connection) -> dict[tuple, tuple[int, int, str]]:
     an extra candidate, never the only one."""
     out = {}
     for lane in lanes(tab):
+        if lane in CONTINUITY_SKIP:
+            continue
         cur, pri, unit = _figures(tab, f"bank_audit_{lane}_full")
         cache: dict[tuple, Counter] = {}
 

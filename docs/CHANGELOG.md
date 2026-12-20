@@ -6,6 +6,39 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-20 — Note-table verdicts tuned on GARAN; EPS comma repair; the analyst reads the notes
+
+Three GARAN runs of `build-analyst-tables.yml` (contradicting filings 160 → 99
+→ 29) and a 30-cell visual sample against the PDFs.
+
+- Continuity was the noise: a note holding a balance next to a flow (GARAN's
+  deposit maturity + interest-expense tables) was half "missing" against one
+  reference filing; 2026Q2+ filings print in millions and failed against their
+  thousand-TL predecessors; 2022 filings have no 2021 to answer to; P&L notes
+  were looked for in filings that never printed them; LCR/NSFR prior columns
+  are averages over windows the filings choose differently. Now: per printed
+  block, same family/measure/context/portfolio, best of last year-end / same
+  quarter last year / previous quarter, coarser unit, judged only where a
+  year-based reference prints the table, LCR/NSFR skipped; under 50% over ≥10
+  figures contradicts, 50–90% is `weak`.
+- Coverage: a semi-annual Pillar 3 table is no longer "missing" every Q1/Q3.
+- Visual sample, 30 random cells: 29 right; ODEA 2025Q4 EPS stored -414 for a
+  printed (0,414). The lost decimal comma still divided at factor 1,000, so the
+  repair never ran; `build_eps_full.expected_factor` now reads the share unit
+  off the label and lets the repaired reading win when it divides at exactly
+  that factor (ODEA, AKTIF, BURGAN 2026Q2: 13 rows). The PDF lookup cannot see
+  this kind of error ("0,414" is on the page either way).
+- Left as real (quarantined): GARAN deposit maturity 2023Q4 unconsolidated
+  (the demand figure merged into the label), 2022Q3/2023Q3 consolidated and
+  2024Q1/Q2 unconsolidated (a wrapped label split one row in two). GARAN's
+  derivative note equals its PDF but the balance sheet's FVTPL FC line is
+  larger (2024Q2: 4,470,366 vs 4,698,491) — a filing difference, kept as a
+  contradiction rather than waived.
+- Analyst V2: `list_note_tables` / `get_note_table` read the snapshot through
+  `note_table_status` only (prompt rule 0d: quarantined = unknown, never
+  estimated; arithmetic_only figures flagged). `analyst-research.yml` pulls
+  `state/analyst/bank_audit_tables.db.gz` when it exists.
+
 ### 2026-12-20 — A verdict per filing on the note tables before the analyst reads them
 
 Salim asked whether the 26 note tables are right, and what happens if they are

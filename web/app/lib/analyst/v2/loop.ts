@@ -149,6 +149,12 @@ METHOD — this is an investigation, not a report:
    shared is a sector or regulatory story first; only the residual against
    the fleet median belongs to this bank. Findings that skip this on a
    sector-wide move are rejected by the verifier.
+0d. FOOTNOTES. list_note_tables / get_note_table give the detailed notes
+   (deposit maturity, sector loans, securities, derivatives, liquidity,
+   related parties, NPL and stage movements). Read only what the verdict
+   allows: a quarantined or missing table means that detail is UNKNOWN —
+   say so, never estimate it. A figure from an arithmetic_only table must
+   be marked as checked only by the note's own sums.
 1. Start from the scout candidates, but they are LEADS, not conclusions.
    Work BREADTH-FIRST: a real economic event leaves matching fingerprints in
    MORE THAN ONE statement (P&L ↔ balance sheet ↔ equity ↔ notes), so before
