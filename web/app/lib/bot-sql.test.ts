@@ -573,6 +573,29 @@ describe("unsupportedFigures", () => {
   });
 });
 
+describe("unsupportedFigures — the ambiguous d.ddd form", () => {
+  it("clears an English three-decimal ratio that is in the data (VAKBN CET1 9.561)", () => {
+    const allowed = numbersIn(JSON.stringify([{ cet1: 9.561 }]));
+    expect(unsupportedFigures("| VAKBN | 9.561 |", allowed)).toEqual([]);
+  });
+  it("still clears the Turkish thousands reading", () => {
+    const allowed = numbersIn(JSON.stringify([{ n: 9561 }]));
+    expect(unsupportedFigures("toplam 9.561 milyon", allowed)).toEqual([]);
+  });
+  it("still flags it when neither reading is in the data", () => {
+    const allowed = numbersIn(JSON.stringify([{ cet1: 9.56 }]));
+    expect(unsupportedFigures("CET1 9.561", allowed)).toEqual([9561]);
+  });
+  it("accepts a figure printed negative that the data stores positive (movement tables)", () => {
+    const allowed = numbersIn(JSON.stringify([{ collections: 12345678 }]));
+    expect(unsupportedFigures("Tahsilat -12.345.678", allowed)).toEqual([]);
+  });
+  it("leaves unambiguous forms alone", () => {
+    const allowed = numbersIn(JSON.stringify([{ x: 12.345 }]));
+    expect(unsupportedFigures("12.345.678", allowed)).toEqual([12345678]);
+  });
+});
+
 describe("unsupportedFigures — ratios, which the ≥1000 floor used to exempt", () => {
   // The documented escapes: "%16,2", "NPL ratio is 2.3%", "ROE was 38,5%" and
   // "750 branches" were all sent with no query run. The first three are ratios.
