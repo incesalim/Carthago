@@ -189,6 +189,7 @@ locally → **one** D1 push → snapshot; it stops after discovery when nothing 
 | `score_reports.py` | Structure/lead/coverage scoring over memo run artifacts (informational — the figure guard already gates). | `analyst-daily.yml` | pipeline |
 | `prepare_filing_text.py` | Filing-page text pack for the V2 research loop's read-only tools. | `analyst-research.yml` | pipeline |
 | `extract_stage_definitions.py` | Per-bank IFRS-9 stage definitions from the prose corpus → `web/app/lib/analyst/stage-definitions.ts` (generated module). | by hand | operational |
+| `tables_digest.py` | Per-filing digest (rows, exact hash, figures-only hash) of the graduated `bank_audit_*_full` tables, and `--compare` of two digests — diffs two builds of the tables DB without moving either. Read-only, stdlib. | `build-analyst-tables.yml` | diagnostic |
 | `eval_research.py` | Analyst-V2 evaluation harness over `data/analyst_eval/cases.json`. | by hand | diagnostic |
 
 ## Audit lane — diagnostics (`scripts/diagnostics/`)

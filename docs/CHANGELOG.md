@@ -13,6 +13,19 @@ for all eight banks (no call stored after 2026Q2). `update_transcripts.py`
 still treats one unreachable bank or quarter as a warning, but exits 2 when the
 index is unreachable for half or more of the banks in scope. Expect the
 Saturday run to go red until a replacement source is chosen.
+### 2026-12-20 — The graduated note tables get an Actions build (one-bank trial first)
+
+The 26 `bank_audit_*_full` lanes (full own-funds template, OV1/CR4/risk
+weights, LCR/NSFR/leverage, loans by type, consumer loans, securities by
+portfolio, derivatives, NPL movements, deposits by maturity, risk-group loans,
+sector concentration, §4 matrices, …) existed only in a local build that stops
+at 2026Q2, so no analyst read any of them. `build-analyst-tables.yml` mints
+them from the R2 capture ledger (topped up with missing filings, as
+`build-note-summaries.yml` already does for three of them), prints coverage and
+a per-filing digest (`scripts/analyst/tables_digest.py`), and on `publish`
+uploads the tables DB to R2 `state/analyst/`. It never writes D1. Salim chose a
+one-bank trial (GARAN) before the fleet run; the digest is diffed against the
+local build first.
 
 ### 2026-12-20 — Analyst V2 reads the sector first; V1 mix wording follows the sign
 

@@ -1,0 +1,217 @@
+name: Build analyst note tables
+run-name: ${{ format('Build analyst note tables ({0}{1})', inputs.bank, inputs.publish && ', publish' || ', preview') }}
+
+# Mints every graduated audit-note table (bank_audit_*_full, 26 lanes: the
+# full own-funds template, OV1/CR4/risk weights, LCR/NSFR/leverage, loans by
+# type and stage, consumer loans, securities by portfolio, derivatives, NPL
+# movements, deposits by maturity, risk-group loans, sector concentration,
+# the §4 matrices, …) for the analyst, from the fleet capture ledger in R2.
+# Until now these existed only in a local build that stopped at 2026Q2.
+#
+# Capture ledger (R2 state/bank_audit_capture.db.gz) topped up locally with
+# any filing of the chosen bank it lacks → build_document_tables → the 26
+# builders in dependency order (capital before rwa before exposure_class
+# before risk_weight; credit_quality before defaulted_movement; npl_movement
+# before npl_by_borrower). Prints a per-filing digest
+# (scripts/analyst/tables_digest.py) so the build can be diffed against any
+# other copy without moving the file.
+#
+# NOTHING reaches D1. The audit snapshot is read, never written. publish=true
+# uploads the tables DB to R2 under state/analyst/ (one key per bank while
+# the trial runs; bank=all writes the fleet key the analyst will read).
+# Manual only.
+on:
+  workflow_dispatch:
+    inputs:
+      bank:
+        description: "Bank ticker (e.g. GARAN), or 'all' for the fleet"
+        type: string
+        default: "GARAN"
+      publish:
+        description: "Upload the tables DB to R2 state/analyst/ (off = preview, no writes)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bddk-audit
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Capture ledger → document tables → 26 note lanes
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      PYTHONIOENCODING: utf-8
+      BANK_INPUT: ${{ inputs.bank }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Resolved scope
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          bank=$(echo "$BANK_INPUT" | tr '[:lower:]' '[:upper:]' | tr -cd 'A-Z')
+          [ -z "$bank" ] && { echo "::error::bank input is empty"; exit 1; }
+          if [ "$bank" = "ALL" ]; then
+            echo "BANK_ARGS=" >> "$GITHUB_ENV"
+            echo "R2_KEY=state/analyst/bank_audit_tables.db.gz" >> "$GITHUB_ENV"
+          else
+            echo "BANK_ARGS=--bank $bank" >> "$GITHUB_ENV"
+            echo "R2_KEY=state/analyst/trial/bank_audit_tables_${bank}.db.gz" >> "$GITHUB_ENV"
+          fi
+          echo "BANK=$bank" >> "$GITHUB_ENV"
+          if [ "$PUBLISH" = "true" ]; then
+            echo "PUBLISH: tables DB for $bank goes to R2 (key printed at the end); nothing to D1"
+          else
+            echo "PREVIEW: $bank — report only, no R2 or D1 writes"
+          fi
+
+      - name: Fetch the capture ledger and the audit snapshot
+        run: |
+          python - <<'PY'
+          import gzip, shutil, pathlib
+          from src.audit_reports import r2_storage
+          from src.pipeline.snapshots import CURRENT_KEYS
+          data = pathlib.Path("data"); data.mkdir(exist_ok=True)
+          for lane, name in {"capture": "bank_audit_capture.db", "audit": "bank_audit.db"}.items():
+              key = CURRENT_KEYS[lane]
+              if not r2_storage.exists(key):
+                  raise SystemExit(f"{key} is missing from R2")
+              gz = data / (name + ".gz")
+              size = r2_storage.download_to(key, gz)
+              with gzip.open(gz, "rb") as s, open(data / name, "wb") as d:
+                  shutil.copyfileobj(s, d)
+              gz.unlink()
+              print(f"{key}: {size/1e6:.1f} MB → data/{name} {(data / name).stat().st_size/1e6:.1f} MB")
+          PY
+
+      - name: Capture filings the stored ledger lacks (local only)
+        # Same top-up as build-note-summaries.yml: the R2 ledger stops at its
+        # last fleet build, so every filing the audit DB has extracted but the
+        # ledger lacks is captured into the local copy only (no --push, no
+        # --upload-ledger; the local audit DB is never published).
+        run: |
+          python scripts/build_note_summaries.py --list-missing \
+            --audit-db data/bank_audit.db --capture-db data/bank_audit_capture.db > data/missing_all.tsv
+          if [ "$BANK" = "ALL" ]; then
+            cp data/missing_all.tsv data/missing.tsv
+          else
+            awk -F'\t' -v b="$BANK" '{n=split($2,a,","); for(i=1;i<=n;i++) if(a[i]==b) print $1 "\t" b}' \
+              data/missing_all.tsv > data/missing.tsv
+          fi
+          echo "filings to capture, by period:"; awk -F'\t' '{n=split($2,a,","); print "  " $1 ": " n}' data/missing.tsv
+          while IFS=$'\t' read -r period banks; do
+            [ -z "$period" ] && continue
+            python scripts/backfill_document_capture.py --from-r2 --no-jsonl \
+              --audit-db data/bank_audit.db --capture-db data/bank_audit_capture.db \
+              --period "$period" --bank "$banks"
+          done < data/missing.tsv
+
+      - name: Derive the document tables
+        run: |
+          python scripts/graduations/build_document_tables.py $BANK_ARGS \
+            --capture-db data/bank_audit_capture.db --out-db data/bank_audit_tables.db
+
+      - name: Mint the 26 note lanes
+        # Order matters where a builder reads another lane as its anchor.
+        # A lane that fails is reported and the rest still run; the step
+        # fails at the end if any did, so a partial build is never published.
+        run: |
+          T="--tables-db data/bank_audit_tables.db"
+          A="--audit-db data/bank_audit.db"
+          C="--capture-db data/bank_audit_capture.db"
+          failed=""
+          run() { name=$1; shift
+            echo "::group::$name"
+            if ! python "scripts/graduations/build_${name}_full.py" "$@" $BANK_ARGS --write; then
+              failed="$failed $name"; echo "::error::$name failed"
+            fi
+            echo "::endgroup::"; }
+          run capital $T $A
+          run rwa $T $A
+          run exposure_class $T
+          run risk_weight $T $C
+          run credit_quality $T $A
+          run defaulted_movement $T $A
+          run npl_movement $T $A
+          run npl_by_borrower $T $A
+          run lcr $T $A
+          run nsfr $T $A $C
+          run leverage $T $A
+          run loan_type $T $A
+          run consumer_loan $T
+          run derivative $T
+          run securities $T $C
+          run stage_movement $T
+          run deposit_maturity $T $A
+          run deposit_insurance $T
+          run risk_group $T
+          run shareholder_loans $T
+          run sector $T $A
+          run section4_matrix $T $A
+          run movement_note $T $A
+          run two_period_note $T $A
+          run tl_fc_note $T $A
+          run eps $T $A
+          [ -n "$failed" ] && { echo "::error::lanes failed:$failed"; exit 1; }
+          echo "all 26 lanes minted"
+
+      - name: Coverage and per-filing digest
+        run: |
+          python scripts/graduations/report_graduated_lanes.py --tables-db data/bank_audit_tables.db --no-write
+          if [ "$BANK" = "ALL" ]; then
+            python scripts/analyst/tables_digest.py --tables-db data/bank_audit_tables.db > data/tables_digest.tsv
+          else
+            python scripts/analyst/tables_digest.py --tables-db data/bank_audit_tables.db --bank "$BANK" > data/tables_digest.tsv
+          fi
+          echo "digest: $(($(wc -l < data/tables_digest.tsv) - 1)) (table, period, kind) lines"
+          # Printed gzip+base64 between markers: artifacts can't always be
+          # fetched where the comparison runs, a job log can.
+          echo "DIGEST-BEGIN"; gzip -9c data/tables_digest.tsv | base64 -w 120; echo "DIGEST-END"
+
+      - name: Upload the tables DB to R2
+        if: inputs.publish
+        run: |
+          rm -f data/bank_audit_capture.db
+          python - <<'PY'
+          import os, tempfile
+          from pathlib import Path
+          from src.audit_reports import r2_storage
+          from src.pipeline.snapshots import package, digest
+          key = os.environ["R2_KEY"]
+          with tempfile.TemporaryDirectory() as d:
+              gz = Path(d) / "tables.db.gz"
+              sqlite_sha = package(Path("data/bank_audit_tables.db"), gz)
+              sha = digest(gz)
+              r2_storage.upload_file(gz, key, content_type="application/gzip")
+              back = Path(d) / "check.gz"
+              r2_storage.download_to(key, back)
+              if digest(back) != sha:
+                  raise SystemExit("R2 upload verification failed")
+              print(f"{key}: {gz.stat().st_size/1e6:.1f} MB, sha256 {sha[:16]}…, sqlite {sqlite_sha[:16]}…")
+          PY
+
+      - name: Notify on failure
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python scripts/notify.py "❌ ${{ github.workflow }} failed — ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
