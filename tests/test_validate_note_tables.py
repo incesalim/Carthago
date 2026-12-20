@@ -40,11 +40,15 @@ def _tables() -> sqlite3.Connection:
     parts = [("B", p, "unconsolidated") for p in ("2025Q1", "2025Q3", "2025Q4", "2026Q1", "2026Q2", "2026Q3")]
     t.executemany("INSERT INTO bank_audit_document_tables VALUES (?,?,?)", parts)
 
+    # a fixed row order per label: hash(label) % 100 depended on PYTHONHASHSEED
+    # and merged two rows whenever two labels collided (seeds 7, 36)
+    order = {"Saving": 1, "Commercial": 2, "Public": 3, "Other": 4, "Bank deposits": 5}
+
     def dep(period, label, demand, m1, total, inst=0, pl="current", block=1, unit="bin"):
         for i, (band, v) in enumerate((("demand", demand), ("m1", m1), ("total", total))):
             t.execute("INSERT INTO bank_audit_deposit_maturity_full VALUES "
                       "('B',?,'unconsolidated',?,'balance',?,NULL,?,?,NULL,?,?,?,1,?,?)",
-                      (period, inst, pl, hash(label) % 100, label, i, band, v, block, unit))
+                      (period, inst, pl, order[label], label, i, band, v, block, unit))
     year_end = (("Saving", 100.0, 200.0, 300.0), ("Commercial", 50.0, 70.0, 120.0),
                 ("Public", 11.0, 12.0, 23.0), ("Other", 3.0, 4.0, 7.0))
     # 2025Q1: clean (so 2026Q1 has both year references)

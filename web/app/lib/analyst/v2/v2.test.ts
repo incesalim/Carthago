@@ -851,10 +851,10 @@ describe("research loop — parallel tool calls", () => {
 describe("research chain lead override", () => {
   it("moves a known member to the front and ignores unknown names", async () => {
     const { researchChain } = await import("./loop");
-    expect(researchChain(undefined)[0]).toBe("openrouter/deepseek-v4-flash");
-    const swapped = researchChain("openrouter/gpt-5.6-luna-pro");
-    expect(swapped[0]).toBe("openrouter/gpt-5.6-luna-pro");
+    expect(researchChain(undefined)[0]).toBe("openrouter/gpt-5.6-luna-pro");
+    const swapped = researchChain("openrouter/deepseek-v4-flash");
+    expect(swapped[0]).toBe("openrouter/deepseek-v4-flash");
     expect(swapped).toHaveLength(4);
-    expect(researchChain("openrouter/some-other-model")[0]).toBe("openrouter/deepseek-v4-flash");
+    expect(researchChain("openrouter/some-other-model")[0]).toBe("openrouter/gpt-5.6-luna-pro");
   });
 });
