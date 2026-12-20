@@ -131,8 +131,12 @@ async function main(): Promise<number> {
     // job log carries the trail too: one line per step, and the abstain reason.
     for (const line of research.traceJsonl.trim().split("\n")) {
       if (!line) continue;
-      const t = JSON.parse(line) as { turn: number; action: string | null; detail?: string; error?: string };
+      const t = JSON.parse(line) as { turn: number; action: string | null; detail?: string; error?: string; raw_reply_head?: string };
       console.log(`  trace t${t.turn} ${t.action ?? "-"}: ${(t.detail ?? "").slice(0, 160)}${t.error ? ` [error: ${String(t.error).slice(0, 120)}]` : ""}`);
+      if (t.action !== "tool" && t.raw_reply_head) console.log(`      reply: ${t.raw_reply_head.slice(0, 220)}`);
+    }
+    for (const l of research.plan) {
+      console.log(`  lead ${l.lead_id} [${l.status}] ${l.question.slice(0, 160)}${l.resolution ? ` → ${l.resolution.slice(0, 160)}` : ""}`);
     }
     if (research.abstain_reason) console.log(`abstain reason: ${research.abstain_reason.slice(0, 600)}`);
     const failed = verification.findings.filter((f: { verdict: string }) => f.verdict === "fail").length;
