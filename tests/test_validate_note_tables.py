@@ -37,7 +37,7 @@ def _tables() -> sqlite3.Connection:
         template_row INTEGER, label TEXT, row_role TEXT, amount REAL, amount_prior REAL,
         page INTEGER, block_id INTEGER, source_unit TEXT);
     """)
-    parts = [("B", p, "unconsolidated") for p in ("2025Q3", "2025Q4", "2026Q1", "2026Q2", "2026Q3")]
+    parts = [("B", p, "unconsolidated") for p in ("2025Q1", "2025Q3", "2025Q4", "2026Q1", "2026Q2", "2026Q3")]
     t.executemany("INSERT INTO bank_audit_document_tables VALUES (?,?,?)", parts)
 
     def dep(period, label, demand, m1, total, inst=0, pl="current", block=1, unit="bin"):
@@ -47,6 +47,8 @@ def _tables() -> sqlite3.Connection:
                       (period, inst, pl, hash(label) % 100, label, i, band, v, block, unit))
     year_end = (("Saving", 100.0, 200.0, 300.0), ("Commercial", 50.0, 70.0, 120.0),
                 ("Public", 11.0, 12.0, 23.0), ("Other", 3.0, 4.0, 7.0))
+    # 2025Q1: clean (so 2026Q1 has both year references)
+    dep("2025Q1", "Saving", 80.0, 170.0, 250.0)
     # 2025Q3: clean (the lane prints in Q3, so a Q3 without it is missing)
     dep("2025Q3", "Saving", 90.0, 190.0, 280.0)
     # 2025Q4: clean
@@ -173,3 +175,15 @@ def test_pdf_lookup_finds_printed_figures_and_flags_a_stranger(tmp_path):
     assert m._found(12.4, 1, nums)
     assert m._found(1234567000.0, 1000, nums)    # a filing in millions
     assert not m._found(1234568.0, 1, nums)
+
+
+def test_one_year_reference_can_vouch_but_not_condemn(mod, monkeypatch):
+    """2025Q1 not read: the 2026Q1 prior block (a year-end balance) is
+    compared with 2025Q4 only if 2025Q4 holds the table; if just one of the
+    two references prints it and nothing matches, no verdict."""
+    monkeypatch.setattr(mod, "anchors", lambda tab, aud: {})
+    t = _tables()
+    t.execute("DELETE FROM bank_audit_deposit_maturity_full WHERE period='2025Q4'")
+    t.execute("UPDATE bank_audit_deposit_maturity_full SET amount = amount * 1.37 "
+              "WHERE period='2026Q1' AND period_label='prior'")
+    assert ("deposit_maturity", "B", "2026Q1", "unconsolidated") not in mod.continuity(t)

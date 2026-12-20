@@ -6,6 +6,17 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-20 — Note-table continuity: one year reference can vouch, not condemn
+
+Second fleet run: 944 contradicting filings (13,562 verified, 6,062
+arithmetic-only). About two thirds were continuity, and the commonest shape
+was a balance note compared with the same quarter last year because last
+year-end's copy of that note was not read (DENIZ 2025Q1 cash: 0% against
+2024Q1, while the figures are on the page). A prior block now condemns only
+when both year references print its kind of table; with one, a ≥90% match
+still vouches. Row-identity failures left are single rows (a digit or a
+million off, a sign, a label carrying the cells) and stay quarantined.
+
 ### 2026-12-20 — Fleet note-table run: unlabelled columns count, prose rows dropped
 
 The first fleet run (1,211 filings; 1,634,740 figures, 99.8% found on their
