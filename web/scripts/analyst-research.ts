@@ -127,6 +127,14 @@ async function main(): Promise<number> {
       `research: ${research.findings.length} finding(s), ${research.metrics.turns} turns, ` +
         `${research.metrics.tool_calls} tool calls, abstained=${research.abstained} → ${outDir}`,
     );
+    // Artifacts are not always retrievable by whoever reads the run, so the
+    // job log carries the trail too: one line per step, and the abstain reason.
+    for (const line of research.traceJsonl.trim().split("\n")) {
+      if (!line) continue;
+      const t = JSON.parse(line) as { turn: number; action: string | null; detail?: string; error?: string };
+      console.log(`  trace t${t.turn} ${t.action ?? "-"}: ${(t.detail ?? "").slice(0, 160)}${t.error ? ` [error: ${String(t.error).slice(0, 120)}]` : ""}`);
+    }
+    if (research.abstain_reason) console.log(`abstain reason: ${research.abstain_reason.slice(0, 600)}`);
     const failed = verification.findings.filter((f: { verdict: string }) => f.verdict === "fail").length;
     console.log(`verification: ${verification.findings.length - failed}/${verification.findings.length} findings pass`);
   }
