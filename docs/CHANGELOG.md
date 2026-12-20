@@ -6,6 +6,28 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-20 — A verdict per filing on the note tables before the analyst reads them
+
+Salim asked whether the 26 note tables are right, and what happens if they are
+not. Until now each lane's mint gate (its own arithmetic) was the only per-filing
+check; the anchors to the validated main tables existed as fleet-level
+percentages in each builder's dry run, and a table that disagreed was stored like
+any other. GARAN's 2022Q4 deposit table passed its gate with a row glued in from
+16 pages later.
+
+- `audit_narrow_vs_wide.audit()` takes `seen=` and records every comparison it
+  makes, agreements included, per (wide lane, filing).
+- `scripts/analyst/validate_note_tables.py` stamps `note_table_status`:
+  verified / arithmetic_only / contradicts / missing, from those anchors plus
+  OV1 row 25 vs total RWA and leverage row 15 vs the leverage ratio, every-row
+  identities on the lanes gated at 90% of rows, prior-column continuity across
+  filings, and coverage.
+- `scripts/analyst/check_note_tables_pdf.py` looks every figure up on its PDF
+  page (both number conventions, printed scale, sign ignored).
+- Both run inside `build-analyst-tables.yml`; the analyst will read only
+  `verified` figures. Quarantined tables go to the reader-fix / source-defect
+  route the main tables use.
+
 ### 2026-12-20 — Figure guard: `9.561` and signed movement rows stop false-failing
 
 The 2026Q3 V1 dry run lost the peer table from all three memos because VAKBN's
