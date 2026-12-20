@@ -189,7 +189,7 @@ jobs:
         # The analyst reads only `verified`; `contradicts` is quarantined.
         run: |
           python scripts/analyst/validate_note_tables.py \
-            --tables-db data/bank_audit_tables.db --audit-db data/bank_audit.db --list 400
+            --tables-db data/bank_audit_tables.db --audit-db data/bank_audit.db --list 3000
 
       - name: Coverage and per-filing digest
         run: |

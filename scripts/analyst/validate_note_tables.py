@@ -169,7 +169,11 @@ def _band_rows(tab, table, group_cols, band_col="band", total="total", skip=("to
         if x["total"] is None or not x["parts"]:
             continue
         tol = max(_step(x["unit"]) * max(2, len(x["parts"])), 1e-5 * abs(x["total"]))
-        yield key[:3], abs(sum(x["parts"]) - x["total"]) <= tol, x["label"]
+        ok = abs(sum(x["parts"]) - x["total"]) <= tol
+        # the broken row's own arithmetic, so a log line is enough to see
+        # whether the reader or the check is wrong
+        yield key[:3], ok, (x["label"] if ok else
+                            f"{x['label']}: Σ{len(x['parts'])} {sum(x['parts']):,.0f} vs total {x['total']:,.0f}")
 
 
 def row_identities(tab: sqlite3.Connection) -> dict[tuple, list]:
