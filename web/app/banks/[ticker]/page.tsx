@@ -1028,6 +1028,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
     realRead(totalAssetsSeries, latestPeriod, shapeCpi),
     realRead(bsPivot.get("assets::2.1") ?? new Map(), latestPeriod, shapeCpi),
     realRead(bsPivot.get("liabilities::I.") ?? new Map(), latestPeriod, shapeCpi),
+    tx.locale === "tr" ? "tr" : "en",
   );
   const cpiNote = cpiPick
     ? cpiPick.matched
