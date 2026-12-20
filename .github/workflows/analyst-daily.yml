@@ -62,7 +62,7 @@ concurrency:
 
 jobs:
   analyst:
-    name: Detectors → memos (artifacts only)
+    name: DRY RUN — memos to artifacts only (no store, no R2 write, no D1, no alerts)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -129,26 +129,6 @@ jobs:
       - name: Run detectors (stage signals + basis metadata)
         run: python scripts/analyst/detect.py --db data/bank_audit.db --stage
 
-      - name: Alert on critical signals
-        # Informational only — a unit switch or ~1000× cross-period break is
-        # exactly what someone should hear about the day it lands.
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
-        run: |
-          python - <<'PY'
-          import json, subprocess, sys
-          crit = [json.loads(l) for l in open("data/analyst_signals.jsonl", encoding="utf-8")]
-          crit = [s for s in crit if s["severity"] == "critical"]
-          if crit:
-              names = ", ".join(sorted({f"{s['bank_ticker']} {s['period']}" for s in crit}))
-              subprocess.run([sys.executable, "scripts/notify.py",
-                              f"🚨 analyst: {len(crit)} CRITICAL signal(s) — {names}"], check=False)
-          else:
-              print("no critical signals")
-          PY
-
       - name: Setup Node
         uses: actions/setup-node@v7
         with:
@@ -186,9 +166,11 @@ jobs:
             [ -z "$t" ] && continue
             echo "── memo: $t $PERIOD $KIND"
             npx tsx scripts/analyst-run.ts --bank "$t" --period "$PERIOD" --kind "$KIND" \
-              --memo --store $FORCE --out "../data/analyst_memo_${t}_${PERIOD}_${KIND}.json" || fail=1
+              --memo --force --out "../data/analyst_memo_${t}_${PERIOD}_${KIND}.json" || fail=1
             npx tsx scripts/analyst-run.ts --bank "$t" --period "$PERIOD" --kind "$KIND" \
               --sections --out "../data/analyst_sections_${t}_${PERIOD}_${KIND}.json"
+            npx tsx scripts/analyst-run.ts --bank "$t" --period "$PERIOD" --kind "$KIND" \
+              --prompt > "../data/analyst_prompt_${t}_${PERIOD}_${KIND}.txt"
           done
           # A memo that failed its fact-check is a result to READ, not a green run.
           exit $fail
@@ -196,33 +178,6 @@ jobs:
       - name: Score reports (informational — the guard already gates)
         if: always()
         run: python scripts/analyst/score_reports.py "data/analyst_memo_*.json"
-
-      # Off by default. The three analyst tables are registered as _FULL_REBUILD
-      # in push_to_d1: detect.py derives them wholesale from the audit corpus on
-      # every run, so there is no "recent row" to window on, and a signal that
-      # stopped firing has to DISAPPEAR from D1 rather than linger. They are tiny
-      # (455 + 1,050 rows), and the content hash makes an unchanged re-run free —
-      # note `fired_at` is excluded from that hash, because detect.py omits the
-      # column on INSERT and it therefore takes a fresh CURRENT_TIMESTAMP every
-      # run even when the detector found exactly what it found yesterday.
-      # `analyst_notes` is empty today; push_to_d1 refuses to emit a bare DELETE
-      # for an empty full-rebuild table, so this cannot wipe it in D1.
-      - name: Push analyst tables to Cloudflare D1
-        if: ${{ inputs.push }}
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: >
-          python scripts/push_to_d1.py --db data/analyst.db
-          --only-tables analyst_signals,analyst_basis_metadata,analyst_notes
-
-      - name: Upload analyst staging state to R2
-        if: success()
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          from src.pipeline.snapshots import publish_snapshot
-          publish_snapshot(Path("data/analyst.db"), "analyst")
-          PY
 
       - name: Upload artifacts (signals + basis + memos + sections)
         if: always()
@@ -234,13 +189,7 @@ jobs:
             data/analyst_basis_metadata.jsonl
             data/analyst_memo_*.json
             data/analyst_sections_*.json
+            data/analyst_prompt_*.txt
           if-no-files-found: error
           retention-days: 30
 
-      - name: Alert on failure
-        if: failure()
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
-        run: python scripts/notify.py "❌ ${{ github.workflow }} failed — ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
