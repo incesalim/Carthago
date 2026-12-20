@@ -693,6 +693,24 @@ describe("research loop — plan / execute separation", () => {
     expect(res.abstain_reason).toContain("plan_stall");
   });
 
+  it("a plan re-stated after a tool call is not a stall", async () => {
+    const { runResearch } = await import("./loop");
+    const c = await ctx();
+    llmScript.calls.length = 0;
+    llmScript.replies = [
+      plan([L1, L2]),
+      JSON.stringify({ action: "tool", tool: "get_statement_rows", args: { statement: "equity_change" } }),
+      plan([L1, L2]),
+      JSON.stringify({ action: "tool", tool: "get_statement_rows", args: { statement: "profit_loss" } }),
+      plan([L1, L2]),
+      JSON.stringify({ action: "conclude", reason: "done" }),
+      JSON.stringify({ action: "conclude", reason: "done" }),
+    ];
+    const res = await runResearch(c, scout, {});
+    expect(llmScript.calls.some((x) => x.user.includes("PLAN UNCHANGED"))).toBe(false);
+    expect(res.abstain_reason ?? "").not.toContain("plan_stall");
+  });
+
   it("a changed plan resets the stall count", async () => {
     const { runResearch } = await import("./loop");
     const c = await ctx();

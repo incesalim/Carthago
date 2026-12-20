@@ -598,6 +598,12 @@ export async function runResearch(
       if (unchangedPlans >= MAX_UNCHANGED_PLANS) { aborted = "plan_stall"; break; }
       continue;
     }
+    if (a.action === "tool" || a.action === "tools") {
+      // Re-stating the plan after new evidence is normal; only plans with no
+      // work between them are the fixed point the stall guard is for.
+      lastPlanKey = "";
+      unchangedPlans = 0;
+    }
     if (a.action === "tool") {
       lastResult = await executeCalls(
         [{ tool: String(a.tool ?? ""), args: (a.args as Record<string, unknown>) ?? {} }],
