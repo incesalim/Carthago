@@ -18,9 +18,14 @@
  *   ?mode=size          — common-size: every line as a % of total assets (BS) or
  *                         of interest income (IS), plus — on the balance sheet —
  *                         the SECTOR MEDIAN share and this bank's gap to it.
- *   ?view=annual        — most recent Q4s (comparable year-end data)
- *   ?view=quarterly     — most recent quarters (sequential); adds a leading TTM
- *                         column for the income statement + cash flow
+ *   ?per=q|ytd|ttm|fy   — the period basis of every flow figure (income
+ *                         statement + cash flow are filed year-to-date): the
+ *                         quarter alone (default), as filed, the last twelve
+ *                         months, or full years. The balance sheet reads q as
+ *                         quarter-ends and fy as year-ends. q and ytd add a
+ *                         leading last-twelve-months column. (Old ?view=annual
+ *                         links land on fy.)
+ *   ?at=YYYYQN          — the column the profit bridge reads (default: latest)
  *   ?kind=consolidated|unconsolidated
  *
  * All three statements map to BRSA hierarchy codes (see
@@ -35,41 +40,6 @@
  */
 import { localizeMetadata } from "@/i18n/metadata";
 import { formatNumberLabel } from "@/i18n/format";
-/**
- * /banks/[ticker] — per-bank drill-down.
- *
- * Standardized financial statements (Balance Sheet / Income Statement / Cash
- * Flow) in a Yahoo-Finance-style layout: single continuous table, period-end
- * dates as column headers, computed subtotals (Total Assets, Total Liabilities,
- * Total Liabilities + Equity, plus P&L subtotals) shown in bold. Missing values
- * render as "--".
- *
- * Controls (URL params, server-rendered):
- *   ?statement=bs|is|cf — which statement
- *   ?mode=abs           — the filed figure, TL thousands
- *   ?mode=yoy           — nominal YoY % vs the same quarter a year earlier
- *   ?mode=real          — the same YoY DEFLATED by CPI (nominal | CPI | real |
- *                         verdict). Under 30-40% inflation the nominal column
- *                         says almost nothing: `realGrowth` DIVIDES, it does not
- *                         subtract — 40% against 32% CPI is +6.1% real, not +8.
- *   ?mode=size          — common-size: every line as a % of total assets (BS) or
- *                         of interest income (IS), plus — on the balance sheet —
- *                         the SECTOR MEDIAN share and this bank's gap to it.
- *   ?view=annual        — most recent Q4s (comparable year-end data)
- *   ?view=quarterly     — most recent quarters (sequential); adds a leading TTM
- *                         column for the income statement + cash flow
- *   ?kind=consolidated|unconsolidated
- *
- * All three statements map to BRSA hierarchy codes (see
- * web/app/lib/standard_lines.ts) with canonical English labels — the raw
- * `item_name` is never displayed, so banks are comparable line-for-line.
- *
- * Above the table sits the SHAPE layer — the balance sheet as two composition
- * columns (what it owns / what funds it, each line with its share and its REAL
- * growth), the income statement as a waterfall (how the profit is built) or an
- * interest-flow fan (where the money comes from and goes). Derived in
- * `lib/bank-financials.ts` + `lib/pl-shape.ts`; both reconcile to the filing.
- */
 import { useText } from "@/i18n/use-text";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
@@ -153,7 +123,10 @@ import EarningsDisclosures from "./EarningsDisclosures";
 import CallTranscripts from "./CallTranscripts";
 import BankNewsSection from "./BankNewsSection";
 import BsShape from "./BsShape";
-import IncomeShape from "./IncomeShape";
+import ProfitBridge from "./ProfitBridge";
+import { buildInterestFlow, buildWaterfall } from "@/app/lib/pl-shape";
+import { buildProfitBridge } from "@/app/lib/profit-bridge";
+import { basisSeries, basisSpan, basisValue, derivePlRows, type FlowBasis } from "@/app/lib/pl-basis";
 import CopyTableButton from "@/app/components/CopyTableButton";
 import { ReportHeader, SectorFooter, SectorMetrics, SectorReport } from "@/app/components/sector-report";
 import { GlobalRangeSelector } from "@/app/components/range-context";
@@ -183,7 +156,7 @@ export const dynamic = "force-dynamic";
 
 interface Props {
   params: Promise<{ ticker: string }>;
-  searchParams: Promise<{ view?: QueryValue; kind?: QueryValue; statement?: QueryValue; mode?: QueryValue; tab?: QueryValue }>;
+  searchParams: Promise<{ view?: QueryValue; per?: QueryValue; at?: QueryValue; zeros?: QueryValue; kind?: QueryValue; statement?: QueryValue; mode?: QueryValue; tab?: QueryValue }>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -217,11 +190,28 @@ const fmtShare = (v: number | null | undefined) => (v == null ? "--" : `${SF.for
 
 /** The lens toggle — four readings of the same filed rows, one URL param. */
 const LENS_LABEL: Record<StatementMode, string> = {
-  abs: "Absolute",
-  yoy: "YoY Growth",
-  real: "Real YoY",
-  size: "Common-size",
+  abs: "Amount",
+  yoy: "YoY %",
+  real: "Real YoY %",
+  size: "Share %",
 };
+
+/** The period basis of a flow statement (IS + CF are filed year-to-date). */
+const PER_LABEL: Record<FlowBasis, string> = {
+  q: "Quarter",
+  ytd: "Year to date",
+  ttm: "Last 12 months",
+  fy: "Full year",
+};
+const PER_HINT: Record<string, string> = {
+  q: "Each column is one quarter on its own: year to date minus the previous quarter's year to date.",
+  ytd: "Each column is as filed: from January to the quarter end.",
+  ttm: "Each column is the twelve months ending that quarter.",
+  fy: "Each column is one calendar year.",
+  bs_q: "Each column is the balance sheet at a quarter end.",
+  bs_fy: "Each column is the balance sheet at a year end.",
+};
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const LENS_HINT: Record<StatementMode, string> = {
   abs: "The figure as filed, in TL millions",
   yoy: "Nominal % vs the same quarter a year earlier",
@@ -252,6 +242,8 @@ interface RowProps {
   divider?: boolean;
   /** Indent depth 0/1/2 — drives left padding + text muting. */
   depth?: number;
+  /** Index of the cell the profit bridge reads — tinted. */
+  sel?: number;
 }
 
 /** Tailwind padding by indent depth (0 = top-level, 1 = sub, 2 = sub-sub). */
@@ -269,7 +261,7 @@ const INDENT_PL = ["pl-0", "pl-6", "pl-10"];
  *              indented, and NO rule at all, so the breakdown reads as one cluster
  *              hanging off its parent instead of thirty free-standing rows.
  */
-function Row({ label, cells, divider, depth = 0 }: RowProps) {
+function Row({ label, cells, divider, depth = 0, sel }: RowProps) {
   const tx = useText();
   const pl = INDENT_PL[Math.min(depth, INDENT_PL.length - 1)];
   const detail = depth >= 1 && !divider;
@@ -280,17 +272,18 @@ function Row({ label, cells, divider, depth = 0 }: RowProps) {
       ? "hover:bg-muted"
       : "border-b border-hair hover:bg-muted";
 
+  // DESIGN.md type scale: secondary 14, notes 13, nothing below 13.
   const labelCls = divider
-    ? "py-2 text-[12px] font-bold text-foreground"
+    ? "py-2 text-[14px] font-semibold text-foreground"
     : detail
-      ? "py-[3px] text-[12px] text-muted-foreground"
-      : "py-[5px] text-[12px] font-medium text-foreground";
+      ? "py-[3px] text-[13px] text-muted-foreground"
+      : "py-[6px] text-[14px] font-medium text-foreground";
 
   const figCls = divider
-    ? "py-2 text-[12px] font-semibold text-foreground"
+    ? "py-2 text-[14px] font-semibold text-foreground"
     : detail
-      ? "py-[3px] text-[12px] text-muted-foreground"
-      : "py-[5px] text-[12px] text-foreground";
+      ? "py-[3px] text-[13px] text-muted-foreground"
+      : "py-[6px] text-[14px] text-foreground";
 
   return (
     <tr className={rowCls}>
@@ -298,9 +291,10 @@ function Row({ label, cells, divider, depth = 0 }: RowProps) {
       {cells.map((c, i) => (
         <td
           key={i}
-          className={`pl-4 text-right font-mono tabular-nums whitespace-nowrap ${figCls} ${
+          className={`pl-4 text-right tabular-nums whitespace-nowrap ${figCls} ${
             c.tone ? `${TONE_CLASS[c.tone]} ${divider ? "font-semibold" : ""}` : ""
           }`}
+          style={i === sel ? { background: "color-mix(in srgb, var(--data) 7%, transparent)" } : undefined}
         >
           {tx(c.text)}
         </td>
@@ -316,7 +310,7 @@ function GroupRow({ label, span }: { label: string; span: number }) {
     <tr>
       <td
         colSpan={span}
-        className="border-b border-border pt-4 pb-1 text-[12px] text-faint"
+        className="border-b border-border pt-4 pb-1 text-[13px] text-faint"
       >
         {tx(label)}
       </td>
@@ -325,17 +319,18 @@ function GroupRow({ label, span }: { label: string; span: number }) {
 }
 
 /** A labelled control group — the label states what the control reaches. */
-function ControlGroup({ label, children }: { label: string; children: React.ReactNode }) {
+function ControlGroup({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   const tx = useText();
   return (
     <div>
-      <div className="mb-1 text-[12px] text-faint">{tx(label)}</div>
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">{children}</div>
+      <div className="mb-1.5 text-[13px] text-faint">{tx(label)}</div>
+      <div className="inline-flex flex-wrap overflow-hidden rounded-md border border-border">{children}</div>
+      {hint && <div className="mt-1.5 hidden max-w-[44ch] text-[13px] leading-snug text-faint md:block">{tx(hint)}</div>}
     </div>
   );
 }
 
-/** Underlined text toggle — the Desk idiom (no pills, no fills). */
+/** One segment of a segmented control: every option visible, the chosen one filled. */
 function Toggle({
   href,
   on,
@@ -356,8 +351,8 @@ function Toggle({
       aria-current={on ? "true" : undefined}
       className={
         on
-          ? "border-b-2 border-foreground pb-0.5 text-[12px] font-semibold text-foreground"
-          : "border-b-2 border-transparent pb-0.5 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
+          ? "border-r border-border bg-foreground px-3 py-1.5 text-[14px] font-semibold text-background last:border-r-0"
+          : "border-r border-border px-3 py-1.5 text-[14px] text-muted-foreground transition-colors last:border-r-0 hover:bg-muted hover:text-foreground"
       }
     >
       {children}
@@ -418,8 +413,13 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   if (allPeriodMeta.length === 0) notFound();
 
   const kind = queryChoice(sp.kind, ["consolidated", "unconsolidated"], "unconsolidated");
-  const view = queryChoice(sp.view, ["annual", "quarterly"], "quarterly");
   const statement = queryChoice(sp.statement, ["bs", "is", "cf"], "bs");
+  // The period basis. Old links carried ?view=annual|quarterly; annual still
+  // means full years. The balance sheet is point-in-time: only q / fy apply.
+  const legacyAnnual = queryChoice(sp.view, ["annual", "quarterly"], "quarterly") === "annual";
+  const rawPer: FlowBasis = queryChoice(sp.per, ["q", "ytd", "ttm", "fy"], legacyAnnual ? "fy" : "q");
+  const per: FlowBasis = statement === "bs" && (rawPer === "ytd" || rawPer === "ttm") ? "q" : rawPer;
+  const view: "annual" | "quarterly" = per === "fy" ? "annual" : "quarterly";
   // Each tab IS the page: the server renders one view, not all of them stacked.
   // (The old jump-nav anchored into a single 6,700px document that stated most
   // numbers twice — the brief said them, then the legacy cards said them again.)
@@ -438,23 +438,24 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   // ranges AND which banks the sector median may be taken over.
   const isParticipation = BANK_TYPE_BY_TICKER[ticker] === "10003";
   // Helper to build URLs that preserve the other params.
-  const url = (overrides: Partial<{ view: string; kind: string; statement: string; mode: string }>) => {
+  const url = (overrides: Partial<{ per: string; kind: string; statement: string; mode: string; at: string }>) => {
     const params = new URLSearchParams({
       // Every statement control lives on the Financials tab — carry the tab, or
       // changing a lens would drop the reader back onto the Desk.
       tab: "financials",
-      view: overrides.view ?? view,
-      kind: overrides.kind ?? kind,
       statement: overrides.statement ?? statement,
+      per: overrides.per ?? per,
       mode: overrides.mode ?? mode,
+      kind: overrides.kind ?? kind,
     });
+    if (overrides.at) params.set("at", overrides.at);
     return `/banks/${ticker}?${params.toString()}`;
   };
 
   const allPeriods = Array.from(
     new Set(allPeriodMeta.filter((p) => p.kind === kind).map((p) => p.period)),
   ).sort().reverse();
-  const { periods, currentPeriod, queryPeriods, balanceSheetPeriods } = bankPeriodWindow(allPeriods, view);
+  const { periods, currentPeriod, queryPeriods, balanceSheetPeriods } = bankPeriodWindow(allPeriods, view, view === "quarterly" ? 5 : 4);
   const latestOrd = periods[0] ? ordOf(periods[0]) : null;
 
   const [bsPivot, bsNames, plPivot, plRows, plRoles, cfPivot, kapItems, profile, stages, validation, ownership, heatmap, sharePanel, earnings, calls, mrDetail, bankNews, cpiRaw, sectorShares, shockPanel, roomSummary, formationPanel, depositPanel, relatedPanel] =
@@ -462,8 +463,10 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
       balanceSheetMultiPeriod(ticker, kind, balanceSheetPeriods),
       balanceSheetLineNames(ticker, kind, periods),
       profitLossMultiPeriod(ticker, kind, queryPeriods),
+      // The bridge re-reads the filed rows on the chosen basis, which needs the
+      // prior-quarter and prior-year legs: fetch the whole query window.
       statement === "is"
-        ? profitLossRowsMultiPeriod(ticker, kind, periods)
+        ? profitLossRowsMultiPeriod(ticker, kind, queryPeriods)
         : Promise.resolve({} as Record<string, PlRow[]>),
       // Which row IS the gross / net-operating / pre-tax / bottom line UNDER THIS
       // FILER'S OWN numbering. Not decoration: the compressed template some
@@ -1081,7 +1084,11 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   // de-cumulates; the balance sheet is point-in-time (no TTM).
   const isReal = mode === "real";
   const isSize = mode === "size";
-  const showTtm = statement !== "bs" && view === "quarterly" && !isReal;
+  // Flow statements (IS + CF) are filed year-to-date; `per` re-reads every
+  // column on one basis. The leading last-twelve-months column is offered where
+  // the columns themselves are not already twelve months (q, ytd).
+  const isFlow = statement !== "bs";
+  const showTtm = isFlow && (per === "q" || per === "ytd") && !isReal;
   const showPeers = isSize && statement === "bs" && sectorShares != null;
   const latestPeriod = periods[0] ?? null;
 
@@ -1111,7 +1118,11 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   const colsAbs = (series: PeriodSeries, contra: boolean): (number | null)[] => {
     const byOrd = byOrdOf(series);
     const signed = (v: number | null): number | null => (v == null ? null : contra ? -v : v);
-    const row = periods.map((p) => signed(series.get(p) ?? null));
+    const row = periods.map((p) => {
+      const o = ordOf(p);
+      if (!isFlow || o == null) return signed(series.get(p) ?? null);
+      return signed(basisValue(byOrd, o, per));
+    });
     if (!showTtm || latestOrd == null) return row;
     return [signed(ttmEndingAt(byOrd, latestOrd)), ...row];
   };
@@ -1121,7 +1132,9 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
     const byOrd = byOrdOf(series);
     const row = periods.map((p) => {
       const o = ordOf(p);
-      return o == null ? null : yoyPct(byOrd.get(o) ?? null, byOrd.get(o - 4) ?? null);
+      if (o == null) return null;
+      if (!isFlow) return yoyPct(byOrd.get(o) ?? null, byOrd.get(o - 4) ?? null);
+      return yoyPct(basisValue(byOrd, o, per), basisValue(byOrd, o - 4, per));
     });
     if (!showTtm || latestOrd == null) return row;
     return [yoyPct(ttmEndingAt(byOrd, latestOrd), ttmEndingAt(byOrd, latestOrd - 4)), ...row];
@@ -1160,7 +1173,9 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   /** The real lens: one row = nominal y/y | CPI y/y | real y/y | verdict, all at
    *  the latest displayed period. `realGrowth` DIVIDES — (1+n)/(1+cpi)−1. */
   const realCells = (series: PeriodSeries): Cell[] => {
-    const r = realRead(series, latestPeriod, cpiPick?.value ?? null);
+    // A flow line is compared on the chosen basis (the quarter alone against
+    // the same quarter a year earlier, by default), not as nine-month YTD.
+    const r = realRead(isFlow ? basisSeries(series, per) : series, latestPeriod, cpiPick?.value ?? null);
     const tone = r.real == null ? undefined : r.real > 3 ? "pos" : r.real < -3 ? "neg" : "warn";
     return [
       { text: fmtPct(r.nominal) },
@@ -1247,7 +1262,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   // Shared table header row. The lens decides the columns: period-end dates
   // (abs / yoy / size), plus the peer pair on a common-size balance sheet, or the
   // nominal→CPI→real→verdict quartet for one quarter on the real lens.
-  const TH = "py-2 pl-4 text-right text-[12px] font-normal text-faint whitespace-nowrap";
+  const TH = "py-2 pl-4 text-right text-[13px] font-normal text-faint whitespace-nowrap";
   // The statement table labels rows by ordinal, so it has to use THIS filer's
   // numbering or a compressed-template bank gets its net operating profit
   // printed as "Other Operating Expenses". Latest period's roles are
@@ -1258,9 +1273,57 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
     plRoles[periods[0]],
   );
 
+  // ── The profit bridge ────────────────────────────────────────────────────
+  // It reads ONE column of the table — the latest, or the one the reader
+  // picked (?at=) — on the same period basis as the table, and its title says
+  // which months that is, so "Q3" is never ambiguous between the quarter alone,
+  // nine months and twelve.
+  const atPeriod = statement === "is" ? queryChoice(sp.at, periods, periods[0] ?? "") : "";
+  const selCol = statement === "is" && !isReal && atPeriod ? periods.indexOf(atPeriod) + (showTtm ? 1 : 0) : undefined;
+  const bridgeRows = statement === "is" && atPeriod ? derivePlRows(plRows, atPeriod, per) : null;
+  const bridge = bridgeRows
+    ? buildProfitBridge(buildWaterfall(bridgeRows, plRoles[atPeriod]), buildInterestFlow(bridgeRows))
+    : null;
+  const span = atPeriod ? basisSpan(atPeriod, per) : null;
+  const monthName = (m: number) => tx(MONTHS[m - 1]);
+  const qOf = atPeriod.slice(-1);
+  const bridgePeriodText = !span
+    ? atPeriod
+    : per === "q"
+      ? tx("Q{0} {1} alone, {2}–{3}", { 0: qOf, 1: span.toYear, 2: monthName(span.fromMonth), 3: monthName(span.toMonth) })
+      : per === "ttm"
+        ? tx("last 12 months, {0} {1}–{2} {3}", { 0: monthName(span.fromMonth), 1: span.fromYear, 2: monthName(span.toMonth), 3: span.toYear })
+        : per === "fy"
+          ? tx("full year {0}", { 0: span.toYear })
+          : tx("first {0} months of {1}, {2}–{3}", { 0: span.toMonth, 1: span.toYear, 2: monthName(span.fromMonth), 3: monthName(span.toMonth) });
+  const bridgeTitle = tx("How the profit was built · {0}", { 0: bridgePeriodText });
+  const pct1 = (v: number) => v.toFixed(1);
+  const leadParts = bridge
+    ? [
+        bridge.facts.expensePer100 != null
+          ? tx("Of every ₺100 of interest income, ₺{0} goes out again as interest expense", { 0: pct1(bridge.facts.expensePer100) })
+          : null,
+        bridge.facts.feesCoverCosts != null
+          ? tx("net fees cover {0}% of operating costs", { 0: bridge.facts.feesCoverCosts.toFixed(0) })
+          : null,
+        bridge.facts.taxRate != null ? tx("tax takes {0}% of pre-tax profit", { 0: pct1(bridge.facts.taxRate) }) : null,
+      ].filter((x): x is string => x != null)
+    : [];
+  const bridgeLead = leadParts.length ? `${leadParts.join("; ")}.` : null;
+  // Lines filed as exactly zero in every displayed period say nothing; they
+  // are folded away behind a toggle (a line never filed stays, as "--").
+  const showZeros = sp.zeros === "1";
+  const zeroPlIds = new Set(
+    statement === "is"
+      ? plLinesForFiler
+          .filter((line) => !line.subtotal && periods.every((p) => lineSeries(plPivot, line, "").get(p) === 0))
+          .map((line) => line.id)
+      : [],
+  );
+
   const periodHeaderRow = (
     <tr className="border-b border-foreground">
-      <th className="py-2 pl-0 text-left text-[12px] font-normal text-faint">{tx("Line item")}</th>
+      <th className="py-2 pl-0 text-left text-[13px] font-normal text-faint">{tx("Line item")}</th>
       {isReal ? (
         <>
           <th className={TH}>{tx("Nominal y/y")}</th>
@@ -1271,12 +1334,20 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
       ) : (
         <>
           {showTtm && (
-            <th className={TH}>{tx("TTM")}</th>
+            <th className={TH}>{tx("Last 12 months")}</th>
           )}
-          {periods.map((p) => (
-            <th key={p} className={TH}>
+          {periods.map((p, i) => (
+            <th
+              key={p}
+              className={`${TH} ${selCol === i + (showTtm ? 1 : 0) ? "font-semibold text-foreground" : ""}`}
+              style={selCol === i + (showTtm ? 1 : 0) ? { boxShadow: "inset 0 -2px 0 var(--data)" } : undefined}
+            >
               {/* "2026Q3" → "Q3 2026" / "2026 3.Ç", as everywhere else on the page. */}
-              {tx(p)}
+              {statement === "is" && !isReal ? (
+                <Link href={url({ at: p })} scroll={false} className="hover:text-foreground" title={tx("Read this column in the bridge above")}>
+                  {tx(p)}
+                </Link>
+              ) : tx(p)}
               {periodWarning(p) && (
                 <span title={tx(periodWarning(p)!)} className="ml-1 cursor-help text-amber-600">⚠</span>
               )}
@@ -1413,7 +1484,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         }]
       : []),
   ];
-  const finQuery = `statement=${statement}&mode=${mode}&view=${view}&kind=${kind}`;
+  const finQuery = `statement=${statement}&per=${per}&mode=${mode}&kind=${kind}`;
 
   return (
     <SectorReport>
@@ -1626,7 +1697,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
               re-read the filings, so they change the shape AND the table. The lens
               is a way of *reading* the same rows: it now drives the composition's
               trailing column too, so no control is inert on what sits above it. */}
-          <div className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-3 border-b border-border pb-3">
+          <div className="mb-6 flex flex-wrap items-start gap-x-8 gap-y-4 border-b border-border pb-4">
             <ControlGroup label={tx("Statement")}>
               {(["bs", "is", "cf"] as const).map((s2) => (
                 <Toggle key={s2} href={url({ statement: s2 })} on={s2 === statement}>
@@ -1635,7 +1706,15 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
               ))}
             </ControlGroup>
 
-            <ControlGroup label={tx("Lens")}>
+            <ControlGroup label={tx("Period")} hint={PER_HINT[statement === "bs" ? `bs_${per}` : per]}>
+              {(statement === "bs" ? (["q", "fy"] as const) : (["q", "ytd", "ttm", "fy"] as const)).map((b) => (
+                <Toggle key={b} href={url({ per: b })} on={b === per}>
+                  {tx(statement === "bs" ? (b === "fy" ? "Year-end" : "Quarter-end") : PER_LABEL[b])}
+                </Toggle>
+              ))}
+            </ControlGroup>
+
+            <ControlGroup label={tx("Show as")}>
               {(statement === "cf"
                 ? (["abs", "yoy", "real"] as const)
                 : (["abs", "yoy", "real", "size"] as const)
@@ -1646,15 +1725,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
               ))}
             </ControlGroup>
 
-            <ControlGroup label={tx("Periods")}>
-              {(["quarterly", "annual"] as const).map((v) => (
-                <Toggle key={v} href={url({ view: v })} on={v === view}>
-                  {tx(v === "annual" ? "Annual" : "Quarterly")}
-                </Toggle>
-              ))}
-            </ControlGroup>
-
-            <ControlGroup label={tx("Basis")}>
+            <ControlGroup label={tx("Scope")}>
               {(["unconsolidated", "consolidated"] as const).map((k) => (
                 <Toggle key={k} href={url({ kind: k })} on={k === kind}>
                   {tx(k === "unconsolidated" ? "Bank-only" : "Consolidated")}
@@ -1677,21 +1748,20 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
             />
           )}
           {statement === "is" && (
-            <>
-              <IncomeShape rowsByPeriod={plRows} rolesByPeriod={plRoles} periods={periods} />
-              {mode !== "abs" && (
-                <p className="mt-1 text-[12px] text-faint">{tx("The bridge above reads the filed quarter in ₺ — the ")}{tx(LENS_LABEL[mode].toLowerCase())}{tx(" lens applies to the statement below.")}</p>
-              )}
-            </>
+            bridge ? (
+              <ProfitBridge bridge={bridge} title={bridgeTitle} lead={bridgeLead} unit={tx("₺ billion")} />
+            ) : (
+              <p className="mb-6 text-[14px] text-muted-foreground">{tx("The profit bridge for {0} cannot be drawn: the filing does not reconcile on this basis or a needed quarter is missing. The filed rows are in the table below.", {0: bridgePeriodText})}</p>
+            )
           )}
 
           {/* Balance Sheet — single table, assets and liabilities together */}
           {statement === "bs" && (
           <section className="group mb-6">
             <div className="flex items-baseline justify-between gap-3 pb-2">
-              <h2 className="text-[13.5px] font-bold text-foreground">{tx("Balance Sheet")}</h2>
+              <h2 className="text-[18px] font-semibold text-foreground">{tx("Balance Sheet")}</h2>
               <div className="flex items-center gap-2">
-                <span className="text-[12px] text-faint">{tx(unitLabel)}</span>
+                <span className="text-[13px] text-faint">{tx(unitLabel)}</span>
                 <CopyTableButton />
               </div>
             </div>
@@ -1765,9 +1835,9 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
           {statement === "is" && (
           <section className="group">
             <div className="flex items-baseline justify-between gap-3 pb-2">
-              <h2 className="text-[13.5px] font-bold text-foreground">{tx("Income Statement")}</h2>
+              <h2 className="text-[18px] font-semibold text-foreground">{tx("Income Statement")}</h2>
               <div className="flex items-center gap-2">
-                <span className="text-[12px] text-faint">{tx(unitLabel)}</span>
+                <span className="text-[13px] text-faint">{tx(unitLabel)}</span>
                 <CopyTableButton />
               </div>
             </div>
@@ -1779,18 +1849,31 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
                       components with their breakdown nested under them. Passing
                       `divider={line.bold}` (as this did) ruled EVERY top-level line —
                       thirty identical bands, no hierarchy. */}
-                  {plLinesForFiler.map((line) => (
+                  {plLinesForFiler
+                    .filter((line) => showZeros || !zeroPlIds.has(line.id))
+                    .map((line) => (
                     <Row
                       key={line.id}
                       label={tx(line.label)}
                       cells={cellsForLine(line, plPivot, "")}
                       divider={line.subtotal}
                       depth={indentLevel(line.hierarchy)}
+                      sel={selCol}
                     />
                   ))}
                 </tbody>
               </table>
             </div>
+            {zeroPlIds.size > 0 && (
+              <p className="mt-2 text-[13px] text-faint">
+                {showZeros
+                  ? tx("Lines that are zero in every period are shown.")
+                  : tx("{0} lines that are zero in every period are hidden.", { 0: zeroPlIds.size })}{" "}
+                <Link href={`${url({ at: atPeriod })}${showZeros ? "" : "&zeros=1"}`} scroll={false} className="text-primary hover:underline">
+                  {tx(showZeros ? "Hide them" : "Show them")}
+                </Link>
+              </p>
+            )}
           </section>
           )}
 
@@ -1802,9 +1885,9 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
             ) : (
             <section className="group">
               <div className="flex items-baseline justify-between gap-3 pb-2">
-                <h2 className="text-[13.5px] font-bold text-foreground">{tx("Cash Flow")}</h2>
+                <h2 className="text-[18px] font-semibold text-foreground">{tx("Cash Flow")}</h2>
                 <div className="flex items-center gap-2">
-                  <span className="text-[12px] text-faint">{tx(unitLabel)}</span>
+                  <span className="text-[13px] text-faint">{tx(unitLabel)}</span>
                   <CopyTableButton />
                 </div>
               </div>
@@ -1839,7 +1922,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
             )
           )}
 
-          <p className="text-[12px] text-muted-foreground mt-3">{tx("Lines aligned by BRSA hierarchy code. \"--\" indicates the line was not reported for that period or did not extract.")}{statement === "bs" && (
+          <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">{tx("Lines aligned by BRSA hierarchy code. \"--\" indicates the line was not reported for that period or did not extract.")}{statement === "bs" && (
               <>{tx(" \"Total Assets\", \"Total Liabilities\", and \"Total Liabilities & Equity\" are computed as sums of the Roman-numeral rows. Lines labelled \"(-)\" are deductions shown as magnitudes.")}</>
             )}
             {statement === "cf" && (
@@ -1863,8 +1946,8 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
             {isSize && statement === "is" && (
               <>{tx(" Every line is shown as a % of interest / profit-share income (BRSA line I.) — the denominator that makes two banks of different size comparable line-for-line.")}</>
             )}
-            {showTtm && (
-              <>{tx(" \"TTM\" is the trailing twelve months ending the latest quarter (de-cumulated from the year-to-date figures).")}</>
+            {isFlow && (
+              <>{" "}{tx(PER_HINT[per])}{showTtm && <>{" "}{tx("\"Last 12 months\" is the twelve months ending the latest quarter, built from the year-to-date filings.")}</>}</>
             )}
             {anyWarning && (
               <> <span className="text-amber-600">⚠</span>{tx(" marks a period whose extraction failed internal-sum validation (TL+FC=Total, subtotal=Σcomponents) — treat those figures with care.")}</>
