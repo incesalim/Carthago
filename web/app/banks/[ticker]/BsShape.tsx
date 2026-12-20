@@ -20,12 +20,12 @@ const PF = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1, signDispla
 function RealCell({ real }: { real: number | null }) {
   const tx = useText();
   if (real == null) {
-    return <span className="font-mono text-[12px] text-faint">--</span>;
+    return <span className="text-[13px] text-faint">--</span>;
   }
   return (
     <span
       className={cn(
-        "font-mono text-[12px] font-semibold tabular-nums",
+        "text-[13px] font-semibold tabular-nums",
         real > 3 ? "text-positive" : real < -3 ? "text-negative" : "text-warning",
       )}
     >
@@ -39,17 +39,19 @@ function LensCell({ r, lens }: { r: CompRow; lens: Lens }) {
   const tx = useText();
   if (lens === "abs") {
     return (
-      <span className="font-mono text-[12px] tabular-nums text-muted-foreground">
-        {tx(r.value >= 1e6
-          ? `₺${(r.value / 1e6).toFixed(r.value / 1e6 >= 100 ? 0 : 1)}bn`
-          : `₺${(r.value / 1e3).toFixed(0)}mn`)}
+      <span className="whitespace-nowrap text-[13px] tabular-nums text-muted-foreground">
+        {tx(r.value >= 1e9
+          ? `₺${(r.value / 1e9).toFixed(2)}trn`
+          : r.value >= 1e6
+            ? `₺${(r.value / 1e6).toFixed(r.value / 1e6 >= 100 ? 0 : 1)}bn`
+            : `₺${(r.value / 1e3).toFixed(0)}mn`)}
       </span>
     );
   }
   if (lens === "yoy") return <RealCell real={r.nominal} />;
   if (lens === "size") {
     return (
-      <span className="font-mono text-[12px] tabular-nums text-faint">
+      <span className="whitespace-nowrap text-[13px] tabular-nums text-faint">
         {tx(r.share.toFixed(1))}%
       </span>
     );
@@ -71,8 +73,8 @@ function Column({ title, rows, lens }: { title: string; rows: CompRow[]; lens: L
   return (
     <div>
       <div className="mb-1 flex items-baseline justify-between">
-        <h3 className="text-[12px] text-faint">{tx(title)}</h3>
-        <span className="text-[12px] text-faint">
+        <h3 className="text-[13px] text-faint">{tx(title)}</h3>
+        <span className="text-[13px] text-faint">
           {tx(LENS_HEAD[lens])}
         </span>
       </div>
@@ -84,7 +86,7 @@ function Column({ title, rows, lens }: { title: string; rows: CompRow[]; lens: L
           >
             <div
               className={cn(
-                "truncate text-[12px]",
+                "truncate text-[14px]",
                 r.sub ? "pl-3 text-muted-foreground" : "text-foreground",
               )}
               title={tx(r.label)}
@@ -101,10 +103,10 @@ function Column({ title, rows, lens }: { title: string; rows: CompRow[]; lens: L
                 style={{ width: `${Math.min(Math.abs(r.share), 100)}%` }}
               />
             </div>
-            <span className="w-12 text-right font-mono text-[12px] font-semibold tabular-nums text-foreground">
+            <span className="w-12 text-right text-[13px] font-semibold tabular-nums text-foreground">
               {tx(r.share.toFixed(1))}%
             </span>
-            <span className="w-16 text-right">
+            <span className="min-w-16 whitespace-nowrap text-right">
               <LensCell r={r} lens={lens} />
             </span>
           </div>
@@ -140,13 +142,13 @@ export default function BsShape({
     <section className="mb-7">
       <SecHead title={tx("Balance sheet composition")} meta={tx(meta)} className="mb-2" />
       {lead && (
-        <p className="mb-3.5 max-w-[92ch] text-[12px] leading-relaxed text-foreground">{tx(lead)}</p>
+        <p className="mb-3.5 max-w-[92ch] text-[14px] leading-relaxed text-foreground">{tx(lead)}</p>
       )}
       <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
         <Column title={tx("Assets — what it owns")} rows={assets} lens={lens} />
         <Column title={tx("Funding — what pays for it")} rows={funding} lens={lens} />
       </div>
-      <p className="mt-2 text-[12px] leading-relaxed text-faint">
+      <p className="mt-2 text-[13px] leading-relaxed text-faint">
         {tx(footnote)}
       </p>
     </section>

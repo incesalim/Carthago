@@ -5817,5 +5817,10 @@
   "Other items": "Diğer kalemler",
   "Nominal % vs the same quarter a year earlier": "Bir yıl önceki aynı döneme göre nominal %",
   "That growth deflated by CPI — (1+nominal)/(1+CPI)−1, not a subtraction": "Aynı büyümenin TÜFE'den arındırılmışı — (1+nominal)/(1+TÜFE)−1, çıkarma değil",
-  "Every line as a % of total assets (balance sheet) or interest income (income statement), against the sector median": "Her satır toplam aktiflerin (bilanço) ya da faiz gelirlerinin (gelir tablosu) yüzdesi olarak, sektör medyanıyla birlikte"
+  "Every line as a % of total assets (balance sheet) or interest income (income statement), against the sector median": "Her satır toplam aktiflerin (bilanço) ya da faiz gelirlerinin (gelir tablosu) yüzdesi olarak, sektör medyanıyla birlikte",
+  "Last 12 months · {0} {1}–{2} {3}": "Son 12 ay · {0} {1}–{2} {3}",
+  "share · ₺ as filed": "pay · ₺ rapordaki tutar",
+  "share · nominal y/y": "pay · nominal yıllık",
+  "share · real y/y": "pay · reel yıllık",
+  "share · % of assets": "pay · aktiflere oranı"
 }
