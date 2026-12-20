@@ -183,3 +183,21 @@ def test_table_is_pushed_to_d1():
     # …and it must window on its own timestamp, or every run re-pushes the corpus.
     sync_block = push[push.index("elif table in (\"news_items\""):]
     assert "bank_call_transcripts" in sync_block[:300]
+
+
+def test_source_outage_fails_the_run_but_one_bank_does_not():
+    """Aug–Dec 2026 the source answered 403 to every bank and the job stayed
+    green. Half or more banks unreachable is an outage; one is not."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "update_transcripts", Path(__file__).resolve().parents[1] / "scripts" / "update_transcripts.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    banks = ["AKBNK", "GARAN", "ISCTR", "YKBNK"]
+    every = [f"{b}: index unreachable (HTTPError: 403)" for b in banks]
+    assert mod._exit_code(banks, every) == 2
+    assert mod._exit_code(banks, every[:2]) == 2
+    assert mod._exit_code(banks, every[:1] + ["GARAN 2026Q3: fetch failed (x)"]) == 0
+    assert mod._exit_code(banks, []) == 0
+    assert mod._exit_code([], []) == 0
