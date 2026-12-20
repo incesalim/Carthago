@@ -14,6 +14,10 @@
       "state": "active",
       "reason": "Manual read-only gate audit; ETag-pinned snapshot, disposable in-memory faults, reports only. No D1 or R2 writes."
     },
+    "build-analyst-tables.yml": {
+      "state": "active",
+      "reason": "Active but DISPATCH-ONLY. Mints the 26 graduated audit-note tables (bank_audit_*_full) from the R2 capture ledger for the analyst; preview by default, publish uploads the tables DB to R2 state/analyst/. Never writes D1."
+    },
     "build-note-summaries.yml": {
       "state": "active",
       "reason": "Active but DISPATCH-ONLY. Reduces three locally minted audit notes (deposit maturity, deposit insurance, risk-group loans) to bank_audit_note_summary; preview by default, publish pushes only changed filings."
