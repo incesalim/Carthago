@@ -6,6 +6,36 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-20 — Figure guard: `9.561` and signed movement rows stop false-failing
+
+The 2026Q3 V1 dry run lost the peer table from all three memos because VAKBN's
+CET1 was printed "9.561" (English, three decimals) and `figuresInProse` reads a
+lone `.` before three digits as Turkish thousands (9561). `ProseFigure` now
+carries the other reading of that one ambiguous form (`alt`), and
+`unsupportedFigures` clears it if either reading is in the data; neither still
+flags. The match is also sign-blind both ways now (AKBNK's NPL movement table,
+collections printed negative, was dropped). Shared with the site bot's guard.
+### 2026-12-20 — Transcript job fails on a source outage instead of passing
+
+`refresh-transcripts-weekly.yml` stayed green while alphaspread returned 403
+for all eight banks (no call stored after 2026Q2). `update_transcripts.py`
+still treats one unreachable bank or quarter as a warning, but exits 2 when the
+index is unreachable for half or more of the banks in scope. Expect the
+Saturday run to go red until a replacement source is chosen.
+### 2026-12-20 — The graduated note tables get an Actions build (one-bank trial first)
+
+The 26 `bank_audit_*_full` lanes (full own-funds template, OV1/CR4/risk
+weights, LCR/NSFR/leverage, loans by type, consumer loans, securities by
+portfolio, derivatives, NPL movements, deposits by maturity, risk-group loans,
+sector concentration, §4 matrices, …) existed only in a local build that stops
+at 2026Q2, so no analyst read any of them. `build-analyst-tables.yml` mints
+them from the R2 capture ledger (topped up with missing filings, as
+`build-note-summaries.yml` already does for three of them), prints coverage and
+a per-filing digest (`scripts/analyst/tables_digest.py`), and on `publish`
+uploads the tables DB to R2 `state/analyst/`. It never writes D1. Salim chose a
+one-bank trial (GARAN) before the fleet run; the digest is diffed against the
+local build first.
+
 ### 2026-12-20 — Analyst V2 reads the sector first; V1 mix wording follows the sign
 
 The 2026Q1 V1 memos on the bank page called a ~3pp CET1 fall at GARAN and

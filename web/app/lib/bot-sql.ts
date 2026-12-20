@@ -545,6 +545,12 @@ export interface ProseFigure {
   decimals: number;
   /** Written with a `%` adjacent. Turkish puts it first (`%16,2`), English last. */
   isPercent: boolean;
+  /** The other reading of the one ambiguous form — a single separator with
+   *  exactly three digits after it and at most three before (`9.561`, `1,234`).
+   *  `value` is the Turkish reading (9561, 1.234); `alt` is the other one
+   *  (9.561, 1234), so a check can accept the figure if EITHER is in the data.
+   *  Absent for every unambiguous form. */
+  alt?: { value: number; decimals: number };
 }
 
 /**
@@ -610,7 +616,16 @@ export function figuresInProse(text: string): ProseFigure[] {
     const n = parseFloat(`${int || "0"}.${frac || "0"}`);
     if (!Number.isFinite(n)) continue;
     const start = m.index ?? 0;
+    const body = neg ? raw.slice(1) : raw;
+    const amb = /^\d{1,3}([.,])\d{3}$/.exec(body);
+    let alt: ProseFigure["alt"];
+    if (amb) {
+      // splitProseNumber read `.` as thousands and `,` as decimal; flip it.
+      const other = amb[1] === "." ? parseFloat(body) : parseFloat(body.replace(",", ""));
+      alt = { value: neg ? -other : other, decimals: amb[1] === "." ? 3 : 0 };
+    }
     out.push({
+      ...(alt ? { alt } : {}),
       value: neg ? -n : n,
       decimals: frac.length,
       isPercent:
@@ -654,11 +669,29 @@ export function numbersInProse(text: string): number[] {
 export function unsupportedFigures(answer: string, allowed: number[]): number[] {
   const near = (n: number, a: number, tol: number): boolean =>
     Math.abs(a - n) <= tol ||
-    Math.abs(Math.abs(a) - n) <= tol ||
+    // Sign-blind both ways: the data may store an outflow negative and the
+    // prose write it positive (already accepted), or — as in the movement
+    // tables the analyst prints, collections as "-12.345" — the other way
+    // round. Sign and direction are the direction gate's job, not this one's.
+    Math.abs(Math.abs(a) - Math.abs(n)) <= tol ||
     Math.abs(a - n) / Math.max(Math.abs(a), 1) < 0.0001;
 
+  const pctOk = (value: number, decimals: number): boolean => {
+    const tol = Math.max(0.5 * 10 ** -decimals, 1e-9);
+    return allowed.some((a) => near(value, a, tol) || near(value, a * 100, tol));
+  };
   return figuresInProse(answer)
     .filter((f) => {
+      // `9.561` is 9561 in Turkish and 9.561 in English; the analyst memos
+      // are English and print three-decimal ratios. Either reading being in
+      // the data clears it (the 2026-12-20 dry run dropped every memo's peer
+      // table over VAKBN's CET1 "9.561"); neither reading still flags.
+      if (f.alt) {
+        const { value: v, decimals: d } = f.alt;
+        if (f.isPercent ? pctOk(v, d) : allowed.some((a) => near(v, a, Math.max(0.5 * 10 ** -d, 1e-9)))) {
+          return false;
+        }
+      }
       if (f.isPercent) {
         const tol = Math.max(0.5 * 10 ** -f.decimals, 1e-9);
         return !allowed.some(
