@@ -39,8 +39,13 @@ on:
 permissions:
   contents: read
 
+# Its own group, not bddk-audit: the release job (deploy-cloudflare.yml)
+# takes bddk-audit, and a fleet build holds it for ~45 minutes. This job only
+# READS the audit and capture snapshots (R2 object reads are atomic) and
+# writes nothing but state/analyst/ in R2 — never D1, never the audit
+# snapshot — so nothing it does needs to exclude a release or an audit run.
 concurrency:
-  group: bddk-audit
+  group: analyst-tables
   queue: max
   cancel-in-progress: false
 

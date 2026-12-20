@@ -97,12 +97,17 @@ export default function ProfitBridge({
             const opening = c.id === "interest_income";
             const ordered = opening ? c.segments : [...c.segments].reverse();
             let acc = opening ? 0 : bot;
+            // Right-side labels run into the next column: keep each one above
+            // that column's value text, or drop it when the segment can't hold it.
+            const nextTextTop = !opening && next ? y(Math.max(next.from, next.to)) - 26 : Infinity;
             segs = ordered.map((s, j) => {
               const shade = SHADES[Math.min(opening ? j : ordered.length - 1 - j, SHADES.length - 1)];
               const y1 = y(acc + s.value);
               const y0 = y(acc);
               acc += s.value;
               const h = y0 - y1;
+              const ly = Math.min((y0 + y1) / 2 + 5, nextTextTop);
+              const showLabel = h > 17 && ly - 12 >= y1;
               return (
                 <g key={s.label}>
                   <rect
@@ -115,10 +120,10 @@ export default function ProfitBridge({
                     stroke="var(--card)"
                     strokeWidth={1}
                   />
-                  {h > 17 && (
+                  {showLabel && (
                     <text
                       x={opening ? x - 8 : x + bw + 8}
-                      y={(y0 + y1) / 2 + 5}
+                      y={ly}
                       textAnchor={opening ? "end" : "start"}
                       fontSize={13}
                       fill="var(--muted-foreground)"

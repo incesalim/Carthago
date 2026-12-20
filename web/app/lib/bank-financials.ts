@@ -181,8 +181,22 @@ export function balanceSheetLead(
   totalAssets: RealRead,
   loans: RealRead | null,
   deposits: RealRead | null,
+  locale: "en" | "tr" = "en",
 ): string | null {
   if (totalAssets.nominal == null) return null;
+  if (locale === "tr") {
+    // Turkish puts the percent sign first and uses a decimal comma: +%28,0.
+    const f = (v: number, d = 1) => Math.abs(v).toFixed(d).replace(".", ",");
+    const s = (v: number) => `${v >= 0 ? "+" : "−"}%${f(v)}`;
+    if (totalAssets.cpi == null || totalAssets.real == null) {
+      return `Bilanço nominal olarak yıllık ${s(totalAssets.nominal)} büyüdü; bu çeyreği reele çevirecek TÜFE verisi henüz yok.`;
+    }
+    const head = `Bilanço nominal olarak ${s(totalAssets.nominal)}; yıllık TÜFE %${f(totalAssets.cpi)} ile reel ${s(totalAssets.real)}`;
+    const tail: string[] = [];
+    if (loans?.real != null) tail.push(`krediler reel ${s(loans.real)}`);
+    if (deposits?.real != null) tail.push(`mevduat reel ${s(deposits.real)}`);
+    return tail.length > 0 ? `${head}. ${tail.join(", ").replace(/^k/, "K")}.` : `${head}.`;
+  }
   const sgn = (v: number, d = 1) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(d)}%`;
   if (totalAssets.cpi == null || totalAssets.real == null) {
     return `The balance sheet grew ${sgn(totalAssets.nominal)} year-over-year in nominal lira; the CPI print needed to deflate it is not available for this quarter.`;
