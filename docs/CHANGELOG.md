@@ -6,6 +6,16 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-20 — Figure guard: `9.561` and signed movement rows stop false-failing
+
+The 2026Q3 V1 dry run lost the peer table from all three memos because VAKBN's
+CET1 was printed "9.561" (English, three decimals) and `figuresInProse` reads a
+lone `.` before three digits as Turkish thousands (9561). `ProseFigure` now
+carries the other reading of that one ambiguous form (`alt`), and
+`unsupportedFigures` clears it if either reading is in the data; neither still
+flags. The match is also sign-blind both ways now (AKBNK's NPL movement table,
+collections printed negative, was dropped). Shared with the site bot's guard.
+
 ### 2026-12-20 — Analyst V2 reads the sector first; V1 mix wording follows the sign
 
 The 2026Q1 V1 memos on the bank page called a ~3pp CET1 fall at GARAN and
