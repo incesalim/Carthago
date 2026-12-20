@@ -6,6 +6,19 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-20 — Analyst research loop: break the unchanged-plan fixed point
+
+The first trial with the footnote tools wired (GARAN 2026Q3 consolidated)
+abstained on the turn budget: after 10 tool calls in four turns, the model
+re-sent the same 5-lead plan for 27 turns and never reached the footnotes.
+Each turn is one stateless prompt at temperature 0, and an unchanged plan
+returned the same "plan committed" result, so the prompt barely changed. An
+unchanged plan now gets a "PLAN UNCHANGED" result with a concrete next call
+(first unread statement of the first open lead, plus list_note_tables if not
+yet used); three in a row end the run as `plan_stall` instead of spending the
+remaining turns. The job log also prints the step trace (PR 260), since run
+artifacts are not always retrievable.
+
 ### 2026-12-20 — Note-table continuity: one year reference can vouch, not condemn
 
 Second fleet run: 944 contradicting filings (13,562 verified, 6,062
