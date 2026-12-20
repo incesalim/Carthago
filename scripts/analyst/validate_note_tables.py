@@ -218,9 +218,15 @@ def _key(v: float, div: float = 1.0) -> float:
     return round(a, 2)
 
 
+_GROUP_COLS = ("family", "measure", "context", "portfolio")
+
+
 def _figures(tab, table) -> tuple[dict, dict, dict]:
-    """(current figures per filing, prior figures per filing per printed
-    block, source unit per filing). Figures are kept raw; the key is taken at
+    """(current figures per filing per table group, prior figures per filing
+    per (group, printed block), source unit per filing). A group is the kind
+    of table inside a lane (family / measure / context / portfolio where the
+    lane has one): a prior figure is only looked for in the same kind of
+    table of the earlier filing. Figures are kept raw; the key is taken at
     comparison time, at the coarser unit of the two filings."""
     cols = _cols(tab, table)
     names = [c for c, _ in cols]
@@ -229,16 +235,18 @@ def _figures(tab, table) -> tuple[dict, dict, dict]:
     prior_cols = [c for c in num if c.endswith("_prior") or c.startswith("prior") or c == "prior"]
     has_label = "period_label" in names
     has_unit = "source_unit" in names
-    cur: dict[tuple, list] = defaultdict(list)
+    group = [c for c in _GROUP_COLS if c in names]
+    gsel = ("(" + " || '|' || ".join(f"COALESCE({c}, '')" for c in group) + ")") if group else "''"
+    cur: dict[tuple, dict] = defaultdict(lambda: defaultdict(list))
     pri: dict[tuple, dict] = defaultdict(lambda: defaultdict(list))
     unit: dict[tuple, str | None] = {}
-    sel = (["bank_ticker", "period", "kind", "page", "block_id"]
+    sel = (["bank_ticker", "period", "kind", "page", "block_id", gsel]
            + (["source_unit"] if has_unit else ["NULL"])
            + (["period_label"] if has_label else ["NULL"]) + num)
     for r in tab.execute(f"SELECT {', '.join(sel)} FROM {table}"):
-        b, p, k, pg, blk, u, lab = r[:7]
+        b, p, k, pg, blk, g, u, lab = r[:8]
         unit.setdefault((b, p, k), u)
-        for c, v in zip(num, r[7:]):
+        for c, v in zip(num, r[8:]):
             if v is None or v == 0:
                 continue
             if lab == "prior" and c in prior_cols:
@@ -246,65 +254,69 @@ def _figures(tab, table) -> tuple[dict, dict, dict]:
             # a prior COLUMN on a current row (leverage, OV1 print both
             # periods side by side) is a prior figure as much as a prior table
             if c in prior_cols or lab == "prior":
-                pri[(b, p, k)][(pg, blk)].append(v)
+                pri[(b, p, k)][(g, pg, blk)].append(v)
             else:
-                cur[(b, p, k)].append(v)
+                cur[(b, p, k)][g].append(v)
     return cur, pri, unit
 
 
-def _earlier(period: str) -> list[str]:
-    """The filings a printed prior figure can belong to: last year-end (a
-    balance), the same quarter last year (a flow, year to date), and the
-    previous quarter (leverage, LCR averages print the quarter before)."""
+def _earlier(period: str) -> tuple[list[str], str]:
+    """(the filings a printed prior figure usually belongs to — last
+    year-end for a balance, the same quarter last year for a flow — and the
+    previous quarter, which leverage and LCR averages print)."""
     y, q = int(period[:4]), int(period[-1])
     prev = f"{y - 1}Q4" if q == 1 else f"{y}Q{q - 1}"
-    return list(dict.fromkeys([f"{y - 1}Q4", f"{y - 1}Q{q}", prev]))
+    return list(dict.fromkeys([f"{y - 1}Q4", f"{y - 1}Q{q}"])), prev
 
 
 def continuity(tab: sqlite3.Connection) -> dict[tuple, tuple[int, int, str]]:
-    """{(lane, b, p, k): (prior figures, not found, filings compared)}.
+    """{(lane, b, p, k): (prior figures compared, not found, filings used)}.
 
     Each printed block of prior figures is matched against whichever earlier
-    filing it agrees with best: one note can hold a balance (prior = last
-    year-end) next to a flow (prior = same quarter last year) — GARAN's
-    deposit note prints the maturity table and the interest-expense table
-    side by side — and a single reference filing would call half of it
-    missing."""
+    filing it agrees with best, within the same kind of table: one note can
+    hold a balance (prior = last year-end) next to a flow (prior = same
+    quarter last year) — GARAN's deposit note prints the maturity table and
+    the interest-expense table side by side — and a single reference filing
+    would call half of it missing. A block is judged only when a year-based
+    reference (last year-end or the same quarter last year) prints that kind
+    of table: a 2022 filing has no 2021 to answer to, and a note the earlier
+    filing never printed says nothing about this one. The previous quarter is
+    an extra candidate, never the only one."""
     out = {}
     for lane in lanes(tab):
         cur, pri, unit = _figures(tab, f"bank_audit_{lane}_full")
         cache: dict[tuple, Counter] = {}
 
-        def there(b, other, k, div):
-            key = (b, other, k, div)
+        def there(b, other, k, g, div):
+            key = (b, other, k, g, div)
             if key not in cache:
-                cache[key] = Counter(_key(v, div) for v in cur.get((b, other, k), ()))
+                cache[key] = Counter(_key(v, div) for v in cur.get((b, other, k), {}).get(g, ()))
             return cache[key]
 
         for (b, p, k), blocks in pri.items():
-            n = sum(len(v) for v in blocks.values())
-            if n < CONTINUITY_MIN_FIGURES:
-                continue
-            found, used = 0, Counter()
-            ran = False
-            for vals in blocks.values():
-                best = (0, None)
-                for other in _earlier(p):
-                    if len(cur.get((b, other, k), ())) < CONTINUITY_MIN_FIGURES:
-                        continue
-                    ran = True
+            years, prev = _earlier(p)
+            n = found = 0
+            used: Counter = Counter()
+            for (g, _pg, _blk), vals in blocks.items():
+                refs = [o for o in years if cur.get((b, o, k), {}).get(g)]
+                if not refs:
+                    continue
+                if cur.get((b, prev, k), {}).get(g) and prev not in refs:
+                    refs.append(prev)
+                best = (-1, None)
+                for other in refs:
                     div = max(UNIT_SCALE.get(unit.get((b, p, k)) or "bin", 1),
                               UNIT_SCALE.get(unit.get((b, other, k)) or "bin", 1))
                     mine = Counter(_key(v, div) for v in vals)
-                    ref = there(b, other, k, div)
+                    ref = there(b, other, k, g, div)
                     f = sum(min(c, ref[v]) for v, c in mine.items())
-                    if best[1] is None or f > best[0]:
+                    if f > best[0]:
                         best = (f, other)
+                n += len(vals)
                 found += best[0]
-                if best[1]:
-                    used[best[1]] += len(vals)
-            if ran:
-                out[(lane, b, p, k)] = (n, n - found, "/".join(sorted(used)) or "-")
+                used[best[1]] += len(vals)
+            if n >= CONTINUITY_MIN_FIGURES:
+                out[(lane, b, p, k)] = (n, n - found, "/".join(sorted(used)))
     return out
 
 

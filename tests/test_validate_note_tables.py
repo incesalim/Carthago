@@ -97,11 +97,11 @@ def test_continuity_matches_each_block_to_its_own_filing_and_unit(mod, monkeypat
     t.execute("INSERT INTO bank_audit_document_tables VALUES ('B','2025Q2','unconsolidated')")
     for lab, d, m, tot in (("I1", 1.0, 2.0, 3.0), ("I2", 4.0, 5.0, 9.0)):
         t.execute("INSERT INTO bank_audit_deposit_maturity_full VALUES "
-                  "('B','2025Q2','unconsolidated',0,'balance','current',NULL,1,?,NULL,0,'total',?,1,1,'bin')",
+                  "('B','2025Q2','unconsolidated',0,'interest_expense','current',NULL,1,?,NULL,0,'total',?,1,1,'bin')",
                   (lab, tot))
         for band, v in (("demand", d), ("m1", m)):
             t.execute("INSERT INTO bank_audit_deposit_maturity_full VALUES "
-                      "('B','2025Q2','unconsolidated',0,'balance','current',NULL,1,?,NULL,0,?,?,1,1,'bin')",
+                      "('B','2025Q2','unconsolidated',0,'interest_expense','current',NULL,1,?,NULL,0,?,?,1,1,'bin')",
                       (lab, band, v))
     t.execute("DELETE FROM bank_audit_deposit_maturity_full WHERE period='2026Q2'")
     # 2026Q2 printed in millions: year-end balances rounded to the million
