@@ -28,6 +28,11 @@ on:
         type: choice
         options: [unconsolidated, consolidated]
         default: unconsolidated
+      lead_model:
+        description: "Research-loop lead (a member of the loop's chain); empty = default (deepseek-v4-flash)."
+        type: choice
+        options: ["", "openrouter/gpt-5.6-luna-pro", "cerebras/gpt-oss-120b", "groq/openai/gpt-oss-120b"]
+        default: ""
       scout_only:
         description: "Run only the deterministic scout (no LLM)."
         type: boolean
@@ -36,8 +41,11 @@ on:
 permissions:
   contents: read
 
+# Own group, not bddk-audit: this job only READS R2 snapshots (object puts are
+# atomic) and writes artifacts, and holding bddk-audit queued the site deploy
+# behind it (the same trap build-analyst-tables hit, PR 255).
 concurrency:
-  group: bddk-audit
+  group: analyst-research
   queue: max
   cancel-in-progress: false
 
@@ -130,6 +138,7 @@ jobs:
           PERIOD: ${{ inputs.period }}
           KIND: ${{ inputs.kind }}
           MODE: ${{ inputs.scout_only && '--scout' || '--research' }}
+          ANALYST_RESEARCH_LEAD: ${{ inputs.lead_model }}
         run: |
           IFS=',' read -ra TICKERS <<< "$BANKS"
           for t in "${TICKERS[@]}"; do
