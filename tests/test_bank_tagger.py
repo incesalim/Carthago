@@ -1,22 +1,18 @@
 """Pure-logic tests for src/news/bank_tagger.py (no network).
 
-Covers the Turkish collision traps the alias map is designed around, the
-title/summary precedence, and retag_all's diff semantics (idempotence,
-stale-tag deletion + d1_pending_deletes outbox).
+Covers the Turkish collision traps the alias map is designed around and the
+title/summary precedence.
 """
 from __future__ import annotations
 
 import json
-import sqlite3
 from pathlib import Path
 
 from src.news.bank_tagger import (
     DEFAULT_ALIASES,
     load_aliases,
     match_banks,
-    retag_all,
 )
-from src.news.schema import init_schema
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -121,60 +117,3 @@ def test_alias_file_keys_match_canonical_bank_universe():
 def test_default_aliases_in_sync_with_json():
     # DEFAULT_ALIASES is the hand-maintained fallback (press.py convention).
     assert load_aliases() == DEFAULT_ALIASES
-
-
-# ----------------------------------------------------------------- retag_all
-
-def _mem_db() -> sqlite3.Connection:
-    conn = sqlite3.connect(":memory:")
-    init_schema(conn)
-    return conn
-
-
-def _insert_item(conn, source, ext_id, title, summary=None):
-    conn.execute(
-        "INSERT OR REPLACE INTO news_items"
-        " (source, external_id, published_at, title, summary, url, language)"
-        " VALUES (?, ?, '2026-07-01T00:00:00+00:00', ?, ?, 'https://x', 'tr')",
-        (source, ext_id, title, summary),
-    )
-
-
-def test_retag_all_tags_and_is_idempotent():
-    conn = _mem_db()
-    _insert_item(conn, "press", "a1", "Akbank'tan yeni kredi paketi")
-    _insert_item(conn, "google_news", "g1", "Piyasalar güne yatay başladı",
-                 "Halkbank hisseleri yükseldi")
-    _insert_item(conn, "kap", "k1", "Akbank finansal rapor")  # kap: never tagged
-
-    stats = retag_all(conn)
-    assert stats["added"] == 2 and stats["removed"] == 0
-    rows = conn.execute(
-        "SELECT source, external_id, ticker, matched_in FROM news_item_banks"
-        " ORDER BY source"
-    ).fetchall()
-    assert rows == [
-        ("google_news", "g1", "HALKB", "summary"),
-        ("press", "a1", "AKBNK", "title"),
-    ]
-
-    # Second run: nothing changes, nothing rewritten (no fetched_at churn).
-    stats2 = retag_all(conn)
-    assert stats2["added"] == 0 and stats2["removed"] == 0
-
-
-def test_retag_all_removes_stale_tags_via_outbox():
-    conn = _mem_db()
-    _insert_item(conn, "press", "a1", "Akbank'tan yeni kredi paketi")
-    retag_all(conn)
-
-    # The item disappears (e.g. its outlet was removed from press_feeds.json).
-    conn.execute("DELETE FROM news_items WHERE source='press' AND external_id='a1'")
-    stats = retag_all(conn)
-    assert stats["removed"] == 1
-    assert conn.execute("SELECT COUNT(*) FROM news_item_banks").fetchone()[0] == 0
-    outbox = [r[0] for r in conn.execute("SELECT sql FROM d1_pending_deletes")]
-    assert outbox == [
-        "DELETE FROM news_item_banks WHERE source='press'"
-        " AND external_id='a1' AND ticker='AKBNK';"
-    ]

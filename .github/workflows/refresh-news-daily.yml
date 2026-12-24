@@ -117,7 +117,7 @@ jobs:
           print(f"Backed up {len(rows)} bodies -> R2 {key} ({size/1e6:.2f} MB)")
           PY
 
-      - name: Sync news (KAP + TCMB + BDDK + Resmî Gazete + press + Google News)
+      - name: Sync news (KAP + TCMB + BDDK + Resmî Gazete)
         # Forwarded via env (never interpolated into the command line) so the
         # dispatch input is passed as one quoted argument and can't inject shell.
         env:

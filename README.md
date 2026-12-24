@@ -153,6 +153,7 @@ carthago/
 └── .github/workflows/              ← 31 workflows — every scheduled job + every manual backfill
     ├── refresh-evds-daily.yml      ← Sun-Fri 05 UTC: daily-frequency EVDS → D1
     ├── refresh-news-daily.yml      ← daily 04 UTC: KAP/TCMB/BDDK news → D1
+    ├── refresh-news-feed.yml       ← weekdays hourly: /news headlines → D1
     ├── refresh-bddk-bulletins.yml  ← month edges + Fridays: BDDK bulletins → D1
     ├── refresh-data.yml            ← Sat 03 UTC: full refresh (BDDK + EVDS + satellites) → D1
     ├── refresh-audit.yml           ← filing windows daily: acquire + extract + one D1 batch
@@ -172,6 +173,7 @@ carthago/
 |---|---|---|
 | **EVDS daily refresh** | Sun–Fri 05:00 UTC | `refresh-evds-daily.yml` (daily/workday series only) |
 | **News refresh** | Daily 04:00 UTC | `refresh-news-daily.yml` → `news_items` |
+| **News headlines** | Weekdays hourly, 08:35–20:35 Turkey time | `refresh-news-feed.yml` → `news_feed` (dispatched by the web Worker's cron trigger) |
 | **BDDK bulletins** | First/last five days + Friday publication window | `refresh-bddk-bulletins.yml` (no EVDS/audit) |
 | **Full weekly refresh** | Saturday 03:00 UTC | `refresh-data.yml` (BDDK + EVDS + TBB/TKBB + KAP + TEFAS + Faaliyet + D1 push) |
 | **Audit-report arrival** | Daily in quarterly filing windows | `refresh-audit.yml` — discover → R2 → extract/validate/coverage → one D1 batch → snapshot; quiet checks write nothing |

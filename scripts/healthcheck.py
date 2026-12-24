@@ -59,7 +59,13 @@ THRESHOLDS = [
     # genuine publishing break, which `downloaded_at` never could. 120h survives
     # a normal long weekend.
     ("evds", "EVDS rates/FX", 120),
-    ("news", "News", 48),
+    # 120h, not the 48h it carried while press feeds landed here: since
+    # 2026-12-24 news_items holds official documents only and unchanged rows are
+    # not re-stamped, so a long weekend without a filing is normal.
+    ("news", "News", 120),
+    # The /news headline lane stamps checked_at on every run, news or not. The
+    # thinnest stretch is the weekend, one run a day.
+    ("news_feed", "News feed", 36),
     # Checked on the latest DATA date (not downloaded_at, which refreshes even
     # when TEFAS publishes nothing) so publishing breaks are caught. 240h, not
     # the 120h it carried until 2026-11-27. That limit was written for a daily
@@ -93,6 +99,7 @@ SQL = (
     "(SELECT MAX(downloaded_at) FROM weekly_series) AS weekly,"
     "(SELECT MAX(period_date) FROM evds_series) AS evds,"
     "(SELECT MAX(fetched_at) FROM news_items) AS news,"
+    "(SELECT MAX(checked_at) FROM news_feed_sources) AS news_feed,"
     "(SELECT MAX(date) FROM tefas_manager_daily) AS tefas,"
     "(SELECT MAX(extracted_at) FROM bank_audit_extractions) AS audit,"
     "(SELECT COUNT(*) FROM bank_audit_extractions WHERE success=0) AS audit_failed"

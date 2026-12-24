@@ -1,22 +1,19 @@
-"""News / qualitative-data sync — pull KAP + TCMB + BDDK + press into SQLite.
+"""News / qualitative-data sync — pull KAP + TCMB + BDDK + Resmî Gazete into SQLite.
 
 After this runs, scripts/push_to_d1.py syncs the new news_items rows to D1.
 Designed for the GitHub Actions cron — no laptop dependency.
 
-Sources: kap/tcmb/bddk are primary regulator + disclosure feeds; `press`
-aggregates banking-sector journalism from TR financial-media RSS feeds
-(data/news/press_feeds.json) — see src/news/sources/press.py.
+These rows feed /regulation, /actions and the earnings calendar. The headline
+feed on /news is a separate lane: scripts/sync_news_feed.py.
 
 Usage:
   python scripts/sync_news.py                # all sources
   python scripts/sync_news.py --kap-only     # for ad-hoc debugging
-  python scripts/sync_news.py --press-only   # just the media feeds
   python scripts/sync_news.py --kap-days 7   # smaller KAP window
 """
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sqlite3
 import sys
@@ -37,9 +34,8 @@ from src.news.loader import (  # noqa: E402
 from src.earnings.from_kap import events_from_kap  # noqa: E402
 from src.earnings.loader import upsert_events  # noqa: E402
 from src.earnings.schema import init_schema as init_earnings_schema  # noqa: E402
-from src.news.bank_tagger import retag_all  # noqa: E402
 from src.news.schema import init_schema  # noqa: E402
-from src.news.sources import bddk, google_news, kap, press, resmi_gazete, tcmb  # noqa: E402
+from src.news.sources import bddk, kap, resmi_gazete, tcmb  # noqa: E402
 from src.news.translate import store_official_tcmb  # noqa: E402
 
 DB_PATH = REPO_ROOT / "data" / "bddk_data.db"
@@ -50,17 +46,11 @@ def main():
     ap.add_argument("--kap-only", action="store_true")
     ap.add_argument("--tcmb-only", action="store_true")
     ap.add_argument("--bddk-only", action="store_true")
-    ap.add_argument("--press-only", action="store_true")
-    ap.add_argument("--google-only", action="store_true")
     ap.add_argument("--rg-only", action="store_true", help="just the Resmî Gazete")
     ap.add_argument("--rg-days", type=int, default=3,
                     help="Resmî Gazete look-back in days, today included (default 3: "
                          "a weekend plus one missed run). Wider is a backfill; "
                          "unchanged rows are not rewritten")
-    ap.add_argument("--google-max-decode", type=int, default=google_news.MAX_DECODE_PER_RUN,
-                    help="Cap on Google News redirect-token decodes per run "
-                         f"(default {google_news.MAX_DECODE_PER_RUN}); the rest "
-                         "are picked up on subsequent runs")
     # 7, not the 90 it read until 2026-08-16 — and that is a reduction in name
     # only. KAP caps a byCriteria response at 2000 rows without saying so, so
     # "90" was served about a week and the daily lane had silently been running
@@ -98,11 +88,10 @@ def main():
     with sqlite3.connect(str(DB_PATH)) as conn:
         init_schema(conn)
 
-    only_one = (args.kap_only or args.tcmb_only or args.bddk_only
-                or args.press_only or args.google_only or args.rg_only)
+    only_one = args.kap_only or args.tcmb_only or args.bddk_only or args.rg_only
 
     t0 = time.time()
-    totals = {"kap": 0, "tcmb": 0, "bddk": 0, "press": 0, "google_news": 0, "resmigazete": 0}
+    totals = {"kap": 0, "tcmb": 0, "bddk": 0, "resmigazete": 0}
 
     if not only_one or args.kap_only:
         print("[kap] fetching...")
@@ -195,68 +184,6 @@ def main():
             except Exception:  # noqa: BLE001 — an alert must not end the sync
                 pass
 
-    if not only_one or args.press_only:
-        print("[press] fetching...")
-        try:
-            items = press.fetch()
-            with sqlite3.connect(str(DB_PATH)) as conn:
-                init_schema(conn)
-                upsert_items(conn, items)
-                # Self-heal: drop stored items from outlets no longer in
-                # press_feeds.json (e.g. Hürriyet, removed for a stale feed).
-                # Keeps the snapshot from re-pushing them; the matching D1 rows
-                # are deleted once by hand (the D1 push is insert-only).
-                purged = _delete_unconfigured_press(conn)
-            totals["press"] = len(items)
-            print(f"[press] upserted {len(items):>4d} banking-sector press items"
-                  + (f"; purged {purged} rows from removed feeds" if purged else ""))
-        except Exception as e:
-            print(f"[press] FAILED: {type(e).__name__}: {e}", flush=True)
-
-    if not only_one or args.google_only:
-        print("[google] fetching...")
-        try:
-            # news_items is the decode cache: skip items already resolved to a
-            # real publisher URL, so we only ever decode new (or still-google)
-            # links and never clobber a good URL.
-            with sqlite3.connect(str(DB_PATH)) as conn:
-                init_schema(conn)
-                decoded_ids = {
-                    row[0] for row in conn.execute(
-                        "SELECT external_id FROM news_items WHERE source = 'google_news' "
-                        "AND url NOT LIKE 'https://news.google.com/%'"
-                    )
-                }
-            items = google_news.fetch(decoded_ids=decoded_ids, max_decode=args.google_max_decode)
-            with sqlite3.connect(str(DB_PATH)) as conn:
-                init_schema(conn)
-                upsert_items(conn, items)
-                # Self-heal: drop google_news rows whose outlet is now also a
-                # press feed (added after the item was stored), so the same
-                # outlet isn't shown on both tabs.
-                purged = _delete_overlapping_google(conn)
-            totals["google_news"] = len(items)
-            print(f"[google] upserted {len(items):>4d} google-news items"
-                  + (f"; purged {purged} rows now covered by press" if purged else ""))
-        except Exception as e:
-            print(f"[google] FAILED: {type(e).__name__}: {e}", flush=True)
-
-    # Bank tagging: match press/google items to the bank(s) they mention
-    # (news_item_banks junction → per-bank "In the News"). Pure
-    # reclassification over local rows — no network (earnings pattern).
-    # Full pass every run, so bank_aliases.json edits apply retroactively.
-    if not only_one or args.press_only or args.google_only:
-        print("[tags] tagging press/google items with bank mentions...")
-        try:
-            with sqlite3.connect(str(DB_PATH)) as conn:
-                init_schema(conn)
-                stats = retag_all(conn)
-            print(f"[tags] {stats['tags']} bank tags on {stats['tagged_items']} "
-                  f"of {stats['items']} items "
-                  f"(+{stats['added']} / -{stats['removed']} this run)")
-        except Exception as e:
-            print(f"[tags] FAILED: {type(e).__name__}: {e}", flush=True)
-
     # Body backfill — incremental: only fetch detail pages for rows that
     # don't yet have a body cached. Cheap on first run after the column
     # was added, near-free on every subsequent run.
@@ -284,7 +211,7 @@ def main():
     elapsed = time.time() - t0
     print(f"\ntotal: {sum(totals.values())} items in {elapsed:.1f}s "
           f"(kap={totals['kap']} tcmb={totals['tcmb']} bddk={totals['bddk']} "
-          f"press={totals['press']} resmigazete={totals['resmigazete']})")
+          f"resmigazete={totals['resmigazete']})")
 
 
 def _backfill_bodies(source: str, fetcher, workers: int, limit: int | None,
@@ -321,56 +248,6 @@ def _backfill_bodies(source: str, fetcher, workers: int, limit: int | None,
             else:
                 fail += 1
     print(f"[{source}-body] ok={ok} fail={fail}")
-
-
-def _delete_unconfigured_press(conn: sqlite3.Connection) -> int:
-    """Delete press rows whose outlet (stored in `category`) is no longer an
-    enabled feed in press_feeds.json. Mirrors _delete_bddk_noise: the scraper
-    already stops fetching the removed feed; this purges anything stored before
-    the removal so it never re-pushes."""
-    keep = press.enabled_outlets()
-    rows = conn.execute(
-        "SELECT external_id, category FROM news_items WHERE source = 'press'"
-    ).fetchall()
-    to_delete = [ext_id for ext_id, outlet in rows if (outlet or "") not in keep]
-    if not to_delete:
-        return 0
-    conn.executemany(
-        "DELETE FROM news_items WHERE source = 'press' AND external_id = ?",
-        [(eid,) for eid in to_delete],
-    )
-    conn.commit()
-    return len(to_delete)
-
-
-def _delete_overlapping_google(conn: sqlite3.Connection) -> int:
-    """Delete google_news rows whose publisher host is now covered by a press
-    feed. The scraper already skips these hosts for new items; this purges
-    anything stored before the press feed was added, so an outlet never appears
-    on both /news and /news/google."""
-    hosts = {google_news._host(u) for u in press.feed_urls()}
-    hosts.discard(None)
-    if not hosts:
-        return 0
-    rows = conn.execute(
-        "SELECT external_id, raw_json FROM news_items WHERE source = 'google_news'"
-    ).fetchall()
-    to_delete = []
-    for ext_id, raw in rows:
-        try:
-            host = (json.loads(raw) or {}).get("host") if raw else None
-        except (json.JSONDecodeError, TypeError):
-            host = None
-        if host and host in hosts:
-            to_delete.append(ext_id)
-    if not to_delete:
-        return 0
-    conn.executemany(
-        "DELETE FROM news_items WHERE source = 'google_news' AND external_id = ?",
-        [(eid,) for eid in to_delete],
-    )
-    conn.commit()
-    return len(to_delete)
 
 
 def _retire_english_tcmb(conn: sqlite3.Connection) -> int:

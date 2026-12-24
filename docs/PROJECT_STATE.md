@@ -81,6 +81,7 @@ rule or absent-to-zero substitution was needed.
 | `tcmb_card_rate_caps` | TCMB's table of maximum credit-card / overdraft-account interest rates | 2026-01 → current (the page carries the current year) | one row per effective month × currency (`TL`/`FX`) × tier × rate kind (`reference`, `contractual`, `late_payment`); percent per month. The debt-band thresholds are values on the row (`tier_floor_tl`, `tier_ceiling_tl`), read from the header. A cut shows as dated changes: 2026-12-01 lowered all eleven |
 | `bddk_province_stats` | BDDK FinTürk (bddk.org.tr/BultenFinTurk) | 2007-12 → present (loads on the first Saturday refresh after 2026-12-11) | quarterly; one row per quarter × province (81 + 'abroad') × bank group (sector, deposit, dev_inv, participation, state, private, foreign). Loans, deposits, retail credit, 10 sector loans with NPL and non-cash, branches, per-capita figures, gold. Money in **thousand TL**; per-capita in TL. Each quarter must pass BDDK's own identities (row sums, both group splits, FinTürk's printed ratios) before it is written; compare-before-write. Feeds the Regions page |
 | `regulation_briefings` | BDDK/TCMB regulation text → weekly LLM summary (`deepseek-v4-flash` via OpenRouter by default; `BRIEFING_LLM`) | weekly (Sun 06:00 UTC cron) | one briefing row per run. **Since 2026-07-13 it no longer supplies any figure on `/regulation`** — the corridor and reserve ratios are compiled from `news_items.body_text` + EVDS and reconciled, so no model-set figure reaches the page. ⚠️ That is now **this lane's own choice**, not a repo-wide rule — "No LLM sets a number" was reversed 2026-08-03 (see AGENTS.md); the briefing's `find_contradictions()` gate and the compiled-figure design stand until this lane decides otherwise. The briefing supplies **editorial coverage only**: the categories the band does not model (licensing, payments, structure). Two categories stay unsourced by design — see [regulation_followups.md](regulation_followups.md) |
+| `news_feed` / `news_feed_sources` | KAP, TCMB (EVDS weekly series + announcements), BDDK, Resmî Gazete, Bloomberg HT / Dünya / AA headlines (`sync_news_feed.py`, migration 0063) | 2026-12-24 → · weekdays hourly | one row per headline (`has_time=0` when the source gives a date only) / one row per source with its last answer. Lives only in D1: no staging copy, no R2 snapshot |
 | `regulation_rule_reads` | TCMB rule releases (Turkish) → DeepSeek extraction + gate failures + the parser's reading (`extract_regulation_rules.py --store`, migration 0062) | daily (`refresh-news-daily.yml`), only new or changed releases | one row per release. A **model-set figure can reach `/regulation`** here, by this lane's choice: only where the parser has none and the reading passed every gate (literal number, continuity, shape), and marked as a model reading; where both read a figure the page shows the parser's and marks agreement or flags the disagreement (Telegram alert) |
 | `bank_audit_balance_sheet` (assets / liabilities / off-balance) | BRSA quarterly PDFs | 2022-Q1 → 2026-Q3 | per-bank |
 | `bank_audit_profit_loss` | BRSA quarterly PDFs | same | per-bank |
@@ -1349,6 +1350,7 @@ concurrency group), so audit failures can't stall the bulletin pipeline:
 - `.github/workflows/backfill-tefas.yml` — manual dispatch only. Resumable ~5-year TEFAS history backfill (the API rejects start dates older than 5 years; 28-day windows, rate-limited ≈2–2.5 h; re-dispatch with the same `from` to resume — completed windows are skipped via `tefas_fetch_log`).
 - `.github/workflows/repair-loans-zeros.yml` — manual dispatch only, `dry_run=true` by default. Repairs the falsy-`or` zero loss in `loans` (see `scripts/repair_loans_zeros.py`): a reported 0 was discarded and stored NULL in the five `or`-chained columns. Re-derives from `raw_api_responses` (no re-fetch) — ~44k cells / ~30k rows measured. Idempotent: fills NULLs only, and refuses to overwrite a non-NULL value that disagrees with the raw JSON (that would be a different defect, and it reports rather than rewrites). Stamps `downloaded_at` on changed rows only so the D1 push stays scoped. Scraper fixed 2026-08-01 (`first_val`), guarded by `tests/test_bddk_api_scraper.py`.
 - `.github/workflows/backfill-nonbank.yml` — manual dispatch only. One-time historical backfill of the non-bank sector lane (leasing/factoring/financing) from `from_year` (default 2020 = banking-aggregate horizon) → now (~5–10 min). The incremental refresh rides the Saturday `refresh-data.yml` non-critical `update_nonbank.py` step; this workflow is only for the initial history load. Apply migration 0013 (via a `web/**` deploy) before dispatching.
+- `.github/workflows/refresh-news-feed.yml` — hourly on weekdays (dispatched by the web Worker's cron trigger, GitHub's own schedule being hours late) plus a daily 09:00 UTC run. `scripts/sync_news_feed.py` → `news_feed`, `news_feed_sources`. Own `news-feed` group; no snapshot.
 - `.github/workflows/refresh-presentations-weekly.yml` — Sat 06:00 UTC. `scripts/update_presentations.py` → `bank_earnings` (IR presentation decks) → D1 (`--only-tables=bank_earnings`). Bulletin lane (`bddk-pipeline` group), rides the shared snapshot. Tier-1 results filings instead ride the daily `refresh-news-daily.yml` (classified in `sync_news.py`). Apply migration 0015 (via a `web/**` deploy) before the first push.
 - `.github/workflows/refresh-transcripts-weekly.yml` — **Sat 07:00 UTC (scheduled 2026-12-14).** `scripts/update_transcripts.py` → `bank_call_transcripts` (earnings-call transcripts for the 8 listed banks that hold an English call) → D1 (`--only-tables=bank_call_transcripts`). Bulletin lane (`bddk-pipeline` group), rides the shared snapshot. The cron had been held back since the 2026-08-01 freeze (a new workflow is born enabled and `gh workflow disable` leaves no trace in git); with the freeze lifted, a scheduled run always pushes and a manual run pushes unless `push` is turned off. **Source outage (found 2026-12-20):** alphaspread has answered 403 to every bank since Aug 2026 (latest stored call 2026Q2) while the job stayed green; since 2026-12-20 the script exits 2 when the index is unreachable for half or more of the banks in scope, so the run goes red (and alerts) until a new source is wired. Alerts on failure. Inputs use an explicit `ALL`/`NONE` bank sentinel (a blank dispatch input arrives as the default, not empty).
 - `.github/workflows/refresh-advertised-rates.yml` — Mon 06:00 UTC. `python -m src.rates.scraper` → `bank_advertised_rates` → D1 (`--only-tables=bank_advertised_rates`). Bulletin lane (`bddk-pipeline` group), rides the shared snapshot (re-gzips it explicitly — this lane doesn't run `refresh.py`, which is what VACUUMs+gzips for the other refresh workflows). Migration 0023 applies via the `web/**` deploy that ships it.
@@ -2452,26 +2454,18 @@ A qualitative-data layer feeds four tabs from the `news_items` table
   its own "Payment licences" tab. PDF-only acts have no readable issuer, so for
   them the title is the only evidence. Per-bank KAP disclosures surface on each
   bank's page.
-- **/news** (Sector Press) — banking-sector *journalism* aggregated from TR
-  financial-media RSS feeds (Bloomberg HT, Dünya, Ekonomim, AA, NTV) via
-  `src/news/sources/press.py`, keyword-filtered to banking-relevant items
-  (`source='press'`). Feed list is hand-edited in `data/news/press_feeds.json`.
-  Only headline + link + snippet are stored (no full body); cards link out.
-  Removing a feed there purges its stored items on the next cron (a one-time
-  manual D1 delete clears what was already pushed). Hürriyet was dropped — its
-  RSS froze a stale Oct-2024 block.
-- **/news/google** (Google News) — the long tail of regional/trade outlets, via
-  topic-scoped Google News *search* RSS feeds (`src/news/sources/google_news.py`,
-  `source='google_news'`; topics in `data/news/google_news_topics.json`). Reuses
-  the press banking-relevance filter; publisher names come from the RSS
-  `<source url>` tag, and outlets already on /news are skipped (no duplicates).
-  Google News links are `news.google.com` redirect tokens — resolved to real
-  publisher URLs via the `googlenewsdecoder` library, **serially and only for
-  new items** (Google 429s parallel/volume decoding). `news_items` is the decode
-  cache: a stable id from the RSS `<guid>` means each run only decodes the
-  handful of new items (capped by `--google-max-decode`, default 60), so the
-  rate-limit never bites; a decode failure keeps the still-clickable google link
-  and retries next run.
+- **/news** — the headline feed (`news_feed`, migration 0063; built 2026-12-24,
+  `src/news/feed/` + `scripts/sync_news_feed.py`, `refresh-news-feed.yml`). One
+  line per event with its time and source, linked to the original. Official
+  sources first: KAP (the banks' own filings minus the mechanical ones, plus
+  other companies' credit events: restructuring, konkordato, ratings, defaults;
+  rules in `kap_rules.py`), TCMB's weekly reserves and non-resident flows as
+  fixed-template lines from EVDS, TCMB / BDDK announcements, Resmî Gazete banking
+  acts. Press is **headline + link only** (Bloomberg HT, Dünya, AA;
+  `data/news/press_feeds.json`): no snippet is stored, because Bloomberg HT's and
+  AA's terms ask for permission. Ekonomim and NTV were dropped the same day.
+  No model writes or picks a line. `news_feed_sources` holds when each source
+  last answered.
 - **/actions** — the banks' own **KAP filings** (`source='kap'`), **classified by
   the act each records** rather than shown reverse-chronologically. Replaces the old
   `/earnings` (a link directory) and `/disclosures` (a raw feed, 27% of it
@@ -2489,20 +2483,19 @@ A qualitative-data layer feeds four tabs from the `news_items` table
   amount/ISIN/maturity/coupon fields live on the detail form, `body_text` is empty), so
   the page **counts acts; it does not measure them**. Same items still surface on
   `/banks/[ticker]` via `news_item_banks`.
-- **Per-bank tagging** (`news_item_banks`, migration 0018) — a sync_news
-  post-step (`src/news/bank_tagger.py`, pure-local like the earnings
-  classifier) matches every press/google item's title+summary against a
-  hand-curated alias map (`data/news/bank_aliases.json`, 31 canonical
-  tickers) and writes one junction row per article × bank — Yahoo-Finance
-  style per-ticker news, deterministic regex, no LLM. Turkish collision
-  traps are encoded as match modes: prefix aliases catch agglutinative
-  suffixes ("garanti bankas" → Bankası'nın) while word-bounded aliases stop
-  "teb"→tebliğ, "ing"→İngiltere, "yapı kredi"→yapı kredisi; matching is
-  dotless-ı-folded so ASCII caps ("ING", "GARANTI") still hit. The full
-  corpus is retagged every run (alias edits apply retroactively; removals
-  propagate via the `d1_pending_deletes` outbox). Surfaces as an
-  "In the News" section on `/banks/[ticker]` (`pressNewsByBank`) and bank
-  chips on /news + /news/google cards.
+- **Per-bank tagging** — `src/news/bank_tagger.py` matches a press headline and
+  its summary against a hand-curated alias map (`data/news/bank_aliases.json`, 31
+  canonical tickers), deterministic regex, no LLM; the tickers are stored on the
+  `news_feed` row (`bank_tickers`). KAP lines take the filer. Turkish collision
+  traps are encoded as match modes: prefix aliases catch agglutinative suffixes
+  ("garanti bankas" → Bankası'nın) while word-bounded aliases stop "teb"→tebliğ,
+  "ing"→İngiltere, "yapı kredi"→yapı kredisi; matching is dotless-ı-folded so
+  ASCII caps ("ING", "GARANTI") still hit. An alias edit applies to new lines
+  only. `news_item_banks` (migration 0018) and the `press` / `google_news` rows
+  of `news_items` are history: nothing writes them since 2026-12-24.
+- **Google News** (`source='google_news'`, /news/google) was removed on
+  2026-12-24: its links stopped resolving to publishers (0 of 60 in every run
+  since 29 Oct 2026) and the feed is licensed for personal use only.
 
 A separate **earnings lane** (`bank_earnings` table, migration 0015,
 `src/earnings/`) feeds the **"Results season"** section of **/actions** (the
