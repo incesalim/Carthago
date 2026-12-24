@@ -84,7 +84,7 @@ ended hand-binding a new quarter bank by bank.
 | **TKBB participation digital** | `src/tkbb/` | Python — TKBB Veri Peteği (Turboard JSON API) → `tkbb_digital_stats`, `tkbb_acquisition_stats` |
 | **TEFAS fund market** | `src/tefas/` | Python — rate-limited tefas.gov.tr JSON client → per-day sector aggregates in `tefas_*` (per-fund rows not persisted) |
 | **KAP ownership** | `src/kap/` | Python — KAP Genel Bilgi Formu §5 + §7 → `kap_ownership` (weekly full replace) |
-| **News + regulations** | `src/news/` | Python — KAP / TCMB / BDDK / press / Google News → `news_items`; free-LLM clients (`free_llm.py`, `kimi.py`) for "The Read" + `regulation_briefings` |
+| **News + regulations** | `src/news/` | Python — KAP / TCMB / BDDK → `news_items`, headlines incl. press → `news_feed`; free-LLM clients (`free_llm.py`, `kimi.py`) for "The Read" + `regulation_briefings` |
 | **Earnings calendar** | `src/earnings/` | Python — KAP results filings + IR presentation decks → `bank_earnings` |
 | **Franchise (annual reports)** | `src/faaliyet/` | Python — Faaliyet Raporu PDFs → `faaliyet_franchise`, `faaliyet_extractions` |
 | **Non-bank lenders** | `src/nonbank/` | Python — BDDK non-bank monthly bulletin → `nonbank_balance_sheet` |
@@ -185,7 +185,8 @@ policy/funding rates and sterilization current within 24h. Weekly, monthly and
 quarterly EVDS series are polled by Saturday's full refresh. Every unrelated
 `refresh.py` lane is explicitly skipped, and a byte-stable DB result skips the
 D1 push and R2 upload. A separate daily job, `refresh-news-daily.yml` (04:00 UTC),
-refreshes `news_items`.
+refreshes `news_items`; the /news headlines are their own light lane
+(`refresh-news-feed.yml`, hourly on weekdays, straight to D1 with no snapshot).
 
 ### BDDK bulletins — `.github/workflows/refresh-bddk-bulletins.yml`
 Isolated BDDK-only refresh (`--skip-evds`, no audit), split by schedule via

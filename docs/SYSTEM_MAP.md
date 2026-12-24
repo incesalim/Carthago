@@ -93,7 +93,7 @@ One package per lane. A package holds the source client/parser/extractor; its
 | `src/kap/` | KAP ownership form §5/§7 | `kap_ownership` | `update_kap_ownership.py` |
 | `src/tefas/` | TEFAS fund market (sector aggregates; per-fund rows not persisted) | `tefas_manager_daily`, `tefas_category_daily`, `tefas_allocation_daily`, `tefas_top_funds` | `update_tefas.py` |
 | `src/tuik/` | TÜİK detail series EVDS lacks | `evds_series` as `TUIK.*` | `update_tuik.py` |
-| `src/news/` | KAP/TCMB/BDDK/press news, regulation briefing, "The Read" | `news_items`, `news_item_banks`, `regulation_briefings`, `read_headlines` | `sync_news.py`, `summarize_regulations.py`, `generate_read_headlines.py` |
+| `src/news/` | Headline feed, KAP/TCMB/BDDK news, regulation briefing, "The Read" | `news_feed`, `news_feed_sources`, `news_items`, `regulation_briefings`, `read_headlines` | `sync_news_feed.py`, `sync_news.py`, `summarize_regulations.py`, `generate_read_headlines.py` |
 | `src/earnings/` | Results calendar + IR presentation decks | `bank_earnings` | `update_presentations.py` |
 | `src/transcripts/` | Earnings-call transcripts | `bank_call_transcripts` | `update_transcripts.py` |
 | `src/faaliyet/` | Annual-report (Faaliyet) franchise stats | `faaliyet_franchise`, `faaliyet_extractions` | `update_faaliyet.py` |
@@ -146,7 +146,7 @@ Grouped by purpose:
 
 | Family | Trigger | Examples |
 |---|---|---|
-| **Scheduled refresh** | cron | `refresh-data` (Sat full), `refresh-bddk-bulletins`, `refresh-evds-daily`, `refresh-news-daily`, `refresh-audit`, `refresh-advertised-rates`, `refresh-calendar`, `refresh-presentations-weekly`, `refresh-transcripts-weekly`, `summarize-regulations`, `generate-reads` |
+| **Scheduled refresh** | cron | `refresh-data` (Sat full), `refresh-bddk-bulletins`, `refresh-evds-daily`, `refresh-news-daily`, `refresh-news-feed` (hourly runs dispatched by the web Worker), `refresh-audit`, `refresh-advertised-rates`, `refresh-calendar`, `refresh-presentations-weekly`, `refresh-transcripts-weekly`, `summarize-regulations`, `generate-reads` |
 | **Acquire / corpus capture** | dispatch | `acquire-audit`, `build-document-corpus`, `recover-document-corpus`, `review-document-origins`, `capture-related-documents`, `capture-document-edition` |
 | **Backfill** | dispatch | `backfill-audit`, `backfill-audit-source-capture`, `backfill-document-capture`, `backfill-faaliyet`, `backfill-nonbank`, `backfill-tefas`, `build-products`, `measure-free-provision` |
 | **Repair** | dispatch | `reextract-statement`, `repair-audit-roles`, `repair-missing-audit-rows`, `repair-loans-zeros`, `purge-partition` |

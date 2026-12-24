@@ -67,7 +67,12 @@ export const WORKFLOWS: WorkflowDef[] = [
   {
     file: "refresh-news-daily.yml",
     label: "News (daily)",
-    description: "KAP + TCMB + BDDK announcements + press + Google News → D1 · daily",
+    description: "KAP bank filings, TCMB, BDDK and Official Gazette → D1 · daily",
+  },
+  {
+    file: "refresh-news-feed.yml",
+    label: "News feed (hourly)",
+    description: "Headlines for /news: KAP, TCMB, BDDK, Official Gazette, press → D1 · weekdays hourly",
   },
   {
     file: "summarize-regulations.yml",

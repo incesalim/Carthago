@@ -1,9 +1,12 @@
 """SQLite + D1 schema for the qualitative-data layer.
 
-Three synced tables:
-- `news_items` — one row per KAP/TCMB/BDDK disclosure or press release.
-- `news_item_banks` — bank-mention tags for press/google_news items
-  (one row per article × bank; see src/news/bank_tagger.py). Mirrored in
+Synced tables (the /news headline feed is NOT here: it lives only in D1, see
+src/news/feed/store.py):
+- `news_items` — one row per KAP/TCMB/BDDK disclosure or press release. Rows with
+  source 'press' and 'google_news' are history; nothing writes them since
+  2026-12-24.
+- `news_item_banks` — bank-mention tags of those historical press/google_news
+  rows (one row per article × bank). Mirrored in
   web/migrations/0018_news_item_banks.sql — keep the DDL byte-identical.
 - `news_item_translations` — English titles of the Turkish TCMB/BDDK rows
   (display only; see src/news/translate.py).
