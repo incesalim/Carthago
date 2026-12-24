@@ -85,7 +85,9 @@ def load(path: Path) -> tuple[pd.DataFrame, pd.Series]:
     wage = pd.Series(MIN_WAGE)
     wage.index = pd.to_datetime(wage.index)
     m["wage"] = dl(wage).reindex(idx).fillna(0.0)
-    basket = (0.5 * s["TP.DK.USD.A"] + 0.5 * s["TP.DK.EUR.A"]).dropna()
+    # EVDS quotes the lira before its 2005 redenomination in old units.
+    usd, eur = (s[c].where(s[c] < 1000, s[c] / 1e6) for c in ("TP.DK.USD.A", "TP.DK.EUR.A"))
+    basket = (0.5 * usd + 0.5 * eur).dropna()
     m["fx"] = dl(basket.resample("MS").mean())
     return m, basket
 
@@ -119,9 +121,10 @@ class BayesReg:
             for l1, l2, l3 in GRID:
                 sd = np.where(kind == "const", 10.0, np.where(kind == "month", l3, 0.0))
                 own, cross = kind == "own", kind == "cross"
-                sd[own] = l1 / lag[own]
-                sd[cross] = l1 * l2 / np.maximum(lag[cross], 1) / scale[cross] * np.sqrt(s0)
-                sd = np.where(own, sd, sd)
+                # sd is in units of the residual sd: own lags are unit-free, cross
+                # coefficients carry (target unit / regressor unit).
+                sd[own] = l1 / lag[own] / np.sqrt(s0)
+                sd[cross] = l1 * l2 / np.maximum(lag[cross], 1) / scale[cross]
                 P0 = 1 / (sd ** 2)
                 L = np.linalg.cholesky(XtX + np.diag(P0))
                 a = np.linalg.solve(L, Xty)
