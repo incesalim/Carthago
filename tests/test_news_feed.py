@@ -75,6 +75,10 @@ def test_routine_bank_filings_are_hidden(form, subject):
     ("ÖRNEK ÇELİK SANAYİ A.Ş.", "Özel Durum Açıklaması (Genel)", "Yeni İş İlişkisi", False),
     ("ÖRNEK ÇELİK SANAYİ A.Ş.", DEBT, "Kupon Ödemesi", False),
     ("İSTANBUL TAKAS VE SAKLAMA BANKASI A.Ş.", "Özel Durum Açıklaması", "Temerrüt Yönetimi", False),
+    # Both reached the first dry run (24 Dec 2026).
+    ("COSMOS YATIRIM HOLDİNG A.Ş.", "Özel Durum Açıklaması (Genel)", "Temettü Ödenmemesi Kararlaştırılmıştır.", False),
+    ("EMİNİŞ AMBALAJ SANAYİ A.Ş.", "Özel Durum Açıklaması (Genel)", "Konkordato 61. Taksit Ödemesi", False),
+    ("ÖRNEK ÇELİK SANAYİ A.Ş.", "Özel Durum Açıklaması (Genel)", "Konkordato Taksit Ödemesinin Yapılamaması", True),
 ])
 def test_other_companies_only_for_debt_trouble(member, form, subject, news):
     assert kap_rules.company_line_is_news(member, form, subject) is news
@@ -97,6 +101,8 @@ def test_a_filing_becomes_a_line_with_its_own_words():
 
 def test_company_names_are_readable():
     assert kap_rules.member_name("UŞAK SERAMİK SANAYİ A.Ş.") == "Uşak Seramik Sanayi"
+    assert kap_rules.headline("Uşak Seramik", "x", "KONKORDATO GEÇİCİ MÜHLET SÜRESİNİN UZATILMASI") == (
+        "Uşak Seramik: Konkordato Geçici Mühlet Süresinin Uzatılması")
     assert kap_rules.member_name("ISPARTA GIDA VE İÇECEK ANONİM ŞİRKETİ") == "Isparta Gıda ve İçecek"
 
 
@@ -208,6 +214,8 @@ def test_date_only_announcements_enter_at_first_sight():
         return NewsItem("bddk", i, f"{day}T00:00:00+00:00", f"Duyuru {i}", "https://x", "tr")
 
     lines = job.announcement_lines(
-        [item("1", "2026-12-24"), item("2", "2026-12-22"), item("3", "2026-11-01")], "BDDK", now)
+        [item("1", "2026-12-24"), item("2", "2026-12-22"), item("3", "2026-11-01"),
+         NewsItem("bddk", "4", "2026-12-24T00:00:00+00:00", "BDDK Dergisinin 40. sayısı", "https://x", "tr")],
+        "BDDK", now)
     assert [(x.external_id, x.published_at, x.has_time) for x in lines] == [
         ("1", "2026-12-24T13:00:00+00:00", False), ("2", "2026-12-22T09:00:00+00:00", False)]

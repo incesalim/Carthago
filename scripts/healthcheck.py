@@ -569,6 +569,26 @@ def d1_spend_problem(used: int | None = None) -> str | None:
             f"campaign pushes are being refused until it rolls over")
 
 
+# --- the hourly news trigger -----------------------------------------------------
+
+NEWS_TRIGGER_HOURS = 3
+
+
+def news_trigger_problem(checked_at: str | None, now: datetime | None = None) -> str | None:
+    """The news feed's hourly runs are started by the web Worker's cron trigger.
+    If that stops, the workflow's own daily run keeps the 36h limit green while
+    the page falls most of a day behind, so ask on a weekday inside the hourly
+    window (05:35-17:35 UTC) whether a run happened in the last few hours."""
+    now = now or datetime.now(timezone.utc)
+    if not checked_at or now.weekday() > 4 or not 9 <= now.hour < 18:
+        return None
+    age = (now - datetime.fromisoformat(checked_at)).total_seconds() / 3600
+    if age <= NEWS_TRIGGER_HOURS:
+        return None
+    return (f"News feed: last run {age:.0f}h ago on a weekday; the web Worker's hourly "
+            "trigger is not starting refresh-news-feed.yml (GITHUB_DISPATCH_TOKEN expired?)")
+
+
 def main() -> int:
     try:
         row = query_d1()
@@ -598,6 +618,10 @@ def main() -> int:
             problems.append(f"{label}: no data")
         elif age > max_age:
             problems.append(f"{label}: stale ({age / 24:.1f}d old, limit {max_age // 24}d)")
+
+    trigger = news_trigger_problem(row.get("news_feed"))
+    if trigger:
+        problems.append(trigger)
 
     failed = row.get("audit_failed") or 0
     if failed > AUDIT_FAILED_ALERT:
