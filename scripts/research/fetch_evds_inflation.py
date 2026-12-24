@@ -26,8 +26,7 @@ SERIES_GROUPS = ("bie_pkauo", "bie_tukfiyagrlk", "bie_yuiufe", "bie_tukfiyarnd")
 CPI_OLD = [f"TP.FG.J{i:02d}" for i in range(1, 13)]
 CPI_NEW = [f"TP.TUKFIY2025.{i:02d}" for i in range(1, 14)]
 SPECIAL = [f"TP.FE25.OKTG{i:02d}" for i in range(1, 30)]
-SPECIAL_OLD = [f"TP.FE.OKTG{i:02d}" for i in range(1, 30)]
-SURVEY = [f"TP.PKAUO.S01.{x}.U" for x in "ABCDEFGI"]
+SURVEY = [f"TP.PKAUO.S01.{x}.U" for x in "ABCDEFGI"] + [f"TP.PKAUO.S05.{x}.U" for x in "ABC"]
 WEIGHTS = [f"TP.TUKFIYAGRLK.{i:02d}" for i in range(1, 14)]
 DAILY = {
     "TP.DK.USD.A": evds.FREQ_WORKDAY,
@@ -40,8 +39,10 @@ DAILY = {
 WEEKLY = ["TP.TRY.MT06", "TP.KTFTUK", "TP.KTF17"]
 MONTHLY = [
     "TP.TUKFIY2025.GENEL", "TP.FG.J0", "TP.BRENTPETROL.EUBP", "TP.RK.T1.Y",
-    "TP.TUFE1YI.T1", "TP.DT.IT.FIY.D01.2010", "TP.TSANAYMT2021.BCD",
-    "TP.GENENDEKS.T1", "TP.YUIUFE.T1",
+    "TP.DT.IT.FIY.D01.2010", "TP.TSANAYMT2021.BCD",
+    "TP.GENENDEKS.T1",
+    # Domestic PPI: the TP.TUFE1YI.* family answers 400 since Dec 2026.
+    "TP.YURTICIUFE.BE36", "TP.YURTICIUFE.C", "TP.YURTICIUFE.C10", "TP.YURTICIUFE.D",
 ]
 
 
@@ -89,7 +90,7 @@ def main() -> int:
     weights = get(f"series={'-'.join(WEIGHTS)}&startDate=01-01-2005&endDate={evds._to_evds_date(end)}&type=json")
     print("WEIGHTS " + json.dumps(weights.get("items", [])[:40]))
 
-    jobs = [(c, evds.FREQ_MONTHLY) for c in MONTHLY + CPI_OLD + CPI_NEW + SPECIAL + SPECIAL_OLD + SURVEY]
+    jobs = [(c, evds.FREQ_MONTHLY) for c in MONTHLY + CPI_OLD + CPI_NEW + SPECIAL + SURVEY]
     jobs += list(DAILY.items()) + [(c, evds.FREQ_WEEKLY) for c in WEEKLY]
     fail = []
 
