@@ -20,6 +20,7 @@ Telegram alert, and the run that recovers sends another.
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -62,6 +63,10 @@ class SourceLate(RuntimeError):
         self.lines = lines
 
 
+# BDDK announces each issue of its academic journal among its decisions.
+_NOT_NEWS = re.compile(r"Dergisi")
+
+
 def announcement_lines(items: list[NewsItem], outlet: str, now: datetime) -> list[FeedLine]:
     """Regulator announcements → lines. These sources print a date and no time.
 
@@ -72,6 +77,8 @@ def announcement_lines(items: list[NewsItem], outlet: str, now: datetime) -> lis
     today = now.astimezone(ISTANBUL).date()
     out = []
     for it in items:
+        if _NOT_NEWS.search(it.title):
+            continue
         day = datetime.fromisoformat(it.published_at).date()
         if not 0 <= (today - day).days <= ANNOUNCEMENT_DAYS:
             continue

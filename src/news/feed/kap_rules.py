@@ -11,8 +11,8 @@ Two populations, two defaults:
   restructuring: konkordato, bankruptcy, default, debt restructuring, a
   bad-loan sale. That is what a bank's credit risk reads from KAP.
 
-The headline is KAP's own subject line after the member's name. Nothing is
-rewritten, so a line can be checked against the filing it links to.
+The headline is KAP's own subject line after the member's name. Only an
+all-capitals subject has its case changed; no word is rewritten, so a line can be checked against the filing it links to.
 """
 from __future__ import annotations
 
@@ -71,6 +71,9 @@ _DISTRESS = re.compile(
     r"|finansal yeniden|odenmeme|odenememe|odeme gucluk|odeyeme|gerceklestirileme.{0,40}(kupon|itfa|odeme)"
     r"|(kupon|itfa|anapara).{0,60}(yapilama|odeneme|gerceklestirileme)"
     r"|takipteki kredi|tahsili gecikmis|sorunlu alacak|\btmsf|kayyum|kayyim")
+# The same words where nothing went wrong: a dividend that will not be paid, an
+# instalment of a concordat plan that was.
+_NOT_DISTRESS = re.compile(r"temettu|kar payi|taksit odemesi\W*$")
 # Members whose filings use those words as boilerplate: the clearing house and
 # the exchanges publish default-management bulletins for others.
 _NOT_A_COMPANY = re.compile(r"takas ve saklama|merkezi kayit|borsa istanbul|portfoy yonetimi|\bfonu?\b")
@@ -95,6 +98,8 @@ def bank_line_is_news(form: str, subject: str | None) -> bool:
 
 def company_line_is_news(member: str, form: str, subject: str | None) -> bool:
     if _NOT_A_COMPANY.search(fold(member)):
+        return False
+    if _NOT_DISTRESS.search(fold(subject)):
         return False
     return bool(_DISTRESS.search(f"{fold(form)} · {fold(subject)}"))
 
@@ -122,6 +127,8 @@ def member_name(member: str) -> str:
 def headline(name: str, form: str, subject: str | None) -> str:
     text = re.sub(r"\s+", " ", subject or "").strip() or re.sub(r"\s+", " ", form).strip()
     text = _TAIL.sub("", text).strip()
+    if text.isupper() and " " in text:
+        text = _tr_title(text)
     return f"{name}: {text}"
 
 
