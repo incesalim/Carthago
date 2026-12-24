@@ -2582,12 +2582,16 @@ reader at `/banks/[ticker]/calls/[period]`.
 
 ## Known issues / pending work
 
-- **TÜİK's domestic PPI Main Industrial Groupings table is missing (found
-  2026-12-10).** The "(2003=100)" table `update_tuik.py` reads is no longer in
-  TÜİK's theme tree; only the archive and the non-domestic index remain. The
-  ingest skips it and exits non-zero, so the `TUIK.PPI.MIG_*` series stop at
-  their last stored month until the table's new name (likely a rebased index)
-  is found and the pattern in `scripts/update_tuik.py` updated.
+- **EVDS withdrew 17 series codes (found 2026-12-24).** The labour series
+  (`TP.TIG03/06/08`) have answered HTTP 400 since the 2026-11-28 run and stop at
+  September 2026; the domestic PPI family (14 `TP.TUFE1YI.*` codes) since
+  2026-12-19, and stops at November 2026, the newest month TÜİK had published.
+  Both are renames, checked 2026-12-24 over the months the old and new codes
+  share. PPI is now `TP.YURTICIUFE.*` (general index `.BE36`), still 2003=100
+  and equal to the stored history. Labour is `TP.MEA.TOPLAM.TIG03/06/08`: same
+  figures but for TÜİK's usual seasonal-adjustment revisions (at most 11 thousand
+  people, 0.1 point). **Not yet wired**: the switch loads about 1,800 rows of
+  history into D1.
 
 - **✅ An invalid R2 object no longer freezes a partition (2026-08-06).**
   `exists(key)` was read as "acquired". TSKB's 2026Q2 KAP notification — 14

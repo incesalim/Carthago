@@ -65,7 +65,8 @@ jobs:
         env:
           EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
         run: |
-          python scripts/refresh.py --change-file refresh_changed.txt --defer-packaging
+          python scripts/refresh.py --change-file refresh_changed.txt --defer-packaging \
+            --failures-file refresh_failures.txt
           echo "changed=$(cat refresh_changed.txt)" >> "$GITHUB_OUTPUT"
 
       # NOTE: audit-report sync + bank_audit_stages rebuild moved to the
@@ -103,10 +104,23 @@ jobs:
           publish_snapshot(Path("data/bddk_data.db"), "bulletin")
           PY
 
+      # Last, so everything that did arrive is already in D1 and R2. Until
+      # 2026-12 a series EVDS had withdrawn (HTTP 400) left this run green, and
+      # the labour series sat frozen for a month before anyone noticed.
+      - name: Fail the run if a macro series could not be fetched
+        run: |
+          if [ -s refresh_failures.txt ]; then
+            echo "::error::$(wc -l < refresh_failures.txt) macro source(s) could not be fetched"
+            cat refresh_failures.txt
+            exit 1
+          fi
+
       - name: Alert on failure
         if: failure()
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
-        run: python scripts/notify.py "❌ ${{ github.workflow }} failed — ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        run: |
+          python scripts/notify.py "❌ ${{ github.workflow }} failed — ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          $(head -n 25 refresh_failures.txt 2>/dev/null)"

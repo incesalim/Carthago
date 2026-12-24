@@ -59,7 +59,8 @@ def file_digest(path: Path) -> str | None:
     return digest.hexdigest()
 
 
-def _run_step(name: str, cmd: list[str], critical: bool = True) -> None:
+def _run_step(name: str, cmd: list[str], critical: bool = True,
+              failures_file: str = "") -> None:
     print(f"\n{'='*8} {name} {'='*8}", flush=True)
     res = subprocess.run(cmd, cwd=str(ROOT))
     if res.returncode != 0:
@@ -67,6 +68,9 @@ def _run_step(name: str, cmd: list[str], critical: bool = True) -> None:
         if critical:
             sys.exit(res.returncode)
         print(f"(non-critical) continuing despite {name} failure", flush=True)
+        if failures_file:
+            with open(failures_file, "a", encoding="utf-8") as fh:
+                fh.write(f"{name}: exit code {res.returncode}\n")
 
 
 def vacuum() -> None:
@@ -142,7 +146,17 @@ def main():
         help=("do not VACUUM/gzip a changed DB here; workflows use this so they "
               "package after the D1 writer records successful push state"),
     )
+    parser.add_argument(
+        "--failures-file",
+        default="",
+        help=("write one line per macro series or TÜİK table that could not be "
+              "fetched; workflows publish what did arrive, then fail on it"),
+    )
     args = parser.parse_args()
+    if args.failures_file:
+        Path(args.failures_file).resolve().write_text("", encoding="utf-8")
+        # Absolute: the steps run with cwd=ROOT, which need not be ours.
+        args.failures_file = str(Path(args.failures_file).resolve())
 
     start = datetime.now()
     print(f"Refresh starting at {start:%Y-%m-%d %H:%M}", flush=True)
@@ -165,7 +179,8 @@ def main():
     if not args.skip_evds:
         _run_step("EVDS update",
                    [sys.executable, "-m", "src.scrapers.evds_scraper",
-                    "--frequencies", args.evds_frequencies])
+                    "--frequencies", args.evds_frequencies,
+                    "--failures-file", args.failures_file])
     if not args.skip_tbb:
         # Quarterly source; latest 2 reports refresh the newest quarter and pick
         # up TBB's revisions. Non-critical: a TBB outage must not abort the core
@@ -199,7 +214,7 @@ def main():
         # next cron self-heals. Rides the EVDS lane (its evds_series snapshot/push).
         _run_step("TÜİK detail update",
                    [sys.executable, "scripts/update_tuik.py"],
-                   critical=False)
+                   critical=False, failures_file=args.failures_file)
     if not args.skip_kap:
         # Ownership structure from KAP Genel Bilgi Formu pages. Non-critical:
         # a KAP outage must not abort the core BDDK refresh; per-bank parse

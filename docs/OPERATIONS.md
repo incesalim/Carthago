@@ -1761,6 +1761,14 @@ the column genuinely holds a ratio.
 
 ## Troubleshooting
 
+- **"Fail the run if a macro series could not be fetched"** (`refresh-data.yml`,
+  `refresh-evds-daily.yml`) — everything that did arrive is already published;
+  the alert and the step's log name the series that did not. `HTTP 400` means
+  EVDS no longer knows the code: find the replacement in the catalogue and
+  compare the two over the months they share before switching. A timeout has
+  already been tried three times and usually clears on the next run. `TÜİK
+  detail update` means a table in `scripts/update_tuik.py` was not found; its
+  log names it.
 - **EVDS step failed** — TCMB occasionally rate-limits. Re-run the
   workflow; the scraper is idempotent (INSERT OR REPLACE on
   `(code, period_date)`).

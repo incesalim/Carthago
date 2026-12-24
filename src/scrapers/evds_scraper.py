@@ -482,8 +482,9 @@ def fetch_one(s: Series, start: str = "01-01-2018") -> int:
     end = datetime.now().strftime("%d-%m-%Y")
     df = evds.fetch_series(s.code, start=start, end=end, frequency=s.freq)
     if df is None or df.empty:
-        print(f"  [warn] {s.code} ({s.label}): empty response")
-        return 0
+        # Every fetch asks for the history back to 2018, so nothing at all is
+        # a series that is gone, not a quiet week.
+        raise LookupError("empty response for the whole history")
 
     # The client returns columns ['date', 'value']
     rows: list[tuple] = []
@@ -537,12 +538,14 @@ def fetch_one(s: Series, start: str = "01-01-2018") -> int:
 
 
 def update_all(start: str = "01-01-2018",
-               frequencies: set[int] | None = None) -> dict[str, int]:
+               frequencies: set[int] | None = None,
+               failures: list[str] | None = None) -> dict[str, int]:
     """Fetch + upsert configured series in the requested cadence groups.
 
     Returns per-series counts of rows actually WRITTEN (not fetched) — a settled
     series reports 0 on a normal day, and that is the healthy reading. `-1` is a
-    failure. A run that writes 0 across the board means EVDS published nothing
+    failure, and each one is described in `failures` when a list is passed.
+    A run that writes 0 across the board means EVDS published nothing
     new, not that the scraper broke; freshness is judged on `MAX(period_date)`,
     see scripts/healthcheck.py."""
     conn = sqlite3.connect(str(DB))
@@ -560,6 +563,10 @@ def update_all(start: str = "01-01-2018",
             print(f"  [ok]  {s.code:24} {s.label:40} → {n} rows")
         except Exception as e:
             counts[s.code] = -1
+            if failures is not None:
+                status = getattr(getattr(e, "response", None), "status_code", None)
+                reason = f"HTTP {status}" if status else type(e).__name__
+                failures.append(f"EVDS {s.code} ({s.label}): {reason}")
             print(f"  [err] {s.code:24} {s.label:40} {type(e).__name__}: {e}")
     return counts
 
@@ -572,12 +579,23 @@ if __name__ == "__main__":
         default="all",
         help="comma-separated: daily, weekly, monthly, quarterly, or all",
     )
+    parser.add_argument(
+        "--failures-file",
+        default="",
+        help="append one line per series that could not be fetched",
+    )
     cli = parser.parse_args()
     try:
         wanted = parse_frequency_groups(cli.frequencies)
     except ValueError as exc:
         parser.error(str(exc))
-    counts = update_all(frequencies=wanted)
+    failures: list[str] = []
+    counts = update_all(frequencies=wanted, failures=failures)
     total = sum(c for c in counts.values() if c >= 0)
     fails = sum(1 for c in counts.values() if c < 0)
     print(f"\n{len(counts)} series · {total} rows written · {fails} failures")
+    if cli.failures_file and failures:
+        # Exit 0 on purpose: the series that did arrive must still be pushed.
+        # The workflow reads this file last and fails the run on it.
+        with open(cli.failures_file, "a", encoding="utf-8") as fh:
+            fh.write("".join(f"{line}\n" for line in failures))

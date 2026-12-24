@@ -70,6 +70,8 @@ export default async function InflationPage({ searchParams }: { searchParams: Pr
   const mmNow = d.table1[0]?.cpiMM ?? null;
   const lastMonth = cpiRows.at(-1)?.period_date.slice(0, 7) ?? null;
   const monthTxt = lastMonth ? monthLong(lastMonth, l) : d.asOfLabel;
+  const ppiMonthTxt = d.ppiPeriod ? monthLong(d.ppiPeriod, l) : monthTxt;
+  const migMonthTxt = d.migPeriod ? monthLong(d.migPeriod, l) : monthTxt;
   const hhNow = e.hhExp12m.at(-1)?.value ?? null, mktNow = e.exp12m.at(-1)?.value ?? null;
   const expectedThen = shiftForward(e.exp12m, 12).filter((r) => cpiRows.some((c) => c.period_date === r.period_date));
 
@@ -153,9 +155,9 @@ export default async function InflationPage({ searchParams }: { searchParams: Pr
           <MacroBars l={l} unit="pct" dp={2}
             head={[t("Sector", "Sektör"), t("Month on month", "Aylık")]}
             rows={d.ppiMoves.map((g) => ({ label: tx(g.label), value: g.curr, sub: g.prev != null ? `${t("prior", "önceki")} ${pct(g.prev, 2)}` : undefined }))}
-            note={t(`Selected sectors of the domestic PPI (Yİ-ÜFE), ${monthTxt}.`, `Yurt içi ÜFE'nin (Yİ-ÜFE) seçili sektörleri, ${monthTxt}.`)} />
+            note={t(`Selected sectors of the domestic PPI (Yİ-ÜFE), ${ppiMonthTxt}.`, `Yurt içi ÜFE'nin (Yİ-ÜFE) seçili sektörleri, ${ppiMonthTxt}.`)} />
           {d.hasMig && (
-            <SectorPanel title={t("By main industrial grouping", "Ana sanayi gruplarına göre")} description={t("Percent change. From TÜİK's bulletin; not in EVDS.", "Yüzde değişim. TÜİK bülteninden; EVDS'de yer almaz.")}>
+            <SectorPanel title={t("By main industrial grouping", "Ana sanayi gruplarına göre")} description={t(`${migMonthTxt}, percent change. From TÜİK's bulletin; not in EVDS.`, `${migMonthTxt}, yüzde değişim. TÜİK bülteninden; EVDS'de yer almaz.`)}>
               <table className={x.table}>
                 <thead><tr><th scope="col" /><th scope="col">{t("Month", "Aylık")}</th><th scope="col">{t("Year", "Yıllık")}</th></tr></thead>
                 <tbody>{d.mig.map((r) => <tr key={r.label}><th scope="row">{tx(r.label)}</th><td>{pct(r.mm, 2)}</td><td>{pct(r.yy)}</td></tr>)}</tbody>

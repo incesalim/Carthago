@@ -162,6 +162,25 @@ def fetch_series(
     return df
 
 
+def _get(url: str, attempts: int = 3) -> requests.Response:
+    """GET, retrying what can pass on its own: timeouts, dropped connections,
+    429 and 5xx. Any other 4xx raises at once; EVDS answers 400 for a series
+    code it has withdrawn, and asking again does not bring it back."""
+    for i in range(attempts):
+        last = i == attempts - 1
+        try:
+            r = requests.get(url, headers=HEADERS, timeout=20)
+        except (requests.Timeout, requests.ConnectionError):
+            if last:
+                raise
+        else:
+            if last or not (r.status_code == 429 or r.status_code >= 500):
+                r.raise_for_status()
+                return r
+        time.sleep(2 * (i + 1))
+    raise AssertionError("unreachable")
+
+
 def _fetch_one(code: str, s: str, e: str,
                frequency: Optional[int], aggregation: str) -> pd.DataFrame:
     url = (
@@ -174,8 +193,7 @@ def _fetch_one(code: str, s: str, e: str,
     if aggregation:
         url += f"&aggregationTypes={aggregation}"
 
-    r = requests.get(url, headers=HEADERS, timeout=20)
-    r.raise_for_status()
+    r = _get(url)
     data = r.json()
     items = data.get("items", []) if isinstance(data, dict) else []
 

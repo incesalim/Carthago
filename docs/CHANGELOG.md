@@ -6,6 +6,30 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-24 — A macro series that stops arriving now fails the run
+
+The weekly refresh had been logging HTTP 400 for the labour series since
+2026-11-28 and, on 2026-12-19, for the whole domestic PPI family too, and
+finishing green each time. Three changes:
+
+- `refresh-data` and `refresh-evds-daily` publish what arrived, then fail and
+  name what did not. An empty history counts as a failure. Timeouts, 429 and 5xx
+  are retried twice first; the last 25 daily runs had no fetch failure at all,
+  so the alert should stay quiet.
+- TÜİK moved its Excel links to `/statistical-table/<uuid>/download`. The client
+  only knew the old form, so on 2026-12-19 it found none of its four tables. It
+  now reads both forms, and an unrecognised one raises an error that says so.
+- The D-PPI main industrial groupings left TÜİK's theme tree but are still
+  attached to the monthly press release, on the same 2003=100 index; they are
+  read from there. The stored series stop at September 2026, and
+  `/economy/inflation` showed those figures beside November's without a date:
+  energy +3.55% on the month where TÜİK's November release says −0.35%. The
+  groupings and the sector bars now each state their own month.
+
+Checked against D1: all history TÜİK serves for the groupings and the GDP detail
+equals the stored rows, so the next run writes only October and November, ten
+rows. The replacement EVDS codes are a separate change.
+
 ### 2026-12-20 — Analyst research loop: luna-pro leads again
 
 Measured on GARAN 2026Q3 consolidated with the footnote tools wired.
