@@ -135,7 +135,10 @@ def read_weekly(now: datetime) -> tuple[list[FeedLine], int]:
 def build_feeds(now: datetime, kap_days: int, gazette_read_today: bool) -> list[Feed]:
     feeds = [
         Feed("kap", "KAP", lambda: read_kap(kap_days)),
-        Feed("tcmb_data", "TCMB haftalık verisi", lambda: read_weekly(now), alert_after=2),
+        # Sooner than the rest, because these figures are the point of a Thursday.
+        # Not at the second miss: some runners cannot reach any .gov.tr host (the
+        # first real run, 2026-12-24) and the next hour's runner usually can.
+        Feed("tcmb_data", "TCMB haftalık verisi", lambda: read_weekly(now), alert_after=4),
         Feed("tcmb", "TCMB duyuruları", lambda: read_tcmb(now)),
         Feed("bddk", "BDDK duyuruları", lambda: read_bddk(now)),
     ]

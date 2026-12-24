@@ -364,6 +364,7 @@ export const PIPELINE_EDGES: PipelineEdge[] = [
   { source: "store-d1-news-feed", target: "page-news" },
   // per-bank "In the News" (news_item_banks tags → /banks/[ticker])
   { source: "store-d1-news", target: "page-bank-detail" },
+  { source: "store-d1-news-feed", target: "page-bank-detail" },
   // /actions classifies the KAP filing stream (news_items) and adds results +
   // IR decks from bank_earnings.
   { source: "store-d1-news", target: "page-earnings" },

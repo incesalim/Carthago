@@ -74,7 +74,8 @@ import {
 import { ordOf, periodFromOrd, ttmEndingAt, yoyPct } from "@/app/lib/period-math";
 import { remapPlLines } from "@/app/lib/pl-sankey";
 import type { PlRow } from "@/app/lib/audit";
-import { newsByTicker, pressNewsByBank } from "@/app/lib/news";
+import { newsByTicker } from "@/app/lib/news";
+import { feedForBank, newsFeed } from "@/app/lib/news-feed";
 import { earningsByTicker } from "@/app/lib/earnings";
 import { callsByTicker, TRANSCRIPT_BANKS } from "@/app/lib/transcripts";
 import { bankOwnership, holderShortName, largestDisclosedShareholder } from "@/app/lib/kap";
@@ -483,7 +484,9 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         ? callsByTicker(ticker, 40)
         : Promise.resolve([]),
       bankMarketRiskDetail(kind, ticker),
-      pressNewsByBank(ticker, 10),
+      // The shared /news query, cut to this bank in code: one cache entry for
+      // every bank page. KAP lines are left to the filings list below.
+      newsFeed().then((rows) => feedForBank(rows.filter((r) => r.source !== "kap"), ticker, 10)),
       // The deflator — every "real terms" read on this page (real ROE, and the
       // Financials real-growth lens) comes off this one series.
       evdsSeries("TP.TUKFIY2025.GENEL", 10),
@@ -1517,8 +1520,8 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
       )}
 
       {/* ── In the News ───────────────────────────────────────────────────
-          Press + Google News items tagged with this bank (news_item_banks,
-          deterministic name→ticker matcher). Only renders when tagged items
+          The /news lines that name this bank, its own KAP filings excepted
+          (deterministic name→ticker matcher). Only renders when tagged items
           exist, so quiet banks don't get an empty section. */}
       {tab === "news" && hasBankNews && (
         <div className="mb-8 mt-6">

@@ -67,7 +67,7 @@ const PAGES: { label: string; section: string; href: string; words?: string[] }[
   { label: "Economy", section: "Markets", href: "/economy", words: ["ekonomi", "gdp", "gsyh", "budget", "butce", "balance of payments", "odemeler dengesi"] },
   { label: "Regulation", section: "More", href: "/regulation", words: ["mevzuat", "duzenleme"] },
   { label: "Data and methods", section: "More", href: "/data", words: ["veri", "methodology", "yontem", "api", "download"] },
-  { label: "News", section: "More", href: "/news", words: ["haber", "haberler", "press", "basin"] },
+  { label: "News", section: "More", href: "/news", words: ["haber", "haberler", "press", "basin", "headlines", "kap", "son dakika"] },
 ];
 
 /**
