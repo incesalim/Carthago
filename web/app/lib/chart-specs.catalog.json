@@ -231,14 +231,14 @@
         "key": "unemp",
         "label": "Unemployment rate",
         "source": "evds",
-        "locator": { "code": "TP.TIG08", "years_back": 8 },
+        "locator": { "code": "TP.MEA.TOPLAM.TIG08", "years_back": 8 },
         "transform": []
       },
       {
         "key": "lfp",
         "label": "Participation rate",
         "source": "evds",
-        "locator": { "code": "TP.TIG06", "years_back": 8 },
+        "locator": { "code": "TP.MEA.TOPLAM.TIG06", "years_back": 8 },
         "transform": []
       }
     ],
@@ -252,8 +252,8 @@
       }
     ],
     "registry_additions": [
-      { "code": "TP.TIG08", "label": "Unemployment Rate (SA %)", "category": "macro", "freq": "monthly" },
-      { "code": "TP.TIG06", "label": "Labour Force Participation Rate (SA %)", "category": "macro", "freq": "monthly" }
+      { "code": "TP.MEA.TOPLAM.TIG08", "label": "Unemployment Rate (SA %)", "category": "macro", "freq": "monthly" },
+      { "code": "TP.MEA.TOPLAM.TIG06", "label": "Labour Force Participation Rate (SA %)", "category": "macro", "freq": "monthly" }
     ]
   },
   {
@@ -632,7 +632,7 @@
     "series": [
       { "key": "cpi", "label": "CPI (y/y)", "source": "evds", "locator": { "code": "TP.TUKFIY2025.GENEL", "years_back": 9 }, "transform": [{ "op": "growth", "window": 12, "mode": "yoy" }] },
       { "key": "core", "label": "Core C (y/y)", "source": "evds", "locator": { "code": "TP.FE25.OKTG04", "years_back": 9 }, "transform": [{ "op": "growth", "window": 12, "mode": "yoy" }] },
-      { "key": "ppi", "label": "PPI Yİ-ÜFE (y/y)", "source": "evds", "locator": { "code": "TP.TUFE1YI.T1", "years_back": 9 }, "transform": [{ "op": "growth", "window": 12, "mode": "yoy" }] }
+      { "key": "ppi", "label": "PPI Yİ-ÜFE (y/y)", "source": "evds", "locator": { "code": "TP.YURTICIUFE.BE36", "years_back": 9 }, "transform": [{ "op": "growth", "window": 12, "mode": "yoy" }] }
     ],
     "verify": [
       { "series": "cpi", "date": "2026-05", "value": 32.61, "tolerance": 0.2, "tolerance_unit": "pp" },
@@ -641,7 +641,7 @@
     ],
     "registry_additions": [
       { "code": "TP.FE25.OKTG04", "label": "CPI Core C (excl. energy/food/alc-tob/gold)", "kind": "monthly" },
-      { "code": "TP.TUFE1YI.T1", "label": "PPI Yİ-ÜFE General (domestic PPI)", "kind": "monthly" }
+      { "code": "TP.YURTICIUFE.BE36", "label": "PPI Yİ-ÜFE General (domestic PPI)", "kind": "monthly" }
     ]
   },
   {
@@ -657,7 +657,7 @@
       { "key": "clothing", "label": "Clothing m/m", "source": "evds", "locator": { "code": "TP.TUKFIY2025.03", "years_back": 9 }, "transform": [{ "op": "growth", "window": 1, "mode": "yoy" }] },
       { "key": "food", "label": "Food m/m", "source": "evds", "locator": { "code": "TP.TUKFIY2025.01", "years_back": 9 }, "transform": [{ "op": "growth", "window": 1, "mode": "yoy" }] },
       { "key": "coreC_mm", "label": "Core C m/m", "source": "evds", "locator": { "code": "TP.FE25.OKTG04", "years_back": 9 }, "transform": [{ "op": "growth", "window": 1, "mode": "yoy" }] },
-      { "key": "ppi_elec", "label": "PPI electricity & gas m/m", "source": "evds", "locator": { "code": "TP.TUFE1YI.T118", "years_back": 9 }, "transform": [{ "op": "growth", "window": 1, "mode": "yoy" }] }
+      { "key": "ppi_elec", "label": "PPI electricity & gas m/m", "source": "evds", "locator": { "code": "TP.YURTICIUFE.D35", "years_back": 9 }, "transform": [{ "op": "growth", "window": 1, "mode": "yoy" }] }
     ],
     "verify": [
       { "series": "clothing", "date": "2026-05", "value": 11.29, "tolerance": 0.2, "tolerance_unit": "pp" },
@@ -668,7 +668,7 @@
     "registry_additions": [
       { "code": "TP.TUKFIY2025.03", "label": "CPI 03 Clothing & footwear (2025=100)", "kind": "monthly" },
       { "code": "TP.TUKFIY2025.01", "label": "CPI 01 Food & non-alcoholic beverages (2025=100)", "kind": "monthly" },
-      { "code": "TP.TUFE1YI.T118", "label": "PPI Electricity, gas, steam & A/C", "kind": "monthly" }
+      { "code": "TP.YURTICIUFE.D35", "label": "PPI Electricity, gas, steam & A/C", "kind": "monthly" }
     ]
   },
   {

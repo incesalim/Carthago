@@ -6,6 +6,14 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-24 — Labour and domestic PPI read from EVDS's new codes
+
+EVDS renamed `TP.TIG03/06/08` to `TP.MEA.TOPLAM.TIG03/06/08` and the 14
+`TP.TUFE1YI.*` codes to `TP.YURTICIUFE.*`. The scraper polls the new codes, a
+manual `refresh-data` run loaded their history, and the pages and chart specs
+now read them. Same series, same base; PROJECT_STATE's known issues has the
+comparison. The old codes' rows are kept, unread.
+
 ### 2026-12-24 — A macro series that stops arriving now fails the run
 
 The weekly refresh had been logging HTTP 400 for the labour series since

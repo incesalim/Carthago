@@ -977,7 +977,7 @@ Data layer: `web/app/lib/economy.ts`; all series live in `evds_series`
 | Growth | `TP.GSYIH20.CY.B1GQ` | GDP, chain-linked volume index | quarterly |
 | Growth | `TP.GSYIH20.BY.B1GQ` | GDP, current prices (TL thousand) | quarterly |
 | Growth | `TP.TSANAYMT2021.BCD` | Industrial production, SA+cal adj (2021=100) | monthly |
-| Labor | `TP.TIG03` / `TP.TIG06` / `TP.TIG08` | Employed (thousand, SA) / LFP (SA %) / unemployment (SA %) | monthly |
+| Labor | `TP.MEA.TOPLAM.TIG03` / `TP.MEA.TOPLAM.TIG06` / `TP.MEA.TOPLAM.TIG08` | Employed (thousand, SA) / LFP (SA %) / unemployment (SA %) | monthly |
 | Inflation | `TP.TUKFIY2025.GENEL` | CPI (2025=100) | monthly |
 | Inflation | `TP.PKAUO.S01.D.U` / `.I.U` / `.E.U` | CBRT survey CPI expectations (current y-e / next y-e / 12m) | monthly |
 | Policy | `TP.APIFON4` | CBRT effective cost of funding | daily |
@@ -1159,18 +1159,18 @@ monthly y/y figures, which is ~0.1 pp off).
 
 | Element | Series |
 |---|---|
-| KPIs / Şekil 1 | CPI `TP.TUKFIY2025.GENEL`, Core C `TP.FE25.OKTG04`, PPI `TP.TUFE1YI.T1` (y/y) |
+| KPIs / Şekil 1 | CPI `TP.TUKFIY2025.GENEL`, Core C `TP.FE25.OKTG04`, PPI `TP.YURTICIUFE.BE36` (y/y) |
 | Şekil 6 core | `TP.FE25.OKTG04` (m/m + y/y) |
 | Core table A/B/C/D | `TP.FE25.OKTG02/03/04/05` |
 | Şekil 4 clothing | `TP.TUKFIY2025.03` (m/m) |
-| Şekil 5 electricity & gas | `TP.TUFE1YI.T118` (m/m) |
+| Şekil 5 electricity & gas | `TP.YURTICIUFE.D35` (m/m) |
 | Şekil 2 CPI groups | `TP.TUKFIY2025.01–13` (m/m) |
-| Şekil 3 PPI sectors | `TP.TUFE1YI.T{16,6,49,52,61,64,73,79,93,30,28,114}` (m/m) |
+| Şekil 3 PPI sectors | `TP.YURTICIUFE.{C10,B06,C19,C20,C22,C23,C24,C25,C27,C13,C12,C32}` (m/m) |
 | Table 1 history | GENEL + T1 (m/m, y/y) |
 
 **Gotchas:** Core **C** (`OKTG04`, excl. energy/food/alc-tob/gold) is the
 headline "çekirdek". CPI 2025=100 levels are ≈116–129 while the PPI
-`TP.TUFE1YI.*` family is still 2003-base (≈5454) — never compare levels, but
+`TP.YURTICIUFE.*` family is still 2003-base (≈6077) — never compare levels, but
 all %-derivations are scale-invariant. **Two coverage gaps (TÜİK-Excel only,
 not in EVDS, flagged in-page):** (1) Şekil 2/3 plot weighted **contributions**
 (need group weights) → the page shows **m/m % per group** instead; (2) the PPI
