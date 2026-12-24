@@ -178,10 +178,12 @@ SERIES: list[Series] = [
     # .BCD is the same "Toplam Sanayi" SA aggregate under its new code.
     Series("TP.TSANAYMT2021.BCD", "Industrial Production (SA, 2021=100)", "macro", evds.FREQ_MONTHLY),
 
-    # Labor market (TURKSTAT, seasonally adjusted, monthly)
-    Series("TP.TIG03", "Employed (thousand persons, SA)",        "macro", evds.FREQ_MONTHLY),
-    Series("TP.TIG06", "Labour Force Participation Rate (SA %)", "macro", evds.FREQ_MONTHLY),
-    Series("TP.TIG08", "Unemployment Rate (SA %)",               "macro", evds.FREQ_MONTHLY),
+    # Labor market (TURKSTAT, seasonally adjusted, monthly; bie_tisguc).
+    # Recoded 2026-12-24: TP.TIG03/06/08 answer 400 since late November. Same
+    # series: the shared months differ only by seasonal-adjustment revisions.
+    Series("TP.MEA.TOPLAM.TIG03", "Employed (thousand persons, SA)",        "macro", evds.FREQ_MONTHLY),
+    Series("TP.MEA.TOPLAM.TIG06", "Labour Force Participation Rate (SA %)", "macro", evds.FREQ_MONTHLY),
+    Series("TP.MEA.TOPLAM.TIG08", "Unemployment Rate (SA %)",               "macro", evds.FREQ_MONTHLY),
 
     # Balance of payments (CBRT, monthly, USD million)
     Series("TP.ODANA6.Q01", "Current Account (USD m)",        "macro", evds.FREQ_MONTHLY),
@@ -292,7 +294,7 @@ SERIES: list[Series] = [
     # and the Yİ-ÜFE (domestic PPI) NACE family. All monthly index levels;
     # the page derives m/m, y/y, cumulative-since-Dec, and 12m-avg (ratio of
     # trailing-12m index averages). NOTE: CPI 2025=100 levels ≈116–129 while
-    # the PPI TP.TUFE1YI.* family is still 2003-base (≈5454) — % derivations
+    # the PPI TP.YURTICIUFE.* family is still 2003-base (≈6077) — % derivations
     # are scale-invariant so this only matters for raw-level charts (none).
     # Şekil 2/3 plot weighted CONTRIBUTIONS (need TÜİK group weights, not in
     # EVDS) → the page shows m/m % per group instead. Verified to the report.
@@ -316,21 +318,23 @@ SERIES: list[Series] = [
     Series("TP.TUKFIY2025.11", "CPI 11 Restaurants & accommodation",      "inflation", evds.FREQ_MONTHLY),
     Series("TP.TUKFIY2025.12", "CPI 12 Insurance & financial services",   "inflation", evds.FREQ_MONTHLY),
     Series("TP.TUKFIY2025.13", "CPI 13 Personal care & misc",             "inflation", evds.FREQ_MONTHLY),
-    # Yİ-ÜFE (domestic PPI) — headline + NACE sub-sectors (2003-base)
-    Series("TP.TUFE1YI.T1",   "PPI Yİ-ÜFE General (domestic PPI)",        "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T118", "PPI Electricity, gas, steam & A/C",        "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T16",  "PPI Food products",                        "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T6",   "PPI Crude petroleum & natural gas",        "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T49",  "PPI Coke & refined petroleum",             "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T52",  "PPI Chemicals & chemical products",        "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T61",  "PPI Rubber & plastic products",            "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T64",  "PPI Other non-metallic mineral products",  "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T73",  "PPI Basic metals",                         "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T79",  "PPI Fabricated metal products",            "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T93",  "PPI Electrical equipment",                 "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T30",  "PPI Textiles",                             "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T28",  "PPI Tobacco products",                     "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T114", "PPI Other manufactured goods",             "inflation", evds.FREQ_MONTHLY),
+    # Yİ-ÜFE (domestic PPI) — headline + NACE sub-sectors (2003-base; bie_yuiufe).
+    # Recoded 2026-12-24 from TP.TUFE1YI.* (400 since mid-December). Same index:
+    # each series equals its predecessor over 2018-01..2026-11.
+    Series("TP.YURTICIUFE.BE36", "PPI Yİ-ÜFE General (domestic PPI)",        "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.D35",  "PPI Electricity, gas, steam & A/C",        "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C10",  "PPI Food products",                        "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.B06",  "PPI Crude petroleum & natural gas",        "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C19",  "PPI Coke & refined petroleum",             "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C20",  "PPI Chemicals & chemical products",        "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C22",  "PPI Rubber & plastic products",            "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C23",  "PPI Other non-metallic mineral products",  "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C24",  "PPI Basic metals",                         "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C25",  "PPI Fabricated metal products",            "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C27",  "PPI Electrical equipment",                 "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C13",  "PPI Textiles",                             "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C12",  "PPI Tobacco products",                     "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C32",  "PPI Other manufactured goods",             "inflation", evds.FREQ_MONTHLY),
 
     # ------------------------------------------------------------------
     # Foreign trade (TÜİK customs, general trade system) — feeds the
