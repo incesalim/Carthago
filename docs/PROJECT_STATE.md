@@ -2489,8 +2489,8 @@ A qualitative-data layer feeds four tabs from the `news_items` table
   the page **counts acts; it does not measure them**. Same items still surface on
   `/banks/[ticker]` via `news_item_banks`.
 - **Per-bank tagging** — `src/news/bank_tagger.py` matches a press headline and
-  its summary against a hand-curated alias map (`data/news/bank_aliases.json`, 31
-  canonical tickers), deterministic regex, no LLM; the tickers are stored on the
+  its summary against a hand-curated alias map (`data/news/bank_aliases.json`,
+  every bank on the site), deterministic regex, no LLM; the tickers are stored on the
   `news_feed` row (`bank_tickers`). KAP lines take the filer. Turkish collision
   traps are encoded as match modes: prefix aliases catch agglutinative suffixes
   ("garanti bankas" → Bankası'nın) while word-bounded aliases stop "teb"→tebliğ,

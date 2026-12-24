@@ -30,6 +30,12 @@ def test_agglutinative_suffixes_match():
     assert "VAKBN" in match_banks("VakıfBank'tan konut kredisi kampanyası")
 
 
+def test_every_bank_the_feed_names_can_be_tagged():
+    from src.news.feed.kap_rules import BANK_NAMES
+    assert set(BANK_NAMES) == set(load_aliases())
+    assert match_banks("Enpara Bank, takipteki 1,38 milyar liralık alacaklarını sattı") == {"ENPARA": "title"}
+
+
 def test_uppercase_turkish_i_normalization():
     assert "ISCTR" in match_banks("İŞ BANKASI KÂRINI AÇIKLADI")
 
@@ -105,13 +111,15 @@ def test_none_inputs():
 
 # ------------------------------------------------------------------- aliases
 
-def test_alias_file_keys_match_canonical_bank_universe():
+def test_alias_file_covers_every_bank_in_the_kap_map():
+    # The exact set, newer banks included, is the feed's own list of names
+    # (test_every_bank_the_feed_names_can_be_tagged).
     kap_map = json.loads(
         (REPO_ROOT / "data" / "banks" / "kap_company_map.json").read_text(
             encoding="utf-8"
         )
     )
-    assert set(load_aliases().keys()) == set(kap_map["banks"].keys())
+    assert set(load_aliases()) >= set(kap_map["banks"])
 
 
 def test_default_aliases_in_sync_with_json():
