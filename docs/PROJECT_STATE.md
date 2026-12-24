@@ -2590,8 +2590,9 @@ reader at `/banks/[ticker]/calls/[period]`.
   share. PPI is now `TP.YURTICIUFE.*` (general index `.BE36`), still 2003=100
   and equal to the stored history. Labour is `TP.MEA.TOPLAM.TIG03/06/08`: same
   figures but for TÜİK's usual seasonal-adjustment revisions (at most 11 thousand
-  people, 0.1 point). **Not yet wired**: the switch loads about 1,800 rows of
-  history into D1.
+  people, 0.1 point). The scraper polls the new codes since 2026-12-24 (about
+  1,800 rows of history); **the pages still read the old ones** and move over
+  once the rows are in D1 and compared month by month. The old codes' rows stay.
 
 - **✅ An invalid R2 object no longer freezes a partition (2026-08-06).**
   `exists(key)` was read as "acquired". TSKB's 2026Q2 KAP notification — 14
