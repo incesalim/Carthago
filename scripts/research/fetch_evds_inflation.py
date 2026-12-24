@@ -6,10 +6,12 @@ EVDS key lives there. No D1, no R2, no snapshot.
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import re
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
@@ -19,11 +21,14 @@ import requests
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from src.scrapers import evds_client as evds  # noqa: E402
 
-GROUP_NAME = re.compile(
-    r"t[üu]ket[iı]c[iı] f[iı]yat|beklenti anket|kat[ıi]l[ıi]mc[ıi]lar[ıi] anket|"
-    r"yurt i[çc]i [üu]retici|emtia|asgari [üu]cret|tar[ıi]m.*[üu]retici",
-    re.I,
-)
+GROUP_NAME = re.compile(r"[öo]zel kapsaml|t[üu]ket[iı]c[iı] f[iı]yat endeks|katılımcıları anket|yurt içi üretici", re.I)
+SERIES_GROUPS = ("bie_pkauo", "bie_tukfiyagrlk", "bie_yuiufe", "bie_tukfiyarnd")
+CPI_OLD = [f"TP.FG.J{i:02d}" for i in range(1, 13)]
+CPI_NEW = [f"TP.TUKFIY2025.{i:02d}" for i in range(1, 14)]
+SPECIAL = [f"TP.FE25.OKTG{i:02d}" for i in range(1, 30)]
+SPECIAL_OLD = [f"TP.FE.OKTG{i:02d}" for i in range(1, 30)]
+SURVEY = [f"TP.PKAUO.S01.{x}.U" for x in "ABCDEFGI"]
+WEIGHTS = [f"TP.TUKFIYAGRLK.{i:02d}" for i in range(1, 14)]
 DAILY = {
     "TP.DK.USD.A": evds.FREQ_WORKDAY,
     "TP.DK.EUR.A": evds.FREQ_WORKDAY,
@@ -36,7 +41,7 @@ WEEKLY = ["TP.TRY.MT06", "TP.KTFTUK", "TP.KTF17"]
 MONTHLY = [
     "TP.TUKFIY2025.GENEL", "TP.FG.J0", "TP.BRENTPETROL.EUBP", "TP.RK.T1.Y",
     "TP.TUFE1YI.T1", "TP.DT.IT.FIY.D01.2010", "TP.TSANAYMT2021.BCD",
-    "TP.HANEBEK.HAN14A", "TP.TIG08",
+    "TP.GENENDEKS.T1", "TP.YUIUFE.T1",
 ]
 
 
@@ -54,13 +59,13 @@ def get(path: str):
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
+    ap.add_argument("--emit", action="store_true", help="also print the data to the log")
     ap.add_argument("--start", default="2003-01-01")
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     end = datetime.now().strftime("%Y-%m-%d")
 
-    meta: list[dict] = []
     try:
         groups = get("datagroups/mode=0&type=json")
         (out / "datagroups.json").write_text(json.dumps(groups, ensure_ascii=False))
@@ -69,57 +74,56 @@ def main() -> int:
         groups = []
     picked = [g for g in groups
               if GROUP_NAME.search(lower_tr(str(g.get("DATAGROUP_NAME", ""))))]
-    codes = {g["DATAGROUP_CODE"]: g.get("DATAGROUP_NAME") for g in picked}
-    for guess in ("bie_pkauo", "bie_tukfiy2025", "bie_fe25", "bie_feoktg25", "bie_tufe1yi"):
-        codes.setdefault(guess, "(guess)")
-    for g, name in codes.items():
+    for g in picked:
+        print("GROUP", g["DATAGROUP_CODE"], "|", g.get("DATAGROUP_NAME"))
+    for g in SERIES_GROUPS:
         try:
             rows = get(f"serieList/type=json&code={g}")
         except Exception as ex:
-            print(f"  serieList {g} ({name}) failed: {ex}")
+            print(f"  serieList {g} failed: {ex}")
             continue
-        print(f"  {g}: {name} — {len(rows)} series")
-        for r in rows:
-            meta.append({"group": g, "group_name": name, **r})
-        time.sleep(0.2)
-    (out / "series_meta.json").write_text(json.dumps(meta, ensure_ascii=False))
+        for r in rows[:40]:
+            print("META", g, r.get("SERIE_CODE"), "|", r.get("SERIE_NAME"), "|", r.get("START_DATE"))
 
-    jobs: dict[str, int | None] = {c: evds.FREQ_MONTHLY for c in MONTHLY}
-    big: dict[str, int] = {}
-    for m in meta:
-        big[m["group"]] = big.get(m["group"], 0) + 1
-    for m in meta:
-        # A group with hundreds of item-level series is catalogue only.
-        if big[m["group"]] <= 90 and m.get("SERIE_CODE"):
-            jobs.setdefault(m["SERIE_CODE"], evds.FREQ_MONTHLY)
-    print(f"{len(jobs)} monthly series to fetch", flush=True)
+    # Annual series carry a bare year, which the shared date parser drops.
+    weights = get(f"series={'-'.join(WEIGHTS)}&startDate=01-01-2005&endDate={evds._to_evds_date(end)}&type=json")
+    print("WEIGHTS " + json.dumps(weights.get("items", [])[:40]))
 
-    frames = []
+    jobs = [(c, evds.FREQ_MONTHLY) for c in MONTHLY + CPI_OLD + CPI_NEW + SPECIAL + SPECIAL_OLD + SURVEY]
+    jobs += list(DAILY.items()) + [(c, evds.FREQ_WEEKLY) for c in WEEKLY]
     fail = []
-    for code, freq in jobs.items():
-        try:
-            df = evds._fetch_one(code, evds._to_evds_date(a.start), evds._to_evds_date(end), freq, "avg")
-            df = df.dropna(subset=["value"])
-            if df.empty:
-                fail.append((code, "empty"))
-            else:
-                frames.append(df.assign(code=code))
-        except Exception as ex:
-            fail.append((code, str(ex)[:120].replace(evds.API_KEY or "\0", "***")))
-        time.sleep(0.1)
-    for code, freq in {**DAILY, **{c: evds.FREQ_WEEKLY for c in WEEKLY}}.items():
-        try:
-            df = evds.fetch_series(code, a.start, end, freq, cache=False).dropna(subset=["value"])
-            frames.append(df.assign(code=code))
-        except Exception as ex:
-            fail.append((code, str(ex)[:120]))
+
+    def one(job):
+        code, freq = job
+        err = "empty"
+        for start in (a.start, "2005-01-01", "2010-01-01"):
+            try:
+                if freq == evds.FREQ_MONTHLY:
+                    df = evds._fetch_one(code, evds._to_evds_date(start), evds._to_evds_date(end), freq, "avg")
+                else:
+                    df = evds.fetch_series(code, start, end, freq, cache=False)
+                df = df.dropna(subset=["value"])
+                if not df.empty:
+                    return df.assign(code=code)
+            except Exception as ex:
+                err = str(ex)[:60]
+            time.sleep(0.3)
+        fail.append((code, err))
+        return None
+
+    with ThreadPoolExecutor(4) as pool:
+        frames = [f for f in pool.map(one, jobs) if f is not None]
     d = pd.concat(frames, ignore_index=True)
     d["date"] = d["date"].dt.strftime("%Y-%m-%d")
     d.to_csv(out / "evds_long.csv.gz", index=False)
     s = d.groupby("code").agg(n=("value", "size"), first=("date", "min"), last=("date", "max"))
-    s.to_csv(out / "coverage.csv")
     print(s.to_string())
     print("FAILED:", *fail, sep="\n  ")
+    if a.emit:
+        # The job log is readable where the artifact store is not.
+        blob = base64.b64encode((out / "evds_long.csv.gz").read_bytes()).decode()
+        for i in range(0, len(blob), 4000):
+            print("B64 " + blob[i:i + 4000])
     return 0
 
 

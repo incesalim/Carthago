@@ -23,7 +23,7 @@ jobs:
       - name: Fetch
         env:
           EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
-        run: python scripts/research/fetch_evds_inflation.py --out evds_out
+        run: python -u scripts/research/fetch_evds_inflation.py --out evds_out --emit
       - uses: actions/upload-artifact@v4
         if: always()
         with:
