@@ -719,7 +719,7 @@ export default async function RegulationPage() {
         links={[
           { href: "/funding", title: "Funding and liquidity", description: "Reserves at the central bank, deposits and liquidity" },
           { href: "/rates", title: "Rates", description: "Deposit and loan rates against the policy rate" },
-          { href: "/news", title: "News", description: "Press coverage of the banks" },
+          { href: "/news", title: "News", description: "Filings, data and headlines, hour by hour" },
         ]}
       />
       <SectorFooter />

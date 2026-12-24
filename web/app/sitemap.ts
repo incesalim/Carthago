@@ -55,7 +55,6 @@ const STATIC_ROUTES: {
   { path: "/actions", priority: 0.7, changeFrequency: "daily" },
   { path: "/regulation", priority: 0.7, changeFrequency: "weekly" },
   { path: "/news", priority: 0.7, changeFrequency: "daily" },
-  { path: "/news/google", priority: 0.6, changeFrequency: "daily" },
   { path: "/digital", priority: 0.6, changeFrequency: "monthly" },
   { path: "/funds", priority: 0.6, changeFrequency: "daily" },
   { path: "/non-bank", priority: 0.6, changeFrequency: "monthly" },

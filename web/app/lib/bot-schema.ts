@@ -310,7 +310,10 @@ evds_series(code, period_date, value, label, category) — CBRT/EVDS macro serie
     işsizlik→unemployment, kur→exchange rate, büyüme→GDP/growth). NB: only gold
     *reserves* exist here, not a gold price.
 news_items(source, external_id, published_at, ticker, title, summary, url,
-    language) — KAP/TCMB/BDDK news. news_item_banks links items→tickers.
+    language) — KAP/TCMB/BDDK documents.
+news_feed(source, external_id, published_at, has_time, outlet, title, url,
+    bank_tickers) — news headlines incl. press, newest lines hourly; bank_tickers
+    is comma-joined, NULL = no bank named.
 bank_earnings(source, ticker, period, event_date, title, url) — filing calendar.
 kap_ownership(bank_ticker, item, holder, ratio_pct, voting_pct, share_tl,
     activity, relation, as_of) — KAP register. ALWAYS filter by item (never mix):

@@ -1,13 +1,13 @@
 /**
  * D1 queries for the qualitative-data layer (news_items table).
  *
- * Four sources, one table:
+ * Official documents. The /news headline feed is separate: lib/news-feed.ts.
  *   - kap   → BIST disclosure platform (Turkish, per-ticker, regulator-mandated)
  *   - tcmb  → CBRT press releases (Turkish since 2026-12-19; English titles
  *             in news_item_translations, display only)
  *   - bddk  → Banking regulator announcements (Turkish)
- *   - press → Banking-sector journalism from TR financial-media RSS feeds
- *             (headline + link + snippet only; the card links out, no body)
+ * Rows with source press / google_news are history: nothing writes or reads
+ * them since 2026-12-24.
  *
  * Pipeline: scripts/sync_news.py → SQLite → push_to_d1.py → here.
  */
@@ -30,8 +30,6 @@ export interface NewsItem {
    *  display text only, for the English page. Selected by regulationFeed and
    *  newsLookupBySourceIds; never parsed or classified. */
   title_en?: string | null;
-  tickers?: string | null;       // comma-joined bank tags (news_item_banks) —
-                                 // only selected by latestPress/latestGoogleNews
 }
 
 const SOURCE_LABELS: Record<NewsSource, string> = {
@@ -45,63 +43,6 @@ const SOURCE_LABELS: Record<NewsSource, string> = {
 
 export function sourceLabel(s: string): string {
   return SOURCE_LABELS[s as NewsSource] ?? s.toUpperCase();
-}
-
-/** Comma-joined bank tags for one item (news_item_banks junction, written by
- *  src/news/bank_tagger.py). Scalar subquery — no GROUP BY needed. */
-const TICKERS_SUBQUERY = `(SELECT GROUP_CONCAT(b.ticker)
-          FROM news_item_banks b
-          WHERE b.source = n.source AND b.external_id = n.external_id) AS tickers`;
-
-/** Latest banking-sector press items (source='press'). `category` holds the
- *  outlet name (e.g. "Bloomberg HT"). No body_text — these link out. */
-export async function latestPress(limit = 120): Promise<NewsItem[]> {
-  return cachedAll<NewsItem>(
-    `SELECT n.source, n.external_id, n.published_at, n.ticker, n.category,
-              n.title, n.summary, n.url, n.language,
-              ${TICKERS_SUBQUERY}
-       FROM news_items n
-       WHERE n.source = 'press'
-       ORDER BY n.published_at DESC
-       LIMIT ?`,
-    [limit],
-  );
-}
-
-/** Latest Google News long-tail items (source='google_news'). `category` holds
- *  the publisher outlet (from the RSS <source url> tag). `url` is the resolved
- *  publisher link (falls back to the google redirect if a decode is pending).
- *  No body_text — these link out. */
-export async function latestGoogleNews(limit = 160): Promise<NewsItem[]> {
-  return cachedAll<NewsItem>(
-    `SELECT n.source, n.external_id, n.published_at, n.ticker, n.category,
-              n.title, n.summary, n.url, n.language,
-              ${TICKERS_SUBQUERY}
-       FROM news_items n
-       WHERE n.source = 'google_news'
-       ORDER BY n.published_at DESC
-       LIMIT ?`,
-    [limit],
-  );
-}
-
-/** Press + Google News items tagged with one bank (news_item_banks junction)
- *  — the per-bank "In the News" feed on /banks/[ticker]. Cards link out. */
-export async function pressNewsByBank(
-  ticker: string,
-  limit = 8,
-): Promise<NewsItem[]> {
-  return cachedAll<NewsItem>(
-    `SELECT n.source, n.external_id, n.published_at, n.ticker, n.category,
-              n.title, n.summary, n.url, n.language
-       FROM news_item_banks b
-       JOIN news_items n
-         ON n.source = b.source AND n.external_id = b.external_id
-       WHERE b.ticker = ?
-       ORDER BY n.published_at DESC
-       LIMIT ?`,
-    [ticker.toUpperCase(), limit],
-  );
 }
 
 /** Latest KAP disclosures for one bank ticker. */
@@ -204,7 +145,7 @@ export async function latestRegulationBriefing(): Promise<Briefing | null> {
   };
 }
 
-/** Per-source counts and latest publish-time — used by the /news header. */
+/** Per-source counts and latest publish-time — used by /regulation. */
 export async function newsSourceSummary(): Promise<
   { source: NewsSource; total: number; latest: string }[]
 > {

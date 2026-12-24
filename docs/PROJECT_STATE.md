@@ -2465,7 +2465,12 @@ A qualitative-data layer feeds four tabs from the `news_items` table
   `data/news/press_feeds.json`): no snippet is stored, because Bloomberg HT's and
   AA's terms ask for permission. Ekonomim and NTV were dropped the same day.
   No model writes or picks a line. `news_feed_sources` holds when each source
-  last answered.
+  last answered; the page prints the last check and names a source that has gone
+  quiet. The same story in several papers is one line with the other papers
+  beside it (`groupStories` in `web/app/lib/news-feed.ts`); official lines are
+  never merged. Filters are component state, not URL parameters (crawl cost).
+  The bank pages' "In the news" block and the mobile API read the same query.
+  /news/google redirects here.
 - **/actions** — the banks' own **KAP filings** (`source='kap'`), **classified by
   the act each records** rather than shown reverse-chronologically. Replaces the old
   `/earnings` (a link directory) and `/disclosures` (a raw feed, 27% of it
@@ -2493,7 +2498,7 @@ A qualitative-data layer feeds four tabs from the `news_items` table
   ASCII caps ("ING", "GARANTI") still hit. An alias edit applies to new lines
   only. `news_item_banks` (migration 0018) and the `press` / `google_news` rows
   of `news_items` are history: nothing writes them since 2026-12-24.
-- **Google News** (`source='google_news'`, /news/google) was removed on
+- **Google News** (`source='google_news'`) was removed on
   2026-12-24: its links stopped resolving to publishers (0 of 60 in every run
   since 29 Oct 2026) and the feed is licensed for personal use only.
 
