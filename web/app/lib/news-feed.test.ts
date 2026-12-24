@@ -72,7 +72,19 @@ describe("feedDays", () => {
 
 it("matches a bank by whole ticker, not by part of one", () => {
   const rows = [row({ title: "a", bank_tickers: "ZIRAATK" }), row({ title: "b", bank_tickers: "TEB,ZIRAAT" })];
-  expect(feedForBank(rows, "ziraat", 5).map((r) => r.title)).toEqual(["b"]);
+  expect(feedForBank(rows, "ziraat", 5).map((s) => s.row.title)).toEqual(["b"]);
+});
+
+it("shows a bank's KAP line unless its filings list already has it, and a story once", () => {
+  const t = "Halkbank Genel Müdürü Özdil dezenflasyon sürecinde hızlanma bekliyor";
+  const rows = [
+    row({ title: "Satış", source: "kap", external_id: "1", outlet: "KAP", bank_tickers: "HALKB" }),
+    row({ title: "Not", source: "kap", external_id: "2", outlet: "KAP", bank_tickers: "HALKB" }),
+    row({ title: t, external_id: "a", outlet: "AA", bank_tickers: "HALKB" }),
+    row({ title: t, external_id: "b", outlet: "Bloomberg HT", bank_tickers: "HALKB" }),
+  ];
+  const got = feedForBank(rows, "HALKB", 5, new Set(["1"]));
+  expect(got.map((s) => [s.row.title, s.also.length])).toEqual([["Not", 0], [t, 1]]);
 });
 
 it("names a source only after it has been silent for a while", () => {
