@@ -448,7 +448,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
     : [];
   const deskQuarters = deskOrd != null ? [5, 4, 3, 2, 1, 0].map((k) => periodFromOrd(deskOrd - k)) : [];
 
-  const [bsPivot, bsNames, plPivot, plRows, plRoles, cfPivot, kapItems, profile, validation, ownership, heatmap, sharePanel, earnings, calls, mrDetail, bankNews, cpiRaw, sectorShares, shockPanel, roomSummary, formationPanel, depositPanel, relatedPanel, fleetPl, fleetRoles, fleetBs, fleetStg, deskPl, deskRoles] =
+  const [bsPivot, bsNames, plPivot, plRows, plRoles, cfPivot, kapItems, profile, validation, ownership, heatmap, sharePanel, earnings, calls, mrDetail, newsRows, cpiRaw, sectorShares, shockPanel, roomSummary, formationPanel, depositPanel, relatedPanel, fleetPl, fleetRoles, fleetBs, fleetStg, deskPl, deskRoles] =
     await Promise.all([
       balanceSheetMultiPeriod(ticker, kind, balanceSheetPeriods),
       balanceSheetLineNames(ticker, kind, periods),
@@ -485,8 +485,8 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         : Promise.resolve([]),
       bankMarketRiskDetail(kind, ticker),
       // The shared /news query, cut to this bank in code: one cache entry for
-      // every bank page. KAP lines are left to the filings list below.
-      newsFeed().then((rows) => feedForBank(rows.filter((r) => r.source !== "kap"), ticker, 10)),
+      // every bank page.
+      newsFeed(),
       // The deflator — every "real terms" read on this page (real ROE, and the
       // Financials real-growth lens) comes off this one series.
       evdsSeries("TP.TUKFIY2025.GENEL", 10),
@@ -1042,6 +1042,8 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   // In-page jump-nav: only list groups that actually render (the ownership
   // group is conditional on having a KAP form), so every anchor resolves.
   const hasOwnership = ownership.length > 0;
+  const bankNews = feedForBank(newsRows, ticker, 10,
+    new Set(kapItems.filter((k) => k.source === "kap").map((k) => k.external_id)));
   const hasBankNews = bankNews.length > 0;
   // Tabs with nothing to say for this bank are not offered at all.
   const hiddenTabs: BankTab[] = [
@@ -1520,7 +1522,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
       )}
 
       {/* ── In the News ───────────────────────────────────────────────────
-          The /news lines that name this bank, its own KAP filings excepted
+          The /news lines that name this bank, less the filings listed below
           (deterministic name→ticker matcher). Only renders when tagged items
           exist, so quiet banks don't get an empty section. */}
       {tab === "news" && hasBankNews && (

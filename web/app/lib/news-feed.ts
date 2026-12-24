@@ -59,10 +59,18 @@ export async function newsFeedSources(): Promise<FeedSourceRow[]> {
   );
 }
 
-/** The lines that name one bank, newest first. */
-export function feedForBank(rows: FeedRow[], ticker: string, limit: number): FeedRow[] {
+/**
+ * The stories that name one bank, newest first. `listed` holds the KAP ids the
+ * page already prints in its filings list; those lines are left out. The list
+ * cannot replace the feed's KAP lines: for a bank not traded on BIST it holds
+ * financial reports only, so a loan sale or a rating would show nowhere.
+ */
+export function feedForBank(
+  rows: FeedRow[], ticker: string, limit: number, listed: ReadonlySet<string> = new Set(),
+): Story[] {
   const t = ticker.toUpperCase();
-  return rows.filter((r) => tickersOf(r).includes(t)).slice(0, limit);
+  return groupStories(rows.filter((r) => tickersOf(r).includes(t)
+    && !(r.source === "kap" && listed.has(r.external_id)))).slice(0, limit);
 }
 
 export function tickersOf(row: Pick<FeedRow, "bank_tickers">): string[] {
