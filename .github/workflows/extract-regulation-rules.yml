@@ -1,81 +1,32 @@
 name: Extract regulation rules (model backtest)
 
-# Dispatch-only, READ-ONLY. Runs every TCMB rule release in the R2 snapshot
-# (rate decisions, macroprudential framework, liquidity management, MPC
-# summaries — Turkish text since 2026-12-19) through DeepSeek and the gates in
-# src/news/rule_extract.py (literal number, continuity, shape), and uploads the
-# report as an artifact. Nothing is written to D1, R2 or the snapshot.
-#
-# Why: Salim (2026-12-19) asked for the model to read loan caps, rates and
-# reserve ratios. Its figures reach the page only after this backtest has been
-# compared with the rule-based parsers over the same releases.
-
+# TEMPORARY, BRANCH-ONLY body: borrows this dispatch-only workflow to read EVDS
+# for the CPI forecast trial (scripts/research/). Never merge this file.
+# Read-only: no D1, no R2, artifact only.
 on:
   workflow_dispatch:
-    inputs:
-      since:
-        description: "First publication date to read (YYYY-MM-DD)"
-        required: false
-        default: "2022-01-01"
-      limit:
-        description: "Read at most this many releases (blank = all)"
-        required: false
-        default: ""
 
 permissions:
   contents: read
 
 jobs:
-  backtest:
+  fetch:
+    name: Fetch EVDS inputs for the CPI forecast trial (artifact only)
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    env:
-      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      PYTHONIOENCODING: utf-8
+    timeout-minutes: 30
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@v6
-
-      - name: Setup Python
-        uses: actions/setup-python@v7
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-          cache: pip
-
-      - name: Install dependencies
-        run: pip install -r requirements.txt
-
-      - name: Fetch SQLite snapshot from R2 + decompress
-        run: |
-          python - <<'PY'
-          import gzip, shutil, pathlib
-          from src.audit_reports import r2_storage
-          gz, db = pathlib.Path("data/bddk_data.db.gz"), pathlib.Path("data/bddk_data.db")
-          gz.parent.mkdir(parents=True, exist_ok=True)
-          if not r2_storage.exists("state/bddk_data.db.gz"):
-              raise SystemExit("No R2 snapshot found.")
-          r2_storage.download_to("state/bddk_data.db.gz", gz)
-          with gzip.open(gz, "rb") as s, open(db, "wb") as d:
-              shutil.copyfileobj(s, d)
-          PY
-
-      - name: Read every rule release with the model (no writes)
+      - run: pip install pandas requests python-dotenv
+      - name: Fetch
         env:
-          KIMI_API_KEY: ${{ secrets.OPEN_ROUTER_API }}
-          KIMI_API_URL: https://openrouter.ai/api/v1/chat/completions
-          KIMI_MODEL: deepseek/deepseek-v4-flash
-          LLM_PROVIDER_ORDER: deepinfra/fp8,cohere/fp8
-          LLM_ALLOW_FALLBACKS: "false"
-        run: |
-          python scripts/extract_regulation_rules.py --backtest rule_extract_backtest.json \
-            --since "${{ inputs.since }}" ${{ inputs.limit != '' && format('--limit {0}', inputs.limit) || '' }}
-
-      - name: Upload the report
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
+        run: python scripts/research/fetch_evds_inflation.py --out evds_out
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
-          name: rule-extract-backtest
-          path: rule_extract_backtest.json
-          if-no-files-found: warn
+          name: evds-inflation
+          path: evds_out/
+          retention-days: 7
