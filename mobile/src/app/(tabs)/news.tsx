@@ -1,8 +1,7 @@
 /**
  * News — the feed.
  *
- * Regulator announcements and press first, aggregator second, with a filter
- * between them. The LLM briefing sits at the top when there is one, and it
+ * Official lines only: KAP, TCMB, BDDK, Resmî Gazete. The LLM briefing sits at the top when there is one, and it
  * carries its own provenance line: which model wrote it, over what window, from
  * how many items. A generated summary is never shown as though it were a filed
  * figure — that line is the difference.
@@ -28,7 +27,7 @@ import { ago } from "../../format";
 import { useTheme } from "../../theme";
 
 export default function NewsScreen() {
-  const { colors, space } = useTheme();
+  const { space } = useTheme();
   const { data, loading, refreshing, error, cachedAt, refresh } = useResource<NewsFeed>(
     endpoints.news("all", 50),
   );
@@ -68,7 +67,7 @@ export default function NewsScreen() {
           )}
 
           {/* ── Items ─────────────────────────────────────────────────── */}
-          <Section title="Latest" meta={source === "all" ? "all sources" : source}>
+          <Section title="Latest" meta="official sources">
             {data.items.map((n) => (
               <View key={n.id}>
                 <Pressable
