@@ -101,7 +101,7 @@ export const MACRO: Record<string, MacroMeasure> = {
     def: { en: "The domestic producer price index against the same month a year earlier.", tr: "Yurt içi üretici fiyat endeksinin bir yıl önceki aynı aya göre değişimi." },
     source: TUIK_EVDS,
     deriv: { en: "Carthago computes the change from the published index.", tr: "Carthago değişimi yayımlanan endeksten hesaplar." },
-    codes: ["TP.TUFE1YI.T1"], original: EVDS,
+    codes: ["TP.YURTICIUFE.BE36"], original: EVDS,
   },
   exp12m: {
     id: "exp12m", freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 1, analysis: "#expectations",
@@ -170,7 +170,7 @@ export const MACRO: Record<string, MacroMeasure> = {
     subj: { en: "unemployment", tr: "işsizlik oranı" },
     note: { en: "Household labour force survey, seasonally adjusted.", tr: "Hanehalkı işgücü anketi, mevsimsellikten arındırılmış." },
     def: { en: "The unemployed as a share of the labour force.", tr: "İşsizlerin işgücüne oranı." },
-    source: TUIK_EVDS, codes: ["TP.TIG08"], original: EVDS,
+    source: TUIK_EVDS, codes: ["TP.MEA.TOPLAM.TIG08"], original: EVDS,
   },
   employed: {
     id: "employed", freq: "M", unit: "mn", dp: 1, chgDp: 2, yoyMin: 0.3, analysis: "#jobs",
@@ -179,7 +179,7 @@ export const MACRO: Record<string, MacroMeasure> = {
     subj: { en: "employment", tr: "istihdam" },
     note: { en: "Household labour force survey, millions of people.", tr: "Hanehalkı işgücü anketi, milyon kişi." },
     def: { en: "People aged 15 and over in employment.", tr: "15 ve daha yukarı yaştaki istihdam edilen kişiler." },
-    source: TUIK_EVDS, codes: ["TP.TIG03"], original: EVDS,
+    source: TUIK_EVDS, codes: ["TP.MEA.TOPLAM.TIG03"], original: EVDS,
   },
   caGdp: {
     id: "caGdp", gdpShare: true, freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 0.5, analysis: "/economy/balance-of-payments",

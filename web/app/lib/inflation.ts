@@ -22,8 +22,8 @@ const C = {
   coreB: "TP.FE25.OKTG03",
   coreC: "TP.FE25.OKTG04",
   coreD: "TP.FE25.OKTG05",
-  ppi: "TP.TUFE1YI.T1",
-  ppiElec: "TP.TUFE1YI.T118",
+  ppi: "TP.YURTICIUFE.BE36",
+  ppiElec: "TP.YURTICIUFE.D35",
 } as const;
 
 const CPI_GROUPS = [
@@ -42,19 +42,19 @@ const CPI_GROUPS = [
 ];
 
 const PPI_SECTORS = [
-  { code: "TP.TUFE1YI.T118", label: "Electricity & gas" },
-  { code: "TP.TUFE1YI.T16", label: "Food products" },
-  { code: "TP.TUFE1YI.T61", label: "Rubber & plastic" },
-  { code: "TP.TUFE1YI.T52", label: "Chemicals" },
-  { code: "TP.TUFE1YI.T73", label: "Base metals" },
-  { code: "TP.TUFE1YI.T30", label: "Textiles" },
-  { code: "TP.TUFE1YI.T79", label: "Fabricated metal" },
-  { code: "TP.TUFE1YI.T64", label: "Non-metallic minerals" },
-  { code: "TP.TUFE1YI.T93", label: "Electrical equipment" },
-  { code: "TP.TUFE1YI.T6", label: "Crude oil & gas" },
-  { code: "TP.TUFE1YI.T114", label: "Other manufactured" },
-  { code: "TP.TUFE1YI.T28", label: "Tobacco" },
-  { code: "TP.TUFE1YI.T49", label: "Coke & petroleum" },
+  { code: "TP.YURTICIUFE.D35", label: "Electricity & gas" },
+  { code: "TP.YURTICIUFE.C10", label: "Food products" },
+  { code: "TP.YURTICIUFE.C22", label: "Rubber & plastic" },
+  { code: "TP.YURTICIUFE.C20", label: "Chemicals" },
+  { code: "TP.YURTICIUFE.C24", label: "Base metals" },
+  { code: "TP.YURTICIUFE.C13", label: "Textiles" },
+  { code: "TP.YURTICIUFE.C25", label: "Fabricated metal" },
+  { code: "TP.YURTICIUFE.C23", label: "Non-metallic minerals" },
+  { code: "TP.YURTICIUFE.C27", label: "Electrical equipment" },
+  { code: "TP.YURTICIUFE.B06", label: "Crude oil & gas" },
+  { code: "TP.YURTICIUFE.C32", label: "Other manufactured" },
+  { code: "TP.YURTICIUFE.C12", label: "Tobacco" },
+  { code: "TP.YURTICIUFE.C19", label: "Coke & petroleum" },
 ];
 
 // PPI Main Industrial Groupings — TÜİK detail not in EVDS (ingested as TUIK.* by src/tuik).
