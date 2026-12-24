@@ -221,6 +221,10 @@ export interface InflationData {
   core: CoreRow[];
   mig: MigRow[]; // PPI Main Industrial Groupings (TÜİK detail)
   hasMig: boolean;
+  /** Newest month held for producer prices and for the groupings. They come from
+   *  other sources than the CPI and can trail it, so each table names its own. */
+  ppiPeriod: string;
+  migPeriod: string;
   // ---- breadth & expectations ----
   cpiMoM: Point[]; // headline m/m, as a series
   exp12m: Point[]; // market participants' 12m-ahead expectation
@@ -301,6 +305,8 @@ export async function getInflationData(yearsBack = 9): Promise<InflationData> {
       yy: latest(yoy(g(m.code))),
     })),
     hasMig: (g("TUIK.PPI.MIG_ENERGY")?.length ?? 0) > 0,
+    ppiPeriod: g(C.ppi).at(-1)?.period_date.slice(0, 7) ?? "",
+    migPeriod: g("TUIK.PPI.MIG_ENERGY").at(-1)?.period_date.slice(0, 7) ?? "",
 
     cpiMoM: cpiM,
     exp12m: (g("TP.PKAUO.S01.E.U") ?? []).map((r) => ({ period_date: r.period_date, value: r.value })),

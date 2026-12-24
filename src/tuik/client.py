@@ -6,9 +6,11 @@ the `data.tuik.gov.tr/Bulten` pages are JS-rendered):
 
   1. GET veriportali.tuik.gov.tr/<lang>/statistical-themes   → sets NSC_ESNS cookie
   2. GET .../api/<lang>/data/statistical-themes (Referer/Origin/X-Requested-With)
-     → ~1.2 MB JSON theme tree; leaf `url` fields carry the exact
-       `/api/<lang>/data/downloads?t=i&p=<encoded>` Excel URLs (the encoded `p`
-       is GIVEN, not constructed) and SDMX dataflow ids in databrowser URLs
+     → ~1 MB JSON theme tree; leaf `url` fields carry the exact Excel URLs
+       (GIVEN, never constructed) and SDMX dataflow ids in databrowser URLs.
+       The Excel form was `/api/<lang>/data/downloads?t=i&p=<encoded>` until
+       December 2026 and is `/api/<lang>/data/statistical-table/<uuid>/download`
+       since; `is_download` accepts both
   3. GET the download URL (same session) → .xls (OLE2/BIFF) → pandas/xlrd
 
 A single `TuikClient` instance reuses one cookie session + one cached theme
@@ -30,6 +32,13 @@ _UA = (
 )
 
 
+def is_download(url: str) -> bool:
+    """Whether a theme-tree leaf is an Excel download (either URL form)."""
+    return "downloads?" in url or (
+        "/statistical-table/" in url and url.rstrip("/").endswith("/download")
+    )
+
+
 class TuikClient:
     def __init__(self, lang: str = "en", timeout: int = 60):
         self.lang = lang
@@ -43,6 +52,7 @@ class TuikClient:
             }
         )
         self._tree: list[tuple[str, str]] | None = None  # [(full_label, url)]
+        self._press: list[tuple[str, str]] = []  # latest press release per theme
 
     # -- discovery ---------------------------------------------------------
     def _load_tree(self) -> list[tuple[str, str]]:
@@ -63,13 +73,21 @@ class TuikClient:
             name = node.get("name", "")
             url = node.get("url", "")
             p = path + [name]
-            if url and "downloads?" in url:
+            if url and is_download(url):
                 flat.append((" / ".join(p), url))
+            elif url and "/press/" in url:
+                self._press.append((" / ".join(p), url))
             for c in node.get("children", []) or []:
                 walk(c, p)
 
         for n in r.json()["data"]:
             walk(n, [])
+        if not flat:
+            # An unrecognised URL form reads exactly like "every table was
+            # removed": all four lookups miss and each blames its own table.
+            raise RuntimeError(
+                "TÜİK theme tree lists no Excel downloads — the portal's URL form changed"
+            )
         self._tree = flat
         return flat
 
@@ -83,11 +101,38 @@ class TuikClient:
                 return url
         raise LookupError(f"no TÜİK table matches {pattern!r}")
 
+    def find_press_url(self, press: str, pattern: str) -> str:
+        """The Excel URL of a table attached to a theme's latest press release.
+
+        Some tables leave the theme tree and stay attached to the bulletin
+        itself: the D-PPI Main Industrial Groupings did, between the September
+        and October 2026 releases. `press` names the theme (matched against the
+        tree path from its start), `pattern` the attached table's title.
+        """
+        self._load_tree()
+        page = next((u for label, u in self._press if re.match(press, label, re.I)), None)
+        if page is None:
+            raise LookupError(f"no TÜİK press release matches {press!r}")
+        self.s.get(BASE + page, timeout=self.timeout)
+        r = self.s.get(
+            f"{BASE}/api{page}",
+            headers={"Referer": BASE + page, "Origin": BASE, "X-Requested-With": "XMLHttpRequest"},
+            timeout=self.timeout,
+        )
+        r.raise_for_status()
+        rx = re.compile(pattern, re.I)
+        for t in r.json()["data"].get("tables") or []:
+            if rx.search(t.get("title") or "") and t.get("url"):
+                return t["url"]
+        raise LookupError(f"no table in {page} matches {pattern!r}")
+
     # -- download ----------------------------------------------------------
-    def download_table(self, pattern: str, exclude: str | None = None) -> pd.DataFrame:
+    def download_table(self, pattern: str, exclude: str | None = None,
+                       press: str | None = None) -> pd.DataFrame:
         """Resolve a table by name pattern, download its .xls, return the first
-        sheet as a header-less DataFrame (raw cells — the parser handles layout)."""
-        url = self.find_url(pattern, exclude)
+        sheet as a header-less DataFrame (raw cells — the parser handles layout).
+        With `press`, look on that theme's latest press release instead."""
+        url = self.find_press_url(press, pattern) if press else self.find_url(pattern, exclude)
         full = url if url.startswith("http") else BASE + url
         r = self.s.get(full, headers={"Accept": "*/*", "Referer": BASE + "/"}, timeout=self.timeout)
         r.raise_for_status()
