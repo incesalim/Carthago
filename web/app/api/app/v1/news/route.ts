@@ -4,12 +4,12 @@
  * Query: ?source=press|google_news|all (default all), ?limit=1..100 (default 50).
  *
  * The two source names are the installed app's, kept so it needs no update: it
- * labels `press` REGULATORS and `google_news` PRESS, and since 2026-12-24 that
- * is what each returns (official lines, newspaper lines). The feed is the same
- * query the /news page reads (lib/news-feed.ts).
+ * labels `press` REGULATORS and `google_news` PRESS. The first returns every
+ * line; the second is empty, because newspaper lines are not served. The feed
+ * is the same query the /news page reads (lib/news-feed.ts).
  */
 import { latestRegulationBriefing } from "@/app/lib/news";
-import { groupOf, newsFeed, tickersOf, type FeedRow } from "@/app/lib/news-feed";
+import { newsFeed, tickersOf, type FeedRow } from "@/app/lib/news-feed";
 import {
   appApiDisabled,
   disabledResponse,
@@ -27,7 +27,6 @@ const wire = (n: FeedRow) => ({
   id: `${n.source}:${n.external_id}`,
   publishedAt: n.published_at,
   title: n.title,
-  // Headline and link only: the papers' text is not ours to pass on.
   summary: null,
   url: n.url,
   source: n.source,
@@ -35,9 +34,6 @@ const wire = (n: FeedRow) => ({
   language: "tr" as const,
   tickers: tickersOf(n),
 });
-
-const inTab = (n: FeedRow, tab: string) =>
-  tab === "all" || (groupOf(n.source) === "press") === (tab === "google_news");
 
 export async function GET(req: Request) {
   if (await appApiDisabled()) return disabledResponse();
@@ -60,7 +56,7 @@ export async function GET(req: Request) {
     // reader their feed.
     latestRegulationBriefing().catch(() => null),
   ]);
-  const items = rows.filter((n) => inTab(n, source)).slice(0, limit).map(wire);
+  const items = (source === "google_news" ? [] : rows).slice(0, limit).map(wire);
 
   return appResponse("news", {
     source,

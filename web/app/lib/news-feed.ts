@@ -1,8 +1,11 @@
 /**
  * The /news headline feed (D1 `news_feed`, migration 0063).
  *
- * Written hourly on weekdays by scripts/sync_news_feed.py. One row is one line:
- * official filings and releases, plus newspaper headlines with a link only.
+ * Written hourly on weekdays by scripts/sync_news_feed.py. One row is one line.
+ *
+ * Newspaper headlines (source 'press') are collected for our own use and are
+ * never served: their publishers' terms ask for permission (Salim, 2026-12-24).
+ * newsFeed() leaves them out, and bot-sql.ts does the same for the public bot.
  *
  * Every reader (the page, the bank page, the mobile API) goes through ONE
  * query, so the feed costs one cache entry however many pages show it.
@@ -10,7 +13,7 @@
 import { bankDisplayName } from "./bank_names";
 import { cachedAll } from "./db";
 
-export type FeedSource = "kap" | "tcmb_data" | "tcmb" | "bddk" | "resmigazete" | "press";
+export type FeedSource = "kap" | "tcmb_data" | "tcmb" | "bddk" | "resmigazete";
 
 export interface FeedRow {
   source: FeedSource;
@@ -32,7 +35,7 @@ export interface FeedSourceRow {
   failures: number;
 }
 
-/** About two weeks of lines. The query walks the date index, newest first. */
+/** Several weeks of lines. The query walks the date index, newest first. */
 const FEED_ROWS = 600;
 /** Shorter than the site's hour: the feed itself moves hourly. */
 const FEED_REVALIDATE_SECONDS = 600;
@@ -44,6 +47,7 @@ export async function newsFeed(): Promise<FeedRow[]> {
        FROM news_feed n
        LEFT JOIN news_item_translations t
          ON t.source = n.source AND t.external_id = n.external_id AND t.language = 'en'
+      WHERE n.source <> 'press'
       ORDER BY n.published_at DESC
       LIMIT ${FEED_ROWS}`,
     [],
@@ -53,102 +57,36 @@ export async function newsFeed(): Promise<FeedRow[]> {
 
 export async function newsFeedSources(): Promise<FeedSourceRow[]> {
   return cachedAll<FeedSourceRow>(
-    `SELECT feed, label, checked_at, ok_at, failures FROM news_feed_sources`,
+    `SELECT feed, label, checked_at, ok_at, failures FROM news_feed_sources WHERE feed NOT LIKE 'press:%'`,
     [],
     FEED_REVALIDATE_SECONDS,
   );
 }
 
 /**
- * The stories that name one bank, newest first. `listed` holds the KAP ids the
+ * The lines that name one bank, newest first. `listed` holds the KAP ids the
  * page already prints in its filings list; those lines are left out. The list
  * cannot replace the feed's KAP lines: for a bank not traded on BIST it holds
  * financial reports only, so a loan sale or a rating would show nowhere.
  */
 export function feedForBank(
   rows: FeedRow[], ticker: string, limit: number, listed: ReadonlySet<string> = new Set(),
-): Story[] {
+): FeedRow[] {
   const t = ticker.toUpperCase();
-  return groupStories(rows.filter((r) => tickersOf(r).includes(t)
-    && !(r.source === "kap" && listed.has(r.external_id)))).slice(0, limit);
+  return rows.filter((r) => tickersOf(r).includes(t)
+    && !(r.source === "kap" && listed.has(r.external_id))).slice(0, limit);
 }
 
 export function tickersOf(row: Pick<FeedRow, "bank_tickers">): string[] {
   return (row.bank_tickers ?? "").split(",").filter(Boolean);
 }
 
-export type FeedGroup = "official" | "kap" | "press";
+export type FeedGroup = "official" | "kap";
 
-/** The three filters on the page. TCMB data and releases, BDDK and the
+/** The two filters on the page. TCMB data and releases, BDDK and the
  *  Official Gazette are one group: the authorities. */
 export function groupOf(source: FeedSource): FeedGroup {
-  if (source === "press") return "press";
   return source === "kap" ? "kap" : "official";
-}
-
-// ---------------------------------------------------------------------------
-// The same story in several papers
-
-const STOP = new Set(
-  ("ve ile icin bir bu da de den dan ten tan nin nun in un e a mi ne nasil olarak yeni son "
-    + "aciklandi acikladi belli oldu iste milyon milyar bin yuzde tl").split(" "),
-);
-
-/** Words that carry the story: folded, suffix after an apostrophe dropped,
- *  cut to six letters so Turkish endings still match ("limitleri"/"limiti"). */
-export function storyWords(title: string): Set<string> {
-  const folded = title
-    .toLocaleLowerCase("tr")
-    .replace(/['’]\p{L}+/gu, "")
-    .replace(/ı/g, "i")
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "");
-  const words = folded.match(/[a-z0-9]+/g) ?? [];
-  return new Set(words.filter((w) => w.length > 1 && !STOP.has(w)).map((w) => w.slice(0, 6)));
-}
-
-/** Shared words over all words of both headlines. */
-const SAME_STORY_SHARE = 0.4;
-const SAME_STORY_WORDS = 3;
-const SAME_STORY_HOURS = 36;
-
-export function isSameStory(a: Set<string>, b: Set<string>): boolean {
-  let shared = 0;
-  for (const w of a) if (b.has(w)) shared++;
-  return shared >= SAME_STORY_WORDS && shared / (a.size + b.size - shared) >= SAME_STORY_SHARE;
-}
-
-export interface Story {
-  row: FeedRow;
-  /** Other papers' versions of the same headline, earliest first. */
-  also: FeedRow[];
-}
-
-/**
- * Newspaper lines that tell one story collapse into the earliest of them, the
- * others kept as links beside it. Official lines are never merged: two filings
- * with the same words are two filings.
- */
-export function groupStories(rows: FeedRow[]): Story[] {
-  const oldestFirst = [...rows].sort((a, b) => a.published_at.localeCompare(b.published_at));
-  const stories: { story: Story; words: Set<string>; at: number }[] = [];
-  for (const row of oldestFirst) {
-    if (row.source !== "press") {
-      stories.push({ story: { row, also: [] }, words: new Set(), at: 0 });
-      continue;
-    }
-    const words = storyWords(row.title);
-    const at = Date.parse(row.published_at);
-    const home = stories.find((s) => s.story.row.source === "press"
-      && at - s.at <= SAME_STORY_HOURS * 3_600_000 && isSameStory(s.words, words));
-    if (home) home.story.also.push(row);
-    else stories.push({ story: { row, also: [] }, words, at });
-  }
-  // Newest first; at the same minute the source before the papers quoting it.
-  return stories.map((s) => s.story).sort((a, b) =>
-    b.row.published_at.slice(0, 16).localeCompare(a.row.published_at.slice(0, 16))
-    || Number(a.row.source === "press") - Number(b.row.source === "press")
-    || a.row.external_id.localeCompare(b.row.external_id));
 }
 
 // ---------------------------------------------------------------------------
@@ -165,7 +103,6 @@ export interface FeedLine {
   /** Our own page behind the line (TCMB weekly data), not an outside link. */
   internal: boolean;
   outlet: string;
-  also: { outlet: string; url: string }[];
   banks: { ticker: string; name: string }[];
 }
 
@@ -194,7 +131,11 @@ export function dayLabel(day: string, locale: string): string {
  *  the job first saw it (or at noon, when it was found on a later day). */
 export function feedDays(rows: FeedRow[], locale: string): FeedDay[] {
   const days = new Map<string, FeedLine[]>();
-  for (const { row, also } of groupStories(rows)) {
+  // At the same minute, by id: the order must not change between two visits.
+  const sorted = [...rows].sort((a, b) =>
+    b.published_at.slice(0, 16).localeCompare(a.published_at.slice(0, 16))
+    || a.external_id.localeCompare(b.external_id));
+  for (const row of sorted) {
     if (Number.isNaN(Date.parse(row.published_at))) continue;
     const day = DAY_FMT.format(new Date(row.published_at));
     const en = locale === "en" && row.title_en ? row.title_en : null;
@@ -208,14 +149,12 @@ export function feedDays(rows: FeedRow[], locale: string): FeedDay[] {
       url: internal ? row.url.slice(SITE.length) : row.url,
       internal,
       outlet: row.outlet,
-      also: also.map((a) => ({ outlet: a.outlet, url: a.url })),
       banks: tickersOf(row).map((t) => ({ ticker: t, name: bankDisplayName(t) })),
     };
     const list = days.get(day);
     if (list) list.push(line);
     else days.set(day, [line]);
   }
-  // groupStories returns newest first, so the days are already in order.
   return [...days.entries()].map(([day, lines]) => ({ day, label: dayLabel(day, locale), lines }));
 }
 

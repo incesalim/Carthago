@@ -6,7 +6,7 @@ behind /news (`feed/`, hourly on weekdays, `news_feed`).
 
 - `sources/` — one module per feed (`kap.py`, `tcmb.py`, `bddk.py`,
   `resmi_gazete.py` (banking acts of the Official Gazette, filtered), `press.py`
-  (headline and link only)); `loader.py` / `schema.py` — persistence;
+  (headline and link, collected but never served)); `loader.py` / `schema.py` — persistence;
   `bank_tagger.py` — which banks a headline names; `_htmltext.py` — text cleanup.
 - `feed/` — the headline feed. `kap_rules.py` decides which filings are news and
   words the headline from the filing's own fields, `weekly_data.py` turns TCMB's

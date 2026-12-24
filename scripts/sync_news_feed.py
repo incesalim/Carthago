@@ -7,7 +7,7 @@ changed lines straight to D1. It never touches the pipeline snapshot.
 
 Sources: KAP (every bank, plus other companies' debt trouble), TCMB's weekly
 figures from EVDS, TCMB and BDDK announcements, Resmî Gazete banking acts, and
-Bloomberg HT / Dünya / Anadolu Ajansı as headline + link.
+Bloomberg HT / Dünya / Anadolu Ajansı as headline + link, collected but not shown on the site.
 
 A source that fails does not stop the others. `news_feed_sources` keeps the
 count of failures in a row; the run that reaches the source's limit sends one

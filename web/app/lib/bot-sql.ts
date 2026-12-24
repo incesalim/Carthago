@@ -31,6 +31,24 @@ const DENY_TABLES = new Set([
   "bist_shares",
 ]);
 
+/** Newspaper rows sit in two tables that also hold official lines, so the tables
+ * cannot be denied outright. A query that names one gets a CTE of the same name
+ * without those rows; SQLite resolves the bare name to the CTE, and naming the
+ * real table through its schema is refused. Collected for our own use, not
+ * served: the papers' terms ask for permission (Salim, 2026-12-24). */
+const PRESS_TABLES = ["news_feed", "news_items"];
+
+function hidePressRows(sql: string): string {
+  const views = PRESS_TABLES
+    .filter((t) => new RegExp(`\\b${t}\\b`, "i").test(sql))
+    .map((t) => `${t} AS (SELECT * FROM main.${t} WHERE source NOT IN ('press', 'google_news'))`);
+  if (views.length === 0) return sql;
+  const own = sql.match(/^with\s+(recursive\s+)?/i);
+  return own
+    ? `WITH ${own[1] ?? ""}${views.join(", ")}, ${sql.slice(own[0].length)}`
+    : `WITH ${views.join(", ")} ${sql}`;
+}
+
 // Data-modifying / DDL / dangerous verbs. Matched as whole words (case-insensitive)
 // after comments are stripped. None is a table/column name in our schema, so a
 // legitimate SELECT never contains them.
@@ -111,6 +129,11 @@ export function sanitizeSelect(
       return { ok: false, error: `table not available: ${t}` };
     }
   }
+
+  if (/\bmain\b["'`\]]?\s*\./.test(lower)) {
+    return { ok: false, error: "name tables without a schema prefix" };
+  }
+  sql = hidePressRows(sql);
 
   // Row cap. Two things went wrong here before:
   //
