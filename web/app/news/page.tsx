@@ -1,8 +1,8 @@
 /**
  * /news — the headline feed: what moved in Turkish banking, line by line.
  *
- * Official sources first hand (KAP, TCMB, BDDK, Resmî Gazete); newspapers as
- * headline and link only (Salim, 2026-12-24). The rows are written by
+ * Official sources first hand: KAP, TCMB, BDDK, Resmî Gazete. Newspaper lines
+ * are collected but not shown (lib/news-feed.ts). The rows are written by
  * scripts/sync_news_feed.py; the rules for what counts as news live there.
  */
 import { ReportDirectory, ReportHeader, SectorFooter, SectorReport } from "@/app/components/sector-report";
@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 const pageMetadata: Metadata = {
   title: "Turkish Banking News",
-  description: "Turkish banking headlines as they come out: KAP filings, TCMB data and decisions, BDDK, the Official Gazette and the economy press.",
+  description: "Turkish banking news from the source, as it comes out: KAP filings, TCMB data and decisions, BDDK and the Official Gazette.",
   alternates: { canonical: "/news" },
 };
 
@@ -42,7 +42,7 @@ export default async function NewsPage() {
       <ReportHeader
         crumbs={[{ label: "More" }, { label: "News" }]}
         title="News"
-        description="Bank filings from KAP, TCMB data and decisions, BDDK and the Official Gazette, taken from the source, beside headlines from three news outlets. Each line opens the original; TCMB's weekly figures open our chart."
+        description="Bank filings from KAP, TCMB data and decisions, BDDK and the Official Gazette, taken from the source. Each line opens the original; TCMB's weekly figures open our chart."
         record={checked && (
           <>
             {tx("Last checked {0}, Turkey time. Checked hourly on weekdays, 08:35 to 20:35, and once a day at weekends.", { 0: stamp(checked) })}

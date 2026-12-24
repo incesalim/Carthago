@@ -1,5 +1,5 @@
 {
-  "_note": "Newspaper RSS feeds of the /news headline feed (scripts/sync_news_feed.py). Headline and link only; src/news/sources/press.py keeps what is about Turkish banks. Hand-edited via PR.",
+  "_note": "Newspaper RSS feeds of the /news headline feed (scripts/sync_news_feed.py). Headline and link only, for our own use: no page, API or bot serves them; src/news/sources/press.py keeps what is about Turkish banks. Hand-edited via PR.",
   "_verified": "2026-12-24",
   "_removed": {
     "hurriyet_ekonomi": "https://www.hurriyet.com.tr/rss/ekonomi — 44 of its 100 items were a frozen Oct-2024 block. Dropped 2026-06-06.",

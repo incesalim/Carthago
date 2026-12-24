@@ -5,7 +5,7 @@
  */
 import { useText } from "@/i18n/use-text";
 import Link from "next/link";
-import type { Story } from "@/app/lib/news-feed";
+import type { FeedRow } from "@/app/lib/news-feed";
 import { Card } from "@/app/components/ui/card";
 
 /** ISO date → "14 Apr 2026", Turkey time. */
@@ -18,7 +18,7 @@ function fmtDate(iso: string): string {
   });
 }
 
-export default function BankNewsSection({ items }: { items: Story[] }) {
+export default function BankNewsSection({ items }: { items: FeedRow[] }) {
   const tx = useText();
   return (
     <Card className="p-5">
@@ -27,7 +27,7 @@ export default function BankNewsSection({ items }: { items: Story[] }) {
         <Link href="/news" className="text-xs text-muted-foreground hover:text-foreground">{tx("all news →")}</Link>
       </div>
       <ul className="grid grid-cols-1 gap-x-6 gap-y-3 lg:grid-cols-2">
-        {items.map(({ row: it, also }) => (
+        {items.map((it) => (
           <li key={`${it.source}-${it.external_id}`} className="text-xs">
             <a
               href={it.url}
@@ -43,17 +43,6 @@ export default function BankNewsSection({ items }: { items: Story[] }) {
                 <span lang="tr" translate="no">{it.title}</span>
               </div>
             </a>
-            {also.length > 0 && (
-              <div className="text-[12px] text-muted-foreground">
-                {tx("also in")}{" "}
-                {also.map((a, i) => (
-                  <span key={a.url}>
-                    {i > 0 && ", "}
-                    <a href={a.url} target="_blank" rel="noopener noreferrer" translate="no" className="underline underline-offset-4 hover:text-foreground">{a.outlet}</a>
-                  </span>
-                ))}
-              </div>
-            )}
           </li>
         ))}
       </ul>

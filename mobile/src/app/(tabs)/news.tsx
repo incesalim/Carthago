@@ -1,8 +1,7 @@
 /**
  * News — the feed.
  *
- * Regulator announcements and press first, aggregator second, with a filter
- * between them. The LLM briefing sits at the top when there is one, and it
+ * Official lines only: KAP, TCMB, BDDK, Resmî Gazete. The LLM briefing sits at the top when there is one, and it
  * carries its own provenance line: which model wrote it, over what window, from
  * how many items. A generated summary is never shown as though it were a filed
  * figure — that line is the difference.
@@ -11,7 +10,6 @@
  * a reader can dismiss and keep their place in the feed.
  */
 import * as WebBrowser from "expo-web-browser";
-import { useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { endpoints } from "../../api/client";
@@ -28,20 +26,10 @@ import { Hairline, Label, Section, Text } from "../../components/ui";
 import { ago } from "../../format";
 import { useTheme } from "../../theme";
 
-const FILTERS = [
-  { key: "all", label: "ALL" },
-  { key: "press", label: "REGULATORS" },
-  { key: "google_news", label: "PRESS" },
-] as const;
-
 export default function NewsScreen() {
-  const { colors, space } = useTheme();
-  const [source, setSource] = useState<string>("all");
-
-  // The path includes the filter, so each tab gets its own cache entry and
-  // switching back is instant rather than a refetch.
+  const { space } = useTheme();
   const { data, loading, refreshing, error, cachedAt, refresh } = useResource<NewsFeed>(
-    endpoints.news(source, 50),
+    endpoints.news("all", 50),
   );
 
   if (loading && !data) return <Screen><Loading /></Screen>;
@@ -50,23 +38,6 @@ export default function NewsScreen() {
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <ScreenHeader title="News" record={data ? `${data.count} ITEMS` : undefined} />
       <StaleNote cachedAt={cachedAt} error={error} />
-
-      {/* ── Filter ────────────────────────────────────────────────────── */}
-      <View style={{ flexDirection: "row", gap: space.lg, paddingTop: space.md }}>
-        {FILTERS.map((f) => (
-          <Pressable key={f.key} onPress={() => setSource(f.key)} hitSlop={8}>
-            <Label tone={source === f.key ? "default" : "faint"}>{f.label}</Label>
-            {/* The active mark is a rule under the word, not a pill. */}
-            <View
-              style={{
-                height: 1,
-                marginTop: 3,
-                backgroundColor: source === f.key ? colors.foreground : "transparent",
-              }}
-            />
-          </Pressable>
-        ))}
-      </View>
 
       {!data ? (
         <ErrorState message={error?.message ?? "No data."} onRetry={refresh} />
@@ -96,7 +67,7 @@ export default function NewsScreen() {
           )}
 
           {/* ── Items ─────────────────────────────────────────────────── */}
-          <Section title="Latest" meta={source === "all" ? "all sources" : source}>
+          <Section title="Latest" meta="official sources">
             {data.items.map((n) => (
               <View key={n.id}>
                 <Pressable

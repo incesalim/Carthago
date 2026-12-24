@@ -65,7 +65,7 @@ export const PIPELINE_NODES: PipelineNode[] = [
   { id: "src-tefas", kind: "source", layer: "source", lane: "bulletin", label: "TEFAS fund market", sublabel: "tefas.gov.tr JSON API", statusKey: "tefas" },
   { id: "src-faaliyet", kind: "source", layer: "source", lane: "bulletin", label: "Bank annual reports", sublabel: "Faaliyet Raporları PDFs · franchise stats", statusKey: "faaliyet" },
   { id: "src-rss-reg", kind: "source", layer: "source", lane: "bulletin", label: "TCMB / BDDK feeds", sublabel: "press releases + board decisions", statusKey: "regulation" },
-  { id: "src-rss-press", kind: "source", layer: "source", lane: "bulletin", label: "Financial-media RSS", sublabel: "Bloomberg HT, Dünya, AA · headline + link only", statusKey: "news_feed" },
+  { id: "src-rss-press", kind: "source", layer: "source", lane: "bulletin", label: "Financial-media RSS", sublabel: "Bloomberg HT, Dünya, AA · collected, not published", statusKey: "news_feed" },
   { id: "src-ir-presentations", kind: "source", layer: "source", lane: "bulletin", label: "Bank IR presentation decks", sublabel: "Garanti BBVA / Akbank / Yapı Kredi · quarterly PDF" },
   { id: "src-call-transcripts", kind: "source", layer: "source", lane: "bulletin", label: "Earnings-call transcripts", sublabel: "alphaspread.com · 8 listed banks · quarterly" },
   { id: "src-advertised-rates", kind: "source", layer: "source", lane: "bulletin", label: "Rate comparison sites", sublabel: "doviz.com (loans) · hangikredi (deposits) · per-bank posted rates", statusKey: "advertised_rates" },

@@ -16,6 +16,21 @@ import {
   sanitizeSelect,
 } from "./bot-sql";
 
+describe("sanitizeSelect — newspaper rows", () => {
+  const sqlOf = (q: string) => { const r = sanitizeSelect(q); return r.ok ? r.sql : r.error; };
+  const view = (t: string) => `${t} AS (SELECT * FROM main.${t} WHERE source NOT IN ('press', 'google_news'))`;
+
+  it("are hidden from a query on a table that holds them", () => {
+    expect(sqlOf("SELECT title FROM news_feed LIMIT 5")).toBe(`WITH ${view("news_feed")} SELECT title FROM news_feed LIMIT 5`);
+    expect(sqlOf("with recursive a as (select * from NEWS_ITEMS) select * from a LIMIT 5"))
+      .toBe(`WITH recursive ${view("news_items")}, a as (select * from NEWS_ITEMS) select * from a LIMIT 5`);
+  });
+  it.each(["main.news_feed", '"main"."news_feed"', "[main] . news_items"])("cannot be reached through %s", (t) =>
+    expect(sanitizeSelect(`SELECT * FROM ${t}`).ok).toBe(false));
+  it("leave every other query as it was", () =>
+    expect(sqlOf("SELECT 1 FROM news_item_banks LIMIT 1")).toBe("SELECT 1 FROM news_item_banks LIMIT 1"));
+});
+
 describe("sanitizeSelect — accepts read-only queries", () => {
   it("accepts a plain SELECT and appends a LIMIT", () => {
     const r = sanitizeSelect("SELECT bank_ticker FROM bank_audit_capital");

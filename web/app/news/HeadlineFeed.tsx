@@ -2,8 +2,7 @@
 
 /**
  * The headline feed: one line per event, newest first, grouped by day. Each
- * headline opens the original (a KAP filing, a TCMB release, the paper's own
- * page); a line from TCMB's weekly data opens our chart of the series.
+ * headline opens the original (a KAP filing, a TCMB release); a line from TCMB's weekly data opens our chart of the series.
  *
  * Filters are component state, never the URL: a query parameter would give
  * crawlers new pages to fetch.
@@ -17,7 +16,6 @@ const FILTERS: { key: FeedGroup | "all"; label: string }[] = [
   { key: "all", label: "All lines" },
   { key: "official", label: "TCMB, BDDK, Official Gazette" },
   { key: "kap", label: "KAP filings" },
-  { key: "press", label: "Press" },
 ];
 
 /** Days on screen before "Show earlier days". */
@@ -34,13 +32,12 @@ function Headline({ line }: { line: FeedLine }) {
 }
 
 function Line({ line }: { line: FeedLine }) {
-  const tx = useText();
   return (
     <li className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-3 border-b border-border py-2 sm:grid-cols-[3rem_6.5rem_minmax(0,1fr)] sm:items-baseline">
       <span className="text-[13px] tabular-nums text-muted-foreground">{line.time ?? ""}</span>
       <span
         translate="no"
-        className={`text-[12px] sm:text-[13px] ${line.group === "press" ? "text-muted-foreground" : "font-medium text-foreground"}`}
+        className="text-[12px] font-medium text-foreground sm:text-[13px]"
       >
         {line.outlet}
       </span>
@@ -57,17 +54,6 @@ function Line({ line }: { line: FeedLine }) {
               >
                 {b.ticker}
               </Link>
-            ))}
-          </span>
-        )}
-        {line.also.length > 0 && (
-          <span className="ml-2 text-[12px] text-muted-foreground">
-            {tx("also in")}{" "}
-            {line.also.map((a, i) => (
-              <span key={a.url}>
-                {i > 0 && ", "}
-                <a href={a.url} {...OUT} translate="no" className="underline underline-offset-4 hover:text-foreground">{a.outlet}</a>
-              </span>
             ))}
           </span>
         )}

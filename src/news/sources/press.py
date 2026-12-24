@@ -2,7 +2,8 @@
 
 Headline and link only (Salim, 2026-12-24). The outlets' terms do not allow
 their text to be republished, so the RSS description is read by the relevance
-rule and then dropped: it is never stored or shown. Ekonomim (bans reuse even
+rule and then dropped: it is never stored. The headlines are collected for our
+own use and shown nowhere on the site (web/app/lib/news-feed.ts). Ekonomim (bans reuse even
 with attribution), NTV (personal use only, and nothing relevant in 160 items)
 and Google News left the lane the same day.
 

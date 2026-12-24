@@ -81,7 +81,7 @@ rule or absent-to-zero substitution was needed.
 | `tcmb_card_rate_caps` | TCMB's table of maximum credit-card / overdraft-account interest rates | 2026-01 → current (the page carries the current year) | one row per effective month × currency (`TL`/`FX`) × tier × rate kind (`reference`, `contractual`, `late_payment`); percent per month. The debt-band thresholds are values on the row (`tier_floor_tl`, `tier_ceiling_tl`), read from the header. A cut shows as dated changes: 2026-12-01 lowered all eleven |
 | `bddk_province_stats` | BDDK FinTürk (bddk.org.tr/BultenFinTurk) | 2007-12 → present (loads on the first Saturday refresh after 2026-12-11) | quarterly; one row per quarter × province (81 + 'abroad') × bank group (sector, deposit, dev_inv, participation, state, private, foreign). Loans, deposits, retail credit, 10 sector loans with NPL and non-cash, branches, per-capita figures, gold. Money in **thousand TL**; per-capita in TL. Each quarter must pass BDDK's own identities (row sums, both group splits, FinTürk's printed ratios) before it is written; compare-before-write. Feeds the Regions page |
 | `regulation_briefings` | BDDK/TCMB regulation text → weekly LLM summary (`deepseek-v4-flash` via OpenRouter by default; `BRIEFING_LLM`) | weekly (Sun 06:00 UTC cron) | one briefing row per run. **Since 2026-07-13 it no longer supplies any figure on `/regulation`** — the corridor and reserve ratios are compiled from `news_items.body_text` + EVDS and reconciled, so no model-set figure reaches the page. ⚠️ That is now **this lane's own choice**, not a repo-wide rule — "No LLM sets a number" was reversed 2026-08-03 (see AGENTS.md); the briefing's `find_contradictions()` gate and the compiled-figure design stand until this lane decides otherwise. The briefing supplies **editorial coverage only**: the categories the band does not model (licensing, payments, structure). Two categories stay unsourced by design — see [regulation_followups.md](regulation_followups.md) |
-| `news_feed` / `news_feed_sources` | KAP, TCMB (EVDS weekly series + announcements), BDDK, Resmî Gazete, Bloomberg HT / Dünya / AA headlines (`sync_news_feed.py`, migration 0063) | 2026-12-24 → · weekdays hourly | one row per headline (`has_time=0` when the source gives a date only) / one row per source with its last answer. Lives only in D1: no staging copy, no R2 snapshot |
+| `news_feed` / `news_feed_sources` | KAP, TCMB (EVDS weekly series + announcements), BDDK, Resmî Gazete, Bloomberg HT / Dünya / AA headlines, not served (`sync_news_feed.py`, migration 0063) | 2026-12-24 → · weekdays hourly | one row per headline (`has_time=0` when the source gives a date only) / one row per source with its last answer. Lives only in D1: no staging copy, no R2 snapshot |
 | `regulation_rule_reads` | TCMB rule releases (Turkish) → DeepSeek extraction + gate failures + the parser's reading (`extract_regulation_rules.py --store`, migration 0062) | daily (`refresh-news-daily.yml`), only new or changed releases | one row per release. A **model-set figure can reach `/regulation`** here, by this lane's choice: only where the parser has none and the reading passed every gate (literal number, continuity, shape), and marked as a model reading; where both read a figure the page shows the parser's and marks agreement or flags the disagreement (Telegram alert) |
 | `bank_audit_balance_sheet` (assets / liabilities / off-balance) | BRSA quarterly PDFs | 2022-Q1 → 2026-Q3 | per-bank |
 | `bank_audit_profit_loss` | BRSA quarterly PDFs | same | per-bank |
@@ -2461,14 +2461,15 @@ A qualitative-data layer feeds four tabs from the `news_items` table
   other companies' credit events: restructuring, konkordato, ratings, defaults;
   rules in `kap_rules.py`), TCMB's weekly reserves and non-resident flows as
   fixed-template lines from EVDS, TCMB / BDDK announcements, Resmî Gazete banking
-  acts. Press is **headline + link only** (Bloomberg HT, Dünya, AA;
-  `data/news/press_feeds.json`): no snippet is stored, because Bloomberg HT's and
-  AA's terms ask for permission. Ekonomim and NTV were dropped the same day.
+  acts. Press headlines (Bloomberg HT, Dünya, AA; `data/news/press_feeds.json`)
+  are **collected and never served** (Salim, 2026-12-24): the papers' terms ask
+  for permission. They stay in `news_feed` as `source='press'`, headline + link,
+  for our own use. `newsFeed()` leaves them out of every page and the mobile API;
+  `bot-sql.ts` hides them, and the historical press rows of `news_items`, from
+  the public Telegram bot. Ekonomim and NTV were dropped the same day.
   No model writes or picks a line. `news_feed_sources` holds when each source
   last answered; the page prints the last check and names a source that has gone
-  quiet. The same story in several papers is one line with the other papers
-  beside it (`groupStories` in `web/app/lib/news-feed.ts`); official lines are
-  never merged. Filters are component state, not URL parameters (crawl cost).
+  quiet. Filters are component state, not URL parameters (crawl cost).
   The bank pages' "In the news" block and the mobile API read the same query.
   /news/google redirects here.
 - **/actions** — the banks' own **KAP filings** (`source='kap'`), **classified by
