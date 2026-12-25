@@ -29,6 +29,9 @@ import {
   windowExtremes,
 } from "@/app/lib/desk";
 import { overviewInsights } from "@/app/lib/insights";
+import { sectorFinding } from "@/app/lib/app-findings";
+import { FRONT_MEASURES } from "@/app/lib/findings";
+import { analyseAt, loadFrontSeries } from "@/app/lib/front-data";
 import { LDR_PUBLISHED } from "@/app/lib/ldr";
 import {
   BANK_TYPES,
@@ -71,7 +74,7 @@ export async function GET() {
   const [
     car, npl, nim, ldr, roe, roa,
     assets, assetsYoY, loansYoY, depositsYoY,
-    league, cpiRaw, fundingRaw, usdRaw, banks, ahead,
+    league, cpiRaw, fundingRaw, usdRaw, banks, ahead, fs,
   ] = await Promise.all([
     ratioCar(sector),
     ratioNpl(sector),
@@ -99,6 +102,9 @@ export async function GET() {
     evdsSeries("TP.DK.USD.A", 1),
     bankSummaries().catch(() => []),
     aheadSlots(),
+    // The front page's own series. Same cached queries the home page runs, so
+    // they add no D1 reads while either is warm.
+    loadFrontSeries().catch(() => null),
   ]);
 
   // ---- the computed backdrop ------------------------------------------------
@@ -279,5 +285,10 @@ export async function GET() {
     ahead: Object.entries(ahead).map(([kind, slot]) => ({
       kind, when: slot.when, date: slot.date, rule: slot.rule, record: slot.record ?? null,
     })),
-  });
+    // What the redesigned app draws: the website front page's six findings. The
+    // blocks above stay for the builds already installed.
+    front: fs?.latest
+      ? { month: fs.latest, measures: FRONT_MEASURES.map((id) => sectorFinding(analyseAt(fs, id, fs.latest, "yoy"))) }
+      : null,
+  }, ["front"]);
 }

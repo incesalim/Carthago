@@ -65,9 +65,25 @@ export function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-/** Typed at the producer and validated again before JSON serialization. */
-export function appResponse<K extends keyof Payloads>(kind: K, body: Payloads[K]): Response {
-  decode(kind, body);
+/**
+ * Typed at the producer and validated again before JSON serialization.
+ *
+ * `optional` names the additive blocks. If one of them does not validate it is
+ * left out and logged, and the rest is served: an installed build that never
+ * reads the block must not lose its screen to it.
+ */
+export function appResponse<K extends keyof Payloads>(
+  kind: K, full: Payloads[K], optional: readonly (keyof Payloads[K] & string)[] = [],
+): Response {
+  let body = full;
+  try {
+    decode(kind, body);
+  } catch (err) {
+    if (!optional.length) throw err;
+    console.error(`app api: dropped ${optional.join(", ")} from ${kind}`, err);
+    body = { ...full, ...Object.fromEntries(optional.map((k) => [k, null])) };
+    decode(kind, body);
+  }
   return Response.json(body, { headers: { ...CORS_HEADERS,
     ...(kind === "handshake" ? { "Cache-Control": "no-store" } : CACHE_HEADERS) } });
 }

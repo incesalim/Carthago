@@ -7,6 +7,98 @@ export interface WirePoint {
 
 export type Direction = "up" | "down" | "neutral";
 
+/** Reader-facing text in both languages. Sentences are computed on the server by
+ *  the website's own builders; the app only picks the reader's language. */
+export interface Text2 { en: string; tr: string }
+
+/** How a finding's value and change print. pct: percent, change in points.
+ *  fx: lira per unit, change in percent. usdbn / mn: billions of dollars /
+ *  millions, change in the same unit. */
+export type FindingUnit = "pct" | "fx" | "usdbn" | "mn";
+
+/**
+ * One measure as the website's front frame leads with it: a computed headline,
+ * the figure, its changes and the series behind them (2026-12, additive).
+ * Every number and sentence is the site's own (lib/findings.ts, lib/macro.ts).
+ */
+export interface Finding {
+  id: string;
+  /** M: 'YYYY-MM', W: 'YYYY-MM-DD', Q: 'YYYYQn' periods. */
+  freq: "M" | "W" | "Q";
+  unit: FindingUnit;
+  dp: number;
+  chgDp: number;
+  label: Text2;
+  metric: Text2;
+  headline: Text2;
+  /** One line under the figure: basis, or how the bank groups moved. */
+  note: Text2;
+  def: Text2;
+  source: Text2;
+  last: WirePoint | null;
+  /** The same period a year earlier; null when that period is missing. */
+  year: WirePoint | null;
+  chgPrev: number | null;
+  chgYear: number | null;
+  /** A run of moves one way long enough to be worth marking, with the period it started from. */
+  run: { n: number; dir: number; from: string } | null;
+  series: WirePoint[];
+  /** A second line the measure is read against (inflation, for ROE). */
+  ref: { label: Text2; series: WirePoint[] } | null;
+  /** The bank groups now and a year earlier; empty for a national series. */
+  groups: { id: string; label: Text2; now: number; prior: number; change: number }[];
+}
+
+export interface PeerMetric {
+  key: string;
+  group: string;
+  groupLabel: Text2;
+  label: Text2;
+  def: Text2;
+  headline: Text2;
+  /** pct: percentage points. tl: thousand TL. */
+  unit: "pct" | "tl";
+  dp: number;
+  value: number;
+  /** Changes in points, or in percent for an amount (`chg`). */
+  chg: "pp" | "growth";
+  qoq: number | null;
+  yoy: number | null;
+  /** 1 = best. */
+  rank: number;
+  n: number;
+  higherIsBetter: boolean;
+  median: number;
+  q1: number;
+  q3: number;
+  /** How many peers have a lower value. */
+  lower: number;
+  /** Axis window of the dot strip; values beyond it sit at the edge. */
+  lo: number;
+  hi: number;
+  log: boolean;
+  threshold: number | null;
+  /** Every peer's value at the quarter, this bank included. */
+  field: number[];
+  series: WirePoint[];
+  /** The peers' middle half and median per quarter of `series`. */
+  bands: { t: string; lo: number | null; mid: number | null; hi: number | null }[];
+  run: { n: number; dir: number; from: string } | null;
+}
+
+/** One bank among its licence-class peers: the site's "Among peers" table. */
+export interface BankPeers {
+  period: string;
+  /** "23 deposit banks" / "23 mevduat bankası". */
+  universe: Text2;
+  /** "Deposit banks" / "Mevduat bankaları". */
+  universeName: Text2;
+  medianOf: Text2;
+  /** The metric with the strongest story; the screen opens on it. */
+  hero: string;
+  rows: PeerMetric[];
+}
+
 export interface Handshake {
   name: string;
   version: number;
@@ -99,6 +191,8 @@ export interface Overview {
   standings: { period: string | null; best: StandingRow[]; thinnest: StandingRow[] };
   pulse: unknown;
   ahead: { kind: string; when: string; date: string; rule: string; record: string | null }[];
+  /** The website's front page: six findings at the latest published month. */
+  front?: { month: string; measures: Finding[] } | null;
 }
 
 export interface BankRow {
@@ -161,6 +255,10 @@ export interface NewsEntry {
   category: string | null;
   language: string;
   tickers?: string[];
+  /** English title of a Turkish line, when we hold one. */
+  titleEn?: string | null;
+  /** False when the source gives a date and no clock time. */
+  hasTime?: boolean;
 }
 
 export interface BankDetail {
@@ -194,12 +292,16 @@ export interface BankDetail {
     stage2: number | null;
     stage3: number | null;
     total: number | null;
+    /** Percentage POINTS (62.6 = 62.6%). Sent as fractions until 2026-12-25,
+     *  which every installed build printed 100x too small. */
     coverage1: number | null;
     coverage2: number | null;
     coverage3: number | null;
   } | null;
   news: NewsEntry[];
   web: string;
+  /** Absent when too few peers filed to rank among. */
+  peers?: BankPeers | null;
 }
 
 export interface Economy {
@@ -207,11 +309,15 @@ export interface Economy {
   series: Record<string, WirePoint[]>;
   units: Record<string, string>;
   source: string;
+  /** The website's macro findings, grouped by theme. */
+  findings?: { id: string; label: Text2; measures: Finding[] }[] | null;
 }
 
 export interface BriefingCategory {
   name: string;
-  bullets: { text: string; source_ids: string[] }[];
+  nameTr?: string;
+  /** `text_tr` is the Turkish original; absent on briefings before 2026-12-19. */
+  bullets: { text: string; text_tr?: string; source_ids: string[] }[];
 }
 
 export interface NewsFeed {
@@ -272,7 +378,18 @@ const n = nullable(num), s = nullable(str);
 const direction = oneOf("up", "down", "neutral");
 const point = object<WirePoint>({ t: str, v: n });
 const units = object<BankList["units"]>({ amounts: oneOf("thousand TL"), rates: oneOf("percent") });
-const newsEntry = object<NewsEntry>({ id: str, publishedAt: str, title: str, summary: s, url: str, source: str, category: s, language: str, tickers: optional(array(str)) });
+const text2 = object<Text2>({ en: str, tr: str });
+const run = nullable(object<NonNullable<Finding["run"]>>({ n: integer, dir: num, from: str }));
+const finding = object<Finding>({ id: str, freq: oneOf("M", "W", "Q"), unit: oneOf("pct", "fx", "usdbn", "mn"), dp: integer, chgDp: integer,
+  label: text2, metric: text2, headline: text2, note: text2, def: text2, source: text2, last: nullable(point), year: nullable(point), chgPrev: n, chgYear: n, run,
+  series: array(point), ref: nullable(object<NonNullable<Finding["ref"]>>({ label: text2, series: array(point) })),
+  groups: array(object<Finding["groups"][number]>({ id: str, label: text2, now: num, prior: num, change: num })) });
+const peerMetric = object<PeerMetric>({ key: str, group: str, groupLabel: text2, label: text2, def: text2, headline: text2, unit: oneOf("pct", "tl"), dp: integer,
+  value: num, chg: oneOf("pp", "growth"), qoq: n, yoy: n, rank: integer, n: integer, higherIsBetter: bool, median: num, q1: num, q3: num, lower: integer,
+  lo: num, hi: num, log: bool, threshold: n, field: array(num), series: array(point),
+  bands: array(object<PeerMetric["bands"][number]>({ t: str, lo: n, mid: n, hi: n })), run });
+const bankPeers = object<BankPeers>({ period: str, universe: text2, universeName: text2, medianOf: text2, hero: str, rows: array(peerMetric) });
+const newsEntry = object<NewsEntry>({ id: str, publishedAt: str, title: str, summary: s, url: str, source: str, category: s, language: str, tickers: optional(array(str)), titleEn: optional(s), hasTime: optional(bool) });
 const standing = object<StandingRow>({ rank: integer, ticker: str, name: str, car: n });
 const metric = object<ScorecardMetric>({ key: str, label: str, short: str, unit: oneOf("pct", "pts", "trn", "bn", "raw", "mult"), decimals: integer, direction: oneOf("higher_better", "higher_worse", "neutral"), rule: s, value: n, series: array(point) });
 export interface Payloads { handshake: Handshake; overview: Overview; banks: BankList; bank: BankDetail; economy: Economy; news: NewsFeed }
@@ -284,12 +401,13 @@ export const checks: { [K in keyof Payloads]: Check<Payloads[K]> } = {
     coverage: object<BankDetail["coverage"]>({ periodsHeld: integer, latestPeriodHeld: s }), scorecardAvailable: bool, scorecardNote: s, scorecard: array(metric),
     earningsQuality: object<BankDetail["earningsQuality"]>({ roe: n, roeAdjusted: n, freeProvision: n }),
     profile: nullable(object<NonNullable<BankDetail["profile"]>>({ period: str, branchesTotal: n, branchesDomestic: n, branchesForeign: n, personnel: n })),
-    stages: nullable(object<NonNullable<BankDetail["stages"]>>({ period: str, stage1: n, stage2: n, stage3: n, total: n, coverage1: n, coverage2: n, coverage3: n })), news: array(newsEntry), web: str }),
+    stages: nullable(object<NonNullable<BankDetail["stages"]>>({ period: str, stage1: n, stage2: n, stage3: n, total: n, coverage1: n, coverage2: n, coverage3: n })), news: array(newsEntry), web: str, peers: optional(nullable(bankPeers)) }),
   economy: object<Economy>({
     headline: requiredRecord(n, ["gdpGrowth", "cpiYoY", "unemployment", "fundingCost", "realRate", "usdtry", "ca12m", "budgetPctGdp"]),
-    series: requiredRecord(array(point), Object.keys(ECONOMY_UNITS)), units: economyUnits, source: str }),
+    series: requiredRecord(array(point), Object.keys(ECONOMY_UNITS)), units: economyUnits, source: str,
+    findings: optional(nullable(array(object<NonNullable<Economy["findings"]>[number]>({ id: str, label: text2, measures: array(finding) })))) }),
   news: object<NewsFeed>({ source: str, count: integer, items: array(newsEntry), briefing: nullable(object<NonNullable<NewsFeed["briefing"]>>({ generatedAt: str, windowDays: integer, itemCount: integer, model: str,
-    categories: array(object<BriefingCategory>({ name: str, bullets: array(object<BriefingCategory["bullets"][number]>({ text: str, source_ids: array(str) })) })) })) }),
+    categories: array(object<BriefingCategory>({ name: str, nameTr: optional(str), bullets: array(object<BriefingCategory["bullets"][number]>({ text: str, text_tr: optional(str), source_ids: array(str) })) })) })) }),
   overview: object<Overview>({ record: object<Overview["record"]>({ period: s, label: str, vs: str }), coverage: object<Overview["coverage"]>({ banks: integer }),
     levels: object<Overview["levels"]>({ totalAssets: n, assetsYoY: n, loansYoY: n, depositsYoY: n }), units,
     vitals: array(object<Vital>({ key: str, label: str, value: n, unit: str, decimals: integer, series: array(point), change12: n, good: direction })),
@@ -298,7 +416,8 @@ export const checks: { [K in keyof Payloads]: Check<Payloads[K]> } = {
       effect: object<TransmissionItem["effect"]>({ metric: str, nominal: optional(n), real: optional(n), deflator: optional(n), deflatorBasis: optional(str), low24m: optional(n), href: str }) })),
     flags: array(object<Flag>({ code: str, active: bool, rule: str, operands: record(n) })),
     standings: object<Overview["standings"]>({ period: s, best: array(standing), thinnest: array(standing) }), pulse: (v) => v,
-    ahead: array(object<Overview["ahead"][number]>({ kind: str, when: str, date: str, rule: str, record: s })) }),
+    ahead: array(object<Overview["ahead"][number]>({ kind: str, when: str, date: str, rule: str, record: s })),
+    front: optional(nullable(object<NonNullable<Overview["front"]>>({ month: str, measures: array(finding) }))) }),
 };
 export function decode<K extends keyof Payloads>(kind: K, value: unknown): Payloads[K] { return checks[kind](value, kind); }
 export function responseKind(path: string): keyof Payloads {

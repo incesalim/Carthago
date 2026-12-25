@@ -425,12 +425,12 @@ public API.
 | Endpoint | Screen | Reuses |
 |---|---|---|
 | `GET /api/app/v1` | launch handshake (`minSupportedClient`) | — (no D1 read on the launch path) |
-| `GET /api/app/v1/overview` | Overview | `metrics.ts`, `desk.ts`, `insights.ts`, `audit-ratios.ts`, `real-terms.ts`, `ahead-data.ts` |
+| `GET /api/app/v1/overview` | Overview | `metrics.ts`, `desk.ts`, `insights.ts`, `audit-ratios.ts`, `real-terms.ts`, `ahead-data.ts`; `front` block: `front-data.ts` + `findings.ts` via `app-findings.ts` |
 | — | *(no market tape)* | `market-ticker.ts` is deliberately **not** called here — Yahoo terms forbid redistribution, which a store listing makes formal. USD/TRY comes from EVDS `TP.DK.USD.A` instead. Website unaffected. |
 | `GET /api/app/v1/banks` | Banks index | `heatmap.ts`, `audit.ts`, `bank_names.ts` |
-| `GET /api/app/v1/banks/{ticker}` | Bank detail | `heatmap.ts`, `audit.ts`, `news.ts` |
-| `GET /api/app/v1/economy` | Economy | `economy.ts` |
-| `GET /api/app/v1/news` | News | `news.ts` |
+| `GET /api/app/v1/banks/{ticker}` | Bank detail | `heatmap.ts`, `audit.ts`, `news.ts`; `peers` block: `bank-overview.ts` + `bank-overview-copy.ts` via `app-findings.ts` |
+| `GET /api/app/v1/economy` | Economy | `economy.ts`; `findings` block: `macro.ts`, `budget.ts` via `app-findings.ts` |
+| `GET /api/app/v1/news` | News | `news-feed.ts`, `news.ts` (briefing) |
 
 Kill switch: `APP_API_DISABLED=1` on the Worker. **Separate** from
 `PUBLIC_API_DISABLED` on purpose — that one sheds third-party load in an

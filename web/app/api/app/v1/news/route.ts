@@ -10,6 +10,7 @@
  */
 import { latestRegulationBriefing } from "@/app/lib/news";
 import { newsFeed, tickersOf, type FeedRow } from "@/app/lib/news-feed";
+import tr from "@/i18n/tr.json";
 import {
   appApiDisabled,
   disabledResponse,
@@ -33,6 +34,8 @@ const wire = (n: FeedRow) => ({
   category: n.outlet,
   language: "tr" as const,
   tickers: tickersOf(n),
+  titleEn: n.title_en,
+  hasTime: n.has_time === 1,
 });
 
 export async function GET(req: Request) {
@@ -71,7 +74,7 @@ export async function GET(req: Request) {
           windowDays: briefing.window_days,
           itemCount: briefing.item_count,
           model: briefing.model,
-          categories: briefing.categories,
+          categories: briefing.categories.map((c) => ({ ...c, nameTr: tr[c.name as keyof typeof tr] ?? c.name })),
         }
       : null,
   });
