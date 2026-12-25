@@ -6,6 +6,10 @@
 set -uo pipefail
 apk="$1"; pkg="$2"; shots="${3:-/tmp/shots}"
 mkdir -p "$shots"
+# A slow runner's own launcher can stop responding, and the system's box about it
+# then covers the app. The app's crashes are still read from the log below.
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
 adb install -r "$apk" || exit 1
 adb logcat -c
 failed=0
