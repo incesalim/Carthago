@@ -1343,11 +1343,11 @@ engagement, not unique people. `bilFiyat` (allocation endpoint) and
 
 | Chart | Series | Source table |
 |---|---|---|
-| AUM by fund type (₺ trn, stacked) | YAT / EMK / BYF, month-end | `tefas_manager_daily` (SUM over managers) |
-| Total AUM nominal vs real (index) | deflated by CPI `TP.TUKFIY2025.GENEL` | same + `evds_series` |
-| Mutual-fund AUM by category (₺ trn + % stack) | money_market / debt / equity / hedge / precious_metals / rest | `tefas_category_daily` |
+| Opening measures | total AUM, real AUM y/y, money-market share, deposit-and-repo share, investor accounts, fund count | all four, `lib/funds-measures.ts` |
+| Fund assets after inflation (₺ trn) | YAT / EMK / BYF at the latest CPI month's prices (`TP.TUKFIY2025.GENEL`; a month-end stock takes that month's index) | `tefas_manager_daily` + `evds_series` |
+| Mutual-fund AUM by category (% stack) | money_market / debt / equity / hedge / precious_metals / rest | `tefas_category_daily` |
 | Portfolio allocation (% stack) | 8 display classes (gov/corp debt, equity, … merged from the 11 stored) | `tefas_allocation_daily` |
-| Investor accounts & fund counts | per fund type, month-end | `tefas_manager_daily` |
+| Investor accounts & fund counts | per fund type, month-end; TEFAS sends no investor count for BYF, so its stored 0 is null, not zero | `tefas_manager_daily` |
 | Largest funds tables | latest top-15 per YAT / EMK / BYF | `tefas_top_funds` |
 
 All time series sample the **month-end trading day** per fund type and chart

@@ -2077,13 +2077,14 @@ page node as parked, not linked).
 The **Non-Bank** tab (`/non-bank`) covers the BDDK-supervised non-bank lenders
 that compete with bank credit — financial leasing, factoring, and financing
 companies — from the BDDK non-bank monthly bulletin (`nonbank_balance_sheet`).
-The **Overview** shows sector size over time + a per-sector snapshot; the
-**Share of Banking** sub-page (`/non-bank/share-of-banking`) answers "how much of
-banking business is done by non-banks" with three views — asset share, credit
-(disintermediation) share, and per-segment share of bank loans — all measured
-against the in-D1 banking aggregate (`balance_sheet`, code 10001), same-source
-and same-unit (both Million TL). At 2026-04 the three sectors are ≈2.9% of
-banking assets / ≈4.6% of system credit. VYŞ asset-management (a complement) and
+Both pages open on the front frame (`EconomyFrame`, 2026-12-26) with measures from
+`lib/non-bank-measures.ts`. The overview leads with total assets and shows size after
+inflation, real growth of the lending book and equity per sector. The
+**Share of Banking** sub-page (`/non-bank/share-of-banking`) gives the non-bank share of
+credit and assets, credit growth against the banks', and each sector's lending book as a
+percent of bank loans, all measured against the in-D1 banking aggregate (`balance_sheet`,
+code 10001), same-source and same-unit (both Million TL). A month one of the three
+sectors did not report has no total. VYŞ asset-management (a complement) and
 savings-finance (not in this bulletin) are out of scope; data layer
 `web/app/lib/non-bank.ts`. Reconciles to FKB published sector totals.
 
@@ -2324,10 +2325,13 @@ and monthly figures, age shares and participation customers by province. Lira
 growth is given after inflation. The page takes no `asof`. Definitions, the
 stored-unit trap and what is left out on purpose: [METRICS.md](METRICS.md) §13.
 
-A **Funds** tab (`/funds`) surfaces TEFAS fund-market sector aggregates: AUM by
-fund type (mutual / pension / ETF, ₺ trn) with a CPI-deflated index, mutual-fund
-AUM by category (the money-market & hedge-fund boom), AUM-weighted portfolio
-allocation, investor-account counts, and the latest top-15 funds per type. Time
+A **Funds** tab (`/funds`, on the front frame since 2026-12-26) surfaces TEFAS
+fund-market aggregates. Six measures open it (`lib/funds-measures.ts`): fund assets,
+real growth, the money-market share, the deposit-and-repo share of portfolios, investor
+accounts, number of funds. The body has assets by fund type after inflation, mutual
+funds by category and portfolio mix (shares, with a year-apart table), investors, and
+the ten largest mutual funds, with the top 15 of each type in collapsed tables. TEFAS
+reports no investor count for ETFs: the stored 0 is shown as not reported. Time
 series sample the month-end trading day; GYF/GSYF (not daily-priced) are
 excluded from trends. Data layer `web/app/lib/funds.ts`. See
 [METRICS.md](METRICS.md) §15.

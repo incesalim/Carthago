@@ -19,8 +19,8 @@ import e from "./economy.module.css";
  * adds "Against its own history": each measure placed in its own five-year
  * range, since measures in six different units share no common scale.
  *
- * A page outside the section (/digital) uses the same frame with its own
- * measure registry and breadcrumb.
+ * A page outside the section (/digital, /funds, /non-bank and the other data
+ * pages) uses the same frame with its own measure registry and breadcrumb.
  *
  * URL is the view: m (leading measure; the page's first is the default),
  * asof, range, src (source drawer).
@@ -70,7 +70,7 @@ const W = {
     historyNote: "Each row has its own scale: the left end is the lowest reading in the window and the right end the highest. Select a row to make it lead.",
     run: (n: number, up: boolean, f: "M" | "Q" | "W", since: string) => `${up ? "Up" : "Down"} ${n} ${{ M: "months", Q: "quarters", W: "weeks" }[f]} in a row · since ${since}`,
     definition: "Definition", unit: "Unit", derivation: "Derivation", period: "Period", source: "Source", codes: "Series code", original: "Original publisher", values: "Values", openApi: "Open in the Carthago API",
-    units: { pct: "Percent", fx: "Turkish lira per unit of foreign currency", usdbn: "US dollars, billions", mn: "Millions of people", count: "Millions of transactions" },
+    units: { pct: "Percent", fx: "Turkish lira per unit of foreign currency", usdbn: "US dollars, billions", mn: "Millions of people", count: "Millions of transactions", trytrn: "Turkish lira, trillions", trybn: "Turkish lira, billions", num: "Number" },
   },
   tr: {
     economy: "Ekonomi", markets: "Piyasalar ve makro", sources: "Bu sayfadaki kaynaklar", next: "Devam",
@@ -80,7 +80,7 @@ const W = {
     historyNote: "Her satırın kendi ölçeği var: sol uç dönemdeki en düşük, sağ uç en yüksek değerdir. Başa almak için bir satır seçin.",
     run: (n: number, up: boolean, f: "M" | "Q" | "W", since: string) => `${n} ${{ M: "aydır", Q: "çeyrektir", W: "haftadır" }[f]} üst üste ${up ? "yükseliş" : "düşüş"} · ${since} itibarıyla`,
     definition: "Tanım", unit: "Birim", derivation: "Hesaplama", period: "Dönem", source: "Kaynak", codes: "Seri kodu", original: "Asıl yayıncı", values: "Değerler", openApi: "Carthago API'de aç",
-    units: { pct: "Yüzde", fx: "Döviz başına Türk lirası", usdbn: "Milyar ABD doları", mn: "Milyon kişi", count: "Milyon işlem" },
+    units: { pct: "Yüzde", fx: "Döviz başına Türk lirası", usdbn: "Milyar ABD doları", mn: "Milyon kişi", count: "Milyon işlem", trytrn: "Trilyon Türk lirası", trybn: "Milyar Türk lirası", num: "Adet" },
   },
 } as const;
 
@@ -140,13 +140,14 @@ function Lead({ a, alts, l, path, q, range, links }: {
   </section>;
 }
 
-/** The six cells are narrow: "milyon" would push the figure onto two lines there. */
+/** The six cells are narrow: a full scale word would push the figure onto two lines there. */
+const shortScale = (v: string) => v.replace(" milyon", " mn").replace(" trilyon", " trn").replace(" milyar", " mr");
 function bandItems(analyses: MacroAnalysis[], current: string, l: Locale, hrefFor: (id: string) => string): BandItem[] {
   return analyses.map((a) => {
     const m = a.m;
     const from = macroWindowStart(a.sec.length, m.freq, "2y");
     return {
-      key: m.id, label: m.label[l], value: a.empty || !a.last ? "—" : fmtValue(a.last.value, m.unit, m.dp, l).replace(" milyon", " mn"),
+      key: m.id, label: m.label[l], value: a.empty || !a.last ? "—" : shortScale(fmtValue(a.last.value, m.unit, m.dp, l)),
       change: a.chgYear == null ? "" : `${fmtChange(a.chgYear, m.unit, m.chgDp, l)} ${W[l].yoy}`,
       date: a.last ? periodShortM(a.last.period, m.freq, l) : "", href: hrefFor(m.id), current: m.id === current,
       spark: a.empty ? undefined : a.sec.slice(from),
@@ -211,7 +212,7 @@ function drawerSpec(a: MacroAnalysis, l: Locale, asof: string | null): DrawerSpe
       m.deriv ? [w.derivation, m.deriv[l]] : null,
       [w.period, periodLongM(a.last.period, m.freq, l)],
       [w.source, m.source[l]],
-      m.codes.length ? [w.codes, <span key="c">{m.codes.map((code, i) => <span key={code}>{i > 0 && " · "}<code>{code}</code> <a href={`/api/v1/series?series=${code}`} rel="noopener">{w.openApi}</a></span>)}</span>] : null,
+      m.codes.length ? [w.codes, <span key="c">{m.codes.map((code, i) => <span key={code}>{i > 0 && " · "}<code>{code}</code>{code.startsWith("BDDK.") && <> <a href={`/api/v1/series?series=${code}`} rel="noopener">{w.openApi}</a></>}</span>)}</span>] : null,
       [w.original, <a key="o" href={m.original} rel="noopener">{m.original.replace("https://", "")}</a>],
     ],
     head: [w.period, m.metric[l]],
