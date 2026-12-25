@@ -47,13 +47,14 @@ jobs:
       - name: Generate the Android project
         run: npx expo prebuild --platform android --no-install
       - name: Build the APK
-        # arm64 only: every current phone, and a quarter of the work.
+        # arm64 for phones, x86_64 for the emulator below: the file that is tested
+        # is the file that is handed out.
         working-directory: mobile/android
         env:
           CI: "1"
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/carthago-test.apk"
       - name: What the APK declares
         run: |
@@ -61,7 +62,28 @@ jobs:
           "$aapt" dump badging "$RUNNER_TEMP/carthago-test.apk" | grep -E "^(package|sdkVersion|targetSdkVersion|uses-permission|application-label:|native-code)"
       - uses: actions/upload-artifact@v7
         with:
-          name: carthago-test-apk
+          # Not zipped, so a phone's browser downloads an .apk it can open.
           path: ${{ runner.temp }}/carthago-test.apk
+          archive: false
           retention-days: 14
           if-no-files-found: error
+      - name: Let the emulator use hardware virtualisation
+        working-directory: .
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Open every screen on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: bash mobile/scripts/smoke-android.sh "$RUNNER_TEMP/carthago-test.apk" app.carthago.mobile.test "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: emulator-screenshots
+          path: ${{ runner.temp }}/shots
+          retention-days: 14

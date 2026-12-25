@@ -6,7 +6,7 @@ it is the safer option: the one artefact you can never regenerate is a signing
 key, and EAS keeps it off this laptop.
 
 **Try it on a phone first.** Run the `mobile-test-build.yml` workflow; it leaves an
-APK (`carthago-test-apk`) that installs as "Carthago Test" beside the Play version
+APK (`carthago-test.apk`), opened on an emulator first, that installs as "Carthago Test" beside the Play version
 and needs no Expo account.
 
 ## What only you can do
