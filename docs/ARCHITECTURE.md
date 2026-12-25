@@ -461,6 +461,12 @@ the two surfaces cannot print different values for the same metric. The client
 formats (`mobile/src/format.ts`) and writes copy around figures; it never makes
 them. A new number goes into `web/app/lib` first.
 
+### Builds
+
+Store builds come from EAS (`mobile/RELEASE.md`). `mobile-test-build.yml` is the
+manual lane for a phone test: `expo prebuild` plus Gradle on a GitHub runner, a
+separate package id, no Expo account and no secret.
+
 ### Deliberate divergences from the website
 
 - **Four tabs, not ~30 routes.** Sector / Banks / Economy / News. The depth

@@ -1,0 +1,67 @@
+name: Mobile test build (Android)
+
+# An installable APK of mobile/ for trying a change on a real phone before a
+# store release. It needs no Expo account and no signing secret:
+#   • its own package id and name ("Carthago Test"), so it installs beside the
+#     Play version instead of refusing to replace it;
+#   • signed with the React Native template's debug key, which is the same on
+#     every run, so a newer test build installs over an older one.
+# Same release settings as the store build (R8, resource shrinking, Hermes), so
+# what breaks there breaks here. Play rejects this file by design; a store
+# release is `eas build --profile production` (mobile/RELEASE.md).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-test-build
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Name it apart from the store app
+        run: |
+          node -e '
+            const fs = require("fs"), app = JSON.parse(fs.readFileSync("app.json", "utf8"));
+            app.expo.name = "Carthago Test";
+            app.expo.android.package += ".test";
+            fs.writeFileSync("app.json", JSON.stringify(app, null, 2));
+          '
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: Build the APK
+        # arm64 only: every current phone, and a quarter of the work.
+        working-directory: mobile/android
+        env:
+          CI: "1"
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/carthago-test.apk"
+      - name: What the APK declares
+        run: |
+          aapt="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt"
+          "$aapt" dump badging "$RUNNER_TEMP/carthago-test.apk" | grep -E "^(package|sdkVersion|targetSdkVersion|uses-permission|application-label:|native-code)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: carthago-test-apk
+          path: ${{ runner.temp }}/carthago-test.apk
+          retention-days: 14
+          if-no-files-found: error

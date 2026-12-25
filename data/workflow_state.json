@@ -133,6 +133,10 @@
     "refresh-news-daily.yml": {
       "state": "active"
     },
+    "mobile-test-build.yml": {
+      "state": "active",
+      "reason": "Active but DISPATCH-ONLY. Builds an installable Android test APK of mobile/ and keeps it 14 days. No secrets, no data read or written."
+    },
     "refresh-news-feed.yml": {
       "state": "active",
       "reason": "Hourly on weekdays (approved 2026-12-24 at about 12k D1 rows written a month; the lane itself writes about half of that). Writes only new or changed lines."

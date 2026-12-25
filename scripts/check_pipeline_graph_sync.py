@@ -44,7 +44,9 @@ _HREF_RE = re.compile(r'href:\s*["\']([^"\']+)["\']')
 # other direction. Exempting is deliberate and temporary: an entry whose
 # workflow no longer exists is itself an error (see stale_exemptions), so the
 # list cannot quietly rot after the scratch lane is deleted.
-SCRATCH_WORKFLOWS: dict[str, tuple] = {}
+SCRATCH_WORKFLOWS: dict[str, str] = {
+    "mobile-test-build.yml": "builds an APK to try on a phone; reads and writes no data",
+}
 
 
 def workflow_files() -> set[str]:

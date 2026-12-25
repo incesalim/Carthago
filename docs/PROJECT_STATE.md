@@ -1684,8 +1684,8 @@ Three things worth knowing:
 ## Mobile app
 
 `mobile/` — Expo SDK 57 / React Native 0.86 / expo-router, iOS + Android.
-**Built and verified locally (typecheck, lint, token gate, Metro bundle all
-green); NOT submitted to either store.** Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
+On Google Play's closed testing track since 2026-07-31 (below); not on the App
+Store. Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 § Mobile app. Working notes: `mobile/CLAUDE.md`.
 
 **Redesigned onto the website's front frame (2026-12-25, version 1.1.0), in
@@ -1702,8 +1702,8 @@ Findings, sentences, medians and ranks are the website's own, sent by
 standings blocks are no longer drawn; the API still sends them because build 1
 reads them. The language follows the phone and can be switched on the Sector tab.
 Checked in a browser at 360 and 390 px, light and dark, both languages, online
-and offline; **not yet run on a handset**, and phones keep the old design until a
-new EAS build is installed.
+and offline. `mobile-test-build.yml` (manual) builds an APK for trying it on a
+phone; testers on Play keep the old design until a new EAS build is released.
 
 Served by `/api/app/v1` on the same Worker — a **private** wire format, kept
 apart from the public `/api/v1` series contract so the app can reshape screens
