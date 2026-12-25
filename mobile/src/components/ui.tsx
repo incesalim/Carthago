@@ -149,7 +149,7 @@ export function LinkRow({ children, onPress }: { children: string; onPress: () =
   const { colors, space } = useTheme();
   return (
     <Tap role="link" onPress={onPress} style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-      <Text weight="medium" tone="primary">{children}</Text>
+      <Text weight="medium" tone="primary" style={{ flexShrink: 1 }}>{children}</Text>
       <Ionicons name="arrow-forward" size={16} color={colors.primary} />
     </Tap>
   );
