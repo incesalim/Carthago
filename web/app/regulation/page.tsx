@@ -255,6 +255,18 @@ export default async function RegulationPage() {
   const fmt = createFormatters(tx.locale);
   // "36", "34.50" / "34,50": whole numbers carry no decimals, as the releases print them.
   const rate = (v: number) => fmt.pct(v, v % 1 === 0 ? 0 : 2);
+  /** The parameter check's note, which lib/regulation.ts writes in English. */
+  const sayCheck = (note: string) =>
+    isTr
+      ? note
+          .replace(/^policy rate/, "politika faizi")
+          .replace(/^O\/N lending/, "gecelik borç verme")
+          .replace(/^O\/N borrowing/, "gecelik borçlanma")
+          .replace(/^reserve ratio ([\d.]+)→([\d.]+)%/, "zorunlu karşılık $1%→$2%")
+          .replace(/^([\d.]+)% add-on ended/, "$1% ek karşılık kalktı")
+          .replace(/^instrument: TL loans to SMEs,/, "düzenleme: KOBİ TL kredileri,")
+          .replace(/([\d.]+)%/g, (_, v) => rate(Number(v)))
+      : note;
   const limit = (v: number) => fmt.pct(v, v % 1 === 0 ? 0 : 1);
   const spread = (v: number) => {
     const bp = Math.round((v - corridor!.policy) * 100);
@@ -421,7 +433,7 @@ export default async function RegulationPage() {
                   return (
                     <li
                       key={`${r.date}-${i}`}
-                      className="grid grid-cols-[46px_1fr] items-baseline gap-x-2.5 border-t border-hair py-1.5 sm:grid-cols-[46px_72px_1fr]"
+                      className="grid grid-cols-[46px_1fr] items-baseline gap-x-2.5 border-t border-hair py-1.5 sm:grid-cols-[46px_112px_1fr]"
                     >
                       <span className="text-[13px] font-semibold whitespace-nowrap text-muted-foreground">
                         {tx(day)} {tx(mon)}
@@ -438,7 +450,7 @@ export default async function RegulationPage() {
                             className="ml-1.5 inline-block border border-positive px-1 text-[13px] font-semibold whitespace-nowrap text-positive"
                             title={tx("Matches the parameter parsed from the instrument.")}
                           >
-                            ✓ {tx(r.agrees)}
+                            ✓ {sayCheck(r.agrees)}
                           </span>
                         )}
                         {r.conflicts && (
@@ -446,7 +458,7 @@ export default async function RegulationPage() {
                             className="ml-1.5 inline-block border border-negative px-1 text-[13px] font-semibold whitespace-nowrap text-negative"
                             title={tx("Conflicts with the parameter parsed from the instrument.")}
                           >
-                            ✗ {tx(r.conflicts)}
+                            ✗ {sayCheck(r.conflicts)}
                           </span>
                         )}
                         <a
