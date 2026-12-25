@@ -17,6 +17,7 @@ import {
   BANK_TYPE_BY_TICKER,
   isPeerExcluded,
 } from "@/app/lib/bank_names";
+import { bankPeers } from "@/app/lib/app-findings";
 import { heatmapPanel, METRIC_DEFS } from "@/app/lib/heatmap";
 import { newsByTicker } from "@/app/lib/news";
 import {
@@ -40,6 +41,9 @@ const HEADLINE = [
 /** How many quarters of trend to ship per metric. Eight = two years, which is
  *  the span a sparkline can actually resolve on a phone. */
 const TREND_QUARTERS = 8;
+
+/** The stage table stores coverage as a FRACTION; this API's ratios are points. */
+const points = (v: number | null) => (v == null ? null : v * 100);
 
 export async function GET(
   _req: Request,
@@ -146,9 +150,9 @@ export async function GET(
           stage2: stages.stage2_amount,
           stage3: stages.stage3_amount,
           total: stages.total_amount,
-          coverage1: stages.stage1_coverage,
-          coverage2: stages.stage2_coverage,
-          coverage3: stages.stage3_coverage,
+          coverage1: points(stages.stage1_coverage),
+          coverage2: points(stages.stage2_coverage),
+          coverage3: points(stages.stage3_coverage),
         }
       : null,
     news: news.map((n) => ({
@@ -162,5 +166,7 @@ export async function GET(
       language: n.language,
     })),
     web: `https://carthago.app/banks/${ticker}`,
-  });
+    // The bank page's "Among peers", off the panel already read above.
+    peers: latest ? bankPeers(panel, ticker, latest.period) : null,
+  }, ["peers"]);
 }
