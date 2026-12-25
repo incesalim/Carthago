@@ -30,8 +30,9 @@ import {
 
 export type MFreq = "M" | "Q" | "W";
 /** pct: a rate or share in percent (change in points). fx: lira per unit (change in percent).
- *  usdbn: US dollars, billions (change in dollars). mn: millions (change in millions). */
-export type MUnit = "pct" | "fx" | "usdbn" | "mn";
+ *  usdbn: US dollars, billions (change in dollars). mn: millions (change in millions).
+ *  count: a flow counted in millions, transactions in a quarter (change in percent). */
+export type MUnit = "pct" | "fx" | "usdbn" | "mn" | "count";
 type L2 = Record<Locale, string>;
 
 export interface MacroMeasure {
@@ -58,7 +59,9 @@ export interface MacroMeasure {
   /** Publisher and table, one line. */
   source: L2;
   deriv?: L2;
-  /** EVDS codes behind it (the API serves each). */
+  /** What the unit counts, for the source drawer; the frame's own wording for the unit otherwise. */
+  unitText?: L2;
+  /** EVDS codes behind it (the API serves each); empty for a series that is not in EVDS. */
   codes: string[];
   original: string;
   /** Where the measure is analysed in full (a page or an anchor). */
@@ -69,7 +72,8 @@ const EVDS = "https://evds3.tcmb.gov.tr";
 const TCMB_EVDS: L2 = { en: "TCMB, via EVDS", tr: "TCMB, EVDS üzerinden" };
 const TUIK_EVDS: L2 = { en: "TÜİK, via TCMB EVDS", tr: "TÜİK, TCMB EVDS üzerinden" };
 
-export const MACRO: Record<string, MacroMeasure> = {
+/** The economy section's measures. They also go to the mobile app, whose wire format has no "count" unit. */
+export const MACRO: Record<string, MacroMeasure & { unit: Exclude<MUnit, "count"> }> = {
   cpi: {
     id: "cpi", freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 1, analysis: "/economy/inflation",
     label: { en: "Inflation", tr: "Enflasyon" },
@@ -324,7 +328,8 @@ export function fmtValue(v: number | null | undefined, unit: MUnit, dp: number, 
     case "pct": return l === "tr" ? `%${s}${d}` : `${s}${d}%`;
     case "fx": return `${s}₺${d}`;
     case "usdbn": return l === "tr" ? `${s}$${d} milyar` : `${s}$${d}bn`;
-    case "mn": return l === "tr" ? `${s}${d} milyon` : `${s}${d} mn`;
+    case "mn":
+    case "count": return l === "tr" ? `${s}${d} milyon` : `${s}${d} mn`;
   }
 }
 
@@ -335,12 +340,13 @@ export function fmtTick(v: number, unit: MUnit, dp: number, l: Locale): string {
     case "pct": return l === "tr" ? `%${s}${d}` : `${s}${d}%`;
     case "fx": return `${s}₺${d}`;
     case "usdbn": return `${s}$${d}`;
-    case "mn": return `${s}${d}`;
+    case "mn":
+    case "count": return `${s}${d}`;
   }
 }
 
 /** How a measure's change is counted: points for a rate, percent for a price, units otherwise. */
-export const changeKind = (unit: MUnit): "pp" | "rel" | "abs" => (unit === "pct" ? "pp" : unit === "fx" ? "rel" : "abs");
+export const changeKind = (unit: MUnit): "pp" | "rel" | "abs" => (unit === "pct" ? "pp" : unit === "fx" || unit === "count" ? "rel" : "abs");
 
 /** A change: "+0.3 pp" / "+0,3 puan", "+20.0%" / "+%20,0", "−$4.1bn" / "−$4,1 milyar". */
 export function fmtChange(v: number | null | undefined, unit: MUnit, dp: number, l: Locale): string {

@@ -68,15 +68,15 @@ rule or absent-to-zero substitution was needed.
 | `evds_series` | TCMB EVDS | 2018-01 → present | daily / weekly / monthly per series. Loan/deposit **rates here are SECTOR-level only** (`TP.KTFTUK`/`TP.KTF17`/`TP.KTF12`/`TP.TRY.MT06`) — the per-bank complement is `bank_advertised_rates` below |
 | `bank_advertised_rates` | doviz.com (loans) + hangikredi (deposits) — public rate-comparison pages | 2026-07-12 → present (accumulating) | weekly (Mon); per-bank **advertised** (posted-to-new-customers) rates — the only per-bank rate source, since EVDS/BDDK publish rates at sector granularity only. Loans = POINT rate, MONTHLY % (consumer/mortgage/vehicle); deposits = min–max BAND, ANNUAL %. Each run appends a dated `snapshot_date` (the sources only expose "today", so history builds forward — rows never deleted). Distinct from the P&L-derived *realized* yield/cost in `heatmap.ts` |
 | `product_attributes`, `bank_products`, `bank_product_profile` | Bank-site research pass, scored against a fixed 100-attribute taxonomy (`data/product_benchmark/`) | snapshot 2026-07-22 (accreting) | **which bank offers which products** — 32 banks × 100 attributes / 10 blocks (deposits, lending, cards, investment, insurance, digital, SME, trade finance, treasury, subsidiaries). Every `yes`/`partial` carries an `evidence_url` on the bank's own domain (3,200 cells, **0 uncited**); `no` = category page checked (about the bank), `unknown` = unverified (about us). English column labels + per-bank prose (`src/products/labels_en.py`, `profiles_en.json`). Powers `/products`. Loaded by `src.products.build` (deterministic, idempotent) via `build-products.yml`; snapshots accrete like `bank_advertised_rates`. **Refresh automation is designed, not built** — two variants (free-model lane / agent routine) over a change-detector spine, see [knowledge/turkish-bank-product-benchmark-2026-07-22.md](knowledge/turkish-bank-product-benchmark-2026-07-22.md) §5 |
-| `tbb_digital_stats` | TBB quarterly digital-banking report | 2019-Q1 → present | quarterly (Mar/Jun/Sep/Dec) |
+| `tbb_digital_stats` | TBB quarterly digital-banking report | 2017-Q1 → present | quarterly (Mar/Jun/Sep/Dec). Counts in III.4, III.6 and IV sit under the unit `volume_bn_try` (METRICS §13) |
 | `tkbb_digital_stats` | TKBB Veri Peteği (Turboard JSON API) — participation-bank digital stats | 2020-Q1 → present | quarterly; active customers (total/channel-mix/province) + txn volume & count (channel/segment/category), RAW units |
-| `tkbb_acquisition_stats` | TKBB Veri Peteği — remote-vs-branch acquisition | 2025-07 → present (accumulating) | monthly; source exposes only a rolling 12-month window — history builds forward, rows never deleted |
+| `tkbb_acquisition_stats` | TKBB Veri Peteği — remote-vs-branch acquisition | 2025-06 → present (accumulating) | monthly; source exposes only a rolling 12-month window — history builds forward, rows never deleted |
 | `kap_ownership` | KAP Genel Bilgi Formu §5 + §7 subsidiaries (kap.org.tr) | current state per bank (`as_of` = filing date) | weekly full replace; 30/31 banks (ATBANK files no form); subsidiaries grid only on the full form (~15 banks) |
 | `tefas_manager_daily`, `tefas_category_daily`, `tefas_allocation_daily`, `tefas_top_funds` | TEFAS fund-market JSON API (tefas.gov.tr) | rolling ~5 years (API rejects older start dates) → present | daily T+1, trading days; aggregated at ingest (no per-fund rows) |
 | ~~`bist_prices`, `bist_dividends`, `bist_shares`~~ | ~~Borsa İstanbul via Yahoo~~ | frozen at 2026-08-01 | **LANE REMOVED 2026-08-01** — Yahoo forbids redistribution. Rows retained in D1 but nothing reads them and the bot denies them; do not re-enable without a licensed feed |
 | `faaliyet_franchise` | Bank annual reports (Faaliyet Raporu PDFs) | annual (FY ending 31 Dec) | ATM / POS / merchant / customer / card counts (the stats audit reports don't carry; branches & employees stay in `bank_audit_profile`); deterministic regex+coordinate extraction with confidence flags. **⚠️ NOT TRUSTWORTHY — the `/franchise` tab is unpublished (2026-07-12): the extractor samples stray prose numbers, ~75% of non-ATM values are wrong and the confidence flags don't correlate with correctness. Needs a rebuilt extractor + validation gate, NOT more URL curation** |
 | `faaliyet_extractions` | per-PDF extraction ledger for the lane above | — | one row per annual report processed: success flag, rows written, confidence — the lane's audit trail |
-| `tbb_acquisition_stats` | TBB workbooks — remote-vs-branch customer acquisition | monthly | the **TBB** twin of `tkbb_acquisition_stats` above (deposit banks vs participation banks) |
+| `tbb_acquisition_stats` | TBB workbooks — remote-vs-branch customer acquisition | monthly | the **TBB** twin of `tkbb_acquisition_stats` above (deposit banks vs participation banks). The individual row for 2022-04 repeats 2023-04 in TBB's own workbook; the page uses TBB's 2022 editions for it (METRICS §13.1) |
 | `regulation_events` | Resmî Gazete (Official Gazette) — documents whose issuing body, or listing title, names TCMB or BDDK | 2026-11-27 → (fills from the first Saturday refresh) | one row per document: publication date, issuer, instrument, title, link to the document. `summary` is the opening of the document's own text and is **NULL when it has none** — BDDK board decisions are scanned images. No TCMB document appeared in 75 days of issues before this lane was written, so its issuer rule is untested against a live one |
 | `tcmb_card_rate_caps` | TCMB's table of maximum credit-card / overdraft-account interest rates | 2026-01 → current (the page carries the current year) | one row per effective month × currency (`TL`/`FX`) × tier × rate kind (`reference`, `contractual`, `late_payment`); percent per month. The debt-band thresholds are values on the row (`tier_floor_tl`, `tier_ceiling_tl`), read from the header. A cut shows as dated changes: 2026-12-01 lowered all eleven |
 | `bddk_province_stats` | BDDK FinTürk (bddk.org.tr/BultenFinTurk) | 2007-12 → present (loads on the first Saturday refresh after 2026-12-11) | quarterly; one row per quarter × province (81 + 'abroad') × bank group (sector, deposit, dev_inv, participation, state, private, foreign). Loans, deposits, retail credit, 10 sector loans with NPL and non-cash, branches, per-capita figures, gold. Money in **thousand TL**; per-capita in TL. Each quarter must pass BDDK's own identities (row sums, both group splits, FinTürk's printed ratios) before it is written; compare-before-write. Feeds the Regions page |
@@ -2311,19 +2311,16 @@ reproduced): the «Çekirdek Denge» core line (Albaraka-internal, doesn't
 reconcile) and the HS-chapter «Fasıl» tables (TÜİK dynamic-DB only — not in EVDS
 or the TÜİK theme-tree Excel).
 
-A **Digital** tab (`/digital`) surfaces the TBB quarterly digital/internet/mobile
-banking statistics (`tbb_digital_stats`, sector-wide): channel adoption (active
-mobile vs internet customers; mobile-only/both/internet-only usage), quarterly
-money-transfer volume (₺ trn) & count and bill-payment count split internet vs
-mobile, and demographics of active individual digital customers (gender + age).
-Data layer `web/app/lib/digital.ts` pins verified full-history series by their
-`(channel, segment, section, unit, metric_slug)` key. See [METRICS.md](METRICS.md) §13.
-Two **Participation banks** sections add the TKBB side (`tkbb_digital_stats` /
-`tkbb_acquisition_stats`, data layer `web/app/lib/tkbb.ts`): active digital
-customers with the participation share of the combined total, a mobile-only-share
-comparison vs TBB, transaction volume by channel, and remote-vs-branch
-acquisition with a remote-share comparison. Province-level active customers are
-ingested but not yet charted (no choropleth component).
+A **Digital** tab (`/digital`, redesigned 2026-12-25) covers TBB's quarterly
+digital-banking statistics (`tbb_digital_stats`), the monthly acquisition counts
+(`tbb_acquisition_stats`) and their TKBB counterparts. It uses the economy
+pages' front frame (`EconomyFrame` with its own registry, `digital-measures.ts`):
+one computed finding with its chart, six measures to switch between, then six
+sections: channels, what goes through the phone, loans, new customers, who uses
+it, participation banks. Four collapsed tables at the end carry the quarterly
+and monthly figures, age shares and participation customers by province. Lira
+growth is given after inflation. The page takes no `asof`. Definitions, the
+stored-unit trap and what is left out on purpose: [METRICS.md](METRICS.md) §13.
 
 A **Funds** tab (`/funds`) surfaces TEFAS fund-market sector aggregates: AUM by
 fund type (mutual / pension / ETF, ₺ trn) with a CPI-deflated index, mutual-fund

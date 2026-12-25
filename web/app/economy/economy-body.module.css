@@ -16,5 +16,9 @@
 .history summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 3px; }
 .history details[open] summary { margin-bottom: 4px; }
 .history details > div { padding-bottom: 16px; }
+/* Several full tables in a row read as one list: one rule between neighbours. */
+.tables { margin-top: 34px; }
+.tables .history { margin: 0; }
+.tables .history + .history details { border-top: 0; }
 .table tr[data-indent] th { padding-left: 18px; font-weight: 400; color: var(--muted-foreground); }
 .history > details > div > p { margin: 10px 0 0; font-size: 13px; color: var(--faint); max-width: 90ch; }

@@ -196,7 +196,7 @@ def main():
     if not args.skip_tkbb:
         # Participation-bank digital stats from TKBB's Veri Peteği (Turboard
         # JSON API). Incremental: fetches only quarters missing locally plus the
-        # newest stored one. Non-critical: a TKBB outage must not abort the core
+        # four newest stored ones (TKBB revises). Non-critical: a TKBB outage must not abort the core
         # BDDK refresh — the next cron retries.
         _run_step("TKBB digital-banking update",
                    [sys.executable, "scripts/update_tkbb_digital.py"],

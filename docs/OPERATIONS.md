@@ -648,7 +648,7 @@ non-critical steps in `refresh.py` (skippable with `--skip-tkbb`):
   default run is **incremental with automatic backfill**: it enumerates the
   live period-filter values (verbatim — TKBB's labels are inconsistently
   spaced, never construct them), diffs against periods already in the DB, and
-  always re-fetches the newest stored period for revisions. On an empty table
+  always re-fetches the newest four stored periods for revisions. On an empty table
   that means the full ~25-quarter backfill in one run (~275 GETs, minutes).
   `verify_dashboard()` fails loudly if TKBB rebuilds the dashboard (pinned
   dashlet ids missing) and warns on title drift.

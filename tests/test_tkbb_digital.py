@@ -197,3 +197,20 @@ def test_upsert_stats_idempotent():
     rows = conn.execute(
         "SELECT COUNT(*), MAX(value) FROM tkbb_digital_stats").fetchone()
     assert rows == (1, 7900000.0)
+
+
+# ---------------------------------------------------------------------------
+# which quarters a run reads
+# ---------------------------------------------------------------------------
+
+def test_weekly_run_reads_the_last_year_again_for_revisions():
+    from scripts.update_tkbb_digital import select_periods
+
+    live = [(p, p) for p in ("2025-06", "2025-09", "2025-12", "2026-03",
+                             "2026-06", "2026-09")]
+    have = {"2025-06", "2025-09", "2025-12", "2026-03", "2026-06"}
+    # 2026-09 is new; 2026-03 was revised after 2026-06 had been stored.
+    assert [p for p, _ in select_periods(live, have)] == [
+        "2025-09", "2025-12", "2026-03", "2026-06", "2026-09"]
+    assert select_periods(live, set()) == live
+    assert select_periods(live, have, everything=True) == live
