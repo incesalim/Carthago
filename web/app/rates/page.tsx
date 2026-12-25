@@ -1,31 +1,30 @@
 /**
- * Rates — TCMB EVDS series cached in D1, on the chapter frame.
+ * Rates, on the front frame.
  *
- * Cron-fed via scripts/refresh.py → src/scrapers/evds_scraper.py.
+ * Opens with the frame the economy section uses and six weekly measures from
+ * lib/rates-measures; the body follows the money: the central bank's rate and
+ * funding, how far it has reached bank pricing, the margin left between loans
+ * and deposits, and the lira.
+ *
+ * No "Data as of" picker: it would add a URL per month per measure for
+ * crawlers to walk. Cron-fed via scripts/refresh.py → src/scrapers/evds_scraper.py.
  */
+import type { Metadata } from "next";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
-import type { Metadata } from "next";
-import { evdsMulti, latestPeriod } from "@/app/lib/metrics";
-import { GlobalRangeSelector } from "@/app/components/range-context";
-import { ChartRow, Vital } from "@/app/components/desk";
-import {
-  ReportDirectory,
-  ReportHeader,
-  SectorContents,
-  SectorFooter,
-  SectorGrid,
-  SectorMetrics,
-  SectorPanel,
-  SectorReport,
-  SectorSection,
-} from "@/app/components/sector-report";
-import { lastVal, monthLabel, signedPp, valAgo } from "@/app/lib/desk";
-import TimeSeriesChart from "@/app/components/TimeSeriesChart";
-import TrendChart from "@/app/components/TrendChart";
-import SectorTrend from "@/app/components/SectorTrend";
-import { formatDateLabel } from "@/i18n/format";
+import { evdsMulti } from "@/app/lib/metrics";
+import { RATES_SPEC, weekSample } from "@/app/lib/rates-measures";
+import { asLocale, dayShort, yearAgoIndex, type Pt } from "@/app/lib/findings";
+import { fmtChange, fmtValue } from "@/app/lib/macro";
 import { passThrough, policyCycle, sinceBase } from "@/app/lib/pass-through";
+import { EconomyFrame, parseEconomy } from "@/app/components/front/EconomyFrame";
+import { FullTable, num } from "@/app/components/front/economy-body";
+import { ReportDirectory, SectorContents, SectorFooter, SectorGrid, SectorPanel, SectorSection } from "@/app/components/sector-report";
+import { GlobalRangeSelector } from "@/app/components/range-context";
+import TimeSeriesChart from "@/app/components/TimeSeriesChart";
+import fs from "@/app/components/front/front.module.css";
+import rs from "@/app/components/sector-report.module.css";
+import x from "@/app/economy/economy-body.module.css";
 
 export const dynamic = "force-dynamic";
 
@@ -39,400 +38,245 @@ export async function generateMetadata(): Promise<Metadata> {
   return localizeMetadata(pageMetadata);
 }
 
-const RATE_CORRIDOR = {
-  "TP.PY.P02.1H": "Policy (1-week repo)",
-  "TP.PY.P02.ON": "Overnight lending",
-  "TP.PY.P01.ON": "Overnight borrowing",
-  "TP.APIFON4":   "CBRT effective funding",
+type L2 = { en: string; tr: string };
+type Group = readonly { code: string; label: L2 }[];
+
+const CORRIDOR: Group = [
+  { code: "TP.PY.P02.1H", label: { en: "Policy rate", tr: "Politika faizi" } },
+  { code: "TP.PY.P02.ON", label: { en: "Overnight lending", tr: "Gecelik borç verme" } },
+  { code: "TP.PY.P01.ON", label: { en: "Overnight borrowing", tr: "Gecelik borçlanma" } },
+  { code: "TP.APIFON4", label: { en: "Funding cost", tr: "Fonlama maliyeti" } },
+];
+const FX: Group = [
+  { code: "TP.DK.USD.A", label: { en: "Dollar", tr: "Dolar" } },
+  { code: "TP.DK.EUR.A", label: { en: "Euro", tr: "Euro" } },
+];
+const STERIL: Group = [
+  { code: "TP.APIFON2.IHA", label: { en: "Deposit auctions", tr: "Depo ihaleleri" } },
+  { code: "TP.APIFON2.KOT", label: { en: "Overnight window", tr: "Kotasyon" } },
+  { code: "TP.APIFON2.LIK", label: { en: "Liquidity bills", tr: "Likidite senetleri" } },
+];
+const LENDING: Group = [
+  { code: "TP.KTFTUK", label: { en: "Consumer loans", tr: "Tüketici kredileri" } },
+  { code: "TP.KTF17", label: { en: "Commercial loans", tr: "Ticari krediler" } },
+  { code: "TP.KTF12", label: { en: "Housing loans", tr: "Konut kredileri" } },
+  { code: "TP.TRY.MT06", label: { en: "Deposits", tr: "Mevduat" } },
+];
+/** Shortest maturity first. */
+const MATURITY: Group = [
+  { code: "TP.TRY.MT01", label: { en: "Up to 1 month", tr: "1 aya kadar" } },
+  { code: "TP.TRY.MT02", label: { en: "1–3 months", tr: "1–3 ay" } },
+  { code: "TP.TRY.MT03", label: { en: "3–6 months", tr: "3–6 ay" } },
+  { code: "TP.TRY.MT04", label: { en: "6–12 months", tr: "6–12 ay" } },
+  { code: "TP.TRY.MT05", label: { en: "Over 12 months", tr: "12 aydan uzun" } },
+];
+/** The bank rates the pass-through compares with the policy rate. */
+const PASS: Record<string, { code: string; label: L2 }> = {
+  DEP: { code: "TP.TRY.MT06", label: { en: "Deposits", tr: "Mevduat" } },
+  COM: { code: "TP.KTF17", label: { en: "Commercial loans", tr: "Ticari krediler" } },
+  CON: { code: "TP.KTFTUK", label: { en: "Consumer loans", tr: "Tüketici kredileri" } },
+  HOU: { code: "TP.KTF12", label: { en: "Housing loans", tr: "Konut kredileri" } },
 };
+const CODES = [...new Set([
+  ...[CORRIDOR, FX, STERIL, LENDING, MATURITY].flat().map((s) => s.code),
+  "TP.KTF18", "TP.KTF17.USD", "TP.USD.MT06", "TP.KTF17.EUR", "TP.EUR.MT06",
+])];
 
-const FX = {
-  "TP.DK.USD.A": "USD / TRY",
-  "TP.DK.EUR.A": "EUR / TRY",
-};
-
-const STERIL = {
-  "TP.APIFON2.IHA": "Auction (TL deposit)",
-  "TP.APIFON2.KOT": "Quotation",
-  "TP.APIFON2.LIK": "Liquidity bills",
-};
-
-const LENDING = {
-  "TP.KTFTUK":   "Consumer",
-  "TP.KTF17":    "Commercial",
-  "TP.KTF12":    "Housing",
-  "TP.TRY.MT06": "Deposit (TL)",
-};
-
-// TL deposit rates by maturity bucket (TCMB weekly flow survey) — mirrors the
-// BBVA liquidity section's deposit-cost ladder. MT06 above is the blended total.
-const DEP_MATURITY = {
-  "TP.TRY.MT01": "≤1m",
-  "TP.TRY.MT02": "1-3m",
-  "TP.TRY.MT03": "3-6m",
-  "TP.TRY.MT04": "6-12m",
-  "TP.TRY.MT05": ">12m",
-};
-
-// TL loan–deposit spread = commercial loan (excl. overdraft, KTF18) − blended
-// TL deposit (MT06). BBVA's "TL interest-rate spread"; goes negative when
-// deposit competition outruns loan pricing.
-const SPREAD_LOAN = "TP.KTF18";
-const SPREAD_DEPOSIT = "TP.TRY.MT06";
-
-// FC interest-rate spread = FC commercial-loan rate − FC deposit rate, per
-// currency (BBVA's "FC interest-rate spread"). USD and EUR shown separately.
-const FC_SPREADS = [
-  { key: "USD", loan: "TP.KTF17.USD", deposit: "TP.USD.MT06", label: "USD (loan − deposit)" },
-  { key: "EUR", loan: "TP.KTF17.EUR", deposit: "TP.EUR.MT06", label: "EUR (loan − deposit)" },
-] as const;
-
-
-/** Record<label, {period_date, value}[]> (TimeSeriesChart shape) → long rows for ChartRow rails. */
-const tsRows = (s: Record<string, { period_date: string; value: number | null }[]>) =>
-  Object.entries(s).flatMap(([k, pts]) =>
-    pts.map((p) => ({ period: p.period_date, bank_type_code: k, value: p.value })),
-  );
-
-/** Trailing ~year of points, thinned to ≤60 (sparkline window for daily/weekly cadences). */
-function sparkWindow<T extends { period: string }>(s: T[]): T[] {
-  const last = s.at(-1)?.period;
-  if (!last) return s;
-  const d = new Date(last);
-  d.setUTCDate(d.getUTCDate() - 364);
-  const cut = d.toISOString().slice(0, 10);
-  const w = s.filter((r) => r.period >= cut);
-  const step = Math.max(1, Math.ceil(w.length / 60));
-  return w.filter((_, i) => i % step === 0 || i === w.length - 1);
-}
-
-/** Value ~a year (364 d) before the latest point, paired by DATE not row offset. */
-function valYearAgoByDate(s: { period: string; value: number | null }[]): number | null {
-  const last = s.at(-1)?.period;
-  if (!last) return null;
-  const d = new Date(last);
-  d.setUTCDate(d.getUTCDate() - 364);
-  const cut = d.toISOString().slice(0, 10);
-  for (let i = s.length - 1; i >= 0; i--) {
-    if (s[i].period <= cut) return s[i].value;
-  }
-  return null;
-}
-
-export default async function RatesPage() {
+export default async function RatesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const tx = await getText();
-  const allCodes = [
-    ...Object.keys(RATE_CORRIDOR),
-    ...Object.keys(FX),
-    ...Object.keys(STERIL),
-    ...Object.keys(LENDING),
-    ...Object.keys(DEP_MATURITY),
-    SPREAD_LOAN,
-    ...FC_SPREADS.flatMap((s) => [s.loan, s.deposit]),
-  ];
-  const data = await evdsMulti(allCodes, 5);
+  const l = asLocale(tx.locale);
+  const t = (en: string, tr: string) => (l === "tr" ? tr : en);
+  const [data, raw] = await Promise.all([evdsMulti(CODES, 5), searchParams]);
+  const view = parseEconomy(raw, RATES_SPEC, null);
 
-  // Spread of a loan series minus a deposit series, aligned on the deposit
-  // survey's dates. Returns TrendPoints keyed by `code`.
-  const spreadOf = (loanCode: string, depCode: string, code: string) => {
-    const depMap = new Map((data[depCode] ?? []).map((r) => [r.period_date, r.value]));
-    return (data[loanCode] ?? [])
-      .filter((r) => depMap.has(r.period_date))
-      .map((r) => ({
-        period: r.period_date,
-        bank_type_code: code,
-        value: r.value - depMap.get(r.period_date)!,
-      }));
+  const pts = (code: string) => (data[code] ?? []).filter((r) => r.value != null).map((r) => ({ period: r.period_date, value: r.value }));
+  const chart = (s: { period: string; value: number }[]) => s.map((r) => ({ period_date: r.period, value: r.value }));
+  // The sterilization series are published in million TL.
+  const billions = (group: Group) => Object.fromEntries(group.map((s) => [s.label[l], chart(pts(s.code).map((r) => ({ ...r, value: r.value / 1000 })))]));
+  const lines = (group: Group) => Object.fromEntries(group.map((s) => [s.label[l], data[s.code] ?? []]));
+  /** Loan rate minus deposit rate on the weeks both were published. */
+  const spread = (loan: string, deposit: string) => {
+    const dep = new Map(pts(deposit).map((r) => [r.period, r.value]));
+    return pts(loan).flatMap((r) => { const d = dep.get(r.period); return d == null ? [] : [{ period: r.period, value: r.value - d }]; });
   };
 
-  // TL loan–deposit spread.
-  const spread = spreadOf(SPREAD_LOAN, SPREAD_DEPOSIT, "SPREAD");
-  // FC loan–deposit spread (USD + EUR on one chart).
-  const fcSpread = FC_SPREADS.flatMap((s) => spreadOf(s.loan, s.deposit, s.key));
-  const fcSpreadLabels = Object.fromEntries(FC_SPREADS.map((s) => [s.key, s.label]));
+  // ── formatting ──
+  const pct = (v: number | null | undefined, dp = 2) => fmtValue(v, "pct", dp, l);
+  const pp = (v: number | null | undefined, dp = 2) => fmtChange(v, "pct", dp, l);
+  const nr = (v: number) => num(v, 2, l);
+  const points = (v: number) => nr(Math.abs(v));
+  const day = (p: string | null | undefined) => (p ? dayShort(p, l) : "—");
 
-  const byLabel = (group: Record<string, string>) => {
-    const out: Record<string, { period_date: string; value: number }[]> = {};
-    for (const [code, label] of Object.entries(group)) {
-      out[label] = data[code] ?? [];
-    }
-    return out;
+  // ── the six measures ──
+  const policyD = pts("TP.PY.P02.1H"), tl = spread("TP.KTF18", "TP.TRY.MT06");
+  const usdSpread = spread("TP.KTF17.USD", "TP.USD.MT06"), eurSpread = spread("TP.KTF17.EUR", "TP.EUR.MT06");
+  const series: Record<string, Pt[]> = {
+    policy: weekSample(policyD), funding: weekSample(pts("TP.APIFON4")), deposit: pts("TP.TRY.MT06"),
+    loan: pts("TP.KTF17"), spread: tl, usd: weekSample(pts("TP.DK.USD.A")),
   };
-  const depLadder = byLabel(DEP_MATURITY);
+  const now = (code: string) => pts(code).at(-1);
+  const policyNow = now("TP.PY.P02.1H"), fundNow = now("TP.APIFON4"), lendNow = now("TP.PY.P02.ON"), borrowNow = now("TP.PY.P01.ON");
+  const gap = fundNow && policyNow ? fundNow.value - policyNow.value : null;
 
-
-  // ---- the brief's computed vitals -----------------------------------------
-  const pts = (code: string) =>
-    (data[code] ?? []).map((r) => ({ period: r.period_date, value: r.value }));
-
-  const policyS = pts("TP.PY.P02.1H");                 // daily
-  const fundS = pts("TP.APIFON4");                     // daily
-  const depS = pts("TP.TRY.MT06");                     // weekly survey
-  const loanS = pts("TP.KTF17");                       // weekly survey
-  const spreadS = spread.map((r) => ({ period: r.period, value: r.value })); // weekly
-  const usdS = pts("TP.DK.USD.A");                     // daily
-
-  const policyNow = lastVal(policyS);
-  const policyYrAgo = valYearAgoByDate(policyS);
-  const policyYoY = policyNow != null && policyYrAgo != null ? policyNow - policyYrAgo : null;
-  const fundNow = lastVal(fundS);
-  const fundGap = fundNow != null && policyNow != null ? fundNow - policyNow : null;
-  const depNow = lastVal(depS);
-  const dep13w = valAgo(depS, 13);
-  const depD13 = depNow != null && dep13w != null ? depNow - dep13w : null;
-  const loanNow = lastVal(loanS);
-  const loan13w = valAgo(loanS, 13);
-  const loanD13 = loanNow != null && loan13w != null ? loanNow - loan13w : null;
-  const spreadNow = lastVal(spreadS);
-  const usdNow = lastVal(usdS);
-  const usdYrAgo = valYearAgoByDate(usdS);
-  const usdYoY =
-    usdNow != null && usdYrAgo != null && usdYrAgo > 0 ? (usdNow / usdYrAgo - 1) * 100 : null;
-
-  const recMonth = monthLabel(latestPeriod(...Object.values(data)));
-
-  const pp = (v: number) => signedPp(v, 2);
-
-  // ---- pass-through: the current policy cycle, found from the series -------
+  // ── pass-through: the current policy cycle, found from the series ──
   // Base = the policy rate just before the cycle's first move; each bank rate's
   // change since then against the policy rate's (lib/pass-through.ts).
-  const PASS_RATES: Record<string, { code: string; label: string }> = {
-    DEP: { code: "TP.TRY.MT06", label: "TL deposits" },
-    COM: { code: "TP.KTF17", label: "Commercial loans" },
-    CON: { code: "TP.KTFTUK", label: "Consumer loans" },
-    HOU: { code: "TP.KTF12", label: "Housing loans" },
-  };
-  const cycle = policyCycle(policyS.filter((r): r is { period: string; value: number } => r.value != null));
-  const passSeries = Object.fromEntries(
-    Object.entries(PASS_RATES).map(([k, r]) => [k, pts(r.code).filter((x): x is { period: string; value: number } => x.value != null)]),
-  );
+  const cycle = policyCycle(policyD);
+  const passSeries = Object.fromEntries(Object.entries(PASS).map(([k, r]) => [k, pts(r.code)]));
   const pass = cycle ? passThrough(cycle, passSeries) : [];
-  const passRows = cycle ? sinceBase(cycle, policyS.filter((r): r is { period: string; value: number } => r.value != null), passSeries) : [];
-  const passLabels = { POLICY: "Policy rate", ...Object.fromEntries(Object.entries(PASS_RATES).map(([k, r]) => [k, r.label])) };
-  const policyMove = cycle ? cycle.latest.value - cycle.base.value : null;
-  const baseDate = cycle ? formatDateLabel(cycle.base.period, tx.locale) : null;
-  const passMax = Math.max(100, ...pass.map((x) => Math.abs(x.ratio)));
+  const passRows = cycle ? sinceBase(cycle, policyD, passSeries) : [];
+  const passLine = (k: string) => passRows.flatMap((r) => (r.bank_type_code === k && r.value != null ? [{ period_date: r.period, value: r.value }] : []));
+  const move = cycle ? cycle.latest.value - cycle.base.value : null;
+  const base = day(cycle?.base.period);
+  const max = Math.max(100, ...pass.map((r) => Math.abs(r.ratio)));
+  const most = pass.length ? pass.reduce((a, b) => (b.ratio > a.ratio ? b : a)) : null;
+  const least = pass.length ? pass.reduce((a, b) => (b.ratio < a.ratio ? b : a)) : null;
+
+  // ── a year earlier, for the table ──
+  const tableRows = [
+    ...LENDING.map((s) => ({ code: s.code, label: s.label[l] })),
+    ...MATURITY.map((s) => ({ code: s.code, label: t(`Deposits, ${s.label.en.toLowerCase()}`, `Mevduat, ${s.label.tr}`) })),
+  ].map((s) => {
+    const p = pts(s.code), last = p.at(-1), yi = yearAgoIndex(p, p.length - 1, "W"), was = yi < 0 ? null : p[yi];
+    return { ...s, last, was, chg: last && was ? last.value - was.value : null };
+  });
+
+  const tcmb = t("TCMB, via EVDS", "TCMB, EVDS üzerinden");
+  const survey = t("TCMB weekly bank rate survey, via EVDS", "TCMB haftalık banka faizleri, EVDS üzerinden");
+  const tlNow = tl.at(-1), usdNow = usdSpread.at(-1), eurNow = eurSpread.at(-1);
+  const sections = [
+    { id: "policy", label: t("Policy and funding", "Politika ve fonlama") }, { id: "transmission", label: t("Pass-through", "Aktarım") },
+    { id: "spreads", label: t("Spreads", "Faiz farkları") }, { id: "lira", label: t("The lira", "Türk lirası") },
+  ];
 
   return (
-    <SectorReport>
-      <ReportHeader
-        crumbs={[{ label: "Markets and macro" }, { label: "Rates" }]}
-        title={tx("Rates")}
-        description={tx("The policy rate and the central bank's funding, how bank deposit and loan pricing follows them, the margin between the two, and the lira. Daily central bank series and the weekly bank rate survey.")}
-        record={<>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(recMonth)}</b>{tx(" · TCMB daily series and weekly rate survey")}</>}
-      />
-      <SectorContents
-        sections={[
-          { id: "overview", label: "Key indicators" },
-          { id: "policy", label: "Policy and funding" },
-          { id: "transmission", label: "Transmission" },
-          { id: "spreads", label: "Spreads" },
-          { id: "lira", label: "The lira" },
-        ]}
-        controls={<GlobalRangeSelector compact />}
-      />
-      <SectorMetrics>
-        <Vital
-          label={tx("Policy rate")}
-          value={policyNow != null ? policyNow.toFixed(2) : "—"}
-          unit="%"
-          series={sparkWindow(policyS)}
-          note={policyYoY != null ? tx("{0} on a year earlier. One-week repo.", { 0: pp(policyYoY) }) : tx("One-week repo.")}
-        />
-        <Vital
-          label={tx("CBRT effective funding")}
-          value={fundNow != null ? fundNow.toFixed(2) : "—"}
-          unit="%"
-          series={sparkWindow(fundS)}
-          note={fundGap != null ? tx("{0} against the policy rate.", { 0: pp(fundGap) }) : undefined}
-        />
-        <Vital
-          label={tx("TL deposit rate")}
-          value={depNow != null ? depNow.toFixed(2) : "—"}
-          unit="%"
-          series={sparkWindow(depS)}
-          note={depD13 != null ? tx("{0} over 13 weeks. All maturities, blended.", { 0: pp(depD13) }) : tx("All maturities, blended.")}
-        />
-        <Vital
-          label={tx("Commercial loan rate")}
-          value={loanNow != null ? loanNow.toFixed(2) : "—"}
-          unit="%"
-          series={sparkWindow(loanS)}
-          note={loanD13 != null ? tx("{0} over 13 weeks.", { 0: pp(loanD13) }) : undefined}
-        />
-        <Vital
-          label={tx("TL loan–deposit spread")}
-          value={spreadNow != null ? spreadNow.toFixed(2) : "—"}
-          unit="pp"
-          series={sparkWindow(spreadS)}
-          note={
-            spreadNow != null
-              ? tx(spreadNow >= 0
-                  ? "Commercial loans, excluding overdrafts, price above deposits."
-                  : "Deposits price above commercial loans, excluding overdrafts.")
-              : undefined
-          }
-        />
-        <Vital
-          label={tx("USD / TRY")}
-          value={usdNow != null ? usdNow.toFixed(2) : "—"}
-          unit="₺"
-          series={sparkWindow(usdS)}
-          format="raw"
-          note={
-            usdYoY != null
-              ? tx("{0}% on a year earlier.", { 0: `${usdYoY >= 0 ? "+" : "−"}${Math.abs(usdYoY).toFixed(1)}` })
-              : undefined
-          }
-        />
-      </SectorMetrics>
+    <main>
+      <div className={fs.front} style={{ minHeight: 0 }}>
+        <EconomyFrame spec={RATES_SPEC} series={series} l={l} view={view} />
+      </div>
+      <div data-sector-report data-chapter className={rs.report} style={{ minHeight: 0 }}>
+        <SectorContents front={[{ id: "front-headline", label: t("Summary", "Özet") }]} sections={sections} controls={<GlobalRangeSelector compact />} />
 
-      <SectorSection
-        id="policy"
-        title={tx("Policy and funding")}
-        description={tx("The rate corridor, and the channels through which the central bank drains lira from banks.")}
-      >
-        <SectorGrid>
-          <TimeSeriesChart
-            series={byLabel(RATE_CORRIDOR)}
-            title={tx("Policy rate, overnight corridor and effective funding (%)")}
-            yFormat="pct"
-            decimals={2}
-          />
-          <TimeSeriesChart
-            series={byLabel(STERIL)}
-            title={tx("Sterilization by channel (TL bn)")}
-            yFormat="raw"
-            decimals={0}
-          />
-        </SectorGrid>
-      </SectorSection>
-
-      {/* No "policy cuts reach deposits first": that presumed an easing cycle.
-          The description states the signed year-on-year move instead. */}
-      <SectorSection
-        id="transmission"
-        title={tx("Transmission")}
-        description={
-          policyYoY != null
-            ? tx("How bank pricing follows the policy rate, which is {0} on a year earlier. Deposit rates reprice within weeks, loan rates with a lag.", { 0: pp(policyYoY) })
-            : tx("How bank pricing follows the policy rate. Deposit rates reprice within weeks, loan rates with a lag.")
-        }
-      >
-        {cycle && policyMove != null && pass.length > 0 && (
-          <SectorGrid columns={1}>
-            <SectorPanel
-              title={tx(cycle.direction < 0 ? "How much of the easing has reached bank rates" : "How much of the tightening has reached bank rates")}
-              description={tx("The policy rate is {0} since {1}, over {2} moves. Each bar is a bank rate's change over the same span as a share of that move.", {
-                0: pp(policyMove), 1: baseDate ?? "", 2: String(cycle.moves),
-              })}
-            >
-              <div className="mt-2 grid gap-x-10 gap-y-3 sm:grid-cols-2" role="list">
-                {pass.map((x) => {
-                  const w = (Math.max(0, x.ratio) / passMax) * 100;
-                  const ref = (100 / passMax) * 100;
-                  return (
-                    <div key={x.key} role="listitem" className="text-[13px]">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-foreground">{tx(PASS_RATES[x.key].label)}</span>
-                        <span className="tabular-nums text-foreground">
-                          <b className="font-semibold">{tx.locale === "tr" ? `%${x.ratio.toFixed(0)}` : `${x.ratio.toFixed(0)}%`}</b>
-                          <span className="ml-2 text-muted-foreground">{tx(pp(x.delta))}</span>
-                        </span>
-                      </div>
-                      <div className="relative mt-1 h-2.5 rounded-sm bg-[var(--muted)]">
-                        <div className="absolute inset-y-0 left-0 rounded-sm bg-[var(--data)]" style={{ width: `${w}%` }} />
-                        <div className="absolute -inset-y-1 w-px bg-foreground" style={{ left: `${ref}%` }} aria-hidden />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              <p className="mt-3 text-[12px] leading-snug text-muted-foreground">
-                {tx("The line marks 100%: the bank rate has moved as far as the policy rate. Weekly survey of new business rates; a share below zero means the rate moved the other way.")}
-              </p>
-            </SectorPanel>
-            <SectorTrend
-              data={passRows}
-              seriesLabels={passLabels}
-              title={tx("Change since {0}, pp", { 0: baseDate ?? "" })}
-              description={tx("Policy rate and bank rates, each against its level when the cycle began.")}
-              yFormat="raw"
-              decimals={2}
-              hero="POLICY"
-              zeroLine
-              height={240}
-              mode="trend"
+        <SectorSection id="policy" title={t("What the central bank charges", "Merkez bankasının faizi")}
+          description={gap != null && lendNow && borrowNow && t(
+            `Banks pay the central bank ${pct(fundNow?.value)} on average, ${Math.abs(gap) < 0.05 ? "in line with the policy rate" : `${points(gap)} points ${gap > 0 ? "above" : "below"} the policy rate`}. The overnight corridor runs from ${pct(borrowNow.value)} to ${pct(lendNow.value)}.`,
+            `Bankalar merkez bankasına ortalama ${pct(fundNow?.value)} ödüyor; ${Math.abs(gap) < 0.05 ? "bu, politika faiziyle aynı düzeyde" : `bu, politika faizinin ${points(gap)} puan ${gap > 0 ? "üstünde" : "altında"}`}. Gecelik faiz koridoru ${pct(borrowNow.value)} ile ${pct(lendNow.value)} arasında.`)}>
+          <SectorGrid>
+            <TimeSeriesChart
+              series={lines(CORRIDOR)} title={t("Policy rate, corridor and funding cost", "Politika faizi, koridor ve fonlama maliyeti")}
+              description={t("Percent, daily.", "Yüzde, günlük.")} source={tcmb} yFormat="pct" decimals={2} height={300}
+            />
+            <TimeSeriesChart
+              series={billions(STERIL)} title={t("Lira the central bank takes back", "Merkez bankasının çektiği lira")}
+              description={t("₺ billion, daily, by channel.", "Milyar ₺, günlük, kanala göre.")} source={tcmb} yFormat="raw" decimals={0} height={300}
             />
           </SectorGrid>
-        )}
-        <ChartRow data={tsRows(byLabel(LENDING))} deltaPeriods={52} deltaLabel="52w">
-          <TimeSeriesChart
-            series={byLabel(LENDING)}
-            title={tx("Loan and deposit rates (weekly survey, %)")}
-            yFormat="pct"
-            decimals={2}
-          />
-        </ChartRow>
-        <ChartRow data={tsRows(depLadder)} deltaPeriods={52} deltaLabel="52w">
-          <TimeSeriesChart
-            series={depLadder}
-            title={tx("TL deposit rates by maturity (weekly survey, %)")}
-            yFormat="pct"
-            decimals={2}
-          />
-        </ChartRow>
-      </SectorSection>
+        </SectorSection>
 
-      <SectorSection
-        id="spreads"
-        title={tx("Spreads")}
-        description={tx("Commercial loan rates minus deposit rates, in lira and in foreign currency. Below zero, deposits cost more than commercial loans earn.")}
-      >
-        <SectorGrid>
-          <TrendChart
-            data={spread}
-            seriesLabels={{ SPREAD: "Commercial (ex-overdraft) − deposit" }}
-            title={tx("TL loan–deposit spread (pp)")}
-            yFormat="pct"
-            decimals={2}
-            zeroLine
-          />
-          <TrendChart
-            data={fcSpread}
-            seriesLabels={fcSpreadLabels}
-            title={tx("FC loan–deposit spread, USD and EUR (pp)")}
-            yFormat="pct"
-            decimals={2}
-            zeroLine
-          />
-        </SectorGrid>
-      </SectorSection>
+        <SectorSection id="transmission" title={t("How far it has reached bank rates", "Banka faizlerine ne kadar yansıdı")}
+          description={cycle && move != null && most && least && most !== least && t(
+            `The policy rate has ${move < 0 ? "fallen" : "risen"} ${points(move)} points since ${base}, in ${cycle.moves} ${cycle.moves === 1 ? "step" : "steps"}. ${PASS[most.key].label.en} followed the most and ${PASS[least.key].label.en.toLowerCase()} the least.`,
+            `Politika faizi ${base} tarihinden bu yana ${cycle.moves} adımda ${points(move)} puan ${move < 0 ? "indi" : "arttı"}. En çok izleyen ${PASS[most.key].label.tr.toLocaleLowerCase("tr")}, en az izleyen ${PASS[least.key].label.tr.toLocaleLowerCase("tr")} oldu.`)}>
+          {cycle && move != null && pass.length > 0 && (
+            <SectorGrid ratio="wide-left">
+              <TimeSeriesChart
+                series={{ [t("Policy rate", "Politika faizi")]: passLine("POLICY"), ...Object.fromEntries(Object.entries(PASS).map(([k, r]) => [r.label[l], passLine(k)])) }}
+                title={t(`Change since ${base}`, `${base} tarihinden bu yana değişim`)}
+                description={t("Percentage points, each rate against its own level when the cycle began.", "Yüzde puan; her faiz, döngünün başındaki kendi düzeyine göre.")}
+                source={survey} yFormat="raw" decimals={2} hero={t("Policy rate", "Politika faizi")} height={300}
+              />
+              <SectorPanel
+                title={cycle.direction < 0 ? t("Share of the cut passed on", "İndirimin yansıyan kısmı") : t("Share of the rise passed on", "Artışın yansıyan kısmı")}
+                description={t("Each bank rate's change as a share of the policy rate's.", "Her banka faizindeki değişimin, politika faizindeki değişime oranı.")}
+              >
+                <div className="mt-3 flex flex-col gap-5" role="list">
+                  {pass.map((r) => (
+                    <div key={r.key} role="listitem" className="text-[14px]">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-foreground">{PASS[r.key].label[l]}</span>
+                        <span className="tabular-nums text-foreground">
+                          <b className="font-semibold">{pct(r.ratio, 0)}</b>
+                          <span className="ml-2 text-[13px] text-muted-foreground">{pp(r.delta)}</span>
+                        </span>
+                      </div>
+                      <div className="relative mt-1.5 h-2.5 rounded-sm bg-[var(--muted)]">
+                        <div className="absolute inset-y-0 left-0 rounded-sm bg-[var(--data)]" style={{ width: `${(Math.max(0, r.ratio) / max) * 100}%` }} />
+                        <div className="absolute -inset-y-1 w-px bg-foreground" style={{ left: `${(100 / max) * 100}%` }} aria-hidden />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-5 text-[13px] leading-snug text-muted-foreground">
+                  {t("The line marks 100%: the bank rate has moved as far as the policy rate. A share below zero means it moved the other way.",
+                    "Çizgi %100'ü gösterir: banka faizi politika faizi kadar değişmiştir. Sıfırın altı, ters yönde değiştiği anlamına gelir.")}
+                </p>
+              </SectorPanel>
+            </SectorGrid>
+          )}
+          <SectorGrid>
+            <TimeSeriesChart
+              series={lines(LENDING)} title={t("Loan and deposit rates", "Kredi ve mevduat faizleri")}
+              description={t("Percent, new lira business in the week.", "Yüzde, hafta içinde açılan TL işlemler.")} source={survey} yFormat="pct" decimals={2} height={300}
+            />
+            <TimeSeriesChart
+              series={lines(MATURITY)} title={t("Deposit rates by maturity", "Vadeye göre mevduat faizleri")}
+              description={t("Percent, new lira deposits in the week.", "Yüzde, hafta içinde açılan TL mevduat.")} source={survey} yFormat="pct" decimals={2} height={300}
+            />
+          </SectorGrid>
+        </SectorSection>
 
-      <SectorSection
-        id="lira"
-        title={tx("The lira")}
-        description={tx("Central bank buying rates for the dollar and the euro, daily.")}
-      >
-        <SectorGrid columns={1}>
-          <TimeSeriesChart
-            series={byLabel(FX)}
-            title={tx("USD / TRY and EUR / TRY")}
-            yFormat="fx"
-            decimals={2}
-          />
-        </SectorGrid>
-      </SectorSection>
+        <SectorSection id="spreads" title={t("What is left between the two", "İkisi arasında kalan")}
+          description={tlNow && t(
+            `In lira, new commercial loans earned ${points(tlNow.value)} points ${tlNow.value >= 0 ? "more" : "less"} than new deposits cost in the week to ${day(tlNow.period)}.${usdNow && eurNow ? ` In foreign currency the gap was ${nr(usdNow.value)} points in dollars and ${nr(eurNow.value)} in euros.` : ""}`,
+            `${day(tlNow.period)} haftasında yeni ticari kredilerin TL faizi, yeni mevduatın faizinden ${points(tlNow.value)} puan ${tlNow.value >= 0 ? "yüksekti" : "düşüktü"}.${usdNow && eurNow ? ` Yabancı parada fark dolarda ${nr(usdNow.value)}, euroda ${nr(eurNow.value)} puandı.` : ""}`)}>
+          <SectorGrid>
+            <TimeSeriesChart
+              series={{ [t("Commercial loans less deposits", "Ticari kredi eksi mevduat")]: chart(tl) }}
+              title={t("Lira: loan rate less deposit rate", "TL: kredi faizi eksi mevduat faizi")}
+              description={t("Points. Overdraft accounts and corporate cards excluded.", "Puan. Kredili mevduat hesabı ve kurumsal kartlar hariç.")}
+              source={survey} yFormat="raw" decimals={2} height={300}
+            />
+            <TimeSeriesChart
+              series={{ [t("Dollar", "Dolar")]: chart(usdSpread), [t("Euro", "Euro")]: chart(eurSpread) }}
+              title={t("Foreign currency: the same gap", "Yabancı para: aynı fark")}
+              description={t("Points, commercial loans less deposits in each currency.", "Puan, her para biriminde ticari kredi eksi mevduat.")}
+              source={survey} yFormat="raw" decimals={2} height={300}
+            />
+          </SectorGrid>
+        </SectorSection>
 
-      <ReportDirectory
-        title="Related"
-        links={[
-          { href: "/funding", title: "Funding and liquidity", description: "Deposits, liquidity and market risk" },
-          { href: "/credit", title: "Credit", description: "Loan growth, mix and FX share" },
-          { href: "/economy", title: "Economy", description: "Growth, inflation and the external balance" },
-        ]}
-      />
-      <SectorFooter />
-    </SectorReport>
+        <SectorSection id="lira" title={t("The lira", "Türk lirası")}
+          description={t("Central bank buying rates for the dollar and the euro. A rising line is a weaker lira.", "Merkez bankasının dolar ve euro alış kurları. Yükselen çizgi, değer kaybeden liradır.")}>
+          <SectorGrid columns={1}>
+            <TimeSeriesChart
+              series={lines(FX)} title={t("Lira per dollar and per euro", "Dolar ve euro kuru")}
+              description={t("₺, daily.", "₺, günlük.")} source={tcmb} yFormat="fx" decimals={2} height={300}
+            />
+          </SectorGrid>
+        </SectorSection>
+
+        <div className={x.tables}>
+          <FullTable summary={t("Loan and deposit rates against a year earlier", "Kredi ve mevduat faizleri, bir yıl öncesiyle")}>
+            <div className="overflow-x-auto">
+              <table className={x.table}>
+                <thead><tr><th scope="col" /><th scope="col">{t("Latest", "Son")}</th><th scope="col">{t("A year earlier", "Bir yıl önce")}</th><th scope="col">{t("Change", "Değişim")}</th></tr></thead>
+                <tbody>{tableRows.map((r) => <tr key={r.code}><th scope="row">{r.label}</th><td>{pct(r.last?.value)}</td><td>{pct(r.was?.value)}</td><td>{pp(r.chg)}</td></tr>)}</tbody>
+              </table>
+            </div>
+            <p>{t(`New lira business, week to ${day(tableRows[0]?.last?.period)}. Source: TCMB.`, `Yeni TL işlemler, ${day(tableRows[0]?.last?.period)} haftası. Kaynak: TCMB.`)}</p>
+          </FullTable>
+        </div>
+
+        <ReportDirectory
+          title={t("Related", "İlgili")}
+          links={[
+            { href: "/funding", title: t("Funding and liquidity", "Fonlama ve likidite"), description: t("Deposits, liquidity and market risk", "Mevduat, likidite ve piyasa riski") },
+            { href: "/credit", title: t("Credit", "Krediler"), description: t("Loan growth, mix and FX share", "Kredi büyümesi, bileşimi ve YP payı") },
+            { href: "/economy", title: t("Economy", "Ekonomi"), description: t("Growth, inflation and the external balance", "Büyüme, enflasyon ve dış denge") },
+          ]}
+        />
+        <SectorFooter />
+      </div>
+    </main>
   );
 }

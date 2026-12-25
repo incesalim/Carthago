@@ -394,7 +394,7 @@ Related (not plotted currently):
 ### CBRT Net Funding / Sterilization (cat 3002, `bie_apifon`)
 | Label | EVDS code | Notes |
 |---|---|---|
-| **CBRT Net Funding** | `TP.APIFON3` | Already equals `APIFON1 − APIFON2` at source — **do not recompute**. Daily, thousand TL (÷1000 → bn TL). Positive = excess TL liquidity (CBRT net funding market); negative = lack of liquidity (CBRT net absorbing). |
+| **CBRT Net Funding** | `TP.APIFON3` | Already equals `APIFON1 − APIFON2` at source — **do not recompute**. Daily, million TL (÷1000 → bn TL). **Positive = the system is short of TL and the CBRT is a net lender; negative = excess TL that the CBRT absorbs.** Checked 2026-12-26 against `APIFON2.TOP`: in Jan 2025 gross sterilization averaged ₺882bn and this series −₺878bn. Until then the site read the sign backwards. |
 | Total funding (A) | `TP.APIFON1.TOP` | Gross daily funding to market. |
 | Total sterilization (B) | `TP.APIFON2.TOP` | Gross daily absorption. Sub: `.IHA` auction, `.KOT` quotation, `.LIK` liquidity bills. |
 | Effective cost of funding | `TP.APIFON4` | Weighted-avg rate CBRT charges on daily operations. Operational indicator, not the policy rate. |

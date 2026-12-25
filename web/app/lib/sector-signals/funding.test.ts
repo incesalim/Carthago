@@ -151,7 +151,7 @@ describe("liquidity conditions", () => {
     const at = buildLiquiditySignals(liquidity());
     for (const code of ["swap-dependence", "private-ldr", "lcr-floor", "nsfr-floor", "re-dollarization", "tl-deficit"]) expect(get(at, code).state).toBe("clear");
     const input = liquidity({ privateLdr: point(95.01), lcr: point(99.99), nsfr: point(99.99), forwards: [{ period_date: "2026-08-31", value: -20001 }], dollarization: [{ period: "2025-09-05", value: 40 }, { period: latest, value: 41.01 }] });
-    input.evds["TP.APIFON3"][0].value = -1;
+    input.evds["TP.APIFON3"][0].value = 1;
     const beyond = buildLiquiditySignals(input);
     for (const code of ["swap-dependence", "private-ldr", "lcr-floor", "nsfr-floor", "re-dollarization", "tl-deficit"]) expect(get(beyond, code).state).toBe("active");
   });

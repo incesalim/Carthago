@@ -235,7 +235,7 @@ export function EconomyFrame({ spec, series, l, view }: {
   const lead = analyses.find((a) => a.m.id === m) ?? analyses[0];
   const hrefFor = (id: string) => hrefWith(path, q, { m: id === spec.measures[0] ? undefined : id, src: undefined });
   const srcA = src ? analyses.find((a) => a.m.id === src) : undefined;
-  const crumbs = spec.crumbs ? spec.crumbs.map((c) => ({ href: c.href, label: c.label[l] })) : spec.crumb
+  const crumbs = spec.crumbs ? spec.crumbs.map((c) => ({ href: c.href && q.asof ? `${c.href}?asof=${q.asof}` : c.href, label: c.label[l] })) : spec.crumb
     ? [{ href: `/economy${q.asof ? `?asof=${q.asof}` : ""}`, label: w.economy }, { label: spec.crumb[l] }]
     : [{ label: w.markets }, { label: w.economy }];
   const linksFor = (x: MacroAnalysis) => <>
@@ -257,7 +257,7 @@ export function EconomyFrame({ spec, series, l, view }: {
   return <>
     {asof
       ? <Dateline path={path} q={q} months={asof.months} month={asof.month} latest={asof.latest} l={l} crumbs={crumbs} />
-      : <div className={s.dateline}><div className={s.dlLeft} /><div className={s.dlRight}><nav className={s.crumb} aria-label="Breadcrumb">{crumbs.map((c, k) => <span key={k} style={{ display: "contents" }}>{k > 0 && <span aria-hidden="true">/</span>}{c.href ? <Link href={c.href}>{c.label}</Link> : <span aria-current="page">{c.label}</span>}</span>)}</nav></div></div>}
+      : <div className={s.dateline}><div className={s.dlLeft} /><div className={s.dlRight}><nav className={s.crumb} aria-label="Breadcrumb">{crumbs.map((c, k) => <span key={k} style={{ display: "contents" }}>{k > 0 && <span aria-hidden="true">/</span>}{c.href ? <Link href={c.href}>{c.label}</Link> : <span aria-current={k === crumbs.length - 1 ? "page" : undefined}>{c.label}</span>}</span>)}</nav></div></div>}
     <Lead a={lead} alts={analyses} l={l} path={path} q={q} range={range} links={linksFor} />
     <Band items={bandItems(analyses, m, l, hrefFor)} label={spec.band[l]} />
     {spec.history && <History analyses={analyses} l={l} hrefFor={hrefFor} current={m} />}

@@ -54,6 +54,7 @@ export function RegionMap({
   const [group, setGroup] = useState<RegionGroup>("sector");
   const [hover, setHover] = useState<string | null>(null);
 
+  const thousands = (v: number) => (tx.locale === "tr" ? `₺${nf(v / 1000, 0, locale)} bin` : `₺${nf(v / 1000, 0, locale)}k`);
   const spec = MEASURE_SPECS[measure];
   const { rows, prior } = data[group];
 
@@ -67,7 +68,7 @@ export function RegionMap({
 
   // Legend edges sit under 64px swatches: lira in thousands so they never run together.
   const fmtEdge = (v: number | null) =>
-    v != null && Number.isFinite(v) && spec.unit === "₺" ? `₺${nf(v / 1000, 0, locale)}k` : fmt(v);
+    v != null && Number.isFinite(v) && spec.unit === "₺" ? thousands(v) : fmt(v);
 
   const values = useMemo(
     () => provinceValues(measure, rows, prior).map((v) => ({ ...v, name: SHAPE_NAMES.get(v.code) ?? v.name })),
@@ -97,7 +98,7 @@ export function RegionMap({
     <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
       {/* measures, each with the national figure, so the list itself is a reading */}
       <div>
-        <h3 className="mb-2 text-[12px] font-semibold text-muted-foreground">{tx("Measure")}</h3>
+        <h3 className="mb-2 text-[13px] font-semibold text-muted-foreground">{tx("Measure")}</h3>
         <ul className="divide-y divide-hair border-y border-hair" aria-label={tx("Measure")}>
           {REGION_MEASURES.map((m) => {
             const active = m === measure;
@@ -108,7 +109,7 @@ export function RegionMap({
                 ? "—"
                 : s.unit === "%"
                   ? tx.locale === "tr" ? `%${nf(v, s.decimals, locale)}` : `${nf(v, s.decimals, locale)}%`
-                  : s.unit === "₺" ? `₺${nf(v / 1000, 0, locale)}k` : nf(v, 0, locale);
+                  : s.unit === "₺" ? thousands(v) : nf(v, 0, locale);
             return (
               <li key={m}>
                 <button
@@ -127,7 +128,7 @@ export function RegionMap({
             );
           })}
         </ul>
-        <p className="mt-2 text-[12px] leading-snug text-muted-foreground">
+        <p className="mt-2 text-[13px] leading-snug text-muted-foreground">
           {tx("Figures beside each measure are national, {0}.", { 0: tx(REGION_GROUP_LABELS[group]).toLowerCase() })}
         </p>
       </div>
@@ -195,7 +196,7 @@ export function RegionMap({
 
           {/* readout rail: the hovered province, else the national figure */}
           <div className="border-t-2 border-t-foreground pt-2 xl:self-start" aria-live="polite">
-            <div className="text-[12px] font-semibold text-muted-foreground">
+            <div className="text-[13px] font-semibold text-muted-foreground">
               {hovered ? hovered.name : tx("Türkiye")}
             </div>
             <div className="mt-1 text-[30px] font-semibold leading-none tabular-nums text-data">
@@ -215,7 +216,7 @@ export function RegionMap({
 
         {/* legend: the five classes with their edges, and the reference where it falls */}
         {breaks.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px] text-muted-foreground">
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-muted-foreground">
             <div className="flex items-center" aria-label={tx("Legend")}>
               {CLASS_OPACITY.map((o, i) => (
                 <div key={i} className="flex flex-col items-start">
@@ -248,7 +249,7 @@ export function RegionMap({
               { title: "Lowest", list: ranked.slice(-5).reverse(), offset: -1 },
             ].map((col) => (
               <div key={col.title}>
-                <h4 className="border-b border-foreground pb-1 text-[12px] font-semibold text-muted-foreground">{tx(col.title)}</h4>
+                <h4 className="border-b border-foreground pb-1 text-[13px] font-semibold text-muted-foreground">{tx(col.title)}</h4>
                 <ol className="divide-y divide-hair">
                   {col.list.map((v) => (
                     <li

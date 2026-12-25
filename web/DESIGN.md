@@ -531,7 +531,8 @@ finding as the headline with its figure and chart, a band of the page's measures
 cool ground. Home and the sector chapters build it with `ChapterJourney`; the economy
 section and the data pages with `EconomyFrame`.
 
-A data page outside the economy section (`/digital`, `/funds`, `/non-bank`) brings:
+A data page outside the economy section (`/digital`, `/funds`, `/non-bank`, `/rates`,
+`/regions`, `/deposits`, `/liquidity`, `/market-risk`) brings:
 
 - its own registry and `EconomySpec` in `lib/<page>-measures.ts` (4 or 6 measures, so
   the band has no hole on a tablet), with `crumbs`, `anchors` and `next`;

@@ -159,6 +159,8 @@ export function sectorTimeTicks(periods: string[]): { ticks: string[]; unit: "ye
     const step = Math.ceil(ticks.length / 6);
     ticks = ticks.filter((p) => Number(p.slice(0, 4)) % step === 0);
   }
+  // Five quarter labels are what a phone-width plot holds; past that, half-years.
+  if (unit === "quarter" && ticks.length > 5) ticks = ticks.filter((p) => (Number(p.slice(5, 7)) - 1) % 6 < 3);
   return { ticks, unit };
 }
 
