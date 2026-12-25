@@ -19,13 +19,15 @@ make them.
 
 ## Layout
 - `src/app/` — expo-router routes. `(tabs)/` is the four-tab shell; `banks/[ticker].tsx`
-  is the stack detail screen. Route files hold their own screen component.
+  and `briefing.tsx` are pushed screens. Route files hold their own screen component.
 - `src/api/` — `client.ts` (fetch + timeout + typed `ApiError`), `types.ts` (wire
   shapes re-exported from the generated shared contract), `use-resource.ts` (the one data
   hook: stale-while-revalidate over AsyncStorage).
-- `src/components/` — `ui.tsx` (Desk primitives: Text/Label/Figure/Hairline/Row/
-  Section), `screen.tsx` (scroll shell, header, loading/error/stale states),
-  `charts.tsx` (react-native-svg).
+- `src/components/` — `ui.tsx` (primitives), `screen.tsx` (fixed bar, scroll shell,
+  dateline, loading/error states), `charts.tsx` (react-native-svg marks),
+  `finding.tsx` (the lead block Sector and Economy share).
+- `src/i18n.tsx` — the phone's language or the reader's choice, and every string
+  that is not a finding. A finding's text arrives from the API in both languages.
 - `src/theme/` — the palette, type scale and spacing. `tokens.ts` is a hand-copy
   of `web/app/globals.css`, gated by `npm run check:tokens`.
 - `src/format.ts` — every number that reaches the screen goes through here.
@@ -33,19 +35,29 @@ make them.
 ## Conventions
 - Colour only via `useTheme()`. A raw hex in a component is a bug — it will be
   wrong in one of the two themes.
-- Every figure is `<Figure>` (mono, tabular). Every label is `<Label>` (mono,
-  caps). Body copy is `<Text>`. That is the whole type system.
+- One face, Familjen Grotesk, and one component, `<Text>`. Hierarchy is size and
+  weight; no spaced capitals, no mono, nothing under 12. Anything that lines up in
+  a column or changes in place takes `tabular`.
+- Every string goes in both languages in `src/i18n.tsx`; numbers and dates go
+  through `useI18n().f`.
 - `null` renders as an em dash, never `0`. A missing disclosure and a disclosed
   zero are different facts.
-- Blue (`colors.primary`) is links and routes ONLY.
-- Hairlines, not boxes or cards-with-shadows.
+- `colors.primary` marks what navigates or is selected; `colors.data` is the
+  measure itself. What a measure is read against is grey, and dashed or hollow too.
+- Hairlines and a 2px ink rule over each section, not cards with shadows.
+- Nothing moves under a finger: a chart's reading appears in its fixed row above
+  the plot, and the saved-copy note has a reserved line.
+- No list in code order. Say what the order is, and give ties a name order.
+- A bank's mark goes beside its name (`BankMark`, the site's PNGs, initials until
+  it loads or when offline).
 
 ## Wire contract
 `../contracts/app-api-v1.ts` and `../contracts/compatibility-state.ts` (the
 pure launch decision) are canonical. Run `python ../scripts/sync_app_contract.py`
 after edits; CI checks the generated Next/Metro copies and native build numbers.
 Validate both network and cached payloads, preserving null and zero. The uncached
-launch/foreground handshake gates screens; offline mode requires compatible
+launch handshake gates screens (coming back to the app re-asks behind the open
+screen, and only an "upgrade" answer replaces it); offline mode requires compatible
 cached data and shows its age. Compatibility tests run with the web Vitest suite
 against the WEB copy — nothing imports across a package boundary, because
 Vitest's transform resolves tsconfig per file and mobile's tsconfig extends
@@ -116,5 +128,4 @@ iOS needs macOS + Xcode, so it cannot be built here at all. The CI Metro bundle
 covers both platforms' JS, which is the part that can break from this repo.
 
 ## Not built yet
-No store submission, no push notifications, no offline write path, no Turkish
-localisation. See docs/PROJECT_STATE.md § "Mobile app" for what that would take.
+No store submission, no push notifications, no watchlist. See docs/PROJECT_STATE.md § "Mobile app" for what that would take.

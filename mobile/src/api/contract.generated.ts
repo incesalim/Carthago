@@ -275,6 +275,7 @@ export interface BankDetail {
   scorecardNote: string | null;
   scorecard: ScorecardMetric[];
   earningsQuality: {
+    /** Percentage POINTS, last 12 months; both were fractions until 2026-12-25. */
     roe: number | null;
     roeAdjusted: number | null;
     freeProvision: number | null;

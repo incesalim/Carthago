@@ -1,70 +1,51 @@
 /**
- * The Desk's primitives, in React Native.
- *
- * The system's rules, enforced here so screens can't break them by accident:
- *   • Hierarchy from weight and size in one family — never a second typeface.
- *   • Every FIGURE is mono. That is what makes a column of numbers line up, and
- *     it's the single most recognisable thing about the website.
- *   • Hairlines, not boxes. A `Card` here draws a rule, not a border with a
- *     shadow — the sheet is the background, so a box on it is a second sheet.
- *   • Blue is links and routes ONLY. No blue headings, no blue accents.
+ * The app's primitives. The website's identity on a phone: one family, a white
+ * page, hierarchy from size and weight, a 2px ink rule over each section, thin
+ * hairlines between rows, and ultramarine only on what navigates or measures.
  */
-import type { ReactNode } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  Text as RNText,
-  View,
-  type StyleProp,
-  type TextStyle,
-  type ViewStyle,
-} from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useState, type ReactNode } from "react";
+import { Image, Pressable, StyleSheet, Text as RNText, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 
+import { API_BASE } from "../api/client";
 import { useTheme } from "../theme";
 
-type Tone = "default" | "muted" | "faint" | "positive" | "negative" | "warning";
+export type Tone = "default" | "muted" | "faint" | "primary" | "warning" | "negative" | "inverse";
+export type Weight = "regular" | "medium" | "semibold";
 
-function useToneColor(tone: Tone): string {
+export function useTone(tone: Tone): string {
   const { colors } = useTheme();
-  switch (tone) {
-    case "muted": return colors.mutedForeground;
-    case "faint": return colors.faint;
-    case "positive": return colors.positive;
-    case "negative": return colors.negative;
-    case "warning": return colors.warning;
-    default: return colors.foreground;
-  }
+  return {
+    default: colors.foreground, muted: colors.mutedForeground, faint: colors.faint, primary: colors.primary,
+    warning: colors.warning, negative: colors.negative, inverse: colors.card,
+  }[tone];
 }
 
-/** Body copy. */
+/** All text. `tabular` for anything that lines up in a column or changes in place. */
 export function Text({
-  children, tone = "default", size, weight = "regular", style, numberOfLines,
+  children, tone = "default", size, weight = "regular", tabular, leading, style, numberOfLines, hidden,
 }: {
-  children: ReactNode;
-  tone?: Tone;
-  size?: number;
-  weight?: "regular" | "medium" | "semibold";
-  style?: StyleProp<TextStyle>;
-  numberOfLines?: number;
+  children: ReactNode; tone?: Tone; size?: number; weight?: Weight; tabular?: boolean;
+  /** Line height as a multiple of size. */
+  leading?: number;
+  style?: StyleProp<TextStyle>; numberOfLines?: number; hidden?: boolean;
 }) {
   const { font, type } = useTheme();
-  const color = useToneColor(tone);
-  const family =
-    weight === "semibold" ? font.sansSemibold
-    : weight === "medium" ? font.sansMedium
-    : font.sans;
+  const color = useTone(tone);
+  const s = size ?? type.body;
   return (
     <RNText
       numberOfLines={numberOfLines}
+      aria-hidden={hidden}
+      // Reader-set text size is honoured up to 1.3x; past that a figure column breaks.
+      maxFontSizeMultiplier={1.3}
       style={[
         {
-          color,
-          fontFamily: family,
-          fontSize: size ?? type.body,
-          // Native's default line height is tight for a 15px UI face; the
-          // website's body copy sits at ~1.5 and the app should match.
-          lineHeight: Math.round((size ?? type.body) * 1.45),
+          color, fontFamily: font[weight], fontSize: s,
+          lineHeight: Math.round(s * (leading ?? (s >= 22 ? 1.16 : 1.42))),
+          letterSpacing: s >= 22 ? -s * 0.02 : 0,
         },
+        tabular ? { fontVariant: ["tabular-nums"] } : null,
         style,
       ]}
     >
@@ -73,178 +54,123 @@ export function Text({
   );
 }
 
-/**
- * A small-caps mono label — the Desk's section and field marker.
- *
- * The website tracks these at 0.07em over 8.5px. At the 11px floor this app
- * uses, that same tracking reads loose, so it is retuned rather than copied.
- */
-export function Label({
-  children, tone = "faint", style,
-}: {
-  children: ReactNode;
-  tone?: Tone;
-  style?: StyleProp<TextStyle>;
-}) {
-  const { font, type } = useTheme();
-  const color = useToneColor(tone);
-  return (
-    <RNText
-      style={[
-        {
-          color,
-          fontFamily: font.mono,
-          fontSize: type.caption,
-          letterSpacing: 0.5,
-          textTransform: "uppercase",
-        },
-        style,
-      ]}
-    >
-      {children}
-    </RNText>
-  );
-}
-
-/** Every number on screen. Mono, tabular, so columns align. */
-export function Figure({
-  children, size, tone = "default", weight = "regular", style,
-}: {
-  children: ReactNode;
-  size?: number;
-  tone?: Tone;
-  weight?: "regular" | "medium";
-  style?: StyleProp<TextStyle>;
-}) {
-  const { font, type } = useTheme();
-  const color = useToneColor(tone);
-  return (
-    <RNText
-      style={[
-        {
-          color,
-          fontFamily: weight === "medium" ? font.monoMedium : font.mono,
-          fontSize: size ?? type.heading,
-          fontVariant: ["tabular-nums"],
-        },
-        style,
-      ]}
-    >
-      {children}
-    </RNText>
-  );
-}
-
-export function Heading({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
-  const { type } = useTheme();
-  return <Text size={type.title} weight="semibold" style={style}>{children}</Text>;
-}
-
-/** The 1px rule that replaces a border. `strong` = the sheet edge; default = an
- *  inner row divider, one step quieter. */
 export function Hairline({ strong = false, style }: { strong?: boolean; style?: StyleProp<ViewStyle> }) {
   const { colors } = useTheme();
-  return (
-    <View
-      style={[
-        { height: StyleSheet.hairlineWidth, backgroundColor: strong ? colors.border : colors.hair },
-        style,
-      ]}
-    />
-  );
+  return <View style={[{ height: StyleSheet.hairlineWidth, backgroundColor: strong ? colors.border : colors.hair }, style]} />;
 }
 
-/** A titled block: mono label, optional meta on the right, then content. */
-export function Section({
-  title, meta, action, children, style,
-}: {
-  title: string;
-  meta?: string;
-  action?: ReactNode;
-  children: ReactNode;
-  style?: StyleProp<ViewStyle>;
+/** A titled block under a 2px ink rule. */
+export function Section({ title, sub, children, style }: {
+  title: string; sub?: string; children: ReactNode; style?: StyleProp<ViewStyle>;
 }) {
-  const { space } = useTheme();
+  const { colors, space, type } = useTheme();
   return (
-    <View style={[{ marginTop: space.xl }, style]}>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          marginBottom: space.sm,
-        }}
-      >
-        <Label tone="muted">{title}</Label>
-        {action ?? (meta ? <Label>{meta}</Label> : null)}
-      </View>
-      <Hairline strong />
-      {children}
+    <View style={[{ marginTop: 40 }, style]}>
+      <View style={{ height: 2, backgroundColor: colors.foreground }} />
+      <Text size={type.title} weight="semibold" style={{ marginTop: space.md }}>{title}</Text>
+      {sub ? <Text size={14} tone="muted" style={{ marginTop: space.xs }}>{sub}</Text> : null}
+      <View style={{ marginTop: space.sm }}>{children}</View>
     </View>
   );
 }
 
-/** A label/value line — the Desk's densest unit, used for every list. */
-export function Row({
-  label, value, note, onPress, right,
-}: {
-  label: ReactNode;
-  value?: ReactNode;
-  note?: ReactNode;
-  onPress?: () => void;
-  right?: ReactNode;
+/** A pressable that dims, with a floor of 44pt on its height. */
+export function Tap({ onPress, children, style, label, hint, selected, role = "button" }: {
+  onPress: () => void; children: ReactNode; style?: StyleProp<ViewStyle>; label?: string; hint?: string; selected?: boolean; role?: "button" | "link" | "tab";
 }) {
-  const { space } = useTheme();
-  const body = (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        paddingVertical: space.md,
-        gap: space.md,
-      }}
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole={role}
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      accessibilityState={selected == null ? undefined : { selected }}
+      style={({ pressed }) => [{ minHeight: 44, opacity: pressed ? 0.55 : 1 }, style]}
     >
-      <View style={{ flex: 1, gap: 2 }}>
-        {typeof label === "string" ? <Text>{label}</Text> : label}
-        {note ? (typeof note === "string" ? <Text size={12} tone="faint">{note}</Text> : note) : null}
-      </View>
-      {right ?? (typeof value === "string" ? <Figure>{value}</Figure> : value)}
-    </View>
+      {children}
+    </Pressable>
   );
+}
 
+/** The lead figure. A long one ("$143,3 milyar") steps down a size instead of being cut. */
+export function BigFigure({ children }: { children: string }) {
+  const { type } = useTheme();
+  const size = children.length > 8 ? 30 : type.figure;
+  return <Text size={size} weight="semibold" tabular numberOfLines={1} style={{ lineHeight: 46, flexShrink: 0 }}>{children}</Text>;
+}
+
+/** A label and its value on one line. */
+export function Row({ label, value, note, last }: { label: string; value: string; note?: string; last?: boolean }) {
+  const { space, type } = useTheme();
   return (
     <>
-      {onPress ? (
-        // 0.6 rather than the platform default: the Desk's hover is text-only,
-        // and a full-row grey flash is app-chrome the system doesn't have.
-        <Pressable onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-          {body}
-        </Pressable>
-      ) : (
-        body
-      )}
-      <Hairline />
+      <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: space.lg, paddingVertical: space.md }}>
+        <Text style={{ flexShrink: 1 }}>{label}{note ? <Text size={type.small} tone="faint">{`  ${note}`}</Text> : null}</Text>
+        <Text size={16} weight="semibold" tabular>{value}</Text>
+      </View>
+      {last ? null : <Hairline />}
     </>
   );
 }
 
-/** Signed delta in the data tones. `good` inverts the colouring for metrics
- *  where down is the improvement (NPL), and disables it where neither
- *  direction is a verdict (loan/deposit, asset growth). */
-export function Delta({
-  value, format, good = "up", size,
-}: {
-  value: number | null;
-  format: (v: number | null) => string;
-  good?: "up" | "down" | "neutral";
-  size?: number;
+/** The website's segmented control: one bordered box, the chosen part in ink. */
+export function Segmented<K extends string>({ options, value, onChange, label }: {
+  options: { key: K; label: string }[]; value: K; onChange: (k: K) => void; label: string;
 }) {
-  const tone: Tone =
-    value == null || good === "neutral" || value === 0
-      ? "faint"
-      : (value > 0) === (good === "up")
-        ? "positive"
-        : "negative";
-  return <Figure size={size ?? 12} tone={tone}>{format(value)}</Figure>;
+  const { colors, type } = useTheme();
+  return (
+    <View accessibilityRole="tablist" accessibilityLabel={label} style={{ flexDirection: "row", alignSelf: "flex-start", borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 2 }}>
+      {options.map((o) => {
+        const on = o.key === value;
+        return (
+          <Pressable
+            key={o.key} onPress={() => onChange(o.key)} hitSlop={{ top: 8, bottom: 8 }}
+            accessibilityRole="tab" accessibilityState={{ selected: on }}
+            style={{ paddingHorizontal: 13, paddingVertical: 6, borderRadius: 6, backgroundColor: on ? colors.foreground : "transparent" }}
+          >
+            <Text size={type.small} weight="medium" tone={on ? "inverse" : "muted"}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** A quiet link row that leaves the screen. */
+export function LinkRow({ children, onPress }: { children: string; onPress: () => void }) {
+  const { colors, space } = useTheme();
+  return (
+    <Tap role="link" onPress={onPress} style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
+      <Text weight="medium" tone="primary">{children}</Text>
+      <Ionicons name="arrow-forward" size={16} color={colors.primary} />
+    </Tap>
+  );
+}
+
+/**
+ * A bank's square mark on a white tile in both themes, as on the website. The
+ * initials sit underneath and show until the picture arrives, or if it never does.
+ */
+export function BankMark({ ticker, name, size = 32 }: { ticker: string; name: string; size?: number }) {
+  const { colors, isDark } = useTheme();
+  const [ok, setOk] = useState(false);
+  const words = name.split(/\s+/).filter((w) => /^[A-Za-zÇĞİÖŞÜçğıöşü]/.test(w));
+  const initials = (words.map((w) => w[0]).join("").slice(0, 2) || ticker.slice(0, 2)).toLocaleUpperCase("tr");
+  return (
+    <View
+      aria-hidden
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        width: size, height: size, borderRadius: Math.round(size * 0.24), overflow: "hidden", alignItems: "center", justifyContent: "center",
+        borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: ok ? "white" : isDark ? colors.border : colors.muted,
+      }}
+    >
+      <Text size={Math.round(size * 0.36)} weight="semibold" tone="muted" style={{ position: "absolute" }}>{ok ? "" : initials}</Text>
+      <Image
+        source={{ uri: `${API_BASE}/logos/${ticker}.png` }}
+        onLoad={() => setOk(true)} onError={() => setOk(false)}
+        style={{ width: size, height: size, opacity: ok ? 1 : 0 }} resizeMode="contain"
+      />
+    </View>
+  );
 }

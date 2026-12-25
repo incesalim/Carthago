@@ -463,15 +463,16 @@ them. A new number goes into `web/app/lib` first.
 
 ### Deliberate divergences from the website
 
-- **Four tabs, not ~30 routes.** Overview / Banks / Economy / News. The depth
+- **Four tabs, not ~30 routes.** Sector / Banks / Economy / News. The depth
   routes (`/capital`, `/liquidity`, `/cross-bank`, `/regulation`, `/pipeline`)
   stay on the web, and each screen links out.
 - **The page is the screen.** On the website `card` is the white page and
   `background` the cool ground that workspaces sit on; on the phone `card` is
   the screen fill and `background` only separates grouped sections.
-- **Single-series charts only.** A multi-series line chart is unreadable at
-  390pt, and the website's relief — direct-labelled chart feet — has no room on
-  a phone. (The other original reason, a categorical ramp that failed the
+- **One subject per chart.** The ultramarine line is the measure; it is read
+  against at most one grey dashed line (inflation, or the peers' median with
+  their middle half). Bank groups are compared as dots, not as more lines.
+  Reading a period happens in a fixed row above the plot. (The other original reason, a categorical ramp that failed the
   colorblind check, was fixed by the 2026-11-30 palette; see PROJECT_STATE.md
   § Known issues.)
 - **Payloads are trimmed server-side.** Sparklines ship 13 points, metric trends
