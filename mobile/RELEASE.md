@@ -68,7 +68,7 @@ actually want production.
 only a seed. Play rejects a re-used `versionCode`, and hand-managing it across
 two platforms is the usual way that happens.
 
-Bump `expo.version` (`"1.0.0"`) by hand for a user-visible release name.
+Bump `expo.version` by hand for a user-visible release name (1.1.0 is the redesign).
 
 ## The Play Data Safety form
 
@@ -92,57 +92,104 @@ that contradicts the policy is a review rejection and, later, a takedown.
 
 - **App name**: Carthago
 - **Category**: Finance · **Content rating**: everyone · **Free**, no IAP
-- **Feature graphic**: `assets/store/feature-graphic.png` (1024×500, ✅ made).
-  Regenerate with `assets/store/make-feature-graphic.ps1` — it renders in the
-  Desk's own system from the real Instrument Sans / Plex Mono files in
-  `node_modules`, so it cannot drift from the app's typography.
-- **Screenshots**: at least 2 phone shots; 1080×2364 from the test device works.
+- **Feature graphic**: `assets/store/feature-graphic-tr.png` and `-en.png`
+  (1024×500). Source `assets/store/feature-graphic.html`, which says how to
+  render it.
+- **Screenshots**: `assets/store/screenshots/tr/` and `en/`, five each,
+  1080×2364, from the app's web build on the data of 2026-12-25. Upload each set
+  to its own listing language. From a phone:
   `adb shell screencap -p /sdcard/x.png && adb pull /sdcard/x.png`
 
-**Short description** (79/80 chars):
+`feature-graphic.png`, `make-feature-graphic.ps1` and the five pictures directly
+under `screenshots/` are the 1.0.0 look, still on the live listing. They can go
+once the new set is up; the script no longer runs (its fonts left the app).
+
+The app is in Turkish and English, so the listing should be too. Upload the new
+text and pictures together with 1.1.0, not before: until then they describe an
+app nobody can install.
+
+**Short description, Turkish:**
 
 ```
-Turkish banking sector data — audited bank financials, ratios and macro context.
+Türk bankacılık sektörü: 38 bankanın denetimli verileri, oranlar ve ekonomi.
 ```
 
-**Full description:**
+**Full description, Turkish:**
 
 ```
-Carthago is a reader for Türkiye's banking sector. Every figure is computed
-from a published source — never typed in.
+Carthago, Türkiye bankacılık sektörünü bulgularıyla okutur. Her ekran, resmî
+kaynaklardan hesaplanmış bir cümle, bir rakam ve bir grafikle açılır.
 
-WHAT IT COVERS
-• Audited BRSA filings for 38 banks — balance sheet, income statement, capital,
-  asset quality, liquidity
-• BDDK monthly and weekly sector aggregates
-• TCMB macro series — inflation, policy rate, GDP, current account, budget
+SEKTÖR
+Kredi büyümesi, takipteki krediler, sermaye, net faiz marjı, özkaynak kârlılığı
+ve kredi/mevduat oranı. Birine dokunun, başlık ve grafik ona geçsin.
 
-IN THE APP
-Overview — the sector's vitals (capital adequacy, NPL ratio, net interest
-margin, loan/deposit, ROE, ROA) with 13-month trends, what moved since last
-month, how the macro backdrop feeds through to bank earnings, and rule-based
-flags that print the rule they fired by.
+BANKALAR
+38 bankanın denetimli çeyreklik raporları. Bankaları istediğiniz göstergeye göre
+sıralayın. Her bankanın emsalleri arasındaki yerini, medyana uzaklığını, kredi
+aşamalarını ve KAP bildirimlerini görün.
 
-Banks — every bank, size-ranked and searchable. Tap through for a per-bank
-scorecard with quarterly trends, earnings quality, TFRS-9 loan stages, branch
-and headcount figures, and that bank's KAP disclosures.
+EKONOMİ
+On iki TCMB ve TÜİK serisi: enflasyon, büyüme, TCMB fonlama maliyeti, dolar kuru
+ve diğerleri.
 
-Economy — twelve TCMB series, tap any one to chart it.
+HABERLER
+Yalnızca resmî kaynaklar: KAP, TCMB, BDDK. Yürürlükteki düzenlemelerin, yapay
+zekâ ile hazırlanmış ve kaynak belgeyi belirten özeti.
 
-News — regulator announcements and press coverage, with a summary of the
-recent regulatory window.
+GİZLİLİK
+Hesap yok, reklam yok, takip yok. Uygulama yalnızca internet izni ister.
+Açtığınız ekranlar telefonunuzda saklanır ve bağlantı yokken de okunur.
+
+Türkçe ve İngilizce. Koyu tema.
+
+Carthago bir bilgi aracıdır, yatırım tavsiyesi değildir. BDDK, TCMB veya
+herhangi bir bankayla bağlantısı yoktur.
+
+Kaynaklar: BDDK, bankaların denetim raporları, TCMB EVDS, TÜİK, KAP.
+Tüm veriler: https://carthago.app
+```
+
+**Short description, English:**
+
+```
+Türkiye's banking sector: audited data for 38 banks, key ratios and the economy.
+```
+
+**Full description, English:**
+
+```
+Carthago reads Türkiye's banking sector finding by finding. Each screen opens
+with one sentence, one figure and one chart, computed from official sources.
+
+SECTOR
+Credit growth, non-performing loans, capital, net interest margin, return on
+equity and loans to deposits. Tap one and the headline and chart follow.
+
+BANKS
+Audited quarterly filings for 38 banks. Rank them by the measure you choose. See
+where each bank stands among its peers, how far it is from the median, its loan
+stages and its KAP disclosures.
+
+ECONOMY
+Twelve TCMB and TÜİK series: inflation, growth, the TCMB's funding cost, the
+dollar rate and more.
+
+NEWS
+Official sources only: KAP, TCMB, BDDK. Plus a summary of the regulation in
+force, written by an AI model, naming the source document of each rule.
 
 PRIVACY
-No account. No ads. No tracking of any kind: the app ships no analytics SDK and
-requests exactly one permission — internet access. Screens you have opened are
-cached on your device so the app opens instantly and still shows something
-without a connection. Nothing about you is collected or uploaded.
+No account, no ads, no tracking. The app asks for one permission, internet
+access. Screens you have opened are kept on your phone and can be read offline.
+
+Turkish and English. Dark theme.
 
 Carthago is an information tool, not investment advice. It is not affiliated
-with BDDK, the BRSA, the TCMB, or any bank.
+with BDDK, TCMB or any bank.
 
-Sources: BDDK, BRSA bank filings, TCMB EVDS, TÜİK, KAP.
-Full dashboard: https://carthago.app
+Sources: BDDK, banks' audit reports, TCMB EVDS, TÜİK, KAP.
+All data: https://carthago.app
 ```
 
 - **App icon**: `assets/store/store-icon-512.png` (512×512 exactly, opaque —
