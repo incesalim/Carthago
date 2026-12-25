@@ -70,6 +70,12 @@ two platforms is the usual way that happens.
 
 Bump `expo.version` by hand for a user-visible release name (1.1.0 is the redesign).
 
+## Trader status, due February 2027
+
+Google wants every developer account to declare whether it is a trader, and says
+it removes the profile and its apps otherwise. It is a legal statement about the
+account's owner, so only the owner can make it: the banner at the top of the Console.
+
 ## The Play Data Safety form
 
 Answer **"No, this app does not collect or share any user data."** That is
@@ -100,13 +106,15 @@ that contradicts the policy is a review rejection and, later, a takedown.
   to its own listing language. From a phone:
   `adb shell screencap -p /sdcard/x.png && adb pull /sdcard/x.png`
 
-`feature-graphic.png`, `make-feature-graphic.ps1` and the five pictures directly
-under `screenshots/` are the 1.0.0 look, still on the live listing. They can go
-once the new set is up; the script no longer runs (its fonts left the app).
+The listing has two languages, `en-US` (default) and `tr-TR`. This text and
+these pictures went to Google with 1.1.0 on 2026-12-26. Send a changed listing
+together with the build it describes, never ahead of it.
 
-The app is in Turkish and English, so the listing should be too. Upload the new
-text and pictures together with 1.1.0, not before: until then they describe an
-app nobody can install.
+Doing it in the Console: unwrap the text below to one line per paragraph, give
+the pictures unique names per language (the library is shared), upload them to
+the asset library, then attach them slot by slot. The review step asks whether
+to label assets as made with AI. The owner's answer for this set: no label (ten real
+app screens, two covers drawn from our own HTML, no image model).
 
 **Short description, Turkish:**
 
@@ -226,7 +234,9 @@ closed track → send the opt-in link → hold ≥12 for 14 days → apply.
 
 ### How this app is actually set up
 
-Closed track **Alpha**, package `app.carthago.mobile`, release `2 (1.0.0)`.
+Closed track **Alpha**, package `app.carthago.mobile`, release `2 (1.0.0)`
+of 2026-07-31; release `3 (1.1.0)` was sent for review on 2026-12-26. The Console
+showed the conditions for production access as met that day.
 Testers are admitted by **Google Group** — `carthago-testers@googlegroups.com`,
 set to *anyone on the web can join*, no approval step.
 
