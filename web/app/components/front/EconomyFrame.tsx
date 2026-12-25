@@ -140,12 +140,13 @@ function Lead({ a, alts, l, path, q, range, links }: {
   </section>;
 }
 
+/** The six cells are narrow: "milyon" would push the figure onto two lines there. */
 function bandItems(analyses: MacroAnalysis[], current: string, l: Locale, hrefFor: (id: string) => string): BandItem[] {
   return analyses.map((a) => {
     const m = a.m;
     const from = macroWindowStart(a.sec.length, m.freq, "2y");
     return {
-      key: m.id, label: m.label[l], value: a.empty || !a.last ? "—" : fmtValue(a.last.value, m.unit, m.dp, l),
+      key: m.id, label: m.label[l], value: a.empty || !a.last ? "—" : fmtValue(a.last.value, m.unit, m.dp, l).replace(" milyon", " mn"),
       change: a.chgYear == null ? "" : `${fmtChange(a.chgYear, m.unit, m.chgDp, l)} ${W[l].yoy}`,
       date: a.last ? periodShortM(a.last.period, m.freq, l) : "", href: hrefFor(m.id), current: m.id === current,
       spark: a.empty ? undefined : a.sec.slice(from),
