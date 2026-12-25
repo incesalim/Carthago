@@ -6,6 +6,35 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-25 — /digital redesigned, and its figures checked
+
+The page now opens with one computed finding and its chart, lets the reader
+switch between six measures, and groups the rest under six questions. Text is in
+both languages; the old page showed English labels to Turkish readers.
+
+The stored figures were compared with their sources. TBB's 37 quarterly workbooks:
+the row count and the sum of all 28,348 stored values match in every one of the 39
+quarters, and the 11,260 values the page could draw on match one by one. The
+acquisition workbook: all 567 match. TKBB's live dashboard: 678 of the 699 values
+compared match, and the 21 others are one revised quarter. What changed:
+
+- **Remote share of new customers** counted bulk payroll and institution
+  sign-ups as remote. It read 60% for November 2026, down 3.8 points on the
+  year. Without them it is 55.7%, up 3.0 points.
+- **Growth in lira values** was nominal. Mobile transfer value is up 27.3% on the
+  year and down 2.8% after inflation (2026-Q3).
+- **April 2022** in TBB's acquisition workbook repeats April 2023. The page uses
+  the figures TBB's own 2022 editions gave.
+- **TKBB revisions** were missed. 2026-Q1 transaction counts were revised after
+  2026-Q2 came out (total +2.7%, internet +20.5%), and the weekly run only read
+  the newest quarter again. It now reads the newest four; unchanged rows are not
+  rewritten.
+- **TKBB transaction values** are no longer shown; the source series jumps.
+
+Left open: counts in sections III.4, III.6 and IV are stored in D1 under the unit
+`volume_bn_try`. The page reads them as counts; the parser and the stored rows
+still carry the wrong unit.
+
 ### 2026-12-24 — Labour and domestic PPI read from EVDS's new codes
 
 EVDS renamed `TP.TIG03/06/08` to `TP.MEA.TOPLAM.TIG03/06/08` and the 14

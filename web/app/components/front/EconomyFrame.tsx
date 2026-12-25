@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { Locale, Pt } from "@/app/lib/findings";
 import {
   MACRO, MACRO_STREAK_MIN, analyseMacro, fmtChange, fmtValue, historyPosition, macroHeadline, macroWindowStart,
-  periodLongM, periodShortM, type MacroAnalysis,
+  periodLongM, periodShortM, type MacroAnalysis, type MacroMeasure,
 } from "@/app/lib/macro";
 import type { AsOfView } from "@/app/lib/as-of-server";
 import { FrontChart } from "./FrontChart";
@@ -19,6 +19,9 @@ import e from "./economy.module.css";
  * adds "Against its own history": each measure placed in its own five-year
  * range, since measures in six different units share no common scale.
  *
+ * A page outside the section (/digital) uses the same frame with its own
+ * measure registry and breadcrumb.
+ *
  * URL is the view: m (leading measure; the page's first is the default),
  * asof, range, src (source drawer).
  */
@@ -30,8 +33,12 @@ export interface EconomySpec {
   /** The page's name in the breadcrumb; omitted on the overview. */
   crumb?: L2;
   band: L2;
-  /** Measure ids from lib/macro MACRO; the first leads by default. */
+  /** Measure ids from `registry`; the first leads by default. */
   measures: readonly string[];
+  /** Where the measures are defined: lib/macro MACRO unless a page outside the economy section brings its own. */
+  registry?: Record<string, MacroMeasure>;
+  /** The whole breadcrumb, for a page outside the economy section. */
+  crumbs?: { href?: string; label: L2 }[];
   next: { label: L2; href: string }[];
   /** Show "Against its own history" under the band. */
   history?: boolean;
@@ -63,7 +70,7 @@ const W = {
     historyNote: "Each row has its own scale: the left end is the lowest reading in the window and the right end the highest. Select a row to make it lead.",
     run: (n: number, up: boolean, f: "M" | "Q" | "W", since: string) => `${up ? "Up" : "Down"} ${n} ${{ M: "months", Q: "quarters", W: "weeks" }[f]} in a row · since ${since}`,
     definition: "Definition", unit: "Unit", derivation: "Derivation", period: "Period", source: "Source", codes: "Series code", original: "Original publisher", values: "Values", openApi: "Open in the Carthago API",
-    units: { pct: "Percent", fx: "Turkish lira per unit of foreign currency", usdbn: "US dollars, billions", mn: "Millions of people" },
+    units: { pct: "Percent", fx: "Turkish lira per unit of foreign currency", usdbn: "US dollars, billions", mn: "Millions of people", count: "Millions of transactions" },
   },
   tr: {
     economy: "Ekonomi", markets: "Piyasalar ve makro", sources: "Bu sayfadaki kaynaklar", next: "Devam",
@@ -73,7 +80,7 @@ const W = {
     historyNote: "Her satırın kendi ölçeği var: sol uç dönemdeki en düşük, sağ uç en yüksek değerdir. Başa almak için bir satır seçin.",
     run: (n: number, up: boolean, f: "M" | "Q" | "W", since: string) => `${n} ${{ M: "aydır", Q: "çeyrektir", W: "haftadır" }[f]} üst üste ${up ? "yükseliş" : "düşüş"} · ${since} itibarıyla`,
     definition: "Tanım", unit: "Birim", derivation: "Hesaplama", period: "Dönem", source: "Kaynak", codes: "Seri kodu", original: "Asıl yayıncı", values: "Değerler", openApi: "Carthago API'de aç",
-    units: { pct: "Yüzde", fx: "Döviz başına Türk lirası", usdbn: "Milyar ABD doları", mn: "Milyon kişi" },
+    units: { pct: "Yüzde", fx: "Döviz başına Türk lirası", usdbn: "Milyar ABD doları", mn: "Milyon kişi", count: "Milyon işlem" },
   },
 } as const;
 
@@ -199,11 +206,11 @@ function drawerSpec(a: MacroAnalysis, l: Locale, asof: string | null): DrawerSpe
     title: m.metric[l],
     dl: [
       [w.definition, m.def[l]],
-      [w.unit, w.units[m.unit]],
+      [w.unit, m.unitText?.[l] ?? w.units[m.unit]],
       m.deriv ? [w.derivation, m.deriv[l]] : null,
       [w.period, periodLongM(a.last.period, m.freq, l)],
       [w.source, m.source[l]],
-      [w.codes, <span key="c">{m.codes.map((code, i) => <span key={code}>{i > 0 && " · "}<code>{code}</code> <a href={`/api/v1/series?series=${code}`} rel="noopener">{w.openApi}</a></span>)}</span>],
+      m.codes.length ? [w.codes, <span key="c">{m.codes.map((code, i) => <span key={code}>{i > 0 && " · "}<code>{code}</code> <a href={`/api/v1/series?series=${code}`} rel="noopener">{w.openApi}</a></span>)}</span>] : null,
       [w.original, <a key="o" href={m.original} rel="noopener">{m.original.replace("https://", "")}</a>],
     ],
     head: [w.period, m.metric[l]],
@@ -222,11 +229,11 @@ export function EconomyFrame({ spec, series, l, view }: {
 }) {
   const { path } = spec, { m, range, src, q, asof } = view, w = W[l];
   const month = asof && asof.month !== asof.latest ? asof.month : null;
-  const analyses = spec.measures.map((id) => analyseMacro(MACRO[id], series[id] ?? [], month));
+  const analyses = spec.measures.map((id) => analyseMacro((spec.registry ?? MACRO)[id], series[id] ?? [], month));
   const lead = analyses.find((a) => a.m.id === m) ?? analyses[0];
   const hrefFor = (id: string) => hrefWith(path, q, { m: id === spec.measures[0] ? undefined : id, src: undefined });
   const srcA = src ? analyses.find((a) => a.m.id === src) : undefined;
-  const crumbs = spec.crumb
+  const crumbs = spec.crumbs ? spec.crumbs.map((c) => ({ href: c.href, label: c.label[l] })) : spec.crumb
     ? [{ href: `/economy${q.asof ? `?asof=${q.asof}` : ""}`, label: w.economy }, { label: spec.crumb[l] }]
     : [{ label: w.markets }, { label: w.economy }];
   const linksFor = (x: MacroAnalysis) => <>
