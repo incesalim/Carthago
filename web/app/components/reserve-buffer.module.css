@@ -6,7 +6,8 @@
 .value dt { display: flex; gap: 8px; align-items: center; font-size: 14px; line-height: 1.4; color: var(--foreground); }
 .swatch { display: inline-block; flex: 0 0 18px; width: 18px; border-top: 2px solid; }
 .value dd { margin: 4px 0 0 26px; font-family: var(--font-sans), ui-sans-serif, sans-serif; font-size: 24px; line-height: 1.4; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--foreground); white-space: nowrap; }
-.plot { min-width: 0; }
+/* The report grid lifts a history plot out of flow, so its frame must be the containing block. */
+.plot { position: relative; min-width: 0; }
 .tooltip { max-width: min(360px, 85vw); padding: 12px 15px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 20px #00000012; font-family: var(--font-sans), ui-sans-serif, sans-serif; font-size: 14px; line-height: 1.5; color: var(--foreground); }
 .tooltipDate { margin-bottom: 7px; font-weight: 600; }
 .tooltipRow { display: flex; gap: 8px; align-items: center; }

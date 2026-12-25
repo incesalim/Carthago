@@ -31,8 +31,12 @@ import {
 export type MFreq = "M" | "Q" | "W";
 /** pct: a rate or share in percent (change in points). fx: lira per unit (change in percent).
  *  usdbn: US dollars, billions (change in dollars). mn: millions (change in millions).
- *  count: a flow counted in millions, transactions in a quarter (change in percent). */
-export type MUnit = "pct" | "fx" | "usdbn" | "mn" | "count";
+ *  count: a flow counted in millions, transactions in a quarter (change in percent).
+ *  trytrn: Turkish lira, trillions (change in percent). trybn: Turkish lira, billions (change in lira).
+ *  num: a plain count, funds or branches (change in the same count). */
+export type MUnit = "pct" | "fx" | "usdbn" | "mn" | "count" | "trytrn" | "trybn" | "num";
+/** The units the mobile app's wire format knows; the economy section's measures stay inside them. */
+type AppUnit = "pct" | "fx" | "usdbn" | "mn";
 type L2 = Record<Locale, string>;
 
 export interface MacroMeasure {
@@ -61,7 +65,7 @@ export interface MacroMeasure {
   deriv?: L2;
   /** What the unit counts, for the source drawer; the frame's own wording for the unit otherwise. */
   unitText?: L2;
-  /** EVDS codes behind it (the API serves each); empty for a series that is not in EVDS. */
+  /** EVDS codes behind it, or codes of our own API (BDDK.…, which the drawer links); empty when there is neither. */
   codes: string[];
   original: string;
   /** Where the measure is analysed in full (a page or an anchor). */
@@ -72,8 +76,8 @@ const EVDS = "https://evds3.tcmb.gov.tr";
 const TCMB_EVDS: L2 = { en: "TCMB, via EVDS", tr: "TCMB, EVDS üzerinden" };
 const TUIK_EVDS: L2 = { en: "TÜİK, via TCMB EVDS", tr: "TÜİK, TCMB EVDS üzerinden" };
 
-/** The economy section's measures. They also go to the mobile app, whose wire format has no "count" unit. */
-export const MACRO: Record<string, MacroMeasure & { unit: Exclude<MUnit, "count"> }> = {
+/** The economy section's measures. They also go to the mobile app, so they keep to its units. */
+export const MACRO: Record<string, MacroMeasure & { unit: AppUnit }> = {
   cpi: {
     id: "cpi", freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 1, analysis: "/economy/inflation",
     label: { en: "Inflation", tr: "Enflasyon" },
@@ -320,6 +324,10 @@ const signOf = (v: number, dp: number) => {
 };
 const neg = (v: number, dp: number) => (Number(v.toFixed(dp)) < 0 ? MINUS : "");
 
+/** Word joiner: keeps a sign with the "₺", "$" or "%" that follows it when the line wraps. */
+const WJ = "\u2060";
+const glued = (sign: string) => (sign ? sign + WJ : "");
+
 /** A level, as it prints beside a figure: "30.1%", "₺51.16", "−$38.4bn", "32.4 mn". */
 export function fmtValue(v: number | null | undefined, unit: MUnit, dp: number, l: Locale): string {
   if (v == null || !Number.isFinite(v)) return "—";
@@ -327,9 +335,12 @@ export function fmtValue(v: number | null | undefined, unit: MUnit, dp: number, 
   switch (unit) {
     case "pct": return l === "tr" ? `%${s}${d}` : `${s}${d}%`;
     case "fx": return `${s}₺${d}`;
-    case "usdbn": return l === "tr" ? `${s}$${d} milyar` : `${s}$${d}bn`;
+    case "usdbn": return l === "tr" ? `${glued(s)}$${d} milyar` : `${glued(s)}$${d}bn`;
     case "mn":
     case "count": return l === "tr" ? `${s}${d} milyon` : `${s}${d} mn`;
+    case "trytrn": return l === "tr" ? `${glued(s)}₺${d} trilyon` : `${glued(s)}₺${d}trn`;
+    case "trybn": return l === "tr" ? `${glued(s)}₺${d} milyar` : `${glued(s)}₺${d}bn`;
+    case "num": return `${s}${d}`;
   }
 }
 
@@ -338,15 +349,18 @@ export function fmtTick(v: number, unit: MUnit, dp: number, l: Locale): string {
   const d = dec(v, dp, l), s = neg(v, dp);
   switch (unit) {
     case "pct": return l === "tr" ? `%${s}${d}` : `${s}${d}%`;
-    case "fx": return `${s}₺${d}`;
+    case "fx":
+    case "trytrn":
+    case "trybn": return `${s}₺${d}`;
     case "usdbn": return `${s}$${d}`;
     case "mn":
-    case "count": return `${s}${d}`;
+    case "count":
+    case "num": return `${s}${d}`;
   }
 }
 
-/** How a measure's change is counted: points for a rate, percent for a price, units otherwise. */
-export const changeKind = (unit: MUnit): "pp" | "rel" | "abs" => (unit === "pct" ? "pp" : unit === "fx" || unit === "count" ? "rel" : "abs");
+/** How a measure's change is counted: points for a rate, percent for a price or a nominal lira stock, units otherwise. */
+export const changeKind = (unit: MUnit): "pp" | "rel" | "abs" => (unit === "pct" ? "pp" : unit === "fx" || unit === "count" || unit === "trytrn" ? "rel" : "abs");
 
 /** A change: "+0.3 pp" / "+0,3 puan", "+20.0%" / "+%20,0", "−$4.1bn" / "−$4,1 milyar". */
 export function fmtChange(v: number | null | undefined, unit: MUnit, dp: number, l: Locale): string {
@@ -354,8 +368,12 @@ export function fmtChange(v: number | null | undefined, unit: MUnit, dp: number,
   const s = signOf(v, dp), d = dec(Number(v.toFixed(dp)), dp, l);
   switch (changeKind(unit)) {
     case "pp": return `${s}${d} ${l === "tr" ? "puan" : "pp"}`;
-    case "rel": return l === "tr" ? `${s}%${d}` : `${s}${d}%`;
-    case "abs": return unit === "usdbn" ? (l === "tr" ? `${s}$${d} milyar` : `${s}$${d}bn`) : l === "tr" ? `${s}${d} milyon` : `${s}${d} mn`;
+    case "rel": return l === "tr" ? `${glued(s)}%${d}` : `${s}${d}%`;
+    case "abs": {
+      const cur = unit === "usdbn" ? "$" : unit === "trybn" ? "₺" : "";
+      if (cur) return l === "tr" ? `${glued(s)}${cur}${d} milyar` : `${glued(s)}${cur}${d}bn`;
+      return unit === "num" ? `${s}${d}` : l === "tr" ? `${s}${d} milyon` : `${s}${d} mn`;
+    }
   }
 }
 
@@ -511,7 +529,7 @@ export function macroHeadline(a: MacroAnalysis, l: Locale): { kind: MacroHeadlin
   if (a.chgYear != null && a.year && Math.abs(a.chgYear) >= m.yoyMin) {
     const up = a.chgYear > 0;
     const d = dec(a.chgYear, m.chgDp, l);
-    const amount = { pp: { en: `${d} points`, tr: `${d} puan` }, rel: { en: `${d}%`, tr: `%${d}` }, abs: m.unit === "usdbn" ? { en: `$${d}bn`, tr: `${d} milyar dolar` } : { en: `${d} million`, tr: `${d} milyon` } }[changeKind(m.unit)];
+    const amount = { pp: { en: `${d} points`, tr: `${d} puan` }, rel: { en: `${d}%`, tr: `%${d}` }, abs: m.unit === "usdbn" ? { en: `$${d}bn`, tr: `${d} milyar dolar` } : m.unit === "trybn" ? { en: `₺${d}bn`, tr: `₺${d} milyar` } : m.unit === "num" ? { en: d, tr: d } : { en: `${d} million`, tr: `${d} milyon` } }[changeKind(m.unit)];
     if (deficitAt(lv, a.year.value)) return { kind: "yoy", text: l === "en"
       ? `The ${m.deficit!.en} is ${amount.en} ${up ? "narrower" : "wider"} than a year earlier`
       : `${Def} bir yıl öncesine göre ${amount.tr} ${up ? "daraldı" : "genişledi"}` };

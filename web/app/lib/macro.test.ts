@@ -17,19 +17,27 @@ describe("macro formatting", () => {
     expect(fmtValue(30.123, "pct", 1, "en")).toBe("30.1%");
     expect(fmtValue(30.123, "pct", 1, "tr")).toBe("%30,1");
     expect(fmtValue(51.164, "fx", 2, "tr")).toBe("₺51,16");
-    expect(fmtValue(-38.44, "usdbn", 1, "en")).toBe("−$38.4bn");
+    expect(fmtValue(-38.44, "usdbn", 1, "en")).toBe("−\u2060$38.4bn");
     expect(fmtValue(1402.5, "usdbn", 1, "tr")).toBe("$1.402,5 milyar");
     expect(fmtValue(32.71, "mn", 1, "en")).toBe("32.7 mn");
     expect(fmtValue(null, "pct", 1, "en")).toBe("—");
     expect(fmtTick(-2, "usdbn", 0, "en")).toBe("−$2");
+    expect(fmtValue(10.391, "trytrn", 2, "en")).toBe("₺10.39trn");
+    expect(fmtValue(10.391, "trytrn", 2, "tr")).toBe("₺10,39 trilyon");
+    expect(fmtValue(-54.2, "trybn", 0, "tr")).toBe("−\u2060₺54 milyar");
+    expect(fmtValue(2446, "num", 0, "tr")).toBe("2.446");
+    expect(fmtTick(10, "trytrn", 0, "en")).toBe("₺10");
   });
 
   it("counts a rate's change in points and a price's in percent", () => {
     expect(fmtChange(0.34, "pct", 1, "en")).toBe("+0.3 pp");
     expect(fmtChange(-0.34, "pct", 1, "tr")).toBe("−0,3 puan");
-    expect(fmtChange(20, "fx", 1, "tr")).toBe("+%20,0");
-    expect(fmtChange(-4.06, "usdbn", 1, "en")).toBe("−$4.1bn");
+    expect(fmtChange(20, "fx", 1, "tr")).toBe("+\u2060%20,0");
+    expect(fmtChange(-4.06, "usdbn", 1, "en")).toBe("−\u2060$4.1bn");
     expect(fmtChange(0.01, "pct", 1, "en")).toBe("±0.0 pp");
+    expect(fmtChange(3.72, "trytrn", 1, "en")).toBe("+3.7%");
+    expect(fmtChange(-54.2, "trybn", 0, "en")).toBe("−\u2060₺54bn");
+    expect(fmtChange(59, "num", 0, "tr")).toBe("+59");
   });
 });
 

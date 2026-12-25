@@ -523,6 +523,27 @@ The section list lives once, in `SECTIONS`. The most specific matching href
 wins, so `/non-bank/share-of-banking` marks "Share of Banking", not also the
 `/non-bank` overview beside it.
 
+## The front frame: how a page opens (2026-12-26)
+
+Every page with measures opens the same way, on white: the dateline, one computed
+finding as the headline with its figure and chart, a band of the page's measures
+(a click makes one lead), the sources and where to go next. The body follows on the
+cool ground. Home and the sector chapters build it with `ChapterJourney`; the economy
+section and the data pages with `EconomyFrame`.
+
+A data page outside the economy section (`/digital`, `/funds`, `/non-bank`) brings:
+
+- its own registry and `EconomySpec` in `lib/<page>-measures.ts` (4 or 6 measures, so
+  the band has no hole on a tablet), with `crumbs`, `anchors` and `next`;
+- chart titles of about 45 characters at most: on a phone the title and the cadence
+  share two lines;
+- a body of `SectorSection`s inside `<div data-sector-report data-chapter>`, each
+  opening with sentences computed from the series, a chart beside its table, and long
+  tables in `FullTable`.
+
+Do not open a page with `ReportHeader` and a `SectorMetrics` card: that is the older
+frame, and a page that still has it is waiting for this one.
+
 ## The opening block (designed 2026-11-30, not built)
 
 The home page opens on a full-bleed, square-cornered ultramarine block: a

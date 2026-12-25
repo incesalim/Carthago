@@ -93,7 +93,7 @@ describe("the page's measures", () => {
   it("prints a transaction count in millions with its change in percent", () => {
     expect(fmtValue(1964.31, "count", 0, "tr")).toBe("1.964 milyon");
     expect(fmtValue(1964.31, "count", 0, "en")).toBe("1,964 mn");
-    expect(fmtChange(16.42, "count", 1, "tr")).toBe("+%16,4");
+    expect(fmtChange(16.42, "count", 1, "tr")).toBe("+\u2060%16,4");
   });
   it("words a count's yearly change in percent", () => {
     const pts = [["2025Q3", 100], ["2025Q4", 130], ["2026Q1", 110], ["2026Q2", 120], ["2026Q3", 116.4]].map(([period, value]) => ({ period: period as string, value: value as number }));
