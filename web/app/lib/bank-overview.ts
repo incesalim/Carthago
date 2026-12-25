@@ -114,7 +114,8 @@ export interface PeerRow {
   /** Consecutive latest quarters moving the WRONG way / the right way. */
   worseStreak: number;
   betterStreak: number;
-  /** Peer median and middle half per quarter of `series` (bank left out). */
+  /** The field's median and middle half per quarter of `series`. The bank is in it, as it is in `median`:
+   *  left out, the chart and the sentence beside it printed two different medians for one quarter. */
   bands: { period: string; lo: number | null; mid: number | null; hi: number | null }[];
 }
 
@@ -155,7 +156,7 @@ export function peerTable(panel: BankMetricRow[], ticker: string, period: string
     };
     const values = series.map((s) => s.value);
     const bands = periods.map((p) => {
-      const v = at(p).filter((r) => banks.has(r.ticker) && r.ticker !== ticker).map((r) => r.value);
+      const v = at(p).filter((r) => banks.has(r.ticker)).map((r) => r.value);
       return v.length < minField
         ? { period: p, lo: null, mid: null, hi: null }
         : { period: p, lo: quantile(v, 0.25), mid: median(v), hi: quantile(v, 0.75) };

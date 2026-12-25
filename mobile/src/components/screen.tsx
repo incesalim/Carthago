@@ -1,135 +1,116 @@
 /**
- * Screen chrome: the scroll container, the page header, and the three states
- * every data screen has (loading, failed-with-nothing, showing-stale-data).
- *
- * Those states are here rather than in each screen because they are where a
- * data app is usually dishonest. The rules:
- *   • Never show a spinner over data we already have.
- *   • Never blank good data because a refresh failed.
- *   • Never show a figure from cache without saying when it was fetched.
+ * Screen chrome: the fixed bar, the scroll container, and the states every data
+ * screen has. Those states are where a data app is usually dishonest, so:
+ *   • never a spinner over data we already have;
+ *   • never blank good data because a refresh failed;
+ *   • a saved copy always says how old it is, in a line whose height is reserved
+ *     so the page does not jump when the fresh copy lands.
  */
-import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { router } from "expo-router";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ago } from "../format";
+import type { ApiError } from "../api/client";
+import { useI18n } from "../i18n";
 import { useTheme } from "../theme";
-import { Hairline, Label, Text } from "./ui";
+import { Hairline, Tap, Text } from "./ui";
 
-export function Screen({
-  children, refreshing, onRefresh, insetTop = true,
-}: {
+export function Screen({ bar, children, refreshing, onRefresh, scroll, sticky, tabs = true }: {
+  bar: ReactNode;
   children: ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
-  /**
-   * Whether this screen owns its top inset. True for the tab screens, which
-   * render with `headerShown: false` and so sit directly under the status bar.
-   * FALSE for anything pushed onto the Stack — React Navigation's header
-   * already clears the notch, and insetting again pushes the content down by
-   * a status bar's worth of empty space.
-   */
-  insetTop?: boolean;
+  scroll?: RefObject<ScrollView | null>;
+  /** Indices of direct children that stay under the bar while the rest scrolls. */
+  sticky?: number[];
+  /** False on a pushed screen, where no tab bar covers the bottom inset. */
+  tabs?: boolean;
 }) {
   const { colors, space } = useTheme();
   const insets = useSafeAreaInsets();
-
+  const own = useRef<ScrollView>(null);
+  const [moved, setMoved] = useState(false);
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.card }}
-      contentContainerStyle={{
-        paddingHorizontal: space.lg,
-        // Without this the page title renders UNDER the clock and signal icons.
-        // Invisible on the web (no status bar) and on a notchless simulator —
-        // it only shows up on a real handset, which is where it was found.
-        paddingTop: insetTop ? insets.top : 0,
-        // The tab bar floats over the content, so the last row needs clearance
-        // or it sits permanently under it.
-        paddingBottom: insets.bottom + space.xxl * 2,
-      }}
-      refreshControl={
-        onRefresh ? (
-          <RefreshControl
-            refreshing={!!refreshing}
-            onRefresh={onRefresh}
-            tintColor={colors.faint}
-          />
-        ) : undefined
-      }
-    >
-      {children}
-    </ScrollView>
-  );
-}
-
-/** The page head: title, and the record period the whole screen is "as of". */
-export function ScreenHeader({
-  title, record, right,
-}: {
-  title: string;
-  record?: string;
-  right?: ReactNode;
-}) {
-  const { space, type } = useTheme();
-  return (
-    <View style={{ paddingTop: space.md, paddingBottom: space.md }}>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "flex-end",
-          justifyContent: "space-between",
-        }}
+    <View style={{ flex: 1, backgroundColor: colors.card, paddingTop: insets.top }}>
+      <View style={{ height: 52, paddingHorizontal: space.gutter, flexDirection: "row", alignItems: "center" }}>{bar}</View>
+      <Hairline strong style={{ opacity: moved && !sticky ? 1 : 0 }} />
+      <ScrollView
+        ref={scroll ?? own}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: (tabs ? 0 : insets.bottom) + 40 }}
+        stickyHeaderIndices={sticky}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        scrollEventThrottle={32}
+        onScroll={(e) => setMoved(e.nativeEvent.contentOffset.y > 4)}
+        refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.faint} colors={[colors.primary]} progressBackgroundColor={colors.card} /> : undefined}
       >
-        <Text size={type.display} weight="semibold">{title}</Text>
-        {right}
+        {children}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** A tab's title. */
+export function Title({ children, right }: { children: string; right?: string }) {
+  const { type, space } = useTheme();
+  return (
+    <View style={{ flex: 1, flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: space.md }}>
+      <View accessibilityRole="header"><Text size={type.title} weight="semibold">{children}</Text></View>
+      {right ? <Text size={type.small} tone="muted" tabular>{right}</Text> : null}
+    </View>
+  );
+}
+
+/** Back, then whatever the pushed screen is about. */
+export function BackBar({ children }: { children?: ReactNode }) {
+  const { colors, space } = useTheme();
+  const { t } = useI18n();
+  return (
+    <>
+      <Tap
+        label={t.back} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+        style={{ width: 44, marginLeft: -12, alignItems: "center", justifyContent: "center" }}
+      >
+        <Ionicons name="chevron-back" size={26} color={colors.primary} />
+      </Tap>
+      <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: space.sm + 2 }}>{children}</View>
+    </>
+  );
+}
+
+/** What the screen is as of, and whether this is a saved copy. One line, always present. */
+export function Dateline({ children, cachedAt, error }: { children: string; cachedAt: number | null; error?: ApiError | null }) {
+  const { space, type } = useTheme();
+  const { t, f } = useI18n();
+  const saved = cachedAt != null ? t.cached(f.ago(cachedAt)) : null;
+  return (
+    <View style={{ minHeight: 24, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md }}>
+      <Text size={type.small} tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>{children}</Text>
+      {saved || error ? <Text size={type.small} tone="warning" numberOfLines={1}>{saved ?? t.offline}</Text> : null}
+    </View>
+  );
+}
+
+/** Nothing to show yet: the page's own shape in grey, or what went wrong. */
+export function Pending({ error, onRetry }: { error: ApiError | null; onRetry: () => void }) {
+  const { colors, space, type } = useTheme();
+  const { t } = useI18n();
+  if (error) {
+    return (
+      <View style={{ paddingVertical: space.xxl, gap: space.sm }}>
+        <Text size={type.heading} weight="semibold">{error.offline ? t.errOffline : t.errServer}</Text>
+        <Text tone="muted">{error.offline ? t.errOfflineSub : t.errServerSub}</Text>
+        <Tap onPress={onRetry} style={{ justifyContent: "center" }}><Text weight="medium" tone="primary">{t.retry}</Text></Tap>
       </View>
-      {record ? <Label style={{ marginTop: space.xs }}>{record}</Label> : null}
-      <Hairline strong style={{ marginTop: space.md }} />
-    </View>
-  );
-}
-
-export function Loading() {
-  const { colors, space } = useTheme();
+    );
+  }
+  const bar = (w: `${number}%`, h: number, mt: number) => <View style={{ width: w, height: h, marginTop: mt, borderRadius: 6, backgroundColor: colors.muted }} />;
   return (
-    <View style={{ paddingVertical: space.xxl * 2, alignItems: "center" }}>
-      <ActivityIndicator color={colors.faint} />
-    </View>
-  );
-}
-
-/** Shown only when there is NOTHING to display — never over existing data. */
-export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
-  const { colors, space } = useTheme();
-  return (
-    <View style={{ paddingVertical: space.xxl, gap: space.md }}>
-      <Text tone="muted">{message}</Text>
-      {onRetry && (
-        <Pressable onPress={onRetry} hitSlop={12}>
-          <Text weight="medium" style={{ color: colors.primary }}>Try again</Text>
-        </Pressable>
-      )}
-    </View>
-  );
-}
-
-/**
- * The provenance line. Prints when the copy on screen came from cache, and
- * separately when a refresh failed — so "these numbers are from Tuesday" is
- * always on screen rather than inferred from a stale-looking chart.
- */
-export function StaleNote({
-  cachedAt, error,
-}: {
-  cachedAt: number | null;
-  error?: { message: string } | null;
-}) {
-  const { space } = useTheme();
-  if (cachedAt == null && !error) return null;
-  return (
-    <View style={{ paddingTop: space.sm }}>
-      {cachedAt != null && <Label tone="warning">Cached · fetched {ago(cachedAt)}</Label>}
-      {error && <Label tone="faint">Couldn&apos;t refresh — {error.message}</Label>}
+    <View accessible accessibilityLabel={t.loading}>
+      {bar("30%", 14, 8)}{bar("92%", 26, 20)}{bar("64%", 26, 8)}{bar("38%", 40, 22)}{bar("100%", 200, 30)}{bar("100%", 88, 32)}{bar("100%", 88, 10)}
     </View>
   );
 }

@@ -1405,7 +1405,7 @@ on-balance-sheet FX lines, which change from slate to olive. Page layouts are
 unchanged. The home and sector page structures follow the 2026-12-10 redesign
 plan (live overview with a "Data as of" period, then chapters); the draft home
 in PR 109 was not merged. Contract: [web/DESIGN.md](../web/DESIGN.md).
-The mobile app takes the new colours; its type is unchanged.
+The mobile app took the new colours then, and the type and frame on 2026-12-25.
 
 **Front page and Asset Quality journey, direction A (2026-12-12).** `/` now
 leads with one computed finding (`web/app/lib/findings.ts`: streak, extreme,
@@ -1688,11 +1688,22 @@ Three things worth knowing:
 green); NOT submitted to either store.** Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 § Mobile app. Working notes: `mobile/CLAUDE.md`.
 
-Four tabs — **Overview** (the Desk brief: vitals, movers, transmission, flags,
-standings, ahead), **Banks** (searchable index → per-bank scorecard with a
-selectable charted metric, earnings quality, stages, franchise, KAP feed),
-**Economy** (12 EVDS series, one selectable chart), **News** (merged feed +
-the regulation briefing with its provenance line).
+**Redesigned onto the website's front frame (2026-12-25, version 1.1.0), in
+Turkish and English.** Four tabs: **Sector** (one computed finding with its
+chart, six measures that switch it, "Who moved?" by bank group, the other
+findings, coming releases), **Banks** (one ranking at a time: six measures,
+licence-group filter, order switch, search), **Economy** (eleven macro findings
+in four themes, any of which leads) and **News** (official lines by day, KAP or
+authorities; the regulation briefing has its own screen). A bank's screen opens
+on its strongest finding against its licence class, then every measure as a
+strip among those peers, loan stages, free provisions, network and disclosures.
+Findings, sentences, medians and ranks are the website's own, sent by
+`web/app/lib/app-findings.ts`. The old vitals, movers, transmission, flags and
+standings blocks are no longer drawn; the API still sends them because build 1
+reads them. The language follows the phone and can be switched on the Sector tab.
+Checked in a browser at 360 and 390 px, light and dark, both languages, online
+and offline; **not yet run on a handset**, and phones keep the old design until a
+new EAS build is installed.
 
 Served by `/api/app/v1` on the same Worker — a **private** wire format, kept
 apart from the public `/api/v1` series contract so the app can reshape screens
@@ -1707,7 +1718,7 @@ Three decisions worth not re-litigating:
 - **Stale-while-revalidate, with the staleness printed.** Cached payloads paint
   instantly on launch (the data moves monthly to quarterly, so yesterday's copy
   is not stale in any sense a reader cares about), and any figure not fetched
-  this session carries a `Cached · fetched Nh ago` line. A failed refresh keeps
+  this session carries a "Saved copy, N h ago" line. A failed refresh keeps
   the data on screen rather than blanking it.
 - **Single-series charts only** — see Known issues for the colorblind finding
   behind that.

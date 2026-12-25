@@ -1,231 +1,189 @@
 /**
- * One bank.
- *
- * Scorecard → earnings quality → stages → franchise → that bank's KAP feed.
- *
- * The scorecard metric is SELECTABLE: tapping a row promotes it into the chart
- * at the top. One chart that changes beats ten stacked charts on a phone, and it
- * keeps the scrubbed value in a single place on screen.
+ * One bank: the measure on which it stands out, told and charted against its own
+ * licence class, then every measure as a strip among those peers. Below, what no
+ * peer table can say: loan stages, free provisions, network, disclosures.
  */
-import { Stack, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import { useMemo, useState } from "react";
-import { Pressable, View } from "react-native";
+import { useLocalSearchParams } from "expo-router";
+import { useRef, useState, type ReactNode } from "react";
+import { Pressable, View, type ScrollView } from "react-native";
 
 import { endpoints } from "../../api/client";
-import type { BankDetail, ScorecardMetric } from "../../api/types";
+import type { BankDetail, BankPeers, PeerMetric } from "../../api/types";
 import { useResource } from "../../api/use-resource";
-import { MetricChart, type ScrubPoint } from "../../components/charts";
-import {
-  ErrorState,
-  Loading,
-  Screen,
-  ScreenHeader,
-  StaleNote,
-} from "../../components/screen";
-import { Figure, Hairline, Label, Row, Section, Text } from "../../components/ui";
-import { ago, metric as fmtMetric, num, pct, periodLabel, tl } from "../../format";
+import { PeerStrip, StackBar, TimeChart } from "../../components/charts";
+import { BackBar, Dateline, Pending, Screen } from "../../components/screen";
+import { BankMark, BigFigure, Hairline, LinkRow, Row, Section, Tap, Text } from "../../components/ui";
+import { useI18n } from "../../i18n";
 import { useTheme } from "../../theme";
 
 export default function BankScreen() {
-  const { ticker } = useLocalSearchParams<{ ticker: string }>();
-  const { colors, space } = useTheme();
+  const { colors, space, type } = useTheme();
+  const { t, f } = useI18n();
+  const params = useLocalSearchParams<{ ticker: string; name?: string }>();
+  const ticker = String(params.ticker ?? "").toUpperCase();
+  const { data, error, refreshing, cachedAt, refresh } = useResource<BankDetail>(endpoints.bank(ticker));
+  const scroll = useRef<ScrollView>(null);
+  const [sel, setSel] = useState<string | null>(null);
 
-  const upper = (ticker ?? "").toUpperCase();
-  const { data, loading, refreshing, error, cachedAt, refresh } = useResource<BankDetail>(
-    endpoints.bank(upper),
-  );
-
-  const [selected, setSelected] = useState<string | null>(null);
-  const [scrub, setScrub] = useState<ScrubPoint | null>(null);
-
-  const active: ScorecardMetric | null = useMemo(() => {
-    if (!data) return null;
-    return (
-      data.scorecard.find((m) => m.key === selected) ??
-      // Default to ROE — the question a reader arrives with — falling back to
-      // the first metric that actually has a value.
-      data.scorecard.find((m) => m.key === "roe" && m.value != null) ??
-      data.scorecard.find((m) => m.value != null) ??
-      data.scorecard[0] ??
-      null
-    );
-  }, [data, selected]);
-
-  if (loading && !data) {
-    return (
-      <>
-        <Stack.Screen options={{ title: upper }} />
-        <Screen insetTop={false}><Loading /></Screen>
-      </>
-    );
-  }
-
-  if (!data) {
-    return (
-      <>
-        <Stack.Screen options={{ title: upper }} />
-        <Screen insetTop={false}>
-          <ScreenHeader title={upper} />
-          <ErrorState message={error?.message ?? "No filings held."} onRetry={refresh} />
-        </Screen>
-      </>
-    );
-  }
-
-  // While scrubbing, the headline shows the touched point, not the latest — so
-  // there is exactly one number on screen claiming to be "the" value.
-  const shown = scrub ? scrub.v : (active?.value ?? null);
-  const shownPeriod = scrub ? scrub.t : data.period;
+  const name = data?.name ?? params.name ?? ticker;
+  const peers = data?.peers ?? null;
+  const hero = peers ? peers.rows.find((r) => r.key === (sel ?? peers.hero)) ?? peers.rows[0] : null;
+  const eq = data?.earningsQuality, p = data?.profile, s = data?.stages;
+  const bankType = data?.type ? t.banks.types[data.type] : null;
 
   return (
-    <>
-      <Stack.Screen options={{ title: data.ticker }} />
-      {/* The Stack header already clears the status bar on this route. */}
-        <Screen refreshing={refreshing} onRefresh={refresh} insetTop={false}>
-        <ScreenHeader
-          title={data.name}
-          record={`${data.typeLabel ? data.typeLabel.toUpperCase() + " · " : ""}${periodLabel(data.period).toUpperCase()} · ${data.coverage.periodsHeld} QUARTERS HELD`}
-        />
-        <StaleNote cachedAt={cachedAt} error={error} />
-
-        {data.peerExcluded && (
-          <Text size={13} tone="warning" style={{ paddingTop: space.md }}>
-            A central counterparty, not a lender — excluded from every peer ranking,
-            because a clearing house&apos;s capital and liquidity answer a different
-            question than a deposit-funded bank&apos;s.
-          </Text>
-        )}
-
-        {/* ── The selected metric ───────────────────────────────────────── */}
-        {active && (
-          <View style={{ paddingTop: space.lg }}>
-            <Label tone="muted">{active.label}</Label>
-            <View style={{ flexDirection: "row", alignItems: "baseline", gap: space.sm, marginTop: 4 }}>
-              <Figure size={30} weight="medium">
-                {fmtMetric(shown, active.unit, active.decimals)}
-              </Figure>
-              <Label>{periodLabel(shownPeriod)}</Label>
-            </View>
-            <View style={{ marginTop: space.md }}>
-              <MetricChart
-                points={active.series}
-                zeroLine={active.key === "roe" || active.key === "roa"}
-                onScrub={setScrub}
-              />
-            </View>
-            {/* How the number was MADE, printed under it. */}
-            {active.rule && <Label style={{ marginTop: space.sm }}>{active.rule}</Label>}
-          </View>
-        )}
-
-        {/* A bank whose peer ratios aren't computed says so, with the reason.
-            Ten em dashes would read as "the filings are blank" — they are not. */}
-        {!data.scorecardAvailable && data.scorecardNote && (
-          <View style={{ paddingTop: space.lg }}>
-            <Text size={14} tone="muted">{data.scorecardNote}</Text>
-          </View>
-        )}
-
-        {/* ── Scorecard ─────────────────────────────────────────────────── */}
-        {data.scorecardAvailable && (
-        <Section title="Scorecard" meta="tap to chart">
-          {data.scorecard.map((m) => {
-            const isActive = m.key === active?.key;
-            return (
-              <View key={m.key}>
-                <Pressable
-                  onPress={() => { setSelected(m.key); setScrub(null); }}
-                  style={({ pressed }) => ({
-                    opacity: pressed ? 0.6 : 1,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    paddingVertical: space.md,
-                  })}
-                >
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-                    {/* Selection is a navy rule, not a fill — the Desk marks
-                        state with a mark, not a background. */}
-                    <View
-                      style={{
-                        width: 2,
-                        height: 14,
-                        backgroundColor: isActive ? colors.data : "transparent",
-                      }}
-                    />
-                    <Text weight={isActive ? "medium" : "regular"}>{m.label}</Text>
-                  </View>
-                  <Figure weight={isActive ? "medium" : "regular"}>
-                    {fmtMetric(m.value, m.unit, m.decimals)}
-                  </Figure>
-                </Pressable>
-                <Hairline />
-              </View>
-            );
-          })}
-        </Section>
-        )}
-
-        {/* ── Earnings quality ──────────────────────────────────────────── */}
-        {data.earningsQuality.freeProvision != null &&
-          data.earningsQuality.freeProvision > 0 && (
-            <Section title="Earnings quality" meta="free provision">
-              <Row label="ROE, reported" value={pct(data.earningsQuality.roe, 1)} />
-              <Row label="ROE, FP-adjusted" value={pct(data.earningsQuality.roeAdjusted, 1)} />
-              <Row label="Free provision stock" value={tl(data.earningsQuality.freeProvision)} />
-              <Text size={12} tone="faint" style={{ paddingTop: space.sm }}>
-                Serbest karşılık is discretionary: building it depresses reported earnings,
-                releasing it flatters them. The adjusted line strips both.
-              </Text>
-            </Section>
+    <Screen
+      tabs={false} scroll={scroll} refreshing={refreshing} onRefresh={refresh}
+      bar={<BackBar><BankMark ticker={ticker} name={name} size={28} /><View accessibilityRole="header" style={{ flex: 1 }}><Text size={20} weight="semibold" numberOfLines={1}>{name}</Text></View></BackBar>}
+    >
+      {!data ? <Pending error={error} onRetry={refresh} /> : (
+        <>
+          <Dateline cachedAt={cachedAt} error={error}>{[bankType, f.period(peers?.period ?? data.period ?? data.coverage.latestPeriodHeld), t.bank.basis].filter(Boolean).join(", ")}</Dateline>
+          {peers && hero ? (
+            <>
+              <Hero m={hero} peers={peers} />
+              <Among peers={peers} sel={hero.key} onPick={(k) => { setSel(k); scroll.current?.scrollTo({ y: 0, animated: true }); }} />
+            </>
+          ) : (
+            <Text size={type.heading} style={{ marginTop: space.md }}>{data.peerExcluded ? `${t.bank.ccp} ${t.bank.ccpNote}` : t.bank.noPeers}</Text>
           )}
 
-        {/* ── Stages ────────────────────────────────────────────────────── */}
-        {data.stages && (
-          <Section title="Loan stages" meta={`tfrs 9 · ${periodLabel(data.stages.period)}`}>
-            <Row label="Stage 1" value={tl(data.stages.stage1)} note={`coverage ${pct(data.stages.coverage1, 2)}`} />
-            <Row label="Stage 2" value={tl(data.stages.stage2)} note={`coverage ${pct(data.stages.coverage2, 2)}`} />
-            <Row label="Stage 3" value={tl(data.stages.stage3)} note={`coverage ${pct(data.stages.coverage3, 2)}`} />
-            <Row label="Total" value={tl(data.stages.total)} />
-          </Section>
-        )}
+          {s && s.total != null && s.total > 0 ? (
+            <Section title={t.bank.stages} sub={`${t.bank.stagesSub}, ${f.period(s.period)}`}>
+              <View style={{ marginVertical: space.sm }}>
+                <StackBar parts={[{ key: "1", v: s.stage1, color: colors.context }, { key: "2", v: s.stage2, color: colors.data }, { key: "3", v: s.stage3, color: colors.negative }]} />
+              </View>
+              <View style={{ flexDirection: "row", gap: space.sm }}>
+                <Text size={13} tone="faint" style={{ flex: 1 }}>{""}</Text>
+                <Text size={13} tone="faint" style={{ width: 88, textAlign: "right" }}>{t.bank.balance}</Text>
+                <Text size={13} tone="faint" style={{ width: 64, textAlign: "right" }}>{t.bank.coverage}</Text>
+              </View>
+              {[[s.stage1, s.coverage1, colors.context], [s.stage2, s.coverage2, colors.data], [s.stage3, s.coverage3, colors.negative]].map(([v, c, color], i) => (
+                <View key={i}>
+                  {i ? <Hairline /> : null}
+                  <View style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                    <View style={{ width: 11, height: 11, borderRadius: 3, backgroundColor: color as string }} />
+                    <Text leading={1.3} style={{ flex: 1 }}>{t.bank.stage[i]}</Text>
+                    <Text weight="semibold" tabular style={{ width: 88, textAlign: "right" }}>{f.tlShort(v as number | null)}</Text>
+                    <Text tabular style={{ width: 64, textAlign: "right" }}>{f.pct(c as number | null, 1)}</Text>
+                  </View>
+                </View>
+              ))}
+              <Hairline strong />
+              <View style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                <Text weight="medium" style={{ flex: 1 }}>{t.bank.total}</Text>
+                <Text weight="semibold" tabular style={{ width: 88, textAlign: "right" }}>{f.tlShort(s.total)}</Text>
+                <View style={{ width: 64 }} />
+              </View>
+            </Section>
+          ) : null}
 
-        {/* ── Franchise ─────────────────────────────────────────────────── */}
-        {data.profile && (
-          <Section title="Franchise" meta={periodLabel(data.profile.period)}>
-            <Row label="Branches" value={num(data.profile.branchesTotal, 0)} />
-            {data.profile.branchesForeign != null && data.profile.branchesForeign > 0 && (
-              <Row label="— of which foreign" value={num(data.profile.branchesForeign, 0)} />
-            )}
-            <Row label="Personnel" value={num(data.profile.personnel, 0)} />
-          </Section>
-        )}
+          {eq?.freeProvision != null && eq.freeProvision > 0 ? (
+            <Section title={t.bank.earnings} sub={t.bank.earningsSub}>
+              <Row label={t.bank.reported} value={f.pct(eq.roe, 1)} />
+              <Row label={t.bank.adjusted} value={f.pct(eq.roeAdjusted, 1)} />
+              <Row label={t.bank.free} value={f.tlShort(eq.freeProvision)} last />
+            </Section>
+          ) : null}
 
-        {/* ── Disclosures ───────────────────────────────────────────────── */}
-        {data.news.length > 0 && (
-          <Section title="Disclosures" meta="kap">
-            {data.news.slice(0, 8).map((n) => (
-              <Row
-                key={n.id}
-                label={<Text size={14}>{n.title}</Text>}
-                note={`${n.source.toUpperCase()} · ${ago(n.publishedAt)}`}
-                onPress={() => void WebBrowser.openBrowserAsync(n.url)}
-                right={null}
-              />
-            ))}
-          </Section>
-        )}
+          {p && (p.branchesTotal != null || p.personnel != null) ? (
+            <Section title={t.bank.franchise} sub={f.period(p.period)}>
+              {p.branchesTotal != null ? <Row label={t.bank.branches} note={p.branchesForeign ? `${f.num(p.branchesForeign)} ${t.bank.abroad}` : undefined} value={f.num(p.branchesTotal)} last={p.personnel == null} /> : null}
+              {p.personnel != null ? <Row label={t.bank.staff} value={f.num(p.personnel)} last /> : null}
+            </Section>
+          ) : null}
 
-        <Pressable
-          onPress={() => void WebBrowser.openBrowserAsync(data.web)}
-          style={{ paddingTop: space.xl }}
-        >
-          <Text weight="medium" style={{ color: colors.primary }}>
-            Full statements, ratios and history at carthago.app →
-          </Text>
-        </Pressable>
-      </Screen>
-    </>
+          {data.news.length > 0 ? (
+            <Section title={t.bank.kap} sub={t.bank.kapSub}>
+              {data.news.slice(0, 8).map((n, i) => (
+                <View key={n.id}>
+                  {i ? <Hairline /> : null}
+                  <Tap role="link" onPress={() => void WebBrowser.openBrowserAsync(n.url)} style={{ paddingVertical: space.md }}>
+                    {/* KAP's own titles are form names; the summary says what happened. */}
+                    <Text leading={1.4}>{(n.summary?.trim() || n.title).replace(/\s+/g, " ")}</Text>
+                    <Text size={13} tone="faint" style={{ marginTop: 2 }}>{f.period(f.dayKey(n.publishedAt))}</Text>
+                  </Tap>
+                </View>
+              ))}
+            </Section>
+          ) : null}
+
+          <View style={{ marginTop: space.xl }}>
+            <LinkRow onPress={() => void WebBrowser.openBrowserAsync(data.web)}>{t.bank.web}</LinkRow>
+            <Text size={13} tone="faint">{t.disclaimer}</Text>
+          </View>
+        </>
+      )}
+    </Screen>
+  );
+}
+
+function Hero({ m, peers }: { m: PeerMetric; peers: BankPeers }) {
+  const { space, type } = useTheme();
+  const { l, t, f } = useI18n();
+  const show = (r: PeerMetric, v: number | null) => (r.unit === "tl" ? f.tl(v) : f.pct(v, r.dp));
+  const chg = (v: number | null) => (m.chg === "growth" ? f.signedPct(v, 1) : f.pp(v, m.dp));
+  const mids = new Map(m.bands.map((b) => [b.t, b]));
+  const bands = m.series.map((p) => mids.get(p.t) ?? { t: p.t, lo: null, mid: null, hi: null });
+  return (
+    <View>
+      <Text size={type.headline} weight="semibold" style={{ marginTop: space.xs }}>{m.headline[l]}</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", columnGap: space.lg, marginTop: space.md }}>
+        <BigFigure>{show(m, m.value)}</BigFigure>
+        <View style={{ paddingBottom: 5, flexShrink: 1 }}>
+          {([[m.qoq, t.vsPrev.Q], [m.yoy, t.vsYear]] as const).map(([v, what]) => (
+            <Text key={what} size={14} tone="muted" tabular numberOfLines={1}><Text size={14} weight="semibold">{chg(v)}</Text>{` ${what}`}</Text>
+          ))}
+        </View>
+      </View>
+      <Text size={14} tone="muted" style={{ marginTop: space.sm }}>{`${m.def[l]}. ${t.bank.medianIs(f.cap(peers.medianOf[l]), show(m, m.median), m.lower)}`}</Text>
+      <View style={{ marginTop: space.md }}>
+        <TimeChart
+          points={m.series} bands={bands} other={bands.map((b) => b.mid)} otherLabel={t.bank.median}
+          threshold={m.threshold == null ? null : { v: m.threshold, label: t.bank.threshold }}
+          value={(v) => (m.unit === "tl" ? f.tlShort(v) : f.pct(v, m.dp))} tick={(v, dp) => f.tick(v, m.unit, dp)}
+          label={`${m.label[l]}. ${m.headline[l]}. ${t.chartHint}`}
+        />
+      </View>
+    </View>
+  );
+}
+
+function Among({ peers, sel, onPick }: { peers: BankPeers; sel: string; onPick: (k: string) => void }) {
+  const { colors, space } = useTheme();
+  const { l, t, f } = useI18n();
+  const key = (mark: ReactNode, text: string) => <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>{mark}<Text size={13} tone="muted">{text}</Text></View>;
+  return (
+    <Section title={t.bank.among} sub={t.bank.amongSub(peers.universe[l], f.period(peers.period))}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: space.lg, rowGap: 2, marginBottom: space.xs }}>
+        {key(<View style={{ width: 7, height: 7, borderRadius: 4, opacity: 0.65, backgroundColor: colors.faint }} />, t.bank.others)}
+        {key(<View style={{ width: 2, height: 13, backgroundColor: colors.mutedForeground }} />, t.bank.median)}
+        {key(<View style={{ width: 16, height: 12, borderRadius: 3, opacity: 0.28, backgroundColor: colors.context }} />, t.bank.middle)}
+      </View>
+      {peers.rows.map((r, i) => {
+        const on = r.key === sel;
+        return (
+          <View key={r.key}>
+            {r.group !== peers.rows[i - 1]?.group ? <Text size={14} weight="semibold" tone="muted" style={{ marginTop: i ? space.lg : space.sm }}>{r.groupLabel[l]}</Text> : <Hairline />}
+            <Pressable
+              onPress={() => onPick(r.key)} accessibilityRole="button" accessibilityState={{ selected: on }}
+              accessibilityLabel={`${r.label[l]}, ${r.unit === "tl" ? f.tl(r.value) : f.pct(r.value, r.dp)}, ${t.bank.rank(r.rank, r.n)}`}
+              style={({ pressed }) => ({ opacity: pressed ? 0.55 : 1, paddingVertical: 10 })}
+            >
+              {on ? <View style={{ position: "absolute", left: -space.gutter, top: 10, bottom: 10, width: 4, borderTopRightRadius: 2, borderBottomRightRadius: 2, backgroundColor: colors.primary }} /> : null}
+              <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: space.md }}>
+                <Text weight="medium" tone={on ? "primary" : "default"} numberOfLines={1} style={{ flexShrink: 1 }}>{r.label[l]}</Text>
+                <Text size={16} weight="semibold" tabular>{r.unit === "tl" ? f.tlShort(r.value) : f.pct(r.value, r.dp)}</Text>
+              </View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, marginTop: 2 }}>
+                <PeerStrip field={r.field} value={r.value} lo={r.lo} hi={r.hi} q1={r.q1} q3={r.q3} median={r.median} log={r.log} />
+                <Text size={13} tone="muted" tabular style={{ width: l === "tr" ? 112 : 58, textAlign: "right" }}>{t.bank.rank(r.rank, r.n)}</Text>
+              </View>
+            </Pressable>
+          </View>
+        );
+      })}
+    </Section>
   );
 }

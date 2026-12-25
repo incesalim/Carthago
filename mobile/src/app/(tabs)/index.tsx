@@ -1,264 +1,161 @@
 /**
- * Overview — the brief.
- *
- * The website's home page is two layers: the computed brief, then the evidence
- * under it. The phone keeps layer one and drops layer two, because the evidence
- * layer is six multi-series charts and a scorecard grid that cannot be read at
- * this width. What survives is exactly what a brief is for: where the sector
- * stands, what moved, why, and what is flagged.
- *
- * Every figure arrives computed from the API. Nothing on this screen is derived
- * client-side — if a number needs new arithmetic it goes in web/app/lib so the
- * website and the app cannot print different values for the same metric.
+ * Sector: the website's front page on a phone. One finding leads, five more wait
+ * in the grid, then which bank groups moved it, the other findings in words, and
+ * what is due next.
  */
-import { Link } from "expo-router";
-import { View } from "react-native";
+import * as WebBrowser from "expo-web-browser";
+import { useRef, useState } from "react";
+import { Image, Pressable, View, type ScrollView } from "react-native";
 
-import { endpoints } from "../../api/client";
-import type { Overview } from "../../api/types";
+import { API_BASE, endpoints } from "../../api/client";
+import type { Finding, Overview } from "../../api/types";
 import { useResource } from "../../api/use-resource";
-import { Sparkline } from "../../components/charts";
-import {
-  ErrorState,
-  Loading,
-  Screen,
-  ScreenHeader,
-  StaleNote,
-} from "../../components/screen";
-import { Delta, Figure, Hairline, Label, Row, Section, Text } from "../../components/ui";
-import { num, pct, periodLabel, pp, signedPct, tl } from "../../format";
+import { RangeDots } from "../../components/charts";
+import { FindingLead } from "../../components/finding";
+import { Dateline, Pending, Screen } from "../../components/screen";
+import { Hairline, LinkRow, Section, Tap, Text } from "../../components/ui";
+import { useI18n } from "../../i18n";
 import { useTheme } from "../../theme";
 
-export default function OverviewScreen() {
-  const { colors, space } = useTheme();
-  const { data, loading, refreshing, error, cachedAt, refresh } =
-    useResource<Overview>(endpoints.overview());
+export default function SectorScreen() {
+  const { space } = useTheme();
+  const { l, t, f } = useI18n();
+  const { data, error, refreshing, cachedAt, refresh } = useResource<Overview>(endpoints.overview());
+  const scroll = useRef<ScrollView>(null);
+  const [sel, setSel] = useState("npl");
 
-  if (loading && !data) return <Screen><Loading /></Screen>;
-  if (!data) {
-    return (
-      <Screen>
-        <ScreenHeader title="Overview" />
-        <ErrorState message={error?.message ?? "No data."} onRetry={refresh} />
-      </Screen>
-    );
-  }
-
-  const activeFlags = data.flags.filter((f) => f.active);
+  const front = data?.front;
+  const all = front?.measures ?? [];
+  const m = all.find((x) => x.id === sel) ?? all[0];
+  const pick = (id: string) => { setSel(id); scroll.current?.scrollTo({ y: 0, animated: true }); };
 
   return (
-    <Screen refreshing={refreshing} onRefresh={refresh}>
-      <ScreenHeader
-        title="Overview"
-        record={`RECORD ${data.record.label} · VS ${data.record.vs}`}
-      />
-      <StaleNote cachedAt={cachedAt} error={error} />
-
-      {/* No market tape here — see the note in api/types.ts. The website keeps
-          its BIST/FX strip; the app deliberately ships without one. */}
-
-      {/* ── Vitals ────────────────────────────────────────────────────── */}
-      <Section title="The vitals" meta="trailing 13m">
-        <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-          {data.vitals.map((v, i) => (
-            <View
-              key={v.key}
-              style={{
-                width: "50%",
-                paddingVertical: space.md,
-                paddingRight: i % 2 === 0 ? space.md : 0,
-                paddingLeft: i % 2 === 1 ? space.md : 0,
-                borderBottomWidth: i < data.vitals.length - 2 ? 1 : 0,
-                borderBottomColor: colors.hair,
-                // A left rule on the right-hand column is the Desk's grid: the
-                // cells are separated by a hairline, not by a gap.
-                borderLeftWidth: i % 2 === 1 ? 1 : 0,
-                borderLeftColor: colors.hair,
-              }}
-            >
-              <Label>{v.label}</Label>
-              <View style={{ flexDirection: "row", alignItems: "baseline", gap: 3, marginTop: 4 }}>
-                <Figure size={22} weight="medium">{num(v.value, v.decimals)}</Figure>
-                <Text size={12} tone="faint">{v.unit}</Text>
-              </View>
-              <View style={{ marginTop: space.xs }}>
-                <Sparkline points={v.series} />
-              </View>
-              <View style={{ flexDirection: "row", gap: 4, marginTop: 2 }}>
-                <Label>12m</Label>
-                <Delta value={v.change12} format={(x) => pp(x, 1)} good={v.good} size={11} />
-              </View>
-            </View>
-          ))}
-        </View>
-      </Section>
-
-      {/* ── Levels ────────────────────────────────────────────────────── */}
-      <Section title="Levels" meta="sector">
-        <Row label="Total assets" value={tl(data.levels.totalAssets)} />
-        <Row label="Assets y/y" value={pct(data.levels.assetsYoY, 1)} />
-        <Row label="Loan growth y/y" value={pct(data.levels.loansYoY, 1)} />
-        <Row label="Deposit growth y/y" value={pct(data.levels.depositsYoY, 1)} />
-      </Section>
-
-      {/* ── Movers ────────────────────────────────────────────────────── */}
-      <Section title="Movers" meta={`${data.record.vs} → ${data.record.label}`}>
-        {data.movers.map((m) => {
-          const delta = m.curr != null && m.prev != null ? m.curr - m.prev : null;
-          return (
-            <Row
-              key={m.key}
-              label={m.label}
-              note={m.note ?? undefined}
-              right={
-                <View style={{ alignItems: "flex-end" }}>
-                  <View style={{ flexDirection: "row", alignItems: "baseline", gap: space.sm }}>
-                    <Figure size={12} tone="faint">{num(m.prev, m.decimals)}</Figure>
-                    <Figure size={15} weight="medium">{num(m.curr, m.decimals)}</Figure>
-                  </View>
-                  <Delta value={delta} format={(v) => pp(v, m.decimals)} good={m.good} size={11} />
+    <Screen bar={<Brand />} scroll={scroll} refreshing={refreshing} onRefresh={refresh}>
+      {!data ? <Pending error={error} onRetry={refresh} /> : (
+        <>
+          <Dateline cachedAt={cachedAt} error={error}>{front ? t.sector.dataMonth(f.monthLong(front.month)) : t.noData}</Dateline>
+          {m ? <FindingLead finding={m} /> : null}
+          {m ? <Grid all={all} sel={m.id} onPick={pick} /> : null}
+          {m && m.groups.length > 0 ? (
+            <Section title={t.sector.moved} sub={t.sector.movedSub(m.metric[l], f.period(m.last?.t))}><Groups m={m} /></Section>
+          ) : null}
+          {m && all.length > 1 ? (
+            <Section title={t.sector.others}>
+              {all.filter((x) => x.id !== m.id).map((x, i) => (
+                <View key={x.id}>
+                  {i ? <Hairline /> : null}
+                  <Tap onPress={() => pick(x.id)} style={{ paddingVertical: space.md }}>
+                    <Text size={14} tone="muted">{x.label[l]}</Text>
+                    <Text size={17} weight="medium" leading={1.3} style={{ marginTop: 2 }}>{x.headline[l]}</Text>
+                  </Tap>
                 </View>
-              }
-            />
-          );
-        })}
-      </Section>
-
-      {/* ── Transmission ──────────────────────────────────────────────── */}
-      <Section title="The backdrop → the banks" meta="computed">
-        {data.transmission.map((t) => (
-          <View key={t.key} style={{ paddingVertical: space.md }}>
-            <View style={{ flexDirection: "row", alignItems: "baseline", gap: space.sm }}>
-              <Figure size={15} weight="medium">{num(t.value, t.decimals)}</Figure>
-              {t.unit ? <Text size={12} tone="faint">{t.unit}</Text> : null}
-              <Label>{t.label}</Label>
-            </View>
-            <Text size={13} tone="muted" style={{ marginTop: 4 }}>
-              {transmissionCopy(t)}
-            </Text>
-            <Hairline style={{ marginTop: space.md }} />
+              ))}
+            </Section>
+          ) : null}
+          {data.ahead.length > 0 ? <Ahead rows={data.ahead} /> : null}
+          <View style={{ marginTop: space.xl }}>
+            <LinkRow onPress={() => void WebBrowser.openBrowserAsync(API_BASE)}>{t.site}</LinkRow>
+            <Text size={13} tone="faint">{t.disclaimer}</Text>
           </View>
-        ))}
-      </Section>
-
-      {/* ── Flags ─────────────────────────────────────────────────────── */}
-      <Section title="Flags" meta={`rule-based · ${activeFlags.length}`}>
-        {activeFlags.length === 0 ? (
-          <View style={{ paddingVertical: space.md }}>
-            <Text size={13} tone="muted">
-              NPL streak, capital drift, funding stretch and real returns are all below
-              threshold.
-            </Text>
-          </View>
-        ) : (
-          activeFlags.map((f) => (
-            <View key={f.code} style={{ paddingVertical: space.md }}>
-              <Text weight="semibold" size={14} tone="warning">{FLAG_TITLES[f.code] ?? f.code}</Text>
-              <Text size={13} tone="muted" style={{ marginTop: 2 }}>{flagCopy(f.code, f.operands)}</Text>
-              {/* The rule is printed, always. A flag whose test is invisible is
-                  an opinion; printed, it is a measurement. */}
-              <Label style={{ marginTop: 6 }}>{f.rule}</Label>
-              <Hairline style={{ marginTop: space.md }} />
-            </View>
-          ))
-        )}
-      </Section>
-
-      {/* ── Standings ─────────────────────────────────────────────────── */}
-      <Section title="Standings" meta={`car · ${periodLabel(data.standings.period)}`}>
-        <Label tone="muted" style={{ paddingTop: space.md }}>Best capitalised</Label>
-        {data.standings.best.map((r) => (
-          <Link key={r.ticker} href={`/banks/${r.ticker}`} asChild>
-            <View>
-              <Row label={r.name} value={pct(r.car, 1)} />
-            </View>
-          </Link>
-        ))}
-        <Label tone="muted" style={{ paddingTop: space.lg }}>Thinnest buffer</Label>
-        {data.standings.thinnest.map((r) => (
-          <Link key={r.ticker} href={`/banks/${r.ticker}`} asChild>
-            <View>
-              <Row label={r.name} value={pct(r.car, 1)} />
-            </View>
-          </Link>
-        ))}
-      </Section>
-
-      {/* ── Ahead ─────────────────────────────────────────────────────── */}
-      <Section title="Ahead" meta="derived">
-        {data.ahead.map((a) => (
-          <Row
-            key={a.kind}
-            label={AHEAD_TITLES[a.kind] ?? a.kind}
-            note={a.record ? `record ${a.record}` : undefined}
-            right={<Figure size={13}>{a.when}</Figure>}
-          />
-        ))}
-      </Section>
-
-      <View style={{ paddingTop: space.xl }}>
-        <Text size={12} tone="faint">
-          {data.coverage.banks} banks · every figure computed from source series ·
-          full depth at carthago.app
-        </Text>
-      </View>
+        </>
+      )}
     </Screen>
   );
 }
 
-const FLAG_TITLES: Record<string, string> = {
-  "real-roe": "Real returns",
-  "npl-streak": "NPL streak",
-  "car-drift": "Capital drift",
-  "funding-stretch": "Funding stretch",
-};
-
-const AHEAD_TITLES: Record<string, string> = {
-  mpc: "TCMB MPC — rate decision",
-  "mpc-minutes": "TCMB MPC minutes",
-  "inflation-report": "TCMB Inflation Report",
-  fsr: "TCMB Financial Stability Report",
-  "bddk-monthly": "BDDK monthly bulletin",
-  "brsa-filings": "BRSA filings",
-};
-
-/**
- * Client-side COPY over server-side OPERANDS.
- *
- * The sentence is written here; every number in it came from the API. That
- * split is deliberate — prose belongs to the surface (the website's version has
- * inline route links this screen can't use), but a figure inside a sentence
- * must be the same figure the chart above it plots.
- */
-function flagCopy(code: string, o: Record<string, number | null>): string {
-  switch (code) {
-    case "real-roe":
-      return `ROE ${pct(o.roe, 1)} against ${pct(o.cpi, 1)} 12m-avg CPI: equity compounds a ${pct(Math.abs(o.real ?? 0), 1)} real loss.`;
-    case "npl-streak":
-      return `${num(o.streak, 0)} consecutive monthly rises (${pct(o.from, 2)} → ${pct(o.to, 2)}). Persistence is the signal, not the level.`;
-    case "car-drift":
-      return `Buffer ${pp(o.buffer, 1)} over the 12% minimum, drifting ${pp(o.drift12m, 1)} a year.`;
-    case "funding-stretch":
-      return `TL+FC loan/deposit ${pct(o.ldr, 1)}, above the ${num(o.line, 0)}% line — growth is leaning on non-deposit funding.`;
-    default:
-      return "";
-  }
+function Brand() {
+  const { isDark, space } = useTheme();
+  const { l, t, setLocale } = useI18n();
+  return (
+    <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: space.sm }}>
+      <Image source={isDark ? require("../../../assets/images/mark-dark.png") : require("../../../assets/images/mark.png")} style={{ width: 26, height: 26 }} aria-hidden />
+      <View accessibilityRole="header" style={{ flex: 1 }}><Text size={20} weight="semibold">Carthago</Text></View>
+      <Tap onPress={() => setLocale(l === "tr" ? "en" : "tr")} hint={t.switchHint} style={{ justifyContent: "center", paddingLeft: space.lg }}>
+        <Text size={14} weight="medium" tone="primary">{t.switchLanguage}</Text>
+      </Tap>
+    </View>
+  );
 }
 
-function transmissionCopy(t: Overview["transmission"][number]): string {
-  const e = t.effect;
-  switch (t.key) {
-    case "cpi":
-      return `ROE ${pct(e.nominal, 1)} ≈ ${signedPct(e.real, 1)} in real terms, deflated by ${e.deflatorBasis}.`;
-    case "funding":
-      return e.low24m != null
-        ? `Deposits reprice first — NIM rebuilt from ${pct(e.low24m, 1)} to ${pct(e.nominal, 1)}; each policy move feeds the margin with a lag.`
-        : `Deposits reprice first; each policy move feeds the margin with a lag.`;
-    case "credit":
-      return `Loan growth ${pct(e.nominal, 1)} nominal, deflated by ${e.deflatorBasis} ${pct(e.deflator, 1)}.`;
-    case "usdtry":
-      return "The lira's path sets the dollarization incentive — the FX share of deposits is the tell.";
-    default:
-      return "";
-  }
+/** Six measures, two across. The selected one carries the ultramarine rule. */
+function Grid({ all, sel, onPick }: { all: Finding[]; sel: string; onPick: (id: string) => void }) {
+  const { colors, space } = useTheme();
+  const { l, t, f } = useI18n();
+  return (
+    <View accessibilityLabel={t.sector.measures} style={{ marginTop: space.xl, flexDirection: "row", flexWrap: "wrap", columnGap: space.lg, borderBottomWidth: 1, borderColor: colors.border }}>
+      {all.map((x) => {
+        const on = x.id === sel;
+        return (
+          <Pressable
+            key={x.id} onPress={() => onPick(x.id)} accessibilityRole="button" accessibilityState={{ selected: on }}
+            style={({ pressed }) => ({ flexGrow: 1, flexBasis: "42%", opacity: pressed ? 0.55 : 1, borderTopWidth: 1, borderColor: colors.border, paddingTop: 11, paddingBottom: 13 })}
+          >
+            {on ? <View style={{ position: "absolute", left: 0, right: 0, top: -1, height: 3, backgroundColor: colors.primary }} /> : null}
+            <Text size={14} weight="medium" tone={on ? "primary" : "muted"} numberOfLines={1}>{x.label[l]}</Text>
+            <Text size={24} weight="semibold" tabular style={{ marginTop: 2 }}>{f.value(x.last?.v, x.unit, x.dp)}</Text>
+            <Text size={13} tone="muted" tabular numberOfLines={1}>{`${f.change(x.chgYear, x.unit, x.chgDp)} ${t.vsYear}`}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** The API lists the sector among the groups; here it is the line they are read against. */
+const SECTOR = "sector";
+
+/** The sector first, then the groups by how far they moved in a year. */
+function Groups({ m }: { m: Finding }) {
+  const { colors, space } = useTheme();
+  const { l, t, f } = useI18n();
+  const groups = m.groups.filter((g) => g.id !== SECTOR).sort((a, b) => b.change - a.change || a.label[l].localeCompare(b.label[l]));
+  const rows = [
+    ...(m.last?.v != null ? [{ id: SECTOR, label: t.sector.sectorLine, now: m.last.v, prior: m.year?.v ?? null, change: m.chgYear }] : []),
+    ...groups.map((g) => ({ ...g, label: g.label[l] })),
+  ];
+  const v = rows.flatMap((r) => (r.prior == null ? [r.now] : [r.now, r.prior]));
+  const lo = Math.min(...v), hi = Math.max(...v);
+  const dot = (open: boolean) => <View style={{ width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: colors.data, backgroundColor: open ? "transparent" : colors.data }} />;
+  return (
+    <View>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: space.xs }}>
+        {dot(true)}<Text size={13} tone="muted" style={{ marginRight: space.md }}>{t.sector.before}</Text>
+        {dot(false)}<Text size={13} tone="muted">{t.sector.now}</Text>
+      </View>
+      {rows.map((r, i) => (
+        <View key={r.id}>
+          {i ? <Hairline /> : null}
+          <View style={{ minHeight: 54, flexDirection: "row", alignItems: "center", gap: space.md }}>
+            <Text size={14} weight={r.id === SECTOR ? "semibold" : "regular"} leading={1.25} style={{ width: 96 }}>{r.label}</Text>
+            <RangeDots prior={r.prior} now={r.now} lo={lo} hi={hi} lead={r.id === SECTOR} />
+            <View style={{ width: 86, alignItems: "flex-end" }}>
+              <Text weight="semibold" tabular numberOfLines={1} leading={1.25}>{f.value(r.now, m.unit, m.dp)}</Text>
+              <Text size={13} tone="muted" tabular numberOfLines={1} leading={1.25}>{f.change(r.change, m.unit, m.chgDp)}</Text>
+            </View>
+          </View>
+        </View>
+      ))}
+      <Text size={13} tone="faint" style={{ marginTop: space.sm }}>{t.sector.movedNote}</Text>
+    </View>
+  );
+}
+
+function Ahead({ rows }: { rows: Overview["ahead"] }) {
+  const { space } = useTheme();
+  const { t, f } = useI18n();
+  const due = rows.filter((r) => t.ahead[r.kind]).sort((a, b) => a.date.localeCompare(b.date));
+  return (
+    <Section title={t.sector.ahead}>
+      {due.map((r, i) => (
+        <View key={`${r.kind}${r.date}`}>
+          {i ? <Hairline /> : null}
+          <View style={{ minHeight: 46, flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm }}>
+            <Text size={14} weight="semibold" tabular style={{ width: 104 }}>{f.due(r.when)}</Text>
+            <Text size={15} leading={1.3} style={{ flex: 1 }}>{t.ahead[r.kind]}{r.record ? <Text size={14} tone="muted">{`, ${f.record(r.record)}`}</Text> : null}</Text>
+          </View>
+        </View>
+      ))}
+      {due.some((r) => r.when.includes("~")) ? <Text size={13} tone="faint" style={{ marginTop: space.xs }}>{t.sector.aheadNote}</Text> : null}
+    </Section>
+  );
 }

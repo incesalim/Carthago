@@ -1,169 +1,153 @@
 /**
- * Banks — the index.
- *
- * Size-ranked at one common quarter, searchable by name or ticker. The list
- * carries four figures per row; the rest of the scorecard is one tap away.
- *
- * FlatList rather than mapping inside the shared <Screen> scroller: this is ~38
- * rows today and grows with every bank onboarded, and a plain map renders every
- * row on every keystroke of the filter.
+ * Banks: one ranking at a time. Pick the measure, the group and the direction;
+ * every row is rank, bank, a bar from zero and one figure.
  */
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { useDeferredValue, useMemo, useState } from "react";
-import { FlatList, Pressable, TextInput, View } from "react-native";
+import { useMemo, useState, type ReactNode } from "react";
+import { Modal, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { endpoints } from "../../api/client";
 import type { BankList, BankRow } from "../../api/types";
 import { useResource } from "../../api/use-resource";
-import { ErrorState, Loading, ScreenHeader, StaleNote } from "../../components/screen";
-import { Figure, Hairline, Label, Text } from "../../components/ui";
-import { pct, periodLabel, tl } from "../../format";
+import { Dateline, Pending, Screen, Title } from "../../components/screen";
+import { BankMark, Hairline, Tap, Text } from "../../components/ui";
+import { useI18n } from "../../i18n";
 import { useTheme } from "../../theme";
+
+const METRICS = ["totalAssets", "roe", "npl", "car", "nim", "costIncome"] as const;
+type Metric = (typeof METRICS)[number];
+/** Licence groups in the site's order. */
+const GROUPS = ["10006", "10005", "10007", "10003", "10004"];
+const DP: Record<Metric, number> = { totalAssets: 0, roe: 1, npl: 2, car: 1, nim: 2, costIncome: 1 };
+
+/** "Şekerbank" is found by "seker" and "IS" by "iş". */
+const fold = (s: string) =>
+  s.replace(/[İIı]/g, "i").toLowerCase().replace(/ş/g, "s").replace(/ğ/g, "g").replace(/ç/g, "c").replace(/ö/g, "o").replace(/ü/g, "u").replace(/[âá]/g, "a");
 
 export default function BanksScreen() {
   const { colors, font, space, type } = useTheme();
-  const insets = useSafeAreaInsets();
-  const { data, loading, refreshing, error, cachedAt, refresh } =
-    useResource<BankList>(endpoints.banks());
+  const { t, f } = useI18n();
+  const { data, error, refreshing, cachedAt, refresh } = useResource<BankList>(endpoints.banks());
+  const [metric, setMetric] = useState<Metric>("totalAssets");
+  const [group, setGroup] = useState<string | null>(null);
+  const [low, setLow] = useState(false);
+  const [q, setQ] = useState("");
+  const [sheet, setSheet] = useState(false);
 
-  const [query, setQuery] = useState("");
-  // Keeps typing responsive while the (long) list re-filters behind it.
-  const deferred = useDeferredValue(query);
+  const { ranked, rest, max } = useMemo(() => {
+    const need = fold(q.trim());
+    const inGroup = (data?.rows ?? []).filter((r) => !group || r.type === group);
+    const byName = (a: BankRow, b: BankRow) => a.name.localeCompare(b.name, "tr");
+    const can = (r: BankRow) => !r.peerExcluded && r[metric] != null;
+    const order = inGroup.filter(can).sort((a, b) => (low ? 1 : -1) * (a[metric]! - b[metric]!) || byName(a, b)).map((r, i) => ({ r, rank: i + 1 }));
+    // A search narrows what is listed; a bank keeps the rank it has in its group.
+    const hit = (r: BankRow) => !need || fold(r.name).includes(need) || fold(r.ticker).includes(need);
+    return {
+      ranked: order.filter((x) => hit(x.r)),
+      rest: inGroup.filter((r) => !can(r) && hit(r)).sort(byName),
+      max: Math.max(0, ...order.map((x) => x.r[metric]!)),
+    };
+  }, [data, group, metric, low, q]);
 
-  const rows = useMemo(() => {
-    if (!data) return [];
-    const q = deferred.trim().toLocaleLowerCase("tr");
-    if (!q) return data.rows;
-    return data.rows.filter(
-      (r) =>
-        r.name.toLocaleLowerCase("tr").includes(q) ||
-        r.ticker.toLocaleLowerCase("tr").includes(q),
-    );
-  }, [data, deferred]);
-
-  if (loading && !data) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.card, paddingHorizontal: space.lg, paddingTop: insets.top }}>
-        <Loading />
-      </View>
-    );
-  }
-
-  if (!data) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.card, paddingHorizontal: space.lg, paddingTop: insets.top }}>
-        <ScreenHeader title="Banks" />
-        <ErrorState message={error?.message ?? "No data."} onRetry={refresh} />
-      </View>
-    );
-  }
-
-  return (
-    <View style={{ flex: 1, backgroundColor: colors.card }}>
-      <FlatList
-        data={rows}
-        keyExtractor={(r) => r.ticker}
-        contentContainerStyle={{
-          paddingHorizontal: space.lg,
-          // This screen doesn't use <Screen>, so it owns its own insets — the
-          // top one included, or the title renders under the status bar.
-          paddingTop: insets.top,
-          paddingBottom: insets.bottom + space.xxl * 2,
-        }}
-        refreshing={refreshing}
-        onRefresh={refresh}
-        ListHeaderComponent={
-          <>
-            <ScreenHeader
-              title="Banks"
-              record={`${data.count} BANKS · ${periodLabel(data.period).toUpperCase()}`}
-            />
-            <StaleNote cachedAt={cachedAt} error={error} />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Search"
-              placeholderTextColor={colors.faint}
-              autoCorrect={false}
-              autoCapitalize="characters"
-              style={{
-                marginTop: space.md,
-                marginBottom: space.sm,
-                paddingVertical: space.sm,
-                color: colors.foreground,
-                fontFamily: font.mono,
-                fontSize: type.small,
-                borderBottomWidth: 1,
-                borderBottomColor: colors.border,
-              }}
-            />
-          </>
-        }
-        ListEmptyComponent={
-          <Text tone="muted" style={{ paddingVertical: space.xl }}>
-            No bank matches “{query}”.
-          </Text>
-        }
-        renderItem={({ item }) => (
-          <BankListRow row={item} onPress={() => router.push(`/banks/${item.ticker}`)} />
-        )}
-      />
-    </View>
-  );
-}
-
-/**
- * One row: identity on the left, four figures on the right.
- *
- * The figures are labelled per row rather than by a column header. A header row
- * would be denser, but it strands anyone who scrolls past it — and on a phone
- * that is everyone after four rows.
- */
-function BankListRow({ row, onPress }: { row: BankRow; onPress: () => void }) {
-  const { space } = useTheme();
-
-  return (
-    <>
-      <Pressable
-        onPress={onPress}
-        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, paddingVertical: space.md })}
+  const show = (r: BankRow) => (metric === "totalAssets" ? f.tlShort(r.totalAssets) : f.pct(r[metric], DP[metric]));
+  const row = (r: BankRow, rank: number | null, i: number) => (
+    <View key={r.ticker}>
+      {i ? <Hairline /> : null}
+      <Tap
+        role="link" onPress={() => router.push({ pathname: "/banks/[ticker]", params: { ticker: r.ticker, name: r.name } })}
+        style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 60 }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-              <Text weight="medium" size={15}>{row.name}</Text>
-              {/* Takasbank is a CCP. Its ratios are real but answer a different
-                  question, so the row says so rather than letting a reader rank
-                  a clearing house against lenders. */}
-              {row.peerExcluded && <Label tone="warning">CCP</Label>}
-            </View>
-            <View style={{ flexDirection: "row", gap: space.sm }}>
-              <Label>{row.ticker}</Label>
-              {row.typeLabel ? <Label tone="faint">{row.typeLabel}</Label> : null}
-            </View>
+        <Text size={14} tone="faint" tabular style={{ width: 20, textAlign: "right" }}>{rank ? String(rank) : ""}</Text>
+        <BankMark ticker={r.ticker} name={r.name} />
+        <View style={{ flex: 1 }}>
+          <View style={{ flexDirection: "row", alignItems: "baseline", gap: space.sm }}>
+            <Text size={16} weight="medium" numberOfLines={1} leading={1.3} style={{ flex: 1 }}>{r.name}</Text>
+            <Text size={16} weight="semibold" tabular leading={1.3}>{show(r)}</Text>
           </View>
-
-          <View style={{ alignItems: "flex-end" }}>
-            <Figure size={15} weight="medium">{tl(row.totalAssets)}</Figure>
-            <View style={{ flexDirection: "row", gap: space.md, marginTop: 3 }}>
-              <Stat label="ROE" value={pct(row.roe, 1)} />
-              <Stat label="NPL" value={pct(row.npl, 2)} />
-              <Stat label="CAR" value={pct(row.car, 1)} />
+          {rank ? (
+            <View style={{ height: 4, marginTop: 6, borderRadius: 2, backgroundColor: colors.muted }}>
+              <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.data, width: `${max > 0 ? Math.max(0, (r[metric]! / max) * 100) : 0}%` }} />
             </View>
-          </View>
+          ) : <Text size={13} tone="faint" leading={1.3}>{r.peerExcluded ? t.banks.ccp : t.noData}</Text>}
         </View>
-      </Pressable>
-      <Hairline />
-    </>
+      </Tap>
+    </View>
+  );
+
+  return (
+    <Screen
+      bar={<Title right={data ? f.period(data.period) : undefined}>{t.banks.title}</Title>}
+      refreshing={refreshing} onRefresh={refresh} sticky={data ? [1] : undefined}
+    >
+      {!data ? <Pending error={error} onRetry={refresh} /> : [
+        <View key="search">
+          <Dateline cachedAt={cachedAt} error={error}>{t.banks.source}</Dateline>
+          <View style={{ height: 46, marginTop: space.sm, borderRadius: 10, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, flexDirection: "row", alignItems: "center", paddingLeft: space.md }}>
+            <Ionicons name="search" size={18} color={colors.faint} />
+            <TextInput
+              value={q} onChangeText={setQ} placeholder={t.banks.search} placeholderTextColor={colors.faint} accessibilityLabel={t.banks.search}
+              autoCorrect={false} autoCapitalize="none" returnKeyType="search" maxFontSizeMultiplier={1.3}
+              style={{ flex: 1, height: 44, paddingHorizontal: space.sm, color: colors.foreground, fontFamily: font.regular, fontSize: 16 }}
+            />
+            {q ? <Tap label={t.banks.clear} onPress={() => setQ("")} style={{ width: 44, alignItems: "center", justifyContent: "center" }}><Ionicons name="close-circle" size={18} color={colors.faint} /></Tap> : null}
+          </View>
+        </View>,
+        <View key="tabs" style={{ backgroundColor: colors.card, marginHorizontal: -space.gutter, paddingTop: space.sm }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" contentContainerStyle={{ paddingHorizontal: space.gutter, gap: 22 }}>
+            {METRICS.map((k) => {
+              const on = k === metric;
+              return (
+                <Tap key={k} role="tab" selected={on} onPress={() => setMetric(k)} style={{ justifyContent: "center", borderBottomWidth: 3, borderColor: on ? colors.primary : "transparent" }}>
+                  <Text weight="medium" tone={on ? "primary" : "muted"}>{t.banks.metrics[k]}</Text>
+                </Tap>
+              );
+            })}
+          </ScrollView>
+          <Hairline strong />
+        </View>,
+        <View key="list">
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md, marginTop: space.xs }}>
+            <Tap onPress={() => setSheet(true)} label={`${t.banks.group}: ${group ? t.banks.types[group] : t.banks.all}`} style={{ flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 1 }}>
+              <Text size={14} weight="medium" numberOfLines={1} style={{ flexShrink: 1 }}>{group ? t.banks.types[group] : t.banks.all}</Text>
+              <Ionicons name="chevron-down" size={15} color={colors.foreground} />
+            </Tap>
+            <Tap onPress={() => setLow(!low)} hint={t.banks.flip} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+              <Text size={14} weight="medium">{low ? t.banks.low : t.banks.high}</Text>
+              <Ionicons name="swap-vertical" size={15} color={colors.foreground} />
+            </Tap>
+          </View>
+          <Text size={13} tone="muted" numberOfLines={2} style={{ minHeight: 18, marginBottom: space.xs }}>{t.banks.defs[metric]}</Text>
+          {ranked.map((x, i) => row(x.r, x.rank, i))}
+          {rest.map((r, i) => row(r, null, ranked.length + i))}
+          {ranked.length + rest.length === 0 ? <Text tone="muted" style={{ paddingVertical: space.xl }}>{q ? t.banks.none(q.trim()) : t.noData}</Text> : null}
+        </View>,
+        <Sheet key="sheet" open={sheet} title={t.banks.group} onClose={() => setSheet(false)}>
+          {[null, ...GROUPS].map((g) => (
+            <Tap key={g ?? "all"} selected={g === group} onPress={() => { setGroup(g); setSheet(false); }} style={{ minHeight: 50, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <Text size={type.heading} weight={g === group ? "semibold" : "regular"} tone={g === group ? "primary" : "default"}>{g ? t.banks.types[g] : t.banks.all}</Text>
+              <Text size={14} tone="faint" tabular>{String(data.rows.filter((r) => !g || r.type === g).length)}</Text>
+            </Tap>
+          ))}
+        </Sheet>,
+      ]}
+    </Screen>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+/** A short list of choices from the bottom of the screen, where the thumb is. */
+function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+  const { colors, space } = useTheme();
+  const { t } = useI18n();
+  const insets = useSafeAreaInsets();
   return (
-    <View style={{ alignItems: "flex-end" }}>
-      <Label>{label}</Label>
-      <Figure size={12}>{value}</Figure>
-    </View>
+    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+      <Pressable accessibilityLabel={t.close} onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(8,10,18,0.45)" }} />
+      <View accessibilityViewIsModal style={{ backgroundColor: colors.card, borderTopLeftRadius: 16, borderTopRightRadius: 16, marginTop: -16, padding: space.lg, paddingBottom: insets.bottom + space.lg }}>
+        <Text size={14} tone="muted" style={{ marginBottom: space.xs }}>{title}</Text>
+        {children}
+      </View>
+    </Modal>
   );
 }

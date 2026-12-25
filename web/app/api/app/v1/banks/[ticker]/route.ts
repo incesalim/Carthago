@@ -42,7 +42,7 @@ const HEADLINE = [
  *  the span a sparkline can actually resolve on a phone. */
 const TREND_QUARTERS = 8;
 
-/** The stage table stores coverage as a FRACTION; this API's ratios are points. */
+/** Stage coverage and the panel's ROE are stored as FRACTIONS; this API's ratios are points. */
 const points = (v: number | null) => (v == null ? null : v * 100);
 
 export async function GET(
@@ -130,8 +130,8 @@ export async function GET(
     // discretionary serbest-karşılık stock, the reported ROE is not the
     // franchise's ROE, and the two must be shown together or not at all.
     earningsQuality: {
-      roe: latest?.roe ?? null,
-      roeAdjusted: latest?.roeAdjusted ?? null,
+      roe: points(latest?.roe ?? null),
+      roeAdjusted: points(latest?.roeAdjusted ?? null),
       freeProvision: latest?.freeProvision ?? null,
     },
     profile: profile

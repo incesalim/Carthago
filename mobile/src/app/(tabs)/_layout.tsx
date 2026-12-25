@@ -1,70 +1,48 @@
 /**
  * The four tabs.
  *
- * Four, not the website's ~30 routes. A phone's bottom bar holds five before the
- * labels truncate, and the site's routes collapse cleanly into the questions a
- * reader actually arrives with: how is the sector doing (Overview), how is this
- * bank doing (Banks), what is the backdrop (Economy), what just happened (News).
- * Everything else — /capital, /liquidity, /cross-bank, /regulation, /pipeline —
- * is depth that belongs on a laptop, and each screen links out to it.
+ * Four, not the website's ~30 routes: how is the sector doing, how is this bank
+ * doing, what is the backdrop, what just happened. Everything else is depth that
+ * belongs on a larger screen, and each screen links out to it.
  */
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Tabs } from "expo-router";
+import type { ComponentProps } from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useI18n } from "../../i18n";
 import { useTheme } from "../../theme";
 
-export default function TabsLayout() {
-  const { colors, font } = useTheme();
+type Icon = ComponentProps<typeof Ionicons>["name"];
+const TABS: { name: "index" | "banks" | "economy" | "news"; icon: Icon; on: Icon }[] = [
+  { name: "index", icon: "pulse-outline", on: "pulse" },
+  { name: "banks", icon: "business-outline", on: "business" },
+  { name: "economy", icon: "stats-chart-outline", on: "stats-chart" },
+  { name: "news", icon: "newspaper-outline", on: "newspaper" },
+];
 
+export default function TabsLayout() {
+  const { colors, font, type } = useTheme();
+  const { t } = useI18n();
+  const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.foreground,
+        tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.faint,
-        tabBarStyle: {
-          backgroundColor: colors.card,
-          borderTopColor: colors.border,
-        },
-        tabBarLabelStyle: { fontFamily: font.mono, fontSize: 10, letterSpacing: 0.3 },
+        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border, height: 58 + insets.bottom, paddingTop: 5 },
+        tabBarLabelStyle: { fontFamily: font.medium, fontSize: type.caption, lineHeight: 17 },
+        // A reader's larger text setting would clip these; the icons carry the tab.
+        tabBarAllowFontScaling: false,
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: "OVERVIEW",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="pulse-outline" color={color} size={size} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="banks"
-        options={{
-          title: "BANKS",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="business-outline" color={color} size={size} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="economy"
-        options={{
-          title: "ECONOMY",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="stats-chart-outline" color={color} size={size} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="news"
-        options={{
-          title: "NEWS",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="newspaper-outline" color={color} size={size} />
-          ),
-        }}
-      />
+      {TABS.map((x) => (
+        <Tabs.Screen
+          key={x.name} name={x.name}
+          options={{ title: t.tabs[x.name], tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? x.on : x.icon} color={color} size={23} /> }}
+        />
+      ))}
     </Tabs>
   );
 }
