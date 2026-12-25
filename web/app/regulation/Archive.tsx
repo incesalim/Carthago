@@ -75,7 +75,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 function shortDate(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   if (!m) return iso.slice(0, 10);
-  return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1].slice(2)}`;
+  return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
 }
 
 // ── the drawer (carried over — it renders the rule's own table) ──────────────
@@ -116,7 +116,7 @@ function MarkdownTable({ block }: { block: string }) {
             {header.map((h, i) => (
               <th
                 key={i}
-                className={`border-b border-hair py-1.5 text-[12px] font-normal text-faint ${
+                className={`border-b border-hair py-1.5 text-[13px] font-normal text-faint ${
                   i === 0 ? "text-left" : "pl-2 text-right"
                 }`}
               >
@@ -131,8 +131,8 @@ function MarkdownTable({ block }: { block: string }) {
               {r.map((c, ci) => (
                 <td
                   key={ci}
-                  className={`border-b border-hair py-1.5 text-[12.5px] text-foreground ${
-                    ci === 0 ? "text-left" : "pl-2 text-right font-mono font-semibold tabular-nums"
+                  className={`border-b border-hair py-1.5 text-[13px] text-foreground ${
+                    ci === 0 ? "text-left" : "pl-2 text-right font-semibold tabular-nums"
                   }`}
                 >
                   {c}
@@ -207,7 +207,7 @@ function Drawer({ row, onClose }: { row: ArchiveRow | null; onClose: () => void 
           <>
             <header className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
               <div>
-                <div className="text-[12px] text-faint">
+                <div className="text-[13px] text-faint">
                   {tx(sourceLabel(row.item.source))}{tx(" · decided ")}{tx(shortDate(row.decidedAt))}
                   {tx(row.lagDays != null && row.lagDays > 0 && tx(" · published {0}d later", {0: row.lagDays}))}
                   {tx(row.decisionNo != null && ` · #${row.decisionNo}`)}
@@ -232,7 +232,7 @@ function Drawer({ row, onClose }: { row: ArchiveRow | null; onClose: () => void 
               {body ? (
                 row.item.language === "tr" && tx.locale !== "tr" ? (
                   <>
-                    <p className="mb-3 text-[12px] text-faint">{tx("The regulator's original text, in Turkish.")}</p>
+                    <p className="mb-3 text-[13px] text-faint">{tx("The regulator's original text, in Turkish.")}</p>
                     <div lang="tr" translate="no">
                       <BodyContent text={body} />
                     </div>
@@ -277,7 +277,7 @@ export default function Archive({ rows, held }: { rows: ArchiveRow[]; held: numb
             key={t.key}
             type="button"
             onClick={() => setTab(t.key)}
-            className={`border-b-2 px-1.5 pt-0.5 pb-1 text-[12px] transition ${
+            className={`border-b-2 px-1.5 pt-0.5 pb-1 text-[13px] transition ${
               tab === t.key
                 ? "border-foreground font-semibold text-foreground"
                 : "border-transparent text-faint hover:text-foreground"
@@ -294,11 +294,11 @@ export default function Archive({ rows, held }: { rows: ArchiveRow[]; held: numb
             {["Instrument", "Decided", "Published", "Lag", "Type"].map((h, i) => (
               <th
                 key={h}
-                className={`border-b border-foreground pb-1.5 text-[12px] font-normal text-faint ${
+                className={`border-b border-foreground pb-1.5 text-[13px] font-normal text-faint ${
                   i === 0 ? "text-left" : "pl-2 text-right"
                 }`}
               >
-                {h}
+                {tx(h)}
               </th>
             ))}
           </tr>
@@ -311,41 +311,41 @@ export default function Archive({ rows, held }: { rows: ArchiveRow[]; held: numb
               className="cursor-pointer transition hover:bg-muted"
             >
               <td className={`border-b border-hair py-1.5 ${r.kind === "other" ? "opacity-55" : ""}`}>
-                <span className="text-[12.5px] leading-snug font-medium text-foreground">{shownTitle(r.item, tx.locale)}</span>
+                <span className="text-[13px] leading-snug font-medium text-foreground">{shownTitle(r.item, tx.locale)}</span>
                 {r.kind === "other" && (
-                  <span className="ml-1.5 text-[12px] text-faint">{tx("no rule change")}</span>
+                  <span className="ml-1.5 text-[13px] text-faint">{tx("no rule change")}</span>
                 )}
                 {r.decidedIsFallback && r.kind === "board" && (
-                  <span className="ml-1.5 text-[12px] text-faint">{tx("date published, not decided")}</span>
+                  <span className="ml-1.5 text-[13px] text-faint">{tx("date published, not decided")}</span>
                 )}
               </td>
-              <td className="border-b border-hair py-1.5 pl-2 text-right font-mono text-[11px] whitespace-nowrap tabular-nums text-muted-foreground">
+              <td className="border-b border-hair py-1.5 pl-2 text-right text-[13px] whitespace-nowrap tabular-nums text-muted-foreground">
                 {tx(shortDate(r.decidedAt))}
               </td>
-              <td className="border-b border-hair py-1.5 pl-2 text-right font-mono text-[11px] whitespace-nowrap tabular-nums text-faint">
+              <td className="border-b border-hair py-1.5 pl-2 text-right text-[13px] whitespace-nowrap tabular-nums text-faint">
                 {tx(shortDate(r.item.published_at))}
               </td>
               <td
-                className={`border-b border-hair py-1.5 pl-2 text-right font-mono text-[11px] font-semibold whitespace-nowrap tabular-nums ${
+                className={`border-b border-hair py-1.5 pl-2 text-right text-[13px] font-semibold whitespace-nowrap tabular-nums ${
                   (r.lagDays ?? 0) > 365 ? "text-negative" : "text-muted-foreground"
                 }`}
               >
-                {tx(r.lagDays == null ? "—" : `${r.lagDays}d`)}
+                {tx(r.lagDays == null ? "—" : (tx.locale === "tr" ? `${r.lagDays} gün` : `${r.lagDays}d`))}
               </td>
-              <td className="border-b border-hair py-1.5 pl-2 text-right font-mono text-[11px] font-semibold text-foreground">
+              <td className="border-b border-hair py-1.5 pl-2 text-right text-[13px] font-semibold text-foreground">
                 {tx(KIND_LABEL[r.kind])}
               </td>
             </tr>
           ))}
           {shown.length === 0 && (
             <tr>
-              <td colSpan={5} className="py-3 text-[12px] text-muted-foreground italic">{tx("Nothing of this kind in the window.")}</td>
+              <td colSpan={5} className="py-3 text-[13px] text-muted-foreground italic">{tx("Nothing of this kind in the window.")}</td>
             </tr>
           )}
         </tbody>
       </table>
 
-      <p className="mt-2 text-[12px] text-faint">
+      <p className="mt-2 text-[13px] text-faint">
         {tx(shown.length)}{tx(" shown · open any row to read the regulator's own words")}</p>
 
       <Drawer row={open} onClose={() => setOpen(null)} />

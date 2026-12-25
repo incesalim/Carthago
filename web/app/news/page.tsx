@@ -5,7 +5,8 @@
  * are collected but not shown (lib/news-feed.ts). The rows are written by
  * scripts/sync_news_feed.py; the rules for what counts as news live there.
  */
-import { ReportDirectory, ReportHeader, SectorFooter, SectorReport } from "@/app/components/sector-report";
+import { ReportDirectory, SectorFooter } from "@/app/components/sector-report";
+import { ListPage } from "@/app/components/front/ListFront";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
@@ -38,11 +39,10 @@ export default async function NewsPage() {
   };
 
   return (
-    <SectorReport>
-      <ReportHeader
-        crumbs={[{ label: "More" }, { label: "News" }]}
-        title="News"
-        description="Bank filings from KAP, TCMB data and decisions, BDDK and the Official Gazette, taken from the source. Each line opens the original; TCMB's weekly figures open our chart."
+    <ListPage
+        crumbs={[{ label: tx("More") }, { label: tx("News") }]}
+        headline={tx("News")}
+        lede={tx("Bank filings from KAP, TCMB data and decisions, BDDK and the Official Gazette, taken from the source. Each line opens the original; TCMB's weekly figures open our chart.")}
         record={checked && (
           <>
             {tx("Last checked {0}, Turkey time. Checked hourly on weekdays, 08:35 to 20:35, and once a day at weekends.", { 0: stamp(checked) })}
@@ -56,12 +56,10 @@ export default async function NewsPage() {
             )}
           </>
         )}
-      />
-
-      {days.length === 0
-        ? <p className="mt-6 text-sm text-muted-foreground">{tx("No headlines yet.")}</p>
-        : <HeadlineFeed days={days} />}
-
+        front={days.length === 0
+          ? <p className="text-sm text-muted-foreground">{tx("No headlines yet.")}</p>
+          : <HeadlineFeed days={days} />}
+    >
       <ReportDirectory
         title="Related"
         links={[
@@ -72,6 +70,6 @@ export default async function NewsPage() {
       />
 
       <SectorFooter />
-    </SectorReport>
+    </ListPage>
   );
 }

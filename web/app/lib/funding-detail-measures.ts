@@ -142,7 +142,7 @@ export const MARKET_RISK_MEASURES: Record<string, MacroMeasure> = {
     id: "nop", freq: "Q", unit: "pct", dp: 1, chgDp: 1, yoyMin: 1,
     label: { en: "FX position / capital", tr: "YP pozisyon / özkaynak" },
     metric: { en: "Net FX position over regulatory capital", tr: "Net döviz pozisyonunun özkaynağa oranı" },
-    subj: { en: "banks' net FX position over capital", tr: "bankaların özkaynağa oranla döviz pozisyonu" },
+    subj: { en: "banks' net FX position", tr: "net döviz pozisyonu" },
     note: { en: "The legal limit is 20% either way.", tr: "Yasal sınır, iki yönde de %20." },
     def: { en: "Net foreign-currency position, derivatives included, divided by regulatory capital, summed over reporting banks. Above zero, banks gain when the lira weakens.", tr: "Türevler dahil net döviz pozisyonunun yasal özkaynağa oranı, raporlayan bankaların toplamı. Sıfırın üstünde bankalar liranın değer kaybından kazanır." },
     source: FILINGS, codes: [], original: BDDK,

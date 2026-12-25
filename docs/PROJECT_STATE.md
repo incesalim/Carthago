@@ -1558,6 +1558,15 @@ takes back was drawn 1,000 times too large on `/rates` (`TP.APIFON2.*` is in mil
 TL), and the sign of net CBRT funding was read backwards in the prose of `/liquidity`
 and `/funding` (positive means the banks are short of lira; see METRICS.md).
 
+**List and text pages on the same opening (2026-12-26).** `/banks`, `/cross-bank`,
+`/ownership`, `/actions`, `/products`, `/regulation`, `/news`, `/pipeline` and the call
+transcripts open with `ListPage`, and `/data`, `/methodology`, `/about` and `/privacy` with
+`TextPage` (`components/front/ListFront.tsx`), so every public page now shares one frame.
+Their headlines are computed: the top-five asset share, the largest one-year gain in loan
+share, banks with a single owner, funding filings in the window, the policy rate and its
+last change. On `/actions` a bank's repeated act (a buyback files every trading day) takes
+one row with its earlier filings behind it (`groupActs`), and the act labels are translated.
+
 **Bilingual public UI (2026-08-31).**
 English/Turkish display copy, financial labels, deterministic reads, chart labels,
 accessible chart summaries and metadata use a request-scoped locale. The desktop

@@ -195,13 +195,13 @@ export function SourceLink({ href, l }: { href: string; l: Locale }) {
 }
 
 // ───────────────────────────────────────────── band ──
-function Spark({ pts, w = 56, h = 20 }: { pts: Pt[]; w?: number; h?: number }) {
+export function Spark({ pts, w = 56, h = 20 }: { pts: Pt[]; w?: number; h?: number }) {
   const v = pts.map((r) => r.value).filter((q): q is number => q != null);
   if (v.length < 2) return null;
   const lo = Math.min(...v), hi = Math.max(...v);
   const x = (i: number) => 1 + (i / Math.max(1, pts.length - 1)) * (w - 4);
   const y = (q: number) => 2 + (1 - (q - lo) / (hi - lo || 1)) * (h - 4);
-  const d = pts.map((r, i) => (r.value == null ? "" : `${i ? "L" : "M"}${x(i).toFixed(1)},${y(r.value).toFixed(1)}`)).join("");
+  const d = pts.map((r, i) => (r.value == null ? "" : `${i && pts[i - 1].value != null ? "L" : "M"}${x(i).toFixed(1)},${y(r.value).toFixed(1)}`)).join("");
   const lastV = pts[pts.length - 1].value;
   return <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className={s.spark} aria-hidden="true"><path d={d} />{lastV != null && <circle cx={x(pts.length - 1)} cy={y(lastV)} r={2.4} />}</svg>;
 }
