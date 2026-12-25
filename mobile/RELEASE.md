@@ -5,6 +5,10 @@ signing keys, produces the Play-ready `.aab`, and uploads it — which is also w
 it is the safer option: the one artefact you can never regenerate is a signing
 key, and EAS keeps it off this laptop.
 
+**Try it on a phone first.** Run the `mobile-test-build.yml` workflow; it leaves an
+APK (`carthago-test-apk`) that installs as "Carthago Test" beside the Play version
+and needs no Expo account.
+
 ## What only you can do
 
 These need an account or a credential, so they are yours — not something that

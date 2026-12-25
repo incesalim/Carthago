@@ -93,6 +93,7 @@ analytical rows.
 | Workflow | Role |
 |---|---|
 | `ci.yml` | PR + master: ruff, pytest, eslint, tsc, vitest, standalone gates, mobile bundle |
+| `mobile-test-build.yml` | Manual: an installable Android test APK of `mobile/`, no Expo account or secret |
 | `deploy-cloudflare.yml` | Exact-SHA verified release + smoke check (also in Refresh above) |
 | `healthcheck.yml` | Daily freshness/alert + webhook drift (also in Refresh above) |
 | `telegram-webhook.yml` | Register/inspect the Q&A bot webhook (`set` / `info` / `check`) |
