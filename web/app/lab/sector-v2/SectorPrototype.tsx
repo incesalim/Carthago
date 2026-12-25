@@ -370,7 +370,7 @@ function FundingChart({ data }: { data: LiquidityPrototypeData }) {
           </LineChart>
         </ResponsiveContainer>
       </div>
-      <p className="mt-2 font-mono text-[8px] uppercase tracking-[0.04em] text-faint">Sıfırın altı sistem açığını, üstü likidite fazlasını gösterir.</p>
+      <p className="mt-2 font-mono text-[8px] uppercase tracking-[0.04em] text-faint">Sıfırın üstü sistem açığını, altı likidite fazlasını gösterir.</p>
     </div>
   );
 }

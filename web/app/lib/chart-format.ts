@@ -23,16 +23,19 @@ export const fmtQuarter = (d: string) =>
 
 const ppSign = (v: number, d: number) => (Math.abs(v) < 0.5 * 10 ** -d ? "" : v < 0 ? "−" : "+");
 
+/** Money with the sign before the symbol: "−₺506 bn", never "₺−506 bn". */
+const lira = (s: string) => (s.startsWith("−") ? `−₺${s.slice(1)}` : `₺${s}`);
+
 export type FormatKind = "pct" | "trn" | "bn" | "raw" | "rate" | "fx" | "pp";
 
 export const formatters: Record<FormatKind, (v: number, d: number) => string> = {
   pct: (v, d) => `${nf(v, d)}%`,
-  trn: (v, d) => `₺${nf(v / 1_000_000, d)} trn`,
-  bn: (v, d) => `₺${nf(v / 1_000, d)} bn`,
+  trn: (v, d) => `${lira(nf(v / 1_000_000, d))} trn`,
+  bn: (v, d) => `${lira(nf(v / 1_000, d))} bn`,
   raw: (v, d) => nf(v, d),
   // rate = a plain number that is semantically an interest rate (call-site clarity).
   rate: (v, d) => nf(v, d),
-  fx: (v, d) => `₺${nf(v, d)}`,
+  fx: (v, d) => lira(nf(v, d)),
   // pp = a change in a percentage, signed; a value that rounds to zero carries no sign.
   pp: (v, d) => `${ppSign(v, d)}${nf(Math.abs(v), d)} pp`,
 };
@@ -43,11 +46,11 @@ export function createFormatters(locale: string): typeof formatters {
   const number = (v: number, d: number) => nf(v, d, "tr-TR");
   return {
     pct: (v, d) => `%${number(v, d)}`,
-    trn: (v, d) => `₺${number(v / 1_000_000, d)} trilyon`,
-    bn: (v, d) => `₺${number(v / 1_000, d)} milyar`,
+    trn: (v, d) => `${lira(number(v / 1_000_000, d))} trilyon`,
+    bn: (v, d) => `${lira(number(v / 1_000, d))} milyar`,
     raw: number,
     rate: number,
-    fx: (v, d) => `₺${number(v, d)}`,
+    fx: (v, d) => lira(number(v, d)),
     pp: (v, d) => `${ppSign(v, d)}${number(Math.abs(v), d)} puan`,
   };
 }

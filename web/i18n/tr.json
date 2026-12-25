@@ -4868,7 +4868,8 @@
   "SME loans contribute {0} to the headline. They are part of the commercial book, so the two lines below do not add up.": "KOBİ kredileri toplam büyümeye {0} katkı yapıyor. Ticari kredilerin bir parçası olduklarından aşağıdaki iki çizgi toplanmaz.",
   "SME loans are part of the commercial book, so the two lines below do not add up.": "KOBİ kredileri ticari kredilerin bir parçasıdır; aşağıdaki iki çizgi toplanmaz.",
   "The rest of this chapter's series: the 4-week pace, group detail, credit by activity and maturity, retail card and overdraft detail, SME detail, and non-cash lending.": "Bu bölümün diğer serileri: 4 haftalık hız, grup ayrıntısı, faaliyet kolu ve vadeye göre krediler, bireysel kart ve kredili mevduat hesabı ayrıntısı, KOBİ ayrıntısı ve gayrinakdi krediler.",
-  "Above zero, the system has a TL surplus placed at the CBRT; below zero, banks borrow the shortfall from the CBRT. ₺ bn, daily.": "Sıfırın üstünde sistemin TCMB'ye yatırdığı TL fazlası, altında bankaların TCMB'den borçlandığı açık vardır. Milyar ₺, günlük.",
+  "Lira the CBRT lends to banks minus the lira it takes back. Above zero, banks borrow a shortfall; below zero, they hold spare lira. ₺ bn, daily.": "TCMB'nin bankalara verdiği lira eksi geri çektiği lira. Sıfırın üstünde bankalar açığını borçlanır, altında ellerinde fazla lira vardır. Milyar ₺, günlük.",
+  "Banks hold spare lira, and the CBRT takes it back": "Bankaların elinde fazla lira var, TCMB bunu geri çekiyor",
   "Audited LCR and NSFR, and the daily net funding position against the CBRT.": "Denetimli LKO ve NİFO ile TCMB karşısındaki günlük net fonlama pozisyonu.",
   "BDDK weekly bulletin, sector": "BDDK haftalık bülteni, sektör",
   "BRSA LCR, NSFR and repricing filings": "BDDK finansal tablolarındaki LKO, NİFO ve yeniden fiyatlama tabloları",
@@ -5823,5 +5824,12 @@
   "share · ₺ as filed": "pay · ₺ rapordaki tutar",
   "share · nominal y/y": "pay · nominal yıllık",
   "share · real y/y": "pay · reel yıllık",
-  "share · % of assets": "pay · aktiflere oranı"
+  "share · % of assets": "pay · aktiflere oranı",
+  "Residents FX + gold": "Yerleşiklerin dövizi ve altını",
+  "— of which gold": "— bunun altını",
+  "CBRT net reserves": "TCMB net rezervleri",
+  "1–5 years": "1–5 yıl",
+  "≤1 month": "1 aya kadar",
+  ">5 years": "5 yıldan uzun",
+  "Non-rate-sensitive": "Faize duyarsız"
 }

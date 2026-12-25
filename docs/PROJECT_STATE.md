@@ -1462,9 +1462,10 @@ Retire `overview` from `reads.ts` or bring the Read back. Sector pages do not
 take `?asof` yet.
 
 **Regions page (2026-12-11).** `/regions` ("Banking by province", in the
-Sector menu) reads `bddk_province_stats` (`web/app/lib/regions.ts`). Key
-indicators: İstanbul's share of loans and of deposits, provinces whose cash
-loans exceed deposits, domestic branch count. A province choropleth
+Sector menu) reads `bddk_province_stats` (`web/app/lib/regions.ts`). It opens
+on the front frame since 2026-12-26 (`lib/regions-measures.ts`): İstanbul's
+share of loans and of deposits, provinces whose cash loans exceed deposits,
+domestic branch count. A province choropleth
 (`RegionMap.tsx`) with eight measures (loans/deposits, loans and deposits per
 person, NPL ratio, 12-month loan growth, FX share, gold share, people per
 branch), five bank groups switched client-side, equal-count classes, the 100%
@@ -1545,6 +1546,17 @@ after the last move the other way; base = the rate just before it,
 rates (weekly new-business survey) are each compared with the policy move as
 a share, with a 100% line, beside a chart of every rate's change since the
 base. Nothing about the cycle is typed in.
+
+**Rates, Deposits, Liquidity and Market risk on the front frame (2026-12-26).**
+All four open with `EconomyFrame` (`lib/rates-measures.ts`,
+`lib/funding-detail-measures.ts`): a computed headline with its chart and a band of
+four or six measures, in place of the KPI card. Panels that only repeated those
+figures (period changes, movers, a second loan-to-deposit chart) are gone. `/rates`
+samples its daily series to the last day of each week (`weekSample`) so all six
+measures share a cadence. Two errors were corrected with it: the lira the central bank
+takes back was drawn 1,000 times too large on `/rates` (`TP.APIFON2.*` is in million
+TL), and the sign of net CBRT funding was read backwards in the prose of `/liquidity`
+and `/funding` (positive means the banks are short of lira; see METRICS.md).
 
 **Bilingual public UI (2026-08-31).**
 English/Turkish display copy, financial labels, deterministic reads, chart labels,

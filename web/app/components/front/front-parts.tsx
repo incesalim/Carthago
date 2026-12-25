@@ -100,7 +100,7 @@ export function Dateline({ path, q, months, month, latest, l, crumbs, pin }: {
     {crumbs && <div className={s.dlRight}><nav className={s.crumb} aria-label="Breadcrumb">
       {crumbs.map((c, k) => <span key={k} style={{ display: "contents" }}>
         {k > 0 && <span aria-hidden="true">/</span>}
-        {c.href ? <Link href={c.href}>{c.label}</Link> : <span aria-current="page">{c.label}</span>}
+        {c.href ? <Link href={c.href}>{c.label}</Link> : <span aria-current={k === crumbs.length - 1 ? "page" : undefined}>{c.label}</span>}
       </span>)}
     </nav></div>}
   </div>;

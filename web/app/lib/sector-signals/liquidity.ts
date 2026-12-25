@@ -56,7 +56,7 @@ export function buildLiquiditySignals(input: LiquiditySignalInput): SectorSignal
   const dollarDelta = known(dollarNow) && known(dollarBase?.value) ? dollarNow - dollarBase.value : null;
   const ownState = signalState(known(ownPct), ownPct != null && ownPct < 40);
   const swapState = signalState(known(swapPct), swapPct != null && swapPct > 25);
-  const fundState = signalState(known(fund), fund != null && fund < 0);
+  const fundState = signalState(known(fund), fund != null && fund > 0);
   const privateState = signalState(known(priv), priv != null && priv > LDR_WEEKLY_TL.line);
   const lcrState = signalState(known(lcrNow), lcrNow != null && lcrNow < 100);
   const nsfrState = signalState(known(nsfrNow), nsfrNow != null && nsfrNow < 100);
@@ -87,11 +87,11 @@ export function buildLiquiditySignals(input: LiquiditySignalInput): SectorSignal
       id: "liquidity:tl-deficit", sector: "liquidity", state: fundState,
       title: t("Net central-bank lira funding", "Merkez bankası net TL fonlaması"),
       summary: fundState === "unavailable" ? missing : fundState === "active"
-        ? t("Net CBRT funding is negative under this series' sign convention, indicating a system lira shortage funded at the central bank.", "Bu serinin işaret kuralına göre net TCMB fonlaması negatif; sistemde merkez bankasından karşılanan bir TL açığına işaret ediyor.")
-        : t("Net CBRT funding is not negative under this series' sign convention; the negative-funding condition is not met.", "Bu serinin işaret kuralına göre net TCMB fonlaması negatif değil; negatif fonlama koşulu sağlanmıyor."),
-      criterion: t("Daily net CBRT funding TP.APIFON3 is below zero. In this series, negative values indicate a lira shortage and borrowing from the CBRT; positive values indicate surplus liquidity deposited at the CBRT. Values are converted from TRY million to TRY billion.", "Günlük net TCMB fonlaması TP.APIFON3'ün sıfırın altında olması. Bu seride negatif değer TL açığını ve TCMB'den borçlanmayı; pozitif değer TCMB'ye yatırılan likidite fazlasını gösterir. Değerler milyon TL'den milyar TL'ye dönüştürülür."),
-      rule: "net_cbrt_funding < 0", asOf: funding?.period_date ?? null, cadence: "daily",
-      source: t("TCMB EVDS TP.APIFON3, daily net funding; original series sign convention.", "TCMB EVDS TP.APIFON3, günlük net fonlama; özgün serinin işaret kuralı."), href: "/liquidity#lira-funding",
+        ? t("Net CBRT funding is above zero: the central bank lends banks more lira than it takes back, so the system is short of lira.", "Net TCMB fonlaması sıfırın üstünde: merkez bankası bankalara geri çektiğinden fazla lira veriyor, yani sistemde TL açığı var.")
+        : t("Net CBRT funding is not above zero: the central bank takes back at least as much lira as it lends, so the system is not short of lira.", "Net TCMB fonlaması sıfırın üstünde değil: merkez bankası verdiği kadar veya daha fazla lira geri çekiyor, yani sistemde TL açığı yok."),
+      criterion: t("Daily net CBRT funding TP.APIFON3 is above zero. The series is lira lent to banks minus lira taken back: positive values indicate a shortage borrowed from the CBRT, negative values a surplus placed at the CBRT. Values are converted from TRY million to TRY billion.", "Günlük net TCMB fonlaması TP.APIFON3'ün sıfırın üstünde olması. Seri, bankalara verilen lira eksi geri çekilen liradır: pozitif değer TCMB'den karşılanan açığı, negatif değer TCMB'ye yatırılan fazlayı gösterir. Değerler milyon TL'den milyar TL'ye dönüştürülür."),
+      rule: "net_cbrt_funding > 0", asOf: funding?.period_date ?? null, cadence: "daily",
+      source: t("TCMB EVDS TP.APIFON3, daily net funding: lent minus taken back.", "TCMB EVDS TP.APIFON3, günlük net fonlama: verilen eksi geri çekilen."), href: "/liquidity#lira-funding",
       facts: [fact("net_funding", "Net CBRT funding", "Net TCMB fonlaması", fund, funding?.period_date ?? null, "TRYbn")],
     },
     {
