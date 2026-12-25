@@ -10,7 +10,7 @@
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
-import { PageHeader } from "@/app/components/ui";
+import { ListPage } from "@/app/components/front/ListFront";
 import PipelineFlow from "./PipelineFlow";
 import { getPipelineStatus, type PipelineStatusMap } from "@/app/lib/pipeline-status";
 
@@ -36,13 +36,11 @@ export default async function PipelinePage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8 space-y-8">
-      <PageHeader
-        eyebrow={tx("Data lineage")}
-        title={tx("Pipeline")}
-        description={tx("How data moves end-to-end: external sources → ingestion workflows → Cloudflare D1/R2/KV → dashboard pages. Storage nodes show live row counts & freshness; workflow nodes show their last GitHub Actions run. Drag to rearrange, scroll to zoom, hover a node to trace its connections.")}
-      />
-      <PipelineFlow status={status} />
-    </main>
+    <ListPage
+      crumbs={[{ label: tx("Pipeline") }]}
+      headline={tx("Pipeline")}
+      lede={tx("How data moves end-to-end: external sources → ingestion workflows → Cloudflare D1/R2/KV → dashboard pages. Storage nodes show live row counts & freshness; workflow nodes show their last GitHub Actions run. Drag to rearrange, scroll to zoom, hover a node to trace its connections.")}
+      front={<PipelineFlow status={status} />}
+    />
   );
 }

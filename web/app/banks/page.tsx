@@ -23,9 +23,10 @@ import {
   BANK_GROUP_ORDER,
   isPeerExcluded,
 } from "@/app/lib/bank_names";
-import { Vital } from "@/app/components/desk";
 import { median, quantile } from "@/app/lib/heatmap-normalize";
-import { SectorReport, ReportHeader, SectorMetrics, ReportDirectory, SectorFooter } from "@/app/components/sector-report";
+import { ReportDirectory, SectorFooter } from "@/app/components/sector-report";
+import { ListPage } from "@/app/components/front/ListFront";
+import { createFormatters } from "@/app/lib/chart-format";
 import Register, { type RegisterRow } from "./Register";
 
 export const dynamic = "force-dynamic";
@@ -53,10 +54,10 @@ function quarterLabel(p: string | null | undefined): string {
   return m ? `Q${m[2]} ${m[1]}` : p || "—";
 }
 
-const trn = (v: number) => `₺${(v / 1e9).toFixed(1)}`;
-
 export default async function BanksPage() {
   const tx = await getText();
+  const t = (en: string, tr: string) => (tx.locale === "tr" ? tr : en);
+  const fmt = createFormatters(tx.locale);
   const [summaries, period] = await Promise.all([bankSummaries(), latestCommonPeriod()]);
   const panel = await heatmapPanel();
 
@@ -114,6 +115,7 @@ export default async function BanksPage() {
   const late = rows.filter((r) => r.latest !== through);
   // Medians over the lending banks at the record quarter (null stays missing).
   const medRoe = median(lenders.map((r) => r.roe));
+  const medNim = median(lenders.map((r) => r.nim));
   const medCar = median(lenders.map((r) => r.car));
   const medNpl = median(lenders.map((r) => r.npl));
 
@@ -141,7 +143,7 @@ export default async function BanksPage() {
   });
   // The medians get the same quarters, so all five cells carry a trend.
   const historyPeriods = new Set(history.map(([period]) => period));
-  const medianSeries = (key: "roe" | "npl_ratio" | "car", scale: number) => {
+  const medianSeries = (key: "roe" | "nim" | "npl_ratio" | "car", scale: number) => {
     const byQ = new Map<string, (number | null)[]>();
     for (const r of panel) {
       if (!lenderSet.has(r.bank_ticker) || !historyPeriods.has(r.period)) continue;
@@ -157,82 +159,45 @@ export default async function BanksPage() {
       });
   };
   const roeSeries = medianSeries("roe", 100);
+  const nimSeries = medianSeries("nim", 100);
   const nplSeries = medianSeries("npl_ratio", 100);
   const carSeries = medianSeries("car", 1);
   // The middle half of the field: where a typical bank sits, said once per cell.
   const middleHalf = (xs: (number | null)[], scale: number, d: number) => {
-    const lo = quantile(xs, 0.25);
-    const hi = quantile(xs, 0.75);
-    return lo != null && hi != null
-      ? tx("Middle half of banks: {0}–{1}%.", { 0: (lo * scale).toFixed(d), 1: (hi * scale).toFixed(d) })
-      : null;
+    const lo = quantile(xs, 0.25), hi = quantile(xs, 0.75);
+    if (lo == null || hi == null) return undefined;
+    const [a, b] = [fmt.pct(lo * scale, d), fmt.pct(hi * scale, d)];
+    return t(`Half of the banks are between ${a} and ${b}`, `Bankaların yarısı ${a} ile ${b} arasında`);
   };
+  const share = top5Share != null ? fmt.pct(top5Share, 1) : null;
 
   return (
-    <SectorReport>
-      <ReportHeader
-        crumbs={[{ label: "Banks" }]}
-        title="Banks"
-        record={<>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(quarterLabel(through))}</b>{" · "}{late.length > 0
-          ? tx("{0} of {1} banks have filed it; still on an earlier quarter: {2}", { 0: filed.length, 1: rows.length, 2: late.map((r) => r.name).join(", ") })
-          : tx("all {0} banks have filed it", { 0: rows.length })}</>}
-      />
+    <ListPage
+      crumbs={[{ label: t("Banks", "Bankalar") }]}
+      name={t("Banks", "Bankalar")}
+      headline={share
+        ? t(`The five largest banks hold ${share} of assets`, `En büyük beş bankanın aktiflerdeki payı ${share}`)
+        : t("Banks", "Bankalar")}
+      lede={t(
+        `Every bank with audited quarterly reports, by size, returns, asset quality and capital. The five largest are ${lenders.slice(0, 5).map((r) => r.name).join(", ")}.`,
+        `Denetlenmiş çeyreklik raporu olan her banka; büyüklük, kârlılık, aktif kalitesi ve sermaye. En büyük beşi: ${lenders.slice(0, 5).map((r) => r.name).join(", ")}.`,
+      )}
+      record={<>{tx("Latest data: ")}<b>{tx(quarterLabel(through))}</b>{" · "}{late.length > 0
+        ? tx("{0} of {1} banks have filed it; still on an earlier quarter: {2}", { 0: filed.length, 1: rows.length, 2: late.map((r) => r.name).join(", ") })
+        : tx("all {0} banks have filed it", { 0: rows.length })}</>}
+      cells={[
+        { label: t("Combined assets", "Toplam aktifler"), value: combined > 0 ? fmt.trn(combined / 1e3, 1).replace(" trilyon", " trn") : "—", spark: assetSeries, note: t(`${lenders.length} banks; Takasbank, a clearing house, is left out`, `${lenders.length} banka; takas kurumu Takasbank hariç`) },
+        { label: t("Top-five share", "İlk beşin payı"), value: share ?? "—", spark: shareSeries, note: t("Of the lending banks' assets", "Kredi veren bankaların aktifleri içinde") },
+        { label: t("Return on equity, median", "Özkaynak kârlılığı, medyan"), value: medRoe != null ? fmt.pct(medRoe * 100, 1) : "—", spark: roeSeries, note: middleHalf(lenders.map((r) => r.roe), 100, 1) },
+        { label: t("Net interest margin, median", "Net faiz marjı, medyan"), value: medNim != null ? fmt.pct(medNim * 100, 1) : "—", spark: nimSeries, note: middleHalf(lenders.map((r) => r.nim), 100, 1) },
+        { label: t("NPL ratio, median", "Takipteki kredi, medyan"), value: medNpl != null ? fmt.pct(medNpl * 100, 1) : "—", spark: nplSeries, note: middleHalf(lenders.map((r) => r.npl), 100, 1) },
+        { label: t("Capital adequacy, median", "Sermaye yeterliliği, medyan"), value: medCar != null ? fmt.pct(medCar, 1) : "—", spark: carSeries, note: middleHalf(lenders.map((r) => r.car), 1, 1) },
+      ]}
+    >
 
-
-      {/* The list comes first: a reader looking for a bank finds the box
-          within the first screen; the aggregates follow. */}
       <section id="register" aria-label={tx("All banks")}>
         <Register rows={rows} groups={groups} latest={through} maxPeriods={maxPeriods} youngQuarters={YOUNG_QUARTERS} caption={tx("Ratios at {0}. Group rows show the group’s total assets and its median ratios, so each bank reads against its own peers.", { 0: quarterLabel(record) })} />
       </section>
-
-      <SectorMetrics>
-        <Vital
-          label={tx("Combined assets")}
-          value={combined > 0 ? trn(combined) : "—"}
-          unit="trn"
-          format="trn"
-          decimals={1}
-          series={assetSeries}
-          note={tx("{0} banks' audited quarter-end balance sheets. Takasbank, a clearing house, is left out of every total and median.", { 0: lenders.length })}
-        />
-        <Vital
-          label={tx("Top-5 asset share")}
-          value={top5Share != null ? top5Share.toFixed(1) : "—"}
-          unit="%"
-          format="pct"
-          decimals={1}
-          series={shareSeries}
-          note={tx("{0}.", { 0: lenders.slice(0, 5).map((r) => r.name).join(", ") })}
-        />
-        <Vital
-          label={tx("Median return on equity")}
-          value={medRoe != null ? (medRoe * 100).toFixed(1) : "—"}
-          unit="%"
-          format="pct"
-          decimals={1}
-          series={roeSeries}
-          note={middleHalf(lenders.map((r) => r.roe), 100, 1)}
-        />
-        <Vital
-          label={tx("Median NPL ratio")}
-          value={medNpl != null ? (medNpl * 100).toFixed(2) : "—"}
-          unit="%"
-          format="pct"
-          decimals={2}
-          series={nplSeries}
-          note={middleHalf(lenders.map((r) => r.npl), 100, 2)}
-        />
-        <Vital
-          label={tx("Median capital adequacy")}
-          value={medCar != null ? medCar.toFixed(1) : "—"}
-          unit="%"
-          format="pct"
-          decimals={1}
-          series={carSeries}
-          note={middleHalf(lenders.map((r) => r.car), 1, 1)}
-        />
-      </SectorMetrics>
-
 
       <ReportDirectory
         title="Related"
@@ -243,6 +208,6 @@ export default async function BanksPage() {
         ]}
       />
       <SectorFooter />
-    </SectorReport>
+    </ListPage>
   );
 }

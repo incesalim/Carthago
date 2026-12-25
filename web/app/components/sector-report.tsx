@@ -10,8 +10,10 @@ import styles from "./sector-report.module.css";
 
 export { SectorContents } from "./sector-contents";
 
-export function SectorReport({ children }: { children: ReactNode }) {
-  return <main data-sector-page data-sector-report className={styles.report}>{children}</main>;
+/** `front` lays the page on the front frame's white: the whole page, or only its
+ *  head (wrapped in `data-front-head`) with the body on the cool ground. */
+export function SectorReport({ children, front }: { children: ReactNode; front?: "page" | "head" }) {
+  return <main data-sector-page data-sector-report data-front={front} className={styles.report}>{children}</main>;
 }
 
 export function SectorHeader({ sector, record, observations, asOf }: {

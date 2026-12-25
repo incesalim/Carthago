@@ -6,6 +6,8 @@ import {
   ratingAgency,
   glossKap,
   type ActCategory,
+  groupActs,
+  type ClassifiedRow,
 } from "./kap-actions";
 
 /**
@@ -184,5 +186,21 @@ describe("glossKap", () => {
       "material",
     );
     expect(g).toBe("Bir konu hakkında açıklama");
+  });
+});
+
+describe("groupActs", () => {
+  const row = (id: string, ticker: string, day: string, gloss: string) =>
+    ({ external_id: id, ticker, published_at: `2026-12-${day}`, gloss, category: "capital", title: "", summary: "", url: "" }) as unknown as ClassifiedRow;
+
+  it("puts one bank's repeated act on one row and keeps every filing behind it", () => {
+    const groups = groupActs([
+      row("a", "GARAN", "24", "Share buyback"),
+      row("b", "ISCTR", "23", "Share buyback"),
+      row("c", "GARAN", "22", "Share buyback"),
+      row("d", "GARAN", "21", "Dividend distribution"),
+    ]);
+    expect(groups.map((g) => [g.head.external_id, g.rows.map((r) => r.external_id)]))
+      .toEqual([["a", ["a", "c"]], ["b", ["b"]], ["d", ["d"]]]);
   });
 });

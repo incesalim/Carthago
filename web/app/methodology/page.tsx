@@ -15,6 +15,7 @@ import { localizeMetadata } from "@/i18n/metadata";
 import { useText } from "@/i18n/use-text";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
+import { TextPage } from "@/app/components/front/ListFront";
 import Link from "next/link";
 import { bankSummaries } from "@/app/lib/audit";
 import { BANK_COUNT, PEER_BANK_COUNT } from "@/app/lib/bank_names";
@@ -47,8 +48,8 @@ function Section({ id, title, children }: { id: string; title: string; children:
   const tx = useText();
   return (
     <section id={id} className="border-t border-hair pt-5">
-      <h2 className="mb-2 text-[15px] font-semibold tracking-tight text-foreground">{tx(title)}</h2>
-      <div className="space-y-3 text-[13.5px] leading-relaxed text-foreground">{children}</div>
+      <h2 className="mb-2 text-[20px] font-semibold tracking-tight text-foreground">{tx(title)}</h2>
+      <div className="space-y-3 text-[15px] leading-relaxed text-foreground">{children}</div>
     </section>
   );
 }
@@ -63,13 +64,9 @@ export default async function MethodologyPage() {
     : null;
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-8 lg:px-8 lg:py-10">
-      <header className="mb-6">
-        <h1 className="text-[26px] font-semibold tracking-tight text-foreground">{tx("Methodology")}</h1>
-        <p className="mt-1 text-[12px] text-faint">{tx("How a figure on this site is made")}</p>
-      </header>
+    <TextPage title={tx("Methodology")} note={<>{tx("How a figure on this site is made")}</>}>
 
-      <p className="mb-7 text-[13.5px] leading-relaxed text-foreground">{tx("Every number here is compiled from a published source and computed by code in a")}{" "}
+      <p className="mb-7 text-[15px] leading-relaxed text-foreground">{tx("Every number here is compiled from a published source and computed by code in a")}{" "}
         <a
           href="https://github.com/incesalim/Carthago"
           className="font-semibold text-primary underline-offset-2 hover:underline"
@@ -80,9 +77,9 @@ export default async function MethodologyPage() {
         <Section id="sources" title={tx("Sources")}>
           <p>{tx("Seven public sources, each used for what it actually publishes rather than blended into one series. Market prices are ")}<b>{tx("not")}</b>{tx(" among them: the Borsa İstanbul feed was removed on 2026-08-01 because its provider’s terms forbid redistribution, so this site publishes no share prices, market caps or valuation multiples.")}</p>
           <ScrollX label={tx("Sources table — scrolls horizontally")}>
-            <table className="w-full min-w-[34rem] border-collapse text-[12.5px]">
+            <table className="w-full min-w-[34rem] border-collapse text-[13px]">
               <thead>
-                <tr className="border-b border-border text-left text-[12px] text-faint">
+                <tr className="border-b border-border text-left text-[13px] text-faint">
                   <th scope="col" className="py-1.5 pr-3 font-normal">{tx("Source")}</th>
                   <th scope="col" className="py-1.5 pr-3 font-normal">{tx("What it carries")}</th>
                   <th scope="col" className="py-1.5 font-normal">{tx("Cadence")}</th>
@@ -181,12 +178,12 @@ export default async function MethodologyPage() {
         </Section>
       </div>
 
-      <footer className="mt-9 border-t border-border pt-3 text-[12px] leading-relaxed text-faint">
+      <footer className="mt-9 border-t border-border pt-3 text-[13px] leading-relaxed text-faint">
         <Link href="/data" className="text-primary">{tx("Data and methods")}</Link> ·{" "}
         <Link href="/about" className="text-primary">{tx("About")}</Link> ·{" "}
         <Link href="/privacy" className="text-primary">{tx("Privacy")}</Link> ·{" "}
         <Link href="/" className="text-primary">{tx("Back to the dashboard")}</Link>
       </footer>
-    </div>
+    </TextPage>
   );
 }

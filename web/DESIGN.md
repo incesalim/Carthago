@@ -542,8 +542,16 @@ A data page outside the economy section (`/digital`, `/funds`, `/non-bank`, `/ra
   opening with sentences computed from the series, a chart beside its table, and long
   tables in `FullTable`.
 
+A page whose subject is a list or a tool rather than a measure (`/banks`, `/cross-bank`,
+`/ownership`, `/actions`, `/products`, `/regulation`, `/news`, `/pipeline`, a call
+transcript) opens with `ListPage` (`components/front/ListFront.tsx`): the same dateline and
+type, the page's name over one computed statement, what the page is and how fresh it is
+beside it, and four or six summary figures as a band that does not switch anything. The bank page
+keeps its own opening (`Overview.tsx`) on the same white through `<SectorReport front>`:
+the whole overview, and the head alone on the other tabs. Prose pages (`/data`, `/methodology`, `/about`, `/privacy`) use `TextPage` from the same file.
+
 Do not open a page with `ReportHeader` and a `SectorMetrics` card: that is the older
-frame, and a page that still has it is waiting for this one.
+frame. Only `/lab` and the unpublished `_franchise` still use it.
 
 ## The opening block (designed 2026-11-30, not built)
 

@@ -13,6 +13,7 @@
 import { localizeMetadata } from "@/i18n/metadata";
 import { useText } from "@/i18n/use-text";
 import type { Metadata } from "next";
+import { TextPage } from "@/app/components/front/ListFront";
 import Link from "next/link";
 import ConsentControl from "./ConsentControl";
 
@@ -34,8 +35,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   const tx = useText();
   return (
     <section className="border-t border-hair pt-5">
-      <h2 className="mb-2 text-[15px] font-semibold tracking-tight text-foreground">{tx(title)}</h2>
-      <div className="space-y-3 text-[13.5px] leading-relaxed text-foreground">{children}</div>
+      <h2 className="mb-2 text-[20px] font-semibold tracking-tight text-foreground">{tx(title)}</h2>
+      <div className="space-y-3 text-[15px] leading-relaxed text-foreground">{children}</div>
     </section>
   );
 }
@@ -43,14 +44,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export default function PrivacyPage() {
   const tx = useText();
   return (
-    <div className="mx-auto max-w-3xl px-5 py-8 lg:px-8 lg:py-10">
-      <header className="mb-6">
-        <h1 className="text-[26px] font-semibold tracking-tight text-foreground">{tx("Privacy")}</h1>
-        <p className="mt-1 text-[12px] text-faint">{tx("Last updated ")}{tx(UPDATED)}
-        </p>
-      </header>
+    <TextPage title={tx("Privacy")} note={<>{tx("Last updated ")}{tx(UPDATED)}</>}>
 
-      <p className="mb-7 text-[13.5px] leading-relaxed text-foreground">{tx("Carthago is a public dashboard over Turkish banking-sector data. There are no accounts, no sign-up, no newsletter and no forms — nothing on this site asks you for personal information, and nothing here is sold or shared for advertising. What follows is the complete list of what is nevertheless collected when you visit.")}</p>
+      <p className="mb-7 text-[15px] leading-relaxed text-foreground">{tx("Carthago is a public dashboard over Turkish banking-sector data. There are no accounts, no sign-up, no newsletter and no forms — nothing on this site asks you for personal information, and nothing here is sold or shared for advertising. What follows is the complete list of what is nevertheless collected when you visit.")}</p>
 
       <div className="space-y-6">
         <Section title={tx("Analytics, and your choice")}>
@@ -65,16 +61,16 @@ export default function PrivacyPage() {
         </Section>
 
         <Section title={tx("Cookies")}>
-          <p>{tx("If you decline analytics, this site sets ")}<b className="font-semibold">{tx("no analytics cookies")}</b>{tx(". Accepting sets Google’s (")}<code className="font-mono text-[12px]">_ga</code>{tx(" and related), which is what the choice is about.")}</p>
+          <p>{tx("If you decline analytics, this site sets ")}<b className="font-semibold">{tx("no analytics cookies")}</b>{tx(". Accepting sets Google’s (")}<code className="font-mono text-[13px]">_ga</code>{tx(" and related), which is what the choice is about.")}</p>
           <p>{tx("Choosing English or Turkish saves a language-preference cookie for one year. It contains only en or tr, is sent only to this site, and is independent of analytics consent. Without a saved choice, the site displays Turkish, regardless of your browser’s language preference.")}</p>
-          <p><code className="font-mono text-[12px]">carthago-locale</code></p>
-          <p>{tx("Your answer itself is remembered in your browser’s local storage under a single key, ")}<code className="font-mono text-[12px]">carthago:analytics-consent</code>{tx(". It never leaves your device, contains no identifier, and exists only so you are not asked on every page. Clearing your browser storage forgets it, and the question comes back.")}</p>
-          <p>{tx("One further cookie exists but is not for visitors: an administrative session cookie on ")}<code className="font-mono text-[12px]">/admin</code>{tx(", set only after a password login by the site’s operator.")}</p>
+          <p><code className="font-mono text-[13px]">carthago-locale</code></p>
+          <p>{tx("Your answer itself is remembered in your browser’s local storage under a single key, ")}<code className="font-mono text-[13px]">carthago:analytics-consent</code>{tx(". It never leaves your device, contains no identifier, and exists only so you are not asked on every page. Clearing your browser storage forgets it, and the question comes back.")}</p>
+          <p>{tx("One further cookie exists but is not for visitors: an administrative session cookie on ")}<code className="font-mono text-[13px]">/admin</code>{tx(", set only after a password login by the site’s operator.")}</p>
         </Section>
 
         <Section title={tx("Hosting and logs")}>
           <p>{tx("The site runs on Cloudflare Workers, and the data behind it in Cloudflare D1 and R2. Serving a page necessarily involves Cloudflare processing your IP address and request headers, as any web host does, including for security and abuse prevention. The public read-only API under")}{" "}
-            <code className="font-mono text-[12px]">/api/v1</code>{tx(" uses no cookies and requires no key.")}</p>
+            <code className="font-mono text-[13px]">/api/v1</code>{tx(" uses no cookies and requires no key.")}</p>
         </Section>
 
         <Section title={tx("The mobile app")}>
@@ -87,7 +83,7 @@ export default function PrivacyPage() {
             <li>
               <b className="font-semibold">{tx("A local cache, on your device only.")}</b>{tx(" Screens you have opened are stored on the phone so the app opens instantly and still shows something without a connection. It holds published banking figures, never anything about you, it is never uploaded anywhere, and uninstalling the app deletes it.")}</li>
             <li>
-              <b className="font-semibold">{tx("Requests reach our own server only.")}</b>{tx(" The app talks to ")}<code className="font-mono text-[12px]">carthago.app</code>{tx(" and nowhere else. Those requests are logged the same way this website’s are, described under “Hosting and logs” below. Tapping a news headline opens that publisher’s page in your browser, at which point their privacy policy applies, not ours.")}</li>
+              <b className="font-semibold">{tx("Requests reach our own server only.")}</b>{tx(" The app talks to ")}<code className="font-mono text-[13px]">carthago.app</code>{tx(" and nowhere else. Those requests are logged the same way this website’s are, described under “Hosting and logs” below. Tapping a news headline opens that publisher’s page in your browser, at which point their privacy policy applies, not ours.")}</li>
           </ul>
         </Section>
 
@@ -127,13 +123,13 @@ export default function PrivacyPage() {
               className="font-semibold text-primary underline-offset-2 hover:underline"
               rel="noopener"
             >{tx("open source")}</a>{tx(", the change history of both the code described here and this page itself is public and checkable.")}</p>
-          <p className="text-[12.5px] text-muted-foreground">{tx("This notice describes what the software does. It is not legal advice.")}</p>
+          <p className="text-[13px] text-muted-foreground">{tx("This notice describes what the software does. It is not legal advice.")}</p>
         </Section>
       </div>
 
-      <footer className="mt-9 border-t border-border pt-3 text-[12px] leading-relaxed text-faint">{tx("Every statement above corresponds to code in the public repository ·")}{" "}
+      <footer className="mt-9 border-t border-border pt-3 text-[13px] leading-relaxed text-faint">{tx("Every statement above corresponds to code in the public repository ·")}{" "}
         <Link href="/" className="text-primary">{tx("Back to the dashboard")}</Link>
       </footer>
-    </div>
+    </TextPage>
   );
 }

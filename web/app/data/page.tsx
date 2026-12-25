@@ -15,6 +15,7 @@ import { localizeMetadata } from "@/i18n/metadata";
 import { useText } from "@/i18n/use-text";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
+import { TextPage } from "@/app/components/front/ListFront";
 import Link from "next/link";
 import { getPipelineStatus, type PipelineStatusMap } from "@/app/lib/pipeline-status";
 import { METRICS, type MetricDef } from "@/app/lib/metric-registry";
@@ -62,8 +63,8 @@ function Section({ id, title, children }: { id: string; title: string; children:
   const tx = useText();
   return (
     <section id={id} className="border-t border-hair pt-5">
-      <h2 className="mb-2 text-[15px] font-semibold tracking-tight text-foreground">{tx(title)}</h2>
-      <div className="space-y-3 text-[13.5px] leading-relaxed text-foreground">{children}</div>
+      <h2 className="mb-2 text-[20px] font-semibold tracking-tight text-foreground">{tx(title)}</h2>
+      <div className="space-y-3 text-[15px] leading-relaxed text-foreground">{children}</div>
     </section>
   );
 }
@@ -72,7 +73,7 @@ function Th({ children }: { children: React.ReactNode }) {
   return <th scope="col" className="py-1.5 pr-3 font-normal">{children}</th>;
 }
 
-const HEAD = "border-b border-border text-left text-[12px] text-faint";
+const HEAD = "border-b border-border text-left text-[13px] text-faint";
 const ROW = "border-b border-hair align-top";
 
 interface ApiCoverage {
@@ -112,13 +113,9 @@ export default async function DataPage() {
   const dash = <span className="text-faint">—</span>;
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-8 lg:px-8 lg:py-10">
-      <header className="mb-6">
-        <h1 className="text-[26px] font-semibold tracking-tight text-foreground">{tx("Data and methods")}</h1>
-        <p className="mt-1 text-[12px] text-faint">{tx("Where each number comes from")}</p>
-      </header>
+    <TextPage title={tx("Data and methods")} note={<>{tx("Where each number comes from")}</>}>
 
-      <nav aria-label={tx("On this page")} className="mb-7 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
+      <nav aria-label={tx("On this page")} className="mb-7 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
         <a href="#sources" className={LINK}>{tx("Sources")}</a>
         <a href="#definitions" className={LINK}>{tx("Definitions")}</a>
         <a href="#downloads" className={LINK}>{tx("Downloads and API")}</a>
@@ -129,7 +126,7 @@ export default async function DataPage() {
         <Section id="sources" title="Sources">
           <p>{tx("Each source is used for what it publishes. The latest period is the newest observation held here; last loaded is the date that observation arrived.")}</p>
           <ScrollX label={tx("Sources table — scrolls horizontally")}>
-            <table className="w-full min-w-[36rem] border-collapse text-[12.5px]">
+            <table className="w-full min-w-[36rem] border-collapse text-[13px]">
               <thead>
                 <tr className={HEAD}>
                   <Th>{tx("Source")}</Th>
@@ -157,13 +154,13 @@ export default async function DataPage() {
               </tbody>
             </table>
           </ScrollX>
-          <p className="text-[12.5px] text-muted-foreground">{tx("TÜİK series (CPI detail, national accounts, foreign trade) arrive through TCMB EVDS. Market prices are not published here: the share-price feed was removed because its terms forbid redistribution.")}</p>
+          <p className="text-[13px] text-muted-foreground">{tx("TÜİK series (CPI detail, national accounts, foreign trade) arrive through TCMB EVDS. Market prices are not published here: the share-price feed was removed because its terms forbid redistribution.")}</p>
         </Section>
 
         <Section id="definitions" title="Definitions">
           <p>{tx("The figures that appear on more than one page share one definition. Every chart that shows one of them prints this caption under it, and its home chapter carries the full history and every cut.")}</p>
           <ScrollX label={tx("Definitions table — scrolls horizontally")}>
-            <table className="w-full min-w-[40rem] border-collapse text-[12.5px]">
+            <table className="w-full min-w-[40rem] border-collapse text-[13px]">
               <thead>
                 <tr className={HEAD}>
                   <Th>{tx("Figure")}</Th>
@@ -206,27 +203,27 @@ export default async function DataPage() {
           </p>
           <ul className="ml-4 list-disc space-y-1.5 marker:text-faint">
             <li>
-              <a href="/api/v1" className={`${LINK} font-mono text-[12px]`}>/api/v1</a>{" "}
+              <a href="/api/v1" className={`${LINK} font-mono text-[13px]`}>/api/v1</a>{" "}
               <span className="text-muted-foreground">{tx("the index: endpoints, the series code format and worked examples")}</span>
             </li>
             <li>
-              <a href="/api/v1/categories" className={`${LINK} font-mono text-[12px]`}>/api/v1/categories</a>{" "}
+              <a href="/api/v1/categories" className={`${LINK} font-mono text-[13px]`}>/api/v1/categories</a>{" "}
               <span className="text-muted-foreground">{tx("datasets and bank-group codes")}</span>
             </li>
             <li>
-              <a href="/api/v1/serieList?type=csv" className={`${LINK} font-mono text-[12px]`}>/api/v1/serieList</a>{" "}
+              <a href="/api/v1/serieList?type=csv" className={`${LINK} font-mono text-[13px]`}>/api/v1/serieList</a>{" "}
               <span className="text-muted-foreground">{tx("the series catalogue, as JSON or CSV")}</span>
             </li>
             <li>
-              <code className="font-mono text-[12px] text-foreground">/api/v1/series</code>{" "}
+              <code className="font-mono text-[13px] text-foreground">/api/v1/series</code>{" "}
               <span className="text-muted-foreground">{tx("observations for chosen series codes, as JSON or CSV")}</span>
             </li>
             <li>
-              <a href="/api/v1/openapi.json" className={`${LINK} font-mono text-[12px]`}>/api/v1/openapi.json</a>{" "}
+              <a href="/api/v1/openapi.json" className={`${LINK} font-mono text-[13px]`}>/api/v1/openapi.json</a>{" "}
               <span className="text-muted-foreground">{tx("OpenAPI schema, for Postman, Swagger UI or a client generator")}</span>
             </li>
           </ul>
-          <p className="text-[12.5px] text-muted-foreground">{tx("The data belongs to the institutions that publish it, and reuse stays subject to their terms. Please cite the original source, and Carthago as the distributor.")}</p>
+          <p className="text-[13px] text-muted-foreground">{tx("The data belongs to the institutions that publish it, and reuse stays subject to their terms. Please cite the original source, and Carthago as the distributor.")}</p>
         </Section>
 
         <Section id="methods" title="Method notes">
@@ -234,18 +231,18 @@ export default async function DataPage() {
             {METHOD_NOTES.map((n) => (
               <li key={n.id}>
                 <Link href={`/methodology#${n.id}`} className={LINK}>{tx(n.title)}</Link>
-                <span className="block text-[12.5px] text-muted-foreground">{tx(n.what)}</span>
+                <span className="block text-[13px] text-muted-foreground">{tx(n.what)}</span>
               </li>
             ))}
           </ul>
         </Section>
       </div>
 
-      <footer className="mt-9 border-t border-border pt-3 text-[12px] leading-relaxed text-faint">
+      <footer className="mt-9 border-t border-border pt-3 text-[13px] leading-relaxed text-faint">
         <Link href="/methodology" className="text-primary">{tx("Methodology")}</Link> ·{" "}
         <Link href="/about" className="text-primary">{tx("About")}</Link> ·{" "}
         <Link href="/" className="text-primary">{tx("Back to the dashboard")}</Link>
       </footer>
-    </div>
+    </TextPage>
   );
 }

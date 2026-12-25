@@ -21,13 +21,13 @@
  *
  * Design + rationale: docs/knowledge/regulation-tab-redesign-v4-2026-07-13.md
  */
-import { ReportDirectory, ReportHeader, SectorContents, SectorFooter, SectorGrid, SectorMetrics, SectorPanel, SectorReport, SectorSection } from "@/app/components/sector-report";
+import { ReportDirectory, SectorContents, SectorFooter, SectorGrid, SectorPanel, SectorSection } from "@/app/components/sector-report";
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
 import { latestRegulationBriefing, newsLookupBySourceIds, newsSourceSummary, type NewsItem } from "@/app/lib/news";
-import { Vital } from "@/app/components/desk";
-import { signed } from "@/app/lib/prose";
+import { ListPage, type ListCell } from "@/app/components/front/ListFront";
+import { createFormatters } from "@/app/lib/chart-format";
 import {
   bankNames,
   buildChangelog,
@@ -83,7 +83,6 @@ function longDate(iso: string): string {
   return m ? `${Number(m[3])} ${SHORT[Number(m[2])]} ${m[1]}` : iso;
 }
 const pct = (v: number) => v.toFixed(v % 1 === 0 ? 0 : 2);
-const cap = (v: number) => (v % 1 === 0 ? String(v) : v.toFixed(1));
 
 const LICENCE_LABEL: Record<LicenceKind, string> = {
   operating: "operating licence",
@@ -157,7 +156,7 @@ export default async function RegulationPage() {
     if (!v) return null;
     if (v.state === "agree") {
       return (
-        <span className="ml-1 text-[11px] text-faint" title={tx("DeepSeek read the same figure from the release text ({0}).", { 0: longDate(v.date) })}>
+        <span className="ml-1 text-[13px] text-faint" title={tx("DeepSeek read the same figure from the release text ({0}).", { 0: longDate(v.date) })}>
           {tx("✓ model")}
         </span>
       );
@@ -165,7 +164,7 @@ export default async function RegulationPage() {
     if (v.state === "disagree") {
       return (
         <span
-          className="ml-1 text-[11px] font-semibold text-negative"
+          className="ml-1 text-[13px] font-semibold text-negative"
           title={tx("DeepSeek read a different figure from the release of {0}. The parsed figure is shown and the difference is under review.", { 0: longDate(v.date) })}
         >
           {tx("model reads {0}%", { 0: pct(v.model) })}
@@ -173,7 +172,7 @@ export default async function RegulationPage() {
       );
     }
     return (
-      <span className="ml-1 text-[11px] font-semibold text-warning" title={tx("Read by DeepSeek only, from the release of {0}: every number appears in the text and matches the value in force.", { 0: longDate(v.date) })}>
+      <span className="ml-1 text-[13px] font-semibold text-warning" title={tx("Read by DeepSeek only, from the release of {0}: every number appears in the text and matches the value in force.", { 0: longDate(v.date) })}>
         {tx("model reading")}
       </span>
     );
@@ -252,124 +251,59 @@ export default async function RegulationPage() {
     return k === "rule" || k === "rate";
   })?.published_at.slice(0, 10);
 
+  const t = (en: string, tr: string) => (isTr ? tr : en);
+  const fmt = createFormatters(tx.locale);
+  // "36", "34.50" / "34,50": whole numbers carry no decimals, as the releases print them.
+  const rate = (v: number) => fmt.pct(v, v % 1 === 0 ? 0 : 2);
+  const limit = (v: number) => fmt.pct(v, v % 1 === 0 ? 0 : 1);
+  const spread = (v: number) => {
+    const bp = Math.round((v - corridor!.policy) * 100);
+    const n = `${bp > 0 ? "+" : bp < 0 ? "−" : ""}${Math.abs(bp)}`;
+    return t(`${n} bp from the policy rate`, `Politika faizine göre ${n} baz puan`);
+  };
+  const notStated = t("Not stated in the last release", "Son duyuruda belirtilmedi");
+  const was = (prev: string) => t(`was ${prev}`, `önceki ${prev}`);
+  const cells: ListCell[] = [
+    {
+      label: tx("Policy rate"), value: corridor ? rate(corridor.policy) : "—", href: "#instruments",
+      note: !corridor ? notStated : <>
+        {held > 0 && t(`Held at the last ${held === 1 ? "meeting" : `${held} meetings`}`, held === 1 ? "Son toplantıda sabit tutuldu" : `Son ${held} toplantıda sabit tutuldu`)}
+        {evds && !reconciled && <b className="text-negative"> {t(`EVDS reports ${rate(evds.value)}`, `EVDS ${rate(evds.value)} gösteriyor`)}</b>}
+        {mark(vPolicy)}
+      </>,
+    },
+    { label: tx("O/N lending"), value: lending != null ? rate(lending) : "—", href: "#instruments", note: corridor && lending != null ? <>{spread(lending)}{mark(vLending)}</> : notStated },
+    { label: tx("O/N borrowing"), value: borrowing != null ? rate(borrowing) : "—", href: "#instruments", note: corridor && borrowing != null ? <>{spread(borrowing)}{mark(vBorrowing)}</> : notStated },
+    ...(reserves?.changes.slice(0, 2) ?? []).map((c) => ({
+      label: reserveLabel(c), value: rate(c.next), href: "#instruments",
+      note: <>{t("Reserve ratio, ", "Zorunlu karşılık, ")}{was(rate(c.prev))}{mark(reserveVerdict(reservesRead, c))}</>,
+    })),
+    ...(consumerCap ? [{ label: tx("Consumer loan cap"), value: limit(consumerCap.next), href: "#caps", note: <>{t("Over 8 weeks, ", "8 haftada, ")}{was(limit(consumerCap.prev))}</> }] : []),
+  ];
+  const dayYear = (iso: string) => tx(longDate(iso));
+
   return (
-    <SectorReport>
-      <ReportHeader
-        crumbs={[{ label: "More" }, { label: "Regulation" }]}
-        title={tx("Regulation")}
-        description={tx("The rules the banks work under as they stand today: the policy-rate corridor, reserve requirements and loan growth caps, every change with a link to the instrument that made it, and the regulators' full archive.")}
-        record={
-          <>{tx("In force ")}<b className="font-normal text-foreground">{tx(anchor ? longDate(anchor) : "—")}</b>
-            {lastRule && (
-              <>{tx(" · last rule change ")}<b className="font-normal text-foreground">{tx(shortDate(lastRule))}</b></>
-            )}
-            {reserves?.bindsOn && (
-              <>{tx(bindsAhead ? " · reserve ratios bind " : " · reserve ratios in force since ")}<b className="font-normal text-foreground">{tx(shortDate(reserves.bindsOn))}</b></>
-            )}
-          </>
-        }
-      />
-      <SectorContents sections={[{ id: "overview", label: "The state today" }, { id: "caps", label: "Loan growth caps" }, { id: "changes", label: "What changed" }, { id: "instruments", label: "Policy rate and reserves" }, { id: "in-force", label: "In force" }, { id: "ahead", label: "Ahead" }, { id: "archive", label: "Archive" }]} />
-
-      <SectorMetrics title="The state today">
-        <Vital
-          label={tx("Policy rate")}
-          value={corridor ? pct(corridor.policy) : "—"}
-          unit={corridor ? "%" : undefined}
-          note={
-            corridor ? (
-              <>
-                {held > 0 && <>{tx("Held ")}<b className="font-semibold text-foreground">{tx(held)}{tx(held === 1 ? " meeting" : " meetings")}</b>. </>}
-                {lastChange && <>{tx("Last change ")}{tx(longDate(lastChange.date))}.</>}
-                {evds && !reconciled && (
-                  <span className="font-semibold text-negative">{tx(" EVDS reports ")}{tx(pct(evds.value))}%.</span>
-                )}
-                {mark(vPolicy)}
-              </>
-            ) : (
-              "not stated in the last release"
-            )
-          }
-        />
-        <Vital
-          label={tx("O/N lending")}
-          value={lending != null ? pct(lending) : "—"}
-          unit={lending != null ? "%" : undefined}
-          note={
-            corridor && lending != null ? (
-              <>
-                {/* The lending leg sits above policy by construction, so this is "+" today
-                    — but the sign comes off the number, not the template. */}
-                <b className="font-semibold text-foreground">
-                  {tx(signed(
-                    Math.round((lending - corridor.policy) * 100),
-                    (v) => `${v}bp`,
-                  ))}
-                </b>{" "}{tx("over the policy rate.")}{mark(vLending)}</>
-            ) : (
-              "not stated in the last release"
-            )
-          }
-        />
-        <Vital
-          label={tx("O/N borrowing")}
-          value={borrowing != null ? pct(borrowing) : "—"}
-          unit={borrowing != null ? "%" : undefined}
-          note={
-            borrowing != null && lending != null ? (
-              <>{tx("Corridor")}{" "}
-                <b className="font-semibold text-foreground">
-                  {tx(Math.round((lending - borrowing) * 100))}{tx("bp")}</b>{" "}{tx("wide.")}{mark(vBorrowing)}</>
-            ) : (
-              "not stated in the last release"
-            )
-          }
-        />
-
-        {reserves?.changes.slice(0, 2).map((c) => (
-          <Vital
-            key={c.label}
-            label={reserveLabel(c)}
-            value={pct(c.next)}
-            unit="%"
-            note={
-              <>
-                <span className="font-mono">
-                  <s className="text-faint">{tx(pct(c.prev))}%</s> →{" "}
-                  <b className="font-semibold text-foreground">{tx(pct(c.next))}%</b>
-                </span>
-                {mark(reserveVerdict(reservesRead, c))}
-                {reserves.bindsOn && (
-                  <>
-                    {" "}
-                    {bindsAhead ? (
-                      <span className="font-semibold text-warning">{tx("Binds ")}{tx(longDate(reserves.bindsOn))}.</span>
-                    ) : (
-                      <span className="text-muted-foreground">{tx("In force since ")}{tx(longDate(reserves.bindsOn))}.</span>
-                    )}
-                  </>
-                )}
-              </>
-            }
-          />
-        ))}
-
-        {consumerCap && (
-          <Vital
-            label={tx("Consumer loan cap")}
-            value={cap(consumerCap.next)}
-            unit="%"
-            note={
-              <>
-                <span className="font-mono">
-                  <s className="text-faint">{tx(cap(consumerCap.prev))}%</s> →{" "}
-                  <b className="font-semibold text-foreground">{tx(cap(consumerCap.next))}%</b>
-                </span>{" "}{tx("over 8 weeks. ")}<a href="#caps" className="font-semibold text-primary">{tx("All caps →")}</a>
-              </>
-            }
-          />
-        )}
-      </SectorMetrics>
+    <ListPage
+      crumbs={[{ label: tx("More") }, { label: tx("Regulation") }]}
+      name={tx("Regulation")}
+      headline={!corridor ? tx("Regulation")
+        : lastChange ? t(`The policy rate is ${rate(corridor.policy)}, last changed on ${dayYear(lastChange.date)}`, `Politika faizi ${rate(corridor.policy)}, son değişiklik ${dayYear(lastChange.date)}`)
+        : t(`The policy rate is ${rate(corridor.policy)}`, `Politika faizi ${rate(corridor.policy)}`)}
+      lede={tx("The rules the banks work under as they stand today: the policy-rate corridor, reserve requirements and loan growth caps, every change with a link to the instrument that made it, and the regulators' full archive.")}
+      record={
+        <>{tx("In force ")}<b>{tx(anchor ? longDate(anchor) : "—")}</b>
+          {lastRule && (
+            <>{tx(" · last rule change ")}<b>{tx(shortDate(lastRule))}</b></>
+          )}
+          {reserves?.bindsOn && (
+            <>{tx(bindsAhead ? " · reserve ratios bind " : " · reserve ratios in force since ")}<b>{tx(shortDate(reserves.bindsOn))}</b></>
+          )}
+        </>
+      }
+      cells={cells}
+      bandLabel={t("The state today", "Bugünkü durum")}
+    >
+      <SectorContents front={[{ id: "front-headline", label: "Overview" }]} sections={[{ id: "caps", label: "Loan growth caps" }, { id: "changes", label: "What changed" }, { id: "instruments", label: "Policy rate and reserves" }, { id: "in-force", label: "In force" }, { id: "ahead", label: "Ahead" }, { id: "archive", label: "Archive" }]} />
 
       {/* ── loan growth caps ─────────────────────────────────────────────── */}
       {caps && caps.caps.length > 0 && (
@@ -381,7 +315,7 @@ export default async function RegulationPage() {
                   {["8-week growth limit", "Was", "Now", "Δ"].map((h, i) => (
                     <th
                       key={h}
-                      className={`border-b border-foreground pb-1.5 text-[12px] font-normal text-faint ${
+                      className={`border-b border-foreground pb-1.5 text-[13px] font-normal text-faint ${
                         i === 0 ? "text-left" : "pl-2 text-right"
                       }`}
                     >
@@ -393,30 +327,29 @@ export default async function RegulationPage() {
               <tbody>
                 {caps.caps.map((c) => (
                   <tr key={c.label}>
-                    <td className="border-b border-hair py-1.5 text-[12.5px] font-medium text-foreground">
+                    <td className="border-b border-hair py-1.5 text-[13px] font-medium text-foreground">
                       {tx(c.label)}
                       {mark(capVerdict(c))}
                     </td>
-                    <td className="border-b border-hair py-1.5 pl-2 text-right font-mono text-[11px] tabular-nums text-faint">
-                      <s>{tx(cap(c.prev))}%</s>
+                    <td className="border-b border-hair py-1.5 pl-2 text-right text-[13px] tabular-nums text-faint">
+                      <s>{limit(c.prev)}</s>
                     </td>
-                    <td className="border-b border-hair py-1.5 pl-2 text-right font-mono text-[12.5px] font-semibold tabular-nums text-foreground">
-                      {tx(cap(c.next))}%
+                    <td className="border-b border-hair py-1.5 pl-2 text-right text-[13px] font-semibold tabular-nums text-foreground">
+                      {limit(c.next)}
                     </td>
-                    <td className="border-b border-hair py-1.5 pl-2 text-right font-mono text-[11px] tabular-nums text-muted-foreground">
-                      {tx(c.next > c.prev ? "+" : "−")}
-                      {tx(cap(Math.abs(c.next - c.prev)))}{tx("pp")}</td>
+                    <td className="border-b border-hair py-1.5 pl-2 text-right text-[13px] tabular-nums text-muted-foreground">
+                      {fmt.pp(c.next - c.prev, (c.next - c.prev) % 1 === 0 ? 0 : 1)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
 
             <div>
-              <p className="mb-2 text-[12px] leading-relaxed text-muted-foreground">{tx("The caps apply to a ")}<b className="font-semibold text-foreground">{tx("restricted base")}</b>{tx(": export, investment, agriculture, tradesmen, KOSGEB and CGF loans are exempt, and the limits are enforced ")}<b className="font-semibold text-foreground">{tx("bank by bank")}</b>.
+              <p className="mb-2 text-[13px] leading-relaxed text-muted-foreground">{tx("The caps apply to a ")}<b className="font-semibold text-foreground">{tx("restricted base")}</b>{tx(": export, investment, agriculture, tradesmen, KOSGEB and CGF loans are exempt, and the limits are enforced ")}<b className="font-semibold text-foreground">{tx("bank by bank")}</b>.
               </p>
-              <p className="mb-2 text-[12px] leading-relaxed text-muted-foreground">
+              <p className="mb-2 text-[13px] leading-relaxed text-muted-foreground">
                 <b className="font-semibold text-foreground">{tx("Sector growth below is the pace, not the compliance test.")}</b>{" "}{tx("Commercial balances include the exempt loans, so those panels can run above a cap without any bank breaching it. Consumer general-purpose and vehicle loans have no exemption and come closest.")}</p>
-              <p className="text-[12px] leading-relaxed">
+              <p className="text-[13px] leading-relaxed">
                 <a
                   href={caps.url}
                   target="_blank"
@@ -460,20 +393,20 @@ export default async function RegulationPage() {
         <SectorSection id="changes" title={tx("What changed")} description={tx("{0} rule changes, newest first. Each links to the instrument that made it.", {0: changelog.length})}>
           <div className="rounded-[10px] border border-border bg-card px-5 py-4">
 
-          <div className="border-t-2 border-b border-foreground border-b-hair py-1.5 text-[11.5px] text-muted-foreground">{tx("Summarised from the instruments by an AI model · every claim carries its source ·")}{" "}
-            <span className="mx-0.5 inline-block border border-positive px-1 font-mono text-[11px] font-semibold text-positive">
+          <div className="border-t-2 border-b border-foreground border-b-hair py-1.5 text-[13px] text-muted-foreground">{tx("Summarised from the instruments by an AI model · every claim carries its source ·")}{" "}
+            <span className="mx-0.5 inline-block border border-positive px-1 text-[13px] font-semibold text-positive">
               ✓ {tx(nAgree)}
             </span>{" "}{tx("match the parameter parsed from the instrument ·")}{" "}
-            <span className="mx-0.5 inline-block border border-negative px-1 font-mono text-[11px] font-semibold text-negative">
+            <span className="mx-0.5 inline-block border border-negative px-1 text-[13px] font-semibold text-negative">
               ✗ {tx(nConflict)}
             </span>{" "}
             {tx(nConflict === 1 ? "conflicts" : "conflict")}{tx(" with it")}</div>
 
           {[...byMonth.entries()].map(([ym, items]) => (
             <div key={ym} className="border-b border-border py-3">
-              <h4 className="mb-1.5 text-[12px] font-bold text-foreground">
+              <h4 className="mb-1.5 text-[13px] font-bold text-foreground">
                 {tx(MONTHS[Number(ym.slice(5, 7))])} {tx(ym.slice(0, 4))}
-                <span className="ml-1.5 text-[12px] font-normal text-faint">
+                <span className="ml-1.5 text-[13px] font-normal text-faint">
                   {tx(items.length)}{tx(" change")}{tx(items.length === 1 ? "" : "s")}
                 </span>
               </h4>
@@ -490,19 +423,19 @@ export default async function RegulationPage() {
                       key={`${r.date}-${i}`}
                       className="grid grid-cols-[46px_1fr] items-baseline gap-x-2.5 border-t border-hair py-1.5 sm:grid-cols-[46px_72px_1fr]"
                     >
-                      <span className="font-mono text-[10px] font-semibold whitespace-nowrap text-muted-foreground">
+                      <span className="text-[13px] font-semibold whitespace-nowrap text-muted-foreground">
                         {tx(day)} {tx(mon)}
                       </span>
                       <span
-                        className={`hidden border px-1 py-px text-center text-[12px] font-semibold whitespace-nowrap sm:inline-block ${chip.cls}`}
+                        className={`hidden border px-1 py-px text-center text-[13px] font-semibold whitespace-nowrap sm:inline-block ${chip.cls}`}
                       >
                         {tx(chip.label)}
                       </span>
-                      <span className="col-span-2 text-[12.5px] leading-snug text-foreground sm:col-span-1">
+                      <span className="col-span-2 text-[13px] leading-snug text-foreground sm:col-span-1">
                         {said(r)}
                         {r.agrees && (
                           <span
-                            className="ml-1.5 inline-block border border-positive px-1 font-mono text-[11px] font-semibold whitespace-nowrap text-positive"
+                            className="ml-1.5 inline-block border border-positive px-1 text-[13px] font-semibold whitespace-nowrap text-positive"
                             title={tx("Matches the parameter parsed from the instrument.")}
                           >
                             ✓ {tx(r.agrees)}
@@ -510,7 +443,7 @@ export default async function RegulationPage() {
                         )}
                         {r.conflicts && (
                           <span
-                            className="ml-1.5 inline-block border border-negative px-1 font-mono text-[11px] font-semibold whitespace-nowrap text-negative"
+                            className="ml-1.5 inline-block border border-negative px-1 text-[13px] font-semibold whitespace-nowrap text-negative"
                             title={tx("Conflicts with the parameter parsed from the instrument.")}
                           >
                             ✗ {tx(r.conflicts)}
@@ -520,7 +453,7 @@ export default async function RegulationPage() {
                           href={r.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-0.5 block text-[12px] font-semibold text-primary"
+                          className="mt-0.5 block text-[13px] font-semibold text-primary"
                         >
                           {cited(r)} ↗
                         </a>
@@ -539,13 +472,13 @@ export default async function RegulationPage() {
       <SectorSection id="instruments" title={tx("Policy rate and reserves")}>
       <SectorGrid>
         <SectorPanel
-          title={<>{tx("The policy rate has changed ")}{tx(changes.length)}{tx(" times since ")}{tx(path[0]?.date.slice(0, 4))}</>}
+          title={t(`The policy rate has changed ${changes.length} times since ${path[0]?.date.slice(0, 4)}`, `Politika faizi ${path[0]?.date.slice(0, 4)} yılından beri ${changes.length} kez değişti`)}
           description={tx("The one-week repo auction rate.")}
         >
           <PolicyPath path={path} through={anchor ?? new Date().toISOString().slice(0, 10)} />
-          <div className="mt-2 flex flex-wrap gap-4 border-t border-hair pt-1.5 font-mono text-[11.5px] text-faint">
+          <div className="mt-2 flex flex-wrap gap-4 border-t border-hair pt-1.5 text-[13px] text-faint">
             <span>{tx("Changes ")}<b className="font-semibold text-foreground">{tx(changes.length)}</b></span>
-            {corridor && <span>{tx("Now ")}<b className="font-semibold text-foreground">{tx(pct(corridor.policy))}%</b></span>}
+            {corridor && <span>{tx("Now ")}<b className="font-semibold text-foreground">{rate(corridor.policy)}</b></span>}
             {held > 0 && <span>{tx("Held ")}<b className="font-semibold text-foreground">{tx(held)}{tx(held === 1 ? " meeting" : " meetings")}</b></span>}
           </div>
         </SectorPanel>
@@ -555,16 +488,16 @@ export default async function RegulationPage() {
           description={tx("Required reserves ÷ deposits, weekly: what banks hold, not what the rule states.")}
         >
           <ReserveRatio series={ratios} />
-          <div className="mt-2 flex flex-wrap gap-4 border-t border-hair pt-1.5 font-mono text-[11.5px] text-faint">
+          <div className="mt-2 flex flex-wrap gap-4 border-t border-hair pt-1.5 text-[13px] text-faint">
             {ratios.at(-1)?.fx != null && (
-              <span>{tx("FX ")}<b className="font-semibold text-foreground">{tx(ratios.at(-1)!.fx!.toFixed(1))}%</b></span>
+              <span>{tx("FX ")}<b className="font-semibold text-foreground">{fmt.pct(ratios.at(-1)!.fx!, 1)}</b></span>
             )}
             {ratios.at(-1)?.tl != null && (
-              <span>{tx("TL ")}<b className="font-semibold text-foreground">{tx(ratios.at(-1)!.tl!.toFixed(1))}%</b></span>
+              <span>{tx("TL ")}<b className="font-semibold text-foreground">{fmt.pct(ratios.at(-1)!.tl!, 1)}</b></span>
             )}
             {ratios[0]?.tl != null && (
               <span>{tx("TL in ")}{tx(ratios[0].date.slice(0, 4))}{" "}
-                <b className="font-semibold text-foreground">{tx(ratios[0].tl!.toFixed(2))}%</b>
+                <b className="font-semibold text-foreground">{fmt.pct(ratios[0].tl!, 2)}</b>
               </span>
             )}
           </div>
@@ -578,18 +511,18 @@ export default async function RegulationPage() {
           <div className="grid grid-cols-1 gap-x-8 gap-y-5 rounded-[10px] border border-border bg-card px-5 py-4 sm:grid-cols-2 xl:grid-cols-3">
             {[...sections.entries()].map(([name, items]) => (
               <div key={name}>
-                <h4 className="mb-1 text-[11.5px] font-bold text-foreground">
+                <h4 className="mb-1 text-[13px] font-bold text-foreground">
                   {tx(name)}
-                  <span className="ml-1 font-mono text-[11px] font-normal text-faint">{tx(items.length)}</span>
+                  <span className="ml-1 text-[13px] font-normal text-faint">{tx(items.length)}</span>
                 </h4>
                 <ul>
                   {items.map((r, i) => (
                     <li
                       key={i}
-                      className="border-t border-hair py-1.5 text-[11.5px] leading-snug text-muted-foreground"
+                      className="border-t border-hair py-1.5 text-[13px] leading-snug text-muted-foreground"
                     >
                       {said(r).length > 150 ? `${said(r).slice(0, 148)}…` : said(r)}
-                      <span className="ml-1 font-mono text-[11px] whitespace-nowrap text-faint">
+                      <span className="ml-1 text-[13px] whitespace-nowrap text-faint">
                         {tx(shortDate(r.date))}
                       </span>
                     </li>
@@ -611,11 +544,11 @@ export default async function RegulationPage() {
               },
             ].map((s) => (
               <div key={s.t} className="border-l-2 border-border pl-3">
-                <h4 className="mb-1 text-[11.5px] font-bold text-faint">
+                <h4 className="mb-1 text-[13px] font-bold text-faint">
                   {tx(s.t)}
-                  <span className="ml-1.5 border border-negative px-1 py-px text-[12px] font-semibold text-negative">{tx("no source")}</span>
+                  <span className="ml-1.5 border border-negative px-1 py-px text-[13px] font-semibold text-negative">{tx("no source")}</span>
                 </h4>
-                <p className="text-[11.5px] leading-snug text-faint">
+                <p className="text-[13px] leading-snug text-faint">
                   {tx(s.d)}{tx(" Published in")}{" "}
                   <b className="font-semibold text-muted-foreground">{tx("BDDK Tebliğ / Resmî Gazete")}</b>{tx(". The archive lists the Gazette's banking acts, but their figures are not read yet. Left empty rather than estimated.")}</p>
               </div>
@@ -632,12 +565,12 @@ export default async function RegulationPage() {
             <tbody>
               {bindsAhead && reserves?.bindsOn && (
                 <tr>
-                  <td className="border-b border-hair py-1.5 pr-3 font-mono text-[10.5px] font-semibold whitespace-nowrap text-foreground">
+                  <td className="border-b border-hair py-1.5 pr-3 text-[13px] font-semibold whitespace-nowrap text-foreground">
                     {tx(shortDate(reserves.bindsOn))}
                   </td>
-                  <td className="border-b border-hair py-1.5 text-[12px] text-muted-foreground">
+                  <td className="border-b border-hair py-1.5 text-[13px] text-muted-foreground">
                     <b className="font-semibold text-foreground">{tx("FX reserve ratios")}</b>{tx(" rise to")}{" "}
-                    {tx(reserves.changes.map((c) => `${pct(c.next)}%`).join(" and "))}
+                    {reserves.changes.map((c) => rate(c.next)).join(t(" and ", " ve "))}
                     {reserves.terminated[0] && (
                       <>{tx("; the ")}{tx(pct(reserves.terminated[0].was))}{tx("% additional lira reserve on FX deposits ends")}</>
                     )}
@@ -646,18 +579,18 @@ export default async function RegulationPage() {
                 </tr>
               )}
               <tr>
-                <td className="border-b border-hair py-1.5 pr-3 font-mono text-[10.5px] font-semibold text-foreground">
+                <td className="border-b border-hair py-1.5 pr-3 text-[13px] font-semibold text-foreground">
                   —
                 </td>
-                <td className="border-b border-hair py-1.5 text-[12px] text-muted-foreground">{tx("Next MPC meeting —")}{" "}
+                <td className="border-b border-hair py-1.5 text-[13px] text-muted-foreground">{tx("Next MPC meeting —")}{" "}
                   <b className="font-semibold text-foreground">{tx("the calendar is not held on this site.")}</b>
                 </td>
               </tr>
               <tr>
-                <td className="border-b border-hair py-1.5 pr-3 font-mono text-[10.5px] font-semibold text-foreground">
+                <td className="border-b border-hair py-1.5 pr-3 text-[13px] font-semibold text-foreground">
                   —
                 </td>
-                <td className="border-b border-hair py-1.5 text-[12px] text-muted-foreground">{tx("BDDK board decisions — no announced publication cadence.")}</td>
+                <td className="border-b border-hair py-1.5 text-[13px] text-muted-foreground">{tx("BDDK board decisions — no announced publication cadence.")}</td>
               </tr>
             </tbody>
           </table>
@@ -669,26 +602,26 @@ export default async function RegulationPage() {
               {lic.slice(0, 5).map((r) => (
                 <tr key={r.decision.decisionNo}>
                   <td className="border-b border-hair py-1.5">
-                    <span className="text-[12.5px] font-medium text-foreground">{tx(r.institution)}</span>
+                    <span className="text-[13px] font-medium text-foreground">{tx(r.institution)}</span>
                     <span
-                      className={`ml-1.5 inline-block border px-1 py-px align-[1px] font-mono text-[11.5px] font-semibold ${
+                      className={`ml-1.5 inline-block border px-1 py-px align-[1px] text-[13px] font-semibold ${
                         r.ticker ? "border-border text-muted-foreground" : "border-warning text-warning"
                       }`}
                     >
                       {tx(r.ticker ?? "not yet reporting")}
                     </span>
-                    <span className="block font-mono text-[11.5px] text-faint">
+                    <span className="block text-[13px] text-faint">
                       #{tx(r.decision.decisionNo)} · {tx(LICENCE_LABEL[r.kind])}
                     </span>
                   </td>
-                  <td className="border-b border-hair py-1.5 pl-2 text-right font-mono text-[11.5px] font-semibold whitespace-nowrap tabular-nums text-muted-foreground">
+                  <td className="border-b border-hair py-1.5 pl-2 text-right text-[13px] font-semibold whitespace-nowrap tabular-nums text-muted-foreground">
                     {tx(r.decision.lagDays)}d
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="mt-2 text-[12px] leading-snug text-muted-foreground">{tx("A licence appears here before the bank files its first statement. The lag is the time from the board's decision to its publication.")}</p>
+          <p className="mt-2 text-[13px] leading-snug text-muted-foreground">{tx("A licence appears here before the bank files its first statement. The lag is the time from the board's decision to its publication.")}</p>
         </SectorPanel>
       </SectorGrid>
       </SectorSection>
@@ -723,6 +656,6 @@ export default async function RegulationPage() {
         ]}
       />
       <SectorFooter />
-    </SectorReport>
+    </ListPage>
   );
 }

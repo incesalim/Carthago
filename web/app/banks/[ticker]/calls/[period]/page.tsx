@@ -18,7 +18,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { callDetail, TRANSCRIPT_BANKS } from "@/app/lib/transcripts";
 import { bankDisplayName } from "@/app/lib/bank_names";
-import { Colophon, DeskHeader, SecHead } from "@/app/components/desk";
+import { SecHead } from "@/app/components/desk";
+import { SectorFooter } from "@/app/components/sector-report";
+import { ListPage } from "@/app/components/front/ListFront";
 import { nf } from "@/app/lib/chart-format";
 
 export const dynamic = "force-dynamic";
@@ -69,39 +71,25 @@ export default async function CallTranscriptPage({ params }: Props) {
   if (!call) notFound();
 
   const name = bankDisplayName(ticker);
+  const t = (en: string, tr: string) => (tx.locale === "tr" ? tr : en);
+  const count = (v: number | null) => (v == null ? "—" : nf(v, 0, tx.locale === "tr" ? "tr-TR" : "en-US"));
   const date = fmtDate(call.call_date);
   const unresolved = call.indiscernible_count ?? 0;
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
-      <DeskHeader
-        title={tx("{0} — {1} earnings call", {0: name, 1: fmtPeriod(period)})}
-        record={tx(date ? tx("Call held {0}", {0: date}) : "Call date not stated by the source")}
-        right={
-          <Link href={`/banks/${ticker}`} className="hover:underline">
-            ← {tx(ticker)}
-          </Link>
-        }
-      />
-
-      <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 border-y border-border py-2 font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
-        {call.turn_count != null && <span>{tx(nf(call.turn_count, 0))}{tx(" turns")}</span>}
-        {call.word_count != null && <span>{tx(nf(call.word_count, 0))}{tx(" words")}</span>}
-        {call.speaker_count != null && (
-          <span>{tx(nf(call.speaker_count, 0))}{tx(" speakers")}</span>
-        )}
-        {call.analyst_turn_count != null && (
-          <span>{tx(nf(call.analyst_turn_count, 0))}{tx(" analyst turns")}</span>
-        )}
-        <a
-          href={call.source_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-primary hover:underline"
-        >{tx("source ↗")}</a>
-      </div>
-
-      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{tx("Machine transcription of the bank's own investor call.")}{unresolved > 0 && (
+    <ListPage
+      crumbs={[{ label: t("Banks", "Bankalar"), href: "/banks" }, { label: name, href: `/banks/${ticker}` }, { label: t("Earnings call", "Sonuç toplantısı") }]}
+      name={name}
+      headline={t(`${fmtPeriod(period)} earnings call`, `${period.slice(0, 4)} ${period.slice(5)}. çeyrek sonuç toplantısı`)}
+      record={<>{date ? tx("Call held {0}", { 0: date }) : tx("Call date not stated by the source")}{" · "}<a href={call.source_url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{tx("source ↗")}</a></>}
+      cells={[
+        { label: t("Turns", "Söz alma"), value: count(call.turn_count) },
+        { label: t("Words", "Kelime"), value: count(call.word_count) },
+        { label: t("Speakers", "Konuşmacı"), value: count(call.speaker_count) },
+        { label: t("Analyst turns", "Analistlerin söz alması"), value: count(call.analyst_turn_count) },
+      ]}
+      front={<div className="max-w-[820px]">
+      <p className="mt-6 text-[14px] leading-relaxed text-muted-foreground">{tx("Machine transcription of the bank's own investor call.")}{unresolved > 0 && (
           <>
             {" "}{tx("The source left ")}{tx(nf(unresolved, 0))}{tx(" speaker reference")}{tx(unresolved === 1 ? "" : "s")}{tx(" unresolved in this call, so who asked a given question is not reliable here.")}</>
         )}{" "}{tx("Figures are spoken aloud and transcribed, not extracted — the audited numbers are on the")}{" "}
@@ -113,23 +101,23 @@ export default async function CallTranscriptPage({ params }: Props) {
       <div className="mt-8">
         <SecHead title={tx("Transcript")} meta={tx(call.title ?? undefined)} />
         {call.turns.length === 0 ? (
-          <p className="mt-3 text-xs italic text-muted-foreground">{tx("The stored transcript for this call has no readable turns. Follow the source link above.")}</p>
+          <p className="mt-3 text-[14px] italic text-muted-foreground">{tx("The stored transcript for this call has no readable turns. Follow the source link above.")}</p>
         ) : (
           <div className="mt-4 space-y-6">
-            {call.turns.map((t) => (
-              <article key={t.seq}>
+            {call.turns.map((turn) => (
+              <article key={turn.seq}>
                 <div className="mb-1 flex items-baseline gap-2">
-                  <span className="text-xs font-bold text-foreground">
-                    {tx(t.speaker ?? "Unattributed")}
+                  <span className="text-[14px] font-bold text-foreground">
+                    {tx(turn.speaker ?? "Unattributed")}
                   </span>
-                  {t.role && (
-                    <span className="text-[12px] tracking-wide text-muted-foreground">
-                      {tx(t.role)}
+                  {turn.role && (
+                    <span className="text-[13px] text-muted-foreground">
+                      {tx(turn.role)}
                     </span>
                   )}
                 </div>
-                <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">
-                  {tx(t.text)}
+                <p className="whitespace-pre-line text-[16px] leading-relaxed text-foreground">
+                  {tx(turn.text)}
                 </p>
               </article>
             ))}
@@ -137,7 +125,9 @@ export default async function CallTranscriptPage({ params }: Props) {
         )}
       </div>
 
-      <Colophon />
-    </main>
+      </div>}
+    >
+      <SectorFooter />
+    </ListPage>
   );
 }
