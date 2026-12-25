@@ -1084,11 +1084,12 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   };
 
   return (
-    <SectorReport>
+    <SectorReport front={tab === "desk" ? "page" : "head"}>
       {/* The chapter frame (2026-12-11): the same breadcrumb, title, record
           line and pinned strip as every chapter. The bank's views are the
           strip's tabs, the chart period sits at its right end, and the name is
           printed once (the logo beside the title said it a second time). */}
+      <div data-front-head>
       <ReportHeader
         crumbs={[{ label: "Banks", href: "/banks" }, { label: bankDisplayName(ticker) }]}
         title={bankDisplayName(ticker)}
@@ -1108,6 +1109,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         </>}
       />
       <BankTabs ticker={ticker} active={tab} hide={hiddenTabs} query={finQuery} controls={tab === "desk" ? undefined : <GlobalRangeSelector compact />} />
+      </div>
 
       {/* ══ THE DESK ═══════════════════════════════════════════════════════
           The brief: who this bank is, where it stands in the field, what moved,

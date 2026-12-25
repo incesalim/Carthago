@@ -546,11 +546,12 @@ A page whose subject is a list or a tool rather than a measure (`/banks`, `/cros
 `/ownership`, `/actions`, `/products`, `/regulation`, `/news`, `/pipeline`, a call
 transcript) opens with `ListPage` (`components/front/ListFront.tsx`): the same dateline and
 type, the page's name over one computed statement, what the page is and how fresh it is
-beside it, and four or six summary figures as a band that does not switch anything. Prose
-pages (`/data`, `/methodology`, `/about`, `/privacy`) use `TextPage` from the same file.
+beside it, and four or six summary figures as a band that does not switch anything. The bank page
+keeps its own opening (`Overview.tsx`) on the same white through `<SectorReport front>`:
+the whole overview, and the head alone on the other tabs. Prose pages (`/data`, `/methodology`, `/about`, `/privacy`) use `TextPage` from the same file.
 
 Do not open a page with `ReportHeader` and a `SectorMetrics` card: that is the older
-frame. Only `/lab`, the unpublished `_franchise` and the bank page's fallback views still use it.
+frame. Only `/lab` and the unpublished `_franchise` still use it.
 
 ## The opening block (designed 2026-11-30, not built)
 
