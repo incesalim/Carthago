@@ -5,7 +5,7 @@
  */
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState, type ReactNode } from "react";
-import { Image, Pressable, StyleSheet, Text as RNText, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { Image, Pressable, StyleSheet, Text as RNText, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 
 import { API_BASE } from "../api/client";
 import { useTheme } from "../theme";
@@ -20,6 +20,15 @@ export function useTone(tone: Tone): string {
     warning: colors.warning, negative: colors.negative, inverse: colors.card,
   }[tone];
 }
+
+/** Reader-set text size is honoured up to this; past it a figure column breaks. */
+const MAX_TEXT = 1.3;
+
+/**
+ * How much larger than designed text is on this phone, 1 to 1.3. Any width or
+ * height that has to hold text is multiplied by it; a fixed one cuts the text.
+ */
+export const useGrow = () => Math.min(MAX_TEXT, Math.max(1, useWindowDimensions().fontScale));
 
 /** All text. `tabular` for anything that lines up in a column or changes in place. */
 export function Text({
@@ -37,8 +46,7 @@ export function Text({
     <RNText
       numberOfLines={numberOfLines}
       aria-hidden={hidden}
-      // Reader-set text size is honoured up to 1.3x; past that a figure column breaks.
-      maxFontSizeMultiplier={1.3}
+      maxFontSizeMultiplier={MAX_TEXT}
       style={[
         {
           color, fontFamily: font[weight], fontSize: s,
@@ -141,7 +149,7 @@ export function LinkRow({ children, onPress }: { children: string; onPress: () =
   const { colors, space } = useTheme();
   return (
     <Tap role="link" onPress={onPress} style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-      <Text weight="medium" tone="primary">{children}</Text>
+      <Text weight="medium" tone="primary" style={{ flexShrink: 1 }}>{children}</Text>
       <Ionicons name="arrow-forward" size={16} color={colors.primary} />
     </Tap>
   );

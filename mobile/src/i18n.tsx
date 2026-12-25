@@ -36,7 +36,7 @@ const en = {
   runText: (n: number, unit: string, up: boolean) => `${n} ${unit} ${up ? "up" : "down"} in a row`,
   chartHint: "Drag across the chart to read any period.",
   sector: {
-    dataMonth: (m: string) => `Data for ${m}`, measures: "Six measures", moved: "Who moved?",
+    dataFor: (p: string) => `Data for ${p}`, measures: "Six measures", moved: "Who moved?",
     movedSub: (metric: string, date: string) => `${metric}. By bank group, ${date} against a year earlier.`,
     before: "A year earlier", now: "Latest", sectorLine: "Sector", movedNote: "BDDK's published group totals. Groups overlap and do not add up to the sector.",
     others: "Other findings", ahead: "Coming up", aheadNote: "Dates marked ~ are estimated from past release timing.",
@@ -69,7 +69,7 @@ const en = {
   economy: { title: "Economy", note: "Monthly averages for rates and the lira; the current month covers the days so far." },
   news: {
     title: "News", all: "All", official: "Authorities", kap: "KAP", today: "Today", yesterday: "Yesterday", empty: "Nothing here in the latest lines.",
-    briefing: "Regulation in force", briefingSub: (n: number, ago: string) => `${n} rules, updated ${ago}`,
+    briefing: "Regulation in force", briefingSub: (n: number, ago: string) => `${n} rules, updated ${ago}`, updated: (ago: string) => `Updated ${ago}`,
     briefingBy: (n: number, date: string) => `Summarised by an AI model from ${n} official texts on ${date}. Check the source text before relying on it.`,
     source: "Official sources only: KAP, TCMB, BDDK.",
   },
@@ -91,7 +91,7 @@ const tr: typeof en = {
   runText: (n, unit, up) => `${n} ${unit} üst üste ${up ? "yükseliş" : "düşüş"}`,
   chartHint: "Herhangi bir dönemi okumak için parmağınızı grafikte gezdirin.",
   sector: {
-    dataMonth: (m) => `${m} verisi`, measures: "Altı gösterge", moved: "Kim ayrıştı?",
+    dataFor: (p) => `${p} verisi`, measures: "Altı gösterge", moved: "Kim ayrıştı?",
     movedSub: (metric, date) => `${metric}. Banka gruplarına göre, ${date} ve bir yıl öncesi.`,
     before: "Bir yıl önce", now: "Güncel", sectorLine: "Sektör", movedNote: "BDDK'nın yayımladığı grup toplamları. Gruplar kesişir; toplamları sektörü vermez.",
     others: "Diğer bulgular", ahead: "Takvim", aheadNote: "~ işaretli tarihler geçmiş yayın zamanlarından tahmin edilir.",
@@ -124,7 +124,7 @@ const tr: typeof en = {
   economy: { title: "Ekonomi", note: "Faiz ve kur aylık ortalamadır; içinde bulunulan ay, şimdiye kadarki günleri kapsar." },
   news: {
     title: "Haberler", all: "Tümü", official: "Resmî kurumlar", kap: "KAP", today: "Bugün", yesterday: "Dün", empty: "Son satırlarda bu türden haber yok.",
-    briefing: "Yürürlükteki düzenlemeler", briefingSub: (n, ago) => `${n} kural, ${ago} güncellendi`,
+    briefing: "Yürürlükteki düzenlemeler", briefingSub: (n, ago) => `${n} kural, ${ago} güncellendi`, updated: (ago) => `${ago.charAt(0).toLocaleUpperCase("tr")}${ago.slice(1)} güncellendi`,
     briefingBy: (n, date) => `${n} resmî metinden bir yapay zekâ modeli tarafından özetlendi (${date}). Dayanak almadan önce kaynak metne bakın.`,
     source: "Yalnızca resmî kaynaklar: KAP, TCMB, BDDK.",
   },

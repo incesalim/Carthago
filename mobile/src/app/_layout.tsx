@@ -10,6 +10,7 @@ import { FamiljenGrotesk_400Regular } from "@expo-google-fonts/familjen-grotesk/
 import { FamiljenGrotesk_500Medium } from "@expo-google-fonts/familjen-grotesk/500Medium";
 import { FamiljenGrotesk_600SemiBold } from "@expo-google-fonts/familjen-grotesk/600SemiBold";
 import { useFonts } from "expo-font";
+import { NavigationBar } from "expo-navigation-bar";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
@@ -45,6 +46,8 @@ export default function RootLayout() {
         <ThemeProvider>
           <LocaleProvider>
             <StatusBar style={isDark ? "light" : "dark"} />
+            {/* The phone's own bottom buttons follow a theme change while the app is open. */}
+            <NavigationBar style={isDark ? "light" : "dark"} />
             <CompatibilityGate>
               <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.card } }} />
             </CompatibilityGate>

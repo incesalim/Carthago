@@ -13,7 +13,7 @@ import type { BankDetail, BankPeers, PeerMetric } from "../../api/types";
 import { useResource } from "../../api/use-resource";
 import { PeerStrip, StackBar, TimeChart } from "../../components/charts";
 import { BackBar, Dateline, Pending, Screen } from "../../components/screen";
-import { BankMark, BigFigure, Hairline, LinkRow, Row, Section, Tap, Text } from "../../components/ui";
+import { BankMark, BigFigure, Hairline, LinkRow, Row, Section, Tap, Text, useGrow } from "../../components/ui";
 import { useI18n } from "../../i18n";
 import { useTheme } from "../../theme";
 
@@ -23,6 +23,8 @@ export default function BankScreen() {
   const params = useLocalSearchParams<{ ticker: string; name?: string }>();
   const ticker = String(params.ticker ?? "").toUpperCase();
   const { data, error, refreshing, cachedAt, refresh } = useResource<BankDetail>(endpoints.bank(ticker));
+  const g = useGrow();
+  const loansW = 88 + 33 * (g - 1), provisionsW = 64 + 70 * (g - 1);
   const scroll = useRef<ScrollView>(null);
   const [sel, setSel] = useState<string | null>(null);
 
@@ -56,8 +58,8 @@ export default function BankScreen() {
               </View>
               <View style={{ flexDirection: "row", gap: space.sm }}>
                 <Text size={13} tone="faint" style={{ flex: 1 }}>{""}</Text>
-                <Text size={13} tone="faint" style={{ width: 88, textAlign: "right" }}>{t.bank.balance}</Text>
-                <Text size={13} tone="faint" style={{ width: 64, textAlign: "right" }}>{t.bank.coverage}</Text>
+                <Text size={13} tone="faint" style={{ width: loansW, textAlign: "right" }}>{t.bank.balance}</Text>
+                <Text size={13} tone="faint" style={{ width: provisionsW, textAlign: "right" }}>{t.bank.coverage}</Text>
               </View>
               {[[s.stage1, s.coverage1, colors.context], [s.stage2, s.coverage2, colors.data], [s.stage3, s.coverage3, colors.negative]].map(([v, c, color], i) => (
                 <View key={i}>
@@ -65,16 +67,16 @@ export default function BankScreen() {
                   <View style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: space.sm }}>
                     <View style={{ width: 11, height: 11, borderRadius: 3, backgroundColor: color as string }} />
                     <Text leading={1.3} style={{ flex: 1 }}>{t.bank.stage[i]}</Text>
-                    <Text weight="semibold" tabular style={{ width: 88, textAlign: "right" }}>{f.tlShort(v as number | null)}</Text>
-                    <Text tabular style={{ width: 64, textAlign: "right" }}>{f.pct(c as number | null, 1)}</Text>
+                    <Text weight="semibold" tabular style={{ width: loansW, textAlign: "right" }}>{f.tlShort(v as number | null)}</Text>
+                    <Text tabular style={{ width: provisionsW, textAlign: "right" }}>{f.pct(c as number | null, 1)}</Text>
                   </View>
                 </View>
               ))}
               <Hairline strong />
               <View style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: space.sm }}>
                 <Text weight="medium" style={{ flex: 1 }}>{t.bank.total}</Text>
-                <Text weight="semibold" tabular style={{ width: 88, textAlign: "right" }}>{f.tlShort(s.total)}</Text>
-                <View style={{ width: 64 }} />
+                <Text weight="semibold" tabular style={{ width: loansW, textAlign: "right" }}>{f.tlShort(s.total)}</Text>
+                <View style={{ width: provisionsW }} />
               </View>
             </Section>
           ) : null}
@@ -151,6 +153,7 @@ function Hero({ m, peers }: { m: PeerMetric; peers: BankPeers }) {
 }
 
 function Among({ peers, sel, onPick }: { peers: BankPeers; sel: string; onPick: (k: string) => void }) {
+  const g = useGrow();
   const { colors, space } = useTheme();
   const { l, t, f } = useI18n();
   const key = (mark: ReactNode, text: string) => <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>{mark}<Text size={13} tone="muted">{text}</Text></View>;
@@ -178,7 +181,7 @@ function Among({ peers, sel, onPick }: { peers: BankPeers; sel: string; onPick: 
               </View>
               <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, marginTop: 2 }}>
                 <PeerStrip field={r.field} value={r.value} lo={r.lo} hi={r.hi} q1={r.q1} q3={r.q3} median={r.median} log={r.log} />
-                <Text size={13} tone="muted" tabular style={{ width: l === "tr" ? 112 : 58, textAlign: "right" }}>{t.bank.rank(r.rank, r.n)}</Text>
+                <Text size={13} tone="muted" tabular numberOfLines={1} style={{ width: (l === "tr" ? 112 : 58) * g, textAlign: "right" }}>{t.bank.rank(r.rank, r.n)}</Text>
               </View>
             </Pressable>
           </View>

@@ -40,6 +40,8 @@ make them.
   a column or changes in place takes `tabular`.
 - Every string goes in both languages in `src/i18n.tsx`; numbers and dates go
   through `useI18n().f`.
+- A fixed width or height that holds text is multiplied by `useGrow()` (the reader's
+  text size, up to 1.3). A bare number there cuts the text on a phone set to large.
 - `null` renders as an em dash, never `0`. A missing disclosure and a disclosed
   zero are different facts.
 - `colors.primary` marks what navigates or is selected; `colors.data` is the
@@ -128,4 +130,4 @@ iOS needs macOS + Xcode, so it cannot be built here at all. The CI Metro bundle
 covers both platforms' JS, which is the part that can break from this repo.
 
 ## Not built yet
-No store submission, no push notifications, no watchlist. See docs/PROJECT_STATE.md § "Mobile app" for what that would take.
+No push notifications, no watchlist, nothing on the App Store. See docs/PROJECT_STATE.md § "Mobile app" for what that would take.

@@ -12,7 +12,7 @@ import { endpoints } from "../../api/client";
 import type { NewsEntry, NewsFeed } from "../../api/types";
 import { useResource } from "../../api/use-resource";
 import { Dateline, Pending, Screen, Title } from "../../components/screen";
-import { BankMark, Hairline, Section, Segmented, Tap, Text } from "../../components/ui";
+import { BankMark, Hairline, Section, Segmented, Tap, Text, useGrow } from "../../components/ui";
 import { useI18n } from "../../i18n";
 import { useTheme } from "../../theme";
 
@@ -67,6 +67,7 @@ export default function NewsScreen() {
 const SOURCE: Record<string, string> = { kap: "KAP", tcmb: "TCMB", tcmb_data: "TCMB", bddk: "BDDK" };
 
 function Line({ x }: { x: NewsEntry }) {
+  const g = useGrow();
   const { space } = useTheme();
   const { l, f } = useI18n();
   const title = l === "en" && x.titleEn ? x.titleEn : x.title;
@@ -75,7 +76,7 @@ function Line({ x }: { x: NewsEntry }) {
   const bank = x.tickers?.length === 1 ? x.tickers[0] : null;
   return (
     <Tap role="link" onPress={() => void WebBrowser.openBrowserAsync(x.url)} style={{ flexDirection: "row", gap: space.md, paddingVertical: space.md }}>
-      <View style={{ width: 44 }}>
+      <View style={{ width: 44 * g }}>
         <Text size={14} tone="muted" tabular leading={1.5}>{x.hasTime === false ? "" : f.time(x.publishedAt)}</Text>
       </View>
       <View style={{ flex: 1 }}>

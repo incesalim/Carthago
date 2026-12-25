@@ -21,7 +21,7 @@ export default function BriefingScreen() {
     <Screen tabs={false} refreshing={refreshing} onRefresh={refresh} bar={<BackBar><Text size={type.heading} weight="semibold" numberOfLines={1}>{t.news.briefing}</Text></BackBar>}>
       {!data ? <Pending error={error} onRetry={refresh} /> : !b ? <Text tone="muted" style={{ paddingVertical: space.xl }}>{t.noData}</Text> : (
         <>
-          <Dateline cachedAt={cachedAt} error={error}>{f.ago(b.generatedAt)}</Dateline>
+          <Dateline cachedAt={cachedAt} error={error}>{t.news.updated(f.ago(b.generatedAt))}</Dateline>
           <Text tone="muted" style={{ marginTop: space.xs }}>{t.news.briefingBy(b.itemCount, f.period(b.generatedAt.slice(0, 10)))}</Text>
           {b.categories.map((c) => (
             <Section key={c.name} title={l === "tr" ? c.nameTr ?? c.name : c.name} style={{ marginTop: 32 }}>
