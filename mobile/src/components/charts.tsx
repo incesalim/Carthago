@@ -18,7 +18,7 @@ import Svg, { Circle, Line, Path, Rect } from "react-native-svg";
 import type { WirePoint } from "../api/types";
 import { useI18n } from "../i18n";
 import { useTheme } from "../theme";
-import { Text } from "./ui";
+import { Text, useGrow } from "./ui";
 
 type Pt = { x: number; y: number };
 
@@ -55,7 +55,7 @@ export interface Band { t: string; lo: number | null; mid: number | null; hi: nu
  * (inflation) or the peers' median, drawn dashed; `bands` is their middle half.
  */
 export function TimeChart({
-  points, otherLabel, other, bands, threshold, run, yearAgo, value, tick, height = 200, label,
+  points, otherLabel, other, bands, threshold, run, yearAgo, value, tick, height: plot = 200, label,
 }: {
   points: WirePoint[];
   other?: (number | null)[];
@@ -73,11 +73,16 @@ export function TimeChart({
 }) {
   const { colors, type } = useTheme();
   const { f } = useI18n();
+  const g = useGrow();
   const [width, setWidth] = useState(0);
   const [at, setAt] = useState<number | null>(null);
 
   const n = points.length;
-  const top = 26, bottom = 22, right = 8;
+  const top = 26 * g, bottom = 22 * g, right = 8;
+  // With larger text two readings may need a second line; it is reserved, not grown into.
+  const readout = 24 * g * (other && g > 1.05 ? 2 : 1);
+  // Larger text takes its room from outside the plot, not from the plot.
+  const height = plot + 48 * (g - 1);
   const m = useMemo(() => {
     const all = [
       ...points.map((p) => p.v), ...(other ?? []), ...(bands ?? []).flatMap((b) => [b.lo, b.hi]),
@@ -89,7 +94,7 @@ export function TimeChart({
   }, [points, other, bands, threshold]);
 
   const labels = m.any ? m.at.map((v) => tick(v, m.dp)) : [];
-  const left = Math.max(24, ...labels.map((s) => s.length * 8 + 12));
+  const left = Math.max(24, ...labels.map((s) => s.length * 8 * g + 12));
   const plotW = Math.max(0, width - left - right), plotH = height - top - bottom;
   const y0 = m.at[0] ?? 0, y1 = m.at[m.at.length - 1] ?? 1;
   const X = (i: number) => left + (n > 1 ? (i / (n - 1)) * plotW : plotW);
@@ -103,7 +108,7 @@ export function TimeChart({
   const yearIdx = yearAgo ? points.findIndex((p) => p.t === yearAgo) : -1;
   const years = points.flatMap((p, i) => (i > 0 && yearOf(p.t) !== yearOf(points[i - 1].t) ? [i] : []));
   // Every year where there is room for its name, otherwise every second one.
-  const every = years.length > 1 && (years[1] - years[0]) / Math.max(1, n - 1) * plotW < 34 ? 2 : 1;
+  const every = years.length > 1 && (years[1] - years[0]) / Math.max(1, n - 1) * plotW < 34 * g ? 2 : 1;
 
   const read = (x: number) => {
     if (!plotW || n < 2) return;
@@ -113,7 +118,7 @@ export function TimeChart({
   const pan = Gesture.Pan().runOnJS(true).activeOffsetX([-6, 6]).failOffsetY([-10, 10])
     .onStart((e) => read(e.x)).onUpdate((e) => read(e.x)).onFinalize(() => setAt(null));
 
-  if (!m.any) return <View style={{ height: height + 24 }} />;
+  if (!m.any) return <View style={{ height: height + readout }} />;
 
   const bandPath = bands ? segments(bands).map((seg) => {
     const up = seg.map((i) => `${X(i).toFixed(1)} ${Y(bands[i].hi!).toFixed(1)}`);
@@ -123,8 +128,8 @@ export function TimeChart({
 
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={label}>
-      <View aria-hidden style={{ height: 24, flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <Text size={type.small} tone="muted" tabular numberOfLines={1} style={{ minWidth: 76 }}>{f.period(points[shown]?.t)}</Text>
+      <View aria-hidden style={{ height: readout, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12 }}>
+        <Text size={type.small} tone="muted" tabular numberOfLines={1} style={{ minWidth: 76 * g }}>{f.period(points[shown]?.t)}</Text>
         <Key color={colors.data} swatch={!!other} value={value(points[shown]?.v ?? null)} />
         {other ? <Key color={colors.faint} swatch dashed name={otherLabel} value={value(other[shown] ?? null)} /> : null}
       </View>
@@ -145,11 +150,11 @@ export function TimeChart({
                 {points[shown]?.v != null ? <Circle cx={X(shown)} cy={Y(points[shown].v!)} r={5} fill={colors.data} stroke={colors.card} strokeWidth={2} /> : null}
               </Svg>
               {/* Axis text is laid out by the platform, not by SVG, so it keeps the app's face on both systems. */}
-              {m.at.map((v, i) => <Tick key={v} left={0} width={left - 6} top={Y(v) - 8} align="right">{labels[i]}</Tick>)}
-              {years.map((i, k) => (years.length - 1 - k) % every === 0 && X(i) < width - 20
-                ? <Tick key={i} left={X(i) - 20} width={40} top={height - 17} align="center">{yearOf(points[i].t)}</Tick> : null)}
+              {m.at.map((v, i) => <Tick key={v} left={0} width={left - 6} top={Y(v) - 8 * g} align="right">{labels[i]}</Tick>)}
+              {years.map((i, k) => (years.length - 1 - k) % every === 0 && X(i) < width - 20 * g
+                ? <Tick key={i} left={X(i) - 20 * g} width={40 * g} top={height - 17 * g} align="center">{yearOf(points[i].t)}</Tick> : null)}
               {run && runAt >= 0 ? <RunLabel text={run.text} x0={X(runAt)} x1={X(last)} left={left} right={width - right} /> : null}
-              {m.near != null && threshold ? <Tick left={left + 4} width={plotW} top={Y(m.near) - 17} align="left">{`${threshold.label} ${tick(threshold.v, 0)}`}</Tick> : null}
+              {m.near != null && threshold ? <Tick left={left + 4} width={plotW} top={Y(m.near) - 17 * g} align="left">{`${threshold.label} ${tick(threshold.v, 0)}`}</Tick> : null}
             </>
           ) : null}
         </View>

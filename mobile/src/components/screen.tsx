@@ -25,7 +25,7 @@ export function Screen({ bar, children, refreshing, onRefresh, scroll, sticky, t
   scroll?: RefObject<ScrollView | null>;
   /** Indices of direct children that stay under the bar while the rest scrolls. */
   sticky?: number[];
-  /** False on a pushed screen, where no tab bar covers the bottom inset. */
+  /** False on a pushed screen, where no tab bar covers the bottom inset and text would run under the phone's own buttons. */
   tabs?: boolean;
 }) {
   const { colors, space } = useTheme();
@@ -33,13 +33,13 @@ export function Screen({ bar, children, refreshing, onRefresh, scroll, sticky, t
   const own = useRef<ScrollView>(null);
   const [moved, setMoved] = useState(false);
   return (
-    <View style={{ flex: 1, backgroundColor: colors.card, paddingTop: insets.top }}>
+    <View style={{ flex: 1, backgroundColor: colors.card, paddingTop: insets.top, paddingBottom: tabs ? 0 : insets.bottom }}>
       <View style={{ height: 52, paddingHorizontal: space.gutter, flexDirection: "row", alignItems: "center" }}>{bar}</View>
       <Hairline strong style={{ opacity: moved && !sticky ? 1 : 0 }} />
       <ScrollView
         ref={scroll ?? own}
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: (tabs ? 0 : insets.bottom) + 40 }}
+        contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: 40 }}
         stickyHeaderIndices={sticky}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -88,7 +88,7 @@ export function Dateline({ children, cachedAt, error }: { children: string; cach
   const saved = cachedAt != null ? t.cached(f.ago(cachedAt)) : null;
   return (
     <View style={{ minHeight: 24, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md }}>
-      <Text size={type.small} tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>{children}</Text>
+      <Text size={type.small} tone="muted" numberOfLines={saved || error ? 1 : 2} style={{ flexShrink: 1 }}>{children}</Text>
       {saved || error ? <Text size={type.small} tone="warning" numberOfLines={1}>{saved ?? t.offline}</Text> : null}
     </View>
   );

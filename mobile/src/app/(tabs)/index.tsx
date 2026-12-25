@@ -13,7 +13,7 @@ import { useResource } from "../../api/use-resource";
 import { RangeDots } from "../../components/charts";
 import { FindingLead } from "../../components/finding";
 import { Dateline, Pending, Screen } from "../../components/screen";
-import { Hairline, LinkRow, Section, Tap, Text } from "../../components/ui";
+import { Hairline, LinkRow, Section, Tap, Text, useGrow } from "../../components/ui";
 import { useI18n } from "../../i18n";
 import { useTheme } from "../../theme";
 
@@ -33,7 +33,7 @@ export default function SectorScreen() {
     <Screen bar={<Brand />} scroll={scroll} refreshing={refreshing} onRefresh={refresh}>
       {!data ? <Pending error={error} onRetry={refresh} /> : (
         <>
-          <Dateline cachedAt={cachedAt} error={error}>{front ? t.sector.dataMonth(f.monthLong(front.month)) : t.noData}</Dateline>
+          <Dateline cachedAt={cachedAt} error={error}>{m?.last ? t.sector.dataFor(m.freq === "M" ? f.monthLong(m.last.t) : f.period(m.last.t)) : t.noData}</Dateline>
           {m ? <FindingLead finding={m} /> : null}
           {m ? <Grid all={all} sel={m.id} onPick={pick} /> : null}
           {m && m.groups.length > 0 ? (
@@ -107,6 +107,7 @@ const SECTOR = "sector";
 /** The sector first, then the groups by how far they moved in a year. */
 function Groups({ m }: { m: Finding }) {
   const { colors, space } = useTheme();
+  const wider = 60 * (useGrow() - 1);
   const { l, t, f } = useI18n();
   const groups = m.groups.filter((g) => g.id !== SECTOR).sort((a, b) => b.change - a.change || a.label[l].localeCompare(b.label[l]));
   const rows = [
@@ -126,9 +127,9 @@ function Groups({ m }: { m: Finding }) {
         <View key={r.id}>
           {i ? <Hairline /> : null}
           <View style={{ minHeight: 54, flexDirection: "row", alignItems: "center", gap: space.md }}>
-            <Text size={14} weight={r.id === SECTOR ? "semibold" : "regular"} leading={1.25} style={{ width: 96 }}>{r.label}</Text>
+            <Text size={14} weight={r.id === SECTOR ? "semibold" : "regular"} leading={1.25} style={{ width: 96 + wider }}>{r.label}</Text>
             <RangeDots prior={r.prior} now={r.now} lo={lo} hi={hi} lead={r.id === SECTOR} />
-            <View style={{ width: 86, alignItems: "flex-end" }}>
+            <View style={{ width: 86 + wider, alignItems: "flex-end" }}>
               <Text weight="semibold" tabular numberOfLines={1} leading={1.25}>{f.value(r.now, m.unit, m.dp)}</Text>
               <Text size={13} tone="muted" tabular numberOfLines={1} leading={1.25}>{f.change(r.change, m.unit, m.chgDp)}</Text>
             </View>
@@ -141,6 +142,7 @@ function Groups({ m }: { m: Finding }) {
 }
 
 function Ahead({ rows }: { rows: Overview["ahead"] }) {
+  const g = useGrow();
   const { space } = useTheme();
   const { t, f } = useI18n();
   const due = rows.filter((r) => t.ahead[r.kind]).sort((a, b) => a.date.localeCompare(b.date));
@@ -150,7 +152,7 @@ function Ahead({ rows }: { rows: Overview["ahead"] }) {
         <View key={`${r.kind}${r.date}`}>
           {i ? <Hairline /> : null}
           <View style={{ minHeight: 46, flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm }}>
-            <Text size={14} weight="semibold" tabular style={{ width: 104 }}>{f.due(r.when)}</Text>
+            <Text size={14} weight="semibold" tabular style={{ width: 104 * g }}>{f.due(r.when)}</Text>
             <Text size={15} leading={1.3} style={{ flex: 1 }}>{t.ahead[r.kind]}{r.record ? <Text size={14} tone="muted">{`, ${f.record(r.record)}`}</Text> : null}</Text>
           </View>
         </View>

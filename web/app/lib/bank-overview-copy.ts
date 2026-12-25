@@ -68,20 +68,18 @@ export const heroUp = (hero: HeroPick): boolean =>
 export function heroHeadline(hero: HeroPick, l: Locale): string {
   const r = hero.row;
   const name = MET[r.spec.key]?.name[l] ?? r.spec.key;
+  const plural = r.spec.key === "total_assets";
   const up = heroUp(hero);
   const aboveMed = r.value > r.median;
   const favourable = r.spec.higherIsBetter ? aboveMed : !aboveMed;
   const side = l === "tr" ? (aboveMed ? "üstünde" : "altında") : aboveMed ? "above" : "below";
   const highest = (hero.kind === "worst") !== r.spec.higherIsBetter;
   if (hero.kind === "worse_streak" || hero.kind === "better_streak") {
-    const move = l === "tr" ? `${name} ${hero.streak} çeyrektir ${up ? "yükseliyor" : "düşüyor"}` : `${name} has ${up ? "risen" : "fallen"} for ${hero.streak} quarters in a row`;
-    const pos =
-      hero.kind === "better_streak"
-        ? l === "tr" ? `emsal medyanın ${side}` : `${side} the peer median`
-        : favourable
-          ? l === "tr" ? `hâlâ emsal medyanın ${side}` : `still ${side} the peer median`
-          : l === "tr" ? `emsal medyanın da ${side}` : `and is ${side} the peer median`;
-    return `${move}; ${pos}`;
+    const move = l === "tr" ? `${name} ${hero.streak} çeyrektir ${up ? "yükseliyor" : "düşüyor"}` : `${name} ${plural ? "have" : "has"} ${up ? "risen" : "fallen"} for ${hero.streak} quarters in a row`;
+    const better = hero.kind === "better_streak";
+    if (l === "tr") return `${move}; ${better ? "" : favourable ? "hâlâ " : ""}emsal medyanın ${better || favourable ? "" : "da "}${side}`;
+    // The move and the position agree ("and is") or pull apart ("but is").
+    return `${move} ${better === favourable ? "and" : "but"} ${plural ? "are" : "is"} ${!better && favourable ? "still " : ""}${side} the peer median`;
   }
   if (hero.kind === "worst" || hero.kind === "best") {
     return l === "tr"
@@ -90,5 +88,5 @@ export function heroHeadline(hero: HeroPick, l: Locale): string {
   }
   return l === "tr"
     ? `${name} emsal medyanın ${side}: ${rankText(r.rank, r.n, l)} sırada`
-    : `${name} ${side} the peer median: ${rankText(r.rank, r.n, l)}`;
+    : `${name} ${plural ? "are" : "is"} ${side} the peer median: ${rankText(r.rank, r.n, l)}`;
 }

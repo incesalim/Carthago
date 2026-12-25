@@ -1702,7 +1702,9 @@ Findings, sentences, medians and ranks are the website's own, sent by
 standings blocks are no longer drawn; the API still sends them because build 1
 reads them. The language follows the phone and can be switched on the Sector tab.
 Checked in a browser at 360 and 390 px, light and dark, both languages, online
-and offline. `mobile-test-build.yml` (manual) builds an APK for trying it on a
+and offline, and on a phone on 2026-12-25 (TECNO POVA Curve 2, Android 16: cold
+start under a second, no crash; it found text cut at large text sizes, since fixed).
+`mobile-test-build.yml` (manual) builds an APK for trying it on a
 phone; testers on Play keep the old design until a new EAS build is released.
 
 Served by `/api/app/v1` on the same Worker — a **private** wire format, kept

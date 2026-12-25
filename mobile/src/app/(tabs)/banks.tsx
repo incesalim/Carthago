@@ -12,7 +12,7 @@ import { endpoints } from "../../api/client";
 import type { BankList, BankRow } from "../../api/types";
 import { useResource } from "../../api/use-resource";
 import { Dateline, Pending, Screen, Title } from "../../components/screen";
-import { BankMark, Hairline, Tap, Text } from "../../components/ui";
+import { BankMark, Hairline, Tap, Text, useGrow } from "../../components/ui";
 import { useI18n } from "../../i18n";
 import { useTheme } from "../../theme";
 
@@ -33,6 +33,7 @@ export default function BanksScreen() {
   const [metric, setMetric] = useState<Metric>("totalAssets");
   const [group, setGroup] = useState<string | null>(null);
   const [low, setLow] = useState(false);
+  const g = useGrow();
   const [q, setQ] = useState("");
   const [sheet, setSheet] = useState(false);
 
@@ -59,11 +60,11 @@ export default function BanksScreen() {
         role="link" onPress={() => router.push({ pathname: "/banks/[ticker]", params: { ticker: r.ticker, name: r.name } })}
         style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 60 }}
       >
-        <Text size={14} tone="faint" tabular style={{ width: 20, textAlign: "right" }}>{rank ? String(rank) : ""}</Text>
+        <Text size={14} tone="faint" tabular style={{ width: 20 * g, textAlign: "right" }}>{rank ? String(rank) : ""}</Text>
         <BankMark ticker={r.ticker} name={r.name} />
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: "row", alignItems: "baseline", gap: space.sm }}>
-            <Text size={16} weight="medium" numberOfLines={1} leading={1.3} style={{ flex: 1 }}>{r.name}</Text>
+            <Text size={16} weight="medium" numberOfLines={g > 1.05 ? 2 : 1} leading={1.3} style={{ flex: 1 }}>{r.name}</Text>
             <Text size={16} weight="semibold" tabular leading={1.3}>{show(r)}</Text>
           </View>
           {rank ? (
@@ -87,7 +88,7 @@ export default function BanksScreen() {
           <View style={{ height: 46, marginTop: space.sm, borderRadius: 10, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, flexDirection: "row", alignItems: "center", paddingLeft: space.md }}>
             <Ionicons name="search" size={18} color={colors.faint} />
             <TextInput
-              value={q} onChangeText={setQ} placeholder={t.banks.search} placeholderTextColor={colors.faint} accessibilityLabel={t.banks.search}
+              value={q} onChangeText={setQ} placeholder={t.banks.search} placeholderTextColor={colors.faint} cursorColor={colors.primary} selectionColor={colors.primary} accessibilityLabel={t.banks.search}
               autoCorrect={false} autoCapitalize="none" returnKeyType="search" maxFontSizeMultiplier={1.3}
               style={{ flex: 1, height: 44, paddingHorizontal: space.sm, color: colors.foreground, fontFamily: font.regular, fontSize: 16 }}
             />
@@ -95,7 +96,7 @@ export default function BanksScreen() {
           </View>
         </View>,
         <View key="tabs" style={{ backgroundColor: colors.card, marginHorizontal: -space.gutter, paddingTop: space.sm }}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" contentContainerStyle={{ paddingHorizontal: space.gutter, gap: 22 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" contentContainerStyle={{ paddingHorizontal: space.gutter, gap: 18 }}>
             {METRICS.map((k) => {
               const on = k === metric;
               return (

@@ -58,8 +58,8 @@ function make(l: Locale) {
     if (a >= 1e6) return `${neg(v, 0)}₺${dec(v / 1e6, a >= 1e8 ? 0 : 1)} ${tr ? "milyar" : "bn"}`;
     return `${neg(v, 0)}₺${dec(v / 1e3, 0)} ${tr ? "milyon" : "mn"}`;
   };
-  /** The same amount where a column is narrow: "₺10,12 trn", "₺884 mr". */
-  const tlShort = (v: N) => tl(v).replace("trilyon", "tn").replace("milyar", "mr").replace("milyon", "mn");
+  /** The same amount where a column is narrow: "₺10,12 trn", "₺884 mlr". */
+  const tlShort = (v: N) => tl(v).replace("trilyon", "tn").replace("milyar", "mlr").replace("milyon", "mn");
 
   const value = (v: N, unit: FindingUnit, dp: number) => {
     if (bad(v)) return DASH;
@@ -70,7 +70,7 @@ function make(l: Locale) {
   };
   const tick = (v: number, unit: FindingUnit | "tl", dp: number) => {
     if (unit === "pct") return pct(v, dp);
-    if (unit === "tl") return Math.abs(v) >= 1e9 ? `₺${dec(v / 1e9, 1)}${tr ? "tn" : "trn"}` : `₺${dec(v / 1e6, 0)}${tr ? "mr" : "bn"}`;
+    if (unit === "tl") return Math.abs(v) >= 1e9 ? `₺${dec(v / 1e9, 1)}${tr ? "tn" : "trn"}` : `₺${dec(v / 1e6, 0)}${tr ? "mlr" : "bn"}`;
     return `${neg(v, dp)}${unit === "fx" ? "₺" : unit === "usdbn" ? "$" : ""}${dec(v, dp)}`;
   };
   const change = (v: N, unit: FindingUnit, dp: number) => {

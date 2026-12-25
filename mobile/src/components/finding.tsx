@@ -19,6 +19,9 @@ export type Years = "2" | "3" | "5";
 /** The last `years` years, and the point they start from. */
 export const lastYears = (s: WirePoint[], freq: Finding["freq"], years: Years) => s.slice(-(PER_YEAR[freq] * Number(years) + 1));
 
+/** "row 1" stays on one line: a number alone on the last one reads as a stray. */
+const unbroken = (s: string) => s.replace(/ (\d{1,3})$/, "\u00a0$1");
+
 export function FindingLead({ finding: m }: { finding: Finding }) {
   const { space, type } = useTheme();
   const { l, t, f } = useI18n();
@@ -48,7 +51,7 @@ export function FindingLead({ finding: m }: { finding: Finding }) {
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md, marginTop: space.sm, minHeight: 36 }}>
         <Segmented label={t.range} value={years} onChange={setYears} options={(["2", "3", "5"] as Years[]).map((k) => ({ key: k, label: t.years(Number(k)) }))} />
-        <Text size={type.caption} tone="faint" numberOfLines={2} style={{ flexShrink: 1, textAlign: "right" }}>{m.source[l]}</Text>
+        <Text size={type.caption} tone="faint" style={{ flexShrink: 1, textAlign: "right" }}>{unbroken(m.source[l])}</Text>
       </View>
     </View>
   );

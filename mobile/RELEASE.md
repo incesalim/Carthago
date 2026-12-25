@@ -130,8 +130,8 @@ sıralayın. Her bankanın emsalleri arasındaki yerini, medyana uzaklığını,
 aşamalarını ve KAP bildirimlerini görün.
 
 EKONOMİ
-On iki TCMB ve TÜİK serisi: enflasyon, büyüme, TCMB fonlama maliyeti, dolar kuru
-ve diğerleri.
+On bir gösterge: enflasyon, politika faizi, büyüme, dolar kuru, rezervler, cari
+denge, bütçe ve diğerleri.
 
 HABERLER
 Yalnızca resmî kaynaklar: KAP, TCMB, BDDK. Yürürlükteki düzenlemelerin, yapay
@@ -172,8 +172,8 @@ where each bank stands among its peers, how far it is from the median, its loan
 stages and its KAP disclosures.
 
 ECONOMY
-Twelve TCMB and TÜİK series: inflation, growth, the TCMB's funding cost, the
-dollar rate and more.
+Eleven indicators: inflation, the policy rate, growth, the dollar rate, reserves,
+the current account, the budget and more.
 
 NEWS
 Official sources only: KAP, TCMB, BDDK. Plus a summary of the regulation in

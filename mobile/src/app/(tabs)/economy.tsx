@@ -12,7 +12,7 @@ import { useResource } from "../../api/use-resource";
 import { Sparkline } from "../../components/charts";
 import { FindingLead, lastYears } from "../../components/finding";
 import { Dateline, Pending, Screen, Title } from "../../components/screen";
-import { Hairline, LinkRow, Section, Text } from "../../components/ui";
+import { Hairline, LinkRow, Section, Text, useGrow } from "../../components/ui";
 import { useI18n } from "../../i18n";
 import { useTheme } from "../../theme";
 
@@ -20,6 +20,7 @@ export default function EconomyScreen() {
   const { colors, space } = useTheme();
   const { l, t, f } = useI18n();
   const { data, error, refreshing, cachedAt, refresh } = useResource<Economy>(endpoints.economy());
+  const g = useGrow();
   const scroll = useRef<ScrollView>(null);
   const [sel, setSel] = useState("cpi");
 
@@ -50,8 +51,9 @@ export default function EconomyScreen() {
                         <Text weight="medium" tone={on ? "primary" : "default"} leading={1.3}>{x.label[l]}</Text>
                         <Text size={13} tone="faint" leading={1.35}>{f.period(x.last?.t)}</Text>
                       </View>
-                      <Sparkline points={lastYears(x.series, x.freq, "3")} />
-                      <View style={{ width: 112, alignItems: "flex-end" }}>
+                      {/* With larger text the words need the room; the full chart is a tap away. */}
+                      {g > 1.05 ? null : <Sparkline points={lastYears(x.series, x.freq, "3")} width={60} />}
+                      <View style={{ width: 128 * g, alignItems: "flex-end" }}>
                         <Text size={16} weight="semibold" tabular numberOfLines={1} leading={1.3}>{f.value(x.last?.v, x.unit, x.dp)}</Text>
                         <Text size={13} tone="muted" tabular numberOfLines={1} leading={1.35}>{`${f.change(x.chgYear, x.unit, x.chgDp)} ${t.vsYear}`}</Text>
                       </View>
