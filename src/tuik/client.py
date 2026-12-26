@@ -101,18 +101,7 @@ class TuikClient:
                 return url
         raise LookupError(f"no TÜİK table matches {pattern!r}")
 
-    def find_press_url(self, press: str, pattern: str) -> str:
-        """The Excel URL of a table attached to a theme's latest press release.
-
-        Some tables leave the theme tree and stay attached to the bulletin
-        itself: the D-PPI Main Industrial Groupings did, between the September
-        and October 2026 releases. `press` names the theme (matched against the
-        tree path from its start), `pattern` the attached table's title.
-        """
-        self._load_tree()
-        page = next((u for label, u in self._press if re.match(press, label, re.I)), None)
-        if page is None:
-            raise LookupError(f"no TÜİK press release matches {press!r}")
+    def _press_data(self, page: str) -> dict:
         self.s.get(BASE + page, timeout=self.timeout)
         r = self.s.get(
             f"{BASE}/api{page}",
@@ -120,8 +109,30 @@ class TuikClient:
             timeout=self.timeout,
         )
         r.raise_for_status()
+        return r.json()["data"]
+
+    def find_press_url(self, press: str, pattern: str) -> str:
+        """The Excel URL of a table attached to a theme's latest press release.
+
+        Some tables leave the theme tree and stay attached to the bulletin
+        itself: the D-PPI Main Industrial Groupings did, between the September
+        and October 2026 releases. `press` names the theme (matched against the
+        tree path from its start), `pattern` the attached table's title.
+
+        The tree's own link can be months old (in December 2026 it still gave
+        foreign trade's June bulletin while October's was out); such a page
+        names the current one under `lastPress`, which is followed.
+        """
+        self._load_tree()
+        page = next((u for label, u in self._press if re.match(press, label, re.I)), None)
+        if page is None:
+            raise LookupError(f"no TÜİK press release matches {press!r}")
+        data = self._press_data(page)
+        newer = (data.get("lastPress") or {}).get("url")
+        if newer and newer != page:
+            page, data = newer, self._press_data(newer)
         rx = re.compile(pattern, re.I)
-        for t in r.json()["data"].get("tables") or []:
+        for t in data.get("tables") or []:
             if rx.search(t.get("title") or "") and t.get("url"):
                 return t["url"]
         raise LookupError(f"no table in {page} matches {pattern!r}")

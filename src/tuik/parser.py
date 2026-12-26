@@ -11,7 +11,9 @@ the Albaraka GDP + inflation reports (see reference_tuik_data_access memory).
 """
 from __future__ import annotations
 
+import csv
 import re
+from pathlib import Path
 from typing import NamedTuple
 
 import pandas as pd
@@ -158,3 +160,82 @@ def parse_cpi_weights(df: pd.DataFrame, year: int) -> list[Row]:
             if w is not None:
                 rows.append(Row(f"TUIK.WEIGHT.CPI_{code}", f"{year}-01-01", w, f"CPI weight {code} {label_en}"))
     return rows
+
+
+# ---------------------------------------------------------------------------
+# Foreign trade totals — monthly, general trade system, USD thousand (the
+# bulletin's "Foreign trade by months and years", sheet t01).
+# Layout: col0 = "Ocak - January" on a month's first row, col1 = year, col2 =
+# exports, col5 = imports. Above the months sit annual totals with col0 blank,
+# then a "Ocak-Ekim/January-October" year-to-date block. Two years of months
+# per bulletin, so older years come from FOREIGN_TRADE_HISTORY.
+# ---------------------------------------------------------------------------
+TRADE_EXPORTS = ("TUIK.TRADE.EXPORTS", "Exports, total (general trade, USD k)")
+TRADE_IMPORTS = ("TUIK.TRADE.IMPORTS", "Imports, total (general trade, USD k)")
+FOREIGN_TRADE_HISTORY = Path(__file__).with_name("foreign_trade_history.csv")
+# Bulletins agree with their own annual totals to the last thousand dollars;
+# 2018 is a slightly older vintage than today's annual figure (0.17% off).
+_TRADE_TOLERANCE = 0.005
+
+_MONTHS_EN = ("January", "February", "March", "April", "May", "June", "July",
+              "August", "September", "October", "November", "December")
+
+
+def _trade_table(df: pd.DataFrame):
+    """({(year, month): (exports, imports)}, {year: (exports, imports)})"""
+    head = " ".join(str(v) for v in df.iloc[:4].to_numpy().ravel() if pd.notna(v))
+    if "genel ticaret" not in head.lower() or "bin abd" not in head.lower():
+        raise ValueError(f"foreign trade table is not general trade in USD thousand: {head[:120]!r}")
+    months: dict[tuple[int, int], tuple[float, float]] = {}
+    annual: dict[int, tuple[float, float]] = {}
+    block: int | None = None  # None: annual rows; 0: a block we skip; 1-12: a month
+    for i in range(len(df)):
+        r = df.iloc[i]
+        year = _year(r[1])
+        if year is None:
+            continue
+        if pd.notna(r[0]) and str(r[0]).strip():
+            # "Ocak - January" is a month; "Ocak-Ekim/January-October" is not.
+            tr, _, en = (part.strip() for part in str(r[0]).partition("-"))
+            m = _MONTHS_TR.get(tr.lower(), 0)
+            block = m if m and en == _MONTHS_EN[m - 1] else 0
+        exports, imports = _num(r[2]), _num(r[5])
+        if exports is None or imports is None:
+            continue  # a month not published yet
+        if block is None:
+            annual[year] = (exports, imports)
+        elif block:
+            months[(year, block)] = (exports, imports)
+    if not months or not annual:
+        raise ValueError("foreign trade table parsed no months or no annual totals")
+    return months, annual
+
+
+def parse_foreign_trade(df: pd.DataFrame, history: Path = FOREIGN_TRADE_HISTORY) -> list[Row]:
+    """Monthly totals since 2018, checked against the bulletin's annual totals.
+
+    The check is the point: EVDS carried these two totals until 2026-12-24,
+    when it began answering another series under the imports code and a single
+    October 2024 "other goods" figure as that month's exports. Neither looked
+    wrong on its own; both miss TÜİK's annual total.
+    """
+    latest, annual = _trade_table(df)
+    with history.open(encoding="utf-8", newline="") as f:
+        months = {(int(r["year"]), int(r["month"])): (float(r["exports"]), float(r["imports"]))
+                  for r in csv.DictReader(f)}
+    months.update(latest)
+    for year in sorted({y for y, _ in months}):
+        got = [months[(year, m)] for m in range(1, 13) if (year, m) in months]
+        if year not in annual:
+            continue  # the current year has no annual total yet
+        for k, what in enumerate(("exports", "imports")):
+            total = sum(v[k] for v in got)
+            if len(got) != 12 or abs(total / annual[year][k] - 1) > _TRADE_TOLERANCE:
+                raise ValueError(
+                    f"foreign trade {what} {year}: {len(got)} months sum to {total:,.0f}, "
+                    f"TÜİK's annual total is {annual[year][k]:,.0f}")
+    return [
+        Row(code, f"{y}-{m:02d}-01", months[(y, m)][k], label)
+        for k, (code, label) in enumerate((TRADE_EXPORTS, TRADE_IMPORTS))
+        for y, m in sorted(months)
+    ]

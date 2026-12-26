@@ -110,14 +110,6 @@ export const SCHEDULED_JOBS: ScheduledJob[] = [
     scheduleText: "Saturday, 09:00",
   },
   {
-    file: "refresh-transcripts-weekly.yml",
-    label: "Call transcripts",
-    detail: "earnings-call transcripts",
-    group: "data",
-    crons: ["0 7 * * 6"],
-    scheduleText: "Saturday, 10:00",
-  },
-  {
     file: "refresh-audit.yml",
     label: "Audit reports",
     detail: "discover → extract → validate → D1",
