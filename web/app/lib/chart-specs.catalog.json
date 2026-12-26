@@ -734,8 +734,8 @@
     "decimals": 0,
     "chart": "TimeSeriesChart",
     "series": [
-      { "key": "exports", "label": "Exports", "source": "evds", "locator": { "code": "TP.IHRACATBEC.9999", "years_back": 16 }, "transform": [{ "op": "rolling_sum", "window": 12, "scale": 0.000001 }] },
-      { "key": "imports", "label": "Imports", "source": "evds", "locator": { "code": "TP.ITHALATBEC.9999", "years_back": 16 }, "transform": [{ "op": "rolling_sum", "window": 12, "scale": 0.000001 }] },
+      { "key": "exports", "label": "Exports", "source": "evds", "locator": { "code": "TUIK.TRADE.EXPORTS", "years_back": 16 }, "transform": [{ "op": "rolling_sum", "window": 12, "scale": 0.000001 }] },
+      { "key": "imports", "label": "Imports", "source": "evds", "locator": { "code": "TUIK.TRADE.IMPORTS", "years_back": 16 }, "transform": [{ "op": "rolling_sum", "window": 12, "scale": 0.000001 }] },
       { "key": "balance", "label": "Trade balance", "source": "derived", "transform": [{ "op": "derive", "formula": { "op": "sub", "args": [{ "ref": "exports" }, { "ref": "imports" }] } }] }
     ],
     "verify": [
@@ -744,8 +744,8 @@
       { "series": "balance", "date": "2022-06", "value": -76.6, "tolerance": 1.0 }
     ],
     "registry_additions": [
-      { "code": "TP.IHRACATBEC.9999", "label": "Exports, total (customs, USD k)", "kind": "monthly" },
-      { "code": "TP.ITHALATBEC.9999", "label": "Imports, total (customs, USD k)", "kind": "monthly" }
+      { "code": "TUIK.TRADE.EXPORTS", "label": "Exports, total (general trade, USD k)", "kind": "monthly" },
+      { "code": "TUIK.TRADE.IMPORTS", "label": "Imports, total (general trade, USD k)", "kind": "monthly" }
     ]
   },
   {

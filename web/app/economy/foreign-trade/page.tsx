@@ -89,6 +89,9 @@ export default async function ForeignTradePage({ searchParams }: { searchParams:
     { id: "energy", label: t("Energy and prices", "Enerji ve fiyatlar") },
   ];
   const src = t("TÜİK foreign-trade statistics, via TCMB EVDS", "TÜİK dış ticaret istatistikleri, TCMB EVDS üzerinden");
+  // The totals are read off TÜİK's bulletin itself; the goods groups and unit values come via EVDS.
+  const srcTotals = t("TÜİK, Foreign Trade Statistics bulletin", "TÜİK, Dış Ticaret İstatistikleri bülteni");
+  const srcBalance = t("TÜİK, Foreign Trade Statistics bulletin; energy: TCMB EVDS", "TÜİK, Dış Ticaret İstatistikleri bülteni; enerji: TCMB EVDS");
   const usd12 = (en: string, tr: string) => t(`USD bn, sum of the last 12 months${en}`, `Milyar ABD doları, son 12 ayın toplamı${tr}`);
 
   return (
@@ -110,13 +113,13 @@ export default async function ForeignTradePage({ searchParams }: { searchParams:
               hero={t("Trade balance", "Dış ticaret dengesi")}
               title={t("Trade balance, last 12 months", "Dış ticaret dengesi, son 12 ay")}
               description={usd12(". Customs basis.", ". Gümrük verisi.")}
-              source={src} yFormat="raw" decimals={1} height={300}
+              source={srcBalance} yFormat="raw" decimals={1} height={300}
             />
             <TimeSeriesChart
               series={{ [t("Exports as a share of imports", "İhracatın ithalatı karşılama oranı")]: d.coverage["Coverage ratio"] ?? [] }}
               title={t("How much of the import bill exports pay for", "İhracat ithalatın ne kadarını karşılıyor")}
               description={t("Percent, 12 months of exports over 12 months of imports.", "Yüzde, 12 aylık ihracatın 12 aylık ithalata oranı.")}
-              source={src} yFormat="pct" decimals={1} height={300}
+              source={srcTotals} yFormat="pct" decimals={1} height={300}
             />
           </SectorGrid>
         </SectorSection>
@@ -131,7 +134,7 @@ export default async function ForeignTradePage({ searchParams }: { searchParams:
               series={{ [t("Exports", "İhracat")]: exp12, [t("Imports", "İthalat")]: imp12 }}
               title={t("Exports and imports, last 12 months", "İhracat ve ithalat, son 12 ay")}
               description={usd12(".", ".")}
-              source={src} yFormat="raw" decimals={0} height={300}
+              source={srcTotals} yFormat="raw" decimals={0} height={300}
             />
             <TimeSeriesChart
               series={{
@@ -140,7 +143,7 @@ export default async function ForeignTradePage({ searchParams }: { searchParams:
               }}
               title={t("Monthly trade, change on a year earlier", "Aylık ticaret, yıllık değişim")}
               description={t("Each month against the same month a year earlier, in dollars. Calendar and holiday timing move single months.", "Her ay, bir yıl önceki aynı aya göre, dolar cinsinden. Takvim ve bayram etkisi tek tek ayları oynatır.")}
-              source={src} yFormat="pct" decimals={0} height={300}
+              source={srcTotals} yFormat="pct" decimals={0} height={300}
             />
           </SectorGrid>
         </SectorSection>

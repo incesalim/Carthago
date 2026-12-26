@@ -2851,7 +2851,7 @@
         "kur",
         "ticari_kredi"
       ],
-      "analyst_note": "Nisan 2025'teki küresel risk iştahı kaybı, Türkiye'de Mart 2025 iç şokunun hemen ardından geldi; iki etkiyi ayırmak için gelişen piyasa göstergeleriyle karşılaştırın. İzlenecek seriler: TP.IHRACATBEC.9999, TP.BRENTPETROL.EUBP.",
+      "analyst_note": "Nisan 2025'teki küresel risk iştahı kaybı, Türkiye'de Mart 2025 iç şokunun hemen ardından geldi; iki etkiyi ayırmak için gelişen piyasa göstergeleriyle karşılaştırın. İzlenecek seriler: TUIK.TRADE.EXPORTS, TP.BRENTPETROL.EUBP.",
       "sources": [
         {
           "type": "tcmb_duyuru",

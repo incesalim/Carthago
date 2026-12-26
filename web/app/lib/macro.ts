@@ -75,6 +75,8 @@ export interface MacroMeasure {
 const EVDS = "https://evds3.tcmb.gov.tr";
 const TCMB_EVDS: L2 = { en: "TCMB, via EVDS", tr: "TCMB, EVDS üzerinden" };
 const TUIK_EVDS: L2 = { en: "TÜİK, via TCMB EVDS", tr: "TÜİK, TCMB EVDS üzerinden" };
+const TUIK_SITE = "https://veriportali.tuik.gov.tr";
+const TUIK_TRADE: L2 = { en: "TÜİK, Foreign Trade Statistics", tr: "TÜİK, Dış Ticaret İstatistikleri" };
 
 /** The economy section's measures. They also go to the mobile app, so they keep to its units. */
 export const MACRO: Record<string, MacroMeasure & { unit: AppUnit }> = {
@@ -237,7 +239,7 @@ export const MACRO: Record<string, MacroMeasure & { unit: AppUnit }> = {
     subj: { en: "12-month exports", tr: "12 aylık ihracat" },
     note: { en: "Customs basis, US dollars.", tr: "Gümrük verisi, ABD doları." },
     def: { en: "Goods exports summed over the latest twelve months, customs basis.", tr: "Son on iki ayın mal ihracatı toplamı, gümrük verisi." },
-    source: TUIK_EVDS, codes: ["TP.IHRACATBEC.9999"], original: EVDS,
+    source: TUIK_TRADE, codes: ["TUIK.TRADE.EXPORTS"], original: TUIK_SITE,
   },
   imports: {
     id: "imports", freq: "M", unit: "usdbn", dp: 1, chgDp: 1, yoyMin: 5, analysis: "#flows",
@@ -246,7 +248,7 @@ export const MACRO: Record<string, MacroMeasure & { unit: AppUnit }> = {
     subj: { en: "12-month imports", tr: "12 aylık ithalat" },
     note: { en: "Customs basis, US dollars.", tr: "Gümrük verisi, ABD doları." },
     def: { en: "Goods imports summed over the latest twelve months, customs basis.", tr: "Son on iki ayın mal ithalatı toplamı, gümrük verisi." },
-    source: TUIK_EVDS, codes: ["TP.ITHALATBEC.9999"], original: EVDS,
+    source: TUIK_TRADE, codes: ["TUIK.TRADE.IMPORTS"], original: TUIK_SITE,
   },
   tradeBal: {
     id: "tradeBal", freq: "M", unit: "usdbn", dp: 1, chgDp: 1, yoyMin: 3, analysis: "#balance",
@@ -256,7 +258,7 @@ export const MACRO: Record<string, MacroMeasure & { unit: AppUnit }> = {
     deficit: { en: "12-month trade deficit", tr: "12 aylık dış ticaret açığı" },
     note: { en: "Exports less imports, customs basis.", tr: "İhracat eksi ithalat, gümrük verisi." },
     def: { en: "Goods exports less goods imports, summed over the latest twelve months.", tr: "Son on iki ayın mal ihracatı eksi mal ithalatı." },
-    source: TUIK_EVDS, codes: ["TP.IHRACATBEC.9999", "TP.ITHALATBEC.9999"], original: EVDS,
+    source: TUIK_TRADE, codes: ["TUIK.TRADE.EXPORTS", "TUIK.TRADE.IMPORTS"], original: TUIK_SITE,
   },
   coverage: {
     id: "coverage", freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 2, analysis: "#balance",
@@ -265,7 +267,7 @@ export const MACRO: Record<string, MacroMeasure & { unit: AppUnit }> = {
     subj: { en: "export cover of imports", tr: "ihracatın ithalatı karşılama oranı" },
     note: { en: "Rolling 12-month exports ÷ imports.", tr: "12 aylık ihracat ÷ ithalat." },
     def: { en: "Twelve months of exports as a share of twelve months of imports.", tr: "On iki aylık ihracatın on iki aylık ithalata oranı." },
-    source: TUIK_EVDS, codes: ["TP.IHRACATBEC.9999", "TP.ITHALATBEC.9999"], original: EVDS,
+    source: TUIK_TRADE, codes: ["TUIK.TRADE.EXPORTS", "TUIK.TRADE.IMPORTS"], original: TUIK_SITE,
   },
   budgetGdp: {
     id: "budgetGdp", gdpShare: true, freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 0.5, analysis: "/economy/budget",

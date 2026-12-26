@@ -70,7 +70,7 @@ const CODES = [
   "TP.ODANA6.Q31",       // net errors & omissions (USD m)
   "TP.HARICCARIACIK.K8", // CA ex gold (USD m)
   "TP.HARICCARIACIK.K10",// CA ex gold & energy (USD m)
-  "TP.ITHALATBEC.9999",  // customs imports, total (USD k) — reserve import cover
+  "TUIK.TRADE.IMPORTS",  // customs imports, total (USD k), from TÜİK's bulletin — reserve import cover
   // residents' FC (the dollarization the households choose)
   "TP.HPBITABLO4.4", // households USD deposits (USD m)
   "TP.HPBITABLO4.5", // households EUR deposits (USD eq, USD m)
@@ -116,7 +116,7 @@ export async function getEconomyData(yearsBack = 8): Promise<EconomyData> {
     caPctGdp.push({ period_date: c.period_date, value: 100 * (c.value / gdpUsdBn) });
   }
 
-  const imports12m = rollingSum(g("TP.ITHALATBEC.9999"), 12, 1 / 1e6); // USD k → bn
+  const imports12m = rollingSum(g("TUIK.TRADE.IMPORTS"), 12, 1 / 1e6); // USD k → bn
   const reserves = reserveBuffer(s);
 
   // The scorecard scores against the latest year the CPI series actually has,
