@@ -1242,16 +1242,18 @@ lagged single-month snapshot; weight×m/m is approximate) — Şekil 2/3 keep m/
 ### Foreign Trade sub-page (`/economy/foreign-trade`)
 
 Reproduces the Albaraka **«Dış Ticaret Dengesi»** report from TÜİK customs-trade
-series in EVDS. Data layer: `web/app/lib/foreign-trade.ts`. **Unit traps:** the
+series. Total exports and imports come from TÜİK's bulletin (`TUIK.TRADE.EXPORTS`,
+`TUIK.TRADE.IMPORTS`, USD thousand); EVDS's copies have been wrong since
+2026-12-24. The rest is EVDS. Data layer: `web/app/lib/foreign-trade.ts`. **Unit traps:** the
 BEC trade flows (`TP.IHRACATBEC.*` / `TP.ITHALATBEC.*`) are USD **thousand**
 (÷1e6 → bn$); the energy balance `TP.HARICCARIACIK.K7` is USD **million**
 (÷1e3 → bn$) — do not mix. "Annualised" panels are trailing-12m rolling sums.
 
 | Figure | Series / derivation |
 |---|---|
-| KPIs | trailing-3-month `…BEC.9999` exports/imports; deficit = imp − exp |
-| Şekil 1 balance + ex-energy | `bal = roll12(IHRACATBEC.9999) − roll12(ITHALATBEC.9999)`; ex-energy `= bal − roll12(K7)/1e3` |
-| Şekil 2-3 exports/imports + growth | `…BEC.9999` (12m level + y/y) |
+| KPIs | trailing-3-month `TUIK.TRADE.*` exports/imports; deficit = imp − exp |
+| Şekil 1 balance + ex-energy | `bal = roll12(TRADE.EXPORTS) − roll12(TRADE.IMPORTS)`; ex-energy `= bal − roll12(K7)/1e3` |
+| Şekil 2-3 exports/imports + growth | `TUIK.TRADE.*` (12m level + y/y) |
 | Şekil 4 coverage | `exports/imports × 100` (12m) |
 | Şekil 5 terms of trade | `TP.DT.IH.FIY.D01.2010 / TP.DT.IT.FIY.D01.2010 × 100` (unit-value indices, 2015=100) |
 | Şekil 6-7 by BEC group | `…BEC.1/.2/.3` (investment/intermediate/consumption) |
