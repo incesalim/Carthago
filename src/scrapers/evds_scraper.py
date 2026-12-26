@@ -344,8 +344,9 @@ SERIES: list[Series] = [
     # balance / coverage / terms-of-trade. Energy balance for Şekil 8 reuses
     # the already-ingested TP.HARICCARIACIK.K7. Verified to the report (Q2-22).
     # ------------------------------------------------------------------
-    Series("TP.IHRACATBEC.9999", "Exports, total (customs, USD k)",            "macro", evds.FREQ_MONTHLY),
-    Series("TP.ITHALATBEC.9999", "Imports, total (customs, USD k)",            "macro", evds.FREQ_MONTHLY),
+    # The two totals (.9999) are not here: since 2026-12-24 EVDS answers another
+    # series under the imports code. They come from TÜİK's own bulletin as
+    # TUIK.TRADE.EXPORTS / IMPORTS (src/tuik/parser.py, parse_foreign_trade).
     Series("TP.IHRACATBEC.1",    "Exports — Investment goods (BEC, USD k)",    "macro", evds.FREQ_MONTHLY),
     Series("TP.IHRACATBEC.2",    "Exports — Intermediate goods (BEC, USD k)",  "macro", evds.FREQ_MONTHLY),
     Series("TP.IHRACATBEC.3",    "Exports — Consumption goods (BEC, USD k)",   "macro", evds.FREQ_MONTHLY),

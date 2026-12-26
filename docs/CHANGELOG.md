@@ -6,6 +6,30 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-26 — Foreign trade totals come from TÜİK, not EVDS
+
+The chart check failed on 25 and 26 December: 12-month imports for June 2022
+read 353.3 USD bn against 322.6. The stored value was wrong. In the 2026-12-24
+refresh EVDS rewrote all 106 months of `TP.ITHALATBEC.9999` with another series
+and put October 2024's "other goods" in as that month's total exports. Against
+TÜİK's bulletin, 12-month imports to October 2026 read 366.6 instead of 380.8,
+and the trade deficit 80.9 instead of 95.1.
+
+- `parse_foreign_trade` reads both totals from the bulletin's months-and-years
+  table. Each bulletin holds two years; 2018 to 2024 are in
+  `src/tuik/foreign_trade_history.csv`, taken from the December bulletins. From
+  2019 the months sum to TÜİK's annual totals exactly, 2018 within 0.2%.
+- A bulletin whose months miss its annual total, or that is in another unit, is
+  refused: the stored rows stay and the run fails.
+- The theme tree linked foreign trade's June bulletin while October's was out.
+  `find_press_url` now follows the page's own link to the latest one.
+- `refresh-evds-daily` can read the TÜİK tables on a manual run (`tuik`).
+
+### 2026-12-26 — The call-transcript job no longer runs on a schedule
+
+alphaspread.com still answers 403 to every bank, so the Saturday run could only
+fail. It is manual until there is another source. Stored calls are unaffected.
+
 ### 2026-12-25 — /digital redesigned, and its figures checked
 
 The page now opens with one computed finding and its chart, lets the reader
