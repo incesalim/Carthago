@@ -107,7 +107,7 @@ that contradicts the policy is a review rejection and, later, a takedown.
   `adb shell screencap -p /sdcard/x.png && adb pull /sdcard/x.png`
 
 The listing has two languages, `en-US` (default) and `tr-TR`. This text and
-these pictures went to Google with 1.1.0 on 2026-12-26. Send a changed listing
+these pictures went live with 1.1.0 on 2026-12-26. Send a changed listing
 together with the build it describes, never ahead of it.
 
 Doing it in the Console: unwrap the text below to one line per paragraph, give
@@ -234,8 +234,8 @@ closed track → send the opt-in link → hold ≥12 for 14 days → apply.
 
 ### How this app is actually set up
 
-Closed track **Alpha**, package `app.carthago.mobile`, release `2 (1.0.0)`
-of 2026-07-31; release `3 (1.1.0)` was sent for review on 2026-12-26. The Console
+Closed track **Alpha**, package `app.carthago.mobile`, release `3 (1.1.0)`,
+approved within the hour on 2026-12-26 (before it `2 (1.0.0)`, 2026-07-31). The Console
 showed the conditions for production access as met that day.
 Testers are admitted by **Google Group** — `carthago-testers@googlegroups.com`,
 set to *anyone on the web can join*, no approval step.
