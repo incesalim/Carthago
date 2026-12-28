@@ -1726,7 +1726,7 @@ Checked in a browser at 360 and 390 px, light and dark, both languages, online
 and offline, and on a phone on 2026-12-25 (TECNO POVA Curve 2, Android 16: cold
 start under a second, no crash; it found text cut at large text sizes, since fixed).
 `mobile-test-build.yml` (manual) builds an APK for trying it on a
-phone; testers on Play keep the old design until Google approves release 3 (below).
+phone; testers on Play have had the redesign since 2026-12-26 (below).
 
 Served by `/api/app/v1` on the same Worker — a **private** wire format, kept
 apart from the public `/api/v1` series contract so the app can reshape screens
@@ -1746,14 +1746,14 @@ Three decisions worth not re-litigating:
 - **Single-series charts only** — see Known issues for the colorblind finding
   behind that.
 
-**Play Store: published to closed testing, gathering testers (2026-07-31).**
+**Play Store: published to closed testing (since 2026-07-31).**
 Runbook: `mobile/RELEASE.md`. Path is EAS Build (cloud) — `eas.json` ships
 `development` / `preview` / `production` profiles, production emitting an `.aab`
 and submitting to the **internal track as a draft**, never straight to public.
 
-Live state — package `app.carthago.mobile`, release `2 (1.0.0)`, closed track
-**Alpha**, 178 countries. Release `3 (1.1.0)`, the redesign, went to Google's
-review on 2026-12-26 with a new Turkish and English store listing. Production is
+Live state — package `app.carthago.mobile`, release `3 (1.1.0)`, closed track
+**Alpha**, 178 countries. That is the redesign, out since 2026-12-26 with a new
+Turkish and English store listing; it replaced `2 (1.0.0)`. Production is
 Inactive; on that day the Console showed the 12-testers-for-14-days gate as
 cleared and let us apply, which has not been done. The account's trader status
 must be declared by February 2027 (`mobile/RELEASE.md`).
