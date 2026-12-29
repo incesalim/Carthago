@@ -6,6 +6,23 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-29 — Credit/GDP chart: the March 2023 hole is filled
+
+Salim asked why /credit's "New credit as a share of GDP" line breaks in early
+2024. Each point needs the loan balance four quarters earlier, and
+`weekly_series` holds no loan rows for the 11 weeks 2023-02-17 to 2023-04-28.
+BDDK's API does return those weeks: the hole is in our table, not in the
+bulletin, as the chart's note claimed.
+
+- `computeCreditToGdp` takes a quarter end with no weekly print from the monthly
+  bulletin (Table 3 total, Table 4 households, firms = the difference). On month
+  ends that were also weekly dates (2021-12 to 2026-07) the two agree within
+  0.1% on every leg. Only 2023-03 is filled; the note under both charts names it.
+- 2024 Q1 reads 8.4% for all loans, between 2023 Q4 and 2024 Q2.
+- Open: the hole itself. 11 weeks miss all but 4-5 items and 2023-05-05 to
+  2023-07-28 miss 74 of 124, so other weekly charts still show a gap. Once those
+  weeks are loaded, the fill and its note switch off by themselves.
+
 ### 2026-12-26 — Foreign trade totals come from TÜİK, not EVDS
 
 The chart check failed on 25 and 26 December: 12-month imports for June 2022
