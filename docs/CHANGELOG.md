@@ -26,6 +26,16 @@ bulletin, as the chart's note claimed.
   36 sampled cells equal to BDDK's API. The monthly fill and its note switched
   off by themselves; 2024 Q1 stays at 8.4%.
 
+### 2026-12-29 — USD/TRY was missing for the first quarter of 2021
+
+With the period set to All, the credit/GDP chart also broke at 2021 Q1 and 2022
+Q1, and the FX-adjusted growth lines around them. EVDS answers at most 1,000 rows
+and drops the oldest. The exchange-rate series carry every calendar day, so each
+3-year request (1,096 days) lost its first 96: USD and EUR had no value for
+2018-01-01 to 04-06 and 2021-01-01 to 04-06. Daily series are now
+asked for 990 days at a time (`evds_client.CHUNK_DAYS_DAILY`). The daily EVDS run asks for the whole history, so it
+writes the missing days itself, about 260 rows.
+
 ### 2026-12-26 — Foreign trade totals come from TÜİK, not EVDS
 
 The chart check failed on 25 and 26 December: 12-month imports for June 2022

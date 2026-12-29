@@ -101,6 +101,16 @@ def _save_cache_disk(key: tuple, df: pd.DataFrame) -> None:
         print(f"[evds] cache write failed: {ex}")
 
 
+# Calendar days per request, both ends included. EVDS answers at most 1,000 rows
+# and drops the OLDEST ones beyond that. The exchange-rate series carry a row for
+# every calendar day, weekends too, so a 3-year window (1,096 days) lost its first
+# 96: USD and EUR had no value for 2018-01-01..04-06 and 2021-01-01..04-06.
+# Coarser series are nowhere near the cap and keep the 3-year window: moving their
+# boundary into the middle of a month could split one period across two requests.
+CHUNK_DAYS_DAILY = 990
+CHUNK_DAYS_COARSE = 3 * 365 + 1
+
+
 def fetch_series(
     code: str,
     start: str,                   # "YYYY-MM-DD" or "DD-MM-YYYY"
@@ -112,7 +122,7 @@ def fetch_series(
     """Fetch a single series. Returns DataFrame with columns [date, value].
 
     EVDS caps each response at 1,000 rows. For longer windows this function
-    auto-chunks the request (3-year sub-windows) and stitches the pieces.
+    auto-chunks the request (sub-windows) and stitches the pieces.
     """
     if not API_KEY:
         raise RuntimeError("EVDS_API_KEY not set in .env")
@@ -132,16 +142,17 @@ def fetch_series(
             _CACHE[key] = disk_hit
             return disk_hit.copy()
 
-    # If window is > 3y of workdays, fetch in 3-year chunks.
     start_dt = pd.to_datetime(s, format="%d-%m-%Y")
     end_dt = pd.to_datetime(e, format="%d-%m-%Y")
     span_days = (end_dt - start_dt).days
 
-    if span_days > 3 * 365:
+    daily = frequency in (None, FREQ_DAILY, FREQ_WORKDAY)
+    chunk_days = CHUNK_DAYS_DAILY if daily else CHUNK_DAYS_COARSE
+    if span_days >= chunk_days:
         chunks = []
         cur = start_dt
-        while cur < end_dt:
-            chunk_end = min(cur + pd.Timedelta(days=3 * 365), end_dt)
+        while cur <= end_dt:
+            chunk_end = min(cur + pd.Timedelta(days=chunk_days - 1), end_dt)
             chunks.append(_fetch_one(
                 code,
                 cur.strftime("%d-%m-%Y"),
