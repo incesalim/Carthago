@@ -609,9 +609,10 @@ gh workflow run refresh-bddk-bulletins.yml -f skip_monthly=true \
 
 It calls BDDK only for the series that miss weeks in the range (about one call a
 second, 90-minute job limit), and a rerun picks up what a failed call left. It
-pushes `weekly_series` and `api_series` alone. Budget: each row is billed about
-six times (four indexes and the primary key); the 24 weeks of 2023, some 41,000
-rows, are about 245,000 billed rows, $0.25 if it fell outside the included 50M.
+pushes `weekly_series` and `api_series` alone. Budget: the 2023 fill (24 weeks,
+40,745 rows, run 2026-12-29) billed 392,079 rows written: about 200,000 for the
+weeks and the rest for `api_series`, which is rebuilt whole whenever it changes.
+That is inside the included 50M, or $0.39 outside it.
 
 ### TBB digital-banking statistics (quarterly)
 
