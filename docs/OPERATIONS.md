@@ -597,6 +597,22 @@ deterministic and uses no model.
 `push_to_d1`), plus a step in `sync_audit_reports.py` so a newly synced PDF gets
 its prose in the same pass.
 
+### Closing a hole in the weekly bulletin
+
+The weekly refresh only fetches the newest 13 weeks, so an older hole stays.
+BDDK's API still serves every past week:
+
+```bash
+gh workflow run refresh-bddk-bulletins.yml -f skip_monthly=true \
+  -f weekly_fill="2023-02-17 2023-07-28"
+```
+
+It calls BDDK only for the series that miss weeks in the range (about one call a
+second, 90-minute job limit), and a rerun picks up what a failed call left. It
+pushes `weekly_series` and `api_series` alone. Budget: each row is billed about
+six times (four indexes and the primary key); the 24 weeks of 2023, some 41,000
+rows, are about 245,000 billed rows, $0.25 if it fell outside the included 50M.
+
 ### TBB digital-banking statistics (quarterly)
 
 The weekly Saturday `refresh-data.yml` cron already refreshes TBB (a

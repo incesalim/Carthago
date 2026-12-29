@@ -8,23 +8,29 @@ handles overlaps idempotently.
 Also covers small gaps: if a week was missed (Monitor stopped, etc.) the
 overlapping 13-week window usually heals it.
 
+A longer hole stays: the normal run only ever looks at the newest 13 weeks.
+`--fill-from/--fill-to` closes one, fetching only the series that miss weeks
+in the range, so an interrupted fill can simply be run again.
+
 Run: python scripts/update_weekly.py
+     python scripts/update_weekly.py --fill-from 2023-02-17 --fill-to 2023-07-28
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 import time
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from src.scrapers.weekly_api_scraper import (          # noqa: E402
-    BDDKWeeklyAPIScraper, PRIMARY_WEEKLY_CODES, CATEGORY_NAMES, HEADERS, URL,
-    columns_for,
+    BDDKWeeklyAPIScraper, MONTHLY_TO_WEEKLY_CODE, PRIMARY_WEEKLY_CODES,
+    CATEGORY_NAMES, HEADERS, SUTUN_TO_CURRENCY, URL, columns_for, to_api_date,
 )
 from src.scrapers._http import bddk_verify             # noqa: E402
 
@@ -144,7 +150,78 @@ def _latest_week_on_api(anchor_tarih: str) -> str | None:
     return f"{int(y):04d}-{int(m):02d}-{int(d):02d}"
 
 
+def plan_fill(conn, start: date, end: date) -> list[tuple[str, str, str, str, int]]:
+    """The calls that close a hole: (anchor, category, item_id, weekly bank code, sutun).
+
+    A series belongs in the hole if the table carries it in the first week
+    after `end`; anything newer than that would only leave an island of dates.
+    A 13-week window needs a call when the series lacks a date that any other
+    series holds in it, so complete series cost nothing.
+    """
+    after = conn.execute(
+        "SELECT MIN(period_date) FROM weekly_series WHERE period_date > ?",
+        (end.isoformat(),),
+    ).fetchone()[0]
+    if after is None:
+        raise SystemExit(f"no stored week after {end}; use the normal refresh")
+    series = conn.execute(
+        "SELECT category, item_id, bank_type_code, currency FROM weekly_series "
+        "WHERE period_date = ? ORDER BY category, item_id, bank_type_code, currency",
+        (after,),
+    ).fetchall()
+    sutun_of = {v: k for k, v in SUTUN_TO_CURRENCY.items()}
+    calls = []
+    anchors = BDDKWeeklyAPIScraper.plan_anchors(start, end)
+    for i, anchor in enumerate(anchors):
+        low = max(start, anchors[i + 1]) if i + 1 < len(anchors) else start
+        op = ">" if low != start else ">="
+        held: dict[tuple, set[str]] = {}
+        for item, bank, cur, d in conn.execute(
+            "SELECT item_id, bank_type_code, currency, period_date FROM weekly_series "
+            f"WHERE period_date {op} ? AND period_date <= ?",
+            (low.isoformat(), anchor.isoformat()),
+        ):
+            held.setdefault((item, bank, cur), set()).add(d)
+        dates = set().union(*held.values()) if held else set()
+        for cat, item, bank, cur in series:
+            if not dates or held.get((item, bank, cur), set()) != dates:
+                calls.append((to_api_date(anchor), cat, item,
+                              MONTHLY_TO_WEEKLY_CODE[bank], sutun_of[cur]))
+    return calls
+
+
+def fill(start: date, end: date) -> int:
+    """Fetch the weeks missing between two dates. Returns the failed calls."""
+    scraper = BDDKWeeklyAPIScraper(DB_PATH)
+    scraper.open()
+    try:
+        calls = plan_fill(scraper.conn, start, end)
+        print(f"Filling {start} to {end}: {len(calls):,} calls", flush=True)
+        t0 = time.time()
+        for n, (tarih, slug, item, taraf, sutun) in enumerate(calls, 1):
+            scraper.fetch_and_store(item, slug, tarih, sutun, taraf)
+            time.sleep(0.5)
+            if n % 250 == 0:
+                print(f"[{n:>5}/{len(calls)}] {(time.time() - t0) / 60:.1f}m  "
+                      f"rows={scraper.stats['rows_inserted']:,}", flush=True)
+        left = len(plan_fill(scraper.conn, start, end))
+        print(f"Fill done. {scraper.stats}  series still incomplete: {left}", flush=True)
+        return scraper.stats["errors"]
+    finally:
+        scraper.close()
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--fill-from", type=date.fromisoformat)
+    parser.add_argument("--fill-to", type=date.fromisoformat)
+    args = parser.parse_args()
+    if bool(args.fill_from) != bool(args.fill_to):
+        parser.error("--fill-from and --fill-to go together")
+    if args.fill_from:
+        fill(args.fill_from, args.fill_to)
+        return
+
     catalogue = _ensure_catalogue()
 
     scraper = BDDKWeeklyAPIScraper(DB_PATH)

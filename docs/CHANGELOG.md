@@ -19,9 +19,10 @@ bulletin, as the chart's note claimed.
   ends that were also weekly dates (2021-12 to 2026-07) the two agree within
   0.1% on every leg. Only 2023-03 is filled; the note under both charts names it.
 - 2024 Q1 reads 8.4% for all loans, between 2023 Q4 and 2024 Q2.
-- Open: the hole itself. 11 weeks miss all but 4-5 items and 2023-05-05 to
-  2023-07-28 miss 74 of 124, so other weekly charts still show a gap. Once those
-  weeks are loaded, the fill and its note switch off by themselves.
+- The hole itself: 2023-02-17 to 2023-04-28 missed all but 4-5 items and
+  2023-05-05 to 2023-07-28 missed 74 of 124. `refresh-bddk-bulletins` takes a
+  `weekly_fill` range that fetches only the missing weeks (OPERATIONS.md). Once
+  they are in, the monthly fill and its note switch off by themselves.
 
 ### 2026-12-26 — Foreign trade totals come from TÜİK, not EVDS
 
