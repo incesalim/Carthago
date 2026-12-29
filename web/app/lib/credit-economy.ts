@@ -42,11 +42,18 @@ export interface CreditToGdp {
   /** Loan stock at quarter end ÷ four-quarter nominal GDP, % — codes households / firms. */
   stock: SectorTrendPoint[];
   latest: string | null;
+  /** Quarters whose balance came from the monthly bulletin because the weekly one has no print there. */
+  monthlyFilled: string[];
 }
 
 export interface CreditInputs {
   /** Weekly bulletin, sector: period_date, item_id, currency (TL / FX), value in million TL. */
   weekly: { period_date: string; item_id: string; currency: string; value: number | null }[];
+  /**
+   * Monthly bulletin, sector, quarter-end months: `total` is Table 3's total
+   * loans, `households` Table 4's consumer loans + retail cards. Million TL.
+   */
+  monthly?: { period: string; code: string; tl: number | null; fx: number | null }[];
   /** TP.DK.USD.A, daily. */
   usd: { period_date: string; value: number | null }[];
   /** TP.GSYIH20.BY.B1GQ, quarterly, thousand TL, period_date = quarter start. */
@@ -60,8 +67,11 @@ type Code = keyof typeof SERIES;
  * Pure: the ratios from the raw rows, so the arithmetic is testable.
  *
  * Quarter-end balances are the last weekly print in the quarter's final three
- * weeks; a quarter whose end fell in the bulletin's 2023 gap reads null rather
- * than borrowing a print from mid-quarter.
+ * weeks, never one from mid-quarter. Where a quarter inside the weekly history
+ * has none (March 2023), the monthly bulletin's quarter-end balance stands in:
+ * same regulator, same scope. On six month ends that fell on a weekly date
+ * (2021-12 to 2026-07) the two agree within 0.1% on every leg. The monthly
+ * figures do not extend the history before the weekly bulletin's first print.
  *
  * The flow is currency-adjusted: the FX leg's change is measured in US dollars
  * and valued at the quarter-end rate, so a weaker lira does not count as new
@@ -69,8 +79,8 @@ type Code = keyof typeof SERIES;
  * commercial and other loans (1.0.12). Bank loans only: non-bank lenders and
  * firms' external borrowing are not in the bulletin.
  */
-export function computeCreditToGdp({ weekly, usd, gdp }: CreditInputs): CreditToGdp {
-  const out: CreditToGdp = { flow: [], stock: [], latest: null };
+export function computeCreditToGdp({ weekly, monthly = [], usd, gdp }: CreditInputs): CreditToGdp {
+  const out: CreditToGdp = { flow: [], stock: [], latest: null, monthlyFilled: [] };
   const gdpRows = gdp
     .filter((r) => r.value != null)
     .map((r) => ({ q: quarterEndMonth(r.period_date), v: (r.value as number) / 1000 })) // → million TL
@@ -93,35 +103,60 @@ export function computeCreditToGdp({ weekly, usd, gdp }: CreditInputs): CreditTo
     }
     return v;
   };
-  const quarterDate = (q: string): string | null => {
+  const weeklyDate = (q: string): string | null => {
     const end = monthEnd(q);
     const from = new Date(Date.parse(end) - 21 * DAY).toISOString().slice(0, 10);
     const inWindow = dates.filter((d) => d >= from && d <= end);
     return inWindow.at(-1) ?? null;
   };
-  const leg = (d: string, code: Code, cur: "TL" | "FX") => cell.get(`${d}|${SERIES[code]}|${cur}`) ?? null;
+  type Legs = { tl: number | null; fx: number | null };
+  type Balance = { date: string } & Record<Code, Legs>;
+  const monthlyBy = new Map(monthly.map((r) => [`${r.period}|${r.code}`, { tl: r.tl, fx: r.fx }]));
+  const filled = new Set<string>();
+  const balance = (q: string): Balance | null => {
+    const d = weeklyDate(q);
+    if (d) {
+      const legs = (code: Code): Legs => ({
+        tl: cell.get(`${d}|${SERIES[code]}|TL`) ?? null,
+        fx: cell.get(`${d}|${SERIES[code]}|FX`) ?? null,
+      });
+      return { date: d, total: legs("total"), households: legs("households"), firms: legs("firms") };
+    }
+    const end = monthEnd(q);
+    if (!dates.length || end < dates[0]) return null;
+    const total = monthlyBy.get(`${q}|total`);
+    const households = monthlyBy.get(`${q}|households`);
+    if (!total || !households) return null;
+    const minus = (a: number | null, b: number | null) => (a == null || b == null ? null : a - b);
+    filled.add(q);
+    return {
+      date: end,
+      total,
+      households,
+      firms: { tl: minus(total.tl, households.tl), fx: minus(total.fx, households.fx) },
+    };
+  };
 
   const quarters = gdpRows.map((r) => r.q);
   for (const q of quarters) {
     const four = [0, 1, 2, 3].map((k) => gdpBy.get(quartersBack(q, k)));
     if (four.some((v) => v == null)) continue;
     const gdp4 = (four as number[]).reduce((s, v) => s + v, 0);
-    const d = quarterDate(q);
-    const d0 = quarterDate(quartersBack(q, 4));
+    const b1 = balance(q);
+    const b0 = balance(quartersBack(q, 4));
     for (const code of ["total", "households", "firms"] as Code[]) {
       // Stock: TL + FX at today's lira value; households and firms only.
-      if (code !== "total" && d) {
-        const tl = leg(d, code, "TL");
-        const fx = leg(d, code, "FX");
+      if (code !== "total" && b1) {
+        const { tl, fx } = b1[code];
         out.stock.push({ period: q, bank_type_code: code, value: tl != null && fx != null ? (100 * (tl + fx)) / gdp4 : null });
       }
-      if (!d || !d0) {
+      if (!b1 || !b0) {
         out.flow.push({ period: q, bank_type_code: code, value: null });
         continue;
       }
-      const tl1 = leg(d, code, "TL"), tl0 = leg(d0, code, "TL");
-      const fx1 = leg(d, code, "FX"), fx0 = leg(d0, code, "FX");
-      const r1 = usdOn(d), r0 = usdOn(d0);
+      const { tl: tl1, fx: fx1 } = b1[code];
+      const { tl: tl0, fx: fx0 } = b0[code];
+      const r1 = usdOn(b1.date), r0 = usdOn(b0.date);
       const flow =
         tl1 != null && tl0 != null && fx1 != null && fx0 != null && r1 && r0
           ? tl1 - tl0 + (fx1 / r1 - fx0 / r0) * r1
@@ -135,11 +170,12 @@ export function computeCreditToGdp({ weekly, usd, gdp }: CreditInputs): CreditTo
   out.flow = firstFlow ? out.flow.filter((p) => p.period >= firstFlow) : [];
   out.stock = firstStock ? out.stock.filter((p) => p.period >= firstStock) : [];
   out.latest = [...out.flow].reverse().find((p) => p.value != null)?.period ?? null;
+  out.monthlyFilled = [...filled].sort();
   return out;
 }
 
 export async function creditToGdp(): Promise<CreditToGdp> {
-  const [weekly, usd, gdp] = await Promise.all([
+  const [weekly, monthly, usd, gdp] = await Promise.all([
     cachedAll<CreditInputs["weekly"][number]>(
       `SELECT period_date, item_id, currency, value
          FROM weekly_series
@@ -147,6 +183,17 @@ export async function creditToGdp(): Promise<CreditToGdp> {
           AND item_id IN ('1.0.1', '1.0.2', '1.0.12')
           AND currency IN ('TL', 'FX')
         ORDER BY period_date`,
+    ),
+    cachedAll<NonNullable<CreditInputs["monthly"]>[number]>(
+      `SELECT printf('%04d-%02d', year, month) AS period,
+              CASE table_number WHEN 3 THEN 'total' ELSE 'households' END AS code,
+              total_tl AS tl, total_fx AS fx
+         FROM loans
+        WHERE table_number IN (3, 4) AND bank_type_code = '10001' AND currency = 'TL'
+          AND year >= 2019 AND month IN (3, 6, 9, 12)
+          AND ((table_number = 3 AND item_name = 'Toplam Krediler')
+            OR (table_number = 4 AND item_name LIKE 'Toplam - Tük. Krd.%'))
+        ORDER BY year, month`,
     ),
     cachedAll<CreditInputs["usd"][number]>(
       `SELECT period_date, value FROM evds_series
@@ -159,7 +206,7 @@ export async function creditToGdp(): Promise<CreditToGdp> {
         ORDER BY period_date`,
     ),
   ]);
-  return computeCreditToGdp({ weekly, usd, gdp });
+  return computeCreditToGdp({ weekly, monthly, usd, gdp });
 }
 
 // ─────────────────────────────────────────────────────────── lending survey

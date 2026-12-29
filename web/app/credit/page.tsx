@@ -148,6 +148,9 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
   const l = asLocale(tx.locale);
   const [economy, survey] = await Promise.all([creditToGdp(), lendingSurvey()]);
   const qLabel = (ym: string | null) => (ym ? tx("Q{0} {1}", { 0: Math.ceil(Number(ym.slice(5, 7)) / 3), 1: ym.slice(0, 4) }) : "—");
+  const monthlyNote = economy.monthlyFilled.length
+    ? " " + tx("{0} loans are from the BDDK monthly bulletin: we hold no weekly figure for that quarter end.", { 0: economy.monthlyFilled.map(qLabel).join(", ") })
+    : "";
   const all = Object.values(WEEKLY_BANK_TYPES);
   const sector = [WEEKLY_BANK_TYPES.SECTOR];
   const groups = all.filter((c) => c !== WEEKLY_BANK_TYPES.SECTOR);
@@ -603,12 +606,12 @@ export default async function CreditPage({ searchParams }: { searchParams: Promi
 <SectorTrend data={economy.flow} seriesLabels={{ total: "All loans", households: "Households", firms: "Firms" }} hero="total"
   title={tx("New credit as a share of GDP")}
   description={tx("Change in loans over the last four quarters ÷ nominal GDP over the same four quarters. Currency-adjusted: the FX book's change is measured in dollars.")}
-  source={tx("Source: BDDK weekly bulletin, sector, quarter-end week · TÜİK GDP at current prices via TCMB EVDS · TCMB USD/TRY. Latest: {0}. Bank loans only. Gaps: no weekly print near the quarter end four quarters earlier (the bulletin has holes in 2023).", { 0: qLabel(economy.latest) })}
+  source={tx("Source: BDDK weekly bulletin, sector, quarter-end week · TÜİK GDP at current prices via TCMB EVDS · TCMB USD/TRY. Latest: {0}. Bank loans only.", { 0: qLabel(economy.latest) }) + monthlyNote}
   yFormat="pct" decimals={1} zeroLine deltaPeriods={4} deltaLabel="4q" plain />
 <SectorTrend data={economy.stock} seriesLabels={{ households: "Households", firms: "Firms" }}
   title={tx("Bank loans as a share of GDP")}
   description={tx("Outstanding loans at quarter end ÷ nominal GDP over the last four quarters. Households = consumer loans and retail cards; firms = commercial and other loans, FX at the current rate.")}
-  source={tx("Source: BDDK weekly bulletin, sector · TÜİK GDP via TCMB EVDS. Latest: {0}. Excludes non-bank lenders and firms' borrowing abroad, which TCMB's household and corporate debt measures include.", { 0: qLabel(economy.latest) })}
+  source={tx("Source: BDDK weekly bulletin, sector · TÜİK GDP via TCMB EVDS. Latest: {0}. Excludes non-bank lenders and firms' borrowing abroad, which TCMB's household and corporate debt measures include.", { 0: qLabel(economy.latest) }) + monthlyNote}
   yFormat="pct" decimals={1} deltaPeriods={4} deltaLabel="4q" plain />
 </SectorGrid>
 </SectorSection>
