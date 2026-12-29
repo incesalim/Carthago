@@ -107,6 +107,9 @@ def main():
                         help="git add/commit/push the new bddk_data.db.gz snapshot")
     parser.add_argument("--skip-monthly", action="store_true")
     parser.add_argument("--skip-weekly", action="store_true")
+    parser.add_argument("--weekly-fill", nargs=2, metavar=("FROM", "TO"),
+                        help="close a hole in the weekly bulletin between two "
+                             "dates instead of fetching the newest weeks")
     parser.add_argument("--skip-nonbank", action="store_true",
                         help="skip the BDDK non-bank sector (leasing/factoring/"
                              "financing/VYŞ) refresh")
@@ -167,7 +170,9 @@ def main():
                    [sys.executable, "scripts/update_monthly.py"])
     if not args.skip_weekly:
         _run_step("Weekly update",
-                   [sys.executable, "scripts/update_weekly.py"])
+                   [sys.executable, "scripts/update_weekly.py",
+                    *(["--fill-from", args.weekly_fill[0],
+                       "--fill-to", args.weekly_fill[1]] if args.weekly_fill else [])])
     if not args.skip_nonbank:
         # BDDK non-bank financial sectors (BultenAylikBdmk): leasing, factoring,
         # financing companies, VYŞ asset management. Sibling of the monthly bank
