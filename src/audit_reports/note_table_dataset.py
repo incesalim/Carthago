@@ -365,6 +365,11 @@ def summary(path: Path) -> list[str]:
             + ", ".join(f"{v} {c[v] / n:.1%}" for v in VERDICT_NAMES)
             + (f", later report agrees on {c['same'] / again:.1%} of {again}" if again else "")
         )
+    for bank, table, filings, n, first, last in con.execute(  # where the next round of repairs has most to gain
+        "SELECT bank_ticker, table_id, count(DISTINCT period || kind), count(*), min(period), max(period) FROM report_figures"
+        " WHERE verdict = 'doubtful' AND printed_value <> 0 GROUP BY 1, 2 ORDER BY 4 DESC, 1, 2 LIMIT 40"
+    ):
+        out.append(f"most doubtful: {bank} {table}: {n} figures in {filings} filings, {first} to {last}")
     con.close()
     return out
 

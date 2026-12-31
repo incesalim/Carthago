@@ -332,6 +332,10 @@ def _over_columns(words: list[tuple], middle: list[float]) -> list[list[int]]:
     """
     n = len(middle)
     space = min((b - a for a, b in zip(middle, middle[1:])), default=60)
+    if len(words) == n > 1:  # "(01/01-30/06/2026)(01/04-30/06/2026)": one word a column, all as far beside its middle
+        off = [(w[0] + w[1]) / 2 - m for w, m in zip(words, middle)]
+        if max(off) - min(off) < 0.2 * space and max(map(abs, off)) < 0.75 * space:
+            return [[i] for i in range(n)]
     phrases = _phrases(words)
     aside = 0  # "31 Aralık 2025" before the first column
     while len(phrases) > n and phrases[0][-1][1] < middle[0] - 20:

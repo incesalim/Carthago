@@ -238,6 +238,12 @@ def test_a_report_that_cannot_be_read_does_not_stop_the_run(tmp_path, capsys):
     assert "FAILED" in capsys.readouterr().out
 
 
+def test_dates_printed_close_together_go_to_one_column_each():
+    """AKBNK 2026Q2: three points between two dates, each a little left of its figures."""
+    line = [(331, 386, "(01/01-30/06/2026)"), (389, 444, "(01/04-30/06/2026)"), (452, 507, "(01/01-30/06/2025)"), (514, 570, "(01/04-30/06/2025)")]
+    assert V._over_columns(line, [375, 434, 497, 560]) == [[0], [1], [2], [3]]
+
+
 # ---------------------------------------------------------------- periods, totals and repeats
 def words(text):
     """A printed line as the page reader gives it: (left, right, word) from left to right."""
