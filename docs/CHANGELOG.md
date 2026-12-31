@@ -29,6 +29,8 @@ vintage for 12 months of 2021 and 2022.
   EVDS codes. `evds_scraper` skips them, so there is one writer.
 - Values that differ only in the printed digits are not written. On the
   comparison data the switch changes 12 rows and adds 286 (CPI contributions).
+- TÜİK sends some values with binary noise (8.799999999999999). They are stored
+  as 8.8; the first day's rows are tidied by the next run.
 - An outage is one line in the alert; months not held yet then come from EVDS.
 - `probe-tuik-sdmx.yml` gained `rehearse`: the refresh step on a copy of the
   snapshot, counting rows, writing nothing.

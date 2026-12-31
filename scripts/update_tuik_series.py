@@ -101,12 +101,14 @@ def label_of(code: str) -> tuple[str, str]:
 
 
 def changed_rows(conn: sqlite3.Connection, code: str, values: T.Series) -> list[tuple]:
-    """Rows whose value, label or category is not what we hold."""
+    """Rows whose value, label or category is not what we hold. A stored
+    8.799999999999999 counts as changed once: what is written is always tidy."""
     label, category = label_of(code)
     held = {d: (v, la, c) for d, v, la, c in conn.execute(
         "SELECT period_date, value, label, category FROM evds_series WHERE code = ?", (code,))}
-    return [(code, d, v, label, category) for d, v in sorted(values.items())
-            if d not in held or held[d][1:] != (label, category) or not T.same(held[d][0], v)]
+    return [(code, d, T.tidy(v), label, category) for d, v in sorted(values.items())
+            if d not in held or held[d][1:] != (label, category) or not T.same(held[d][0], v)
+            or held[d][0] != T.tidy(held[d][0])]
 
 
 def grouped(problems: dict[str, list[str]]) -> list[str]:
