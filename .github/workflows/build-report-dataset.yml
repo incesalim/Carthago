@@ -82,7 +82,7 @@ jobs:
       - name: Read, check and store every report
         run: |
           python scripts/graduations/build_note_dataset.py --fetch $BANK_ARGS --excel \
-            --shard "${{ matrix.shard }}" --out data/report_dataset --allow-failed 0.02
+            --shard "${{ matrix.shard }}" --out data/report_dataset --allow-failed 0.05  # of this part; the merge allows 2% of all
 
       - name: Upload this part to R2
         if: inputs.publish

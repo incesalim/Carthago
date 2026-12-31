@@ -38,15 +38,41 @@ def _letters(s: str) -> int:
     return sum(ch.isalpha() for ch in s)
 
 
+# Where commas group the thousands a lone dot is a decimal point, and the reverse.
+_LONE = {",": re.compile(r"\(?(-?\d+\.\d+)\)?%?"), ".": re.compile(r"\(?(-?\d+,\d+)\)?%?")}
+
+
+def _group_marks(printed: dict[int, list[str]]) -> dict[int, str]:
+    """Page → the mark that groups the thousands there: the filing's own, or the page's where it plainly differs.
+
+    TFKB prints its statements as 35.425 and its footnotes as 35,425 in one report. A page
+    of exchange rates (41.503, 48.711) must not count: its figures are all of one size.
+    A page with few figures follows its neighbours when they agree and it has none of the usual ones.
+    """
+    seen, first = {}, {}
+    for page, texts in printed.items():
+        found = [(m[1] or m[2], t.strip("()-")) for t in texts if (m := _GROUPED.fullmatch(t))]
+        seen[page] = collections.Counter(mark for mark, _ in found)
+        first[page] = {mark: [t for k, t in found if k == mark] for mark in ",."}
+    whole = sum(seen.values(), collections.Counter())
+    usual = "," if whole[","] > whole["."] else "."
+    other = "." if usual == "," else ","
+    out = {}
+    for page, c in seen.items():
+        texts = first[page][other]
+        sizes = [int(re.sub(r"\D", "", t)) for t in texts]
+        plain = c[other] >= 5 and c[usual] <= 0.1 * c[other] and not any(t.startswith("0") for t in texts)
+        out[page] = other if plain and max(sizes) >= 10 * min(sizes) else usual
+    between = [p for p, c in seen.items() if c[other] and not c[usual] and out.get(p - 1) == out.get(p + 1) == other]
+    return out | dict.fromkeys(between, other)
+
+
 def _cells_by_line(con: sqlite3.Connection) -> dict:
-    """Captured cells per printed line, with the filing's own decimal mark applied."""
-    marks: collections.Counter = collections.Counter()
-    for (t,) in con.execute("select text from bank_audit_document_cells where is_numeric=1"):
-        m = _GROUPED.fullmatch((t or "").strip())
-        if m:
-            marks[m[1] or m[2]] += 1
-    # Where commas group the thousands a lone dot is a decimal point, and the reverse.
-    lone = re.compile(r"\(?(-?\d+\.\d+)\)?%?" if marks[","] > marks["."] else r"\(?(-?\d+,\d+)\)?%?")
+    """Captured cells per printed line, with the decimal mark of the filing or of the page applied."""
+    printed = collections.defaultdict(list)
+    for page, t in con.execute("select page,text from bank_audit_document_cells where is_numeric=1"):
+        printed[page].append((t or "").strip())
+    marks = _group_marks(printed)
     out = collections.defaultdict(list)
     for page, line, col, x0, x1, t, numeric, value in con.execute(
         "select page,line_order,col_index,x0,x1,text,is_numeric,value"
@@ -54,7 +80,7 @@ def _cells_by_line(con: sqlite3.Connection) -> dict:
     ):
         v = t
         if numeric and value is not None:
-            m = lone.fullmatch((t or "").strip())
+            m = _LONE[marks[page]].fullmatch((t or "").strip())
             v = (-1 if "(" in t else 1) * float(m[1].replace(",", ".")) if m else value
         out[page, line].append((col, x0, x1, v))
     return out

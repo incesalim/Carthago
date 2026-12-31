@@ -47,6 +47,9 @@ CREATE TABLE IF NOT EXISTS report_filings (
   figures_as_printed INTEGER NOT NULL, numbers_left_out INTEGER NOT NULL, extracted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (bank_ticker, period, kind));
 -- numbers_left_out: row numbers, note references and numbers inside headings, not figures
+CREATE TABLE IF NOT EXISTS report_filings_unread (
+  bank_ticker TEXT NOT NULL, period TEXT NOT NULL, kind TEXT NOT NULL, reason TEXT NOT NULL,
+  PRIMARY KEY (bank_ticker, period, kind));
 CREATE TABLE IF NOT EXISTS report_tables (
   table_id TEXT PRIMARY KEY, position INTEGER NOT NULL, table_name TEXT NOT NULL, section TEXT NOT NULL,
   layout TEXT NOT NULL, prior_of TEXT);
@@ -258,10 +261,17 @@ def _scaled(B: dict, c: int, v: float | None, x: dict) -> float | None:
 
 
 # ---------------------------------------------------------------- SQLite
-def write_sqlite(path: Path, T: list[dict], filings: list[dict]) -> None:
-    """Add the filings to the dataset; a filing that is already there is replaced as a whole."""
+def write_sqlite(path: Path, T: list[dict], filings: list[dict], unread: list[dict] = ()) -> None:
+    """Add the filings to the dataset; a filing that is already there is replaced as a whole.
+
+    `unread` are the filings that could not be read: the dataset names them, a gap is not an absence.
+    """
     con = sqlite3.connect(path)
     con.executescript(SCHEMA)
+    con.executemany(
+        "INSERT OR REPLACE INTO report_filings_unread VALUES (?,?,?,?)",
+        [(x["bank"], x["period"], x["kind"], x["failed"]) for x in unread],
+    )
     for name in ("report_tables", "report_columns", "report_rows"):
         con.execute(f"DELETE FROM {name}")
     for i, B in enumerate(T):
@@ -282,7 +292,7 @@ def write_sqlite(path: Path, T: list[dict], filings: list[dict]) -> None:
     blocks = [dict(zip((no for no, _ in B["rows"]), B["row_periods"])) for B in T]
     for x in filings:
         key = (x["bank"], x["period"], x["kind"])
-        for name in ("report_filings", "report_figures", "report_row_labels", "report_other_figures"):
+        for name in ("report_filings", "report_filings_unread", "report_figures", "report_row_labels", "report_other_figures"):
             con.execute(f"DELETE FROM {name} WHERE bank_ticker=? AND period=? AND kind=?", key)
         rows, labels = [], {}
         for i, no, c, v, amount in amounts(T, x):
@@ -329,7 +339,7 @@ def merge(path: Path, parts: list[Path]) -> None:
                 con.execute(f"INSERT INTO {name} SELECT * FROM part.{name}")
             elif con.execute(f"SELECT * FROM part.{name} EXCEPT SELECT * FROM main.{name}").fetchone():
                 raise ValueError(f"{part.name}: another layout than the first part ({name})")
-        for name in ("report_filings", "report_figures", "report_row_labels", "report_other_figures"):
+        for name in ("report_filings", "report_filings_unread", "report_figures", "report_row_labels", "report_other_figures"):
             con.execute(f"INSERT INTO {name} SELECT * FROM part.{name}")
         con.commit()
         con.execute("DETACH part")
@@ -365,6 +375,12 @@ def summary(path: Path) -> list[str]:
             + ", ".join(f"{v} {c[v] / n:.1%}" for v in VERDICT_NAMES)
             + (f", later report agrees on {c['same'] / again:.1%} of {again}" if again else "")
         )
+    for bank, table, filings, n, first, last in con.execute(  # where the next round of repairs has most to gain
+        "SELECT bank_ticker, table_id, count(DISTINCT period || kind), count(*), min(period), max(period) FROM report_figures"
+        " WHERE verdict = 'doubtful' AND printed_value <> 0 GROUP BY 1, 2 ORDER BY 4 DESC, 1, 2 LIMIT 40"
+    ):
+        out.append(f"most doubtful: {bank} {table}: {n} figures in {filings} filings, {first} to {last}")
+    out += ["not read: %s %s %s, %s" % x for x in con.execute("SELECT * FROM report_filings_unread ORDER BY 1, 2, 3")]
     con.close()
     return out
 

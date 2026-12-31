@@ -238,6 +238,12 @@ def test_a_report_that_cannot_be_read_does_not_stop_the_run(tmp_path, capsys):
     assert "FAILED" in capsys.readouterr().out
 
 
+def test_dates_printed_close_together_go_to_one_column_each():
+    """AKBNK 2026Q2: three points between two dates, each a little left of its figures."""
+    line = [(331, 386, "(01/01-30/06/2026)"), (389, 444, "(01/04-30/06/2026)"), (452, 507, "(01/01-30/06/2025)"), (514, 570, "(01/04-30/06/2025)")]
+    assert V._over_columns(line, [375, 434, 497, 560]) == [[0], [1], [2], [3]]
+
+
 # ---------------------------------------------------------------- periods, totals and repeats
 def words(text):
     """A printed line as the page reader gives it: (left, right, word) from left to right."""
@@ -321,6 +327,13 @@ def test_two_columns_printed_the_other_way_round_beside_a_column_of_dashes(tmp_p
     rows = [[4210, 1305, 0, 977, 3127], [2718, 604, 0, 451, 1893], [1536, 248, 0, 333, 1012]]
     better = risk_classes(tmp_path, ["Kurumsal alacaklar", "Tahsili gecikmis alacaklar", "Menkul kiymetler", "Diger alacaklar", "Hisse senedi yatirimlari"], rows)
     assert better and [better["cells"][0, c] for c in (1, 2, 3, 4, 5)] == [4210, 1305, 0, 3127, 977]
+
+
+def test_a_column_of_dashes_without_a_known_name_does_not_stop_the_repair(tmp_path):
+    """KLNMA form-24: the bank's own name for a column it never uses kept two swapped columns where they were."""
+    rows = [[4210, 1305, 0, 977, 3127], [2718, 604, 0, 451, 1893], [1536, 248, 0, 333, 1012]]
+    better = risk_classes(tmp_path, ["Kurumsal alacaklar", "Tahsili gecikmis alacaklar", "Nakdi", "Diger alacaklar", "Hisse senedi yatirimlari"], rows)
+    assert better and [better["cells"][0, c] for c in (1, 2, 4, 5)] == [4210, 1305, 3127, 977]
 
 
 def test_nothing_moves_when_the_page_does_not_name_the_new_place(tmp_path):
@@ -617,3 +630,64 @@ def test_the_prior_copy_is_not_the_current_period_its_column_name_says(tmp_path)
     swapped = V.print_check(pages, B, result([[b, a] for a, b, *_ in FIGURES]), END)
     assert not any(z[1] for z in swapped.values())
     assert all(z[0] for z in V.print_check(pages, B, result([[a, b] for a, b, *_ in FIGURES]), END).values())
+
+
+def test_single_headings_are_not_taken_for_merged_ones():
+    """QNBFB form-19: "1 Aya" and "5 yıl ve" are the upper halves of two names, not headings over four columns each."""
+    middle = [100.0 * n for n in range(1, 9)]
+    line = [(185, 198, "1"), (201, 215, "Aya"), (580, 590, "5"), (593, 605, "yıl"), (608, 618, "ve")]
+    over = V._over_columns(line, middle)
+    assert over[0] == over[1] == [1] and all(len(o) <= 1 for o in over)
+    merged = [(130, 150, "Cari"), (153, 170, "Dönem"), (530, 550, "Önceki"), (553, 570, "Dönem")]
+    assert V._over_columns(merged, middle)[0] == [0, 1, 2, 3]
+
+
+# ---------------------------------------------------------------- which mark groups the thousands
+def test_a_page_may_group_its_thousands_with_the_other_mark():
+    """TFKB 2026Q2 prints statements as 35.425 and footnotes as 35,425: read as decimals, whole statements were wrong."""
+    from src.audit_reports import note_table_grid as G
+
+    notes = ["35,425", "1,204,118", "(7,310)", "12.5", "0.125"] * 10
+    marks = G._group_marks({
+        1: notes, 2: notes,
+        3: ["35.425", "18.845", "(3.120)", "114", "29.993", "1.204"],  # a statement
+        4: ["4.578", "(326)"],  # a short one between two others
+        5: ["35.425", "18.845", "(3.120)", "114", "29.993", "1.204"],
+        6: ["41.503", "48.711", "41.377", "48.602", "41.290", "48.533"],  # exchange rates
+        7: ["0.125", "1.250", "0.875", "12.500", "3.100", "9.750"],  # ratios with three decimals
+        8: ["4.578", "(326)"],  # alone among footnotes
+    })
+    assert marks == {1: ",", 2: ",", 3: ".", 4: ".", 5: ".", 6: ",", 7: ",", 8: ","}
+
+
+# ---------------------------------------------------------------- filings that cannot be read
+def test_a_filing_that_was_not_read_is_named_in_the_dataset_until_it_is(tmp_path):
+    db = tmp_path / "d.db"
+    lost = dict(bank="KLNMA", period="2025Q4", kind="unconsolidated", failed="ValueError: pictures")
+    D.write_sqlite(db, [table()], [], [lost])
+    assert D.summary(db)[-1] == "not read: KLNMA 2025Q4 unconsolidated, ValueError: pictures"
+    whole = tmp_path / "whole.db"
+    D.merge(whole, [db])
+    assert sqlite3.connect(whole).execute("select * from report_filings_unread").fetchall() == [tuple(lost.values())]
+    D.write_sqlite(db, [table()], [filing(table(), result()) | {k: lost[k] for k in ("bank", "period", "kind")}])
+    assert sqlite3.connect(db).execute("select count(*) from report_filings_unread").fetchone() == (0,)
+
+
+@pytest.mark.parametrize(("in_r2", "filed", "origin"), [(40, 0, "r2:a"), (2, 40, "bddk:b"), (2, 3, None)])
+def test_the_registry_is_asked_when_the_tables_are_pictures(monkeypatch, in_r2, filed, origin):
+    """FIBA 2022Q1: R2's copy gives 76 figures, the registry's 2,704. Where both are pictures the filing is not read."""
+    from scripts.graduations import build_note_dataset as B
+
+    def fetch(key, link, pdf):
+        pdf.write_text("r2" if key else "bddk")
+        return f"r2:{key}" if key else f"bddk:{link}"
+
+    def read(database, pdf, *_):
+        n = {"r2": in_r2, "bddk": filed}[open(pdf).read()]
+        return {"results": {i: {"cells": {(0, 1): 1.0}} for i in range(n)}}
+
+    monkeypatch.setattr(B, "fetch_turkish", fetch)
+    monkeypatch.setattr(B, "capture", lambda *_: None)
+    monkeypatch.setattr(B.D, "read_checked", read)
+    x = B.read_one((("a", "b"), "FIBA", "2022Q1", "unconsolidated", None))
+    assert x.get("origin") == origin and ("failed" in x) == (origin is None)

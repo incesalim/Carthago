@@ -6,6 +6,24 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-31 — Statement and footnote dataset: what the first full reading showed
+
+The first reading of all reports since 2022 in Actions finished seven of eight parts: in
+1,059 reports 85.5% of 2.83 million figures were `proven` and 0.84% `doubtful`. The
+eighth stopped because four of its 150 reports could not be opened, so nothing was merged.
+
+- `TFKB` changes the thousands mark from page to page. Whole statements were read as
+  decimals (35.425 for 35,425) and marked `doubtful`. The mark is now decided page by
+  page: in four of its reports the doubts fall from 1,244 to 37. Single pages of `ATBANK`, `ICBCT` and
+  `VAKBN` had the same fault.
+- Six reports the regulator's registry lists but does not deliver as a PDF are read from the
+  bank's own page (`HAYATK` 3, `QNBFB` 2, `COLENDI` 1). When R2's copy holds its tables as pictures the registry's
+  copy is read (`FIBA` 2022Q1).
+- A report that cannot be read is named with its reason in `report_filings_unread` instead of standing in
+  the dataset with no tables. A part may miss 5% of its reports, the whole 2%.
+- Columns shifted by one are put right also beside a column of dashes the page does not name
+  (`FIBA`, `TFKB`, `ANADOLU`, `COLENDI`, `EXIM`, `KLNMA`, `ALNTF`), and never at the price of a figure under an undoubted heading. Output version `note-tables-6`.
+
 ### 2026-12-31 — Statement and footnote dataset: most doubts were the checker's own
 
 Salim asked why the errors could not be removed completely. Twelve doubtful tables
