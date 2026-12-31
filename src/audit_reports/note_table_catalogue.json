@@ -959,10 +959,10 @@
   {"no": 81, "label": "Toplam"}]},
 {"id": "form-32", "name": "Standart nitelikli ve yakın izlemedeki krediler ile yeniden yapılandırılan yakın izlemedeki kredilere ilişkin bilgiler", "section": "Aktif dipnotları", "source": "form", "period": "cari", "heading": ["2.f.2.i) Standart nitelikli ve yakın izlemedeki krediler ile yeniden yapılandırılan yakın izlemedeki kredilere ilişkin bilgiler: (3 Aylık)"], "sums": {"rows": false, "columns": true},
  "columns": [
-  {"no": 1, "label": "Yeniden Yapılandırma Kapsamında Yer Almayanlar", "tokens": ["almaya", "kapsam", "yapila", "yenide", "yer"]},
-  {"no": 2, "label": "Yeniden Yapılandırma Kapsamında Yer Almayanlar", "tokens": ["almaya", "kapsam", "yapila", "yenide", "yer"]},
-  {"no": 3, "label": "Yeniden Yapılandırılanlar Sözleşme Koşullarında Değişiklik", "tokens": ["degisi", "kosull", "sozles", "yapila", "yenide"]},
-  {"no": 4, "label": "Yeniden Yapılandırılanlar Yeniden Finansman", "tokens": ["finans", "yapila", "yenide"]}],
+  {"no": 1, "label": "Standart Nitelikli Krediler", "tokens": ["almaya", "kapsam", "yapila", "yenide", "yer"]},
+  {"no": 2, "label": "Yakın İzlemedeki Krediler: Yeniden Yapılandırma Kapsamında Yer Almayanlar", "tokens": ["almaya", "kapsam", "yapila", "yenide", "yer"]},
+  {"no": 3, "label": "Yakın İzlemedeki Krediler: Yeniden Yapılandırılanlar Sözleşme Koşullarında Değişiklik", "tokens": ["degisi", "kosull", "sozles", "yapila", "yenide"]},
+  {"no": 4, "label": "Yakın İzlemedeki Krediler: Yeniden Yapılandırılanlar Yeniden Finansman", "tokens": ["finans", "yapila", "yenide"]}],
  "rows": [
   {"no": 88, "label": "İhtisas Dışı Krediler", "period": "cari"},
   {"no": 89, "label": "İşletme Kredileri", "period": "cari"},
@@ -1894,10 +1894,10 @@
   {"no": 22, "label": "Toplam", "period": "onceki"}]},
 {"id": "form-32-onceki", "name": "Standart nitelikli ve yakın izlemedeki krediler ile yeniden yapılandırılan yakın izlemedeki kredilere ilişkin bilgiler", "section": "Aktif dipnotları", "source": "form", "period": "onceki", "heading": ["2.f.2.i) Standart nitelikli ve yakın izlemedeki krediler ile yeniden yapılandırılan yakın izlemedeki kredilere ilişkin bilgiler: (3 Aylık)"], "sums": {"rows": false, "columns": true}, "prior_of": "form-32", "extra": true,
  "columns": [
-  {"no": 1, "label": "Yeniden Yapılandırma Kapsamında Yer Almayanlar", "tokens": ["almaya", "kapsam", "yapila", "yenide", "yer"]},
-  {"no": 2, "label": "Yeniden Yapılandırma Kapsamında Yer Almayanlar", "tokens": ["almaya", "kapsam", "yapila", "yenide", "yer"]},
-  {"no": 3, "label": "Yeniden Yapılandırılanlar Sözleşme Koşullarında Değişiklik", "tokens": ["degisi", "kosull", "sozles", "yapila", "yenide"]},
-  {"no": 4, "label": "Yeniden Yapılandırılanlar Yeniden Finansman", "tokens": ["finans", "yapila", "yenide"]}],
+  {"no": 1, "label": "Standart Nitelikli Krediler", "tokens": ["almaya", "kapsam", "yapila", "yenide", "yer"]},
+  {"no": 2, "label": "Yakın İzlemedeki Krediler: Yeniden Yapılandırma Kapsamında Yer Almayanlar", "tokens": ["almaya", "kapsam", "yapila", "yenide", "yer"]},
+  {"no": 3, "label": "Yakın İzlemedeki Krediler: Yeniden Yapılandırılanlar Sözleşme Koşullarında Değişiklik", "tokens": ["degisi", "kosull", "sozles", "yapila", "yenide"]},
+  {"no": 4, "label": "Yakın İzlemedeki Krediler: Yeniden Yapılandırılanlar Yeniden Finansman", "tokens": ["finans", "yapila", "yenide"]}],
  "rows": [
   {"no": 88, "label": "İhtisas Dışı Krediler", "period": "onceki"},
   {"no": 89, "label": "İşletme Kredileri", "period": "onceki"},
@@ -2263,11 +2263,11 @@
   {"no": 41, "label": "Yurtiçinde Yer. K.", "period": "onceki"},
   {"no": 42, "label": "Yurtdışında Yer. K.", "period": "onceki"},
   {"no": 43, "label": "Toplam (I+II+…..+IX+X+XI)", "period": "onceki"}]},
-{"id": "ek-14", "name": "Risk ağırlıklı tutarlara genel bakış", "section": "Raporlardan öğrenilen", "source": "filings", "period": "cari", "heading": ["yukumlulugu sermaye bakis tutarlar asgari tutarlara genel agirlikli risk cari donem onceki"], "sums": {"rows": false, "columns": true}, "extra": true,
+{"id": "ek-14", "name": "Risk ağırlıklı tutarlara genel bakış", "section": "Raporlardan öğrenilen", "source": "filings", "period": null, "heading": ["yukumlulugu sermaye bakis tutarlar asgari tutarlara genel agirlikli risk cari donem onceki"], "sums": {"rows": false, "columns": true}, "extra": true,
  "columns": [
-  {"no": 1, "label": "Risk Ağırlıklı Tutarlar Cari Dönem", "tokens": ["agirli", "risk", "tutarl"]},
-  {"no": 2, "label": "Risk Ağırlıklı Tutarlar Önceki Cari Dönem", "tokens": ["agirli", "risk", "tutarl"]},
-  {"no": 3, "label": "Asgari sermaye yükümlülüğü Cari Dönem", "tokens": ["asgari", "sermay", "yukuml"]}],
+  {"no": 1, "label": "Risk Ağırlıklı Tutarlar Cari Dönem", "period": "cari", "tokens": ["agirli", "risk", "tutarl"]},
+  {"no": 2, "label": "Risk Ağırlıklı Tutarlar Önceki Dönem", "period": "onceki", "tokens": ["agirli", "risk", "tutarl"]},
+  {"no": 3, "label": "Asgari sermaye yükümlülüğü Cari Dönem", "period": "cari", "tokens": ["asgari", "sermay", "yukuml"]}],
  "rows": [
   {"no": 0, "label": "1 Kredi riski (karşı taraf kredi riski hariç)", "period": "cari"},
   {"no": 1, "label": "2 Standart yaklaşım", "period": "cari"},
@@ -2408,8 +2408,8 @@
   {"no": 9, "label": "Toplam", "period": "onceki"}]},
 {"id": "ek-49", "name": "Kredi riski azaltımının etkisi", "section": "Raporlardan öğrenilen", "source": "filings", "period": "cari", "heading": ["tutar tutari siniflari disi yogunlugu bilanco agirlikli risk sonra ici alacak"], "sums": {"rows": false, "columns": true}, "extra": true,
  "columns": [
-  {"no": 1, "label": "Kredi dönüşüm oranı ve kredi riski azaltımından önce Cari Dönem 31.12.2025 alacak Bilanço içi Risk sınıfları tutar", "tokens": ["alacak", "azalti", "bilanc", "donusu", "ici", "kredi", "once", "orani", "risk", "riski", "sinifl"]},
-  {"no": 2, "label": "Kredi dönüşüm oranı ve kredi riski azaltımından önce tutarı Bilanço dışı tutar", "tokens": ["azalti", "bilanc", "disi", "donusu", "kredi", "once", "orani", "riski", "tutari"]},
+  {"no": 1, "label": "Kredi dönüşüm oranı ve kredi riski azaltımından önce alacak tutarı Bilanço içi tutar", "tokens": ["alacak", "azalti", "bilanc", "donusu", "ici", "kredi", "once", "orani", "risk", "riski", "sinifl"]},
+  {"no": 2, "label": "Kredi dönüşüm oranı ve kredi riski azaltımından önce alacak tutarı Bilanço dışı tutar", "tokens": ["azalti", "bilanc", "disi", "donusu", "kredi", "once", "orani", "riski", "tutari"]},
   {"no": 3, "label": "Kredi dönüşüm oranı ve kredi riski azaltımından sonra alacak tutarı Bilanço içi tutar", "tokens": ["alacak", "azalti", "bilanc", "donusu", "ici", "kredi", "orani", "riski", "sonra", "tutari"]},
   {"no": 4, "label": "Kredi dönüşüm oranı ve kredi riski azaltımından sonra alacak tutarı Bilanço dışı tutar", "tokens": ["alacak", "azalti", "bilanc", "disi", "donusu", "kredi", "orani", "riski", "sonra", "tutari"]},
   {"no": 5, "label": "Risk ağırlıklı tutar ve risk ağırlıklı tutar yoğunluğu Risk ağırlıklı tutar", "tokens": ["agirli", "risk", "yogunl"]},
@@ -2435,8 +2435,8 @@
   {"no": 17, "label": "18 Toplam Kredi dönüşüm oranı ve", "period": "cari"}]},
 {"id": "ek-49-onceki", "name": "Kredi riski azaltımının etkisi", "section": "Raporlardan öğrenilen", "source": "filings", "period": "onceki", "heading": ["tutar tutari siniflari disi yogunlugu bilanco agirlikli risk sonra ici alacak"], "sums": {"rows": false, "columns": true}, "prior_of": "ek-49", "extra": true,
  "columns": [
-  {"no": 1, "label": "Kredi dönüşüm oranı ve kredi riski azaltımından önce Cari Dönem 31.12.2025 alacak Bilanço içi Risk sınıfları tutar", "tokens": ["alacak", "azalti", "bilanc", "donusu", "ici", "kredi", "once", "orani", "risk", "riski", "sinifl"]},
-  {"no": 2, "label": "Kredi dönüşüm oranı ve kredi riski azaltımından önce tutarı Bilanço dışı tutar", "tokens": ["azalti", "bilanc", "disi", "donusu", "kredi", "once", "orani", "riski", "tutari"]},
+  {"no": 1, "label": "Kredi dönüşüm oranı ve kredi riski azaltımından önce alacak tutarı Bilanço içi tutar", "tokens": ["alacak", "azalti", "bilanc", "donusu", "ici", "kredi", "once", "orani", "risk", "riski", "sinifl"]},
+  {"no": 2, "label": "Kredi dönüşüm oranı ve kredi riski azaltımından önce alacak tutarı Bilanço dışı tutar", "tokens": ["azalti", "bilanc", "disi", "donusu", "kredi", "once", "orani", "riski", "tutari"]},
   {"no": 3, "label": "Kredi dönüşüm oranı ve kredi riski azaltımından sonra alacak tutarı Bilanço içi tutar", "tokens": ["alacak", "azalti", "bilanc", "donusu", "ici", "kredi", "orani", "riski", "sonra", "tutari"]},
   {"no": 4, "label": "Kredi dönüşüm oranı ve kredi riski azaltımından sonra alacak tutarı Bilanço dışı tutar", "tokens": ["alacak", "azalti", "bilanc", "disi", "donusu", "kredi", "orani", "riski", "sonra", "tutari"]},
   {"no": 5, "label": "Risk ağırlıklı tutar ve risk ağırlıklı tutar yoğunluğu Risk ağırlıklı tutar", "tokens": ["agirli", "risk", "yogunl"]},
@@ -2462,7 +2462,7 @@
   {"no": 17, "label": "18 Toplam Kredi dönüşüm oranı ve", "period": "onceki"}]},
 {"id": "ek-103", "name": "Piyasa riski tutarları", "section": "Raporlardan öğrenilen", "source": "filings", "period": null, "heading": ["standart piyasa risk riski yaklasim onceki donem cari agirlikli"], "sums": {"rows": false, "columns": true}, "extra": true,
  "columns": [
-  {"no": 1, "label": "Risk Ağırlıklı Tutarlar Cari Dönem Dolaysız (peşin) ürünler", "period": "cari", "tokens": ["agirli", "dolays", "pesin", "risk", "tutarl", "urunle"]},
+  {"no": 1, "label": "Risk Ağırlıklı Tutarlar Cari Dönem", "period": "cari", "tokens": ["agirli", "risk", "tutarl"]},
   {"no": 2, "label": "Risk Ağırlıklı Tutarlar Önceki Dönem", "period": "onceki", "tokens": ["agirli", "risk", "tutarl"]}],
  "rows": [
   {"no": 0, "label": "1 Kar payı oranı riski (genel ve spesifik)"},
@@ -2769,7 +2769,7 @@
   {"no": 8, "label": "Toplam"}]},
 {"id": "ek-505", "name": "Kredi değerleme ayarlaması sermaye yükümlülüğü", "section": "Raporlardan öğrenilen", "source": "filings", "period": null, "heading": ["riski kullanimi sermaye tutari tutarlar kda teknikleri azaltimi sonrasi agirlikli risk kredi cari donem onceki"], "sums": {"rows": false, "columns": false}, "extra": true,
  "columns": [
-  {"no": 1, "label": "Kredi değerleme ayarlamaları (KDA) için sermaye yükümlülüğü Cari Dönem tutarı (Kredi azaltımı teknikleri sonrası)", "period": "cari", "tokens": ["ayarla", "azalti", "degerl", "kda", "kredi", "sermay", "sonras", "teknik", "tutari", "yukuml"]},
+  {"no": 1, "label": "Cari Dönem Risk tutarı (Kredi riski azaltımı teknikleri kullanımı sonrası)", "period": "cari", "tokens": ["ayarla", "azalti", "degerl", "kda", "kredi", "sermay", "sonras", "teknik", "tutari", "yukuml"]},
   {"no": 2, "label": "Cari Dönem Risk ağırlıklı tutarlar", "period": "cari", "tokens": ["agirli", "risk", "tutarl"]},
   {"no": 3, "label": "Önceki Dönem Risk tutarı (Kredi riski azaltımı teknikleri kullanımı sonrası)", "period": "onceki", "tokens": ["azalti", "kredi", "kullan", "risk", "riski", "sonras", "teknik", "tutari"]},
   {"no": 4, "label": "Önceki Dönem Risk ağırlıklı tutarlar", "period": "onceki", "tokens": ["agirli", "risk", "tutarl"]}],
@@ -2812,8 +2812,8 @@
   {"no": 4, "label": "Toplam"}]},
 {"id": "ek-518", "name": "Sigorta kapsamındaki fonlar", "section": "Raporlardan öğrenilen", "source": "filings", "period": null, "heading": ["konu cari bulunan donem ticari katilma islemlere kapsaminda sigorta olmayan onceki limitini asan ozel"], "sums": {"rows": false, "columns": false}, "only": "K", "extra": true,
  "columns": [
-  {"no": 1, "label": "Sigorta Kapsamında Cari Dönem", "period": "cari", "tokens": ["kapsam", "sigort"]},
-  {"no": 2, "label": "Sigorta Kapsamında Bulunan Cari Dönem", "period": "cari", "tokens": ["buluna", "kapsam", "sigort"]},
+  {"no": 1, "label": "Sigorta Kapsamında Bulunan Cari Dönem", "period": "cari", "tokens": ["kapsam", "sigort"]},
+  {"no": 2, "label": "Sigorta Kapsamında Bulunan Önceki Dönem", "period": "onceki", "tokens": ["kapsam", "sigort"]},
   {"no": 3, "label": "Sigorta Limitini Aşan Cari Dönem", "period": "cari", "tokens": ["asan", "limiti", "sigort"]},
   {"no": 4, "label": "Sigorta Limitini Aşan Önceki Dönem", "period": "onceki", "tokens": ["asan", "limiti", "sigort"]}],
  "rows": [
@@ -2824,7 +2824,7 @@
   {"no": 4, "label": "Kıyı Bnk. Blg. Şubelerde Bulunan Yabancı Merci. Sigorta Tabi Hesap"}]},
 {"id": "ek-554", "name": "Varlıkların kredi kalitesi", "section": "Raporlardan öğrenilen", "source": "filings", "period": "cari", "heading": ["hazirlanan etmis yer dusuklugu karsiliklar tms alan finansal yasal konsolidasyona gore tutari uyarinca brut tablolarda temerrut amortisman net etmemis deger degerlenmis onceki donem cari"], "sums": {"rows": false, "columns": true}, "extra": true,
  "columns": [
-  {"no": 1, "label": "Yasal konsolidasyona göre hazırlanan finansal tablolarda yer alan TMS uyarınca Dönem Temerrüt etmiş", "tokens": ["alan", "etmis", "finans", "gore", "hazirl", "konsol", "tablol", "temerr", "tms", "uyarin", "yasal", "yer"]},
+  {"no": 1, "label": "Yasal konsolidasyona göre hazırlanan finansal tablolarda yer alan TMS uyarınca değerlenmiş brüt tutarı Temerrüt etmiş", "tokens": ["alan", "etmis", "finans", "gore", "hazirl", "konsol", "tablol", "temerr", "tms", "uyarin", "yasal", "yer"]},
   {"no": 2, "label": "Yasal konsolidasyona göre hazırlanan finansal tablolarda yer alan TMS uyarınca değerlenmiş brüt tutarı Temerrüt etmemiş", "tokens": ["alan", "brut", "degerl", "etmemi", "finans", "gore", "hazirl", "konsol", "tablol", "temerr", "tms", "tutari", "uyarin", "yasal", "yer"]},
   {"no": 3, "label": "Karşılıklar/ amortisman ve değer düşüklüğü", "tokens": ["amorti", "deger", "dusukl", "karsil"]},
   {"no": 4, "label": "Net değer", "tokens": ["deger", "net"]}],
@@ -2835,7 +2835,7 @@
   {"no": 3, "label": "4 Toplam", "period": "cari"}]},
 {"id": "ek-554-onceki", "name": "Varlıkların kredi kalitesi", "section": "Raporlardan öğrenilen", "source": "filings", "period": "onceki", "heading": ["hazirlanan etmis yer dusuklugu karsiliklar tms alan finansal yasal konsolidasyona gore tutari uyarinca brut tablolarda temerrut amortisman net etmemis deger degerlenmis onceki donem cari"], "sums": {"rows": false, "columns": true}, "prior_of": "ek-554", "extra": true,
  "columns": [
-  {"no": 1, "label": "Yasal konsolidasyona göre hazırlanan finansal tablolarda yer alan TMS uyarınca Dönem Temerrüt etmiş", "tokens": ["alan", "etmis", "finans", "gore", "hazirl", "konsol", "tablol", "temerr", "tms", "uyarin", "yasal", "yer"]},
+  {"no": 1, "label": "Yasal konsolidasyona göre hazırlanan finansal tablolarda yer alan TMS uyarınca değerlenmiş brüt tutarı Temerrüt etmiş", "tokens": ["alan", "etmis", "finans", "gore", "hazirl", "konsol", "tablol", "temerr", "tms", "uyarin", "yasal", "yer"]},
   {"no": 2, "label": "Yasal konsolidasyona göre hazırlanan finansal tablolarda yer alan TMS uyarınca değerlenmiş brüt tutarı Temerrüt etmemiş", "tokens": ["alan", "brut", "degerl", "etmemi", "finans", "gore", "hazirl", "konsol", "tablol", "temerr", "tms", "tutari", "uyarin", "yasal", "yer"]},
   {"no": 3, "label": "Karşılıklar/ amortisman ve değer düşüklüğü", "tokens": ["amorti", "deger", "dusukl", "karsil"]},
   {"no": 4, "label": "Net değer", "tokens": ["deger", "net"]}],
@@ -2885,7 +2885,7 @@
   {"no": 3, "label": "Genel Toplam", "period": "onceki"}]},
 {"id": "ek-649", "name": "Kredi riski azaltım teknikleri", "section": "Raporlardan öğrenilen", "source": "filings", "period": "cari", "heading": ["alacaklarin teminatli tutar ile uyarinca kisimlari korunan alacaklar degerlenmis garantiler donem"], "sums": {"rows": false, "columns": true}, "extra": true,
  "columns": [
-  {"no": 1, "label": "Dönem Teminatsız alacaklar: TMS uyarınca değerlenmiş tutar", "tokens": ["alacak", "degerl", "temina", "tms", "uyarin"]},
+  {"no": 1, "label": "Teminatsız alacaklar: TMS uyarınca değerlenmiş tutar", "tokens": ["alacak", "degerl", "temina", "tms", "uyarin"]},
   {"no": 2, "label": "Teminat ile korunan alacaklar", "tokens": ["alacak", "koruna", "temina"]},
   {"no": 3, "label": "Teminat ile korunan alacakların teminatlı kısımları", "tokens": ["alacak", "kisiml", "koruna", "temina"]},
   {"no": 4, "label": "Finansal garantiler ile korunan alacaklar", "tokens": ["alacak", "finans", "garant", "koruna"]},
@@ -2899,7 +2899,7 @@
   {"no": 3, "label": "4 Temerrüde düşmüş", "period": "cari"}]},
 {"id": "ek-649-onceki", "name": "Kredi riski azaltım teknikleri", "section": "Raporlardan öğrenilen", "source": "filings", "period": "onceki", "heading": ["alacaklarin teminatli tutar ile uyarinca kisimlari korunan alacaklar degerlenmis garantiler donem"], "sums": {"rows": false, "columns": true}, "prior_of": "ek-649", "extra": true,
  "columns": [
-  {"no": 1, "label": "Dönem Teminatsız alacaklar: TMS uyarınca değerlenmiş tutar", "tokens": ["alacak", "degerl", "temina", "tms", "uyarin"]},
+  {"no": 1, "label": "Teminatsız alacaklar: TMS uyarınca değerlenmiş tutar", "tokens": ["alacak", "degerl", "temina", "tms", "uyarin"]},
   {"no": 2, "label": "Teminat ile korunan alacaklar", "tokens": ["alacak", "koruna", "temina"]},
   {"no": 3, "label": "Teminat ile korunan alacakların teminatlı kısımları", "tokens": ["alacak", "kisiml", "koruna", "temina"]},
   {"no": 4, "label": "Finansal garantiler ile korunan alacaklar", "tokens": ["alacak", "finans", "garant", "koruna"]},

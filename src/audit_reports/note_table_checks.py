@@ -15,12 +15,16 @@ from __future__ import annotations
 import collections
 import re
 
-from src.audit_reports.note_table_headers import low
+from src.audit_reports.note_table_headers import MON, coltoks, low, toks
 
 _FLOW = re.compile(r"hareket|donem basi|donem ici|girisler|cikislar")
 _FLOW_SECTIONS = {"Gelir tablosu dipnotları", "Kapsamlı gelir", "Kâr dağıtımı"}
 # Learned tables that state a flow of the period, not a balance at its end.
 _FLOW_TABLES = {"ek-114", "ek-227", "ek-288", "ek-296", "ek-382", "ek-509", "ek-696"}
+
+_MONTHS = frozenset(m[:6] for m in MON)
+_AUDITED = frozenset({"bagims", "denetd", "denetl", "gecmem", "gecmis", "sinirl"})
+_RAT = frozenset({"agirli", "risk", "tutarl"})  # "RAT", as banks abbreviate risk-weighted amounts
 
 
 def near(a: float, b: float) -> bool:
@@ -82,6 +86,35 @@ def column_sums(B: dict, cells: dict) -> float | None:
     return ok / n if n else None
 
 
+def unnamed_columns(B: dict, headings: dict) -> list[int]:
+    """Columns of a learned table whose printed heading says nothing that tells them from the others.
+
+    A learned table's column names come from one bank. Another bank may print a
+    different figure in the same place under a bare "Cari Dönem", or one column
+    more, and the totals still hold. So the words that set a column apart (those
+    not in every column's name) must be printed above it. The BRSA form tables
+    are exempt: their columns were checked against an independent key.
+    """
+    if B["id"].startswith("form-"):
+        return []
+    names = {c: B["at"][c]["tokens"] for c in B["cols"]}
+    common = frozenset.intersection(*names.values()) if len(names) > 1 else frozenset()
+    title = toks(" ".join([B["name"], *B["heading"]])) | _MONTHS | _AUDITED
+    out = []
+    for c, (printed, _) in headings.items():
+        a = B["at"][c]
+        if not names[c] - _MONTHS and len(coltoks(printed) - title) >= 2:
+            out.append(c)  # the catalogue knows only the period, the bank prints another name
+            continue
+        words = names[c] - common - {"diger", "toplam", "euro", "usd", "yen"} - _MONTHS
+        if not words or a["bucket"] or a["weight"] or a["group"]:
+            continue
+        seen = toks(printed) | (_RAT if "rat" in toks(printed) else frozenset())
+        if not words & seen:
+            out.append(c)
+    return out
+
+
 def table_status(B: dict, r: dict) -> tuple[str, list[str]]:
     """Publication status of one read table and the reasons that hold it back.
 
@@ -93,6 +126,8 @@ def table_status(B: dict, r: dict) -> tuple[str, list[str]]:
     reasons = []
     if any(how != "başlık" for how in r["how"]):
         reasons.append("başlık doğrulanmadı")
+    if unnamed_columns(B, r.get("headings", {})):
+        reasons.append("sütun adı raporda başka")
     if across is not None and across < 0.9:
         reasons.append("satır toplamı tutmuyor")
     if down is not None and down < 0.5:
