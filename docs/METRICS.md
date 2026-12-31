@@ -1219,8 +1219,9 @@ on `veriportali.tuik.gov.tr` (`/<lang>/statistical-themes` → sets `NSC_ESNS`
 → `/api/<lang>/data/statistical-themes` with Referer/Origin/X-Requested-With)
 returns the theme tree whose leaf `url`s are the exact
 `/api/<lang>/data/downloads?t=i&p=<encoded>` **.xls** URLs (OLE2/BIFF → xlrd,
-the TBB pattern). The SDMX `nsiws.tuik.gov.tr/rest` endpoint 401s; the
-`data.tuik.gov.tr/Bulten` pages are JS-only — both avoided.
+the TBB pattern). The SDMX `nsiws.tuik.gov.tr/rest` endpoint 401s without a
+key (see the next section for what it holds with one); the
+`data.tuik.gov.tr/Bulten` pages are JS-only.
 
 | Filled | TÜİK table → codes | Page |
 |---|---|---|
@@ -1238,6 +1239,34 @@ chart-specs anchor it. **Still on the EVDS fallback (not filled):** GDP q/q SA
 line + calendar-adjusted production (messy interleaved-annual Excel) and exact
 weighted contributions for Şekil 2/3 (TÜİK's only contribution table is a
 lagged single-month snapshot; weight×m/m is approximate) — Şekil 2/3 keep m/m.
+
+### TÜİK's keyed SDMX service (measured 2026-12-31, not ingested)
+
+`src/tuik/sdmx.py` reads it, `probe-tuik-sdmx.yml` prints it beside EVDS. 690
+dataflows. Of the 64 EVDS series here that originate at TÜİK, 38 have a
+counterpart and 37 of those carry the same values.
+
+| Our series | Dataflow | Against EVDS |
+|---|---|---|
+| CPI, 13 groups (`TP.TUKFIY2025.*`) | `DF_TUFE_SDMX_TT01` | identical, 2018-01 to 2026-11 |
+| Core A to D (`TP.FE25.OKTG02..05`) | `DF_TUFE_SDMX_TT06` | identical, same months |
+| Labour (`TP.MEA.TOPLAM.TIG03/06/08`) | `DF_ISGUCU_AYLIK_TEMEL_ISGUCU_C` | identical, same months |
+| Unit values (`TP.DT.IH/IT.FIY.D01.2010`) | `DF_IHRACAT_BIRIM_DEGER_V1`, `DF_ITHALAT_BIRIM_DEGER_ENDEKSI_V1` | identical, 2018-01 to 2026-10 |
+| Industrial production (`TP.TSANAYMT2021.BCD`) | `DF_SANAYI_URETIM_ENDEKS_ANA_C` | 94 of 106 months identical; 12 months of 2021 and 2022 differ by up to 0.47% and TÜİK's own Excel agrees with the service |
+| Domestic PPI (`TP.YURTICIUFE.*`) | `DF_YIUFE_EDO_V1` | identical, 14 series, 2018-01 to 2026-11 |
+| Quarterly GDP, export and import values, BEC groups | none | not in the service: Excel, bulletins and EVDS stay the only sources |
+
+It also has what this page lacks: contributions of the main groups to monthly
+and annual CPI (`DF_TUFE_SDMX_TT03`, `DEGISIM` 24 and 25, monthly from 2026-01),
+the same for PPI (`DF_UFE_V6`, `DEGISIM` 7 and 6), and CPI weights by year.
+
+**Traps.** `?format=SDMX-CSV`, the guide's own example, answers XML with a 200:
+ask by `Accept` header. About one call in four hung past 40 s (22 of 86
+measured) and the retry got through. A key with an empty dimension fails in the
+web server when it leaves two dots side by side or a dot at the end; join codes
+with `+` instead. A token lives 300 s. `BASE_PER` and `YAYIM_DONEMI` sit inside the series key, so a rebase or a
+new publication period changes the key: match on the other dimensions and stop
+when more than one series is left.
 
 ### Foreign Trade sub-page (`/economy/foreign-trade`)
 

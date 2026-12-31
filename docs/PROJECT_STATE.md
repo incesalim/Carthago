@@ -2631,6 +2631,10 @@ reader at `/banks/[ticker]/calls/[period]`.
   two totals now come from TÜİK's own bulletin as `TUIK.TRADE.EXPORTS` and
   `TUIK.TRADE.IMPORTS`, checked on every read against TÜİK's annual totals. The
   EVDS totals are no longer fetched; their rows stay in `evds_series`, wrong.
+- **⚠️ EVDS holds old industrial production figures for 12 months (found
+  2026-12-31).** `TP.TSANAYMT2021.BCD` differs from TÜİK in March, June, October
+  and December 2021 and in eight months of 2022, by up to 0.47%. TÜİK's Excel
+  and its web service agree with each other. The stored rows are EVDS's.
 - **⚠️ No source for new earnings calls.** alphaspread.com refuses automated
   reading (403 for every bank since August 2026), so the newest stored call is
   2026Q2 and the weekly job is manual only. A replacement source is open;
