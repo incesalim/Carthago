@@ -43,6 +43,7 @@ def table(columns, rows, heading, **more):
         "cols": list(at),
         "core": list(at),
         "rows": list(enumerate(rows)),
+        "size": len(rows),
         "row_periods": [None if len(named) == 2 else "cari"] * len(rows),
         "sums": {"rows": True, "columns": True},
         **more,
@@ -264,3 +265,56 @@ def test_a_participation_banks_name_for_deposits_fills_the_form_row():
     N._settle(B, r)
     assert r["cells"][1, 1] == 2 and r["cells"][2, 2] == 3 and r["source"][1, 1] == (5, 9)
     assert [e["label"] for e in r["extra"]] == ["Mevduat"] and len(COLS) == 2
+
+
+def test_the_same_rows_for_associates_and_subsidiaries_go_by_the_title_above_them():
+    heads = ["Cari Dönem", "Önceki Dönem"]
+    rows = ["Dönem Başı Değeri", "Alışlar", "Satışlar", "Dönem Sonu Değeri"]
+    figures = [(r, [100.0 + n, 200.0 + n]) for n, r in enumerate(rows)]
+    ours = table(heads, rows, "İştiraklere ilişkin bilgiler", id="a")
+    theirs = table(heads, rows, "Bağlı ortaklıklara ilişkin bilgiler", id="b")
+    g = {**grid(heads, figures, "Hareket tablosu"), "about": {"owned": 1}}
+    read = N.read_tables([ours, theirs], [g], participation=False)
+    assert not read[0]["cells"] and read[1]["cells"]
+
+
+def test_the_nearest_title_says_whose_table_it_is():
+    from src.audit_reports import note_table_grid as grids
+
+    said = grids._subject_so_far({}, ["1.7 İştiraklere ilişkin bilgiler", "Bulunmamaktadır."])
+    assert said == {"owned": 0}
+    said = grids._subject_so_far(said, ["1.8 Bağlı ortaklıklara ilişkin bilgiler"])
+    assert grids._subject_so_far(said, ["İştirakler ve bağlı ortaklıklara ilişkin bilgiler"]) == {"owned": 1}
+    said = grids._subject_so_far(said, ["b. Alım satım amaçlı türev finansal borçlara ilişkin negatif farklar tablosu"])
+    assert said == {"owned": 1, "derivatives": 1}
+
+
+def test_a_name_may_start_lines_before_its_figures():
+    from src.audit_reports import note_table_grid as grids
+
+    rows = [dict(label=t, cells=c) for t, c in (("Bölgesel Yönetimlerden veya", None), ("Yerel Yönetimlerden", None), ("Alacaklar", [1.0]))]
+    grids._name_variants(rows)
+    assert "Bölgesel Yönetimlerden veya Yerel Yönetimlerden Alacaklar" in rows[2]["variants"]
+
+
+def test_a_second_pair_of_equal_row_names_needs_its_own_heading():
+    B = {"rows": [(1, "Kur farkı"), (2, "Menkul değerlerden"), (3, "Kur farkı")], "under": {2: 1}}
+    assert N._under_heading(B, [(1, 4), (2, 5)]) == [(1, 4), (2, 5)]
+    assert N._under_heading(B, [(2, 5)]) == [(0, 5)]
+
+
+def test_flows_are_compared_with_the_same_months_of_the_next_year():
+    flow = {**BANKS, "section": "Gelir tablosu dipnotları"}
+    assert K.prior_columns([flow], 0) is None
+    assert K.prior_columns([flow], 0, flows=True) == (0, {1: 3, 2: 4})
+    assert K.prior_columns([BANKS], 0, flows=True) is None
+
+
+def test_a_block_cut_into_other_columns_keeps_the_heading_by_where_its_columns_end():
+    """GARAN 2025Q4: the leverage table prints "Cari, Önceki", and its second half has one column fewer."""
+    from src.audit_reports import note_table_grid as grids
+
+    first = {**grid(["", "Cari Dönem", "Önceki Dönem"], [("A", [1.0, 5.0, 6.0])]), "edges": [80.0, 456.0, 546.0]}
+    second = {**grid(["", ""], [("B", [7.0, 8.0])]), "edges": [455.0, 545.5], "titled": False}
+    grids._carry_headers([first, second])
+    assert [second["headers"][1]["cols"][j]["period"] for j in (0, 1)] == ["cari", "onceki"]

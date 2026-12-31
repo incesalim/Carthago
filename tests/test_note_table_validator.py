@@ -90,8 +90,12 @@ def test_named_and_summed_figures_are_proven(pdf):
     assert {"down", "row", "column", "period"} <= seen[0, 1][1]
 
 
-def test_without_a_sum_a_printed_figure_is_only_read(pdf):
-    assert {v for v, *_ in verdicts(pdf, result(), rules={"links": []}).values()} == {"read"}
+def test_without_a_sum_a_printed_figure_is_only_read(pdf, tmp_path):
+    no_rules = {"links": []}
+    other = [*FIGURES[:3], [v + 5000 for v in FIGURES[3]]]
+    pages = draw(tmp_path / "other.pdf", other)
+    assert {v for v, *_ in verdicts(pages, result(other), rules=no_rules).values()} == {"read"}
+    assert {v for v, *_ in verdicts(pdf, result(), rules=no_rules).values()} == {"proven"}  # the total adds up
 
 
 def test_a_wrong_digit_is_doubtful(pdf):
@@ -158,7 +162,7 @@ def test_rules_are_learned_from_the_reports_and_the_weak_ones_dropped():
 def filing(B, r, unit="milyon", **more):
     return dict(
         bank="AKBNK", period="2026Q3", kind="unconsolidated", results={0: r}, status={0: "A"}, printed={}, unit=unit,
-        verdicts={(0, *k): ("proven", {"down"}, set()) for k in r["cells"]}, source_file="x.pdf", figures_printed=20,
+        verdicts={(0, *k): ("proven", {"down"}, set()) for k in r["cells"]}, source_file="x.pdf", figures_printed=20, origin="x.pdf",
         other=[dict(page=9, context="Başka tablo", columns=[dict(label="A")], rows=[dict(label="satır", values=[7.0])])], **more,
     )
 
@@ -228,7 +232,97 @@ def test_committed_rules_name_known_tables_and_rows():
 def test_a_report_that_cannot_be_read_does_not_stop_the_run(tmp_path, capsys):
     from scripts.graduations import build_note_dataset as B
 
-    lost = B.read_one((tmp_path / "none.db", tmp_path / "none.pdf", "AKBNK", "2026Q3", "unconsolidated", None))
+    lost = B.read_one(((tmp_path / "none.db", tmp_path / "none.pdf"), "AKBNK", "2026Q3", "unconsolidated", None))
     assert "failed" in lost
     assert B.finish([lost, filing(table(), result())], [table()], RULES, tmp_path, excel=False) == 1
     assert "FAILED" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- periods, totals and repeats
+def words(text):
+    """A printed line as the page reader gives it: (left, right, word) from left to right."""
+    return [(10.0 * n, 10.0 * n + 8, w) for n, w in enumerate(text.split())]
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("Cari Dönem Önceki Dönem", ["cari", "onceki"]),
+        ("Özel cari hesap ve katılma", []),  # a kind of deposit, not a period
+        ("Cari Dönem Vadesiz Geçmiş Dönem Dönem Net", ["cari"]),  # equity columns after the period
+        ("01.01.2025 - 31.12.2025 01.01.2024 - 31.12.2024", ["cari", "onceki"]),  # a span is named by its end
+        ("31 Aralık 2025 31Aralık 2024", ["cari", "onceki"]),
+        ("2025 2024", ["cari", "onceki"]),  # the days stand on the line above
+        ("31 Aralık 2025 tarihinde sona eren hesap dönemine ait", []),  # the title over every page
+        ("1 Merkezi yönetimlerden 20.258 1.024", []),
+    ],
+)
+def test_periods_named_by_a_heading_line(line, expected):
+    assert V._period_marks(words(line), END) == expected
+
+
+def test_a_total_that_equals_the_rows_above_it_confirms_them_even_with_a_row_the_form_lacks():
+    r = result([[4210], [2718], [1536], [9464]])
+    r["source"] = {(0, 1): (1, 0), (1, 1): (1, 1), (2, 1): (1, 2), (3, 1): (1, 4)}
+    assert list(V.own_totals(r)) == []
+    r["extra"] = [{"page": 1, "line": 3, "label": "Diğer", "values": {1: 1000.0}}]
+    assert {k for keys in V.own_totals(r) for k in keys} == {(0, 1), (1, 1), (2, 1), (3, 1)}
+
+
+def test_a_figure_two_tables_print_for_the_same_thing_and_period_is_confirmed():
+    a, b = table(), table(id="u", name="Başka bir tablo")
+    ra, rb = result(), result()
+    rb["source"] = {k: (2, k[1]) for k in rb["cells"]}
+    both = set(V.printed_twice([a, b], {0: ra, 1: rb}))
+    assert (0, 0, 1) in both and (1, 0, 1) in both
+    assert (0, 0, 4) not in both  # 916: three digits meet by chance
+    rb["cells"] = {(no, {1: 3, 3: 1, 2: 4, 4: 2}[c]): v for (no, c), v in rb["cells"].items()}
+    rb["source"] = {k: (2, k[1]) for k in rb["cells"]}
+    assert (0, 0, 1) not in set(V.printed_twice([a, b], {0: ra, 1: rb}))  # the other period
+
+
+def test_a_date_before_the_first_column_and_a_narrow_column_elsewhere_do_not_shift_the_headings():
+    line = [(80.0, 95.0, "31"), (96.0, 118.0, "2025"), (166.0, 169.0, "1"), (203.0, 207.0, "2"), (215.0, 219.0, "3")]
+    assert V._over_columns(line, [160.0, 200.0, 208.0]) == [[], [], [0], [1], [2]]
+    # GARAN 2026Q3: the last two columns stand 42 apart, the others 60 to 70; "3 Aya Kadar" stays one phrase
+    line = [(248.0, 252.0, "3"), (255.0, 267.0, "Aya"), (270.0, 292.0, "Kadar"), (315.0, 319.0, "6"), (322.0, 334.0, "Aya")]
+    assert V._over_columns(line, [170.0, 219.0, 290.0, 351.0, 410.0, 467.0, 509.0]) == [[2], [2], [2], [3], [3]]
+
+
+CLASSES = ["Kurumsal alacaklar", "Tahsili gecikmiş alacaklar", "Menkul kıymetler", "Hisse senedi yatırımları", "Diğer alacaklar"]
+
+
+def risk_classes(tmp_path, headings, rows):
+    """A page with one figure column per heading, and the table read from it in the form's order."""
+    path, doc = str(tmp_path / "classes.pdf"), fitz.open()
+    page = doc.new_page(width=700)
+    at = [200 + 80 * n for n in range(len(headings))]
+    for x, heading in zip(at, headings):
+        for k, word in enumerate(heading.split()):
+            page.insert_text((x - fitz.get_text_length(word, "helv", 8), 100 + 10 * k), word, fontname="helv", fontsize=8)
+    for n, row in enumerate(rows):
+        page.insert_text((50, 140 + 14 * n), f"Sektor {'ABCDEF'[n]}", fontname="helv", fontsize=8)
+        for x, v in zip(at, row):
+            page.insert_text((x - fitz.get_text_length(money(v), "helv", 8), 140 + 14 * n), money(v), fontname="helv", fontsize=8)
+    doc.save(path)
+    form = {i: attrs(t, END) for i, t in enumerate(CLASSES, 1)}
+    B = table(
+        at=form, cols=list(form), core=list(form), row_periods=[None] * len(rows), period="cari",
+        columns=[dict(no=n, label=t, period=None, currency=None) for n, t in enumerate(CLASSES, 1)],
+        rows=[(n, f"Sektor {'ABCDEF'[n]}") for n in range(len(rows))],
+    )
+    cells = {(n, c): float(v) for n, row in enumerate(rows) for c, v in enumerate(row[: len(CLASSES)], 1)}
+    r = result() | {"cells": cells, "source": {k: (1, k[0]) for k in cells}, "labels": dict(B["rows"])}
+    return V.right_columns(V.page_reader(path), B, r, END)
+
+
+def test_two_columns_printed_the_other_way_round_beside_a_column_of_dashes(tmp_path):
+    """TEB prints "Diğer alacaklar" before "Hisse senedi yatırımları"."""
+    rows = [[4210, 1305, 0, 977, 3127], [2718, 604, 0, 451, 1893], [1536, 248, 0, 333, 1012]]
+    better = risk_classes(tmp_path, ["Kurumsal alacaklar", "Tahsili gecikmis alacaklar", "Menkul kiymetler", "Diger alacaklar", "Hisse senedi yatirimlari"], rows)
+    assert better and [better["cells"][0, c] for c in (1, 2, 3, 4, 5)] == [4210, 1305, 0, 3127, 977]
+
+
+def test_nothing_moves_when_the_page_does_not_name_the_new_place(tmp_path):
+    rows = [[4210, 1305, 88, 977, 3127], [2718, 604, 77, 451, 1893], [1536, 248, 66, 333, 1012]]
+    assert risk_classes(tmp_path, ["Nakdi", "Nakdi", "Nakdi", "Nakdi", "Nakdi"], rows) is None

@@ -6,6 +6,27 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-31 — Statement and footnote dataset: more figures in the layout, more of them proven
+
+Measured on the same 133 reports as before.
+
+- 69% of the printed numbers stand in the layout (was 64%), 78% of them are
+  `proven` (was 67%), 3.1% `doubtful`. Of 237,933 planted errors 96.9% are caught,
+  0.23% stay `proven`.
+- Twelve new layouts (fair value levels, currency sensitivity, commitments, loans in
+  arrears by sector, provisions, derivatives by term) and the rows the
+  forms lack; the equity statements and cash flows that could not be read.
+- New evidence: a total printed under its own rows, the same figure in two tables, the
+  same quarter of the next year.
+- Figures follow the printed headings when a bank prints the columns in another order
+  or adds one: about 30 tables of 10 banks were wrong (`TEB`, `DENIZ`,
+  `KUVEYT`, `YKBNK`, `ZIRAAT`, `ING`, `HAYATK` and others).
+- Also fixed: associates read as subsidiaries, derivative assets as liabilities, a
+  table cut in two with its periods exchanged (`GARAN` leverage).
+- English translations and missing PDFs are replaced by the Turkish original from
+  the BDDK registry (`turkish_filing.py`); `--from-r2` became `--fetch`.
+- Tables without a layout carry a `subject`.
+
 ### 2026-12-31 — The statement and footnote dataset runs over every report since 2022
 
 Salim approved one run over the full history, stored in R2 (no D1, no site).

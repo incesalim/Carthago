@@ -28,12 +28,13 @@ import math
 import re
 from pathlib import Path
 
-from src.audit_reports.note_table_grid import load_grids
+from src.audit_reports.note_table_grid import load_grids, subject_of
 from src.audit_reports.note_table_headers import attrs, low, sim, toks
 from src.audit_reports.statement_tables import read_statements
 
-READER_VERSION = "note-tables-3"
+READER_VERSION = "note-tables-4"
 CATALOGUE = Path(__file__).with_name("note_table_catalogue.json")
+_BOTH = ("cari", "onceki")
 PARTICIPATION_BANKS = frozenset("ALBRK KUVEYT TFKB ZIRAATK VAKIFK EMLAK HAYATK TOMK DUNYAK ADILK".split())
 
 
@@ -59,25 +60,44 @@ def load_catalogue(path: Path = CATALOGUE) -> list[dict]:
             "columns": {c["no"] for c in t["columns"] if c.get("measure") == "ratio"},
             "rows": {r["no"] for r in t["rows"] if r.get("measure") == "ratio"},
         }
+        t["size"] = sum(not r.get("added") for r in t["rows"])  # rows only some banks print count for no bank
+        at = {r["no"]: a for a, r in enumerate(t["rows"])}
+        t["under"] = {at[r["no"]]: at[r["under"]] for r in t["rows"] if "under" in r}
         t["rows"] = [(r["no"], r["label"]) for r in t["rows"]]
         if "prior_of" in t:
             t["twin"] = index[t["prior_of"]]
     return tables
 
 
-def align(TB, rows, s0=0):
+def _likeness(TB, rows, known=None, table_id="", way=None):
+    """How alike each template row (first index) and each printed row (second) are."""
+    known = {} if known is None else known  # variants of a printed row -> its likeness to every template row
+    out = []
+    for r in rows:
+        names = r["ways"][way] if way is not None and "ways" in r else r["variants"]
+        v = (*names, bool(r["cells"]))
+        if v not in known:
+            known[v] = [max([sim(t[1], x) for x in v[:-1]]) for t in TB]
+            for a, (_, name) in enumerate(TB) if table_id in _RENAMED and r["cells"] else ():
+                if any(is_other_name(table_id, name, x) for x in v[:-1]):
+                    known[v][a] = max(known[v][a], 0.8)
+        out.append(known[v])
+    return list(zip(*out))
+
+
+def align(TB, rows, s0=0, like=None):
     """local alignment of template rows with printed rows (order kept)"""
     n, m = len(TB), len(rows) - s0
     if m <= 0:
         return 0, []
+    like = like or _likeness(TB, rows)
     H = [[0.0] * (m + 1) for _ in range(n + 1)]
     P = [[0] * (m + 1) for _ in range(n + 1)]
     best = (0, 0, 0)
     for i in range(1, n + 1):
-        t = TB[i - 1][1]
+        t = like[i - 1]
         for j in range(1, m + 1):
-            r = rows[s0 + j - 1]
-            s = max(sim(t, v) for v in r["variants"])
+            s = t[s0 + j - 1]
             d = H[i - 1][j - 1] + (s if s >= 0.5 else -0.6)
             u = H[i - 1][j] - 0.12
             l = H[i][j - 1] - 0.12
@@ -98,7 +118,36 @@ def align(TB, rows, s0=0):
         else:
             j -= 1
     out.reverse()
-    return s, [(a, b) for a, b in out if max(sim(TB[a][1], v) for v in rows[b]["variants"]) >= 0.5]
+    return s, [(a, b) for a, b in out if like[a][b] >= 0.5]
+
+
+def _figures_first(rows: list[dict], like: list) -> list:
+    """A line without figures is no row of its own where it only starts the name of the row below it."""
+    like = [list(t) for t in like]
+    for q, r in enumerate(rows):
+        if not r["cells"] or not q or rows[q - 1]["cells"]:
+            continue
+        best = max(t[q] for t in like)
+        named = [a for a, t in enumerate(like) if t[q] == best]
+        if best < 0.5 or len(named) > 1:  # a heading and a row of the form may have one name
+            continue
+        a = named[0]
+        for b in range(q - 1, max(-1, q - 4), -1):
+            if rows[b]["cells"]:
+                break
+            if like[a][b] < 0.95:  # else it is that very row, a heading over this one
+                like[a][b] = 0.0
+    return like
+
+
+def _one_way(TB: list, rows: list[dict], like: list, known: dict, table_id: str) -> list:
+    """The likeness with long names read the same way in every row, if the table makes sense like that."""
+    if not any("ways" in r for r in rows):
+        return like
+    ways = [_likeness(TB, rows, known, table_id, way) for way in range(3)]
+    scores = [align(TB, rows, 0, x)[0] for x in ways]
+    best = max(range(3), key=scores.__getitem__)
+    return ways[best] if scores[best] >= 0.9 * align(TB, rows, 0, like)[0] else like
 
 
 def idf(T):
@@ -350,10 +399,40 @@ def _segments(grid: dict) -> list[tuple[int, int]]:
     return [(a, b) for a, b in zip(cuts, cuts[1:]) if b > a]
 
 
+def _halves(B: dict) -> dict[int, int]:
+    """For a layout that lists the same rows for this and then the prior period: each row's counterpart."""
+    if "halves" not in B:
+        by_name: dict = collections.defaultdict(lambda: {"cari": [], "onceki": []})
+        for a, (_, label) in enumerate(B["rows"]):
+            if B["row_periods"][a] in _BOTH:
+                by_name[label][B["row_periods"][a]].append(a)
+        pairs = [p for n in by_name.values() for p in zip(n["cari"], n["onceki"])]
+        B["halves"] = {a: b for a, b in pairs} | {b: a for a, b in pairs}
+    return B["halves"]
+
+
+def _right_half(B: dict, G: list[dict], rows: list[dict], pairs: list) -> list:
+    """The row names repeat, so only the period printed above a block tells which half it belongs to."""
+    other = _halves(B)
+    if not other:
+        return pairs
+    taken, out = {a for a, _ in pairs}, []
+    for a, b in pairs:
+        r = rows[b]
+        if r["cells"] and a in other and other[a] not in taken:
+            header = G[r["grid"]]["headers"][r["header"]]
+            stated = {header["period"], *(c["period"] for c in header["cols"].values())} & set(_BOTH)
+            if len(stated) == 1 and B["row_periods"][a] not in stated:
+                a = other[a]
+        out.append((a, b))
+    return sorted(out)
+
+
 def _candidate(
     B: dict, G: list[dict], rows: list[dict], pairs: list, coverage: float, heading: float
 ) -> dict:
     """One reading of catalogue table B: which printed column is which, and how sure that is."""
+    pairs = _right_half(B, G, rows, pairs)
     groups: dict = {}
     for a, b in pairs:
         if rows[b]["cells"]:
@@ -361,7 +440,8 @@ def _candidate(
     maps, how, mapped = {}, [], 0
     for (g, h), pp in groups.items():
         header = G[g]["headers"][h]
-        use, M, labels = usable(rows, pp if len(pp) > 1 else pairs, G[g]["n_cols"])
+        alike = [(a, b) for a, b in pairs if G[rows[b]["grid"]]["n_cols"] == G[g]["n_cols"]]
+        use, M, labels = usable(rows, pp if len(pp) > 1 else alike, G[g]["n_cols"])
         use = trim(use, M, len(B["cols"]), header, labels)
         period = collections.Counter(B["row_periods"][a] for a, _ in pp).most_common(1)[0][0]
         columns, why = mapcols(B, header, use, period)
@@ -390,9 +470,39 @@ def _candidate(
     )
 
 
+def _under_heading(B: dict, pairs: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """A row that belongs to a second heading ("Kur farkı" again) is the first of its name where that heading is not printed."""
+    found = {a for a, _ in pairs}
+    out = []
+    for a, b in pairs:
+        if a in B.get("under", ()) and B["under"][a] not in found:
+            first = next(k for k, (_, name) in enumerate(B["rows"]) if name == B["rows"][a][1])
+            if first in found:
+                continue
+            a = first
+        out.append((a, b))
+    return sorted(out)
+
+
+_OWNED = re.compile(r"^(diger )?mali (olmayan )?(istirak|bagli ortakl)")
+
+
+def _another_subject(whose: dict[str, int], rows: list[dict], first: int, last: int, g: dict, a0: int) -> bool:
+    """Do the table's own rows, or else the title nearest above it, name the other table of a pair?"""
+    said = [subject_of(r["label"]).get("owned") for r in rows[max(0, first - 1) : last + 3] if _OWNED.search(low(r["label"]))]
+    above = g.get("about") or {}
+    for r in [*g["rows"][:a0], *rows[:first]]:
+        if not r["cells"]:
+            above = above | subject_of(r["label"])
+    if said.count(0) != said.count(1):
+        above = above | {"owned": int(said.count(1) > said.count(0))}
+    return any(above.get(pair, one) != one for pair, one in whose.items())
+
+
 def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[dict]:
     """Every place in the filing where the row names of catalogue table B are printed."""
-    size, found = len(B["rows"]), []
+    size, found, known = B["size"], [], {}
+    whose = subject_of(B["name"]) if size <= 14 else {}
     counterparty = "karsi taraf" in low(" ".join(B["heading"]) + B["name"])
     for gi, g in enumerate(G):
         n = len(g["rows"])
@@ -419,18 +529,26 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                 heading = hscore(B, text, weights)
                 if "karsi taraf kredi riski" in low(text[-260:]) and not counterparty and size > 8:
                     heading -= 0.4
+                like = _likeness(B["rows"], rows, known, B["id"])
+                if sum(map(max, like)) / size < (0.3 if size >= 8 else 0.45):
+                    continue  # no alignment can reach the coverage asked for below
+                like = _figures_first(rows, _one_way(B["rows"], rows, like, known, B["id"]))
                 start = 0
                 for _ in range(4):  # the same row names may be printed again further down
-                    s, pairs = align(B["rows"], rows, start)
+                    s, pairs = align(B["rows"], rows, start, like)
                     if not pairs or s < 0.5:
                         break
                     start = pairs[-1][1] + 1
-                    pairs = rescue(B["rows"], rows, pairs)
+                    pairs = _under_heading(B, rescue(B["rows"], rows, pairs))
                     if s / size < (0.3 if size >= 8 else 0.45) or not any(rows[b]["cells"] for _, b in pairs):
+                        continue
+                    if whose and _another_subject(whose, rows, pairs[0][1], pairs[-1][1], g, a0):
                         continue
                     x = _candidate(B, G, rows, pairs, s / size, heading)
                     x["score"] -= 0.02 * join
                     found.append(x)
+    if B.get("hand"):  # its row names also stand in other tables: only the printed heading can tell
+        found = [x for x in found if x["ok"] and set(x["how"]) == {"başlık"} and ("twin" in B or _is_strong(x, size))]
     return sorted(found, key=lambda x: -x["score"])
 
 
@@ -460,12 +578,70 @@ def _pick(found: list[dict], used: set) -> dict | None:
     return max((x for x in near if x["start"] == start), key=lambda x: x["score"])
 
 
-def _assign(T: list[dict], found: list[list[dict]], taken: set) -> tuple[dict[int, dict], set]:
+def _window(G: list[dict], after: tuple | None, before: tuple | None, used: set) -> list[dict]:
+    """Free printed rows between two places of a filing, at most a few blocks and one page turn at a time."""
+    if after:
+        start, stop, step = after[0], (before[0] if before else len(G) - 1), 1
+    else:
+        start, stop, step = before[0], 0, -1
+    out, page = [], G[start]["page"]
+    for k in range(start, stop + step, step):
+        if abs(G[k]["page"] - page) > 1 or abs(k - start) > 5:
+            break
+        page = G[k]["page"]
+        rows = [
+            dict(r, grid=k, at=(k, q))
+            for q, r in enumerate(G[k]["rows"])
+            if (k, q) not in used and (not after or (k, q) > after) and (not before or (k, q) < before)
+        ]
+        out = out + rows if step == 1 else rows + out
+    return out
+
+
+def _go_on(B: dict, x: dict, G: list[dict], used: set) -> None:
+    """Find the rest of a long table that the page breaks cut into blocks of their own."""
+    form = B["rows"]
+    x["more"] = []
+    if len(form) < 12:
+        return
+    at = {a: x["rows"][b]["at"] for a, b in x["pairs"]}
+    tried: set = set()
+    while True:
+        known = sorted(at)
+        runs = [(a + 1, b) for a, b in zip([-1, *known], [*known, len(form)]) if b - a > 3]
+        run = next((r for r in runs if r not in tried), None)
+        if not run:
+            return
+        tried.add(run)
+        lo, hi = run
+        after, before = at.get(lo - 1), at.get(hi)
+        if after and before and before < after:
+            continue
+        rows = _window(G, after, before, used)
+        if not any(r["cells"] for r in rows):
+            continue
+        score, pairs = align(form[lo:hi], rows)
+        filled = [b for _, b in pairs if rows[b]["cells"]]
+        if score < 2.4 or len(filled) < 3:
+            continue
+        inside = [r for r in rows[min(filled) : max(filled) + 1] if r["cells"]]
+        if len(filled) < 0.6 * len(inside):
+            continue
+        part = _candidate(B, G, rows, [(a + lo, b) for a, b in pairs], score / len(form), x["heading"])
+        if not part["ok"]:
+            continue
+        x["more"].append(part)
+        used |= part["used"]
+        at |= {a: rows[b]["at"] for a, b in part["pairs"]}
+
+
+def _assign(T: list[dict], G: list[dict], found: list[list[dict]], taken: set) -> tuple[dict[int, dict], set]:
     """Give each printed row to one catalogue table: best match first, form tables before learned ones."""
     chosen: dict[int, dict] = {}
     used: set = set(taken)
-    for learned in (False, True):
-        phase = [i for i, B in enumerate(T) if bool(B.get("extra")) == learned]
+    order = [0 if not B.get("extra") else 1 if "twin" in B and not T[B["twin"]].get("extra") else 2 for B in T]
+    for step in (0, 1, 2):  # the forms, their prior-period copies, then the layouts learned from filings
+        phase = [i for i, o in enumerate(order) if o == step]
         open_ = [i for i in phase if "twin" not in T[i]]
         while open_:
             picks = [(x["score"], -i, x) for i in open_ if (x := _pick(found[i], used))]
@@ -473,7 +649,8 @@ def _assign(T: list[dict], found: list[list[dict]], taken: set) -> tuple[dict[in
                 break
             _, i, x = max(picks, key=lambda z: z[:2])
             chosen[-i] = x
-            used |= x["used"]
+            if _is_strong(x, T[-i]["size"]):  # a lookalike keeps no other table from its rows
+                used |= x["used"]
             open_.remove(-i)
         for i in (i for i in phase if "twin" in T[i]):  # the prior-period copy stands below the current one
             current = chosen.get(T[i]["twin"])
@@ -488,13 +665,31 @@ def _assign(T: list[dict], found: list[list[dict]], taken: set) -> tuple[dict[in
                     (x for x in below if x["score"] >= below[0]["score"] - 0.06), key=lambda x: x["start"]
                 )
                 chosen[i] = x
-                used |= x["used"]
+                if _stands(T, i, chosen):
+                    used |= x["used"]
+        for i in sorted((i for i in phase if i in chosen), key=lambda i: chosen[i]["start"]):
+            _go_on(T[i], chosen[i], G, taking := set(used))
+            if _stands(T, i, chosen):
+                used |= taking
     return chosen, used
+
+
+def _whole(x: dict) -> float:
+    """Share of the layout's rows found, the parts after page breaks included."""
+    return min(1.0, x["coverage"] + sum(z["coverage"] for z in x.get("more", ())))
+
+
+def _repeats(x: dict, current: dict | None) -> bool:
+    """The prior-period copy of a table that was read: the same rows once more, right below it."""
+    if not current:
+        return False
+    a, b = {a for a, _ in x["pairs"]}, {a for a, _ in current["pairs"]}
+    return len(a & b) >= max(3, 0.8 * len(a | b)) and 0 <= x["page"] - current["page"] <= 2
 
 
 def _is_strong(x: dict, size: int) -> bool:
     """Enough evidence that this is the table, not a lookalike. Short tables need more."""
-    heading, coverage = x["heading"], x["coverage"]
+    heading, coverage = x["heading"], _whole(x)
     confirmed = all(w == "başlık" for w in x["how"])
     return (
         heading >= 0.34
@@ -513,6 +708,12 @@ def _is_strong(x: dict, size: int) -> bool:
     )
 
 
+def _stands(T: list[dict], i: int, chosen: dict[int, dict]) -> bool:
+    """The table chosen for layout i is that table: by itself, or as the copy of a current table that is."""
+    x, size, current = chosen[i], T[i]["size"], chosen.get(T[i].get("twin"))
+    return _is_strong(x, size) or bool(current) and _repeats(x, current) and _is_strong(current, size)
+
+
 def _extra_rows(x: dict, G: list[dict], used: set) -> list[dict]:
     """Rows the bank prints inside a known table that the catalogue does not name."""
     rows, matched = x["rows"], {b for _, b in x["pairs"]}
@@ -525,7 +726,15 @@ def _extra_rows(x: dict, G: list[dict], used: set) -> list[dict]:
                 break
     out, after = [], None
     names = {b: a for a, b in x["pairs"]}
-    for b in range(min(matched), stop + 1):
+    start = min(matched)
+    group = lambda b: (rows[b]["grid"], rows[b]["header"])  # noqa: E731
+    for edge, step in ((start, -1), (stop, 1)):  # the same printed block, when most of it is this table
+        mine = [b for b in range(len(rows)) if group(b) == group(edge) and rows[b]["cells"]]
+        if sum(b in matched for b in mine) >= max(4, 0.5 * len(mine)):
+            while 0 <= edge + step < len(rows) and group(edge + step) == group(edge) and rows[edge + step]["at"] not in used:
+                edge += step
+            start, stop = (edge, stop) if step < 0 else (start, edge)
+    for b in range(start, stop + 1):
         r = rows[b]
         after = names.get(b, after)
         columns = x["maps"].get((r["grid"], r["header"])) if r["cells"] else None
@@ -535,7 +744,7 @@ def _extra_rows(x: dict, G: list[dict], used: set) -> list[dict]:
             c: r["cells"][j] for c, j in columns.items() if j < len(r["cells"]) and r["cells"][j] is not None
         }
         if values:
-            out.append(dict(after=after, label=r["label"], values=values, page=G[r["grid"]]["page"], line=r["line"]))
+            out.append(dict(after=after, label=r["label"], values=values, page=G[r["grid"]]["page"], line=r["line"], at=r["at"]))
     return out
 
 
@@ -553,11 +762,27 @@ OTHER_NAMES = [
     ({"form-25"}, "TCMB", re.compile(r"^t\.? ?c\.? ?merkez bankasi")),
     ({"form-64"}, "BMV", re.compile(r"^bsmv\b|^banka(cilik)? ve sigorta muamele")),
     ({"ek-4", "ek-4-onceki"}, "Toplanan Fonlar", re.compile(r"^mevduat\b")),
+    (
+        {"form-10", "form-11", "form-12", "form-13", "form-14", "form-19", "form-23"},
+        "Nakit",
+        re.compile(r"^nakit deger|^(satin alinan )?cekler\W.*merkez b|^(t\.? ?c\.? ?)?merkez (bankasi|bnk)|^tcmb\b"),
+    ),
+    ({"form-16", "form-18"}, "TOPLAM YÜKSEK KALİTELİ", re.compile(r"toplam yklv")),
+    ({"form-15", "form-17"}, "İstikrarlı mevduat", re.compile(r"^\W*\d* ?istikrarli (toplanan|katilim) fon")),
+    ({"form-15", "form-17"}, "Operasyonel mevduat", re.compile(r"^\W*\d* ?operasyonel (toplanan|katilim) fon")),
+    ({"form-79", "form-79-onceki"}, "DTH", re.compile(r"^doviz tevdiat")),
+    ({f"form-{n}{s}" for n in ("05", "08", "70") for s in ("", "-onceki")}, "Diğer", re.compile(r"^\d* ?diger$")),
+    ({f"form-{n}{s}" for n in ("05", "08", "70") for s in ("", "-onceki")}, "Sağlık ve Sosyal Hizmetler", re.compile(r"^(saglik ve )?sosyal hizm")),
 ]
+_RENAMED = set().union(*(tables for tables, *_ in OTHER_NAMES))
 
 
 def is_other_name(table_id: str, row: str, printed: str) -> bool:
-    return any(table_id in tables and row == name and known.search(low(printed)) for tables, name, known in OTHER_NAMES)
+    """Is `printed` another name of a form row? The row is given by its name, or by how a long one begins."""
+    return any(
+        table_id in tables and (row == name or len(row) > len(name) + 12 and row.startswith(name)) and known.search(low(printed))
+        for tables, name, known in OTHER_NAMES
+    )
 
 
 def _settle(B: dict, r: dict) -> None:
@@ -600,7 +825,7 @@ def read_tables(T: list[dict], G: list[dict], participation: bool) -> dict[int, 
         _candidates(B, G, segments, weights) if B.get("only", side) == side and i not in out else []
         for i, B in enumerate(T)
     ]
-    chosen, used = _assign(T, found, statement_rows)
+    chosen, used = _assign(T, G, found, statement_rows)
     for i, B in enumerate(T):
         if i in out:
             continue
@@ -608,10 +833,10 @@ def read_tables(T: list[dict], G: list[dict], participation: bool) -> dict[int, 
         if not x:
             out[i] = dict(why="bulunamadı", cells={})
             continue
-        strong = _is_strong(x, len(B["rows"]))
+        strong = _stands(T, i, chosen)
         r = dict(
             page=x["page"],
-            coverage=round(x["coverage"], 2),
+            coverage=round(_whole(x), 2),
             heading=round(x["heading"], 2),
             how=x["how"],
             why="zayıf eşleşme" if not strong else "okundu" if x["ok"] else "/".join(sorted(set(x["how"]))),
@@ -625,7 +850,8 @@ def read_tables(T: list[dict], G: list[dict], participation: bool) -> dict[int, 
         out[i] = r
         if not x["ok"]:
             continue
-        parts = [x]
+        parts = [x, *x["more"]]
+        r["used"] = x["used"].union(*(z["used"] for z in x["more"]))
         if x["full"] < 1:  # the other period is printed as a separate table
             have = {c for m in x["maps"].values() for c in m}
             others = [
@@ -664,6 +890,7 @@ def read_tables(T: list[dict], G: list[dict], participation: bool) -> dict[int, 
                         r["cells"][no, c] = v
                         r["source"][no, c] = (G[row["grid"]]["page"], row["line"])
             r["extra"] += _extra_rows(z, G, used)
+        r["used"] = r["used"] | {e["at"] for e in r["extra"]}
         _settle(B, r)
     return out
 
