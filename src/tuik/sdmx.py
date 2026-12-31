@@ -22,6 +22,9 @@ from lxml import etree
 TOKEN_URL = "https://giris.tuik.gov.tr/realms/web/protocol/openid-connect/token"
 BASE = "https://nsiws.tuik.gov.tr/rest/"
 CLIENT_ID = "nsi-ws-consumer"
+# The guide says `?format=SDMX-CSV`; the service answers that with XML and a
+# 200. It does honour this header (measured 2026-12-31).
+CSV = "application/vnd.sdmx.data+csv;version=1.0.0"
 XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
 
 
@@ -111,7 +114,7 @@ def parse_csv(text: str) -> list[dict[str, str]]:
 
 
 class TuikSdmx:
-    def __init__(self, api_key: str, timeout: int = 90, attempts: int = 3, pause: float = 1.0):
+    def __init__(self, api_key: str, timeout: int = 40, attempts: int = 4, pause: float = 1.0):
         if not api_key.strip():
             raise ValueError("no TÜİK API key")
         self._key = api_key.strip()
@@ -157,13 +160,15 @@ class TuikSdmx:
         self.token_ttl = int(body.get("expires_in") or 0) or None
         self._expires = time.time() + (self.token_ttl or 60) * 0.8
 
-    def get(self, path: str, params: dict | None = None) -> requests.Response:
+    def get(self, path: str, params: dict | None = None,
+            accept: str | None = None) -> requests.Response:
         if time.time() >= self._expires:
             self.login()
         for retry in (False, True):
             r = self._send(
                 "GET", BASE + path, params=params,
-                headers={"Authorization": f"Bearer {self._token}"},
+                headers={"Authorization": f"Bearer {self._token}"}
+                | ({"Accept": accept} if accept else {}),
             )
             if r.status_code == 401 and not retry:
                 self.login()
@@ -184,11 +189,16 @@ class TuikSdmx:
 
     def data(self, flow: Flow, key: str = "", start: str | None = None,
              end: str | None = None) -> list[dict[str, str]]:
-        """Observations as dicts. `key` is the dotted series key; empty = every series."""
-        params = {"format": "SDMX-CSV"}
+        """Observations as dicts. `key` is the dotted series key; empty = every
+        series. A key must not end in a dot: the web server drops it and answers 404."""
+        params = {}
         if start:
             params["startPeriod"] = start
         if end:
             params["endPeriod"] = end
         path = f"data/TR,{flow.id},{flow.version}" + (f"/{key}" if key else "")
-        return parse_csv(self.get(path, params).content.decode("utf-8"))
+        r = self.get(path, params, accept=CSV)
+        kind = r.headers.get("content-type", "")
+        if "csv" not in kind:
+            raise SdmxError(r.status_code, path, f"asked for CSV, got {kind[:80]}")
+        return parse_csv(r.content.decode("utf-8"))
