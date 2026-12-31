@@ -290,6 +290,9 @@ local `data/bank_audit_capture.db`, never into the audit snapshot that every
 workflow downloads; only `bank_audit_document_manifest` — one row per filing —
 reaches D1.
 
+**`probe-tuik-sdmx.yml`** (dispatch-only) — prints what TÜİK's keyed SDMX
+service holds, beside EVDS, to the log; writes nothing.
+
 **`measure-free-provision.yml`** (dispatch-only) — the same read-only posture,
 aimed at one extractor. It downloads every audit PDF from R2, re-runs
 `classify_free_provision`, and diffs the result against the values already in

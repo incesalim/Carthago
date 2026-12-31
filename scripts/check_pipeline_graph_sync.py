@@ -46,6 +46,7 @@ _HREF_RE = re.compile(r'href:\s*["\']([^"\']+)["\']')
 # list cannot quietly rot after the scratch lane is deleted.
 SCRATCH_WORKFLOWS: dict[str, str] = {
     "mobile-test-build.yml": "builds an APK to try on a phone; reads and writes no data",
+    "probe-tuik-sdmx.yml": "prints what TÜİK's SDMX service holds; feeds nothing yet",
 }
 
 

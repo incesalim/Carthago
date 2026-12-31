@@ -62,6 +62,7 @@ analytical rows.
 | `backfill-nonbank.yml` | Non-bank monthly bulletin history |
 | `backfill-tefas.yml` | TEFAS fund-market history |
 | `build-products.yml` | Seed the product-shelf benchmark (frozen snapshot) |
+| `probe-tuik-sdmx.yml` | Read-only look at TÜİK's keyed SDMX service: catalogue, named dataflows and EVDS codes side by side, to the log |
 | `measure-free-provision.yml` | Read-only corpus-wide diff of a classifier change; returns an artifact, writes nothing |
 
 ## Repair — manual, targeted correction of stored rows
