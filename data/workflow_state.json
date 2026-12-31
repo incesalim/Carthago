@@ -105,6 +105,10 @@
     "apply-audit-overrides.yml": {
       "state": "active"
     },
+    "probe-tuik-sdmx.yml": {
+      "state": "active",
+      "reason": "Active but DISPATCH-ONLY and READ-ONLY. Prints what TUIK's keyed SDMX service holds beside EVDS; no D1, no R2, no snapshot."
+    },
     "purge-partition.yml": {
       "state": "active"
     },
