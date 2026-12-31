@@ -6,6 +6,21 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-31 — 38 macro series read from TÜİK itself, EVDS as the second witness
+
+Salim chose this after the comparison in [METRICS.md](METRICS.md) (§14): EVDS
+withdrew 17 of these codes in December and holds an older industrial production
+vintage for 12 months of 2021 and 2022.
+
+- `scripts/update_tuik_series.py` writes CPI, core, domestic PPI, labour,
+  industrial production and unit values from TÜİK's keyed service under their
+  EVDS codes. `evds_scraper` skips them, so there is one writer.
+- Values that differ only in the printed digits are not written. On the
+  comparison data the switch changes 12 rows and adds 286 (CPI contributions).
+- An outage is one line in the alert; months not held yet then come from EVDS.
+- `probe-tuik-sdmx.yml` gained `rehearse`: the refresh step on a copy of the
+  snapshot, counting rows, writing nothing.
+
 ### 2026-12-31 — Statement and footnote dataset: more figures in the layout, more of them proven
 
 Measured on the same 133 reports as before.
@@ -1959,7 +1974,6 @@ levels now use a labelled latest-value row, distinct outlines and restrained gap
 fills. Consumer-credit and consumer-NPL facets have full-width comparison cards.
 The underlying series, calculations, sources and exports are preserved.
 
-
 ### Sector report analytical coverage (2026-09-14)
 
 The eight sector reports use the Garanti BBVA sector-outlook framework and the
@@ -2267,7 +2281,6 @@ Detailed source/code evidence and per-lane results:
 Full tables/dipnotes, source-completeness validators and structured prose coverage
 remain the active sequence in AUDIT_DOCUMENT_PLAN.md.
 
-
 ### Audit completeness priority (2026-09-13)
 
 The user's active order is: independently audit all listed extractors and actual
@@ -2283,7 +2296,6 @@ item labels with NULL footnote fields. Summary-lane checks permit omitted detail
 No financial rows are changed by this diagnostic. Full table/note integration,
 validator repairs and structured prose coverage remain active work. See
 [AUDIT_DOCUMENT_PLAN.md](AUDIT_DOCUMENT_PLAN.md) for acceptance criteria.
-
 
 Concise snapshot of what's in the system right now. Updated as data
 coverage or known issues change.
@@ -2647,7 +2659,6 @@ fail review validation. Receipt: `reviewed-grid-cloud-independent-verification.j
 under `docs/knowledge/2026-09-06-document-corpus/`. Whole-report content review
 remains open.
 
-
 TOMK 2023Q3 now has five further complete table reviews: the 17-column equity
 statement (PDF page 15), daily rates (page 30), the combined
 current/prior FX exposure table (page 31), the small liquidity high/low table
@@ -2697,7 +2708,6 @@ including `registered-base-refresh-independent-reconciliation.json`,
 `narrative-cloud-independent-verification.json`,
 `region-direct-independent-verification.json` and
 `period-header-cloud-independent-verification.json`.
-
 
 ### Architecture safeguards (2026-09-06; rolled out 2026-09-15/16, first live pass observed)
 

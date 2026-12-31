@@ -64,6 +64,7 @@ jobs:
         id: refresh
         env:
           EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
+          TUIK_API_KEY: ${{ secrets.TUIK_API_KEY }}
         run: |
           python scripts/refresh.py --change-file refresh_changed.txt --defer-packaging \
             --failures-file refresh_failures.txt

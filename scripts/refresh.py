@@ -220,6 +220,13 @@ def main():
         _run_step("TÜİK detail update",
                    [sys.executable, "scripts/update_tuik.py"],
                    critical=False, failures_file=args.failures_file)
+        # CPI, core, domestic PPI, labour, industrial production and unit values
+        # from TÜİK's keyed service, checked against EVDS → evds_series under
+        # their EVDS codes. Names its own failures, so an outage is one line.
+        _run_step("TÜİK series update",
+                   [sys.executable, "scripts/update_tuik_series.py",
+                    *(["--failures-file", args.failures_file] if args.failures_file else [])],
+                   critical=False, failures_file=args.failures_file)
     if not args.skip_kap:
         # Ownership structure from KAP Genel Bilgi Formu pages. Non-critical:
         # a KAP outage must not abort the core BDDK refresh; per-bank parse

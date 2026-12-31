@@ -2327,9 +2327,15 @@ reports exactly. Pages gate the new charts on data presence (`hasTuik`/`hasMig`)
 so they appear once CI populates D1. Still on the EVDS fallback: GDP q/q SA line,
 calendar-adjusted production, and exact Şekil 2/3 contributions (TÜİK's
 contribution table is a lagged single-month snapshot). Two `economy.*` specs.
-TÜİK also runs a keyed SDMX web service. `src/tuik/sdmx.py` reads it and
-`probe-tuik-sdmx.yml` (manual, read-only) prints what it holds; no series on the
-site comes from it yet (2026-12-31).
+Since 2026-12-31 **38 macro series come from TÜİK's keyed SDMX service** instead
+of EVDS: CPI and its 13 groups, core A to D, 14 domestic PPI series, three labour
+series, industrial production and the two unit-value indices.
+`update_tuik_series.py` writes them under their EVDS codes and reads EVDS beside
+them: it fills a month TÜİK did not answer for and never overrules it
+(`src/tuik/official.choose`). The same step stores how much each main group added
+to monthly and annual CPI (`TUIK.CONTRIB.CPI_*`, from January 2026). GDP, export
+and import values and the BEC groups are not in the service and stay where they were.
+`probe-tuik-sdmx.yml` (manual, read-only) prints what else the service holds.
 
 A **Foreign Trade** sub-page (`/economy/foreign-trade`) reproduces the Albaraka
 «Dış Ticaret Dengesi» report off **11 new EVDS customs-trade series**
@@ -2634,7 +2640,8 @@ reader at `/banks/[ticker]/calls/[period]`.
 - **⚠️ EVDS holds old industrial production figures for 12 months (found
   2026-12-31).** `TP.TSANAYMT2021.BCD` differs from TÜİK in March, June, October
   and December 2021 and in eight months of 2022, by up to 0.47%. TÜİK's Excel
-  and its web service agree with each other. The stored rows are EVDS's.
+  and its web service agree with each other. The series is read from TÜİK since
+  the same day; the log of every refresh still counts the 12 months.
 - **⚠️ No source for new earnings calls.** alphaspread.com refuses automated
   reading (403 for every bank since August 2026), so the newest stored call is
   2026Q2 and the weekly job is manual only. A replacement source is open;

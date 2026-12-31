@@ -56,7 +56,7 @@ export const PIPELINE_NODES: PipelineNode[] = [
   { id: "src-bddk-nonbank", kind: "source", layer: "source", lane: "bulletin", label: "BDDK non-bank bulletin", sublabel: "BultenAylikBdmk · leasing/factoring/financing" },
   { id: "src-bddk-finturk", kind: "source", layer: "source", lane: "bulletin", label: "BDDK FinTürk", sublabel: "BultenFinTurk · 81 provinces × bank group, quarterly" },
   { id: "src-evds", kind: "source", layer: "source", lane: "bulletin", label: "TCMB EVDS", sublabel: "evds3.tcmb.gov.tr · rates / FX / macro", statusKey: "evds" },
-  { id: "src-tuik", kind: "source", layer: "source", lane: "bulletin", label: "TÜİK veriportali", sublabel: "Excel theme-tree → TUIK.* series" },
+  { id: "src-tuik", kind: "source", layer: "source", lane: "bulletin", label: "TÜİK", sublabel: "SDMX service (CPI, PPI, labour, production) · veriportali Excel → TUIK.*" },
   { id: "src-tbb-digital", kind: "source", layer: "source", lane: "bulletin", label: "TBB digital report", sublabel: "quarterly .xls/.xlsx", statusKey: "tbb_digital" },
   { id: "src-tbb-acq", kind: "source", layer: "source", lane: "bulletin", label: "TBB acquisition stats", sublabel: "monthly remote vs branch", statusKey: "tbb_acq" },
   { id: "src-tkbb-digital", kind: "source", layer: "source", lane: "bulletin", label: "TKBB Veri Peteği", sublabel: "Turboard API · quarterly digital stats", statusKey: "tkbb_digital" },
