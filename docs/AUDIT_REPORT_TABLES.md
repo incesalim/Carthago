@@ -5,28 +5,36 @@ the reporting forms, each figure with a verdict. TBB's workbooks are only the
 answer key of one accuracy test; no figure and no layout decision at run time
 comes from them. Participation banks are read by the same code.
 
-**State (2026-12-31): built, local files only.** No D1 table, no R2 object, no
-workflow, nothing on the site. Publishing any of it needs Salim's go.
+**State (2026-12-31): built; one run over every report since 2022 goes to R2
+`state/report-tables/`** (`build-report-dataset.yml`, approved by Salim). No D1
+table and nothing on the site; either needs Salim's go.
 
 ## How it runs
 
 ```bash
+# every report since 2022, in Actions (R2 credentials needed)
+python scripts/graduations/build_note_dataset.py --fetch --excel --out <dir>
+# from a capture ledger and PDFs on disk
 python scripts/graduations/build_note_dataset.py --capture-db <ledger.db ...> \
     --pdf-dir <dir with BANK_2025Q4_u.pdf> --out <dir> --excel --keep <dir>
 ```
 
-Input is the capture ledger (`backfill_document_capture.py`) and its PDFs. Give
-a bank's year-end and its later reports in one run, they confirm each other.
-A filing takes about 16 CPU-seconds. `--keep` lets a stopped run continue.
+`--fetch` takes the PDF from R2 and captures its text for the time it is read.
+Where R2 holds an English translation, a scan or nothing (all of `TSKB`, some of
+`AKBNK`, `DENIZ` 2025Q4), it takes the Turkish original from the regulator's
+public registry (`turkish_filing.py`); the reader knows Turkish names only.
+Give a bank's year-end and its later reports in one run, they confirm each
+other. A filing takes about 16 CPU-seconds. `--keep` lets a stopped run continue.
 
 | Step | Module |
 |---|---|
 | main statements, every printed period | `statement_tables.py` |
 | footnotes, paired by the printed heading | `note_tables.py`, `note_table_headers.py`, `note_table_grid.py` |
-| the 156 table layouts (names only, no figures) | `note_table_catalogue.json` |
+| the 168 table layouts (names only, no figures) | `note_table_catalogue.json` |
 | page check, evidence, verdict | `note_table_validator.py` |
 | sums and links between tables, learned from the reports | `note_table_rules.py` → `note_table_rules.json` |
 | planted errors, to measure the validator | `note_table_faults.py` |
+| the subject of a table that has no layout | `note_table_topics.py` |
 | SQLite and Excel | `note_table_dataset.py` |
 
 ## The verdict
@@ -42,6 +50,15 @@ Sums alone never prove a figure: two swapped columns keep every total.
 `!`, against it. A later report that prints another figure (`!report`) is
 usually a restatement, so the figure drops to `read`, not to `doubtful`.
 
+What can confirm a figure (`evidence`): a learned sum (`down`, `across`), the total
+printed under its own rows (`down`), the same figure in another table under the
+same name (`other`) or the same subject and period (`twice`), the bank's next or
+previous report (`report`).
+
+Where the page prints the form's columns in another order, or one the form does
+not have, the figures follow the printed headings (`right_columns`). The move is made
+only if the page names every moved column in its new place and no doubt is left.
+
 The page check reads the PDF again and does not use the reader's notes. Rules
 are learned from the solo year-end reports of at least four banks and kept only
 if they hold in the other reports; `--learn` repeats this.
@@ -54,42 +71,45 @@ if they hold in the other reports; `--learn` repeats this.
 | `report_tables`, `report_columns`, `report_rows` | the layout; `prior_of` marks the prior-period copy of a table |
 | `report_figures` | a figure: `printed_value`, `amount_tl_thousand` (NULL for percentages and per-share values), `period_type`, `verdict`, `evidence`, `source_page` |
 | `report_row_labels` | the bank's own words for a row |
-| `report_other_figures` | tables, rows and columns the layout has no name for, as printed, without a verdict |
+| `report_other_figures` | tables, rows and columns the layout has no name for, as printed, without a verdict; `subject` says what they are about |
 | `report_figures_named` (view) | figures with their names, for reading |
 
 A cell the bank left empty has no row; a printed dash is 0.
 
-## Measured (132 reports of 38 banks, 2025Q4 and 2026Q3)
+## Measured (133 reports of 38 banks, 2025Q4 and 2026Q3)
 
 | | proven | read | doubtful |
 |---|---|---|---|
-| deposit, development and investment banks | 68.3% | 28.2% | 3.5% |
-| participation banks | 63.2% | 32.4% | 4.4% |
+| deposit, development and investment banks | 78.4% | 18.7% | 3.0% |
+| participation banks | 77.7% | 18.6% | 3.7% |
 
-- **Planted errors** (16 reports, solo and consolidated, both groups): 95.8%
-  of the spoiled figures turn `doubtful`; 0.24% stay `proven`. A wrong
-  digit, a wrong sign and a lost figure are caught every time. What slips through is
-  mostly two swapped columns or periods under a heading the page prints badly,
-  and it lands in `read`.
-- **Against TBB** (19 banks, 2025Q4 solo): 0.93% of `proven` figures differ. Of
-  30 groups of differences looked up on the page, the PDF printed ours in 28.
-- **By eye**: 200 random figures compared with the page image. All values and
-  rows right; three column names wrong, none of them `proven`; their causes were fixed afterwards.
-- **Where the printed numbers go**: 64% in the layout, 29% kept as
-  printed, the rest row numbers and note references.
+- **Planted errors** (237,933 in 24 reports, solo and consolidated, both groups):
+  96.9% of the spoiled figures turn `doubtful`; 0.23% stay `proven`. A wrong
+  digit and a wrong sign are caught every time, a lost figure in all but 0.05%. What
+  slips through is mostly two swapped columns or periods under a heading the page
+  prints badly, and it lands in `read`.
+- **Against TBB** (19 banks, 2025Q4 solo): 1.0% of `proven` figures differ, 4.3%
+  of `read`, 11.5% of `doubtful`. The largest groups of `proven` differences were
+  looked up on the page: the PDF prints ours (TBB shifts or swaps columns, or the
+  bank prints percentages rounded another way).
+- **Older reports** (46 solo reports, 2022Q1 to 2026Q2, which the rules never saw):
+  78.8% `proven`, 2.9% `doubtful`.
+- **By eye** (an earlier version): 200 random figures compared with the page image. All
+  values and rows right; three column names wrong, none of them `proven`; their
+  causes were fixed afterwards.
+- **Where the printed numbers go**: 69% in the layout; most of the rest is kept as
+  printed, with a subject for about nine figures in ten; the others are row numbers and
+  note references.
 
 Consolidated reports and participation banks have no outside answer key; for
 them the planted errors, the page check and the bank's next report are the test.
 
 ## Known gaps
 
-- `DENIZ` 2025Q4 solo (the file is a KAP cover page), `PASHA` 2025Q4 and `QNBFB`
-  2026Q3: no usable PDF.
-- The equity statement is missing in nine reports: all four of ISCTR, both
-  `AKBNK` 2026Q3, and one consolidated report each of EMLAK, ICBCT and TSKB.
-- `TEB` loans by risk class: two columns are shifted (`form-04`, `form-05`,
-  columns 16 and 17).
-- About a third of the printed figures stand in tables, rows or columns the layout
-  has no name for (segment results, fixed assets, provisions in the bank's own
-  form). They are kept as printed but not named or checked.
+- `PASHA` 2025Q4 and `QNBFB` 2026Q3 have no usable PDF in the measured set.
+- Tables, rows and columns of the bank's own (segment results, provisions in the
+  bank's own form) are kept as printed with a subject, without a verdict.
+- `doubtful` is cautious: many of these figures are read right, but the heading over
+  them is broken over lines in a way the page check cannot settle (`form-19`,
+  the equity statement of ISCTR and HALKB).
 - Interim reports print fewer tables than year-end ones, about 58 against 101.

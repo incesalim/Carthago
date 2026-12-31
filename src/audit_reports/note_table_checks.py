@@ -150,10 +150,13 @@ def is_flow(B: dict) -> bool:
     )
 
 
-def prior_columns(T: list[dict], i: int) -> tuple[int, dict[int, int]] | None:
-    """Where the next report prints this table's current columns again: (table index, column map)."""
+def prior_columns(T: list[dict], i: int, flows: bool = False) -> tuple[int, dict[int, int]] | None:
+    """Where the next report prints this table's current columns again: (table index, column map).
+
+    `flows`: ask it for the tables of flows, which the report of the same months of the next year repeats.
+    """
     B = T[i]
-    if is_flow(B) or "twin" in B:
+    if is_flow(B) != flows or "twin" in B:
         return None
 
     def meaning(c):
@@ -171,7 +174,7 @@ def prior_columns(T: list[dict], i: int) -> tuple[int, dict[int, int]] | None:
     return None
 
 
-def compare_reports(T: list[dict], year_end: dict[int, dict], later: dict[int, dict]) -> list[dict]:
+def compare_reports(T: list[dict], year_end: dict[int, dict], later: dict[int, dict], flows: bool = False) -> list[dict]:
     """Figures of a year-end report against the prior-period columns of a later one.
 
     A difference is not proof of a reading error: banks restate and reclassify.
@@ -180,7 +183,7 @@ def compare_reports(T: list[dict], year_end: dict[int, dict], later: dict[int, d
     """
     pairs = []
     for i, B in enumerate(T):
-        target = prior_columns(T, i)
+        target = prior_columns(T, i, flows)
         if not target or not year_end[i]["cells"] or not later[target[0]]["cells"]:
             continue
         j, columns = target

@@ -5,8 +5,10 @@
         --pdf-dir data/audit_pdfs --out data/_note_dataset --excel
 
 Reads the capture ledger (`scripts/backfill_document_capture.py`; several files
-may be given) and the PDFs it was made from, in a directory (`<bank>_<period>_<u|c>.pdf`)
-or in R2. `build-report-dataset.yml` runs it over every report since 2022.
+may be given) and the PDFs it was made from, in a directory (`<bank>_<period>_<u|c>.pdf`).
+With `--fetch` it needs neither: it takes every report since 2022 from R2, or from
+the regulator's registry where R2 holds a translation or nothing, and captures it
+for the time it is read. `build-report-dataset.yml` runs it that way.
 Every figure gets a verdict: `proven`, `read` or `doubtful`
 (`src/audit_reports/note_table_validator.py`). Writes local files only: never
 D1, never R2. Give a bank's year-end and its later reports in one run: the
@@ -36,6 +38,7 @@ sys.path.insert(0, str(REPO))
 from src.audit_reports import note_table_dataset as D  # noqa: E402
 from src.audit_reports import note_table_rules as L  # noqa: E402
 from src.audit_reports.note_tables import load_catalogue  # noqa: E402
+from src.audit_reports.turkish_filing import fetch_turkish, registry_links  # noqa: E402
 
 
 def captured(databases: list[Path]) -> list[tuple[Path, str, str, str]]:
@@ -48,19 +51,36 @@ def captured(databases: list[Path]) -> list[tuple[Path, str, str, str]]:
     return [out[f] for f in sorted(out)]
 
 
+def capture(pdf: Path, database: Path, bank: str, period: str, kind: str) -> None:
+    from src.audit_reports import document_store
+    from src.audit_reports.document_capture import capture_document
+
+    con = sqlite3.connect(database)
+    document_store.init_ledger(con)
+    document_store.upsert_ledger(con, bank, period, kind, capture_document(pdf))
+    con.commit()
+    con.close()
+
+
 def read_one(job: tuple) -> dict:
-    """One filing, or its copy from an earlier run of the same code. `pdf` is a path, or an R2 key as text."""
-    database, pdf, bank, period, kind, kept = job
+    """One filing, or its copy from an earlier run of the same code.
+
+    `source` is (ledger, PDF), or (R2 key, registry link) with no ledger yet.
+    """
+    source, bank, period, kind, kept = job
     if kept and kept.exists():
         return pickle.loads(kept.read_bytes())
     try:
         with tempfile.TemporaryDirectory(prefix="note-dataset-") as scratch:
-            if isinstance(pdf, str):
-                from src.audit_reports import r2_storage
-
-                key, pdf = pdf, Path(scratch) / f"{bank}_{period}_{kind}.pdf"
-                r2_storage.download_to(key, pdf)
+            if isinstance(source[0], Path):
+                database, pdf = source
+                origin = pdf.name
+            else:
+                pdf, database = Path(scratch) / f"{bank}_{period}_{kind}.pdf", Path(scratch) / "capture.db"
+                origin = fetch_turkish(*source, pdf)
+                capture(pdf, database, bank, period, kind)
             x = D.read_checked(str(database), str(pdf), bank, period, kind, load_catalogue())
+            x["origin"] = origin
     except Exception as e:  # one unreadable PDF must not sink the run; the caller counts and reports it
         return dict(bank=bank, period=period, kind=kind, failed=f"{type(e).__name__}: {e}")
     if kept:
@@ -79,9 +99,10 @@ def finish(filings: list[dict], T: list[dict], rules: dict, out: Path, excel: bo
     for x in good:
         seen = Counter(v[0] for (i, no, c), v in x["verdicts"].items() if x["results"][i]["cells"][no, c])
         read = sum(bool(r["cells"]) for r in x["results"].values())
+        origin = x["origin"].split(":")[0]
         print(
             f"{x['bank']} {x['period']} {x['kind']}: {read} tables, {sum(seen.values())} of {x['figures_printed']} printed"
-            f" figures in the layout (proven {seen['proven']}, read {seen['read']}, doubtful {seen['doubtful']}), unit {x['unit']}",
+            f" figures in the layout (proven {seen['proven']}, read {seen['read']}, doubtful {seen['doubtful']}), unit {x['unit']}, {origin}",
             flush=True,
         )
         if excel and read:
@@ -94,7 +115,7 @@ def main() -> int:
     ap.add_argument("--capture-db", type=Path, nargs="+", default=[REPO / "data" / "bank_audit_capture.db"])
     source = ap.add_mutually_exclusive_group(required=True)
     source.add_argument("--pdf-dir", type=Path)
-    source.add_argument("--from-r2", action="store_true", help="download each PDF from R2 for the time it is read")
+    source.add_argument("--fetch", action="store_true", help="take each report from R2 or the regulator's registry")
     ap.add_argument("--bank", default="", help="comma-separated tickers; default all captured")
     ap.add_argument("--period", default="", help="comma-separated, e.g. 2025Q4,2026Q3; default all captured")
     ap.add_argument("--out", type=Path, required=True)
@@ -107,23 +128,28 @@ def main() -> int:
 
     banks, periods = ({v for v in text.split(",") if v} for text in (args.bank, args.period))
     jobs, failed = [], 0
-    stored = {}
-    if args.from_r2:
+    if args.keep:
+        args.keep.mkdir(parents=True, exist_ok=True)
+    if args.fetch:
         from src.audit_reports import r2_storage
 
         stored = {(bank, period, kind): key for bank, period, kind, key in r2_storage.list_audit_pdfs()}
-    if args.keep:
-        args.keep.mkdir(parents=True, exist_ok=True)
-    for database, bank, period, kind in captured(args.capture_db):
+        filed = registry_links(sorted({f[0] for f in stored}))
+        sources = {f: (stored.get(f), filed.get(f)) for f in stored.keys() | filed.keys()}
+    else:
+        sources = {
+            (bank, period, kind): (database, args.pdf_dir / f"{bank}_{period}_{D.KIND_LETTER[kind]}.pdf")
+            for database, bank, period, kind in captured(args.capture_db)
+        }
+    for (bank, period, kind), source in sorted(sources.items(), key=lambda x: x[0]):
         if banks and bank not in banks or periods and period not in periods:
             continue
         name = f"{bank}_{period}_{D.KIND_LETTER[kind]}"
-        pdf = stored.get((bank, period, kind)) if args.from_r2 else args.pdf_dir / f"{name}.pdf"
-        if not pdf or isinstance(pdf, Path) and not pdf.exists():
+        if not args.fetch and not source[1].exists():
             print(f"{name}: no PDF")
             failed += 1
             continue
-        jobs.append((database, pdf, bank, period, kind, args.keep / f"{name}.pkl" if args.keep else None))
+        jobs.append((source, bank, period, kind, args.keep / f"{name}.pkl" if args.keep else None))
     if not jobs:
         print("no captured filing matches")
         return 1

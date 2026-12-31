@@ -3,9 +3,9 @@ run-name: ${{ format('Build report dataset ({0}{1})', inputs.bank, inputs.publis
 
 # Statements and every footnote of the banks' BRSA reports as one checked
 # dataset (docs/AUDIT_REPORT_TABLES.md): each figure with a verdict, from the
-# PDFs alone. Reads the fleet capture ledger and the PDFs in R2, captures into
-# the local copy any filing the ledger lacks, then runs
-# scripts/graduations/build_note_dataset.py over every report.
+# PDFs alone. scripts/graduations/build_note_dataset.py takes every report since
+# 2022 from R2, or from the regulator's public registry where R2 holds an English
+# translation or nothing, and captures its text on the runner.
 #
 # NOTHING reaches D1 and no snapshot is written. publish=true uploads the
 # SQLite file and one zip of workbooks per year to R2 under
@@ -26,15 +26,15 @@ on:
 permissions:
   contents: read
 
-# Its own group: it only reads the audit and capture snapshots and writes
-# nothing but state/report-tables/, so it never has to exclude an audit run.
+# Its own group: it only reads PDFs and writes nothing but
+# state/report-tables/, so it never has to exclude an audit run.
 concurrency:
   group: report-dataset
   cancel-in-progress: false
 
 jobs:
   build:
-    name: Capture ledger + PDFs → checked statements and footnotes
+    name: Report PDFs → checked statements and footnotes
     runs-on: ubuntu-latest
     timeout-minutes: 300
     env:
@@ -72,53 +72,14 @@ jobs:
           fi
           echo "scope: $bank, publish: $PUBLISH; nothing to D1"
 
-      - name: Fetch the capture ledger and the audit snapshot
-        run: |
-          python - <<'PY'
-          import gzip, shutil, pathlib
-          from src.audit_reports import r2_storage
-          from src.pipeline.snapshots import CURRENT_KEYS
-          data = pathlib.Path("data"); data.mkdir(exist_ok=True)
-          for lane, name in {"capture": "bank_audit_capture.db", "audit": "bank_audit.db"}.items():
-              key = CURRENT_KEYS[lane]
-              if not r2_storage.exists(key):
-                  raise SystemExit(f"{key} is missing from R2")
-              gz = data / (name + ".gz")
-              size = r2_storage.download_to(key, gz)
-              with gzip.open(gz, "rb") as s, open(data / name, "wb") as d:
-                  shutil.copyfileobj(s, d)
-              gz.unlink()
-              print(f"{key}: {size/1e6:.1f} MB → data/{name} {(data / name).stat().st_size/1e6:.1f} MB")
-          PY
-
-      - name: Capture filings the stored ledger lacks (local only)
-        # As in build-analyst-tables.yml: into the local copy only, never pushed.
-        run: |
-          python scripts/build_note_summaries.py --list-missing \
-            --audit-db data/bank_audit.db --capture-db data/bank_audit_capture.db > data/missing_all.tsv
-          if [ "$BANK" = "ALL" ]; then
-            cp data/missing_all.tsv data/missing.tsv
-          else
-            awk -F'\t' -v want=",$BANK," '{n=split($2,a,","); s=""; for(i=1;i<=n;i++) if(index(want, "," a[i] ",")) s=s (s==""?"":",") a[i]; if(s!="") print $1 "\t" s}' \
-              data/missing_all.tsv > data/missing.tsv
-          fi
-          echo "filings to capture, by period:"; awk -F'\t' '{n=split($2,a,","); print "  " $1 ": " n}' data/missing.tsv
-          while IFS=$'\t' read -r period banks; do
-            [ -z "$period" ] && continue
-            python scripts/backfill_document_capture.py --from-r2 --no-jsonl \
-              --audit-db data/bank_audit.db --capture-db data/bank_audit_capture.db \
-              --period "$period" --bank "$banks"
-          done < data/missing.tsv
-
       - name: Read, check and store every report
         run: |
-          python scripts/graduations/build_note_dataset.py --from-r2 $BANK_ARGS --excel \
-            --capture-db data/bank_audit_capture.db --out data/report_dataset --allow-failed 0.02
+          python scripts/graduations/build_note_dataset.py --fetch $BANK_ARGS --excel \
+            --out data/report_dataset --allow-failed 0.02
 
       - name: Upload the dataset to R2
         if: inputs.publish
         run: |
-          rm -f data/bank_audit_capture.db data/bank_audit.db
           python - <<'PY'
           import os, tempfile, zipfile
           from collections import defaultdict
