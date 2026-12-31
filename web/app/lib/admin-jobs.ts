@@ -61,7 +61,7 @@ export const SCHEDULED_JOBS: ScheduledJob[] = [
   {
     file: "refresh-evds-daily.yml",
     label: "EVDS daily series",
-    detail: "FX, policy rate, funding",
+    detail: "FX, policy rate, funding, TÜİK",
     group: "data",
     crons: ["0 5 * * 0-5"],
     scheduleText: "Sunday–Friday, 08:00",

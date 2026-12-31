@@ -1346,7 +1346,7 @@ The **weekly** bulletin numbers the same groups differently — see METRICS.md �
 Two independent ingestion lanes (separate staging DB + R2 snapshot +
 concurrency group), so audit failures can't stall the bulletin pipeline:
 
-- `.github/workflows/refresh-evds-daily.yml` — Sun–Fri 05:00 UTC. Polls EVDS daily/workday series only; slow-frequency EVDS and all unrelated loaders wait for Saturday. If SQLite is unchanged, D1 and R2 are untouched.
+- `.github/workflows/refresh-evds-daily.yml` — Sun–Fri 05:00 UTC. Polls EVDS daily/workday series and all of TÜİK (since 2026-12-31); slow-frequency EVDS and all unrelated loaders wait for Saturday. If SQLite is unchanged, D1 and R2 are untouched.
 - `.github/workflows/refresh-bddk-bulletins.yml` — 13:00 UTC on the first/last five days (monthly-only) + Fri 13:30/15:30 UTC (weekly-only). The redundant Sat 02:00 backstop is removed because `refresh-data.yml` follows at 03:00. This workflow now explicitly skips every non-BDDK loader and writes nothing on a byte-stable result.
 - `.github/workflows/refresh-data.yml` — Sat 03:00 UTC. Full catch-up: monthly + weekly BDDK + all EVDS frequencies + TBB/TKBB/KAP/TEFAS/Faaliyet. TBB, TKBB, TÜİK and KAP now preserve identical rows instead of refreshing their write timestamps, so the no-change gate can actually fire. It batches the changed rows and snapshot once; a quiet run has no D1/R2 write. *(Audit remains its own workflow.)*
 - `.github/workflows/backfill-tefas.yml` — manual dispatch only. Resumable ~5-year TEFAS history backfill (the API rejects start dates older than 5 years; 28-day windows, rate-limited ≈2–2.5 h; re-dispatch with the same `from` to resume — completed windows are skipped via `tefas_fetch_log`).

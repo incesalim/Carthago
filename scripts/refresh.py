@@ -155,11 +155,19 @@ def main():
         help=("write one line per macro series or TÜİK table that could not be "
               "fetched; workflows publish what did arrive, then fail on it"),
     )
+    parser.add_argument(
+        "--tuik-failures-file",
+        default="",
+        help=("write the TÜİK lines there instead of --failures-file; the daily "
+              "workflow only notes them, the next day reads TÜİK again"),
+    )
     args = parser.parse_args()
-    if args.failures_file:
-        Path(args.failures_file).resolve().write_text("", encoding="utf-8")
-        # Absolute: the steps run with cwd=ROOT, which need not be ours.
-        args.failures_file = str(Path(args.failures_file).resolve())
+    for name in ("failures_file", "tuik_failures_file"):
+        if path := getattr(args, name):
+            Path(path).resolve().write_text("", encoding="utf-8")
+            # Absolute: the steps run with cwd=ROOT, which need not be ours.
+            setattr(args, name, str(Path(path).resolve()))
+    tuik_failures = args.tuik_failures_file or args.failures_file
 
     start = datetime.now()
     print(f"Refresh starting at {start:%Y-%m-%d %H:%M}", flush=True)
@@ -219,14 +227,14 @@ def main():
         # next cron self-heals. Rides the EVDS lane (its evds_series snapshot/push).
         _run_step("TÜİK detail update",
                    [sys.executable, "scripts/update_tuik.py"],
-                   critical=False, failures_file=args.failures_file)
+                   critical=False, failures_file=tuik_failures)
         # CPI, core, domestic PPI, labour, industrial production and unit values
         # from TÜİK's keyed service, checked against EVDS → evds_series under
         # their EVDS codes. Names its own failures, so an outage is one line.
         _run_step("TÜİK series update",
                    [sys.executable, "scripts/update_tuik_series.py",
-                    *(["--failures-file", args.failures_file] if args.failures_file else [])],
-                   critical=False, failures_file=args.failures_file)
+                    *(["--failures-file", tuik_failures] if tuik_failures else [])],
+                   critical=False, failures_file=tuik_failures)
     if not args.skip_kap:
         # Ownership structure from KAP Genel Bilgi Formu pages. Non-critical:
         # a KAP outage must not abort the core BDDK refresh; per-bank parse

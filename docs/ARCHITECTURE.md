@@ -182,7 +182,8 @@ partition; an absent timestamp-window entry never proves that a partition is emp
 ### Daily — `.github/workflows/refresh-evds-daily.yml`
 Sun–Fri 05:00 UTC. Polls only EVDS series declared daily/workday, keeping FX,
 policy/funding rates and sterilization current within 24h. Weekly, monthly and
-quarterly EVDS series are polled by Saturday's full refresh. Every unrelated
+quarterly EVDS series are polled by Saturday's full refresh. TÜİK's series and
+tables are read here too, so a release does not wait for Saturday. Every unrelated
 `refresh.py` lane is explicitly skipped, and a byte-stable DB result skips the
 D1 push and R2 upload. A separate daily job, `refresh-news-daily.yml` (04:00 UTC),
 refreshes `news_items`; the /news headlines are their own light lane

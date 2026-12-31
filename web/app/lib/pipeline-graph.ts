@@ -73,7 +73,7 @@ export const PIPELINE_NODES: PipelineNode[] = [
   { id: "src-product-research", kind: "source", layer: "source", lane: "bulletin", label: "Bank product pages", sublabel: "each bank's own site · product shelf scored on a fixed taxonomy" },
 
   // ── Bulletin lane · ingestion (workflows) ──────────────────────────────
-  { id: "wf-evds-daily", kind: "workflow", layer: "ingestion", lane: "bulletin", label: "refresh-evds-daily", sublabel: "Sun–Fri 05:00 · daily/workday EVDS only", workflowFile: "refresh-evds-daily.yml" },
+  { id: "wf-evds-daily", kind: "workflow", layer: "ingestion", lane: "bulletin", label: "refresh-evds-daily", sublabel: "Sun–Fri 05:00 · daily/workday EVDS + TÜİK", workflowFile: "refresh-evds-daily.yml" },
   { id: "wf-bddk-bulletins", kind: "workflow", layer: "ingestion", lane: "bulletin", label: "refresh-bddk-bulletins", sublabel: "month-edge + Friday · BDDK only", workflowFile: "refresh-bddk-bulletins.yml" },
   { id: "wf-refresh-data", kind: "workflow", layer: "ingestion", lane: "bulletin", label: "refresh-data", sublabel: "Sat 03:00 · refresh.py (full) → push_to_d1", workflowFile: "refresh-data.yml" },
   { id: "wf-backfill-tefas", kind: "workflow", layer: "ingestion", lane: "bulletin", label: "backfill-tefas", sublabel: "manual · ~5y TEFAS history", workflowFile: "backfill-tefas.yml" },
@@ -211,6 +211,7 @@ export const PIPELINE_EDGES: PipelineEdge[] = [
   { source: "src-evds", target: "wf-evds-daily" },
   { source: "src-evds", target: "wf-refresh-data" },
   { source: "src-tuik", target: "wf-refresh-data" },
+  { source: "src-tuik", target: "wf-evds-daily" },
   { source: "src-tbb-digital", target: "wf-refresh-data" },
   { source: "src-tbb-acq", target: "wf-refresh-data" },
   { source: "src-tkbb-digital", target: "wf-refresh-data" },
