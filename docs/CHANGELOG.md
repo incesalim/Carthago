@@ -6,6 +6,27 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-31 — Statement and footnote dataset: look-alike tables and rows
+
+The first full run (1,207 reports, 3.28 million figures, 85.7% `proven`, 0.7% `doubtful`) showed
+which doubts come back in many reports. Their causes are fixed; the 135 measured reports were read with
+the old and the new reader and compared table by table.
+
+- A table whose columns are split by currency is no longer read as a form that names no currency
+  (`HSBC` interest rates stood as fair values, `ODEA` 2026Q3 balance sheet as risk amounts).
+- A row that says the opposite of the form's row, or only one half of it, is no longer put there
+  ("alım" under "alım satım", "ödenen" under "alınan"). Some of these figures were `proven` under the
+  wrong name: `AKTIF` and `ING` `ek-40`, `VAKIFK` `ek-taahhut`. A row with the form's own outline number stays.
+- A look-alike that is not kept takes no rows from other tables: about 25 tables that were lost
+  are back (`ek-49-onceki` in 15 reports, `form-12` of `GARAN`, `form-14` of `FIBA`).
+- When a page heads only the first of two periods printed one under the other, the second is put under the
+  same headings (`right_block`; `HALKB` `form-04`, 36 doubts and 25 missing figures).
+- `KLNMA` "Diğer krediler" goes to "Diğer", not to credit cards. `SKBNK` "Serbest olmayan" is
+  the form's "Ayrılmış".
+- `HALKB` 2026Q2 solo, a Word file in the registry, is taken from the bank's page.
+- On the 133 reports: 396,905 figures (1,094 more), 82.2% `proven`, 0.6% `doubtful`; of 248,807 planted errors
+  97.4% are caught, 0.21% stay `proven`. Output version `note-tables-7`.
+
 ### 2026-12-31 — Statement and footnote dataset: tables under the other period
 
 Found by following the doubts that were left in the 133 measured and 46 older reports.

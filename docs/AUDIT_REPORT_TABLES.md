@@ -23,7 +23,7 @@ python scripts/graduations/build_note_dataset.py --capture-db <ledger.db ...> \
 Where R2 holds an English translation, a file whose tables are pictures, or nothing
 (all of `TSKB`, some of `AKBNK` and `FIBA`, `DENIZ` 2025Q4), it takes the Turkish
 original from the regulator's public registry (`turkish_filing.py`); the reader knows
-Turkish names only. Six filings the registry lists but does not deliver as a PDF come
+Turkish names only. Seven filings the registry lists but does not deliver as a PDF come
 from the bank's own page (`BANK_PAGES`).
 Give a bank's year-end and its later reports in one run, they confirm each
 other. A filing takes about 16 CPU-seconds. `--keep` lets a stopped run continue.
@@ -102,16 +102,16 @@ A cell the bank left empty has no row; a printed dash is 0.
 
 | | proven | read | doubtful |
 |---|---|---|---|
-| deposit, development and investment banks | 82.2% | 17.2% | 0.6% |
+| deposit, development and investment banks | 82.3% | 17.1% | 0.6% |
 | participation banks | 81.6% | 17.7% | 0.6% |
 
-- **Planted errors** (247,381 in 24 reports, solo and consolidated, both groups):
-  97.3% of the spoiled figures turn `doubtful`; 0.22% stay `proven`. A wrong
+- **Planted errors** (248,807 in 24 reports, solo and consolidated, both groups):
+  97.4% of the spoiled figures turn `doubtful`; 0.21% stay `proven`. A wrong
   digit, a wrong sign and a lost figure are caught every time. What
   slips through is mostly two swapped columns or periods under a heading the page
   prints badly, and it lands in `read`.
 - **Against TBB** (19 banks, 2025Q4 solo): 1.1% of `proven` figures differ, 4.1%
-  of `read`, 33% of `doubtful`. The largest groups of `proven` differences were
+  of `read`, 24% of `doubtful`. The largest groups of `proven` differences were
   looked up on the page: the PDF prints ours (TBB shifts or swaps columns, or the
   bank prints percentages rounded another way).
 - **Older reports** (46 solo reports, 2022Q1 to 2026Q2, which the rules never saw):
@@ -131,9 +131,12 @@ them the planted errors, the page check and the bank's next report are the test.
 
 ## Known gaps
 
-- Reports whose tables are pictures or are printed in a coded font are not read and stand in
-  `report_filings_unread`: `FIBA` 2023Q3 and 2024Q1 consolidated and 2025Q3, `KLNMA`
-  2022Q4 and 2023Q4 consolidated, `TAKAS` 2022Q1. The registry holds `YKBNK` 2022Q1 solo as a Word file only.
+- Of the 1,221 reports since 2022, 14 were not read in the first full run and stand in
+  `report_filings_unread`. Tables that are pictures or in a coded font: `FIBA` 2023Q3 and 2024Q1
+  consolidated and 2025Q3 (the copies on the bank's own site are the same), `KLNMA` 2022Q4 and
+  2023Q4 consolidated, `TAKAS` 2022Q1, `ISCTR` 2025Q3 and 2025Q4 solo (its consolidated reports are read).
+  The registry answers with an error page: `EXIM` 2025Q3, `SKBNK` 2025Q3. It holds a Word file:
+  `YKBNK` 2022Q1 solo, `HALKB` 2026Q2 solo (now taken from the bank's page).
 - `PASHA` 2025Q4 and `QNBFB` 2026Q3 have no usable PDF in the measured set.
 - Tables, rows and columns of the bank's own (segment results, provisions in the
   bank's own form) are kept as printed with a subject, without a verdict.

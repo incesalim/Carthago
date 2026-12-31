@@ -382,6 +382,10 @@ def _over_columns(words: list[tuple], middle: list[float]) -> list[list[int]]:
     return out
 
 
+_SAME_HEADING = (  # SKBNK's names for collateral that is, and is not, kept apart
+    (r"\bserbest olmayan\b", "ayrilmis"),
+    (r"\bserbest\b", "ayrilmamis"),
+)
 _CURRENCIES = {"tp": "tp", "tl": "tp", "yp": "yp", "tp+yp": "tp+yp", "tl+yp": "tp+yp", "%": "%"}
 
 
@@ -396,7 +400,10 @@ def _facts(text: str, end: tuple[int, int], base: dict | None = None) -> dict:
     if coin:
         money = [{"euro": "eur", "avro": "eur", "eur": "eur", "yen": "yen"}.get(coin[1], "usd")]
     period = [t for t in plain if t in ("cari", "onceki")]
-    words = {w[:9] for w in re.findall(r"[a-z]{2,}", low(text))} - {"cari", "onceki", "donem", "tp", "yp", "tl"}
+    plain_text = low(text)
+    for written, meant in _SAME_HEADING:
+        plain_text = re.sub(written, meant, plain_text)
+    words = {w[:9] for w in re.findall(r"[a-z]{2,}", plain_text)} - {"cari", "onceki", "donem", "tp", "yp", "tl"}
     span = "quarter" if re.search(r"\b(uc|3) ay", low(text)) else None
     for m in re.findall(r"\b0?1[./ ]+(\d\d|[a-z]+)", low(text)) if end[1] > 3 else ():
         month = MON.index(m) + 1 if m in MON else int(m) if m.isdigit() else 0
@@ -763,6 +770,8 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
                     seats[page, w].append(y)
             left, waiting = x, []
     band |= {key: sorted(v)[len(v) // 2] for key, v in {**loose, **dashes}.items()}
+    if better is not None:
+        better.update({("stands", page, c, 0): x for (page, c), x in band.items()})
     # 3. every cell against the figure printed on its line in its column
     ok: dict = {}
     called: dict = {}
@@ -937,6 +946,46 @@ def right_period(pages, T: list[dict], i: int, results: dict[int, dict], end: tu
         results[i] = {**r, "cells": {}, "source": {}, "labels": {}, "extra": []}
     results[to] = new
     return to
+
+
+def right_block(pages, table: dict, result: dict, end: tuple[int, int]) -> dict | None:
+    """The table with one period's rows moved to the columns under which they stand in the other period's rows above.
+
+    The headings are printed once, over the first block. HALKB leaves out the empty
+    columns of the form, and its second block, read without headings, was one column off.
+    """
+    block = dict(zip([no for no, _ in table["rows"]], table["row_periods"]))
+    sides = {}
+    for period in ("cari", "onceki"):
+        part = {k: {key: v for key, v in result[k].items() if block[key[0]] == period} for k in ("cells", "source")}
+        if not any(part["cells"].values()):
+            return None
+        seen: dict = {}
+        answers = print_check(pages, table, {**result, **part}, end, seen)
+        stands = {key[1:3]: x for key, x in seen.items() if key[0] == "stands"}
+        sides[period] = part, stands, [a for k, a in answers.items() if part["cells"][k]]
+    named = {p: sum(bool(a[0] and a[1]) for a in answers) / len(answers) for p, (_, _, answers) in sides.items()}
+    sure, other = sorted(named, key=named.get, reverse=True)
+    if named[sure] < 0.9 or named[other] >= 0.9:
+        return None
+    (_, there, _), (part, here, _) = sides[sure], sides[other]
+    goes = {}
+    for (page, c), x in here.items():
+        near_by = [d for (p, d), y in there.items() if p == page and abs(x - y) < 4]
+        if not near_by and (page, c) not in there:
+            near_by = [c]  # a column the first block was read without
+        if len(near_by) > 1 or goes.get(c, near_by) != near_by:
+            return None
+        goes[c] = near_by
+    if all(d == [c] for c, d in goes.items() if d) or any(v and not goes.get(c) for (_, c), v in part["cells"].items()):
+        return None
+    new = {k: {key: v for key, v in result[k].items() if block[key[0]] != other} for k in ("cells", "source")}
+    for (no, c), v in part["cells"].items():
+        if goes.get(c):
+            new["cells"][no, goes[c][0]], new["source"][no, goes[c][0]] = v, part["source"][no, c]
+    after = print_check(pages, table, {**result, **new}, end)
+    fine = all(yes and called is not False for k, (yes, called, *_) in after.items() if new["cells"][k] and block[k[0]] == other)
+    return {**result, **new} if fine else None
 
 
 def right_columns(pages, table: dict, result: dict, end: tuple[int, int]) -> dict | None:

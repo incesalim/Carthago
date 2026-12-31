@@ -34,7 +34,7 @@ from src.audit_reports.note_table_grid import load_grids, subject_of
 from src.audit_reports.note_table_headers import attrs, low, sim, toks
 from src.audit_reports.statement_tables import read_statements
 
-READER_VERSION = "note-tables-6"
+READER_VERSION = "note-tables-7"
 CATALOGUE = Path(__file__).with_name("note_table_catalogue.json")
 _BOTH = ("cari", "onceki")
 PARTICIPATION_BANKS = frozenset("ALBRK KUVEYT TFKB ZIRAATK VAKIFK EMLAK HAYATK TOMK DUNYAK ADILK".split())
@@ -71,6 +71,35 @@ def load_catalogue(path: Path = CATALOGUE) -> list[dict]:
     return tables
 
 
+_SIDES = (  # the two sides of a name, and whether one of them alone is another row than both
+    (re.compile(r"\balim"), re.compile(r"\bsatim"), True),
+    (re.compile(r"\balinan\b"), re.compile(r"\b(odenen|verilen)\b"), False),
+    (re.compile(r"\balacaklar\b"), re.compile(r"\bborclar\b"), False),
+)
+
+
+def opposed(name: str, printed: str) -> bool:
+    """Do two row names that look alike say the opposite, or one of them only half of the other?
+
+    "Vadeli döviz alım işlemleri" is not the form's "alım satım işlemleri", "Ödenen faiz" not "Alınan faiz".
+    """
+    a, b = _sides(name), _sides(printed)
+    if a == b:
+        return False
+    codes = [re.match(r"\d+(?:\.\d+)+", text.strip()) for text in (name, printed)]
+    same_code = all(codes) and codes[0][0] == codes[1][0]  # "2.1.1" stays 2.1.1, whichever half of its name is printed
+    return any(
+        any(x) and any(y) and x != y and (half and not same_code or not (x[0] and y[0] or x[1] and y[1]))
+        for x, y, (*_, half) in zip(a, b, _SIDES)
+    )
+
+
+@functools.lru_cache(None)
+def _sides(name: str) -> tuple[tuple[bool, bool], ...]:
+    text = low(name)
+    return tuple((bool(one.search(text)), bool(other.search(text))) for one, other, _ in _SIDES)
+
+
 def _likeness(TB, rows, known=None, table_id="", way=None):
     """How alike each template row (first index) and each printed row (second) are."""
     known = {} if known is None else known  # variants of a printed row -> its likeness to every template row
@@ -79,7 +108,7 @@ def _likeness(TB, rows, known=None, table_id="", way=None):
         names = r["ways"][way] if way is not None and "ways" in r else r["variants"]
         v = (*names, bool(r["cells"]))
         if v not in known:
-            known[v] = [max([sim(t[1], x) for x in v[:-1]]) for t in TB]
+            known[v] = [max([0.0 if opposed(t[1], x) else sim(t[1], x) for x in v[:-1]]) for t in TB]
             for a, (_, name) in enumerate(TB) if table_id in _RENAMED and r["cells"] else ():
                 if _other_names(table_id, name) and any(is_other_name(table_id, name, x) for x in v[:-1]):
                     known[v][a] = max(known[v][a], 0.8)
@@ -301,6 +330,18 @@ def mapcols(B, h, use, tper=None):
     return {B["cols"][i]: use[j] for i, j in p}, "başlık"
 
 
+def _by_currency(B: dict, header: dict, columns: dict) -> bool:
+    """The page splits these columns by currency and the form does not: another table with rows of the same names.
+
+    ODEA's balance sheet (TP, YP, Toplam) looks like the table of risk amounts, HSBC's
+    interest rates (Avro, ABD Doları) like the table of fair values.
+    """
+    if any(B["at"][c]["currency"] for c in columns):
+        return False
+    last = [" ".join((header["cols"].get(k) or {}).get("text", "").split()[-2:]) for k in columns.values()]
+    return len({attrs(text)["currency"] for text in last} - {None}) > 1
+
+
 def usable(rows, pairs, n):
     """Printed columns that carry figures in the matched rows; note references dropped."""
     M = [rows[b]["cells"] for a, b in pairs if rows[b]["cells"]]
@@ -447,6 +488,8 @@ def _candidate(
         use = trim(use, M, len(B["cols"]), header, labels)
         period = collections.Counter(B["row_periods"][a] for a, _ in pp).most_common(1)[0][0]
         columns, why = mapcols(B, header, use, period)
+        if columns and _by_currency(B, header, columns):
+            columns, why = None, "para birimi sütunları"
         if columns:
             maps[g, h] = columns
             mapped += len(pp)
@@ -657,8 +700,8 @@ def _assign(T: list[dict], G: list[dict], found: list[list[dict]], taken: set) -
                 break
             _, i, x = max(picks, key=lambda z: z[:2])
             chosen[-i] = x
-            if _is_strong(x, T[-i]["size"]):  # a lookalike keeps no other table from its rows
-                used |= x["used"]
+            if _is_strong(x, T[-i]["size"]) and not _is_claimed(x, [found[j] for j in phase if "twin" in T[j]]):
+                used |= x["used"]  # a lookalike keeps no other table from its rows
             open_.remove(-i)
         for i in (i for i in phase if "twin" in T[i]):  # the prior-period copy stands below the current one
             current = chosen.get(T[i]["twin"])
@@ -688,6 +731,14 @@ def _assign(T: list[dict], G: list[dict], found: list[list[dict]], taken: set) -
             if _stands(T, i, chosen):
                 used |= taking
     return chosen, used
+
+
+def _is_claimed(x: dict, prior: list[list[dict]]) -> bool:
+    """A reading whose columns contradict its form, over rows that a prior-period copy, chosen later, fits better.
+
+    DENIZ's interest-rate gaps of the prior period were lost to the table of fair values that way.
+    """
+    return not x["ok"] and any(z["ok"] and z["score"] > x["score"] and z["used"] & x["used"] for found in prior for z in found)
 
 
 def _one_up(B: dict, taken: dict, mine: list[dict], prior: list[dict], used: set) -> tuple[dict, dict] | None:
@@ -798,7 +849,9 @@ OTHER_NAMES = [
     ({"stmt-assets"}, "4.1.1.Özkaynak Yöntemine Göre Muhasebeleştirilenler", _EQUITY_METHOD),
     ({"stmt-assets"}, "4.3.1.Özkaynak Yöntemine Göre Muhasebeleştirilenler", _EQUITY_METHOD),
     ({"form-02"}, "1.4.YASAL YEDEK AKÇELER (-)", re.compile(r"birinci tertip yasal yedek")),
+    ({"form-32", "form-32-onceki"}, "Diğer", re.compile(r"^diger krediler\b")),
     ({"form-35", "form-35-onceki"}, "Toplam", re.compile(r"^toplam tuketici kredi")),
+    ({"form-69"}, "Toplam", re.compile(r"^toplam gayrinakdi kredi")),
     ({"form-71", "form-71-onceki"}, "Toplam", re.compile(r"^toplam gayrinakdi kredi")),
     ({"ek-10", "ek-10-onceki"}, "Katılım Bankası", re.compile(r"^katilim bankalari")),
     ({"form-25"}, "TCMB", re.compile(r"^t\.? ?c\.? ?merkez bankasi")),
@@ -901,7 +954,7 @@ def read_tables(T: list[dict], G: list[dict], participation: bool) -> dict[int, 
             continue
         parts = [x, *x["more"]]
         r["used"] = x["used"].union(*(z["used"] for z in x["more"]))
-        if x["full"] < 1:  # the other period is printed as a separate table
+        if strong and x["full"] < 1:  # the other period is printed as a separate table
             have = {c for m in x["maps"].values() for c in m}
             others = [
                 z

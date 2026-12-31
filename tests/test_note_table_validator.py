@@ -341,6 +341,44 @@ def test_nothing_moves_when_the_page_does_not_name_the_new_place(tmp_path):
     assert risk_classes(tmp_path, ["Nakdi", "Nakdi", "Nakdi", "Nakdi", "Nakdi"], rows) is None
 
 
+def two_blocks(tmp_path, below, read_from=2):
+    """One table with the headings over the current period only; the prior rows were read from another column on."""
+    path, doc = str(tmp_path / "blocks.pdf"), fitz.open()
+    page, at = doc.new_page(width=700), [200 + 80 * n for n in range(len(CLASSES))]
+    above = [[4210, 1305, 88, 977, 3127], [2718, 604, 77, 451, 1893], [1536, 248, 66, 333, 1012]]
+    for x, heading in zip(at, CLASSES):
+        for k, word in enumerate(heading.replace("ş", "s").replace("ı", "i").replace("ğ", "g").split()):
+            page.insert_text((x - fitz.get_text_length(word, "helv", 8), 100 + 10 * k), word, fontname="helv", fontsize=8)
+    for n, row in enumerate(above + below):
+        y = 140 + 14 * n + 20 * (n >= len(above))
+        page.insert_text((50, y), f"Sektor {'ABC'[n % 3]}", fontname="helv", fontsize=8)
+        for x, v in zip(at, row):
+            page.insert_text((x - fitz.get_text_length(money(v), "helv", 8), y), money(v), fontname="helv", fontsize=8)
+    doc.save(path)
+    form = {i: attrs(t, END) for i, t in enumerate(CLASSES, 1)}
+    B = table(
+        at=form, cols=list(form), core=list(form), row_periods=["cari"] * 3 + ["onceki"] * 3, period=None,
+        columns=[dict(no=n, label=t, period=None, currency=None) for n, t in enumerate(CLASSES, 1)],
+        rows=[(n, f"Sektor {'ABC'[n % 3]}") for n in range(6)],
+    )
+    cells = {(n, c): float(v) for n, row in enumerate(above) for c, v in enumerate(row, 1)}
+    cells |= {(n, c + read_from - 1): float(v) for n, row in enumerate(below, 3) for c, v in enumerate(row, 1) if v}
+    r = result() | {"cells": cells, "source": {k: (1, k[0]) for k in cells}, "labels": dict(B["rows"])}
+    return V.right_block(V.page_reader(path), B, r, END)
+
+
+def test_the_second_block_goes_under_the_headings_of_the_first(tmp_path):
+    """HALKB prints both periods one under the other with one set of headings; the prior block was one column off."""
+    below = [[3105, 0, 71, 0, 0], [2016, 0, 62, 0, 0], [1207, 0, 53, 0, 0]]
+    better = two_blocks(tmp_path, below)
+    assert better and [better["cells"].get((3, c)) for c in (1, 2, 3, 4, 5)] == [3105, None, 71, None, None]
+    assert [better["cells"][0, c] for c in (1, 2, 3, 4, 5)] == [4210, 1305, 88, 977, 3127]
+
+
+def test_a_second_block_in_its_place_stays(tmp_path):
+    assert two_blocks(tmp_path, [[3105, 0, 71, 0, 0], [2016, 0, 62, 0, 0], [1207, 0, 53, 0, 0]], read_from=1) is None
+
+
 # ---------------------------------------------------------------- a run in parts
 def test_reading_goes_on_after_the_processes_are_replaced(tmp_path):
     """The first full run stopped for ever at the 33rd report: four processes had each read their eight."""
@@ -479,6 +517,12 @@ def test_what_a_heading_says():
     assert V._facts("Yeniden değerleme", END)["currency"] is None  # not Yen
 
 
+def test_collateral_kept_apart_goes_by_another_name():
+    """SKBNK heads "Ayrılmış" and "Ayrılmamış" with "Serbest Olmayan" and "Serbest"."""
+    apart, loose, kept, free = (V._facts(t, END)["words"] for t in ("Ayrılmış", "Ayrılmamış", "Serbest Olmayan", "Serbest"))
+    assert apart == kept and loose == free and apart != loose
+
+
 def test_a_phrase_between_two_columns_heads_both_of_them():
     """GARAN: "önce alacak tutarı" over "Bilanço içi tutar" and "Bilanço dışı tutar"; ZIRAAT runs two names together."""
     middle = [234.0, 295.0, 347.0, 406.0, 461.0, 528.0]
@@ -521,6 +565,8 @@ def test_a_number_inside_a_name_is_not_a_figure():
         ("ek-10", "Katılım Bankası", "Katılım bankaları"),
         ("stmt-assets", "4.3.1.Özkaynak Yöntemine Göre Muhasebeleştirilenler", "4.3.1 Özkaynak Yöntemine Göre Değerlenenler"),
         ("form-02", "1.4.YASAL YEDEK AKÇELER (-)", "1.4. BİRİNCİ TERTİP YASAL YEDEK AKÇE (-)"),
+        ("form-32", "Diğer", "Diğer Krediler"),
+        ("form-69", "Toplam", "Toplam Gayrinakdi Krediler"),
     ],
 )
 def test_rows_banks_call_by_another_name(table_id, row, printed):

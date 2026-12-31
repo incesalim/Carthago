@@ -27,6 +27,7 @@ from src.audit_reports.note_table_validator import (
     judge,
     page_reader,
     print_check,
+    right_block,
     right_cells,
     right_columns,
     right_period,
@@ -100,7 +101,7 @@ def read_checked(capture_db: str, pdf: str, bank: str, period: str, kind: str, T
         taken |= r["used"]
         status[i] = table_status(T[i], r)[0]
         by_order = T[i]["id"] == "form-22" or r.get("how") == ["sıra"]
-        for repair in (turn_periods if by_order else None, right_columns, right_cells):
+        for repair in (turn_periods if by_order else None, right_block, right_columns, right_cells):
             better = repair and repair(pages, T[i], r, end)
             if better:
                 r.update(better)
