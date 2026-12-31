@@ -72,7 +72,7 @@ def show_flow(api: TuikSdmx, flow: Flow, key: str, start: str | None, max_series
     for d in dims:
         seen = sorted({r[d] for r in rows})
         names = st.codelists.get(d, {})
-        out("DIM", flow.id, d, len(seen), " | ".join(f"{c}={names.get(c, '')}" for c in seen[:80]))
+        out("DIM", flow.id, d, len(seen), " | ".join(f"{c}={names.get(c, '')}" for c in seen[:300]))
     for k in sorted(series)[:max_series]:
         obs = series[k]
         out("SERIES", flow.id, ".".join(k), " ".join(f"{p}={obs[p]}" for p in sorted(obs)))
