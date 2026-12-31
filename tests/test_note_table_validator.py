@@ -691,3 +691,105 @@ def test_the_registry_is_asked_when_the_tables_are_pictures(monkeypatch, in_r2, 
     monkeypatch.setattr(B.D, "read_checked", read)
     x = B.read_one((("a", "b"), "FIBA", "2022Q1", "unconsolidated", None))
     assert x.get("origin") == origin and ("failed" in x) == (origin is None)
+
+
+# ---------------------------------------------------------------- a table on the other period's page
+def moved_period(tmp_path, tables, results, heading="Onceki Donem", blank=False):
+    """The four rows of FIGURES (two columns) under `heading`; `blank` adds a column that prints no figure."""
+    path, doc = str(tmp_path / "m.pdf"), fitz.open()
+    page = doc.new_page()
+
+    def right(x, y, text):
+        page.insert_text((x - fitz.get_text_length(text, "helv", 9), y), text, fontname="helv", fontsize=9)
+
+    right(330, 100, heading)
+    for x, text in zip(AT, ("TP", "YP", "Diger")[: 2 + blank]):
+        right(x, 114, text)
+    for n, row in enumerate(FIGURES):
+        page.insert_text((50, 130 + 14 * n), NAMES[n].replace("ı", "i"), fontname="helv", fontsize=9)
+        for x, v in zip(AT, row[:2]):
+            right(x, 130 + 14 * n, money(v))
+    doc.save(path)
+    return V.right_period(V.page_reader(path), tables, 0, results, END)
+
+
+TWO = dict(
+    at={n: attrs(t, END) for n, t in enumerate(("TP", "YP"), 1)}, cols=[1, 2], core=[1, 2],
+    columns=[dict(no=n, label=t, currency=t.lower()) for n, t in enumerate(("TP", "YP"), 1)],
+)
+
+
+def test_a_table_moves_to_a_twin_that_numbers_its_rows_anew(tmp_path):
+    """ANADOLU 2022Q3: form-11 has rows 295 to 316, its prior copy form-12 the same names as 325 to 346."""
+    T = [table(period="cari", **TWO), table(id="u", period="onceki", twin=0, rows=[(n + 30, t) for n, t in enumerate(NAMES)], **TWO)]
+    results = {0: result([row[:2] for row in FIGURES]), 1: result([])}
+    assert moved_period(tmp_path, T, results) == 1
+    assert results[1]["cells"][30, 1] == 4210 and results[1]["labels"][33] == NAMES[3] and not results[0]["cells"]
+
+
+def test_a_block_moves_to_the_rows_of_the_same_names_in_the_other_period(tmp_path):
+    """VAKBN form-04: the prior block has a row more than the current one, so the rows cannot be paired by position."""
+    rows = [*enumerate(NAMES), (10, "Dağıtılmayanlar"), *((n + 11, t) for n, t in enumerate(NAMES))]
+    T = [table(rows=rows, row_periods=["cari"] * 4 + ["onceki"] * 5, **TWO)]
+    results = {0: result([row[:2] for row in FIGURES])}
+    assert moved_period(tmp_path, T, results) == 0
+    assert results[0]["cells"][11, 1] == 4210 and results[0]["cells"][14, 2] == 2157 and (0, 1) not in results[0]["cells"]
+
+
+def test_an_empty_column_does_not_keep_a_table_in_the_wrong_period(tmp_path):
+    three = dict(
+        at={**TWO["at"], 3: attrs("Kur farkı", END)}, cols=[1, 2, 3], core=[1, 2, 3],
+        columns=[*TWO["columns"], dict(no=3, label="Kur farkı")],
+    )
+    T = [table(period="cari", **three), table(id="u", period="onceki", twin=0, **three)]
+    results = {0: result([[*row[:2], 0] for row in FIGURES]), 1: result([])}
+    assert moved_period(tmp_path, T, results, blank=True) == 1
+
+
+# ---------------------------------------------------------------- lines above a table that head nothing
+def headed(tmp_path, first, before="", at=50):
+    """The first row's name begins on the line above its figures: `before`, then `first`."""
+    path, doc = str(tmp_path / "h.pdf"), fitz.open()
+    page = doc.new_page()
+
+    def right(x, y, text):
+        page.insert_text((x - fitz.get_text_length(text, "helv", 9), y), text, fontname="helv", fontsize=9)
+
+    right(320, 90, "Cari Donem"), right(460, 90, "Cari Donem")
+    for x, text in zip(AT, ("TP", "YP", "TP", "YP")):
+        right(x, 104, text)
+    page.insert_text((at, 118), before, fontname="helv", fontsize=8)
+    for n, row in enumerate(FIGURES):
+        page.insert_text((50, 130 + 14 * n), first if not n else NAMES[n].replace("ı", "i"), fontname="helv", fontsize=9)
+        for x, v in zip(AT, row):
+            right(x, 130 + 14 * n, money(v))
+    doc.save(path)
+    return V.page_reader(path)
+
+
+def test_the_first_rows_own_name_is_not_the_heading_of_the_table(tmp_path):
+    """VAKBN prints "Önceki Dönem Sonu" above "I. Bakiyesi 7.111.364 ...": the statement is still the current one."""
+    rows = [(0, "Önceki Dönem Sonu Bakiyesi"), *list(enumerate(NAMES))[1:]]
+    B = table(period="cari", rows=rows, **TWO)
+    r = result([row[:2] for row in FIGURES]) | {"labels": dict(rows)}
+    seen = V.print_check(headed(tmp_path, "Bakiyesi", "Onceki Donem Sonu"), B, r, END)
+    assert all(yes for yes, *_ in seen.values())
+    seen = V.print_check(headed(tmp_path, "Onceki Donem Sonu Bakiyesi", "Onceki Donem"), B, r, END)
+    assert not any(yes for yes, *_ in seen.values())  # a period alone is a heading, not a name
+
+
+def test_dashes_that_were_not_read_do_not_move_the_ones_beside_them(tmp_path):
+    """FIBA ek-49: on most rows only the first of three printed dashes was read; it is still the first column's."""
+    figures = [[0, 0, 0, v] for v in (4210, 2718, 1536, 8464)]
+    r = result([figures[0], *([0, None, None, v[3]] for v in figures[1:])])
+    path = draw(tmp_path / "d.pdf", figures)
+    seen = V.print_check(V.page_reader(path), table(), r, END)
+    assert all(seen[no, 1][0] for no in range(4))  # under "Cari Dönem", not under "Önceki Dönem" two columns on
+
+
+def test_a_long_row_name_begun_above_its_figures_does_not_hide_the_headings(tmp_path):
+    """ICBCT 2024Q2 form-10: the first row's name fills the line between the headings and the figures."""
+    name = "bankanin dogrudan ve dolayli dahil oldugu risk grubuna"
+    r = result([row[:2] for row in FIGURES])
+    seen = V.print_check(headed(tmp_path, "kullandirdigi", name, at=40), table(period="cari", **TWO), r, END)
+    assert all(called for _, called, *_ in seen.values())

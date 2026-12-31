@@ -448,6 +448,8 @@ def _columns_agree(
         if not inside:
             continue  # a row's name printed over several lines, the name of a section, or a row of dashes
         if _is_prose(words):
+            if words[-1][1] < middle[order[0]] - 8:
+                continue  # the long name of the first row, begun on the line above its figures
             break
         lines.append([w[2] for w in inside])
         for (_, _, text), over in reversed(list(zip(inside, _over_columns(inside, [middle[c] for c in order])))):
@@ -739,7 +741,7 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
                 middles[page, c].append(sum(P.at(k, right[0])[:2]) / 2)
     band = {key: sorted(v)[len(v) // 2] for key, v in edges.items()}
     # a column of nothing but dashes stands between the ones found on both sides of it
-    dashes = collections.defaultdict(list)
+    dashes, loose = collections.defaultdict(list), collections.defaultdict(list)
     for (page, no), k in lines.items():
         cols = [c for c in table["cols"] if c in rows[page, no]]
         found = iter(sorted((c for c in cols if (page, c) in band), key=lambda c: band[page, c]))
@@ -752,13 +754,15 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
                 continue
             x = band[page, c] if c is not None else 1e9
             between = [y for y in right if left + 8 <= y <= x - 8]
-            if left < 0:
-                between = between[-len(waiting) :]  # an outline number may stand before the first column
+            seats = dashes
+            if left < 0 and len(between) > len(waiting):  # an outline number may stand before the first column
+                seats = dashes if len(between) == len(waiting) + 1 else loose  # more: a dash may have been left out
+                between = between[-len(waiting) :]
             if len(between) == len(waiting):
                 for w, y in zip(waiting, between):
-                    dashes[page, w].append(y)
+                    seats[page, w].append(y)
             left, waiting = x, []
-    band |= {key: sorted(v)[len(v) // 2] for key, v in dashes.items()}
+    band |= {key: sorted(v)[len(v) // 2] for key, v in {**loose, **dashes}.items()}
     # 3. every cell against the figure printed on its line in its column
     ok: dict = {}
     called: dict = {}
@@ -782,6 +786,9 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
     block = dict(zip(form, table["row_periods"]))  # one table may print both periods one under the other
     for page, period in {(page, block[no]) for page, no in voted}:
         P, first = pages(page), min(lines[p, no] for p, no in voted if p == page and block[no] == period)
+        begun = _words(next(t for no, t in table["rows"] if lines.get((page, no)) == first and (page, no) in voted))
+        while first and (name := _words(" ".join(w[2] for w in P.lines[first - 1]["words"]))) < begun and name - _words("Cari Önceki Dönem"):
+            first -= 1  # "Önceki Dönem Sonu", then "I. Bakiyesi" with the figures: the row's own name heads nothing
         here = {c: x for (p, c), x in band.items() if p == page}
         one = table["period"] if "twin" in table else None  # the whole table is of one period
         columns = {
@@ -905,13 +912,13 @@ def right_period(pages, T: list[dict], i: int, results: dict[int, dict], end: tu
     blocks = {p: [no for (no, _), q in zip(table["rows"], table["row_periods"]) if q == p] for p in ("cari", "onceki")}
     goes = {}
     if twin is not None:
-        if any(results.get(twin, {}).get("cells", {}).values()):
+        if any(results.get(twin, {}).get("cells", {}).values()) or len(T[twin]["rows"]) != len(table["rows"]):
             return None
-    elif blocks["cari"] and len(blocks["cari"]) == len(blocks["onceki"]):
-        names = dict(table["rows"])
-        if any(low(names[a]) != low(names[b]) for a, b in zip(blocks["cari"], blocks["onceki"])):
-            return None
-        goes = dict(zip(blocks["cari"], blocks["onceki"])) | dict(zip(blocks["onceki"], blocks["cari"]))
+        goes = {a: b for (a, _), (b, _) in zip(table["rows"], T[twin]["rows"])}  # the forms number the prior rows anew
+    elif blocks["cari"] and blocks["onceki"]:
+        named = {p: {re.sub(r"\b(cari|onceki)\b", "", low(dict(table["rows"])[no])): no for no in nos} for p, nos in blocks.items()}
+        both = [(named["cari"][t], named["onceki"][t]) for t in named["cari"].keys() & named["onceki"].keys()]
+        goes = dict(both) | {b: a for a, b in both}
         mine = {no for no, _ in r["cells"]}
         if not mine <= set(goes) or mine & {goes[no] for no in mine}:
             return None
@@ -923,8 +930,8 @@ def right_period(pages, T: list[dict], i: int, results: dict[int, dict], end: tu
         "labels": {goes.get(no, no): t for no, t in r["labels"].items()},
     }
     to = i if twin is None else twin
-    checked = print_check(pages, T[to], new, end)
-    if sum(yes for yes, *_ in checked.values()) < 0.9 * len(checked):
+    checked = [yes for k, (yes, *_) in print_check(pages, T[to], new, end).items() if new["cells"][k]]
+    if sum(checked) < 0.9 * len(checked):  # a column of dashes has no place of its own to check
         return None
     if to != i:
         results[i] = {**r, "cells": {}, "source": {}, "labels": {}, "extra": []}

@@ -102,16 +102,16 @@ A cell the bank left empty has no row; a printed dash is 0.
 
 | | proven | read | doubtful |
 |---|---|---|---|
-| deposit, development and investment banks | 82.1% | 17.2% | 0.7% |
-| participation banks | 81.5% | 17.7% | 0.7% |
+| deposit, development and investment banks | 82.2% | 17.2% | 0.6% |
+| participation banks | 81.6% | 17.7% | 0.6% |
 
-- **Planted errors** (247,210 in 24 reports, solo and consolidated, both groups):
+- **Planted errors** (247,381 in 24 reports, solo and consolidated, both groups):
   97.3% of the spoiled figures turn `doubtful`; 0.22% stay `proven`. A wrong
   digit, a wrong sign and a lost figure are caught every time. What
   slips through is mostly two swapped columns or periods under a heading the page
   prints badly, and it lands in `read`.
 - **Against TBB** (19 banks, 2025Q4 solo): 1.1% of `proven` figures differ, 4.1%
-  of `read`, 34% of `doubtful`. The largest groups of `proven` differences were
+  of `read`, 33% of `doubtful`. The largest groups of `proven` differences were
   looked up on the page: the PDF prints ours (TBB shifts or swaps columns, or the
   bank prints percentages rounded another way).
 - **Older reports** (46 solo reports, 2022Q1 to 2026Q2, which the rules never saw):
@@ -140,4 +140,6 @@ them the planted errors, the page check and the bank's next report are the test.
 - `doubtful` is cautious: many of these figures are read right, but the heading over
   them is broken over lines in a way the page check cannot settle (`form-19`,
   `form-21`, the equity statement of AKBNK 2026Q3 consolidated).
+- When a page breaks a table so that its last rows stand in a block of their own, those rows
+  may be kept as printed instead of in the layout (`VAKBN` `form-04`, `ALNTF` `ek-46`; about ten tables in the 133 reports).
 - Interim reports print fewer tables than year-end ones, about 58 against 101.

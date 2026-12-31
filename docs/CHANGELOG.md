@@ -6,11 +6,26 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-31 — Statement and footnote dataset: tables under the other period
+
+Found by following the doubts that were left in the 133 measured and 46 older reports.
+
+- Tables standing in the wrong period are now moved also when the form numbers the prior
+  rows anew (`ANADOLU` 2022Q3 `form-11`), when one block has a row more than the other
+  (`VAKBN` 2023Q4 and 2025Q4 `form-04`), or when a column prints no figure (`ODEA` 2022Q4 `form-05`).
+- A dash the reader missed no longer moves its neighbours to the next column (`FIBA` `ek-49`).
+  That also uncovered two shifted columns, now put right (`FIBA` 2023Q4 `form-24`, `ICBCT` 2025Q4 `form-04`).
+- The first row's name, when it begins on the line above its figures, is no longer taken for
+  a heading ("Önceki Dönem Sonu" over the `VAKBN` equity statement) and no longer hides the
+  headings above it (`ICBCT` `form-10`).
+- On the 133 reports: 82.1% `proven`, 0.6% `doubtful`; of 247,381 planted errors 97.3% are caught, 0.22% stay `proven`.
+
 ### 2026-12-31 — Statement and footnote dataset: what the first full reading showed
 
-The first reading of all reports since 2022 in Actions finished seven of eight parts: in
-1,059 reports 85.5% of 2.83 million figures were `proven` and 0.84% `doubtful`. The
-eighth stopped because four of its 150 reports could not be opened, so nothing was merged.
+In the first reading of all reports since 2022 in Actions one of the eight parts stopped,
+because four of its 150 reports could not be opened, so nothing was merged. In the 1,059
+reports measured then (that part included, one that was still running left out) 85.5% of 2.83
+million figures were `proven` and 0.84% `doubtful`.
 
 - `TFKB` changes the thousands mark from page to page. Whole statements were read as
   decimals (35.425 for 35,425) and marked `doubtful`. The mark is now decided page by
