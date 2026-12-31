@@ -20,9 +20,11 @@ python scripts/graduations/build_note_dataset.py --capture-db <ledger.db ...> \
 ```
 
 `--fetch` takes the PDF from R2 and captures its text for the time it is read.
-Where R2 holds an English translation, a scan or nothing (all of `TSKB`, some of
-`AKBNK`, `DENIZ` 2025Q4), it takes the Turkish original from the regulator's
-public registry (`turkish_filing.py`); the reader knows Turkish names only.
+Where R2 holds an English translation, a file whose tables are pictures, or nothing
+(all of `TSKB`, some of `AKBNK` and `FIBA`, `DENIZ` 2025Q4), it takes the Turkish
+original from the regulator's public registry (`turkish_filing.py`); the reader knows
+Turkish names only. Six filings the registry lists but does not deliver as a PDF come
+from the bank's own page (`BANK_PAGES`).
 Give a bank's year-end and its later reports in one run, they confirm each
 other. A filing takes about 16 CPU-seconds. `--keep` lets a stopped run continue.
 
@@ -61,6 +63,9 @@ printed under its own rows (`down`), the same figure in another table under the
 same name (`other`) or the same subject and period (`twice`), the bank's next or
 previous report (`report`).
 
+One report may group thousands with a dot on some pages and with a comma on others (`TFKB`
+prints statements as 35.425 and footnotes as 35,425): the mark is decided page by page.
+
 The figures follow the page, not the reader's first guess. If the printed headings
 name other columns, a row stands in other columns than the rest, or a whole table is
 headed with the other period, it is moved (`right_columns`, `right_cells`,
@@ -84,6 +89,7 @@ if they hold in the other reports; `--learn` repeats this.
 | Table | One row for |
 |---|---|
 | `report_filings` | a filing: unit, tables read, and where every printed number went (in the layout, kept as printed, or left out as a row number or note reference) |
+| `report_filings_unread` | a filing that could not be read, with the reason: its absence from the other tables is a gap, not a bank that did not report |
 | `report_tables`, `report_columns`, `report_rows` | the layout; `prior_of` marks the prior-period copy of a table |
 | `report_figures` | a figure: `printed_value`, `amount_tl_thousand` (NULL for percentages and per-share values), `period_type`, `verdict`, `evidence`, `source_page` |
 | `report_row_labels` | the bank's own words for a row |
@@ -125,6 +131,9 @@ them the planted errors, the page check and the bank's next report are the test.
 
 ## Known gaps
 
+- Reports whose tables are pictures or are printed in a coded font are not read and stand in
+  `report_filings_unread`: `FIBA` 2023Q3 and 2024Q1 consolidated and 2025Q3, `KLNMA`
+  2022Q4 and 2023Q4 consolidated, `TAKAS` 2022Q1. The registry holds `YKBNK` 2022Q1 solo as a Word file only.
 - `PASHA` 2025Q4 and `QNBFB` 2026Q3 have no usable PDF in the measured set.
 - Tables, rows and columns of the bank's own (segment results, provisions in the
   bank's own form) are kept as printed with a subject, without a verdict.

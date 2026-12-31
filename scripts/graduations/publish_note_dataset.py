@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import shutil
+import sqlite3
 import sys
 import tempfile
 import zipfile
@@ -30,6 +31,7 @@ from src.audit_reports import r2_storage  # noqa: E402
 from src.pipeline.snapshots import digest, package  # noqa: E402
 
 DATABASE = "bank_report_tables.db"
+MOST_UNREAD = 0.02  # of all filings; some 0.6% hold their tables as pictures
 
 
 def upload(path: Path, key: str) -> None:
@@ -72,6 +74,12 @@ def merge(out: Path, prefix: str, parts: int) -> None:
     whole.unlink(missing_ok=True)
     D.merge(whole, databases)
     print("\n".join(D.summary(whole)))
+    con = sqlite3.connect(whole)
+    stored, unread = (con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in ("report_filings", "report_filings_unread"))
+    con.close()
+    print(f"{stored} filings stored, {unread} not read")
+    if unread > MOST_UNREAD * (stored + unread):
+        raise SystemExit("too many filings were not read; nothing uploaded, the parts are kept")
     package(whole, out / f"{DATABASE}.gz")
     upload(out / f"{DATABASE}.gz", f"{prefix}/{DATABASE}.gz")
     for year, books in sorted(years.items()):

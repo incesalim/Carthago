@@ -57,14 +57,14 @@ def stores(monkeypatch):
 
 def test_r2_serves_when_its_copy_is_turkish(stores, tmp_path):
     stores["a.pdf"] = pdf(TURKISH)
-    assert F.fetch_turkish("a.pdf", "https://registry/b.zip", tmp_path / "t.pdf") == "r2:a.pdf"
+    assert F.fetch_turkish("a.pdf", "https://www.bddk.org.tr/b.zip", tmp_path / "t.pdf") == "r2:a.pdf"
 
 
 def test_the_registry_serves_when_r2_holds_a_translation_or_nothing(stores, tmp_path):
     stores["a.pdf"] = pdf(ENGLISH)
-    stores["https://registry/b.zip"] = zipped("inner.zip", zipped("rapor.pdf", pdf(TURKISH)))  # a zip in a zip
+    stores["https://www.bddk.org.tr/b.zip"] = zipped("inner.zip", zipped("rapor.pdf", pdf(TURKISH)))  # a zip in a zip
     for key in ("a.pdf", None):
-        assert F.fetch_turkish(key, "https://registry/b.zip", tmp_path / "t.pdf") == "bddk:b.zip"
+        assert F.fetch_turkish(key, "https://www.bddk.org.tr/b.zip", tmp_path / "t.pdf") == "bddk:b.zip"
         assert F.is_turkish(tmp_path / "t.pdf")
 
 
@@ -72,3 +72,16 @@ def test_no_turkish_copy_anywhere_is_an_error_not_a_guess(stores, tmp_path):
     stores["a.pdf"] = pdf(ENGLISH)
     with pytest.raises(ValueError, match="registry does not list"):
         F.fetch_turkish("a.pdf", None, tmp_path / "t.pdf")
+
+
+def test_a_filing_the_registry_does_not_deliver_comes_from_the_banks_page(stores, tmp_path, monkeypatch):
+    from src.audit_reports import bddk_registry_source as registry
+
+    filed = [("HAYATK", "2025Q2", "unconsolidated", "https://www.bddk.org.tr/x.zip"), ("HAYATK", "2025Q3", "unconsolidated", "broken")]
+    monkeypatch.setattr(registry, "bddk_registry_targets", lambda known: filed)
+    links = F.registry_links(["HAYATK"])
+    assert links["HAYATK", "2025Q2", "unconsolidated"] == "https://www.bddk.org.tr/x.zip"
+    url = links["HAYATK", "2025Q3", "unconsolidated"]
+    assert url.startswith("https://hayatfinans.com.tr/") and not any(b == "QNBFB" for b, *_ in links)
+    stores[url] = pdf(TURKISH)
+    assert F.fetch_turkish(None, url, tmp_path / "t.pdf") == "bank:" + url.rsplit("/", 1)[-1]

@@ -347,9 +347,12 @@ def _over_columns(words: list[tuple], middle: list[float]) -> list[list[int]]:
         size = n // len(phrases)
         groups = [list(range(g * size, (g + 1) * size)) for g in range(len(phrases))]
         centre = [(p[0][0] + p[-1][1]) / 2 for p in phrases]
-        reach = [abs(x - sum(middle[i] for i in g) / size) for x, g in zip(centre, groups)]
+        aside_of = [x - sum(middle[i] for i in g) / size for x, g in zip(centre, groups)]
+        reach = [abs(x) for x in aside_of]
         single = [min(abs(x - m) for m in middle) for x in centre]  # "1 Aya" and "5 yıl ve" over one column each
-        if max(reach) < max(0.75 * space * size, 22) and (size == 1 or sum(reach) <= 2 * sum(single)):
+        # merged headings all start at, or all stand in the middle of, their group; "1 Aya" and "5 yıl ve Dağıtılamayan" do not
+        alike = max(aside_of) - min(aside_of) < 0.4 * space
+        if max(reach) < max(0.75 * space * size, 22) and (size == 1 or sum(reach) <= 2 * sum(single) and alike):
             return [g for p, g in zip(phrases, groups) for _ in p]
     out = []
 
@@ -959,13 +962,21 @@ def right_columns(pages, table: dict, result: dict, end: tuple[int, int]) -> dic
                         cells[no, c] = (low_ if low_ and high / low_ < 999 else high) * (-1 if found[3] else 1)
                         source[no, c] = (page, *result["source"][next(k for k in mine if k[0] == no)][1:])
     new = {**result, "cells": cells, "source": source}
+    left = collections.defaultdict(collections.Counter)  # the figures of each row in their new places
+    for (no, _), v in cells.items():
+        left[no][v] += 1
+    for c in {c for moved, *_ in moves.values() for c, d in moved.items() if d is not None}:
+        had = [(no, v) for (no, d), v in result["cells"].items() if d == c and v and before[no, d][1] is not False]
+        if had and not any(v for (_, d), v in cells.items() if d == c) and not all(left[no][v] for no, v in had):
+            return None  # figures under a heading nobody doubts would give way to dashes
     after = print_check(pages, table, new, end)
-    wrong = sum(1 for yes, named, *_ in after.values() if named is False or not yes)
+    # a column of nothing but dashes has no place of its own to check
+    wrong = sum(1 for k, (yes, named, *_) in after.items() if cells[k] and (named is False or not yes))
     settled = not any(named is False for _, named, *_ in after.values())
     # silence settles nothing: every column that was moved must be named by the page in its new place
     put = {c for moved, *_ in moves.values() for c, d in moved.items() if d is not None}
-    settled = settled and all(named for (_, c), (_, named, *_) in after.items() if c in put)
-    return new if settled and wrong <= sum(1 for yes, *_ in before.values() if not yes) else None
+    settled = settled and all(named for (no, c), (_, named, *_) in after.items() if c in put and cells[no, c])
+    return new if settled and wrong <= sum(1 for k, (yes, *_) in before.items() if result["cells"][k] and not yes) else None
 
 
 def _unread(P: Page, lines: list[int], band: dict[int, float], half: float) -> dict[int, float]:

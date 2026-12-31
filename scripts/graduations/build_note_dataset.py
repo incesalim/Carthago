@@ -63,6 +63,27 @@ def capture(pdf: Path, database: Path, bank: str, period: str, kind: str) -> Non
     con.close()
 
 
+FEWEST_TABLES = 10  # the smallest readable report, a new bank's first quarter, gives 15
+
+
+def read_tables(x: dict) -> int:
+    return sum(bool(r["cells"]) for r in x["results"].values())
+
+
+def read_fetched(r2_key: str | None, link: str | None, bank: str, period: str, kind: str) -> dict:
+    """One filing from R2, and from the regulator's registry when R2's copy holds its tables as pictures."""
+    with tempfile.TemporaryDirectory(prefix="note-dataset-") as scratch:
+        pdf = Path(scratch) / f"{bank}_{period}_{kind}.pdf"
+        for n, key in enumerate((r2_key, None)):
+            database = Path(scratch) / f"capture-{n}.db"
+            origin = fetch_turkish(key, link, pdf)
+            capture(pdf, database, bank, period, kind)
+            x = D.read_checked(str(database), str(pdf), bank, period, kind, load_catalogue()) | {"origin": origin}
+            if read_tables(x) >= FEWEST_TABLES or not link or not origin.startswith("r2:"):
+                break
+    return x
+
+
 def read_one(job: tuple) -> dict:
     """One filing, or its copy from an earlier run of the same code.
 
@@ -72,16 +93,13 @@ def read_one(job: tuple) -> dict:
     if kept and kept.exists():
         return pickle.loads(kept.read_bytes())
     try:
-        with tempfile.TemporaryDirectory(prefix="note-dataset-") as scratch:
-            if isinstance(source[0], Path):
-                database, pdf = source
-                origin = pdf.name
-            else:
-                pdf, database = Path(scratch) / f"{bank}_{period}_{kind}.pdf", Path(scratch) / "capture.db"
-                origin = fetch_turkish(*source, pdf)
-                capture(pdf, database, bank, period, kind)
-            x = D.read_checked(str(database), str(pdf), bank, period, kind, load_catalogue())
-            x["origin"] = origin
+        if isinstance(source[0], Path):
+            x = D.read_checked(*map(str, source), bank, period, kind, load_catalogue())
+            x["origin"] = source[1].name
+        else:
+            x = read_fetched(*source, bank, period, kind)
+        if read_tables(x) < FEWEST_TABLES:
+            raise ValueError(f"{read_tables(x)} tables read: the PDF holds its tables as pictures or in a coded font")
     except Exception as e:  # one unreadable PDF must not sink the run; the caller counts and reports it
         return dict(bank=bank, period=period, kind=kind, failed=f"{type(e).__name__}: {e}")
     if kept:
@@ -119,10 +137,10 @@ def finish(filings: list[dict], T: list[dict], rules: dict, out: Path, excel: bo
             print(f"{x['bank']} {x['period']} {x['kind']}: FAILED {x['failed']}")
     good = [x for x in filings if "failed" not in x]
     D.judged(T, good, rules)
-    D.write_sqlite(out / "bank_report_tables.db", T, good)
+    D.write_sqlite(out / "bank_report_tables.db", T, good, [x for x in filings if "failed" in x])
     for x in good:
         seen = Counter(v[0] for (i, no, c), v in x["verdicts"].items() if x["results"][i]["cells"][no, c])
-        read = sum(bool(r["cells"]) for r in x["results"].values())
+        read = read_tables(x)
         origin = x["origin"].split(":")[0]
         print(
             f"{x['bank']} {x['period']} {x['kind']}: {read} tables, {sum(seen.values())} of {x['figures_printed']} printed"
