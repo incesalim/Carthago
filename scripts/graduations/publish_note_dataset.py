@@ -1,0 +1,100 @@
+#!/usr/bin/env python
+"""The dataset of `build_note_dataset.py` → R2, in parts and then as one.
+
+    python scripts/graduations/publish_note_dataset.py part  --prefix state/report-tables --shard 2/8 --out <dir>
+    python scripts/graduations/publish_note_dataset.py merge --prefix state/report-tables --shard 0/8 --out <dir>
+
+`build-report-dataset.yml` reads the banks in parts on several machines. Each
+puts its part under `<prefix>/parts/`; `merge` makes `bank_report_tables.db.gz`
+and one `excel-<year>.zip` of them and removes the parts. Every upload is read
+back and compared. The parts pass through R2 because this repository is public
+and so are its Actions artifacts. Never D1.
+"""
+
+from __future__ import annotations
+
+import argparse
+import gzip
+import shutil
+import sys
+import tempfile
+import zipfile
+from collections import defaultdict
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO))
+
+from src.audit_reports import note_table_dataset as D  # noqa: E402
+from src.audit_reports import r2_storage  # noqa: E402
+from src.pipeline.snapshots import digest, package  # noqa: E402
+
+DATABASE = "bank_report_tables.db"
+
+
+def upload(path: Path, key: str) -> None:
+    r2_storage.upload_file(path, key, content_type="application/gzip" if path.suffix == ".gz" else "application/zip")
+    back = path.with_name(path.name + ".check")
+    r2_storage.download_to(key, back)
+    same = digest(back) == digest(path)
+    back.unlink()
+    if not same:
+        raise SystemExit(f"{key}: R2 upload verification failed")
+    print(f"{key}: {path.stat().st_size / 1e6:.1f} MB", flush=True)
+
+
+def put_part(out: Path, prefix: str, part: int) -> None:
+    with tempfile.TemporaryDirectory() as scratch:
+        gz, books = Path(scratch) / f"part-{part}.db.gz", Path(scratch) / f"part-{part}.zip"
+        package(out / DATABASE, gz)
+        with zipfile.ZipFile(books, "w", zipfile.ZIP_STORED) as bundle:  # workbooks are compressed already
+            for f in sorted((out / "excel").glob("*/*.xlsx")):
+                bundle.write(f, f"{f.parent.name}/{f.name}")
+        upload(books, f"{prefix}/parts/{books.name}")
+        upload(gz, f"{prefix}/parts/{gz.name}")
+
+
+def merge(out: Path, prefix: str, parts: int) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    keys = [f"{prefix}/parts/part-{n}{end}" for n in range(parts) for end in (".db.gz", ".zip")]
+    databases, years = [], defaultdict(list)
+    for key in keys:
+        f = out / key.rsplit("/", 1)[1]
+        r2_storage.download_to(key, f)
+        if f.suffix == ".zip":
+            for name in zipfile.ZipFile(f).namelist():
+                years[name[:4]].append((name, f))
+        else:
+            with gzip.open(f) as src, open(f.with_suffix(""), "wb") as dst:
+                shutil.copyfileobj(src, dst)
+            databases.append(f.with_suffix(""))
+    whole = out / DATABASE
+    whole.unlink(missing_ok=True)
+    D.merge(whole, databases)
+    print("\n".join(D.summary(whole)))
+    package(whole, out / f"{DATABASE}.gz")
+    upload(out / f"{DATABASE}.gz", f"{prefix}/{DATABASE}.gz")
+    for year, books in sorted(years.items()):
+        path = out / f"excel-{year}.zip"
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED) as bundle:
+            for name, source in sorted(books):
+                with zipfile.ZipFile(source) as z:
+                    bundle.writestr(name, z.read(name))
+        upload(path, f"{prefix}/{path.name}")
+    for key in keys:  # only now: until here a failed merge can be started again
+        r2_storage.delete(key)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("step", choices=("part", "merge"))
+    ap.add_argument("--prefix", required=True, help="R2 folder, e.g. state/report-tables")
+    ap.add_argument("--shard", required=True, help="part/parts, as for build_note_dataset.py")
+    ap.add_argument("--out", type=Path, required=True)
+    args = ap.parse_args()
+    part, parts = map(int, args.shard.split("/"))
+    put_part(args.out, args.prefix, part) if args.step == "part" else merge(args.out, args.prefix, parts)
+
+
+if __name__ == "__main__":
+    main()

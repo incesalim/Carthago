@@ -6,6 +6,15 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-31 — The full run of the statement and footnote dataset is split into eight parts
+
+- The first run over all 1,204 reports lost its machine after 97 minutes with nothing
+  stored. Each reading process grew by some 70 MB a report (measured on eight
+  large reports), so four of them outgrew the machine's memory.
+- A reading process is now replaced after eight reports, and
+  `build-report-dataset.yml` reads the banks on eight machines; a failed part is
+  re-run alone. `publish_note_dataset.py` merges the parts in R2.
+
 ### 2026-12-31 — Inflation page: what each group adds to inflation
 
 - `/economy/inflation` shows TÜİK's contribution of the 13 main groups to the

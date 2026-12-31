@@ -326,3 +326,41 @@ def test_two_columns_printed_the_other_way_round_beside_a_column_of_dashes(tmp_p
 def test_nothing_moves_when_the_page_does_not_name_the_new_place(tmp_path):
     rows = [[4210, 1305, 88, 977, 3127], [2718, 604, 77, 451, 1893], [1536, 248, 66, 333, 1012]]
     assert risk_classes(tmp_path, ["Nakdi", "Nakdi", "Nakdi", "Nakdi", "Nakdi"], rows) is None
+
+
+# ---------------------------------------------------------------- a run in parts
+def test_a_bank_is_read_in_one_part_and_the_parts_carry_equal_work():
+    from collections import Counter
+
+    from scripts.graduations import build_note_dataset as B
+
+    filings = Counter({"AKBNK": 38, "TEB": 38, "ING": 38, "ENPARA": 5, "TAKAS": 19, "ATBANK": 19})
+    parts = [B.shard(filings, n, 3) for n in range(3)]
+    assert sorted(b for p in parts for b in p) == sorted(filings)
+    assert sorted(sum(filings[b] for b in p) for p in parts) == [43, 57, 57]
+    assert B.shard(filings, 0, 1) == set(filings) and B.shard(Counter({"TEB": 1}), 1, 2) == set()
+
+
+def test_the_parts_of_a_run_become_one_dataset_and_leave_r2(tmp_path, monkeypatch):
+    from scripts.graduations import publish_note_dataset as P
+
+    store = {}
+    monkeypatch.setattr(P.r2_storage, "upload_file", lambda path, key, content_type: store.update({key: path.read_bytes()}))
+    monkeypatch.setattr(P.r2_storage, "download_to", lambda key, dest: dest.write_bytes(store[key]))
+    monkeypatch.setattr(P.r2_storage, "delete", store.pop)
+    for n, bank in enumerate(("AKBNK", "TEB")):
+        out = tmp_path / str(n)
+        (out / "excel" / "2026Q3").mkdir(parents=True)
+        (out / "excel" / "2026Q3" / f"{bank}.xlsx").write_bytes(b"book")
+        D.write_sqlite(out / P.DATABASE, [table()], [filing(table(), result()) | {"bank": bank}])
+        P.put_part(out, "x", n)
+    assert len(store) == 4
+    P.merge(tmp_path / "whole", "x", 2)
+    assert sorted(store) == ["x/bank_report_tables.db.gz", "x/excel-2026.zip"]
+    con = sqlite3.connect(tmp_path / "whole" / P.DATABASE)
+    assert con.execute("select bank_ticker, count(*) from report_figures_named group by 1").fetchall() == [("AKBNK", 16), ("TEB", 16)]
+
+    other = tmp_path / "other.db"
+    D.write_sqlite(other, [table(id="u")], [filing(table(), result()) | {"bank": "ING"}])
+    with pytest.raises(ValueError, match="another layout"):
+        D.merge(tmp_path / "bad.db", [tmp_path / "0" / P.DATABASE, other])
