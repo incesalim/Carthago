@@ -75,6 +75,7 @@ export interface MacroMeasure {
 const EVDS = "https://evds3.tcmb.gov.tr";
 const TCMB_EVDS: L2 = { en: "TCMB, via EVDS", tr: "TCMB, EVDS üzerinden" };
 const TUIK_EVDS: L2 = { en: "TÜİK, via TCMB EVDS", tr: "TÜİK, TCMB EVDS üzerinden" };
+const TUIK: L2 = { en: "TÜİK", tr: "TÜİK" };
 const TUIK_SITE = "https://veriportali.tuik.gov.tr";
 const TUIK_TRADE: L2 = { en: "TÜİK, Foreign Trade Statistics", tr: "TÜİK, Dış Ticaret İstatistikleri" };
 
@@ -87,9 +88,9 @@ export const MACRO: Record<string, MacroMeasure & { unit: AppUnit }> = {
     subj: { en: "annual consumer inflation", tr: "yıllık tüketici enflasyonu" },
     note: { en: "CPI, all items, 2025 = 100.", tr: "TÜFE, genel endeks, 2025 = 100." },
     def: { en: "The consumer price index this month against the same month a year earlier.", tr: "Tüketici fiyat endeksinin bu ayki değerinin bir yıl önceki aynı aya oranı." },
-    source: TUIK_EVDS,
+    source: TUIK,
     deriv: { en: "Carthago computes the change from the published index: this month ÷ the same month a year earlier − 1.", tr: "Carthago değişimi yayımlanan endeksten hesaplar: bu ay ÷ bir yıl önceki aynı ay − 1." },
-    codes: ["TP.TUKFIY2025.GENEL"], original: EVDS,
+    codes: ["TP.TUKFIY2025.GENEL"], original: TUIK_SITE,
   },
   core: {
     id: "core", freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 1, analysis: "#headline",
@@ -98,9 +99,9 @@ export const MACRO: Record<string, MacroMeasure & { unit: AppUnit }> = {
     subj: { en: "core inflation", tr: "çekirdek enflasyon" },
     note: { en: "C index: CPI without energy, food and non-alcoholic drinks, alcohol, tobacco and gold.", tr: "C endeksi: enerji, gıda ve alkolsüz içecekler, alkollü içecekler, tütün ve altın hariç TÜFE." },
     def: { en: "The special-scope C index against the same month a year earlier.", tr: "Özel kapsamlı C endeksinin bir yıl önceki aynı aya göre değişimi." },
-    source: TUIK_EVDS,
+    source: TUIK,
     deriv: { en: "Carthago computes the change from the published index.", tr: "Carthago değişimi yayımlanan endeksten hesaplar." },
-    codes: ["TP.FE25.OKTG04"], original: EVDS,
+    codes: ["TP.FE25.OKTG04"], original: TUIK_SITE,
   },
   ppi: {
     id: "ppi", freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 1, analysis: "#producer",
@@ -109,9 +110,9 @@ export const MACRO: Record<string, MacroMeasure & { unit: AppUnit }> = {
     subj: { en: "annual producer-price inflation", tr: "yıllık üretici fiyat enflasyonu" },
     note: { en: "Domestic PPI (Yİ-ÜFE).", tr: "Yurt içi ÜFE (Yİ-ÜFE)." },
     def: { en: "The domestic producer price index against the same month a year earlier.", tr: "Yurt içi üretici fiyat endeksinin bir yıl önceki aynı aya göre değişimi." },
-    source: TUIK_EVDS,
+    source: TUIK,
     deriv: { en: "Carthago computes the change from the published index.", tr: "Carthago değişimi yayımlanan endeksten hesaplar." },
-    codes: ["TP.YURTICIUFE.BE36"], original: EVDS,
+    codes: ["TP.YURTICIUFE.BE36"], original: TUIK_SITE,
   },
   exp12m: {
     id: "exp12m", freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 1, analysis: "#expectations",
@@ -169,9 +170,9 @@ export const MACRO: Record<string, MacroMeasure & { unit: AppUnit }> = {
     subj: { en: "industrial production growth", tr: "sanayi üretimi büyümesi" },
     note: { en: "Seasonally and calendar adjusted index, 2021 = 100.", tr: "Mevsim ve takvim etkisinden arındırılmış endeks, 2021 = 100." },
     def: { en: "The industrial production index against the same month a year earlier.", tr: "Sanayi üretim endeksinin bir yıl önceki aynı aya göre değişimi." },
-    source: TUIK_EVDS,
+    source: TUIK,
     deriv: { en: "Carthago computes the change from the published index.", tr: "Carthago değişimi yayımlanan endeksten hesaplar." },
-    codes: ["TP.TSANAYMT2021.BCD"], original: EVDS,
+    codes: ["TP.TSANAYMT2021.BCD"], original: TUIK_SITE,
   },
   unemp: {
     id: "unemp", freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 0.5, analysis: "#jobs",
@@ -180,7 +181,7 @@ export const MACRO: Record<string, MacroMeasure & { unit: AppUnit }> = {
     subj: { en: "unemployment", tr: "işsizlik oranı" },
     note: { en: "Household labour force survey, seasonally adjusted.", tr: "Hanehalkı işgücü anketi, mevsimsellikten arındırılmış." },
     def: { en: "The unemployed as a share of the labour force.", tr: "İşsizlerin işgücüne oranı." },
-    source: TUIK_EVDS, codes: ["TP.MEA.TOPLAM.TIG08"], original: EVDS,
+    source: TUIK, codes: ["TP.MEA.TOPLAM.TIG08"], original: TUIK_SITE,
   },
   employed: {
     id: "employed", freq: "M", unit: "mn", dp: 1, chgDp: 2, yoyMin: 0.3, analysis: "#jobs",
@@ -189,7 +190,7 @@ export const MACRO: Record<string, MacroMeasure & { unit: AppUnit }> = {
     subj: { en: "employment", tr: "istihdam" },
     note: { en: "Household labour force survey, millions of people.", tr: "Hanehalkı işgücü anketi, milyon kişi." },
     def: { en: "People aged 15 and over in employment.", tr: "15 ve daha yukarı yaştaki istihdam edilen kişiler." },
-    source: TUIK_EVDS, codes: ["TP.MEA.TOPLAM.TIG03"], original: EVDS,
+    source: TUIK, codes: ["TP.MEA.TOPLAM.TIG03"], original: TUIK_SITE,
   },
   caGdp: {
     id: "caGdp", gdpShare: true, freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 0.5, analysis: "/economy/balance-of-payments",
@@ -308,7 +309,7 @@ export const MACRO: Record<string, MacroMeasure & { unit: AppUnit }> = {
     subj: { en: "real tax revenue growth", tr: "reel vergi geliri artışı" },
     note: { en: "Monthly tax revenue deflated by CPI.", tr: "Aylık vergi geliri, TÜFE ile arındırılmış." },
     def: { en: "Tax revenue this month against the same month a year earlier, after consumer inflation.", tr: "Bu ayki vergi gelirinin bir yıl önceki aynı aya göre, tüketici enflasyonundan arındırılmış değişimi." },
-    source: { en: "Ministry of Treasury and Finance and TÜİK, via TCMB EVDS", tr: "Hazine ve Maliye Bakanlığı ve TÜİK, TCMB EVDS üzerinden" },
+    source: { en: "Ministry of Treasury and Finance, via TCMB EVDS; inflation: TÜİK", tr: "Hazine ve Maliye Bakanlığı, TCMB EVDS üzerinden; enflasyon: TÜİK" },
     deriv: { en: "(1 + nominal growth) ÷ (1 + CPI inflation) − 1, month on the same month a year earlier.", tr: "(1 + nominal artış) ÷ (1 + TÜFE enflasyonu) − 1; bir yıl önceki aynı aya göre." },
     codes: ["TP.KB.GEL003", "TP.TUKFIY2025.GENEL"], original: EVDS,
   },

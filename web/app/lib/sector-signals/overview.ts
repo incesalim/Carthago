@@ -67,7 +67,7 @@ export function evaluateOverviewSignals(input: OverviewSignalInputs): SectorSign
         : text("Annualized return on equity is at or above 12-month-average CPI inflation.", "Yıllıklandırılmış özkaynak kârlılığı, 12 aylık ortalama TÜFE enflasyonu düzeyinde veya üzerinde."),
       criterion: text("Fisher-adjusted ROE is below zero: (1 + ROE/100) ÷ (1 + 12-month-average CPI/100) − 1 < 0. Both inputs use the same month.", "Fisher yöntemiyle düzeltilmiş özkaynak kârlılığı sıfırın altında: (1 + ROE/100) ÷ (1 + 12 aylık ortalama TÜFE/100) − 1 < 0. İki girdi aynı aya aittir."),
       rule: "(1+roe)/(1+cpi_12m_avg) − 1 < 0", asOf: realDate, cadence: "monthly",
-      source: text("BDDK published annualized sector ROE; TÜİK CPI via TCMB EVDS. Deflator is the arithmetic average of 12 monthly year-on-year CPI rates, aligned to the ROE month.", "BDDK yayımlanmış yıllıklandırılmış sektör ROE oranı; TCMB EVDS üzerinden TÜİK TÜFE. Deflatör, ROE ayıyla eşleştirilen 12 aylık yıllık TÜFE oranlarının aritmetik ortalamasıdır."),
+      source: text("BDDK published annualized sector ROE; TÜİK CPI. Deflator is the arithmetic average of 12 monthly year-on-year CPI rates, aligned to the ROE month.", "BDDK yayımlanmış yıllıklandırılmış sektör ROE oranı; TÜİK TÜFE. Deflatör, ROE ayıyla eşleştirilen 12 aylık yıllık TÜFE oranlarının aritmetik ortalamasıdır."),
       href: "/profitability#returns", facts: [
         fact("roe", "Annualized ROE", "Yıllıklandırılmış ROE", roePoint?.value, "percent", roePoint?.period ?? realDate),
         fact("cpi-average", "12-month-average CPI", "12 aylık ortalama TÜFE", cpiPoint?.value, "percent", cpiPoint?.period ?? realDate),

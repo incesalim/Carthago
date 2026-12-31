@@ -40,7 +40,7 @@ const SOURCES: { key: string; name: string; what: string; cadence: string }[] = 
   { key: "monthly", name: "BDDK monthly bulletin", what: "sector and bank-group balance sheet, income statement, loans, deposits and published ratios", cadence: "monthly" },
   { key: "weekly", name: "BDDK weekly bulletin", what: "loans and deposits by ownership group and currency", cadence: "weekly" },
   { key: "audit", name: "BRSA quarterly reports", what: "per-bank financial statements and footnotes, extracted from the filed PDFs", cadence: "quarterly" },
-  { key: "evds", name: "TCMB EVDS", what: "policy rate, CPI, reserves, exchange rates, balance of payments, sector rates", cadence: "daily to monthly" },
+  { key: "evds", name: "TCMB EVDS", what: "policy rate, reserves, exchange rates, balance of payments, sector rates", cadence: "daily to monthly" },
   { key: "kap", name: "KAP", what: "ownership structure, subsidiaries, company disclosures", cadence: "as filed" },
   { key: "tbb_digital", name: "TBB", what: "digital-banking and channel statistics", cadence: "quarterly" },
   { key: "tkbb_digital", name: "TKBB", what: "participation-bank digital statistics", cadence: "quarterly" },
@@ -154,7 +154,7 @@ export default async function DataPage() {
               </tbody>
             </table>
           </ScrollX>
-          <p className="text-[13px] text-muted-foreground">{tx("TÜİK series (CPI detail, national accounts, foreign trade) arrive through TCMB EVDS. Market prices are not published here: the share-price feed was removed because its terms forbid redistribution.")}</p>
+          <p className="text-[13px] text-muted-foreground">{tx("Prices, labour, industrial production and foreign-trade totals are read from TÜİK itself; national accounts arrive through TCMB EVDS. Market prices are not published here: the share-price feed was removed because its terms forbid redistribution.")}</p>
         </Section>
 
         <Section id="definitions" title="Definitions">

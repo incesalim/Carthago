@@ -100,7 +100,8 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
     { id: "bases", label: t("Two measures", "İki ölçü") },
   ];
   const src = t("Ministry of Treasury and Finance, via TCMB EVDS", "Hazine ve Maliye Bakanlığı, TCMB EVDS üzerinden");
-  const srcReal = t("Ministry of Treasury and Finance and TÜİK, via TCMB EVDS; Carthago calculation", "Hazine ve Maliye Bakanlığı ve TÜİK, TCMB EVDS üzerinden; Carthago hesabı");
+  const srcReal = t("Ministry of Treasury and Finance, via TCMB EVDS; inflation: TÜİK; Carthago calculation", "Hazine ve Maliye Bakanlığı, TCMB EVDS üzerinden; enflasyon: TÜİK; Carthago hesabı");
+  const srcGdp = t("Ministry of Treasury and Finance and TÜİK, via TCMB EVDS; Carthago calculation", "Hazine ve Maliye Bakanlığı ve TÜİK, TCMB EVDS üzerinden; Carthago hesabı");
 
   return (
     <main>
@@ -190,7 +191,7 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
               hero={t("Central government", "Merkezi yönetim")}
               title={t("Budget balance, share of GDP", "Bütçe dengesi, GSYH'ye oranı")}
               description={t("12-month balance over GDP of the last four quarters.", "12 aylık denge, son dört çeyrek GSYH'ye oranla.")}
-              source={srcReal} yFormat="pct" decimals={1} height={300}
+              source={srcGdp} yFormat="pct" decimals={1} height={300}
             />
             <TimeSeriesChart
               series={{
@@ -200,7 +201,7 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
               hero={t("Central government", "Merkezi yönetim")}
               title={t("Primary balance, share of GDP", "Faiz dışı denge, GSYH'ye oranı")}
               description={t("The balance before interest, 12 months over GDP of the last four quarters.", "Faiz öncesi denge, 12 aylık toplamın son dört çeyrek GSYH'ye oranı.")}
-              source={srcReal} yFormat="pct" decimals={1} height={300}
+              source={srcGdp} yFormat="pct" decimals={1} height={300}
             />
           </SectorGrid>
           <FullTable summary={t(`The budget in one table${monthTxt ? `, ${monthTxt}` : ""}`, `Tek tabloda bütçe${monthTxt ? `, ${monthTxt}` : ""}`)}>

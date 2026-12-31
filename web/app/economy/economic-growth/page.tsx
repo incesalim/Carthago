@@ -134,7 +134,7 @@ export default async function GrowthPage({ searchParams }: { searchParams: Promi
               series={{ [t("Industrial production", "Sanayi üretimi")]: e.ipGrowth }}
               title={t("Industrial production, change on a year earlier", "Sanayi üretimi, yıllık değişim")}
               description={t("Seasonally and calendar adjusted index, 2021 = 100.", "Mevsim ve takvim etkisinden arındırılmış endeks, 2021 = 100.")}
-              source={t("TÜİK, via TCMB EVDS", "TÜİK, TCMB EVDS üzerinden")}
+              source="TÜİK"
               yFormat="pct" decimals={1} height={300}
             />
             <TimeSeriesChart
@@ -245,14 +245,14 @@ export default async function GrowthPage({ searchParams }: { searchParams: Promi
               hero={t("Unemployment rate", "İşsizlik oranı")}
               title={t("Unemployment and participation", "İşsizlik ve işgücüne katılım")}
               description={t("Percent, seasonally adjusted. Participation is the labour force as a share of people aged 15 and over.", "Yüzde, mevsimsellikten arındırılmış. Katılım, işgücünün 15 yaş ve üzeri nüfusa oranı.")}
-              source={t("TÜİK labour force survey, via TCMB EVDS", "TÜİK işgücü anketi, TCMB EVDS üzerinden")}
+              source={t("TÜİK labour force survey", "TÜİK işgücü anketi")}
               yFormat="pct" decimals={1} height={300}
             />
             <TimeSeriesChart
               series={{ [t("People in work", "İstihdam edilenler")]: e.employedMn }}
               title={t("People in work (millions)", "İstihdam edilenler (milyon kişi)")}
               description={t("Aged 15 and over, seasonally adjusted.", "15 yaş ve üzeri, mevsimsellikten arındırılmış.")}
-              source={t("TÜİK labour force survey, via TCMB EVDS", "TÜİK işgücü anketi, TCMB EVDS üzerinden")}
+              source={t("TÜİK labour force survey", "TÜİK işgücü anketi")}
               yFormat="raw" decimals={1} height={300}
             />
           </SectorGrid>

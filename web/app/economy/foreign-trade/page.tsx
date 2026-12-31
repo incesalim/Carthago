@@ -89,7 +89,7 @@ export default async function ForeignTradePage({ searchParams }: { searchParams:
     { id: "energy", label: t("Energy and prices", "Enerji ve fiyatlar") },
   ];
   const src = t("TÜİK foreign-trade statistics, via TCMB EVDS", "TÜİK dış ticaret istatistikleri, TCMB EVDS üzerinden");
-  // The totals are read off TÜİK's bulletin itself; the goods groups and unit values come via EVDS.
+  // The totals are read off TÜİK's bulletin itself; the goods groups come via EVDS.
   const srcTotals = t("TÜİK, Foreign Trade Statistics bulletin", "TÜİK, Dış Ticaret İstatistikleri bülteni");
   const srcBalance = t("TÜİK, Foreign Trade Statistics bulletin; energy: TCMB EVDS", "TÜİK, Dış Ticaret İstatistikleri bülteni; enerji: TCMB EVDS");
   const usd12 = (en: string, tr: string) => t(`USD bn, sum of the last 12 months${en}`, `Milyar ABD doları, son 12 ayın toplamı${tr}`);
@@ -194,7 +194,7 @@ export default async function ForeignTradePage({ searchParams }: { searchParams:
               series={{ [t("Terms of trade", "Dış ticaret hadleri")]: d.terms["Terms of trade"] ?? [] }}
               title={t("Terms of trade", "Dış ticaret hadleri")}
               description={t("Export unit-value index over import unit-value index, times 100. Above 100, a unit of exports buys more imports than in the base year.", "İhracat birim değer endeksinin ithalat birim değer endeksine oranı, 100 ile çarpılmış. 100'ün üstünde, bir birim ihracat baz yıldakinden fazla ithalat alır.")}
-              source={src} yFormat="raw" decimals={1} height={300}
+              source={t("TÜİK, Foreign Trade Indices", "TÜİK, Dış Ticaret Endeksleri")} yFormat="raw" decimals={1} height={300}
             />
           </SectorGrid>
         </SectorSection>

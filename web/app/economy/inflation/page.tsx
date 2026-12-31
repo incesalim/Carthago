@@ -5,12 +5,12 @@
  * core, producer prices and the market's expectation, one of them leading
  * with its computed finding. The body follows the questions a bank reader
  * asks: where the rate is and what underlies it, how fast prices are rising
- * month by month and how broad the rise is, which groups and producer sectors
- * moved, and what markets expect against what they expected a year ago.
+ * month by month and how broad the rise is, which groups made it and which
+ * producer sectors moved, and what markets expect against what they expected a
+ * year ago.
  *
  * Data + derivations: app/lib/inflation.ts (index levels → y/y, m/m, core,
- * diffusion). Group bars show each group's own m/m change: TÜİK's weights are
- * not in EVDS, so weighted contributions cannot be computed here.
+ * diffusion) and app/lib/cpi-contributions.ts (TÜİK's own group contributions).
  */
 import type { Metadata } from "next";
 import { localizeMetadata } from "@/i18n/metadata";
@@ -19,7 +19,8 @@ import { getInflationData, type CoreRow, type Table1Row } from "@/app/lib/inflat
 import { getEconomyData } from "@/app/lib/economy";
 import { readEconomyAsOf } from "@/app/lib/economy-asof";
 import { asLocale, monthLong } from "@/app/lib/findings";
-import { MACRO, analyseMacro, fmtValue, macroHeadline, toMacroPts } from "@/app/lib/macro";
+import type { GroupPart } from "@/app/lib/cpi-contributions";
+import { MACRO, analyseMacro, fmtChange, fmtValue, macroHeadline, toMacroPts } from "@/app/lib/macro";
 import { EconomyFrame, parseEconomy } from "@/app/components/front/EconomyFrame";
 import { ECONOMY } from "@/app/components/front/economy-pages";
 import { MacroBars } from "@/app/components/front/MacroBars";
@@ -75,6 +76,17 @@ export default async function InflationPage({ searchParams }: { searchParams: Pr
   const hhNow = e.hhExp12m.at(-1)?.value ?? null, mktNow = e.exp12m.at(-1)?.value ?? null;
   const expectedThen = shiftForward(e.exp12m, 12).filter((r) => cpiRows.some((c) => c.period_date === r.period_date));
 
+  // The parts of the rate, named without case endings: the labels are data.
+  const parts = d.contributions;
+  const partsMonth = parts ? monthLong(parts.period, l) : "";
+  const pts = (v: number, dp = 1) => fmtValue(v, "num", dp, l);
+  const top = parts?.annual.slice(0, 3) ?? [];
+  const topShare = parts && parts.annualTotal > 0 ? (100 * top.reduce((s, r) => s + r.value, 0)) / parts.annualTotal : null;
+  const topList = top.map((r) => `${tx(r.label).toLocaleLowerCase(l)} ${pts(r.value)}`).join(", ");
+  const partRows = (rows: GroupPart[]) => rows.map((r) => ({
+    label: tx(r.label), value: r.value, sub: r.prev != null ? `${t("prior", "önceki")} ${fmtChange(r.prev, "num", 2, l)}` : undefined,
+  }));
+
   const sections = [
     { id: "headline", label: t("Headline and core", "Manşet ve çekirdek") },
     { id: "monthly", label: t("Month by month", "Aylık") },
@@ -103,7 +115,7 @@ export default async function InflationPage({ searchParams }: { searchParams: Pr
               hero={t("Consumer prices", "Tüketici fiyatları")}
               title={t("Annual inflation", "Yıllık enflasyon")}
               description={t("Change on the same month a year earlier.", "Bir yıl önceki aynı aya göre değişim.")}
-              source={t("TÜİK, via TCMB EVDS", "TÜİK, TCMB EVDS üzerinden")}
+              source="TÜİK"
               yFormat="pct" decimals={1} height={320}
             />
             <SectorPanel title={t("The core indices", "Çekirdek endeksler")} description={t(`${monthTxt}, percent change`, `${monthTxt}, yüzde değişim`)}>
@@ -127,25 +139,43 @@ export default async function InflationPage({ searchParams }: { searchParams: Pr
               series={{ [t("Consumer prices, month on month", "Tüketici fiyatları, aylık")]: d.cpiMoM }}
               title={t("Monthly inflation", "Aylık enflasyon")}
               description={t("Change on the previous month. January carries the yearly repricing of administered prices and wages.", "Bir önceki aya göre değişim. Ocak ayı, yönetilen fiyatların ve ücretlerin yıllık güncellemesini taşır.")}
-              source={t("TÜİK, via TCMB EVDS", "TÜİK, TCMB EVDS üzerinden")}
+              source="TÜİK"
               yFormat="pct" decimals={2} height={300}
             />
             <TimeSeriesChart
               series={{ [t("Groups rising faster than the index", "Endeksten hızlı artan gruplar")]: d.diffusion }}
               title={t("How broad the rise is", "Artışın yaygınlığı")}
               description={t(`Share of the ${d.diffusionOf} main groups whose monthly change beats the index. A month shows only when every group reports.`, `Aylık değişimi endeksi geçen ana grupların ${d.diffusionOf} grup içindeki payı. Yalnızca tüm grupların açıklandığı aylar gösterilir.`)}
-              source={t("TÜİK, via TCMB EVDS; Carthago calculation", "TÜİK, TCMB EVDS üzerinden; Carthago hesabı")}
+              source={t("TÜİK; Carthago calculation", "TÜİK; Carthago hesabı")}
               yFormat="pct" decimals={0} height={300}
             />
           </SectorGrid>
         </SectorSection>
 
         <SectorSection id="groups" title={t("Consumer prices by group", "Gruplara göre tüketici fiyatları")}
-          description={t(`Monthly change by main group of the basket, ${monthTxt}, with the month before beneath each figure.`, `Sepetin ana gruplarına göre aylık değişim, ${monthTxt}; her rakamın altında bir önceki ay.`)}>
-          <MacroBars l={l} unit="pct" dp={2}
-            head={[t("Group", "Grup"), t("Month on month", "Aylık")]}
-            rows={d.groupMoves.map((g) => ({ label: tx(g.label), value: g.curr, sub: g.prev != null ? `${t("prior", "önceki")} ${pct(g.prev, 2)}` : undefined }))}
-            note={t("Each group's own change. TÜİK's weights are not in EVDS, so contributions to the headline cannot be computed here.", "Her grubun kendi değişimi. TÜİK ağırlıkları EVDS'de yer almadığı için manşete katkılar burada hesaplanamaz.")} />
+          description={parts && topShare != null
+            ? t(`The three groups that added most to the ${pts(parts.annualTotal)} points of annual inflation in ${partsMonth}: ${topList}. Together they made ${pct(topShare, 0)} of it.`,
+              `${partsMonth} itibarıyla ${pts(parts.annualTotal)} puanlık yıllık enflasyona en çok katkı yapan üç grup: ${topList} puan. Üçünün toplam içindeki payı ${pct(topShare, 0)}.`)
+            : t(`Monthly change by main group of the basket, ${monthTxt}, with the month before beneath each figure.`, `Sepetin ana gruplarına göre aylık değişim, ${monthTxt}; her rakamın altında bir önceki ay.`)}>
+          {parts && <SectorGrid>
+            <SectorPanel title={t("What made annual inflation", "Yıllık enflasyonu oluşturan gruplar")}
+              description={t(`Points of the annual rate, ${partsMonth}. The groups add up to ${pct(parts.annualTotal)}.`, `Yıllık orana katkı, puan, ${partsMonth}. Grupların toplamı ${pct(parts.annualTotal)}.`)}>
+              <MacroBars l={l} unit="num" dp={2} signedValues head={[t("Group", "Grup"), t("Points", "Puan")]} rows={partRows(parts.annual)}
+                note={t("Source: TÜİK. A contribution counts both the price change and how much households spend on the group.", "Kaynak: TÜİK. Katkı, hem fiyat değişimini hem de hanelerin o gruba yaptığı harcamanın payını hesaba katar.")} />
+            </SectorPanel>
+            <SectorPanel title={t("What made the month", "Aylık enflasyonu oluşturan gruplar")}
+              description={t(`Points of the monthly rate, ${partsMonth}. The groups add up to ${pct(parts.monthlyTotal, 2)}.`, `Aylık orana katkı, puan, ${partsMonth}. Grupların toplamı ${pct(parts.monthlyTotal, 2)}.`)}>
+              <MacroBars l={l} unit="num" dp={2} signedValues head={[t("Group", "Grup"), t("Points", "Puan")]} rows={partRows(parts.monthly)}
+                note={t("Source: TÜİK. The month before beneath each figure.", "Kaynak: TÜİK. Her rakamın altında bir önceki ay.")} />
+            </SectorPanel>
+          </SectorGrid>}
+          <SectorPanel title={t("Each group's own price change", "Grupların kendi fiyat değişimi")}
+            description={t(`Change on the previous month, ${monthTxt}, with the month before beneath each figure.`, `Bir önceki aya göre değişim, ${monthTxt}; her rakamın altında bir önceki ay.`)}>
+            <MacroBars l={l} unit="pct" dp={2}
+              head={[t("Group", "Grup"), t("Month on month", "Aylık")]}
+              rows={d.groupMoves.map((g) => ({ label: tx(g.label), value: g.curr, sub: g.prev != null ? `${t("prior", "önceki")} ${pct(g.prev, 2)}` : undefined }))}
+              note={t("Source: TÜİK. A small group can move a lot and add little to inflation.", "Kaynak: TÜİK. Sepetteki payı küçük bir grup çok artıp enflasyona az katkı yapabilir.")} />
+          </SectorPanel>
         </SectorSection>
 
         <SectorSection id="producer" title={t("Producer prices", "Üretici fiyatları")}
@@ -189,7 +219,7 @@ export default async function InflationPage({ searchParams }: { searchParams: Pr
               hero={t("Inflation", "Gerçekleşen enflasyon")}
               title={t("What was expected, and what came", "Beklenen ve gerçekleşen")}
               description={t("Each month's annual inflation against the 12-months-ahead expectation surveyed a year before it.", "Her ayın yıllık enflasyonu, bir yıl önce o ay için anketle ölçülen 12 ay sonrası beklentiyle.")}
-              source={t("TÜİK and TCMB, via EVDS; Carthago alignment", "TÜİK ve TCMB, EVDS üzerinden; Carthago eşlemesi")}
+              source={t("TÜİK; TCMB, via EVDS; Carthago alignment", "TÜİK; TCMB, EVDS üzerinden; Carthago eşlemesi")}
               yFormat="pct" decimals={1} height={300}
             />
           </SectorGrid>
