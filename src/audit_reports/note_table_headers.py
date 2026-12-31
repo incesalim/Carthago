@@ -115,7 +115,8 @@ def currency(t):
 
 def periodof(t, end):
     """'cari' / 'onceki' from words or printed dates; end=(year,month) of the filing"""
-    t = low(t)
+    # "Önceki" above "Dönem", with a neighbour's "Cari Dönem" on the second line
+    t = re.sub(r"onceki cari donem donem", "onceki donem", low(t))
     w = re.findall(
         r"cari donem|onceki donem", re.sub(r"cari (ve|ile) onceki donem", "cari donem onceki donem", t)
     )

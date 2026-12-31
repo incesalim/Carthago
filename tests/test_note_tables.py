@@ -13,6 +13,7 @@ import pytest
 
 from src.audit_reports import note_table_checks as K
 from src.audit_reports import note_tables as N
+from src.audit_reports.note_table_grid import _heading_text
 from src.audit_reports.note_table_headers import attrs, bucket, currency, headerlike, periodof
 
 END = (2025, 12)
@@ -79,6 +80,20 @@ def test_currency_and_period():
     assert periodof("31 Aralık 2024", END) == "onceki"
     assert periodof("31 Aralık 2025", END) == "cari"
     assert periodof("Cari Dönem Önceki Dönem", END) == "iki"
+
+
+def test_stacked_period_words_stay_with_their_column():
+    """KUVEYT 2026Q3: "Önceki" stands above "Dönem", beside a one-line "Cari Dönem"."""
+    words = {
+        1: [(150, 175, "Önceki"), (250, 275, "Önceki")],
+        2: [(95, 112, "Cari"), (114, 135, "Dönem"), (150, 175, "Dönem"), (195, 212, "Cari")]
+        + [(214, 235, "Dönem"), (250, 275, "Dönem")],
+    }
+    ext = {0: (100, 135), 1: (145, 180), 2: (200, 235), 3: (245, 280)}
+    text = _heading_text([1, 2], words, ext, [0, 1, 2, 3])
+    periods = [periodof(" ".join(text[k]), END) for k in range(4)]
+    assert periods == ["cari", "onceki", "cari", "onceki"]
+    assert periodof("Güvence limitini aşan Önceki Cari Dönem Dönem", END) == "onceki"
 
 
 def test_merged_group_heading_names_no_single_group():
@@ -149,6 +164,12 @@ def test_prior_copy_is_the_table_printed_below():
     assert r[1]["cells"][0, 3] == 11
 
 
+def test_a_name_printed_over_two_lines_is_kept_whole():
+    g = grid(["Cari Dönem TP", "Cari Dönem YP", "Önceki Dönem TP", "Önceki Dönem YP"], ROWS, TITLE)
+    g["rows"][2].update(label="Merkez ve Şubeler", variants=("Merkez ve Şubeler", "Yurtdışı Merkez ve Şubeler"))
+    assert read_one(BANKS, g)["labels"][2] == "Yurtdışı Merkez ve Şubeler"
+
+
 def test_rows_the_catalogue_does_not_name_are_kept():
     heads = ["Cari Dönem TP", "Cari Dönem YP", "Önceki Dönem TP", "Önceki Dönem YP"]
     rows = ROWS[:2] + [("Yatırım vekâleti", [3.0, 4.0, 5.0, 6.0])] + ROWS[2:]
@@ -192,6 +213,20 @@ def test_status_c_when_the_heading_is_unconfirmed_even_if_totals_hold():
 def test_status_b_without_a_total_to_test():
     plain = table(["Cari Dönem", "Önceki Dönem"], ["A", "B"], "x")
     assert K.table_status(plain, result({(0, 1): 5000.0, (1, 1): 7000.0})) == ("B", [])
+
+
+def test_learned_table_needs_its_column_names_printed():
+    """Seen at AKBNK: total loans by region, under a bare "Cari Dönem", read as non-performing loans."""
+    npl = table(["Takipteki Krediler", "Özel Karşılık"], NAMES, "Bölgelere göre takipteki alacak", id="ek-1")
+    named = {1: ("Takipteki Krediler", ""), 2: ("Üçüncü Aşama Karşılık", "")}
+    assert K.unnamed_columns(npl, named) == []
+    bare = named | {1: ("Cari Dönem 31 Aralık 2025", "")}
+    assert K.unnamed_columns(npl, bare) == [1]
+    status, reasons = K.table_status(npl, result({(0, 1): 5000.0, (0, 2): 700.0}, headings=bare))
+    assert status == "C" and reasons == ["sütun adı raporda başka"]
+    stock = table(["Cari Dönem", "Önceki Dönem"], NAMES, "Temerrüt stokundaki değişim", id="ek-2")
+    assert K.unnamed_columns(stock, {1: ("Cari Dönem", ""), 2: ("Karşılık ve değer düşüklüğü", "")}) == [2]
+    assert K.unnamed_columns({**npl, "id": "form-41"}, bare) == []  # form columns were checked independently
 
 
 def test_next_report_in_millions_matches_with_rounding():

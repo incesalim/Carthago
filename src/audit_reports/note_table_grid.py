@@ -223,7 +223,9 @@ def _heading_text(lns: list[int], words: dict, ext: dict, order: list[int]) -> d
         if len(" ".join(x[2] for x in printed)) > 150:
             continue
         periods = [x for x in printed if re.search(r"cari|onceki|20\d\d", low(x[2])) and x[1] > left - 30]
-        if 2 <= len(periods) <= len(order):  # "Cari Dönem    Önceki Dönem" spread over the columns
+        bare = {low(x[2]).strip(" *()") for x in printed} & {"cari", "onceki", "donem"}
+        stacked = bare and bare != {"cari", "onceki"}  # "Önceki" on one line, "Dönem" on the next
+        if 2 <= len(periods) <= len(order) and not stacked:  # "Cari Dönem    Önceki Dönem" over the columns
             for k in order:
                 nearest = min(periods, key=lambda x: abs((x[0] + x[1]) / 2 - middle[k]))
                 text[k].append(nearest[2])

@@ -31,7 +31,7 @@ from pathlib import Path
 from src.audit_reports.note_table_grid import load_grids
 from src.audit_reports.note_table_headers import attrs, low, sim, toks
 
-READER_VERSION = "note-tables-1"
+READER_VERSION = "note-tables-2"
 CATALOGUE = Path(__file__).with_name("note_table_catalogue.json")
 PARTICIPATION_BANKS = frozenset("ALBRK KUVEYT TFKB ZIRAATK VAKIFK EMLAK HAYATK TOMK DUNYAK ADILK".split())
 
@@ -562,6 +562,7 @@ def read_tables(T: list[dict], G: list[dict], participation: bool) -> dict[int, 
             cells={},
             labels={},
             source={},
+            headings={},  # column no -> (words printed above it, everything printed above the table)
             extra=[],
             used=x["used"],
         )
@@ -596,8 +597,12 @@ def read_tables(T: list[dict], G: list[dict], participation: bool) -> dict[int, 
                 if not row["cells"] or not columns:
                     continue
                 no = B["rows"][a][0]
-                r["labels"].setdefault(no, row["label"])
+                # a name printed over two lines: the reading closest to the catalogue's name
+                r["labels"].setdefault(no, max(row["variants"], key=lambda v: sim(B["rows"][a][1], v)))
+                header = G[row["grid"]]["headers"][row["header"]]
+                above = f"{G[row['grid']]['context']} {header['text']}"
                 for c, j in columns.items():
+                    r["headings"].setdefault(c, ((header["cols"].get(j) or {}).get("text", ""), above))
                     v = row["cells"][j] if j < len(row["cells"]) else None
                     if v is not None and (no, c) not in r["cells"]:
                         r["cells"][no, c] = v
@@ -697,7 +702,13 @@ def read_filing(
                 status=status,
                 reasons=reasons,
                 columns=[
-                    dict(no=c["no"], label=c["label"], period=c.get("period") or B["period"]) for c in cols
+                    dict(
+                        no=c["no"],
+                        label=c["label"],
+                        printed=r["headings"][c["no"]][0],  # the bank's own words above the column
+                        period=c.get("period") or B["period"],
+                    )
+                    for c in cols
                 ],
                 rows=rows,
             )

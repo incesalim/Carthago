@@ -6,6 +6,23 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-31 — Footnote reader: a learned table must print its column names
+
+Found while drawing a sample page from the output. A table learned from one
+bank's filing could match another bank's table under a bare "Cari Dönem": at
+AKBNK 2025Q4 total loans by region were read as non-performing loans, at YKBNK
+and ALBRK fixed-asset columns were off by one. Totals hold in both cases.
+
+- `unnamed_columns`: the words that tell a learned table's columns apart must
+  stand above them, otherwise status C ("sütun adı raporda başka"). The 89 form
+  tables are exempt, they were checked against TBB.
+- A period stacked as "Önceki" over "Dönem" stays with its own column; the RWA
+  overview (GB1) now reads its prior-period column at 24 of 28 banks.
+- Each column carries the bank's own heading (`printed`); a row name printed
+  over two lines is kept whole. Output version `note-tables-2`.
+- 28 banks' 2025Q4 solo reports: figures against TBB unchanged (84.8% found,
+  98.2% equal). Still not published.
+
 ### 2026-12-31 — A reader for every footnote table, from the PDF alone (not published)
 
 Salim wants the depth of TBB's per-bank workbooks, taken from the banks' own
