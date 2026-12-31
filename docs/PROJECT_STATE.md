@@ -2310,10 +2310,11 @@ An **Inflation** sub-page (`/economy/inflation`) reproduces the Albaraka
 «Enflasyon» monthly report off **28 new TÜİK CPI (2025=100) + PPI (Yİ-ÜFE)
 series** (`inflation`/monthly): CPI/core-C/PPI KPIs + Şekil 1, core A/B/C/D
 table (m/m, cumulative, y/y, 12m-avg), Şekil 4/5 (clothing & electricity m/m),
-Şekil 2/3 CPI-group & PPI-sector m/m, and the monthly-history table. EVDS gaps
-flagged in-page: Şekil 2/3 weighted **contributions** (need TÜİK weights →
-shown as m/m) and the PPI **Main-Industrial-Groupings** table (TÜİK-Excel
-only). Two `economy.inflation_*` chart-specs.
+Şekil 2 the CPI groups' **contributions** to the annual and the monthly rate
+(TÜİK's own, `TUIK.CONTRIB.CPI_*`, since 2026-12-31) with each group's m/m
+beneath, Şekil 3 PPI-sector m/m, and the monthly-history table. The PPI
+**Main-Industrial-Groupings** table is TÜİK-Excel only. Four
+`economy.inflation_*` chart-specs.
 
 A **TÜİK direct-detail lane** (`src/tuik/`, run by `update_tuik.py` as a
 non-critical step in `refresh.py`/the EVDS workflow) fills part of those gaps
@@ -2325,8 +2326,8 @@ download via the veriportali cookie-session theme tree (the verified recipe is
 in METRICS §14 + the `reference_tuik_data_access` memory); values match the
 reports exactly. Pages gate the new charts on data presence (`hasTuik`/`hasMig`)
 so they appear once CI populates D1. Still on the EVDS fallback: GDP q/q SA line,
-calendar-adjusted production, and exact Şekil 2/3 contributions (TÜİK's
-contribution table is a lagged single-month snapshot). Two `economy.*` specs.
+calendar-adjusted production, and PPI contributions (Şekil 3). Two `economy.*`
+specs.
 Since 2026-12-31 **38 macro series come from TÜİK's keyed SDMX service** instead
 of EVDS: CPI and its 13 groups, core A to D, 14 domestic PPI series, three labour
 series, industrial production and the two unit-value indices.

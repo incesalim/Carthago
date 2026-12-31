@@ -1,20 +1,21 @@
 /**
  * Inflation data layer — reproduces the Albaraka "Enflasyon" monthly report
- * from TÜİK CPI/PPI series in EVDS: headline & core inflation, the CPI
+ * from TÜİK's CPI/PPI series: headline & core inflation, the CPI
  * special-scope core indices (A/B/C/D), and the CPI-group / PPI-sector mix.
  *
  * All series are monthly index levels; everything here is a scale-invariant
  * derivation (m/m, y/y, cumulative-since-December, 12-month-average y/y as the
  * ratio of trailing-12m index averages — the exact TÜİK convention).
  *
- * Coverage note: Şekil 2/3 in the report plot weighted *contributions* (pp),
- * which need TÜİK group weights not published in EVDS — here we show **m/m %
- * change per group** instead (relabeled). The PPI Main-Industrial-Groupings
- * table (Table 2-left) is TÜİK-Excel-only and not wired.
+ * Şekil 2 in the report plots weighted *contributions* (pp): those are TÜİK's
+ * own figures, see cpi-contributions.ts. Producer sectors (Şekil 3) are shown
+ * as their own m/m change.
  */
 import { evdsMulti, type EvdsRow } from "@/app/lib/metrics";
 import { pctChange, type Point } from "@/app/lib/economy";
 import { type BarRow } from "@/app/lib/bop";
+import { cachedAll } from "@/app/lib/db";
+import { CPI_CONTRIBUTION_CODES, latestContributions, type CpiContributions } from "@/app/lib/cpi-contributions";
 
 const C = {
   cpi: "TP.TUKFIY2025.GENEL",
@@ -38,6 +39,7 @@ const CPI_GROUPS = [
   { code: "TP.TUKFIY2025.09", label: "Recreation & culture" },
   { code: "TP.TUKFIY2025.10", label: "Education" },
   { code: "TP.TUKFIY2025.11", label: "Restaurants & hotels" },
+  { code: "TP.TUKFIY2025.12", label: "Insurance & finance" },
   { code: "TP.TUKFIY2025.13", label: "Personal care & misc" },
 ];
 
@@ -145,9 +147,8 @@ function groupMoves(
  * A headline can fall because two heavy groups fell while the rest of the basket
  * did exactly what it did last month — and it can fall with every group cooling.
  * Those are different regimes and the headline number alone cannot separate them.
- * This is the standard diffusion construction, and it needs no weights (which
- * TÜİK does not publish in EVDS), because it counts groups rather than weighting
- * them: it answers "how broad", never "how much".
+ * This is the standard diffusion construction, and it needs no weights, because
+ * it counts groups rather than weighting them: it answers "how broad", never "how much".
  *
  * A month is emitted only when EVERY group reports, so the denominator is
  * constant down the series — a diffusion share whose base silently drops from 12
@@ -238,12 +239,24 @@ export interface InflationData {
   groupMoves: GroupMove[];
   /** The same, for producer prices. */
   ppiMoves: GroupMove[];
+  /** Points each group added to the CPI's change; null until a complete month is held. */
+  contributions: CpiContributions | null;
 }
+
+/** One range read on the primary key, not 26 single-series reads. */
+const contributionRows = () => cachedAll<{ code: string; period_date: string; value: number }>(
+  `SELECT code, period_date, value
+     FROM evds_series
+     WHERE code BETWEEN ? AND ?
+       AND period_date >= date('now', '-2 years')
+       AND value IS NOT NULL`,
+  [...CPI_CONTRIBUTION_CODES],
+);
 
 const T1_MONTHS = 17;
 
 export async function getInflationData(yearsBack = 9): Promise<InflationData> {
-  const s = await evdsMulti([...CODES], yearsBack);
+  const [s, contributed] = await Promise.all([evdsMulti([...CODES], yearsBack), contributionRows()]);
   const g = (code: string) => s[code] ?? [];
 
   const cpiY = yoy(g(C.cpi));
@@ -316,5 +329,6 @@ export async function getInflationData(yearsBack = 9): Promise<InflationData> {
     diffusionOf: diff.of,
     groupMoves: groupMoves(CPI_GROUPS, s),
     ppiMoves: groupMoves(PPI_SECTORS, s),
+    contributions: latestContributions(contributed),
   };
 }

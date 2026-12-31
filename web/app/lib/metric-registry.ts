@@ -49,7 +49,7 @@ export const METRICS = {
   cost_income: { label: "Cost / income", format: "pct", decimals: 1, cadence: "monthly", window: "trailing 12 months", basis: "non-interest expense / (net interest + non-interest income), sector", source: BDDK_IS, better: "down", home: "/profitability" },
   loan_growth_52w: { label: "Loan growth", format: "pct", decimals: 1, cadence: "weekly", window: "52-week change", basis: "nominal, TL+FC, FX moves included", source: BDDK_WEEKLY, better: null, home: "/credit" },
   deposit_growth_52w: { label: "Deposit growth", format: "pct", decimals: 1, cadence: "weekly", window: "52-week change", basis: "nominal, TL+FC, FX moves included", source: BDDK_WEEKLY, better: null, home: "/funding" },
-  cpi_12m_avg: { label: "CPI, 12-month average", format: "pct", decimals: 1, cadence: "monthly", window: "12-month average of y/y", basis: "consumer prices, 2025 = 100", source: "TÜİK via TCMB EVDS", better: null, home: "/economy/inflation" },
+  cpi_12m_avg: { label: "CPI, 12-month average", format: "pct", decimals: 1, cadence: "monthly", window: "12-month average of y/y", basis: "consumer prices, 2025 = 100", source: "TÜİK", better: null, home: "/economy/inflation" },
 } as const satisfies Record<string, MetricDef>;
 
 export type MetricId = keyof typeof METRICS;

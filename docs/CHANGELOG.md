@@ -6,6 +6,18 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-31 — Inflation page: what each group adds to inflation
+
+- `/economy/inflation` shows TÜİK's contribution of the 13 main groups to the
+  annual and the monthly rate, in points, with a computed sentence naming the
+  three largest. In November 2026 food, transport and housing made 60% of 30.1.
+- Each group's own monthly change stays beneath, now with insurance and finance,
+  which was stored but left out of the list.
+- Series read from TÜİK are labelled "TÜİK"; GDP and trade by use keep "via EVDS".
+- Chart-spec `economy.inflation_cpi_contributions` checks the stored figures.
+- The first load wrote 384 rows, as the rehearsal had counted (1,688 billed with
+  the daily and Excel rows in the same push).
+
 ### 2026-12-31 — 38 macro series read from TÜİK itself, EVDS as the second witness
 
 Salim chose this after the comparison in [METRICS.md](METRICS.md) (§14): EVDS

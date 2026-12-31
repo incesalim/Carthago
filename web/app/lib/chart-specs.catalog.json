@@ -672,6 +672,31 @@
     ]
   },
   {
+    "id": "economy.inflation_cpi_contributions",
+    "title": "Contributions of the main groups to consumer inflation (points, TÜİK)",
+    "source": { "report": "TÜİK — SDMX DF_TUFE_SDMX_TT03", "page": "Contributions to the annual (25) and monthly (24) rate", "as_of": "2026-11" },
+    "placement": { "tab": "economy", "section": "Inflation" },
+    "unit": "points",
+    "format": "raw",
+    "decimals": 2,
+    "chart": "table",
+    "series": [
+      { "key": "food_annual", "label": "Food, annual", "source": "evds", "locator": { "code": "TUIK.CONTRIB.CPI_Y_01", "years_back": 2 } },
+      { "key": "transport_annual", "label": "Transport, annual", "source": "evds", "locator": { "code": "TUIK.CONTRIB.CPI_Y_07", "years_back": 2 } },
+      { "key": "food_monthly", "label": "Food, monthly", "source": "evds", "locator": { "code": "TUIK.CONTRIB.CPI_M_01", "years_back": 2 } }
+    ],
+    "verify": [
+      { "series": "food_annual", "date": "2026-11", "value": 7.62, "tolerance": 0.01, "tolerance_unit": "abs" },
+      { "series": "transport_annual", "date": "2026-11", "value": 5.95, "tolerance": 0.01, "tolerance_unit": "abs" },
+      { "series": "food_monthly", "date": "2026-11", "value": 0.54, "tolerance": 0.01, "tolerance_unit": "abs" }
+    ],
+    "registry_additions": [
+      { "code": "TUIK.CONTRIB.CPI_Y_01", "label": "Contribution to annual CPI: food", "kind": "monthly" },
+      { "code": "TUIK.CONTRIB.CPI_Y_07", "label": "Contribution to annual CPI: transport", "kind": "monthly" },
+      { "code": "TUIK.CONTRIB.CPI_M_01", "label": "Contribution to monthly CPI: food", "kind": "monthly" }
+    ]
+  },
+  {
     "id": "economy.growth_tuik_detail",
     "title": "GDP expenditure detail — consumption & investment (y/y %, TÜİK)",
     "source": { "report": "Albaraka — Ekonomik Büyüme", "page": "Şekil 4–5", "as_of": "2026-Q1", "note": "Anchors re-based 2026-12-10 to TÜİK's Q3-2026 GDP release, which revised 2026 Q1 and marks the year cell 2026(r). Recomputed from a fresh TÜİK table read; each value equals TÜİK's own published y/y for the quarter. Albaraka's report printed -0.22, 2.15, 3.26 and 3.01 before that revision." },

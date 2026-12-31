@@ -409,13 +409,13 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
   description={tx("Banks' assets grouped by each bank's trailing-twelve-month ROE against annual CPI at the quarter end. In {0}, {1} of {2} banks, holding {3}% of assets, earned below inflation.", {
     0: qLabel(roeLatest.period), 1: roeBelowBanks, 2: roeLatest.banks, 3: roeBelowShare.toFixed(0),
   })}
-  source={tx("Source: banks' audited BRSA filings (unconsolidated), TCMB EVDS CPI · Takasbank excluded")}
+  source={tx("Source: banks' audited BRSA filings (unconsolidated), TÜİK CPI · Takasbank excluded")}
   asOf={roeLatest.period} />)}
 {roeDist.trend.length > 0 && (<SectorTrend data={roeDist.trend.filter((r) => r.bank_type_code === "below")}
   seriesLabels={{ below: "Earning less than inflation" }}
   title={tx("Asset share with ROE under inflation")}
   description={tx("Asset-weighted share of banks whose ROE is below annual CPI, losses included, each quarter. A sector average can look healthy while a large part of the balance sheet loses value in real terms.")}
-  source={tx("Source: banks' audited BRSA filings, TCMB EVDS CPI · quarterly")}
+  source={tx("Source: banks' audited BRSA filings, TÜİK CPI · quarterly")}
   yFormat="pct" decimals={0} hero="below" height={260} />)}
 </SectorSection>
 <SectorSection id="income" title={tx("Income statement")} description={tx("Monthly income and expenses, derived from year-to-date reported figures.")}>

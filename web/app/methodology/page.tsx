@@ -38,8 +38,8 @@ const SOURCES: { name: string; what: string; cadence: string }[] = [
   { name: "BDDK monthly bulletin", what: "sector and bank-group aggregates — balance sheet, income statement, loans, deposits, published ratios", cadence: "monthly" },
   { name: "BDDK weekly bulletin", what: "loans and deposits by ownership group and currency", cadence: "weekly" },
   { name: "BRSA quarterly reports", what: "per-bank audited financial statements and their footnotes, extracted from the filed PDFs", cadence: "quarterly" },
-  { name: "TCMB EVDS", what: "policy rate, CPI, reserves, exchange rates, balance of payments, sector rates", cadence: "daily to monthly" },
-  { name: "TÜİK", what: "CPI detail, national accounts, foreign trade", cadence: "monthly / quarterly" },
+  { name: "TCMB EVDS", what: "policy rate, reserves, exchange rates, balance of payments, sector rates", cadence: "daily to monthly" },
+  { name: "TÜİK", what: "consumer and producer prices, labour, industrial production, national accounts, foreign trade", cadence: "monthly / quarterly" },
   { name: "KAP", what: "ownership structure, subsidiaries, company disclosures", cadence: "as filed" },
   { name: "TBB / TKBB", what: "digital-banking and channel statistics", cadence: "quarterly / monthly" },
 ];
