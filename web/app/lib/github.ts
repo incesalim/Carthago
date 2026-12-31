@@ -40,7 +40,7 @@ export const WORKFLOWS: WorkflowDef[] = [
     file: "refresh-evds-daily.yml",
     label: "EVDS daily series",
     description:
-      "Daily/workday EVDS only (FX, policy/funding, sterilization) → D1 · Sun–Fri · no-op when unchanged",
+      "Daily/workday EVDS (FX, policy/funding, sterilization) + TÜİK → D1 · Sun–Fri · no-op when unchanged",
   },
   {
     file: "acquire-audit.yml",

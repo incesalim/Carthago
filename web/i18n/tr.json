@@ -1274,7 +1274,7 @@
   "daily corridor · weekly survey · computed spreads": "günlük koridor · haftalık anket · hesaplanan farklar",
   "Daily data-freshness + chart-spec verification → Telegram alerts (read-only)": "Günlük veri güncelliği + grafik tanımı doğrulaması → Telegram uyarıları (salt okunur)",
   "Daily-yield / flexible account (no term break)": "Günlük getirili/esnek hesap",
-  "Daily/workday EVDS only (FX, policy/funding, sterilization) → D1 · Sun–Fri · no-op when unchanged": "Yalnızca günlük/iş günü EVDS (döviz, politika/fonlama, sterilizasyon) → D1 · paz–cum · değişiklik yoksa yazılmaz",
+  "Daily/workday EVDS (FX, policy/funding, sterilization) + TÜİK → D1 · Sun–Fri · no-op when unchanged": "Günlük/iş günü EVDS (döviz, politika/fonlama, sterilizasyon) + TÜİK → D1 · paz–cum · değişiklik yoksa yazılmaz",
   "Data and analytics on the Turkish banking sector — audited BRSA bank financials, BDDK aggregates and macro context.": "Türkiye bankacılık sektörü verileri ve analizi — denetlenmiş banka finansalları, BDDK verileri ve makroekonomik bağlam.",
   "Data lineage": "Verinin yolculuğu",
   "Data Pipeline": "Veri Hattı",

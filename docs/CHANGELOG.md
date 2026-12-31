@@ -6,6 +6,17 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-31 — TÜİK is read every day, and a macro row is billed once
+
+- `refresh-evds-daily.yml` reads TÜİK's series and tables on every run, so new
+  inflation or labour figures no longer wait for Saturday. It adds about two
+  minutes to a run; a day without a release writes nothing.
+- The daily push sends only the rows its own run wrote (2 hours, was 30). The old
+  window sent each row again the next day: on 31 December 16 new rows were billed
+  as 1,224 writes.
+- TÜİK not answering on a weekday is a warning in the run. Saturday's run still
+  fails and alerts on it.
+
 ### 2026-12-31 — The full run of the statement and footnote dataset is split into eight parts
 
 - The first run over all 1,204 reports lost its machine after 97 minutes with nothing
