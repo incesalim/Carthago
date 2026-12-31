@@ -89,6 +89,19 @@ def read_one(job: tuple) -> dict:
     return x
 
 
+def read_all(jobs: list[tuple], workers: int, each: int = 8):
+    """Every filing in the order of the jobs, by new processes after some `each` reports a process.
+
+    PyMuPDF keeps what it has read: a process grows by some 70 MB a report, and one that
+    reads hundreds takes the machine down with it. The whole pool is replaced: with
+    `max_tasks_per_child` Python 3.12 starts no new process and waits for ever.
+    """
+    fresh = multiprocessing.get_context("spawn")
+    for n in range(0, len(jobs), each * workers):
+        with ProcessPoolExecutor(workers, mp_context=fresh) as pool:
+            yield from pool.map(read_one, jobs[n : n + each * workers])
+
+
 def shard(filings: Counter, part: int, parts: int) -> set[str]:
     """The banks of one part of the run. A bank is never split, its reports confirm each other; parts get equal work."""
     loads: list[list] = [[0, n, set()] for n in range(parts)]
@@ -175,22 +188,18 @@ def main() -> int:
     T = load_catalogue()
     args.out.mkdir(parents=True, exist_ok=True)
     total = len(jobs) + failed
-    # PyMuPDF keeps what it has read: a process grows by some 70 MB a report, and one that reads hundreds takes
-    # the machine down with it. A fresh process after every eight reports keeps the size flat.
-    fresh = multiprocessing.get_context("spawn")
-    with ProcessPoolExecutor(args.jobs, mp_context=fresh, max_tasks_per_child=8) as pool:
-        read = pool.map(read_one, jobs)  # in the order of the jobs: bank by bank
-        if args.learn:
-            read = list(read)
-            good = [x for x in read if "failed" not in x]
-            solo = [x for x in good if x["kind"] == "unconsolidated" and x["period"].endswith("Q4")]
-            rest = [x["results"] for x in good if not any(x is y for y in solo)]
-            new = L.learn(T, [dict(bank=x["bank"], results=x["results"]) for x in solo])
-            rules = L.prove(L.joined(new, L.load_rules(), T), T, rest)
-            L.RULES.write_text(json.dumps(rules, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
-        rules = L.load_rules()
-        for _, filings in groupby(read, key=lambda x: x["bank"]):
-            failed += finish(list(filings), T, rules, args.out, args.excel)
+    read = read_all(jobs, args.jobs)
+    if args.learn:
+        read = list(read)
+        good = [x for x in read if "failed" not in x]
+        solo = [x for x in good if x["kind"] == "unconsolidated" and x["period"].endswith("Q4")]
+        rest = [x["results"] for x in good if not any(x is y for y in solo)]
+        new = L.learn(T, [dict(bank=x["bank"], results=x["results"]) for x in solo])
+        rules = L.prove(L.joined(new, L.load_rules(), T), T, rest)
+        L.RULES.write_text(json.dumps(rules, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    rules = L.load_rules()
+    for _, filings in groupby(read, key=lambda x: x["bank"]):
+        failed += finish(list(filings), T, rules, args.out, args.excel)
     print("\n".join(D.summary(args.out / "bank_report_tables.db")))
     print(f"{total - failed} of {total} filings stored with a known unit, {failed} not")
     return 1 if failed > args.allow_failed * total else 0

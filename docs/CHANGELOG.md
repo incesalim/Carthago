@@ -28,6 +28,10 @@ other stays marked `doubtful` (`ek-281`, ING).
 - A figure printed once and read into two columns is `doubtful`; the prior copy of a
   table no longer takes "Cari Dönem" in a column name for its period.
 - `--learn` keeps a known sum until the reports deny it. Output version `note-tables-5`.
+- The full run in eight parts stood still: on the runner's Python 3.12 a process that
+  reached its eight reports was never replaced (`max_tasks_per_child`; repeated on
+  3.12.3, not on the 3.13 it had been tested with). The whole pool is now replaced
+  after 32 reports, and a part stops after 60 minutes, not 120.
 
 ### 2026-12-31 — TÜİK is read every day, and a macro row is billed once
 

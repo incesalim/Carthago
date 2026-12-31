@@ -39,7 +39,7 @@ jobs:
   build:
     name: Report PDFs → checked statements and footnotes
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60 # some 150 reports of 16 CPU-seconds each: 10 to 20 minutes
     strategy:
       fail-fast: false
       matrix:

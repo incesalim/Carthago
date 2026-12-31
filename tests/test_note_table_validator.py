@@ -329,6 +329,14 @@ def test_nothing_moves_when_the_page_does_not_name_the_new_place(tmp_path):
 
 
 # ---------------------------------------------------------------- a run in parts
+def test_reading_goes_on_after_the_processes_are_replaced(tmp_path):
+    """The first full run stopped for ever at the 33rd report: four processes had each read their eight."""
+    from scripts.graduations import build_note_dataset as B
+
+    jobs = [((tmp_path / "none.db", tmp_path / "none.pdf"), f"B{n}", "2026Q3", "unconsolidated", None) for n in range(5)]
+    assert [x["bank"] for x in B.read_all(jobs, workers=1, each=2)] == ["B0", "B1", "B2", "B3", "B4"]
+
+
 def test_a_bank_is_read_in_one_part_and_the_parts_carry_equal_work():
     from collections import Counter
 
