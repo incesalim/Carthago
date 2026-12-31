@@ -305,6 +305,24 @@ def write_sqlite(path: Path, T: list[dict], filings: list[dict]) -> None:
     con.close()
 
 
+def merge(path: Path, parts: list[Path]) -> None:
+    """One dataset out of the parts of a run; the parts hold different banks and the same layout."""
+    con = sqlite3.connect(path)
+    con.executescript(SCHEMA)
+    for n, part in enumerate(parts):
+        con.execute("ATTACH ? AS part", (str(part),))
+        for name in ("report_tables", "report_columns", "report_rows"):
+            if not n:
+                con.execute(f"INSERT INTO {name} SELECT * FROM part.{name}")
+            elif con.execute(f"SELECT * FROM part.{name} EXCEPT SELECT * FROM main.{name}").fetchone():
+                raise ValueError(f"{part.name}: another layout than the first part ({name})")
+        for name in ("report_filings", "report_figures", "report_row_labels", "report_other_figures"):
+            con.execute(f"INSERT INTO {name} SELECT * FROM part.{name}")
+        con.commit()
+        con.execute("DETACH part")
+    con.close()
+
+
 def summary(path: Path) -> list[str]:
     """One line for each period and bank group: how much was read and what the verdicts say.
 

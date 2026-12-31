@@ -33,10 +33,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The banks are read in eight parts, each on its own machine: one machine for
+  # all 1,200 reports ran out of memory on 2026-12-31 and took everything with
+  # it. A part that fails is run again alone ("Re-run failed jobs").
   build:
     name: Report PDFs → checked statements and footnotes
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.bank == 'all' && '["0/8","1/8","2/8","3/8","4/8","5/8","6/8","7/8"]' || '["0/1"]') }}
     env:
       R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
       R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -75,41 +82,50 @@ jobs:
       - name: Read, check and store every report
         run: |
           python scripts/graduations/build_note_dataset.py --fetch $BANK_ARGS --excel \
-            --out data/report_dataset --allow-failed 0.02
+            --shard "${{ matrix.shard }}" --out data/report_dataset --allow-failed 0.02
 
-      - name: Upload the dataset to R2
+      - name: Upload this part to R2
         if: inputs.publish
         run: |
-          python - <<'PY'
-          import os, tempfile, zipfile
-          from collections import defaultdict
-          from pathlib import Path
-          from src.audit_reports import r2_storage
-          from src.pipeline.snapshots import digest, package
-          prefix, out = os.environ["R2_PREFIX"], Path("data/report_dataset")
-          years = defaultdict(list)
-          for f in sorted((out / "excel").glob("*/*.xlsx")):
-              years[f.parent.name[:4]].append(f)
-          with tempfile.TemporaryDirectory() as d:
-              d = Path(d)
-              gz = d / "bank_report_tables.db.gz"
-              package(out / "bank_report_tables.db", gz)
-              files = [(gz, "application/gzip")]
-              for year, books in years.items():
-                  z = d / f"excel-{year}.zip"
-                  with zipfile.ZipFile(z, "w", zipfile.ZIP_STORED) as bundle:  # workbooks are compressed already
-                      for f in books:
-                          bundle.write(f, f"{f.parent.name}/{f.name}")
-                  files.append((z, "application/zip"))
-              for path, kind in files:
-                  key = f"{prefix}/{path.name}"
-                  r2_storage.upload_file(path, key, content_type=kind)
-                  back = d / "check"
-                  r2_storage.download_to(key, back)
-                  if digest(back) != digest(path):
-                      raise SystemExit(f"{key}: R2 upload verification failed")
-                  print(f"{key}: {path.stat().st_size/1e6:.1f} MB")
-          PY
+          python scripts/graduations/publish_note_dataset.py part --prefix "$R2_PREFIX" \
+            --shard "${{ matrix.shard }}" --out data/report_dataset
+
+      - name: Notify on failure
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python scripts/notify.py "❌ ${{ github.workflow }} failed — ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+  merge:
+    name: Parts → one dataset in R2
+    needs: build
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      PYTHONIOENCODING: utf-8
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Merge the parts and upload the dataset
+        run: |
+          python scripts/graduations/publish_note_dataset.py merge \
+            --prefix "${{ inputs.bank == 'all' && 'state/report-tables' || 'state/report-tables/trial' }}" \
+            --shard "${{ inputs.bank == 'all' && '0/8' || '0/1' }}" --out data/report_dataset
 
       - name: Notify on failure
         if: failure()

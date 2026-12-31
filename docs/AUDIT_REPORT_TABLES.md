@@ -26,6 +26,12 @@ public registry (`turkish_filing.py`); the reader knows Turkish names only.
 Give a bank's year-end and its later reports in one run, they confirm each
 other. A filing takes about 16 CPU-seconds. `--keep` lets a stopped run continue.
 
+In Actions the banks are read in eight parts on eight machines (`--shard 2/8`; a bank
+is never split). Each part goes to R2 `parts/`, then `publish_note_dataset.py merge`
+makes one dataset of them and removes the parts. If a part fails, "Re-run failed
+jobs" repeats that part only. PyMuPDF keeps some 70 MB a report, so every reading process is
+replaced after eight reports.
+
 | Step | Module |
 |---|---|
 | main statements, every printed period | `statement_tables.py` |

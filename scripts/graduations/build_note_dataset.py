@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing
 import pickle
 import sqlite3
 import sys
@@ -88,6 +89,16 @@ def read_one(job: tuple) -> dict:
     return x
 
 
+def shard(filings: Counter, part: int, parts: int) -> set[str]:
+    """The banks of one part of the run. A bank is never split, its reports confirm each other; parts get equal work."""
+    loads: list[list] = [[0, n, set()] for n in range(parts)]
+    for bank, n in sorted(filings.items(), key=lambda x: (-x[1], x[0])):
+        lightest = min(loads, key=lambda x: x[:2])
+        lightest[0] += n
+        lightest[2].add(bank)
+    return loads[part][2]
+
+
 def finish(filings: list[dict], T: list[dict], rules: dict, out: Path, excel: bool) -> int:
     """Judge the filings together (a bank's reports confirm each other) and store them; returns how many failed."""
     for x in filings:
@@ -123,6 +134,7 @@ def main() -> int:
     ap.add_argument("--learn", action="store_true", help="learn the rules again and rewrite note_table_rules.json")
     ap.add_argument("--keep", type=Path, help="directory for the filings as read, to continue a stopped run")
     ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--shard", default="0/1", help="which part of the banks to read, e.g. 2/8 for the third of eight")
     ap.add_argument("--allow-failed", type=float, default=0.0, help="share of filings that may fail, e.g. 0.02")
     args = ap.parse_args()
 
@@ -130,19 +142,26 @@ def main() -> int:
     jobs, failed = [], 0
     if args.keep:
         args.keep.mkdir(parents=True, exist_ok=True)
+    part, parts = map(int, args.shard.split("/"))
+
+    def wanted(filings) -> set[str]:
+        return shard(Counter(f[0] for f in filings if not banks or f[0] in banks), part, parts)
+
     if args.fetch:
         from src.audit_reports import r2_storage
 
         stored = {(bank, period, kind): key for bank, period, kind, key in r2_storage.list_audit_pdfs()}
-        filed = registry_links(sorted({f[0] for f in stored}))
+        mine = wanted(stored)
+        filed = registry_links(sorted(mine)) if mine else {}
         sources = {f: (stored.get(f), filed.get(f)) for f in stored.keys() | filed.keys()}
     else:
         sources = {
             (bank, period, kind): (database, args.pdf_dir / f"{bank}_{period}_{D.KIND_LETTER[kind]}.pdf")
             for database, bank, period, kind in captured(args.capture_db)
         }
+        mine = wanted(sources)
     for (bank, period, kind), source in sorted(sources.items(), key=lambda x: x[0]):
-        if banks and bank not in banks or periods and period not in periods:
+        if bank not in mine or periods and period not in periods:
             continue
         name = f"{bank}_{period}_{D.KIND_LETTER[kind]}"
         if not args.fetch and not source[1].exists():
@@ -156,7 +175,10 @@ def main() -> int:
     T = load_catalogue()
     args.out.mkdir(parents=True, exist_ok=True)
     total = len(jobs) + failed
-    with ProcessPoolExecutor(args.jobs) as pool:
+    # PyMuPDF keeps what it has read: a process grows by some 70 MB a report, and one that reads hundreds takes
+    # the machine down with it. A fresh process after every eight reports keeps the size flat.
+    fresh = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(args.jobs, mp_context=fresh, max_tasks_per_child=8) as pool:
         read = pool.map(read_one, jobs)  # in the order of the jobs: bank by bank
         if args.learn:
             read = list(read)
