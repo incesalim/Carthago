@@ -90,6 +90,7 @@ To pick up a change immediately, trigger the workflow manually from
 | `registry.py` | The statement-type registry: each lane's extractor token, source table and validation gate. `push_to_d1.py` derives the audit table set from it. |
 | `validator.py` | Per-lane relationship checks → `bank_audit_validation`. |
 | `document_*.py` | The complete-document corpus subsystem (~51 modules): native table/note/section capture, OCR and reviewed grids. |
+| `note_tables.py` + `note_table_*.py` | Every footnote table in one pass from the PDF: `note_table_catalogue.json` names the rows and columns of 151 tables (no figures), columns are paired by the printed heading, unknown rows and tables are kept as printed, `note_table_checks.py` gives the A/B/C publication status. Driven by `scripts/graduations/build_note_tables.py`; local files only. |
 | `units.py` | Reporting-unit parsing/scaling (`bin` / `milyon`) — the cross-period anchor. |
 | `source_capture.py` | Lossless source-line evidence for the normalized/summary lanes. |
 | `triage.py` | Deterministic mechanical cause per failing partition. |

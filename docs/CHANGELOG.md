@@ -6,6 +6,24 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-31 — A reader for every footnote table, from the PDF alone (not published)
+
+Salim wants the depth of TBB's per-bank workbooks, taken from the banks' own
+PDFs and with the participation banks included.
+
+- `src/audit_reports/note_tables.py` reads 151 known tables in one pass and keeps
+  what it does not know as printed. Columns are paired by the printed heading,
+  never by position. CLI: `scripts/graduations/build_note_tables.py`, one JSON
+  per filing, local files only.
+- Against TBB's workbooks (answer key only): 19 banks' 2025Q4 solo reports 84%
+  of figures found, 98.2% equal; 23 other reports of 2022-2026 never used while
+  building it 85% and 98.3%. In a sample of 36 of the tuned banks' differing
+  figures the PDF printed our figure in about 30.
+- Participation banks have no such key. Their 2025Q4 figures were compared with
+  the prior-period columns of the 2026Q3 reports: 91% of 3,272 equal.
+- Open: publishing (storage, page, schedule) waits for Salim; the risk-class
+  tables of banks with their own class list are kept as printed, not mapped.
+
 ### 2026-12-29 — Credit/GDP chart: the March 2023 hole is filled
 
 Salim asked why /credit's "New credit as a share of GDP" line breaks in early
