@@ -291,8 +291,40 @@ def write_sqlite(path: Path, T: list[dict], filings: list[dict]) -> None:
              max(0, x["figures_printed"] - layout - printed)),
         )
     con.commit()
-    con.execute("VACUUM")
     con.close()
+
+
+def summary(path: Path) -> list[str]:
+    """One line for each period and bank group: how much was read and what the verdicts say.
+
+    `later report` is the share of figures that another report of the bank repeats,
+    out of those it prints again; a period that no later year-end covers has none.
+    """
+    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    seen: dict = collections.defaultdict(collections.Counter)
+    for period, group, verdict, same, other, n in con.execute(
+        "SELECT f.period, r.bank_group, f.verdict, f.evidence GLOB '*report*' AND NOT f.evidence GLOB '*!report*',"
+        " f.evidence GLOB '*!report*', count(*) FROM report_figures f JOIN report_filings r USING (bank_ticker, period, kind)"
+        " WHERE f.printed_value <> 0 GROUP BY 1, 2, 3, 4, 5"
+    ):
+        c = seen[period, group]
+        c[verdict] += n
+        c["same"] += n * same
+        c["other"] += n * other
+    out = []
+    for period, group, filings, tables in con.execute(
+        "SELECT period, bank_group, count(*), avg(tables_read) FROM report_filings GROUP BY 1, 2 ORDER BY 1, 2"
+    ).fetchall():
+        c = seen[period, group]
+        n = sum(c[v] for v in VERDICT_NAMES) or 1
+        again = c["same"] + c["other"]
+        out.append(
+            f"{period} {group}: {filings} filings, {tables:.0f} tables each, {n} figures, "
+            + ", ".join(f"{v} {c[v] / n:.1%}" for v in VERDICT_NAMES)
+            + (f", later report agrees on {c['same'] / again:.1%} of {again}" if again else "")
+        )
+    con.close()
+    return out
 
 
 # ---------------------------------------------------------------- Excel
