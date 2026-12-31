@@ -84,6 +84,7 @@ Four more gates live in the lane tables (`check_pipeline_graph_sync`,
 | `update_tkbb_digital.py` | TKBB participation-bank quarterly digital stats (Turboard JSON API) → `tkbb_digital_stats`; incremental, auto-backfills an empty table. | `refresh.py` | pipeline |
 | `update_tkbb_acquisition.py` | TKBB monthly remote-vs-branch acquisition (rolling 12-month window, accumulated) → `tkbb_acquisition_stats`. | `refresh.py` | pipeline |
 | `update_tuik.py` | TÜİK veriportali Excel detail (GDP expenditure, PPI MIG, foreign trade totals) → `evds_series` as `TUIK.*` codes. | `refresh.py` | pipeline |
+| `probe_tuik_sdmx.py` | Read-only look at TÜİK's keyed SDMX service: the catalogue, or named dataflows (dimensions, series) beside named EVDS codes. Prints, writes nothing. | `probe-tuik-sdmx.yml` | diagnostic |
 | `update_faaliyet.py` | Bank annual-report (faaliyet) franchise stats → `faaliyet_franchise`; `--backfill`. | `refresh.py`; `backfill-faaliyet.yml` | pipeline |
 | `update_finturk.py` | BDDK FinTürk → `bddk_province_stats`: loans, deposits, retail and sector credit, branches, per-capita figures and gold by province × bank group, quarterly since 2007-12; checks BDDK's own identities and compares before writing. | `refresh.py` | pipeline |
 | `update_regulation.py` | Regulation primary record → `regulation_events` (TCMB/BDDK documents in the Resmî Gazete, dated, with the document link) and `tcmb_card_rate_caps` (TCMB's effective-dated card-rate caps); compares before writing. | `refresh.py` | pipeline |

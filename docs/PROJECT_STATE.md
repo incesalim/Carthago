@@ -2327,6 +2327,9 @@ reports exactly. Pages gate the new charts on data presence (`hasTuik`/`hasMig`)
 so they appear once CI populates D1. Still on the EVDS fallback: GDP q/q SA line,
 calendar-adjusted production, and exact Şekil 2/3 contributions (TÜİK's
 contribution table is a lagged single-month snapshot). Two `economy.*` specs.
+TÜİK also runs a keyed SDMX web service. `src/tuik/sdmx.py` reads it and
+`probe-tuik-sdmx.yml` (manual, read-only) prints what it holds; no series on the
+site comes from it yet (2026-12-31).
 
 A **Foreign Trade** sub-page (`/economy/foreign-trade`) reproduces the Albaraka
 «Dış Ticaret Dengesi» report off **11 new EVDS customs-trade series**
