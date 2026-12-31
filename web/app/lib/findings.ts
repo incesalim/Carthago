@@ -282,7 +282,7 @@ export const MEASURES: Record<string, Measure> = {
     num: { en: "Net profit for the period (Dönem net kârı)", tr: "Dönem net kârı (zararı)" },
     den: { en: "Average shareholders' equity (Ortalama özkaynaklar)", tr: "Ortalama özkaynaklar" },
     table: { en: "BDDK monthly bulletin, Table 15 (ratios), row 9", tr: "BDDK aylık bülten, Tablo 15 (rasyolar), satır 9" },
-    deriv: { en: `${TTM_DERIV.en} Inflation reference: 12-month average of annual CPI inflation (TÜİK, via TCMB EVDS).`, tr: `${TTM_DERIV.tr} Enflasyon referansı: yıllık TÜFE enflasyonunun 12 aylık ortalaması (TÜİK, TCMB EVDS üzerinden).` },
+    deriv: { en: `${TTM_DERIV.en} Inflation reference: 12-month average of annual CPI inflation (TÜİK).`, tr: `${TTM_DERIV.tr} Enflasyon referansı: yıllık TÜFE enflasyonunun 12 aylık ortalaması (TÜİK).` },
     code: "BDDK.T15.I009.{c}.VAL", original: BDDK_MONTHLY, compare: "roe",
   },
   ldr: {

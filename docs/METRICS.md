@@ -1192,18 +1192,17 @@ monthly y/y figures, which is ~0.1 pp off).
 | Core table A/B/C/D | `TP.FE25.OKTG02/03/04/05` |
 | Şekil 4 clothing | `TP.TUKFIY2025.03` (m/m) |
 | Şekil 5 electricity & gas | `TP.YURTICIUFE.D35` (m/m) |
-| Şekil 2 CPI groups | `TP.TUKFIY2025.01–13` (m/m) |
+| Şekil 2 CPI groups | contributions `TUIK.CONTRIB.CPI_{M,Y}_01–13` (points, TÜİK's own; keyed service below) beside each group's m/m from `TP.TUKFIY2025.01–13` |
 | Şekil 3 PPI sectors | `TP.YURTICIUFE.{C10,B06,C19,C20,C22,C23,C24,C25,C27,C13,C12,C32}` (m/m) |
 | Table 1 history | GENEL + T1 (m/m, y/y) |
 
 **Gotchas:** Core **C** (`OKTG04`, excl. energy/food/alc-tob/gold) is the
 headline "çekirdek". CPI 2025=100 levels are ≈116–129 while the PPI
 `TP.YURTICIUFE.*` family is still 2003-base (≈6077) — never compare levels, but
-all %-derivations are scale-invariant. **Two coverage gaps (TÜİK-Excel only,
-not in EVDS, flagged in-page):** (1) Şekil 2/3 plot weighted **contributions**
-(need group weights) → the page shows **m/m % per group** instead; (2) the PPI
-**Main-Industrial-Groupings** table (intermediate/durable/energy/capital
-goods) — only the Yurtiçi-ÜFE header maps. 28 new series in `evds_series`
+all %-derivations are scale-invariant. **Not in EVDS, read from TÜİK
+instead:** the group **contributions** (since 2026-12-31) and the PPI
+**Main-Industrial-Groupings** table. Şekil 3 (PPI sectors) still shows m/m per
+sector: TÜİK's service carries no PPI contributions we have found. 28 new series in `evds_series`
 (category `inflation`/monthly); two `economy.inflation_*` chart-specs anchor
 verification.
 
@@ -1236,15 +1235,15 @@ report: consumption durable −0.22 / services 2.15, investment construction
 **non-critical** step (`--skip-tuik`), runs **in CI** on the EVDS lane and rides
 its `evds_series` push. Two `economy.{growth_tuik_detail,inflation_ppi_mig}`
 chart-specs anchor it. **Still on the EVDS fallback (not filled):** GDP q/q SA
-line + calendar-adjusted production (messy interleaved-annual Excel) and exact
-weighted contributions for Şekil 2/3 (TÜİK's only contribution table is a
-lagged single-month snapshot; weight×m/m is approximate) — Şekil 2/3 keep m/m.
+line + calendar-adjusted production (messy interleaved-annual Excel), and PPI
+contributions for Şekil 3. The CPI contributions of Şekil 2 come from the keyed
+service below; the Excel theme only holds a lagged single-month snapshot.
 
-### TÜİK's keyed SDMX service (measured 2026-12-31, not ingested)
+### TÜİK's keyed SDMX service (source of 38 series since 2026-12-31)
 
-`src/tuik/sdmx.py` reads it, `probe-tuik-sdmx.yml` prints it beside EVDS. 690
-dataflows. Of the 64 EVDS series here that originate at TÜİK, 38 have a
-counterpart and 37 of those carry the same values.
+`update_tuik_series.py` reads it through `src/tuik/`; `probe-tuik-sdmx.yml`
+prints it beside EVDS. 690 dataflows. Of the 64 EVDS series here that originate
+at TÜİK, 38 have a counterpart and 37 of those carry the same values.
 
 | Our series | Dataflow | Against EVDS |
 |---|---|---|
@@ -1256,9 +1255,18 @@ counterpart and 37 of those carry the same values.
 | Domestic PPI (`TP.YURTICIUFE.*`) | `DF_YIUFE_EDO_V1` | identical, 14 series, 2018-01 to 2026-11 |
 | Quarterly GDP, export and import values, BEC groups | none | not in the service: Excel, bulletins and EVDS stay the only sources |
 
-It also has what this page lacks: contributions of the main groups to monthly
-and annual CPI (`DF_TUFE_SDMX_TT03`, `DEGISIM` 24 and 25, monthly from 2026-01),
-the same for PPI (`DF_UFE_V6`, `DEGISIM` 7 and 6), and CPI weights by year.
+**Which value is stored.** TÜİK's, compared with EVDS and with what we hold over
+the last 24 shared months. EVDS adds only months TÜİK did not give. If TÜİK's
+level is more than 5% away from the stored one, it is written only when EVDS
+moved the same way and the new series covers the whole stored history.
+
+**Contributions.** Points each main group added to monthly and annual CPI
+(`DF_TUFE_SDMX_TT03`, `DEGISIM` 24 and 25) → `TUIK.CONTRIB.CPI_M_01..13` and
+`CPI_Y_01..13`, from January 2026. TÜİK's own figures, not weight × change. A
+month is stored only when its 13 groups add up to TÜİK's published change
+(within 0.075 points: some months are rounded to two decimals per group). The
+service has the same for PPI (`DF_UFE_V6`, `DEGISIM` 7 and 6) and CPI weights by
+year; neither is ingested from it.
 
 **Traps.** `?format=SDMX-CSV`, the guide's own example, answers XML with a 200:
 ask by `Accept` header. About one call in four hung past 40 s (22 of 86

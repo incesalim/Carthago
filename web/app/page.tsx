@@ -84,14 +84,14 @@ const HOME_TEXT = {
   en: {
     chapter: (label: string) => `${label}: the chapter`,
     weekly: "Weekly bulletin", monthly: "Monthly bulletin", cpi: "Consumer prices", audited: "Audited filings",
-    weeklySub: "BDDK · loans, deposits, securities", monthlySub: "BDDK · balance sheet, income, ratios", cpiSub: "TÜİK via TCMB EVDS",
+    weeklySub: "BDDK · loans, deposits, securities", monthlySub: "BDDK · balance sheet, income, ratios", cpiSub: "TÜİK",
     auditedSub: (n: number | null) => (n ? `BRSA · ${n} banks` : "BRSA · quarterly reports"),
     reference: "Sector at a glance", referenceLatest: "Balance sheet structure and the operating network are shown for the latest month only.", back: "Back to latest",
   },
   tr: {
     chapter: (label: string) => `${label}: bölümün tamamı`,
     weekly: "Haftalık bülten", monthly: "Aylık bülten", cpi: "Tüketici fiyatları", audited: "Bağımsız denetim raporları",
-    weeklySub: "BDDK · krediler, mevduat, menkul kıymetler", monthlySub: "BDDK · bilanço, gelir tablosu, rasyolar", cpiSub: "TÜİK, TCMB EVDS üzerinden",
+    weeklySub: "BDDK · krediler, mevduat, menkul kıymetler", monthlySub: "BDDK · bilanço, gelir tablosu, rasyolar", cpiSub: "TÜİK",
     auditedSub: (n: number | null) => (n ? `BDDK · ${n} banka` : "BDDK · çeyreklik raporlar"),
     reference: "Sektöre genel bakış", referenceLatest: "Bilanço yapısı ve şube ağı yalnızca en güncel ay için gösterilir.", back: "En güncele dön",
   },

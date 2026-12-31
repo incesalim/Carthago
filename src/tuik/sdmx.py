@@ -4,10 +4,9 @@ Guide: https://veriportali.tuik.gov.tr/tr/sdmx-web-service-documentation
 The key comes from the Veri Portalı account of a person who verified a phone
 number. It buys a short-lived access token; every call carries that token.
 
-Not used by the refresh pipeline yet: `scripts/probe_tuik_sdmx.py` reads the
-catalogue and sample series with it so a move off EVDS can be decided on what
-the service really returns. Error messages never carry a response body from the
-token endpoint, the key or the token.
+`scripts/update_tuik_series.py` refreshes the site's TÜİK series with it and
+`scripts/probe_tuik_sdmx.py` prints what else the service holds. Error messages
+never carry a response body from the token endpoint, the key or the token.
 """
 from __future__ import annotations
 

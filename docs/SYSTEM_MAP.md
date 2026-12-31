@@ -92,7 +92,7 @@ One package per lane. A package holds the source client/parser/extractor; its
 | `src/tkbb/` | TKBB participation-bank digital + acquisition (Turboard API) | `tkbb_digital_stats`, `tkbb_acquisition_stats` | `update_tkbb_digital.py`, `update_tkbb_acquisition.py` |
 | `src/kap/` | KAP ownership form §5/§7 | `kap_ownership` | `update_kap_ownership.py` |
 | `src/tefas/` | TEFAS fund market (sector aggregates; per-fund rows not persisted) | `tefas_manager_daily`, `tefas_category_daily`, `tefas_allocation_daily`, `tefas_top_funds` | `update_tefas.py` |
-| `src/tuik/` | TÜİK detail series EVDS lacks | `evds_series` as `TUIK.*` | `update_tuik.py` |
+| `src/tuik/` | TÜİK's own series (38 of them under EVDS codes) and detail EVDS lacks | `evds_series` | `update_tuik_series.py`, `update_tuik.py` |
 | `src/news/` | Headline feed, KAP/TCMB/BDDK news, regulation briefing, "The Read" | `news_feed`, `news_feed_sources`, `news_items`, `regulation_briefings`, `read_headlines` | `sync_news_feed.py`, `sync_news.py`, `summarize_regulations.py`, `generate_read_headlines.py` |
 | `src/earnings/` | Results calendar + IR presentation decks | `bank_earnings` | `update_presentations.py` |
 | `src/transcripts/` | Earnings-call transcripts | `bank_call_transcripts` | `update_transcripts.py` |

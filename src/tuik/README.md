@@ -5,11 +5,14 @@ PPI MIG), stored under `TUIK.*` codes.
 
 - `client.py` — cookie-session `.xls` download; `parser.py` — tidy rows.
 
-- `sdmx.py` — client for TÜİK's official keyed SDMX service. Only
-  `scripts/probe_tuik_sdmx.py` uses it so far; the refresh reads the `.xls` files.
+- `sdmx.py` — client for TÜİK's official keyed SDMX service.
+- `official.py` — the 38 series read from that service under their EVDS codes,
+  the rule that weighs TÜİK, EVDS and the stored rows, and the CPI contributions.
 
-**Entry point:** `scripts/update_tuik.py` (via `scripts/refresh.py`).
+**Entry points** (via `scripts/refresh.py`): `scripts/update_tuik.py` for the
+`.xls` tables, `scripts/update_tuik_series.py` for the service.
 
-**Writes:** `evds_series` (as `TUIK.*`).
+**Writes:** `evds_series` (`TUIK.*`, and the `TP.*` codes in `official.CODES`,
+which `evds_scraper` therefore skips).
 Revised years arrive as `2026(r)` in the year cell; `parser._year` reads them
 (a bare `int()` used to drop the whole year).
