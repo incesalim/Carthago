@@ -113,10 +113,14 @@ def currency(t):
             return k
 
 
+# "Geçmiş Dönem" as a heading; not "Denetimden Geçmiş / Dönem", not "Geçmiş Dönem Kârı"
+PAST = re.compile(r"(?<!denetimden )\bgecmis donem\b(?!\W*(net\W+)?(kar|zarar))")
+
+
 def periodof(t, end):
     """'cari' / 'onceki' from words or printed dates; end=(year,month) of the filing"""
     # "Önceki" above "Dönem", with a neighbour's "Cari Dönem" on the second line
-    t = re.sub(r"onceki cari donem donem", "onceki donem", low(t))
+    t = PAST.sub("onceki donem", re.sub(r"onceki cari donem donem", "onceki donem", low(t)))
     w = re.findall(
         r"cari donem|onceki donem", re.sub(r"cari (ve|ile) onceki donem", "cari donem onceki donem", t)
     )

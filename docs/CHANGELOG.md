@@ -6,6 +6,30 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-31 — Statements and footnotes as one dataset, a verdict for every figure (not published)
+
+Salim's goal: statements and footnotes in the layout of the forms, taken
+correctly from the PDFs, stored as structured data, participation banks
+included. Design, tables and limits: [AUDIT_REPORT_TABLES.md](AUDIT_REPORT_TABLES.md).
+
+- `statement_tables.py` reads the five main statements with every printed
+  period into the same layout as the notes.
+- `note_table_validator.py` gives each figure `proven`, `read` or `doubtful`. It
+  reads the page again and needs a sum, another table or another report **and**
+  a named row, column and period for `proven`. The sums and links are learned
+  from the reports (`note_table_rules.json`), not typed in.
+- `right_columns` puts figures under the headings the page prints; about 45
+  tables in 133 reports had them under a neighbour.
+- Other names of form rows are known ("Bankalar katılım fonu" = "Bankalar
+  Mevduatı"), 1,950 more figures in the layout; the 184 that TBB can check are all right.
+- `build_note_dataset.py` writes SQLite and one workbook per filing. Run on 133
+  reports of 38 banks: 359,459 non-zero figures, 67% proven, 29% read, 4%
+  doubtful. Of 110,959 planted errors 95.8% are caught, 0.24% stay `proven`.
+- Removed the learned table `ek-279`, a copy of `form-71-onceki` that carried
+  the wrong period. The catalogue holds 156 tables.
+- Open: history before 2025Q4 and where to keep the dataset (R2), both waiting
+  for Salim's go.
+
 ### 2026-12-31 — Footnote reader: a learned table must print its column names
 
 Found while drawing a sample page from the output. A table learned from one
