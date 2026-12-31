@@ -115,6 +115,17 @@ def _periods(header: dict, use: list[int]) -> list[str | None]:
     return named
 
 
+def _printed_order(header: dict, n: int) -> list[str] | None:
+    """Current or prior for n columns, from the names or years printed above them in one line."""
+    text = low(f"{header.get('context', '')} {header['text']}")
+    names = re.findall(r"(cari|onceki) donem", text)[-n:]
+    years = [int(y) for y in re.findall(r"20\d\d", text)][-n:]
+    for said in (names, ["cari" if y == max(years) else "onceki" for y in years]):
+        if len(said) == n and said.count("cari") == n // 2 and said[0] == "cari":
+            return said
+    return None
+
+
 def _triples_hold(rows: list[dict], use: list[int]) -> bool:
     ok = n = 0
     for r in rows:
@@ -157,12 +168,15 @@ def _income_columns(rows: list[dict], use: list[int], header: dict, profit: set[
         return {2 if period[0] == "cari" else 3: use[0]}
     if len(use) not in (2, 4):
         return None
-    size = [sum(abs(r["row"]["cells"][j] or 0) for r in rows if r["code"] in ("I", "II")) for j in use]
+    interest = [r for r in rows if r["code"] in ("I", "II")] or [r for r in rows if r["code"] in ("1.1", "2.1")]
+    size = [sum(abs(r["row"]["cells"][j] or 0) for r in interest) for j in use]
     net = next((r["row"]["cells"] for r in reversed(rows) if r["code"] == "XXV"), None)
     if len(use) == 2:
         if period[0] == "onceki" or period[1] == "cari":
             return None
         return dict(zip((2, 3), use))
+    if None in period:
+        period = _printed_order(header, len(use)) or period
     fits = []
     for forms in ((2, 4, 3, 5), (2, 3, 4, 5)):
         at = dict(zip(forms, range(4)))
@@ -180,8 +194,14 @@ def _income_columns(rows: list[dict], use: list[int], header: dict, profit: set[
 
 
 def _cash_columns(rows: list[dict], use: list[int], header: dict, _) -> dict[int, int] | None:
-    ok = len(use) == 2 and _periods(header, use) == ["cari", "onceki"]
-    return dict(zip((2, 3), use)) if ok else None
+    if len(use) != 2:
+        return None
+    period = _periods(header, use)
+    if None in period:
+        period = _printed_order(header, 2) or period
+    if period == [None, None]:
+        header["assumed"] = True  # nothing printed: the form's order, kept as unconfirmed
+    return dict(zip((2, 3), use)) if period in (["cari", "onceki"], [None, None]) else None
 
 
 def _pair_rows(form: list[dict], rows: list[dict]) -> list[tuple[int, int, float]]:
@@ -279,6 +299,74 @@ def _read_one(B: dict, printed: list[dict], G: list[dict], used: set, profit: se
 # ------------------------------------------------------------------ equity
 _AFTER_OPENING = re.compile(r"tms 8")  # the opening balance is the row above this one, whatever it is called
 
+_OPENING = re.compile(r"\b(onceki donem sonu|donem basi) bakiyesi$")
+_CLOSING = re.compile(r"^donem sonu bakiye")
+
+
+def _joined_pages(G: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Equity pages the capture cut into pieces of different widths, put back on one set of columns.
+
+    Returns the grids with one more for each such page, and the rows of those pages.
+    """
+    grids, rows = list(G), []
+    for g in G:
+        lines = [x for x in g.get("equity_lines", ()) if len(x["figures"]) >= 2]
+        ends = sorted(x for r in lines for x, _ in r["figures"])
+        edges: list[list[float]] = []
+        for x in ends:
+            if edges and x - edges[-1][-1] <= 6:
+                edges[-1].append(x)
+            else:
+                edges.append([x])
+        at = [e[len(e) // 2] for e in edges if len(e) >= 2]
+        if not 13 <= len(at) <= 16:
+            continue
+
+        def column(x, at=at):
+            return min(range(len(at)), key=lambda e: abs(at[e] - x))
+
+        cols: dict[int, dict] = {}
+        where: dict[int, tuple] = {}
+        for gi, piece in enumerate(G):
+            if piece["page"] == g["page"]:
+                for head in piece["headers"].values():
+                    for j, c in head["cols"].items():
+                        x = piece["edges"][j] if j < len(piece["edges"]) else None
+                        if x is not None and len(c["text"]) > len(cols.get(column(x), {}).get("text", "")):
+                            cols[column(x)] = c
+                where |= {r["line"]: (gi, q) for q, r in enumerate(piece["rows"]) if r["cells"]}
+        for r in lines:
+            cells = [None] * len(at)
+            for x, v in r["figures"]:
+                cells[column(x)] = v
+            row = dict(label=r["label"], variants=(r["label"],), cells=cells, header=0, line=r["line"])
+            here = max((ln for ln in where if ln <= r["line"]), default=min(where))
+            rows.append(
+                dict(
+                    grid=len(grids),
+                    at=where[here],
+                    page=g["page"],
+                    code=_code(r["label"]),
+                    names=[_name(r["label"])],
+                    row=row,
+                    n_cols=len(at),
+                )
+            )
+        grids.append(dict(headers={0: dict(cols=cols, period=None, text="")}, page=g["page"], rows=[], whole=True))
+    return grids, rows
+
+
+def _without_empty_part(rows: list[dict], use: list[int], header: dict) -> dict[int, int] | None:
+    """12 parts and the total: no figure in "Hisse Senedi İptal Kârları", so no column was seen there."""
+    text = low((header["cols"].get(use[2]) or {}).get("text", ""))
+    if len(use) != 13 or "iptal" not in text or "sermaye" not in text:
+        return None
+    totals = [([r["row"]["cells"][j] or 0.0 for j in use]) for r in rows]
+    totals = [c for c in totals if c[12]]
+    if len(totals) < 3 or sum(_near(sum(c[:12]), c[12]) for c in totals) < 0.75 * len(totals):
+        return None
+    return dict(zip([2, 3, *range(5, 16)], use))
+
 
 def _equity_columns(rows: list[dict], use: list[int]) -> dict[int, int] | None:
     """13 parts, their total, and in some reports minority interest and a second total."""
@@ -303,18 +391,32 @@ def _read_equity(T: list[dict], printed: list[dict], G: list[dict], closing: dic
         if k and (r["code"] == "II" or _AFTER_OPENING.search(" ".join(r["names"]))):
             above = [j for j in (k - 1, k - 2) if j >= 0 and sum(bool(v) for v in wide[j]["row"]["cells"]) >= 3]
             starts += above[:1]
+    if not starts:  # rows without a figure, the second one among them, are not in the grid
+        starts = [k for k, r in enumerate(wide) if _OPENING.search(" ".join(r["names"]))]
     moves = []
     for a, b in zip(starts, starts[1:] + [len(wide)]):
         rows = [r for r in wide[a:b] if r["grid"] - wide[a]["grid"] <= 1]
         B = T[where["cari"]]
         form = [dict(code=_code(label), name=_name(label), no=k) for k, (_, label) in enumerate(B["rows"])]
         pairs = [(0, 0, 1.0)] + [x for x in _pair_rows(form, rows) if x[0] and x[1]]
-        if len(pairs) < 0.5 * len(form):
+        whole = "whole" in G[rows[0]["grid"]]  # only the rows that carry a figure
+        if len(pairs) < (0.35 if whole else 0.5) * len(form):
             continue
+        if pairs[-1][0] == len(form) - 2:  # the closing balance lost its name, or its figures ran into it
+            for j in range(pairs[-1][1] + 1, len(rows)):
+                label = rows[j]["row"]["label"]
+                known = {round(v) for v in closing.values() if v} & {round(v) for v in rows[j]["row"]["cells"] if v}
+                if known or _CLOSING.search(low(label)) or not re.search(r"[^\W\d_]{3}", label):
+                    pairs.append((len(form) - 1, j, 0.5))
+                    break
         parts = []
         for gi in sorted({rows[j]["grid"] for _, j, _ in pairs}):
             mine = [(i, rows[j]) for i, j, _ in pairs if rows[j]["grid"] == gi]
-            columns = _equity_columns([r for _, r in mine], _figures([r for _, r in mine]))
+            use = list(range(mine[0][1]["n_cols"])) if whole else _figures([r for _, r in mine])
+            heads = G[gi]["headers"].values()
+            columns = _equity_columns([r for _, r in mine], use) or next(
+                (c for h in heads if (c := _without_empty_part([r for _, r in mine], use, h))), None
+            )
             parts += [(i, r, columns) for i, r in mine if columns]
         if not parts:
             continue
@@ -361,5 +463,11 @@ def read_statements(T: list[dict], G: list[dict]) -> dict[int, dict]:
     if liabilities is not None:
         equity = next(no for no, label in T[liabilities]["rows"] if _name(label) == "ozkaynaklar")
         cells = out[liabilities]["cells"]
-        out |= _read_equity(T, printed, G, {"cari": cells.get((equity, 4)), "onceki": cells.get((equity, 7))})
+        closing = {"cari": cells.get((equity, 4)), "onceki": cells.get((equity, 7))}
+        out |= _read_equity(T, printed, G, closing)
+        if not any(r["cells"] for i, r in out.items() if T[i]["statement"] == "equity"):
+            joined, rows = _joined_pages(G)
+            again = _read_equity(T, rows, joined, closing) if rows else {}
+            if any(r["cells"] for r in again.values()):
+                out |= again
     return out

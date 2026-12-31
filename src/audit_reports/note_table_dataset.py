@@ -23,6 +23,7 @@ from src.audit_reports import units
 from src.audit_reports.note_table_checks import compare_reports, table_status
 from src.audit_reports.note_table_grid import load_grids
 from src.audit_reports.note_table_validator import judge, page_reader, print_check, right_columns, turn_periods
+from src.audit_reports.note_table_topics import layout_rows, topic
 from src.audit_reports.note_tables import PARTICIPATION_BANKS, READER_VERSION, _as_printed, _plain, read_tables
 
 KIND_LETTER = {"unconsolidated": "u", "consolidated": "c"}
@@ -58,7 +59,7 @@ CREATE TABLE IF NOT EXISTS report_row_labels (
   PRIMARY KEY (bank_ticker, period, kind, table_id, row_no)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS report_other_figures (
   bank_ticker TEXT NOT NULL, period TEXT NOT NULL, kind TEXT NOT NULL, block_no INTEGER NOT NULL,
-  row_no INTEGER NOT NULL, column_no INTEGER NOT NULL, heading TEXT, row_label TEXT, column_label TEXT,
+  row_no INTEGER NOT NULL, column_no INTEGER NOT NULL, subject TEXT, heading TEXT, row_label TEXT, column_label TEXT,
   printed_value REAL NOT NULL, source_page INTEGER NOT NULL,
   PRIMARY KEY (bank_ticker, period, kind, block_no, row_no, column_no)) WITHOUT ROWID;
 DROP VIEW IF EXISTS report_figures_named;
@@ -93,6 +94,9 @@ def read_checked(capture_db: str, pdf: str, bank: str, period: str, kind: str, T
         for (no, c), answers in print_check(pages, T[i], r, end).items():
             printed[i, no, c] = answers
     other = [*_added_rows(T, results), *_unnamed_columns(T, G, results), *_as_printed(G, taken)]
+    layouts = layout_rows(T)
+    for block in other:
+        block["subject"] = T[block["table"]]["name"] if "table" in block else topic(block, layouts)
     return dict(
         bank=bank, period=period, kind=kind, results=results, status=status, printed=printed, other=other,
         unit=units.resolve_unit(period, pdf), source_file=Path(pdf).name,
@@ -162,18 +166,25 @@ def same_in_other_reports(T: list[dict], filings: list[dict]) -> dict[int, dict]
     """Filing number -> (table, row, column) -> does another report of the bank print the same figure?
 
     The prior-period columns of a report repeat the last year-end; a figure that
-    equals its twin in any later report counts as confirmed.
+    equals its twin in any later report counts as confirmed. Flows are repeated
+    by the report of the same months of the next year. There a difference is not
+    held against the figure: banks move income between rows, and some of these
+    tables print their opening balances against the year-end.
     """
     out: dict = collections.defaultdict(dict)
-    for a, x in enumerate(filings):
-        if not x["period"].endswith("Q4"):
-            continue
-        for b, y in enumerate(filings):
-            if (y["bank"], y["kind"]) != (x["bank"], x["kind"]) or int(y["period"][:4]) != int(x["period"][:4]) + 1:
-                continue
-            for z in compare_reports(T, x["results"], y["results"]):
-                out[b][tuple(z["there"])] = z["same"]
-                out[a][z["here"]] = out[a].get(z["here"], False) or z["same"]
+    place = {(x["bank"], x["kind"], x["period"]): n for n, x in enumerate(filings)}
+    for (bank, kind, period), a in place.items():
+        year, quarter = int(period[:4]) + 1, period[4:]
+        for later in ("Q1", "Q2", "Q3", "Q4"):
+            b = place.get((bank, kind, f"{year}{later}"))
+            for flows in (False, True) if b is not None else ():
+                if later != quarter if flows else quarter != "Q4":
+                    continue
+                for z in compare_reports(T, filings[a]["results"], filings[b]["results"], flows):
+                    if flows and not z["same"]:
+                        continue
+                    out[b][tuple(z["there"])] = z["same"]
+                    out[a][z["here"]] = out[a].get(z["here"], False) or z["same"]
     return out
 
 
@@ -274,20 +285,20 @@ def write_sqlite(path: Path, T: list[dict], filings: list[dict]) -> None:
             "INSERT INTO report_row_labels VALUES (?,?,?,?,?,?)", [(*key, t, no, s) for (t, no), s in labels.items() if s]
         )
         other = [
-            (*key, b, n, m, block["context"], row["label"], block["columns"][m]["label"], v, block["page"])
+            (*key, b, n, m, block.get("subject"), block["context"], row["label"], block["columns"][m]["label"], v, block["page"])
             for b, block in enumerate(x["other"])
             for n, row in enumerate(block["rows"])
             for m, v in enumerate(row["values"])
             if v is not None
         ]
-        con.executemany(f"INSERT INTO report_other_figures VALUES ({','.join('?' * 11)})", other)
+        con.executemany(f"INSERT INTO report_other_figures VALUES ({','.join('?' * 12)})", other)
         con.execute(
             "INSERT INTO report_filings (bank_ticker, period, kind, bank_group, printed_unit, source_file, reader_version,"
             " tables_read, figures_printed, figures_in_layout, figures_as_printed, numbers_left_out)"
             " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-            (*key, "participation" if x["bank"] in PARTICIPATION_BANKS else "deposit", x["unit"], x["source_file"],
+            (*key, "participation" if x["bank"] in PARTICIPATION_BANKS else "deposit", x["unit"], x.get("origin", x["source_file"]),
              READER_VERSION, sum(bool(r["cells"]) for r in x["results"].values()), x["figures_printed"],
-             layout := sum(bool(r[7]) for r in rows), printed := sum(bool(o[9]) for o in other),
+             layout := sum(bool(r[7]) for r in rows), printed := sum(bool(o[10]) for o in other),
              max(0, x["figures_printed"] - layout - printed)),
         )
     con.commit()
@@ -400,9 +411,10 @@ def write_excel(path: Path, T: list[dict], x: dict) -> None:
     if loose:
         sheet = book.create_sheet("Diğer tablolar")
         sheet.append(["Raporda basılı olup düzene bağlanmamış tablolar; basıldığı birimde, doğrulanmadı."])
+        loose.sort(key=lambda b: (b.get("subject") is None, b.get("subject") or "", b["page"]))
         for block in loose:
             sheet.append([])
-            sheet.append([f"Sayfa {block['page']}: {block['context']}"])
+            sheet.append([f"{block.get('subject') or 'Konusu belirlenemeyen tablo'} (sayfa {block['page']}): {block['context']}"])
             sheet.cell(sheet.max_row, 1).font = bold
             sheet.append(["", *(c["label"] for c in block["columns"])])
             for row in block["rows"]:

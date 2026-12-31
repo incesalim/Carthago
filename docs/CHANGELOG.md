@@ -21,6 +21,27 @@ vintage for 12 months of 2021 and 2022.
 - `probe-tuik-sdmx.yml` gained `rehearse`: the refresh step on a copy of the
   snapshot, counting rows, writing nothing.
 
+### 2026-12-31 — Statement and footnote dataset: more figures in the layout, more of them proven
+
+Measured on the same 133 reports as before.
+
+- 69% of the printed numbers stand in the layout (was 64%), 78% of them are
+  `proven` (was 67%), 3.1% `doubtful`. Of 237,933 planted errors 96.9% are caught,
+  0.23% stay `proven`.
+- Twelve new layouts (fair value levels, currency sensitivity, commitments, loans in
+  arrears by sector, provisions, derivatives by term) and the rows the
+  forms lack; the equity statements and cash flows that could not be read.
+- New evidence: a total printed under its own rows, the same figure in two tables, the
+  same quarter of the next year.
+- Figures follow the printed headings when a bank prints the columns in another order
+  or adds one: about 30 tables of 10 banks were wrong (`TEB`, `DENIZ`,
+  `KUVEYT`, `YKBNK`, `ZIRAAT`, `ING`, `HAYATK` and others).
+- Also fixed: associates read as subsidiaries, derivative assets as liabilities, a
+  table cut in two with its periods exchanged (`GARAN` leverage).
+- English translations and missing PDFs are replaced by the Turkish original from
+  the BDDK registry (`turkish_filing.py`); `--from-r2` became `--fetch`.
+- Tables without a layout carry a `subject`.
+
 ### 2026-12-31 — The statement and footnote dataset runs over every report since 2022
 
 Salim approved one run over the full history, stored in R2 (no D1, no site).
@@ -1953,7 +1974,6 @@ levels now use a labelled latest-value row, distinct outlines and restrained gap
 fills. Consumer-credit and consumer-NPL facets have full-width comparison cards.
 The underlying series, calculations, sources and exports are preserved.
 
-
 ### Sector report analytical coverage (2026-09-14)
 
 The eight sector reports use the Garanti BBVA sector-outlook framework and the
@@ -2261,7 +2281,6 @@ Detailed source/code evidence and per-lane results:
 Full tables/dipnotes, source-completeness validators and structured prose coverage
 remain the active sequence in AUDIT_DOCUMENT_PLAN.md.
 
-
 ### Audit completeness priority (2026-09-13)
 
 The user's active order is: independently audit all listed extractors and actual
@@ -2277,7 +2296,6 @@ item labels with NULL footnote fields. Summary-lane checks permit omitted detail
 No financial rows are changed by this diagnostic. Full table/note integration,
 validator repairs and structured prose coverage remain active work. See
 [AUDIT_DOCUMENT_PLAN.md](AUDIT_DOCUMENT_PLAN.md) for acceptance criteria.
-
 
 Concise snapshot of what's in the system right now. Updated as data
 coverage or known issues change.
@@ -2641,7 +2659,6 @@ fail review validation. Receipt: `reviewed-grid-cloud-independent-verification.j
 under `docs/knowledge/2026-09-06-document-corpus/`. Whole-report content review
 remains open.
 
-
 TOMK 2023Q3 now has five further complete table reviews: the 17-column equity
 statement (PDF page 15), daily rates (page 30), the combined
 current/prior FX exposure table (page 31), the small liquidity high/low table
@@ -2691,7 +2708,6 @@ including `registered-base-refresh-independent-reconciliation.json`,
 `narrative-cloud-independent-verification.json`,
 `region-direct-independent-verification.json` and
 `period-header-cloud-independent-verification.json`.
-
 
 ### Architecture safeguards (2026-09-06; rolled out 2026-09-15/16, first live pass observed)
 

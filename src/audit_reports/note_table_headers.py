@@ -41,17 +41,24 @@ def toks(s):
 
 
 @functools.lru_cache(None)
+def _starts(s):
+    return frozenset(w[:2] for w in toks(s))
+
+
+@functools.lru_cache(None)
 def sim(a, b):
     """Similarity of two row names, 0 to 1; "Tic. Kur." counts as "Ticari Kuruluşlar"."""
-    A, B = toks(a), toks(b)
-    if not A or not B:
+    starts = _starts(b)
+    if starts.isdisjoint(_starts(a)):  # neither a shared word nor an abbreviation is possible
         return 0.0
+    A, B = toks(a), toks(b)
     i = len(A & B)
     ra, rb = A - B, B - A
     if ra and rb:
         for x in ra:
             if (
-                len(x) >= 2
+                x[:2] in starts
+                and len(x) >= 2
                 and x.isalpha()
                 and any(len(y) >= 3 and (y.startswith(x) or x.startswith(y)) for y in rb)
             ):
@@ -151,6 +158,12 @@ GRP = [
     ("g3", r"\biii\. ?grup|imkani sinirli"),
     ("g4", r"\biv\. ?grup|supheli"),
     ("g5", r"\bv\. ?grup|zarar nitelig"),
+    ("s1", r"\b(1|i|birinci)\.? ?asama|\basama ?(1|i)\b"),
+    ("s2", r"\b(2|ii|ikinci)\.? ?asama|\basama ?(2|ii)\b"),
+    ("s3", r"\b(3|iii|ucuncu)\.? ?asama|\basama ?(3|iii)\b"),
+    ("l1", r"\b(1|i|birinci)\.? ?seviye|\bseviye ?(1|i)\b"),
+    ("l2", r"\b(2|ii|ikinci)\.? ?seviye|\bseviye ?(2|ii)\b"),
+    ("l3", r"\b(3|iii|ucuncu)\.? ?seviye|\bseviye ?(3|iii)\b"),
     ("%", r"\(%\)|^\W*%\W*$|oran[ıi]? ?%|donem %$"),
 ]
 
@@ -165,8 +178,14 @@ def group(t):
             return k
 
 
+_FILLER = re.compile(  # stands in the heading of every risk class and tells none of them apart
+    r"risk siniflari\s*(\(\W*\d?\W*\))*|sarta\W+bagli\W+olan(\W+ve)*(\W+olmayan)*(\W+ve)?"
+)
+
+
 def coltoks(t):
     """The remaining words of a heading, for headings that are plain names."""
+    t = _FILLER.sub(" ", low(t))
     return frozenset(
         {"digerleri": "diger"}.get(w, w)
         for w in toks(t)
@@ -271,7 +290,7 @@ OUT = re.compile(
 )
 
 
-def headerlines(ls, Lp, W, f, left=0):
+def headerlines(ls, Lp, W, f, left=0, most=9):
     """walk up from the first figure; stop at the title or running text that is not part of the header"""
     out = []
     for l in sorted(ls, reverse=True):
@@ -310,7 +329,7 @@ def headerlines(ls, Lp, W, f, left=0):
                 )
                 or t.rstrip().endswith((":", "."))
                 or (long > 70 and nper < 2)
-                or len(out) >= 9
+                or len(out) >= most
             ):
                 return out[::-1], [l]
         out.append(l)

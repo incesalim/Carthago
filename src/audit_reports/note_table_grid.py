@@ -59,6 +59,74 @@ def _cells_by_line(con: sqlite3.Connection) -> dict:
     return out
 
 
+_NUMBER = r"\(?[-\u2010-\u2015\u2212]?\d{1,3}(?:(?:\.\d{3})+|(?:,\d{3})+)\)?"
+_RUN_ON = re.compile(rf"(?:\(?[IVX5][\w.\-()/ *]{{0,9}}\)?\s+)?((?:(?:{_NUMBER}|[-–—])\s+)*{_NUMBER}(?:\s+[-–—])*)")
+
+
+def _split_run_ons(lns: list[int], page: int, words: dict, cells: dict) -> None:
+    """Figures the capture kept as one piece of text, "(I-6) 304.858 146.403 451.261", in their own columns."""
+    ends = collections.defaultdict(list)
+    for ln in lns:
+        for col, _, x1, v in cells[page, ln]:
+            if col is not None and x1 is not None and _is_number(v):
+                ends[col].append(x1)
+    at = {c: sorted(x)[len(x) // 2] for c, x in ends.items() if len(x) >= 2}
+    if not at:
+        return
+    for ln in lns:
+        for cell in list(cells[page, ln]):
+            _, x0, x1, v = cell
+            m = isinstance(v, str) and x0 is not None and _RUN_ON.fullmatch(v.strip())
+            if not m:
+                continue
+            tokens = m[1].split()
+            here = [w for w in sorted(words.get(ln, [])) if w[0] >= x0 - 1 and w[1] <= x1 + 1][-len(tokens) :]
+            if [w[2] for w in here] != tokens:
+                continue
+            new = []
+            for left, right, t in here:
+                col = min(at, key=lambda c: abs(at[c] - right))
+                sign = -1 if re.match(r"\(|[-\u2010-\u2015\u2212]", t) else 1
+                value = "-" if t in DASH else sign * float(re.sub(r"\D", "", t))
+                if abs(at[col] - right) < 8:
+                    new.append((col, left, right, value))
+            if len(new) == len(tokens) == len({c for c, *_ in new}):
+                cells[page, ln].remove(cell)
+                have = {c for c, _, _, w in cells[page, ln] if _is_number(w) or w in DASH}
+                cells[page, ln] += [c for c in new if c[0] not in have]
+
+
+def _apart_signs(lns: list[int], page: int, words: dict, cells: dict) -> None:
+    """"- 1.500" printed with a gap after the sign: the number is negative, the dash is no empty cell.
+
+    A dash that stands where the column before prints its figures or its other
+    dashes belongs to that column, however close the next number comes.
+    """
+    ends = {c[2] for ln in lns for c in cells[page, ln] if c[2] is not None and _is_number(c[3])}
+    close = []
+    for ln in lns:
+        order = sorted(words.get(ln, []))
+        for k, a in enumerate(order):
+            if a[2] not in DASH:
+                continue
+            gap = order[k + 1][0] - a[1] if k + 1 < len(order) else 99
+            before = a[0] - max((w[1] for w in order[:k]), default=-99)
+            if 0 <= gap < 2.5 and before >= 8:
+                close.append((ln, a, order[k + 1]))
+            else:
+                ends.add(a[1])
+    for ln, a, b in close:
+        if any(abs(a[1] - x) < 3 for x in ends):
+            continue
+        for k, (col, x0, x1, v) in enumerate(cells[page, ln]):
+            if _is_number(v) and v > 0 and x0 is not None and abs(x0 - b[0]) < 1:
+                cells[page, ln][k] = (col, x0, x1, -v)
+                cells[page, ln] = [
+                    c for c in cells[page, ln] if not (c[3] in DASH and c[1] is not None and abs(c[1] - a[0]) < 1)
+                ]
+                break
+
+
 def _logical_rows(lines: dict, words: dict, block: int, first: int, last: int) -> dict:
     """Group the lines of a block into printed rows; key is (kind, id), kind 'i' = line of no block."""
     rows: collections.OrderedDict = collections.OrderedDict()
@@ -177,6 +245,49 @@ def _extent(spans: dict) -> dict:
     return {k: (min(a for a, _ in v), max(b for _, b in v)) for k, v in spans.items()}
 
 
+def _edges(spans: dict, n_cols: int) -> list[float | None]:
+    """Where the figures of each column end on the page."""
+    ends = collections.defaultdict(list)
+    for by_col in spans.values():
+        for col, at in by_col.items():
+            ends[col] += [x1 for _, x1 in at]
+    return [sorted(ends[c])[len(ends[c]) // 2] if ends[c] else None for c in range(n_cols)]
+
+
+_FIGURE = re.compile(r"\(?-?\d{1,3}(?:[.,]\d{3})*\)?|\(?-?\d+\)?")
+_EQUITY = re.compile(r"tms 8")
+
+
+def _equity_lines(printed: list) -> list[dict]:
+    """Every line of an equity movement page as printed: its name and `(right edge, figure)` pairs.
+
+    The capture cuts these wide pages into pieces where few cells are filled and
+    drops the figures that fit no column of the piece.
+    """
+    texts = [" ".join(w[2] for w in line) for _, line in printed]
+    if not any(_EQUITY.search(low(t)) for t in texts):
+        return []
+    out = []
+    for no, (_, line) in enumerate(printed):
+        words = sorted(line)
+        last = max((k for k, w in enumerate(words) if re.search(r"[^\W\d_]{2}|[^\W\d_]\.|\+", w[2])), default=-1)
+        figures, minus = [], False
+        for left, right, t in words[last + 1 :]:
+            t = re.sub("^[\u2010-\u2015\u2212]", "-", t)
+            if t in DASH:
+                minus = True
+                figures.append((right, 0.0))
+            elif _FIGURE.fullmatch(t):
+                v = float(re.sub(r"\D", "", t))
+                if minus and left - figures[-1][0] < 2.5:
+                    figures.pop()
+                    v = -v
+                figures.append((right, -v if "(" in t or t.startswith("-") else v))
+                minus = False
+        out.append(dict(line=no, label=" ".join(w[2] for w in words[: last + 1]), figures=figures))
+    return out
+
+
 def _join_split_columns(rows: list[dict], spans: dict) -> None:
     """One printed column that the capture split in two becomes one again."""
 
@@ -207,6 +318,11 @@ def _join_split_columns(rows: list[dict], spans: dict) -> None:
                     c[x], c[y] = c[y], None
 
 
+def _heading_depth(n_cols: int) -> int:
+    """How many printed lines a heading may take; a wide table names its narrow columns one word a line."""
+    return 20 if n_cols >= 10 else 9
+
+
 def _heading_text(lns: list[int], words: dict, ext: dict, order: list[int]) -> dict[int, list[str]]:
     """Which printed heading words stand above which column."""
     text: dict[int, list[str]] = {k: [] for k in order}
@@ -216,11 +332,11 @@ def _heading_text(lns: list[int], words: dict, ext: dict, order: list[int]) -> d
     for i, k in enumerate(order):
         start = ext[order[i - 1]][1] + 1 if i else min(ext[k][0] - 25, ext[k][1] - 45)
         band[k] = (start, ext[k][1] + 6)
-    for ln in lns[-9:]:
+    for ln in lns[-_heading_depth(len(order)) :]:
         if ln not in words or not order:
             continue
         printed = phrases(words[ln])
-        if len(" ".join(x[2] for x in printed)) > 150:
+        if len(printed) < 6 and len(" ".join(x[2] for x in printed)) > 150:
             continue
         periods = [x for x in printed if re.search(r"cari|onceki|20\d\d", low(x[2])) and x[1] > left - 30]
         bare = {low(x[2]).strip(" *()") for x in printed} & {"cari", "onceki", "donem"}
@@ -263,7 +379,7 @@ def _complete_periods(cols: dict, order: list[int]) -> None:
     periods = [cols[k]["period"] for k in order]
     names = [tuple(cols[k][a] for a in ("currency", "total", "bucket", "group", "weight")) for k in order]
     if set(periods) == set(_KNOWN):  # the same names repeat under each period
-        for half in range(n // 2, 0, -1):
+        for half in range(n // 2, 0 if n < 4 else 1, -1):
             if names[n - 2 * half : n - half] == names[n - half :] and any(any(x) for x in names[n - half :]):
                 first = periods[n - 2 * half]
                 second = "onceki" if first == "cari" else "cari"
@@ -285,7 +401,8 @@ def _headers(heading_lines, spans, lines, words, first, end) -> dict[int, dict]:
     for h, waiting in heading_lines.items():
         ext = _extent(spans[h])
         order = sorted(ext, key=lambda k: ext[k][1])
-        lns, title = headerlines(waiting, lines, words, first, min((e[0] for e in ext.values()), default=0))
+        left = min((e[0] for e in ext.values()), default=0)
+        lns, title = headerlines(waiting, lines, words, first, left, _heading_depth(len(order)))
         cols = {k: attrs(" ".join(v), end) for k, v in _heading_text(lns, words, ext, order).items()}
         _complete_periods(cols, order)
         period = None
@@ -325,39 +442,164 @@ def _headers(heading_lines, spans, lines, words, first, end) -> dict[int, dict]:
     return out
 
 
+_KEY_STYLES = (  # "1- Merkezi yönetimlerden …", "1. …", "(1) …"
+    re.compile(r"(?:^|\s)(\d{1,2})\s*[-–]\s*(?=[A-ZÇĞİÖŞÜŞ])"),
+    re.compile(r"(?:^|\s)(\d{1,2})\s*[.:)]\s*(?=[A-ZÇĞİÖŞÜŞ])"),
+    re.compile(r"\((\d{1,2})\)\s*(?=[A-ZÇĞİÖŞÜŞ])"),
+    re.compile(r"(?:^|\s)(\d{1,2})\s+(?=[A-ZÇĞİÖŞÜŞ])"),
+)
+
+
+_CLASS = re.compile(r"alacak|yatirim|kredi|menkul|kobi")
+
+
+def _column_key(printed: list) -> list[dict[int, str]]:
+    """The key of risk classes printed near a table whose columns are headed by numbers only."""
+    keys = []
+    for style in _KEY_STYLES:
+        found: dict[int, str] = {}
+        last = None
+        for _, line in printed:
+            text = " ".join(w[2] for w in line)
+            marks = list(style.finditer(text))
+            if marks and marks[0].start() > 3 and last:  # the name above runs on to this line
+                found[last] += " " + text[: marks[0].start()].strip()
+            last = None
+            for m, after in zip(marks, [*marks[1:], None]):
+                no, name = int(m[1]), text[m.end() : after.start() if after else None].strip()
+                if no not in found or _CLASS.search(low(name)) and not _CLASS.search(low(found[no])):
+                    found[no], last = name, no
+        n = 0
+        while n + 1 in found:
+            n += 1
+        names = [found[k] for k in range(1, n + 1)]
+        if n >= 6 and sum(bool(_CLASS.search(low(x))) for x in names) >= 0.8 * n and "merkezi yonetim" in low(names[0]):
+            keys.append({k + 1: x for k, x in enumerate(names)})
+    return keys
+
+
+def _apply_key(headers: dict, keys: list[dict[int, str]], end) -> None:
+    """Put the name from the key in place of the number above each column."""
+    for head in headers.values():
+        order = sorted(head["cols"])
+        number = {}
+        for k in order:
+            m = re.search(r"(?:^|\s)\(?(\d{1,2})\)?(?:\s*\(\*+\))?\s*$", head["cols"][k]["text"])
+            if m:
+                number[k] = int(m[1])
+        for k in order:  # a footnote mark before the first column is not its number
+            if number.get(k) in (1, 2):
+                break
+            number.pop(k, None)
+        seq = [number[k] for k in order if k in number]
+        if len(seq) < 5 or seq != sorted(set(seq)):
+            continue
+        for i, k in enumerate(order):  # a number the page prints aside: its neighbours name it
+            if k not in number and i and order[i - 1] in number and i + 1 < len(order):
+                if number.get(order[i + 1]) == number[order[i - 1]] + 2:
+                    number[k] = number[order[i - 1]] + 1
+        first = min(number, key=order.index)
+        if number[first] == 2 and order.index(first):
+            number[order[order.index(first) - 1]] = 1
+        key = next((q for q in keys if len(q) >= max(number.values())), None)
+        if not key:
+            continue
+        for k, no in number.items():
+            period = head["cols"][k]["period"]
+            head["cols"][k] = {**attrs(key[no], end), "period": period}
+
+
 def _name_variants(rows: list[dict]) -> None:
-    """A row name may continue on the label-only line before or after it."""
+    """A row name may start up to three lines before its figures, or go on after them.
+
+    Between two rows of figures the same words may then end one name or start the
+    next: `ways` keeps the readings apart, for a table names its rows in one way.
+    """
     for i, r in enumerate(rows):
         r["variants"] = (r["label"],)
         if r["cells"] is None:
             continue
-        before = rows[i - 1]["label"] if i and rows[i - 1]["cells"] is None else ""
+        starts, text = [], ""
+        for k in range(i - 1, max(-1, i - 4), -1):
+            if rows[k]["cells"] is not None:
+                break
+            text = f"{rows[k]['label']} {text}".strip()
+            starts.append(text)
         nxt = rows[i + 1] if i + 1 < len(rows) else None
         after = nxt["label"] if nxt and nxt["cells"] is None and nxt.get("inline") else ""
-        if before:
-            r["variants"] += (f"{before} {r['label']}",)
+        r["variants"] += tuple(f"{before} {r['label']}" for before in starts)
         if after:
-            r["variants"] += (f"{r['label']} {after}",)
-        if before and after:
-            r["variants"] += (f"{before} {r['label']} {after}",)
+            r["variants"] += tuple(f"{before} {r['label']} {after}".strip() for before in ["", *starts[:1]])
+            if starts:
+                own = (r["label"],)
+                over = (*own, *(f"{before} {r['label']}" for before in starts))
+                r["ways"] = (over, (*own, f"{r['label']} {after}"), (*own, f"{starts[0]} {r['label']} {after}"))
 
 
 def _carry_headers(grids: list[dict]) -> None:
     """A table continued without a heading (next page or next block) keeps the heading above it."""
     prev = None
+    named = ("period", "weight", "currency", "bucket", "tokens")
     for g in grids:
         h = min(g["headers"], default=None)
         if (
             h is not None
             and prev
-            and prev["n_cols"] == g["n_cols"]
             and (g["page"] - prev["page"] == 1 or g["page"] == prev["page"] and not g["titled"])
         ):
             mine, above = g["headers"][h], prev["headers"][max(prev["headers"])]
-            named = ("period", "weight", "currency", "bucket", "tokens")
             if not mine["period"] and not any(c[a] for c in mine["cols"].values() for a in named):
-                g["headers"][h] = {**above, "inherited": True}
+                if prev["n_cols"] == g["n_cols"]:
+                    g["headers"][h] = {**above, "inherited": True}
+                elif g["page"] == prev["page"] and (cols := _by_edges(g, prev, above)):
+                    g["headers"][h] = {**above, "cols": mine["cols"] | cols, "inherited": True}
         prev = g
+
+
+def _by_edges(g: dict, prev: dict, above: dict) -> dict[int, dict]:
+    """The block was cut into other columns (a note reference more or less): match them by where they end."""
+    out = {}
+    for j, x in enumerate(g.get("edges") or ()):
+        near = [k for k, y in enumerate(prev.get("edges") or ()) if x is not None and y is not None and abs(x - y) <= 4]
+        if len(near) == 1 and near[0] in above["cols"]:
+            out[j] = above["cols"][near[0]]
+    mine = sum(x is not None for x in g.get("edges") or ())
+    return out if len(out) >= max(2, mine - 1) else {}  # a column of row numbers may have no counterpart
+
+
+# Pairs of tables with the same rows and columns: only the title says which of the two it is.
+_EITHER = {
+    "owned": (re.compile(r"istirak"), re.compile(r"bagli ortakl")),
+    "derivatives": (
+        re.compile(r"turev finansal varlik|pozitif fark|aktif (hesap|kalem)l[ae]r"),
+        re.compile(r"turev finansal (borc|yukumluluk)|negatif fark|pasif (hesap|kalem)l[ae]r"),
+    ),
+    "pledged": (
+        re.compile(r"^(?!.*(repo|teminat|bloke)).*(devlet borclanma|itfa edilmis maliyet)"),
+        re.compile(r"repo islemlerine konu|teminata verilen"),
+    ),
+}
+_TITLE = re.compile(r"iliskin|hareket|kote|sektor|bilgi|tablo|islemlerine konu|teminata verilen")
+
+
+def subject_of(text: str) -> dict[str, int]:
+    """Which one of each pair the words are about: {"owned": 0} for associates, {"owned": 1} for subsidiaries."""
+    t = low(text)
+    out = {}
+    for pair, (one, other) in _EITHER.items():
+        if pair == "owned" and ("birlikte kontrol" in t or "is ortakl" in t):
+            continue
+        a, b = bool(one.search(t)), bool(other.search(t))
+        if a != b:
+            out[pair] = int(b)
+    return out
+
+
+def _subject_so_far(about: dict[str, int], texts: list[str]) -> dict[str, int]:
+    for text in texts:
+        if len(text) <= 130 and _TITLE.search(low(text)):
+            about = about | subject_of(text)
+    return about
 
 
 def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> list[dict]:
@@ -389,6 +631,7 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
         blocks[page].append((block, first, last, n_cols))
     grids: list[dict] = []
     tail = ""  # the text after the last table of the previous page
+    about: dict[str, int] = {}  # what the last titles were about, where two tables look the same
     for page in sorted(pages):
         lines = pages[page]
         printed = _page_word_lines(doc[page - 1])[0]
@@ -398,9 +641,14 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
                 if 0 <= q < len(printed) and " ".join(w[2] for w in printed[q][1]).split() == text.split():
                     words[ln] = printed[q][1]
                     break
+        keys = _column_key(printed)
         done = min(lines) - 1
         for block, first, last, n_cols in blocks[page]:
-            above = [ln for ln in sorted(lines) if done < ln < first][-14:]
+            above = [ln for ln in sorted(lines) if done < ln < first][-24 if n_cols >= 10 else -14 :]
+            inside = [ln for ln in lines if first <= ln <= last]
+            about = _subject_so_far(about, [lines[ln][0] for ln in sorted(lines) if done < ln < first])
+            _split_run_ons(inside, page, words, cells)
+            _apart_signs(inside, page, words, cells)
             logical = _logical_rows(lines, words, block, first, last)
             lead = _numbered_heading_lines(logical, lines, words)
             rows, spans, heading_lines = _block_rows(
@@ -408,6 +656,8 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
             )
             _join_split_columns(rows, spans)
             headers = _headers(heading_lines, spans, lines, words, first, end)
+            if keys:
+                _apply_key(headers, keys, end)
             _name_variants(rows)
             context = " ".join(lines[ln][0] for ln in above)
             if len(above) < 3 and done < min(lines):
@@ -423,10 +673,19 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
                         headers=headers,
                         context=context,
                         titled=titled,
+                        edges=_edges(spans, n_cols),
+                        about=about,
                     )
                 )
+            about = _subject_so_far(about, [lines[ln][0] for ln in sorted(inside)])
             done = last
-        tail = " ".join(lines[ln][0] for ln in sorted(x for x in lines if x > done)[-8:])
+        if page <= 45 and grids and grids[-1]["page"] == page and max(n for *_, n in blocks[page]) >= 9:
+            whole = _equity_lines(printed)
+            if whole:
+                grids[-1]["equity_lines"] = whole
+        rest = [lines[ln][0] for ln in sorted(x for x in lines if x > done)]
+        about = _subject_so_far(about, rest)
+        tail = " ".join(rest[-8:])
     con.close()
     _carry_headers(grids)
     return grids
