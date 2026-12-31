@@ -57,6 +57,7 @@
   {"no": 49, "label": "3.2.1.Vadeli Döviz Alım-Satım İşlemleri"},
   {"no": 50, "label": "3.2.1.1.Vadeli Döviz Alım İşlemleri"},
   {"no": 51, "label": "3.2.1.2.Vadeli Döviz Satım İşlemleri"},
+  {"no": 1201, "label": "3.2.2.Diğer Vadeli Alım-Satım İşlemleri", "added": true},
   {"no": 52, "label": "3.2.2.Para ve Faiz Swap İşlemleri"},
   {"no": 53, "label": "3.2.2.1.Swap Para Alım İşlemleri"},
   {"no": 54, "label": "3.2.2.2.Swap Para Satım İşlemleri"},
@@ -626,8 +627,8 @@
   {"no": 419, "label": "TOPLAM NAKİT GİRİŞLERİ", "period": "cari"}]},
 {"id": "form-16", "name": "Likidite karşılama oranı özeti", "section": "Mali bünye", "source": "form", "period": "cari", "heading": ["Likidite karşılama oranı: (3 Aylık)", "Madde 13-Likidite Riski Yönetimi ve Likidite Karşılama Oranı ve Net İstikrarlı Fonlama Oranı", "YÜKSEK KALİTELİ LİKİT VARLIKLAR"], "sums": {"rows": false, "columns": false},
  "columns": [
-  {"no": 3, "title": "Dikkate Alınma Oranı Uygulanmış Toplam Değer TP+YP", "label": "Üst Sınır Uygulanmış Değerler", "tokens": ["degerl", "sinir", "ust", "uygula"]},
-  {"no": 4, "title": "Dikkate Alınma Oranı Uygulanmış Toplam Değer YP", "label": "Üst Sınır Uygulanmış Değerler", "tokens": ["degerl", "sinir", "ust", "uygula"]}],
+  {"no": 3, "title": "Dikkate Alınma Oranı Uygulanmış Toplam Değer TP+YP", "label": "Üst Sınır Uygulanmış Değerler TP+YP", "currency": "tp+yp", "tokens": ["degerl", "sinir", "ust", "uygula"]},
+  {"no": 4, "title": "Dikkate Alınma Oranı Uygulanmış Toplam Değer YP", "label": "Üst Sınır Uygulanmış Değerler YP", "currency": "yp", "tokens": ["degerl", "sinir", "ust", "uygula"]}],
  "rows": [
   {"no": 421, "label": "TOPLAM YÜKSEK KALİTELİ LİKİT VARLIKLAR STOKU", "period": "cari"},
   {"no": 422, "label": "TOPLAM NET NAKİT ÇIKIŞLARI", "period": "cari"},
@@ -663,8 +664,8 @@
   {"no": 451, "label": "TOPLAM NAKİT GİRİŞLERİ", "period": "onceki"}]},
 {"id": "form-18", "name": "Likidite karşılama oranı özeti", "section": "Mali bünye", "source": "form", "period": "onceki", "heading": ["Likidite karşılama oranı: (3 Aylık)", "YÜKSEK KALİTELİ LİKİT VARLIKLAR"], "sums": {"rows": false, "columns": false}, "prior_of": "form-16",
  "columns": [
-  {"no": 3, "title": "Dikkate Alınma Oranı Uygulanmış Toplam Değer TP+YP", "label": "Üst Sınır Uygulanmış Değerler", "tokens": ["degerl", "sinir", "ust", "uygula"]},
-  {"no": 4, "title": "Dikkate Alınma Oranı Uygulanmış Toplam Değer YP", "label": "Üst Sınır Uygulanmış Değerler", "tokens": ["degerl", "sinir", "ust", "uygula"]}],
+  {"no": 3, "title": "Dikkate Alınma Oranı Uygulanmış Toplam Değer TP+YP", "label": "Üst Sınır Uygulanmış Değerler TP+YP", "currency": "tp+yp", "tokens": ["degerl", "sinir", "ust", "uygula"]},
+  {"no": 4, "title": "Dikkate Alınma Oranı Uygulanmış Toplam Değer YP", "label": "Üst Sınır Uygulanmış Değerler YP", "currency": "yp", "tokens": ["degerl", "sinir", "ust", "uygula"]}],
  "rows": [
   {"no": 453, "label": "TOPLAM YÜKSEK KALİTELİ LİKİT VARLIKLAR STOKU", "period": "onceki"},
   {"no": 454, "label": "TOPLAM NET NAKİT ÇIKIŞLARI", "period": "onceki"},
@@ -3281,7 +3282,7 @@
   {"no": 16, "label": "Azınlık Payları", "period": "onceki", "optional": true},
   {"no": 17, "label": "Toplam Özkaynak (azınlık payları dahil)", "period": "onceki", "optional": true}],
  "rows": [
-  {"no": 12, "label": "I. Dönem Başı Bakiyesi"},
+  {"no": 12, "label": "I. Önceki Dönem Sonu Bakiyesi"},
   {"no": 13, "label": "II. TMS 8 Uyarınca Yapılan Düzeltmeler"},
   {"no": 14, "label": "2.1.Hataların Düzeltilmesinin Etkisi"},
   {"no": 15, "label": "2.2.Muhasebe Politikasında Yapılan Değişikliklerin Etkisi"},
@@ -3411,9 +3412,9 @@
   {"no": 9, "label": "Toplam", "period": "cari"}]},
 {"id": "ek-sektor-takip", "name": "Sektörlere göre takipteki krediler ve karşılıkları", "section": "Raporlardan öğrenilen", "source": "filings", "period": "cari", "heading": ["önemli sektörlere göre takipteki krediler alacak tutarı özel karşılık aktiften silinen tutar"], "sums": {"rows": false, "columns": false}, "extra": true, "hand": true,
  "columns": [
-  {"no": 1, "label": "Takipteki Krediler", "tokens": ["kredil", "takipt"], "period": "cari"},
-  {"no": 2, "label": "Özel Karşılık", "tokens": ["karsil", "ozel"], "period": "cari"},
-  {"no": 3, "label": "Aktiften Silinen Tutar", "tokens": ["aktift", "siline"], "optional": true, "period": "cari"}],
+  {"no": 1, "label": "Takipteki Krediler", "tokens": ["kredil", "takipt"], "period": "cari", "alias": "Takipteki Alacak Tutarı"},
+  {"no": 2, "label": "Özel Karşılık", "tokens": ["karsil", "ozel"], "period": "cari", "alias": "3. Aşama Karşılık"},
+  {"no": 3, "label": "Aktiften Silinen Tutar", "tokens": ["aktift", "siline"], "optional": true, "period": "cari", "alias": "Aktiften Silinen Tutar"}],
  "rows": [
   {"no": 0, "label": "Tarım", "period": "cari"},
   {"no": 1, "label": "Çiftçilik ve Hayvancılık", "period": "cari"},
@@ -3437,9 +3438,9 @@
   {"no": 19, "label": "Toplam", "period": "cari"}]},
 {"id": "ek-sektor-takip-onceki", "name": "Sektörlere göre takipteki krediler ve karşılıkları", "section": "Raporlardan öğrenilen", "source": "filings", "period": "onceki", "heading": ["önemli sektörlere göre takipteki krediler alacak tutarı özel karşılık aktiften silinen tutar"], "sums": {"rows": false, "columns": false}, "extra": true, "hand": true, "prior_of": "ek-sektor-takip",
  "columns": [
-  {"no": 1, "label": "Takipteki Krediler", "tokens": ["kredil", "takipt"], "period": "onceki"},
-  {"no": 2, "label": "Özel Karşılık", "tokens": ["karsil", "ozel"], "period": "onceki"},
-  {"no": 3, "label": "Aktiften Silinen Tutar", "tokens": ["aktift", "siline"], "optional": true, "period": "onceki"}],
+  {"no": 1, "label": "Takipteki Krediler", "tokens": ["kredil", "takipt"], "period": "onceki", "alias": "Takipteki Alacak Tutarı"},
+  {"no": 2, "label": "Özel Karşılık", "tokens": ["karsil", "ozel"], "period": "onceki", "alias": "3. Aşama Karşılık"},
+  {"no": 3, "label": "Aktiften Silinen Tutar", "tokens": ["aktift", "siline"], "optional": true, "period": "onceki", "alias": "Aktiften Silinen Tutar"}],
  "rows": [
   {"no": 0, "label": "Tarım", "period": "onceki"},
   {"no": 1, "label": "Çiftçilik ve Hayvancılık", "period": "onceki"},

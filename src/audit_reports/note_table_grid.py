@@ -16,6 +16,7 @@ import sqlite3
 
 from src.audit_reports.note_table_headers import (
     DASH,
+    MON,
     OUT,
     attrs,
     headerlike,
@@ -94,6 +95,41 @@ def _split_run_ons(lns: list[int], page: int, words: dict, cells: dict) -> None:
                 cells[page, ln].remove(cell)
                 have = {c for c, _, _, w in cells[page, ln] if _is_number(w) or w in DASH}
                 cells[page, ln] += [c for c in new if c[0] not in have]
+
+
+_TERM = re.compile(rf"(ay|aya|aylik|yillik|gunluk|ay[dl]a[nr]?|yil|yila|yil[dl]a[nr]?|gun|gune|gunden|hafta|{'|'.join(MON)})\W*$")
+
+
+def _numbers_in_names(lns: list[int], words: dict, cells: dict, page: int) -> None:
+    """Take out numbers that belong to a name: "Geçici Madde 4 hükümlerine tabi", "31 Aralık 2025", "14 Mevcut istikrarlı fon".
+
+    A row's own number goes only where the rows are numbered one after the other, and
+    stays when the row prints nothing else: it says that the row is there.
+    """
+    numbered: list[tuple[int, tuple]] = []
+    for ln in sorted(lns):
+        line = sorted(words.get(ln, []))
+        named = [w for w in line if re.search(r"[^\W\d_]{3}", w[2])]
+        for cell in list(cells[page, ln]):
+            _, x0, x1, v = cell
+            if x0 is None or not _is_number(v) or v % 1 or not (0 < v < 100 or 1990 < v < 2100):
+                continue
+            last = max((w for w in line if w[1] <= x0 + 1), default=None, key=lambda w: w[1])
+            following = min((w for w in line if w[0] >= x1 - 1), default=None, key=lambda w: w[0])
+            dated = v > 1990 and last is not None and low(last[2]) in MON and x0 - last[1] < 8
+            term = following is not None and following[0] - x1 < 8 and _TERM.match(low(following[2]))  # "6 Aydan Kısa"
+            if any(w[0] >= x1 - 1 for w in named) and not dated and not term:
+                if last is None and not any("%" in w[2] for w in line if w[0] < x1 and w[1] > x0) and v < 100:
+                    numbered.append((ln, cell))
+                    continue
+                dated = True
+            if dated or term:
+                cells[page, ln].remove(cell)
+    steps = sum(1 for (_, a), (_, b) in zip(numbered, numbered[1:]) if b[3] == a[3] + 1)
+    if steps >= 8 and steps >= 0.8 * (len(numbered) - 1):
+        for ln, cell in numbered:
+            if len(cells[page, ln]) > 1:
+                cells[page, ln].remove(cell)
 
 
 def _apart_signs(lns: list[int], page: int, words: dict, cells: dict) -> None:
@@ -509,6 +545,16 @@ def _apply_key(headers: dict, keys: list[dict[int, str]], end) -> None:
             head["cols"][k] = {**attrs(key[no], end), "period": period}
 
 
+def _names_without_figures(rows: list[dict]) -> None:
+    """ "Yurtiçinde yerleşik kişiler 27.396.911": the row's first figures belong to its cells, not to its name."""
+    for row in rows:
+        values = {abs(v) for v in row["cells"] or () if _is_number(v)}
+        while values and (m := re.search(r"\s+\(?-?(\d{1,3}(?:[.,]\d{3})+)\)?$", row["label"])):
+            if float(re.sub(r"[.,]", "", m[1])) not in values:
+                break
+            row["label"] = row["label"][: m.start()]
+
+
 def _name_variants(rows: list[dict]) -> None:
     """A row name may start up to three lines before its figures, or go on after them.
 
@@ -649,6 +695,7 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
             about = _subject_so_far(about, [lines[ln][0] for ln in sorted(lines) if done < ln < first])
             _split_run_ons(inside, page, words, cells)
             _apart_signs(inside, page, words, cells)
+            _numbers_in_names(inside, words, cells, page)
             logical = _logical_rows(lines, words, block, first, last)
             lead = _numbered_heading_lines(logical, lines, words)
             rows, spans, heading_lines = _block_rows(
@@ -658,6 +705,7 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
             headers = _headers(heading_lines, spans, lines, words, first, end)
             if keys:
                 _apply_key(headers, keys, end)
+            _names_without_figures(rows)
             _name_variants(rows)
             context = " ".join(lines[ln][0] for ln in above)
             if len(above) < 3 and done < min(lines):

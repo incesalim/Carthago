@@ -185,7 +185,8 @@ def main() -> int:
             good = [x for x in read if "failed" not in x]
             solo = [x for x in good if x["kind"] == "unconsolidated" and x["period"].endswith("Q4")]
             rest = [x["results"] for x in good if not any(x is y for y in solo)]
-            rules = L.prove(L.learn(T, [dict(bank=x["bank"], results=x["results"]) for x in solo]), T, rest)
+            new = L.learn(T, [dict(bank=x["bank"], results=x["results"]) for x in solo])
+            rules = L.prove(L.joined(new, L.load_rules(), T), T, rest)
             L.RULES.write_text(json.dumps(rules, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
         rules = L.load_rules()
         for _, filings in groupby(read, key=lambda x: x["bank"]):

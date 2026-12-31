@@ -22,7 +22,16 @@ from pathlib import Path
 from src.audit_reports import units
 from src.audit_reports.note_table_checks import compare_reports, table_status
 from src.audit_reports.note_table_grid import load_grids
-from src.audit_reports.note_table_validator import judge, page_reader, print_check, right_columns, turn_periods
+from src.audit_reports.note_table_validator import (
+    beside,
+    judge,
+    page_reader,
+    print_check,
+    right_cells,
+    right_columns,
+    right_period,
+    turn_periods,
+)
 from src.audit_reports.note_table_topics import layout_rows, topic
 from src.audit_reports.note_tables import PARTICIPATION_BANKS, READER_VERSION, _as_printed, _plain, read_tables
 
@@ -80,19 +89,23 @@ def read_checked(capture_db: str, pdf: str, bank: str, period: str, kind: str, T
     results = read_tables(T, G, bank in PARTICIPATION_BANKS)
     pages = page_reader(pdf)
     status, printed, taken = {}, {}, set()
+    for i in [i for i, r in results.items() if r["cells"]]:
+        right_period(pages, T, i, results, end)
     for i, r in results.items():
         if not r["cells"]:
             continue
         taken |= r["used"]
         status[i] = table_status(T[i], r)[0]
         by_order = T[i]["id"] == "form-22" or r.get("how") == ["sıra"]
-        for repair in (turn_periods if by_order else None, right_columns):
+        for repair in (turn_periods if by_order else None, right_columns, right_cells):
             better = repair and repair(pages, T[i], r, end)
             if better:
                 r.update(better)
                 status[i] = "B"
-        for (no, c), answers in print_check(pages, T[i], r, end).items():
+        seen: dict = {}
+        for (no, c), answers in print_check(pages, T[i], r, end, seen).items():
             printed[i, no, c] = answers
+        r["beside"] = beside(seen)
     other = [*_added_rows(T, results), *_unnamed_columns(T, G, results), *_as_printed(G, taken)]
     layouts = layout_rows(T)
     for block in other:

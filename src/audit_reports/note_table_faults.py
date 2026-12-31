@@ -75,10 +75,10 @@ def plant(kind: str, table: dict, results: dict[int, dict], i: int, rng: random.
             swaps = [{a: b, b: a} for a, b in zip(cols, cols[1:])]
         else:
             alike = lambda c: tuple(at[c][x] for x in ("currency", "bucket", "group", "weight", "total"))  # noqa: E731
-            swap = {
-                c: d for c in cols for d in cols
-                if alike(c) == alike(d) and {at[c]["period"], at[d]["period"]} == {"cari", "onceki"}
-            }
+            swap = {}  # "Dokuz Ay" and "Üç Ay" are alike in both periods: the first goes with the first
+            for c in cols:
+                one, other = ([d for d in cols if alike(d) == alike(c) and at[d]["period"] == p] for p in ("cari", "onceki"))
+                swap |= dict(zip(one, other)) | dict(zip(other, one)) if len(one) == len(other) else {}
             swaps = [swap] if len(swap) == len(cols) else []
             if not swaps and "twin" in table and results[table["twin"]]["cells"]:
                 j = table["twin"]

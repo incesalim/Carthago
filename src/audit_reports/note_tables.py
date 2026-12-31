@@ -23,6 +23,8 @@ bank did not print stays missing (`null`), a printed dash is 0.
 from __future__ import annotations
 
 import collections
+import functools
+import itertools
 import json
 import math
 import re
@@ -32,7 +34,7 @@ from src.audit_reports.note_table_grid import load_grids, subject_of
 from src.audit_reports.note_table_headers import attrs, low, sim, toks
 from src.audit_reports.statement_tables import read_statements
 
-READER_VERSION = "note-tables-4"
+READER_VERSION = "note-tables-5"
 CATALOGUE = Path(__file__).with_name("note_table_catalogue.json")
 _BOTH = ("cari", "onceki")
 PARTICIPATION_BANKS = frozenset("ALBRK KUVEYT TFKB ZIRAATK VAKIFK EMLAK HAYATK TOMK DUNYAK ADILK".split())
@@ -79,7 +81,7 @@ def _likeness(TB, rows, known=None, table_id="", way=None):
         if v not in known:
             known[v] = [max([sim(t[1], x) for x in v[:-1]]) for t in TB]
             for a, (_, name) in enumerate(TB) if table_id in _RENAMED and r["cells"] else ():
-                if any(is_other_name(table_id, name, x) for x in v[:-1]):
+                if _other_names(table_id, name) and any(is_other_name(table_id, name, x) for x in v[:-1]):
                     known[v][a] = max(known[v][a], 0.8)
         out.append(known[v])
     return list(zip(*out))
@@ -499,6 +501,9 @@ def _another_subject(whose: dict[str, int], rows: list[dict], first: int, last: 
     return any(above.get(pair, one) != one for pair, one in whose.items())
 
 
+_INSIDE = 0.5
+
+
 def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[dict]:
     """Every place in the filing where the row names of catalogue table B are printed."""
     size, found, known = B["size"], [], {}
@@ -527,6 +532,9 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                 header = g["headers"].get(first["header"])
                 text = (g["context"] if a0 == 0 else header["text"] if header else "") + " " + above
                 heading = hscore(B, text, weights)
+                if a0 == 0:  # the title may stand inside the block, over its first row of figures, among other words
+                    title = " ".join(r["label"] for r in itertools.takewhile(lambda r: r["cells"] is None, rows))
+                    heading = max(heading, _INSIDE * hscore(B, f"{text} {title}", weights))
                 if "karsi taraf kredi riski" in low(text[-260:]) and not counterparty and size > 8:
                     heading -= 0.4
                 like = _likeness(B["rows"], rows, known, B["id"])
@@ -660,18 +668,44 @@ def _assign(T: list[dict], G: list[dict], found: list[list[dict]], taken: set) -
                 if _free(x, used)
                 and (not current or x["start"] > current["start"] and x["page"] - current["page"] <= 4)
             ]
-            if below and current and below[0]["score"] >= current["score"] - 0.4:
-                x = min(
-                    (x for x in below if x["score"] >= below[0]["score"] - 0.06), key=lambda x: x["start"]
-                )
+            alike = [x for x in below if x["ok"] and _repeats(x, current)]  # "Önceki Dönem" may be all its heading
+            if current and (below and below[0]["score"] >= current["score"] - 0.4 or alike):
+                best = below if below[0]["score"] >= current["score"] - 0.4 else alike
+                x = min((x for x in best if x["score"] >= best[0]["score"] - 0.06), key=lambda x: x["start"])
                 chosen[i] = x
                 if _stands(T, i, chosen):
                     used |= x["used"]
+            elif current:
+                whole = current["used"].union(*(z["used"] for z in current.get("more", ())))
+                two = _one_up(T[T[i]["twin"]], current, found[T[i]["twin"]], found[i], used - whole)
+                if two:
+                    chosen[T[i]["twin"]], chosen[i] = two
+                    used = (used - whole) | two[0]["used"] | two[1]["used"]
+                    if T[i]["twin"] not in phase:
+                        _go_on(T[T[i]["twin"]], two[0], G, used)
         for i in sorted((i for i in phase if i in chosen), key=lambda i: chosen[i]["start"]):
             _go_on(T[i], chosen[i], G, taking := set(used))
             if _stands(T, i, chosen):
                 used |= taking
     return chosen, used
+
+
+def _one_up(B: dict, taken: dict, mine: list[dict], prior: list[dict], used: set) -> tuple[dict, dict] | None:
+    """The current table and its prior-period copy, when the copy was taken for the current table.
+
+    Nothing like the table stands below the one taken, but another one stands above it: EMLAK breaks
+    the current table over two blocks, so the prior one below it looks more complete.
+    """
+    above = [
+        x
+        for x in mine
+        if x["ok"] and x["start"] < taken["start"] and taken["page"] - x["page"] <= 2 and _free(x, used)
+        and not x["used"] & taken["used"] and x["score"] >= taken["score"] - 0.4 and _is_strong(x, B["size"])
+    ]
+    same = [x for x in prior if x["ok"] and x["used"] & taken["used"] and _free(x, used)]
+    if not above or not same:
+        return None
+    return max(above, key=lambda x: x["score"]), max(same, key=lambda x: x["score"])
 
 
 def _whole(x: dict) -> float:
@@ -750,15 +784,23 @@ def _extra_rows(x: dict, G: list[dict], used: set) -> list[dict]:
 
 # Other names of form rows, mostly the participation banks' words for deposits: (tables, form row, printed name)
 _FUNDS = r"(ozel cari|katilim fon|katilma hesap|toplanan fon)"
+_EQUITY_METHOD = re.compile(r"ozkaynak yontemine gore deger")
 OTHER_NAMES = [
     ({"form-10", "form-19", "form-23"}, "Bankalar Mevduatı", re.compile(rf"^bankalar.*{_FUNDS}|{_FUNDS}.*\bbankalar")),
+    ({"form-10"}, "Net Nazım Hesap Pozisyonu", re.compile(r"^net bilanco disi pozisyon")),
     ({"form-10"}, "Döviz Tevdiat Hesabı", re.compile(rf"^(diger )?{_FUNDS}")),
     ({"form-19", "form-23"}, "Diğer Mevduat", re.compile(rf"^(diger )?{_FUNDS}")),
     ({"form-10", "form-19", "form-23"}, "Krediler", re.compile(r"^(verilen )?krediler\b")),
-    ({"form-10", "form-19"}, "Verilen Krediler", re.compile(r"^(verilen )?krediler\b")),
+    ({"form-10", "form-11", "form-12", "form-19"}, "Verilen Krediler", re.compile(r"^(verilen )?krediler\b")),
     ({"form-10", "form-19"}, "Türev Finansal Araçlardan Alacak", re.compile(r"^turev finansal araclardan alacak")),
     ({"form-19"}, "Toplam Aktifler", re.compile(r"^toplam varliklar$")),
     ({"form-23"}, "Verilen Krediler", re.compile(r"^(verilen )?krediler\b")),
+    ({"stmt-assets"}, "4.1.1.Özkaynak Yöntemine Göre Muhasebeleştirilenler", _EQUITY_METHOD),
+    ({"stmt-assets"}, "4.3.1.Özkaynak Yöntemine Göre Muhasebeleştirilenler", _EQUITY_METHOD),
+    ({"form-02"}, "1.4.YASAL YEDEK AKÇELER (-)", re.compile(r"birinci tertip yasal yedek")),
+    ({"form-35", "form-35-onceki"}, "Toplam", re.compile(r"^toplam tuketici kredi")),
+    ({"form-71", "form-71-onceki"}, "Toplam", re.compile(r"^toplam gayrinakdi kredi")),
+    ({"ek-10", "ek-10-onceki"}, "Katılım Bankası", re.compile(r"^katilim bankalari")),
     ({"form-25"}, "TCMB", re.compile(r"^t\.? ?c\.? ?merkez bankasi")),
     ({"form-64"}, "BMV", re.compile(r"^bsmv\b|^banka(cilik)? ve sigorta muamele")),
     ({"ek-4", "ek-4-onceki"}, "Toplanan Fonlar", re.compile(r"^mevduat\b")),
@@ -777,12 +819,19 @@ OTHER_NAMES = [
 _RENAMED = set().union(*(tables for tables, *_ in OTHER_NAMES))
 
 
-def is_other_name(table_id: str, row: str, printed: str) -> bool:
-    """Is `printed` another name of a form row? The row is given by its name, or by how a long one begins."""
-    return any(
-        table_id in tables and (row == name or len(row) > len(name) + 12 and row.startswith(name)) and known.search(low(printed))
+@functools.lru_cache(None)
+def _other_names(table_id: str, row: str) -> tuple[re.Pattern, ...]:
+    """What else banks call a form row. The row is given by its name, or by how a long one begins."""
+    return tuple(
+        known
         for tables, name, known in OTHER_NAMES
+        if table_id in tables and (row == name or len(row) > len(name) + 12 and row.startswith(name))
     )
+
+
+def is_other_name(table_id: str, row: str, printed: str) -> bool:
+    """Is `printed` another name of a form row?"""
+    return any(known.search(low(printed)) for known in _other_names(table_id, row))
 
 
 def _settle(B: dict, r: dict) -> None:
