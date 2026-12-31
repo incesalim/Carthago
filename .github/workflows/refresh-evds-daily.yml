@@ -18,6 +18,11 @@ on:
         type: boolean
         required: false
         default: false
+      hours:
+        description: "Push rows written in the last N hours (2 = only this run's; the schedule uses 30)"
+        type: number
+        required: false
+        default: 30
 
 # Read-only — snapshot lives in R2 now, not in git.
 permissions:
@@ -94,10 +99,11 @@ jobs:
         if: steps.refresh.outputs.changed == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          HOURS: ${{ inputs.hours || 30 }}
         # 30h window — covers daily cadence with a 6h safety margin so a
         # late-publishing series doesn't get missed. Idempotent INSERT
         # OR REPLACE on (code, period_date).
-        run: python scripts/push_to_d1.py --table-set evds --hours 30
+        run: python scripts/push_to_d1.py --table-set evds --hours "$HOURS"
 
       - name: Upload new SQLite snapshot back to R2
         if: steps.refresh.outputs.changed == 'true'
