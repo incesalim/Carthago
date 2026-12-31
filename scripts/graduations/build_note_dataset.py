@@ -109,7 +109,7 @@ def main() -> int:
             f"{x['bank']} {x['period']} {x['kind']}: {read} tables, {sum(seen.values())} of {x['figures_printed']} printed"
             f" figures in the layout (proven {seen['proven']}, read {seen['read']}, doubtful {seen['doubtful']}), unit {x['unit']}"
         )
-        if args.excel:
+        if args.excel and read:
             name = f"{x['bank']}_{x['period']}_{x['kind']}.xlsx"
             D.write_excel(args.out / "excel" / x["period"] / name, T, x)
     for group, seen in total.items():

@@ -59,7 +59,7 @@ if they hold in the other reports; `--learn` repeats this.
 
 A cell the bank left empty has no row; a printed dash is 0.
 
-## Measured (133 reports of 38 banks, 2025Q4 and 2026Q3)
+## Measured (132 reports of 38 banks, 2025Q4 and 2026Q3)
 
 | | proven | read | doubtful |
 |---|---|---|---|
@@ -84,9 +84,9 @@ them the planted errors, the page check and the bank's next report are the test.
 ## Known gaps
 
 - `DENIZ` 2025Q4 solo (the file is a KAP cover page), `PASHA` 2025Q4 and `QNBFB`
-  2026Q3 solo: no usable PDF.
-- The equity statement is missing for ISCTR and for some COLENDI, ICBCT and
-  EMLAK reports.
+  2026Q3: no usable PDF.
+- The equity statement is missing in nine reports: all four of ISCTR, both
+  `AKBNK` 2026Q3, and one consolidated report each of EMLAK, ICBCT and TSKB.
 - `TEB` loans by risk class: two columns are shifted (`form-04`, `form-05`,
   columns 16 and 17).
 - About a third of the printed figures stand in tables, rows or columns the layout
