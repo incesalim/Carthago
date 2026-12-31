@@ -152,6 +152,21 @@ def test_only_a_changed_value_is_written(lane):
     assert conn.total_changes == before
 
 
+def test_binary_noise_is_not_stored(lane):
+    assert [T.tidy(v) for v in (8.799999999999999, 58.899999999999984, 0.0184430984228961, -0.0)] \
+        == [8.8, 58.9, 0.0184430984228961, 0.0]
+    conn, answers = lane
+    code, day = "TP.MEA.TOPLAM.TIG08", "2025-03-01"
+    conn.execute("UPDATE evds_series SET value=8.799999999999999 WHERE code=? AND period_date=?", (code, day))
+    answers[code][day] = 8.799999999999999
+    U.run(conn, "k")
+    assert stamped(conn) == [(code, day)]
+    assert conn.execute("SELECT value FROM evds_series WHERE code=? AND period_date=?", (code, day)).fetchone() == (8.8,)
+    before = conn.total_changes
+    U.run(conn, "k")
+    assert conn.total_changes == before
+
+
 def test_an_outage_is_one_line(lane, monkeypatch):
     conn, _ = lane
     assert len(T.CODES) > 1

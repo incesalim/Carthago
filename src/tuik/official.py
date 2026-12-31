@@ -124,6 +124,13 @@ def same(a: float | None, b: float | None) -> bool:
     return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-12)
 
 
+def tidy(v: float) -> float:
+    """8.8 for TÜİK's 8.799999999999999. A value that really has the digits
+    (the PPI levels do) is returned as it came."""
+    short = round(v, 10)
+    return short if math.isclose(v, short, rel_tol=1e-14, abs_tol=0) else v
+
+
 def same_scale(a: Series, b: Series) -> bool | None:
     """Whether two series are one index, over their last 24 shared months. None
     when too few are shared. Revisions stay well inside 5%; a rebase does not."""
