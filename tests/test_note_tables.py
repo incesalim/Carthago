@@ -1,0 +1,220 @@
+"""The footnote reader: a figure is accepted only under the heading the bank printed.
+
+What these pin: heading meaning (period, currency, bucket, group, weight),
+columns paired by heading and not by position, a swapped or contradicting
+heading never read as the standard order, null apart from a printed dash, the
+prior-period copy kept apart, rows the catalogue does not name kept as printed,
+and the publication status refusing a table whose total does not hold.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from src.audit_reports import note_table_checks as K
+from src.audit_reports import note_tables as N
+from src.audit_reports.note_table_headers import attrs, bucket, currency, headerlike, periodof
+
+END = (2025, 12)
+
+
+def grid(headings, rows, context="", page=1, period=None):
+    """One printed table: headings are column texts, rows are (label, cells)."""
+    cols = {i: attrs(t, END) for i, t in enumerate(headings)}
+    made = [dict(label=label, cells=cells, header=1, line=i, variants=(label,)) for i, (label, cells) in enumerate(rows)]
+    head = dict(cols=cols, period=period, text=" ".join(headings))
+    return dict(
+        page=page, block=1, n_cols=len(headings), rows=made, headers={1: head}, context=context, titled=True
+    )
+
+
+def table(columns, rows, heading, **more):
+    """One catalogue table, the way `load_catalogue` returns it."""
+    at = {i + 1: attrs(t, END) for i, t in enumerate(columns)}
+    named = {a["period"] for a in at.values()} & {"cari", "onceki"}
+    return {
+        "id": "t",
+        "name": heading,
+        "section": "Aktif dipnotları",
+        "period": None if len(named) == 2 else "cari",
+        "heading": [heading],
+        "at": at,
+        "cols": list(at),
+        "core": list(at),
+        "rows": list(enumerate(rows)),
+        "row_periods": [None if len(named) == 2 else "cari"] * len(rows),
+        "sums": {"rows": True, "columns": True},
+        **more,
+    }
+
+
+NAMES = ["Yurtiçi", "Yurtdışı", "Yurtdışı Merkez ve Şubeler", "Toplam"]
+TITLE = "Bankalar hesabına ilişkin bilgiler"
+BANKS = table(["Cari Dönem TP", "Cari Dönem YP", "Önceki Dönem TP", "Önceki Dönem YP"], NAMES, TITLE)
+
+
+def read_one(B, *grids):
+    return N.read_tables([B], list(grids), participation=False)[0]
+
+
+# ---------------------------------------------------------------- headings
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("1 Aya Kadar", "<30"),
+        ("3-12 Ay", "<360"),
+        ("1 Yıla Kadar", "<360"),
+        ("5 Yıl ve Üzeri", ">1800"),
+        ("Vadesiz", "vadesiz"),
+        ("Toplam", None),
+    ],
+)
+def test_bucket(text, expected):
+    assert bucket(text) == expected
+
+
+def test_currency_and_period():
+    assert currency("Cari Dönem YP") == "yp"
+    assert currency("Diğer YP") == "dyp"
+    assert periodof("31 Aralık 2024", END) == "onceki"
+    assert periodof("31 Aralık 2025", END) == "cari"
+    assert periodof("Cari Dönem Önceki Dönem", END) == "iki"
+
+
+def test_merged_group_heading_names_no_single_group():
+    assert attrs("III. Grup: Tahsil İmkanı Sınırlı")["group"] == "g3"
+    assert attrs("IV. Grup: Tahsili Şüpheli V. Grup: Zarar Niteliğindeki")["group"] is None
+
+
+def test_a_row_of_dashes_is_not_a_heading():
+    words = [(0, 20, "Diğer"), (100, 104, "-"), (150, 154, "-"), (200, 204, "-")]
+    assert not headerlike(words)
+    assert headerlike([(100, 110, "TP"), (150, 160, "YP"), (200, 210, "TP"), (250, 260, "YP")])
+
+
+# ---------------------------------------------------------------- columns
+ROWS = [("Yurtiçi", [10.0, 200.0, 30.0, 400.0]), ("Yurtdışı", [0.0, 7.0, None, 9.0])]
+ROWS += [("Yurtdışı Merkez ve Şubeler", [1.0, 1.0, 1.0, 1.0]), ("Toplam", [11.0, 208.0, 31.0, 410.0])]
+
+
+def test_reads_under_the_printed_heading():
+    heads = ["Cari Dönem TP", "Cari Dönem YP", "Önceki Dönem TP", "Önceki Dönem YP"]
+    r = read_one(BANKS, grid(heads, ROWS, TITLE))
+    assert r["why"] == "okundu"
+    assert [r["cells"][0, c] for c in (1, 2, 3, 4)] == [10, 200, 30, 400]
+    assert r["source"][0, 1] == (1, 0)
+
+
+def test_swapped_periods_follow_the_heading_not_the_position():
+    heads = ["Önceki Dönem TP", "Önceki Dönem YP", "Cari Dönem TP", "Cari Dönem YP"]
+    r = read_one(BANKS, grid(heads, ROWS, TITLE))
+    assert [r["cells"][0, c] for c in (1, 2, 3, 4)] == [30, 400, 10, 200]
+
+
+def test_a_contradicting_heading_is_not_read():
+    r = read_one(BANKS, grid(["1 Aya Kadar", "3 Aya Kadar", "6 Aya Kadar", "Toplam"], ROWS, TITLE))
+    assert r["cells"] == {}
+    assert r["why"] != "okundu"
+
+
+def test_missing_stays_missing_and_a_dash_is_zero():
+    heads = ["Cari Dönem TP", "Cari Dönem YP", "Önceki Dönem TP", "Önceki Dönem YP"]
+    r = read_one(BANKS, grid(heads, ROWS, TITLE))
+    assert (1, 3) not in r["cells"]
+    assert r["cells"][1, 1] == 0
+
+
+def test_other_column_is_not_a_risk_weight():
+    other, weight = attrs("Diğer"), attrs("%250")
+    assert N.conflict(other, weight)
+    assert not N.conflict(attrs("Diğerleri"), other)
+
+
+def test_unlabelled_columns_are_held_back():
+    r = read_one(BANKS, grid(["", "", "", ""], ROWS, TITLE))
+    status, reasons = K.table_status(BANKS, {**r, "cells": r["cells"] or {(0, 1): 1.0}})
+    assert status == "C" and "başlık doğrulanmadı" in reasons
+
+
+def test_prior_copy_is_the_table_printed_below():
+    current = table(["TP", "YP", "Toplam"], NAMES, TITLE)
+    prior = {**current, "id": "t-onceki", "twin": 0, "period": "onceki", "row_periods": ["onceki"] * 4}
+    rows = [(label, cells[:3]) for label, cells in ROWS]
+    later = [(label, [5.0, 6.0, 11.0]) for label in NAMES]
+    heads = ["TP", "YP", "Toplam"]
+    first = grid(heads, rows, TITLE + " Cari Dönem", period="cari")
+    second = grid(heads, later, TITLE + " Önceki Dönem", page=2, period="onceki")
+    r = N.read_tables([current, prior], [first, second], participation=False)
+    assert r[0]["page"] == 1 and r[1]["page"] == 2
+    assert r[1]["cells"][0, 3] == 11
+
+
+def test_rows_the_catalogue_does_not_name_are_kept():
+    heads = ["Cari Dönem TP", "Cari Dönem YP", "Önceki Dönem TP", "Önceki Dönem YP"]
+    rows = ROWS[:2] + [("Yatırım vekâleti", [3.0, 4.0, 5.0, 6.0])] + ROWS[2:]
+    r = read_one(BANKS, grid(heads, rows, TITLE))
+    assert [(e["after"], e["label"], e["values"][2]) for e in r["extra"]] == [(1, "Yatırım vekâleti", 4)]
+    assert all(label != "Yatırım vekâleti" for label in r["labels"].values())
+
+
+def test_participation_tables_are_not_sought_in_other_banks():
+    only = {**BANKS, "only": "K"}
+    heads = ["Cari Dönem TP", "Cari Dönem YP", "Önceki Dönem TP", "Önceki Dönem YP"]
+    g = grid(heads, ROWS, TITLE)
+    assert N.read_tables([only], [g], participation=False)[0]["cells"] == {}
+    assert N.read_tables([only], [g], participation=True)[0]["cells"]
+
+
+# ---------------------------------------------------------------- publication status
+def result(cells, **more):
+    return {"cells": cells, "how": ["başlık"], "coverage": 1.0, **more}
+
+
+SUMS = table(["TP", "YP", "Toplam"], ["A", "B", "Toplam"], "x")
+GOOD = {(0, 1): 1000.0, (0, 2): 500.0, (0, 3): 1500.0, (1, 1): 2000.0, (1, 2): 0.0, (1, 3): 2000.0}
+GOOD |= {(2, 1): 3000.0, (2, 2): 500.0, (2, 3): 3500.0}
+
+
+def test_status_a_needs_heading_and_totals():
+    assert K.table_status(SUMS, result(GOOD)) == ("A", [])
+
+
+def test_status_c_when_a_total_fails():
+    status, reasons = K.table_status(SUMS, result(GOOD | {(0, 3): 9000.0, (1, 3): 9000.0}))
+    assert status == "C" and "satır toplamı tutmuyor" in reasons
+
+
+def test_status_c_when_the_heading_is_unconfirmed_even_if_totals_hold():
+    status, reasons = K.table_status(SUMS, result(GOOD, how=["sıra"]))
+    assert status == "C" and reasons == ["başlık doğrulanmadı"]
+
+
+def test_status_b_without_a_total_to_test():
+    plain = table(["Cari Dönem", "Önceki Dönem"], ["A", "B"], "x")
+    assert K.table_status(plain, result({(0, 1): 5000.0, (1, 1): 7000.0})) == ("B", [])
+
+
+def test_next_report_in_millions_matches_with_rounding():
+    B = table(["Cari Dönem", "Önceki Dönem"], ["A", "B", "C"], "x")
+    before = {0: result({(0, 1): 1_234_567.0, (1, 1): 9_876_543.0, (2, 1): 5_000_000.0})}
+    after = {0: result({(0, 2): 1235.0, (1, 2): 9877.0, (2, 2): 6000.0})}
+    assert [x["same"] for x in K.compare_reports([B], before, after)] == [True, True, False]
+
+
+def test_flows_are_not_compared_across_reports():
+    B = table(["Cari Dönem", "Önceki Dönem"], ["Dönem Başı Bakiyesi", "Dönem Sonu"], "x")
+    assert K.prior_columns([B], 0) is None
+
+
+# ---------------------------------------------------------------- the catalogue itself
+def test_catalogue_is_consistent_and_holds_no_figures():
+    T = N.load_catalogue()
+    assert len({B["id"] for B in T}) == len(T)
+    for B in T:
+        assert B["name"] and B["rows"] and B["cols"], B["id"]
+        assert set(B["core"]) <= set(B["cols"])
+        assert len({no for no, _ in B["rows"]}) == len(B["rows"])
+        assert all(set(c) <= {"no", "label", "period", "currency", "bucket", "group", "weight", "total", "tokens", "optional"} for c in B["columns"])
+        if "twin" in B:
+            assert "twin" not in T[B["twin"]]
+    assert sum(B.get("only") == "K" for B in T) >= 3
