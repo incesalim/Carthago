@@ -89,7 +89,7 @@ ended hand-binding a new quarter bank by bank.
 | **Franchise (annual reports)** | `src/faaliyet/` | Python — Faaliyet Raporu PDFs → `faaliyet_franchise`, `faaliyet_extractions` |
 | **Non-bank lenders** | `src/nonbank/` | Python — BDDK non-bank monthly bulletin → `nonbank_balance_sheet` |
 | **Advertised rates** | `src/rates/` | Python — doviz.com (loans) + hangikredi (deposits) → `bank_advertised_rates`; the only **per-bank** rate source (EVDS/BDDK publish rates at sector level only) |
-| **TÜİK tables** | `src/tuik/` | Python — veriportali cookie-session → `.xls` downloads (series EVDS lacks) |
+| **TÜİK** | `src/tuik/` | Python — keyed SDMX service (CPI, core, domestic PPI, labour, industrial production, unit values, CPI contributions; EVDS is the check and the fallback) and veriportali `.xls` downloads (series EVDS lacks) |
 | **Audit-report extraction** | `src/audit_reports/` | **PyMuPDF (fitz) only** for every lane — pdfplumber was removed entirely on 2026-07-15 (the frozen BS/P&L `extractor.py`, `profiler.py`, and `src/faaliyet/extractor.py`, the last holdouts, moved to `_fitz_page_text`, a strict superset of the old pdfplumber layout-repair). `_fitz_page_text` is the single text reader; don't add another PDF engine. See `docs/AUDIT_EXTRACTION_GUIDE.md` |
 | **R2 wrapper** | `src/audit_reports/r2_storage.py` | boto3 against S3-compatible R2 |
 | **D1 sync** | `scripts/push_to_d1.py` | incremental push via wrangler. Audit lanes pass `--table-set audit` — the table list is derived from `src/audit_reports/registry.py`, never hand-written (a hand-written copy is what silently kept `bank_audit_fx_position`/`_repricing` out of D1) |
@@ -291,7 +291,8 @@ workflow downloads; only `bank_audit_document_manifest` — one row per filing �
 reaches D1.
 
 **`probe-tuik-sdmx.yml`** (dispatch-only) — prints what TÜİK's keyed SDMX
-service holds, beside EVDS, to the log; writes nothing.
+service holds, beside EVDS, to the log, or rehearses the refresh step on a copy
+of the snapshot; writes nothing.
 
 **`measure-free-provision.yml`** (dispatch-only) — the same read-only posture,
 aimed at one extractor. It downloads every audit PDF from R2, re-runs

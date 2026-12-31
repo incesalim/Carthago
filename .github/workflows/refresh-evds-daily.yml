@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       tuik:
-        description: "Also read TÜİK's tables (normally Saturday's full refresh does)"
+        description: "Also read TÜİK's series and tables (normally Saturday's full refresh does)"
         type: boolean
         required: false
         default: false
@@ -74,6 +74,7 @@ jobs:
         id: refresh
         env:
           EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
+          TUIK_API_KEY: ${{ secrets.TUIK_API_KEY }}
         run: |
           python scripts/refresh.py \
             --skip-monthly --skip-weekly --skip-nonbank --skip-tbb --skip-tkbb \

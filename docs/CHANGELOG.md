@@ -6,6 +6,21 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-31 — 38 macro series read from TÜİK itself, EVDS as the second witness
+
+Salim chose this after the comparison in [METRICS.md](METRICS.md) (§14): EVDS
+withdrew 17 of these codes in December and holds an older industrial production
+vintage for 12 months of 2021 and 2022.
+
+- `scripts/update_tuik_series.py` writes CPI, core, domestic PPI, labour,
+  industrial production and unit values from TÜİK's keyed service under their
+  EVDS codes. `evds_scraper` skips them, so there is one writer.
+- Values that differ only in the printed digits are not written. On the
+  comparison data the switch changes 12 rows and adds 286 (CPI contributions).
+- An outage is one line in the alert; months not held yet then come from EVDS.
+- `probe-tuik-sdmx.yml` gained `rehearse`: the refresh step on a copy of the
+  snapshot, counting rows, writing nothing.
+
 ### 2026-12-31 — The statement and footnote dataset runs over every report since 2022
 
 Salim approved one run over the full history, stored in R2 (no D1, no site).

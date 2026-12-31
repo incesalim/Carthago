@@ -18,6 +18,7 @@ from typing import NamedTuple
 # EVDS HTTP client lives alongside this file
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from src.scrapers import evds_client as evds  # noqa: E402
+from src.tuik.official import CODES as FROM_TUIK  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 DB = ROOT / "data" / "bddk_data.db"
@@ -559,7 +560,11 @@ def update_all(start: str = "01-01-2018",
     finally:
         conn.close()
 
-    selected = [s for s in SERIES if frequencies is None or s.freq in frequencies]
+    # TÜİK's own series keep their entry above (label, category) but are written
+    # by scripts/update_tuik_series.py. Two writers would undo each other weekly:
+    # EVDS holds older values for some months, and each swap bills in D1.
+    selected = [s for s in SERIES
+                if (frequencies is None or s.freq in frequencies) and s.code not in FROM_TUIK]
     counts: dict[str, int] = {}
     for s in selected:
         try:
