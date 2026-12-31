@@ -22,9 +22,10 @@ STRUCTURE = """<m:Structure xmlns:m="m" xmlns:s="s" xmlns:c="c">
 
 
 class Reply:
-    def __init__(self, status, body=None, text=""):
+    def __init__(self, status, body=None, text="", kind="application/vnd.sdmx.data+csv"):
         self.status_code, self._body, self.text = status, body, text
         self.content = text.encode()
+        self.headers = {"content-type": kind}
 
     def json(self):
         if self._body is None:
@@ -75,4 +76,13 @@ def test_expired_token_is_renewed_once(monkeypatch):
     assert api.data(flow, "M.TR", start="2026-01") == [{"A": "1", "B": "2"}]
     method, url, kw = sent[-1]
     assert url.endswith("/data/TR,DF_X,1.1/M.TR")
-    assert kw["params"] == {"format": "SDMX-CSV", "startPeriod": "2026-01"}
+    assert kw["params"] == {"startPeriod": "2026-01"}
+    assert kw["headers"] == {"Authorization": "Bearer T", "Accept": sdmx.CSV}
+
+
+def test_xml_answer_to_a_csv_request_is_an_error_not_an_empty_result(monkeypatch):
+    ok = {"access_token": "T", "expires_in": 300}
+    api, _ = client(monkeypatch, [
+        Reply(200, ok), Reply(200, text="<m:GenericData/>", kind="application/xml")])
+    with pytest.raises(sdmx.SdmxError, match="got application/xml"):
+        api.data(sdmx.Flow("DF_X", "1.1", "", "", "", ""))
