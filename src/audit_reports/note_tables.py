@@ -30,8 +30,9 @@ from pathlib import Path
 
 from src.audit_reports.note_table_grid import load_grids
 from src.audit_reports.note_table_headers import attrs, low, sim, toks
+from src.audit_reports.statement_tables import read_statements
 
-READER_VERSION = "note-tables-2"
+READER_VERSION = "note-tables-3"
 CATALOGUE = Path(__file__).with_name("note_table_catalogue.json")
 PARTICIPATION_BANKS = frozenset("ALBRK KUVEYT TFKB ZIRAATK VAKIFK EMLAK HAYATK TOMK DUNYAK ADILK".split())
 
@@ -54,6 +55,10 @@ def load_catalogue(path: Path = CATALOGUE) -> list[dict]:
         t["cols"] = [c["no"] for c in t["columns"]]
         t["core"] = [c["no"] for c in t["columns"] if not c.get("optional")]
         t["row_periods"] = [r.get("period") for r in t["rows"]]
+        t["ratios"] = {  # percentages and per-share figures: never scaled, and the only ones with decimals
+            "columns": {c["no"] for c in t["columns"] if c.get("measure") == "ratio"},
+            "rows": {r["no"] for r in t["rows"] if r.get("measure") == "ratio"},
+        }
         t["rows"] = [(r["no"], r["label"]) for r in t["rows"]]
         if "prior_of" in t:
             t["twin"] = index[t["prior_of"]]
@@ -455,10 +460,10 @@ def _pick(found: list[dict], used: set) -> dict | None:
     return max((x for x in near if x["start"] == start), key=lambda x: x["score"])
 
 
-def _assign(T: list[dict], found: list[list[dict]]) -> tuple[dict[int, dict], set]:
+def _assign(T: list[dict], found: list[list[dict]], taken: set) -> tuple[dict[int, dict], set]:
     """Give each printed row to one catalogue table: best match first, form tables before learned ones."""
     chosen: dict[int, dict] = {}
-    used: set = set()
+    used: set = set(taken)
     for learned in (False, True):
         phase = [i for i, B in enumerate(T) if bool(B.get("extra")) == learned]
         open_ = [i for i in phase if "twin" not in T[i]]
@@ -530,8 +535,53 @@ def _extra_rows(x: dict, G: list[dict], used: set) -> list[dict]:
             c: r["cells"][j] for c, j in columns.items() if j < len(r["cells"]) and r["cells"][j] is not None
         }
         if values:
-            out.append(dict(after=after, label=r["label"], values=values, page=G[r["grid"]]["page"]))
+            out.append(dict(after=after, label=r["label"], values=values, page=G[r["grid"]]["page"], line=r["line"]))
     return out
+
+
+# Other names of form rows, mostly the participation banks' words for deposits: (tables, form row, printed name)
+_FUNDS = r"(ozel cari|katilim fon|katilma hesap|toplanan fon)"
+OTHER_NAMES = [
+    ({"form-10", "form-19", "form-23"}, "Bankalar Mevduatı", re.compile(rf"^bankalar.*{_FUNDS}|{_FUNDS}.*\bbankalar")),
+    ({"form-10"}, "Döviz Tevdiat Hesabı", re.compile(rf"^(diger )?{_FUNDS}")),
+    ({"form-19", "form-23"}, "Diğer Mevduat", re.compile(rf"^(diger )?{_FUNDS}")),
+    ({"form-10", "form-19", "form-23"}, "Krediler", re.compile(r"^(verilen )?krediler\b")),
+    ({"form-10", "form-19"}, "Verilen Krediler", re.compile(r"^(verilen )?krediler\b")),
+    ({"form-10", "form-19"}, "Türev Finansal Araçlardan Alacak", re.compile(r"^turev finansal araclardan alacak")),
+    ({"form-19"}, "Toplam Aktifler", re.compile(r"^toplam varliklar$")),
+    ({"form-23"}, "Verilen Krediler", re.compile(r"^(verilen )?krediler\b")),
+    ({"form-25"}, "TCMB", re.compile(r"^t\.? ?c\.? ?merkez bankasi")),
+    ({"form-64"}, "BMV", re.compile(r"^bsmv\b|^banka(cilik)? ve sigorta muamele")),
+    ({"ek-4", "ek-4-onceki"}, "Toplanan Fonlar", re.compile(r"^mevduat\b")),
+]
+
+
+def is_other_name(table_id: str, row: str, printed: str) -> bool:
+    return any(table_id in tables and row == name and known.search(low(printed)) for tables, name, known in OTHER_NAMES)
+
+
+def _settle(B: dict, r: dict) -> None:
+    """Put a bank's own row under the form row it is another name of, if that row is empty and in the right place."""
+    form = B["rows"]
+    filled = {no for no, _ in r["cells"]}
+    left, last = [], -1
+    for e in r["extra"]:
+        after = max(last, -1 if e["after"] is None else e["after"])
+        room = []
+        for a in range(after + 1, len(form)):
+            if form[a][0] in filled:
+                break
+            room.append(a)
+        at = next((a for a in room if is_other_name(B["id"], form[a][1], e["label"])), None)
+        if at is None:
+            left.append(e)
+            continue
+        no, last = form[at][0], at
+        filled.add(no)
+        r["labels"][no] = e["label"]
+        for c, v in e["values"].items():
+            r["cells"][no, c], r["source"][no, c] = v, (e["page"], e["line"])
+    r["extra"] = left
 
 
 def read_tables(T: list[dict], G: list[dict], participation: bool) -> dict[int, dict]:
@@ -544,10 +594,16 @@ def read_tables(T: list[dict], G: list[dict], participation: bool) -> dict[int, 
     weights = idf(T)
     segments = [_segments(g) for g in G]
     side = "K" if participation else "M"
-    found = [_candidates(B, G, segments, weights) if B.get("only", side) == side else [] for B in T]
-    chosen, used = _assign(T, found)
-    out: dict[int, dict] = {}
+    out = read_statements(T, G)  # the main statements first: their rows are not footnotes
+    statement_rows = {at for r in out.values() for at in r.get("used", ())}
+    found = [
+        _candidates(B, G, segments, weights) if B.get("only", side) == side and i not in out else []
+        for i, B in enumerate(T)
+    ]
+    chosen, used = _assign(T, found, statement_rows)
     for i, B in enumerate(T):
+        if i in out:
+            continue
         x = chosen.get(i)
         if not x:
             out[i] = dict(why="bulunamadı", cells={})
@@ -608,6 +664,7 @@ def read_tables(T: list[dict], G: list[dict], participation: bool) -> dict[int, 
                         r["cells"][no, c] = v
                         r["source"][no, c] = (G[row["grid"]]["page"], row["line"])
             r["extra"] += _extra_rows(z, G, used)
+        _settle(B, r)
     return out
 
 

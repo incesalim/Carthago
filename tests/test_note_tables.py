@@ -249,7 +249,18 @@ def test_catalogue_is_consistent_and_holds_no_figures():
         assert B["name"] and B["rows"] and B["cols"], B["id"]
         assert set(B["core"]) <= set(B["cols"])
         assert len({no for no, _ in B["rows"]}) == len(B["rows"])
-        assert all(set(c) <= {"no", "label", "period", "currency", "bucket", "group", "weight", "total", "tokens", "optional"} for c in B["columns"])
+        assert all(set(c) <= {"no", "label", "period", "currency", "bucket", "group", "weight", "total", "tokens", "optional", "measure", "title", "alias"} for c in B["columns"])
         if "twin" in B:
             assert "twin" not in T[B["twin"]]
     assert sum(B.get("only") == "K" for B in T) >= 3
+
+
+def test_a_participation_banks_name_for_deposits_fills_the_form_row():
+    B = {**table(COLS := ["EURO", "Toplam"], ["Bankalar", "Bankalar Mevduatı", "Döviz Tevdiat Hesabı", "Toplam"], "Kur riski"), "id": "form-10"}
+    row = lambda after, label, v: dict(after=after, label=label, values={1: v, 2: v}, page=5, line=9)  # noqa: E731
+    r = result({(0, 1): 1.0, (3, 1): 9.0})
+    r["labels"], r["source"] = {}, {}
+    r["extra"] = [row(0, "Bankalar katılım fonu", 2.0), row(0, "Katılım fonu YP", 3.0), row(3, "Mevduat", 4.0)]
+    N._settle(B, r)
+    assert r["cells"][1, 1] == 2 and r["cells"][2, 2] == 3 and r["source"][1, 1] == (5, 9)
+    assert [e["label"] for e in r["extra"]] == ["Mevduat"] and len(COLS) == 2

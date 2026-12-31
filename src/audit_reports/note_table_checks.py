@@ -186,17 +186,21 @@ def compare_reports(T: list[dict], year_end: dict[int, dict], later: dict[int, d
         j, columns = target
         shift = T[j]["rows"][0][0] - B["rows"][0][0]
         for (no, c), v in year_end[i]["cells"].items():
-            w = later[j]["cells"].get((no + shift, columns[c])) if c in columns else None
+            there = (no + shift, columns.get(c))
+            w = later[j]["cells"].get(there)
             if w is not None and (v or w):
-                pairs.append((i, no, c, abs(v), abs(w)))
+                pairs.append((i, no, c, abs(v), abs(w), j, *there))
 
     def same(v, w, scale):
         return abs(v - w * scale) <= (1.01 if scale == 1 else 5 * scale) or v < 2000 and abs(v - w) < 0.011
 
-    scale = max((1, 1000), key=lambda s: sum(same(v, w, s) for *_, v, w in pairs if v and w))
+    scale = max((1, 1000), key=lambda s: sum(same(p[3], p[4], s) for p in pairs if p[3] and p[4]))
     return [
-        dict(table=T[i]["id"], row=no, column=c, year_end=v, later=w * scale, same=same(v, w, scale))
-        for i, no, c, v, w in pairs
+        dict(
+            table=T[i]["id"], row=no, column=c, year_end=v, later=w * scale, same=same(v, w, scale),
+            here=(i, no, c), there=there,
+        )
+        for i, no, c, v, w, *there in pairs
     ]
 
 
