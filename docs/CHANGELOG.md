@@ -6,6 +6,19 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-31 — The statement and footnote dataset runs over every report since 2022
+
+Salim approved one run over the full history, stored in R2 (no D1, no site).
+
+- `build-report-dataset.yml` (manual): capture ledger and PDFs from R2, one
+  checked SQLite file and a zip of workbooks per year to `state/report-tables/`.
+- `build_note_dataset.py --from-r2` works bank by bank, so a bank's reports
+  confirm each other; an unreadable PDF is reported and does not stop the run.
+  A summary by period closes the log.
+- Tested on 46 solo reports of 2022Q1 to 2026Q2 that the rules never saw:
+  verdict shares as in the first run; of 132,133 errors planted in 20 of them
+  97.3% are caught and 0.20% stay `proven`.
+
 ### 2026-12-31 — Statements and footnotes as one dataset, a verdict for every figure (not published)
 
 Salim's goal: statements and footnotes in the layout of the forms, taken

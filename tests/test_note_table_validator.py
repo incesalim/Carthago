@@ -177,6 +177,15 @@ def test_amounts_are_thousand_tl_ratios_as_printed_and_null_is_not_zero(tmp_path
     assert con.execute("select count(*) from report_figures_named").fetchone()[0] == 15
 
 
+def test_summary_counts_the_later_reports_agreement(tmp_path):
+    x = filing(table(), result())
+    x["verdicts"][0, 0, 1] = ("proven", {"report"}, set())
+    x["verdicts"][0, 0, 2] = ("read", set(), {"report"})
+    D.write_sqlite(tmp_path / "d.db", [table()], [x])
+    (line,) = D.summary(tmp_path / "d.db")
+    assert "1 filings" in line and "later report agrees on 50.0% of 2" in line
+
+
 def test_an_unknown_unit_gives_no_amount(tmp_path):
     D.write_sqlite(tmp_path / "d.db", [table()], [filing(table(), result(), unit=None)])
     con = sqlite3.connect(tmp_path / "d.db")
@@ -214,3 +223,12 @@ def test_committed_rules_name_known_tables_and_rows():
         rows = {no for no, _ in T[name]["rows"]}
         assert all({x["total"], *x["parts"]} <= rows for x in r.get("down", ()))
         assert all({x["total"], *x["parts"]} <= set(T[name]["cols"]) for x in r.get("across", ()))
+
+
+def test_a_report_that_cannot_be_read_does_not_stop_the_run(tmp_path, capsys):
+    from scripts.graduations import build_note_dataset as B
+
+    lost = B.read_one((tmp_path / "none.db", tmp_path / "none.pdf", "AKBNK", "2026Q3", "unconsolidated", None))
+    assert "failed" in lost
+    assert B.finish([lost, filing(table(), result())], [table()], RULES, tmp_path, excel=False) == 1
+    assert "FAILED" in capsys.readouterr().out
