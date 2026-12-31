@@ -31,6 +31,7 @@ banks' reports and keeps only those that hold for nearly all of them.
 from __future__ import annotations
 
 import collections
+import itertools
 import math
 import re
 
@@ -38,7 +39,7 @@ from src.audit_reports.note_table_headers import MON, PAST, attrs, low, sim
 from src.audit_reports.note_tables import is_other_name
 
 DASHES = frozenset("-–—―−") | {"--", "-,-", "-.-"}
-_NUMBER = re.compile(r"^[(\-–−+%]*\d[\d.,]*\)?[%*]*$")
+_NUMBER = re.compile(r"^(?!\(\d{1,2}(\.\d{1,2})*\.\)$|\(\d{1,2}(\.\d{1,2}){2,}\)$)[(\-–−+%]*\d[\d.,]*\)?[%*]*$")  # not "(5.1.2.)"
 
 VERDICTS = ("proven", "read", "doubtful")
 
@@ -109,6 +110,8 @@ _SAME = (
     (r"\byurt (ici|disi)", r"yurt\1"),
     (r"mevduat\w*\s*/\s*katilim fon\w*", "mevduat"),
     (r"\b(katilim|toplanan) fon\w*", "mevduat"),
+    (r"\([ivx+\s.…]+\)", " "),  # "(III+IV+…...+X+XI)"
+    (r"\bsarta bagli olan\b", " "),  # "Şarta Bağlı Olan ve Olmayan Alacaklar"
     (r"\(sadece karsilik ayir[^)]*\)", ""),  # the form tells the bank which rows to fill in; no bank prints it
 )
 
@@ -118,6 +121,12 @@ def _words(text: str) -> frozenset[str]:
     for written, meant in _SAME:  # participation banks collect "katılım fonu" where the form says "mevduat"
         text = re.sub(written, meant, text)
     return frozenset(w[:6] for w in re.findall(r"[a-z]{2,}", text))
+
+
+def _shared(name: frozenset, printed: frozenset, short: frozenset) -> int:
+    """Words of a row's name that a line prints; "Tic. Kur." is printed as "Ticari Kuruluşlar"."""
+    left = printed - name
+    return len(name & printed) + sum(any(y.startswith(x) for y in left) for x in name & short if x not in printed)
 
 
 def _turn(page, x, y):
@@ -174,6 +183,7 @@ def _rows_agree(page: Page, lines: dict[int, int], names: dict[int, str]) -> dic
     would speak for both.
     """
     words = {no: _words(name) for no, name in names.items()}
+    short = {no: frozenset(re.findall(r"\b([a-z]{2,5})\.", low(name))) for no, name in names.items()}
     out: dict[int, bool] = {}
     ties = []
     ways: list[dict[int, dict[int, float]]] = [{}, {}, {}]
@@ -189,7 +199,9 @@ def _rows_agree(page: Page, lines: dict[int, int], names: dict[int, str]) -> dic
             below.append(below[-1] | page.lines[j]["tokens"])
         for way, printed in zip(ways, (above, below, [above[0], *(a | b for a in above[1:2] for b in below[1:2])])):
             way[no] = {
-                m: max((2 * len(w & t) / (len(w) + len(t)) for t in printed if t), default=0.0) for m, w in words.items() if w
+                m: max((2 * _shared(w, t, short[m]) / (len(w) + len(t)) for t in printed if t), default=0.0)
+                for m, w in words.items()
+                if w
             }
     sense = [sum(max(fit.values(), default=0.0) for fit in way.values()) for way in ways]
     fits = [way for way, s in zip(ways, sense) if s >= max(sense) - 0.02 * len(lines)]
@@ -219,20 +231,25 @@ def _above(page: Page, top: int, right: list[float], most_rows: int = 999):
 
     Rows of the same columns are passed over (a table may print its prior period
     under the current one without repeating the names), at most `most_rows` of them;
-    rows of another table end the search. `right` holds the right edges of the columns.
+    a bank that leaves empty cells blank prints fewer figures than columns, each at the
+    edge of one. Rows of another table end the search. `right` holds the right edges of the columns.
     """
     seen = 0
+    edges = sorted(right)
+    close = max(3.0, min(9.0, min((b - a for a, b in zip(edges, edges[1:])), default=0) / 5))  # figures may stand centred
     for k in range(top - 1, -1, -1):
         line = page.lines[k]
         words = line["words"]
         if _is_row(words):
             hits = sum(any(abs(f[1] - x) < 9 for f in line["figures"]) for x in right)
+            blank = len(right) >= 4 and all(any(abs(f[1] - x) < close for x in right) for f in line["figures"])
             most_rows -= 1
-            if most_rows < 0 or hits < 0.6 * len(right) or len(line["figures"]) > len(right) + 2:
+            spare = sum(f[1] > min(right) - 30 for f in line["figures"]) > len(right) + 2 and hits < len(right)
+            if most_rows < 0 or hits < 0.6 * len(right) and not blank or spare:
                 return
             continue
-        seen += 1
-        if seen > 16:
+        seen += words[-1][1] > min(right) - 60  # row names printed over several lines do not count
+        if seen > 24:
             return
         yield words
 
@@ -272,7 +289,7 @@ def _marks_agree(lines, kind: str, mine: list[tuple[int, str]], end) -> dict[int
     """
     for words in lines:
         marks = _period_marks(words, end) if kind == "period" else _currency_marks(words)
-        if not marks or _OUTLINE_ROW.match(words[0][2]):
+        if not marks or _OUTLINE_ROW.match(words[0][2]) and len(set(marks)) < 2:
             continue
         if len(set(marks)) > 1 and len({p for _, p in mine}) == 1:
             return {}  # only one side of the table is here: the order cannot tell which
@@ -325,8 +342,10 @@ def _over_columns(words: list[tuple], middle: list[float]) -> list[list[int]]:
     if 1 < len(phrases) <= n and n % len(phrases) == 0:
         size = n // len(phrases)
         groups = [list(range(g * size, (g + 1) * size)) for g in range(len(phrases))]
-        reach = [abs((p[0][0] + p[-1][1]) / 2 - sum(middle[i] for i in g) / size) for p, g in zip(phrases, groups)]
-        if max(reach) < max(0.75 * space * size, 22):
+        centre = [(p[0][0] + p[-1][1]) / 2 for p in phrases]
+        reach = [abs(x - sum(middle[i] for i in g) / size) for x, g in zip(centre, groups)]
+        single = [min(abs(x - m) for m in middle) for x in centre]  # "1 Aya" and "5 yıl ve" over one column each
+        if max(reach) < max(0.75 * space * size, 22) and (size == 1 or sum(reach) <= 2 * sum(single)):
             return [g for p, g in zip(phrases, groups) for _ in p]
     out = []
 
@@ -337,6 +356,18 @@ def _over_columns(words: list[tuple], middle: list[float]) -> list[list[int]]:
         return i, abs(middle[i] - (x0 + x1) / 2), apart
 
     for p in phrases:
+        x0, x1 = p[0][0], p[-1][1]
+        pair = next(
+            (
+                [i, i + 1]
+                for i, (a, b) in enumerate(zip(middle, middle[1:]))
+                if abs((x0 + x1) / 2 - (a + b) / 2) < 0.2 * (b - a) and 0.8 <= (x1 - x0) / (b - a) <= 1.4
+            ),
+            None,
+        )
+        if pair:  # "önce alacak tutarı" stands over the two columns of its group
+            out += [pair] * len(p)
+            continue
         whole = p[-1][1] - p[0][0] <= near(p[0][0], p[-1][1])[2]
         for w in p:
             i, off, apart = near(p[0][0], p[-1][1]) if whole else near(w[0], w[1])
@@ -349,10 +380,14 @@ _CURRENCIES = {"tp": "tp", "tl": "tp", "yp": "yp", "tp+yp": "tp+yp", "tl+yp": "t
 
 def _facts(text: str, end: tuple[int, int], base: dict | None = None) -> dict:
     """What a column name says, printed or in the form: period, currency, term, weight, and its words."""
+    text = re.sub(r"(?<=[^\W\d_])- (?=[^\W\d_])", "", text)  # "Dağıtıla- mayan"
     text = PAST.sub("onceki donem", low(text)) if PAST.search(low(text)) else text
     a = base or attrs(text)
     plain = [low(t).strip("().,:*-–") for t in text.split()]
     money = [_CURRENCIES[t] for t in plain if t in _CURRENCIES] or [a["currency"]]
+    coin = re.search(r"\b(euro|avro|eur\b|usd\b|dolar|yen\b)", low(text))  # "ABD Doları %": the rate paid in dollars
+    if coin:
+        money = [{"euro": "eur", "avro": "eur", "eur": "eur", "yen": "yen"}.get(coin[1], "usd")]
     period = [t for t in plain if t in ("cari", "onceki")]
     words = {w[:9] for w in re.findall(r"[a-z]{2,}", low(text))} - {"cari", "onceki", "donem", "tp", "yp", "tl"}
     span = "quarter" if re.search(r"\b(uc|3) ay", low(text)) else None
@@ -378,30 +413,36 @@ def _columns_agree(
     legend: dict,
     marks: dict[int, dict],
     end,
+    alike: set[tuple[int, int]] = frozenset(),
 ) -> tuple[dict[int, bool], dict[int, int | None]]:
     """Column -> does the page name it? True when no exchange with another column fits the headings as well.
 
     `middle` is where each column's figures stand (keys below zero: printed columns
     the reader has no name for) and `right` where they end. `columns` holds what the
     form calls each column, `legend` the names of columns headed by a number only,
-    `marks` what the order of the headings already settled (`_headings_agree`).
+    `marks` what the order of the headings already settled (`_headings_agree`),
+    `alike` the pairs of columns that print the same figures in every row: to
+    exchange those changes nothing ("Toplam Özkaynak" with and without minorities).
     The second answer says which printed column fits a form column clearly better
     than the one the reader took: {form column: key in `middle`}, None when the page
     prints no such column.
     """
     order = sorted(middle, key=middle.get)
-    if len(order) < 2:
-        return {}, {}
+    if len(order) < 2:  # the page prints no other column to confuse it with
+        return {c: True for c in order if c in columns and False not in marks.get(c, {}).values()}, {}
     texts: dict[int, list[str]] = {c: [] for c in order}
+    lines: list[list[str]] = []
     for words in _above(page, top, right):
         if words[-1][1] < middle[order[0]] - 8:
             inside = [w for w in words if (w[0] + w[1]) / 2 > middle[order[0]] - 30]
         else:
             inside = [w for w in words if w[1] > min(right) - 60 or (w[0] + w[1]) / 2 > middle[order[0]] - 30]
+        inside = [w for w in inside if w[2] not in DASHES]
         if not inside:
-            continue  # a row's name printed over several lines, or the name of a section
+            continue  # a row's name printed over several lines, the name of a section, or a row of dashes
         if _is_prose(words):
             break
+        lines.append([w[2] for w in inside])
         for (_, _, text), over in reversed(list(zip(inside, _over_columns(inside, [middle[c] for c in order])))):
             for i in over:
                 texts[order[i]].insert(0, text)
@@ -409,7 +450,10 @@ def _columns_agree(
     if len(numbers) >= 0.6 * len(order) and legend:
         texts |= {c: [legend.get(int(n), "")] for c, n in numbers.items()}
     printed = {c: _facts(" ".join(t), end) for c, t in texts.items()}
-    form = {c: _facts(f"{x['label']} {x.get('alias', '')}", end, x["at"]) for c, x in columns.items() if c in middle}
+    called = {c: " ".join(x.get(k) or "" for k in ("title", "label", "alias")) for c, x in columns.items()}
+    form = {c: _facts(called[c], end, x["at"]) for c, x in columns.items() if c in middle}
+    for c, f in form.items():  # the prior copy of a table keeps the names of the current one, "Cari Dönem Risk Tutarı"
+        f["period"] = (f["period"] and columns[c].get("only")) or f["period"]
     if any(f["span"] for f in form.values()):
         for f in form.values():
             f["span"] = f["span"] or "year"
@@ -418,7 +462,7 @@ def _columns_agree(
             if marks.get(c, {}).get(kind):
                 printed[c][kind] = form[c][kind] or printed[c][kind]
     count = collections.Counter(w for f in form.values() for w in f["words"])
-    weight = {w: math.log((len(form) + 1) / n) for w, n in count.items()}
+    weight, rare = {w: math.log((len(form) + 1) / n) for w, n in count.items()}, math.log(len(form) + 1)
 
     def fit(c: int, d: int) -> float:
         """How well what is printed over column d suits column c of the form."""
@@ -427,16 +471,22 @@ def _columns_agree(
         for kind in ("period", "currency", "bucket", "weight", "group", "total", "span"):
             if a[kind] and b[kind]:
                 score += 1 if a[kind] == b[kind] else -1
-        said = sum(weight[w] for w in a["words"])
-        return score + (sum(weight[w] for w in a["words"] & b["words"]) / said if said else 0)
+        said = sum(weight.get(w, rare) for w in a["words"])
+        return score + (sum(weight.get(w, rare) for w in a["words"] & b["words"]) / said if said else 0)
 
     out: dict[int, bool] = {}
     for c in form:
-        gains = [fit(c, c) + fit(d, d) - fit(c, d) - fit(d, c) for d in form if d != c]
-        if gains and min(gains) >= 0.3 and fit(c, c) > 0.2:
+        gains = [fit(c, c) + fit(d, d) - fit(c, d) - fit(d, c) for d in form if d != c and (c, d) not in alike]
+        if len(form) > 1 and min(gains, default=1.0) >= 0.3 and fit(c, c) > 0.2:
             out[c] = True
         elif gains and min(gains) <= -0.6:
             out[c] = False
+    # one column of the form, two on the page: this period and the other one
+    if len(form) == 1:
+        (c, mine), rest = next(iter(form.items())), [printed[d]["period"] for d in printed if d < 0]
+        said = mine["period"] or "cari"
+        if printed[c]["period"] and None not in rest and said not in ({*rest} if printed[c]["period"] == said else ()):
+            out[c] = printed[c]["period"] == said
     # one column of the form, two on the page: "Cari Dönem" printed as "TP" and "YP"
     if not any(f["currency"] for f in form.values()):
         unread = {printed[d]["currency"] for d in printed if d < 0} & {"tp", "yp"}
@@ -447,6 +497,30 @@ def _columns_agree(
         if c not in out and out.get(before) and order.index(c) == order.index(before) + 1 and fit(c, c) > 0.2:
             if all(form[d] == form[c] for d in form if fit(c, c) + fit(d, d) - fit(c, d) - fit(d, c) < 0.3):
                 out[c] = True
+    # columns between two named ones (or at the end of a table named by half), as many as the form has there
+    named = sum(1 for c in form if out.get(c)) >= 0.5 * len(form)
+    if named or all(d in form for d in order):
+        run: list[int] = []
+        for n, c in enumerate([*order, None]):
+            if c in form and c not in out:
+                run.append(c)
+                continue
+            before = order[n - len(run) - 1] if n > len(run) else None
+            if any(d is not None and d not in form for d in (before, c)):  # a column the form does not have
+                run = []
+                continue
+            lo = by_form.index(before) if before is not None else -1
+            hi = by_form.index(c) if c is not None else len(form)
+            between = named or before is not None and c is not None
+            settled = between and run and out.get(before, True) and out.get(c, True) and by_form[lo + 1 : hi] == run
+            if settled and all(fit(a, a) + fit(b, b) - fit(a, b) - fit(b, a) > 0.1 for a, b in itertools.combinations(run, 2)):
+                out |= {a: True for a in run if fit(a, a) >= 0}
+                named = named or sum(1 for d in form if out.get(d)) >= 0.5 * len(form)
+            run = []
+    if order == by_form and len(out) < len(form) and False not in out.values():
+        names = [[columns[c].get(k) for c in order] for k in ("label", "alias")]
+        if any(_in_one_line(line, called) for line in lines for called in names if all(called)):
+            out = {c: True for c in form}
     # the best order of the printed columns, by exchanging two at a time
     place = {c: c for c in order}
     for _ in range(len(order) ** 2):
@@ -464,7 +538,37 @@ def _columns_agree(
     for c, d in moved.items():
         if any(printed[d].values()) and fit(c, d) <= 0.2:
             moved[c] = None  # the only column left over is one the form does not have
-    return out, moved
+    # a column of the form that was not read, printed where nothing was read or where another column was taken from
+    absent = {c: _facts(called[c], end, x["at"]) for c, x in columns.items() if c not in middle}
+    free = [d for d in printed if (d < 0 or d in moved) and d not in moved.values()]
+    taken, form = form, {**form, **absent}
+    for d in free:
+        best = sorted(((fit(c, d), c) for c in absent), reverse=True)[:2]
+        if not best or best[0][0] < 0.6 or len(best) > 1 and best[0][0] - best[1][0] < 0.3:
+            continue
+        score, c = best[0]
+        if form[c]["currency"] != "%" and all(score - fit(c, e) >= 0.3 for e in printed if e != d):
+            moved[c] = d
+    return out, {c: d for c, d in moved.items() if c in taken or d is not None}
+
+
+def _in_one_line(line: list[str], names: list[str]) -> bool:
+    """Does one heading line print the names of all columns, one after the other, in the order of the form?
+
+    "Takipteki Alacak Tutarı 3. Aşama Karşılık Aktiften Silinen Tutar" run together: no word stands over
+    its own column, but the order is plain.
+    """
+    said = [[w[:9] for w in re.findall(r"[a-z]{2,}", low(n))] for n in names]
+    if any(not n for n in said) or len({tuple(n) for n in said}) < len(said):
+        return False
+    here = [w[:9] for t in line for w in re.findall(r"[a-z]{2,}", low(t))]
+    at = 0
+    for name in said:
+        places = [here.index(w, at) for w in name if w in here[at:]]
+        if len(places) < max(1, 0.6 * len(name)):
+            return False
+        at = max(places) + 1
+    return True
 
 
 _LEGEND = re.compile(r"(?<![\d.,/])(\d{1,2})\s*[-.:)=–]?\s*([^\W\d][^\d]{8,140})")
@@ -543,8 +647,38 @@ def print_check(pages, table: dict, result: dict, end: tuple[int, int], better: 
     Does the page print this figure there? Do the words above the column name it, and
     does the line carry the row's name? The last two are None when the page is silent
     and False when it names another column or row. `better`, when given, collects
-    the columns that stand under another heading: {(page, period): (columns, edges, lines)}.
+    the columns that stand under another heading: {(page, period, columns read): (columns, edges, lines)},
+    and the figures in columns the form does not have: {("beside", page, row, column): figure}.
     """
+    out: dict[tuple, tuple] = {}
+    read = {c for _, c in result["cells"]}
+    for columns in _stacked(result["source"]):
+        part = {k: {key: v for key, v in result[k].items() if key[1] in columns} for k in ("cells", "source")}
+        out |= _check_block(pages, table, {**result, **part}, end, better, read - columns)
+    return out
+
+
+def _stacked(source: dict[tuple, tuple]) -> list[set[int]]:
+    """The columns, apart where the page prints one half of them under the other (current period, then prior)."""
+    rows: dict = collections.defaultdict(dict)
+    for (no, c), (page, line, *_) in source.items():
+        rows[no, page][c] = line
+    together: collections.Counter = collections.Counter()
+    for row in rows.values():
+        for c, d in itertools.combinations(sorted(row), 2):
+            together[c, d] += 1 if row[c] == row[d] else -1
+    every = {c for _, c in source}
+    if min(together.values(), default=0) >= 0:
+        return [every]
+    parts: list[set[int]] = []
+    for c in sorted(every):
+        mine = [p for p in parts if any(together[min(c, d), max(c, d)] > 0 for d in p)]
+        parts = [p for p in parts if p not in mine] + [set().union({c}, *mine)]
+    return parts
+
+
+def _check_block(pages, table: dict, result: dict, end, better: dict | None, elsewhere: set[int]) -> dict[tuple, tuple]:
+    """`print_check` for columns printed side by side; `elsewhere` holds the ones read from another block."""
     cells, source, labels = result["cells"], result["source"], result["labels"]
     form = [no for no, _ in table["rows"]]
     rows = collections.defaultdict(dict)
@@ -560,8 +694,8 @@ def print_check(pages, table: dict, result: dict, end: tuple[int, int], better: 
         for no in order:
             votes: collections.Counter = collections.Counter()
             for v in rows[page, no].values():
-                if v:
-                    votes.update({k for k, _ in P.where.get(round(abs(v), 6), ())})
+                if v:  # the same figures may stand in two tables with opposite signs
+                    votes.update({k: 1.0 if P.at(k, x)[3] == (v < 0) else 0.9 for k, x in P.where.get(round(abs(v), 6), ())})
             scored = []
             for k, line in enumerate(P.lines):
                 if line["data"] and (not any(rows[page, no].values()) or votes[k]):
@@ -578,13 +712,21 @@ def print_check(pages, table: dict, result: dict, end: tuple[int, int], better: 
         for n in range(firm[-1] + 1, len(order)) if firm else ():
             above = next(k for k in reversed(chosen[:n]) if k is not None)
             chosen[n] = min((k for _, k in options[n] if k > above), default=None)
+        for n, no in enumerate(order):  # a bank may print a row in another place than the form does
+            whole = 1.8 * sum(1 for v in rows[page, no].values() if v)
+            if chosen[n] is None and whole:
+                chosen[n] = next((k for score, k in options[n] if score >= whole and k not in chosen), None)
+                voted |= {(page, no)} if chosen[n] is not None else set()
         lines |= {(page, no): k for no, k in zip(order, chosen) if k is not None}
     # 2. where each column stands: the right edge of its figures
     edges, middles = collections.defaultdict(list), collections.defaultdict(list)
+    twice: set = set()  # a figure printed once cannot stand in two columns
     for (page, no), k in lines.items():
         P = pages(page)
         for c, v in rows[page, no].items():
             right = [x for j, x in P.where.get(round(abs(v), 6), ()) if j == k] if v else []
+            if right and list(rows[page, no].values()).count(v) > len(right):
+                twice.add((no, c))
             if len(right) == 1:
                 edges[page, c].append(right[0])
                 middles[page, c].append(sum(P.at(k, right[0])[:2]) / 2)
@@ -614,19 +756,29 @@ def print_check(pages, table: dict, result: dict, end: tuple[int, int], better: 
     ok: dict = {}
     called: dict = {}
     dated: dict = {}
+    heads: dict = {}
     for (page, no), values in rows.items():
         P = pages(page)
         here = {c: band[page, c] for c in values if (page, c) in band}
         line = lines.get((page, no))
         for c, v in values.items():
             ok[no, c] = line is not None and c in here and _cell_agrees(P, line, here, c, v)
+        if better is not None and line is not None and not all(ok[no, c] for c, v in values.items() if v):
+            spare = _unread(P, [k for (p, _), k in lines.items() if p == page], {c: x for (p, c), x in band.items() if p == page}, 0)
+            place = _printed_in(P, line, values, {**{c: x for (p, c), x in band.items() if p == page}, **spare})
+            if place:
+                better[page, no] = place
+    ok |= dict.fromkeys(twice, False)
+    if better is not None:
+        _own_columns(pages, lines, band, better)
     # 4. a heading that names another period or currency
     block = dict(zip(form, table["row_periods"]))  # one table may print both periods one under the other
     for page, period in {(page, block[no]) for page, no in voted}:
         P, first = pages(page), min(lines[p, no] for p, no in voted if p == page and block[no] == period)
         here = {c: x for (p, c), x in band.items() if p == page}
+        one = table["period"] if "twin" in table else None  # the whole table is of one period
         columns = {
-            c["no"]: {**c, "period": c.get("period") or period or table.get("period"), "at": table["at"][c["no"]]}
+            c["no"]: {**c, "period": c.get("period") or period or table.get("period"), "at": table["at"][c["no"]], "only": one}
             for c in table["columns"]
         }
         marks = _headings_agree(P, first, here, columns, end)
@@ -636,19 +788,27 @@ def print_check(pages, table: dict, result: dict, end: tuple[int, int], better: 
         middle |= {c: x - usual for c, x in here.items() if c not in middle}
         middle |= _unread(P, [lines[p, no] for p, no in voted if p == page and block[no] == period], here, usual)
         legend = (_legend(P) or _legend(pages(page + 1))) if len(columns) > 12 else {}
-        names, moved = _columns_agree(P, first, middle, list(here.values()), columns, legend, marks, end)
+        mine = {no: v for (p, no), v in rows.items() if p == page and block[no] == period}
+        alike = {
+            (c, d) for c in here for d in here if c != d and all(v.get(c) == v.get(d) for v in mine.values() if c in v or d in v)
+        }
+        known = {c: x for c, x in columns.items() if c not in elsewhere}
+        names, moved = _columns_agree(P, first, middle, list(here.values()), known, legend, marks, end, alike)
         if moved and better is not None:
             edge = {c: here.get(c, m + usual) for c, m in middle.items()}
-            better[page, period] = (moved, edge, {no: k for (p, no), k in lines.items() if p == page and block[no] == period})
+            at = {no: k for (p, no), k in lines.items() if p == page and block[no] == period}
+            better[page, period, frozenset(c for _, c in cells)] = (moved, edge, at)
+        heads[page, period] = (names, here, bool(moved) or any(False in m.values() for m in marks.values()))
         for no, c in ok:
             if block[no] != period or source[no, c][0] != page or c not in marks:
                 continue
             if False in marks[c].values():
                 ok[no, c] = False
-            if c in names:
-                called[no, c] = names[c]
-            if marks[c].get("period"):
-                dated[no, c] = True
+            if "period" in marks[c]:
+                dated[no, c] = marks[c]["period"]
+    for key in heads:
+        names = _carried(key, heads)
+        called |= {(no, c): names[c] for no, c in ok if (source[no, c][0], block[no]) == key and c in names}
     rows_named: dict = {}
     # a row known by another name ("Katılım fonu" for deposits) is looked up under the name this bank prints
     known = {no: labels[no] if is_other_name(table["id"], t, labels.get(no, "")) else t for no, t in table["rows"]}
@@ -656,6 +816,29 @@ def print_check(pages, table: dict, result: dict, end: tuple[int, int], better: 
         mine = {no: k for (p, no), k in lines.items() if p == page and block[no] == period}
         rows_named |= _rows_agree(pages(page), mine, {no: t for no, t in known.items() if block[no] == period})
     return {(no, c): (yes, called.get((no, c)), rows_named.get(no), dated.get((no, c))) for (no, c), yes in ok.items()}
+
+
+def _carried(key: tuple, heads: dict) -> dict[int, bool]:
+    """What the headings call the columns of one block, with the names of the block it goes on from.
+
+    A table that runs over to the next page, or prints the prior period under the
+    current one, prints its headings once. Columns that stand as far apart as in
+    the headed block are the same columns.
+    """
+    names, here, doubt = heads[key]
+    if doubt or len(here) < 2 or any(names.values()):
+        return names
+    for other, (called, there, doubt) in sorted(heads.items(), key=lambda h: (h[0][0] != key[0], -h[0][0])):
+        both = [c for c in here if called.get(c) and c in there]
+        if other == key or doubt or other[0] > key[0] or len(both) < 2 or len(both) < 0.6 * len(here):
+            continue
+        shift = sorted(here[c] - there[c] for c in both)
+        same = shift[-1] - shift[0] < 8 and (other[0] != key[0] or abs(shift[0]) < 8)
+        # the next page may set the same columns a little closer
+        whole = other[0] == key[0] - 1 and set(here) == set(there) == set(both) and shift[-1] - shift[0] < 30
+        if same or whole and sorted(here, key=here.get) == sorted(there, key=there.get):
+            return {**{c: True for c in both}, **names}
+    return names
 
 
 def turn_periods(pages, table: dict, result: dict, end: tuple[int, int]) -> dict | None:
@@ -674,16 +857,87 @@ def turn_periods(pages, table: dict, result: dict, end: tuple[int, int]) -> dict
     return turned if not before and after else None
 
 
+def right_cells(pages, table: dict, result: dict, end: tuple[int, int]) -> dict | None:
+    """The table with the rows put right whose figures the page prints in other columns than the rest of the table.
+
+    A row with an empty first cell, or a second block of rows, may have been read
+    against other columns. A figure that stands in a column the form does not have is taken out.
+    """
+    moves: dict = {}
+    before = print_check(pages, table, result, end, moves)
+    rows = {no: place for (_, no, *rest), place in moves.items() if not rest}
+    if not rows:
+        return None
+    cells = {(no, c): v for (no, c), v in result["cells"].items() if no not in rows}
+    source = {(no, c): v for (no, c), v in result["source"].items() if no not in rows}
+    for (no, c), v in result["cells"].items():
+        d = rows[no].get(c) if no in rows and v else None
+        if d is not None and d > 0:
+            cells[no, d], source[no, d] = v, result["source"][no, c]
+    if not cells:
+        return None
+    new = {**result, "cells": cells, "source": source}
+    after = print_check(pages, table, new, end)
+    fine = all(yes and named is not False for (no, _), (yes, named, *_) in after.items() if no in rows)
+    kept = all(after.get(k, z)[:2] == z[:2] for k, z in before.items() if k[0] not in rows)
+    return new if fine and kept else None
+
+
+def right_period(pages, T: list[dict], i: int, results: dict[int, dict], end: tuple[int, int]) -> int | None:
+    """Move a table to the other period when every heading over it says so and nothing was read there.
+
+    The other period is the twin of the table ("ek-4-onceki"), or the other block of
+    rows of one that prints both periods one under the other. Returns the table's new place.
+    """
+    table, r = T[i], results[i]
+    printed = print_check(pages, table, r, end)
+    said = [z[3] for k, z in printed.items() if r["cells"][k]]
+    if not said or any(yes is not False for yes in said):
+        return None
+    twin = next((j for j, B in enumerate(T) if B.get("twin") == i), table.get("twin"))
+    blocks = {p: [no for (no, _), q in zip(table["rows"], table["row_periods"]) if q == p] for p in ("cari", "onceki")}
+    goes = {}
+    if twin is not None:
+        if any(results.get(twin, {}).get("cells", {}).values()):
+            return None
+    elif blocks["cari"] and len(blocks["cari"]) == len(blocks["onceki"]):
+        names = dict(table["rows"])
+        if any(low(names[a]) != low(names[b]) for a, b in zip(blocks["cari"], blocks["onceki"])):
+            return None
+        goes = dict(zip(blocks["cari"], blocks["onceki"])) | dict(zip(blocks["onceki"], blocks["cari"]))
+        mine = {no for no, _ in r["cells"]}
+        if not mine <= set(goes) or mine & {goes[no] for no in mine}:
+            return None
+    else:
+        return None
+    new = {
+        **r,
+        **{k: {(goes.get(no, no), c): v for (no, c), v in r[k].items()} for k in ("cells", "source")},
+        "labels": {goes.get(no, no): t for no, t in r["labels"].items()},
+    }
+    to = i if twin is None else twin
+    checked = print_check(pages, T[to], new, end)
+    if sum(yes for yes, *_ in checked.values()) < 0.9 * len(checked):
+        return None
+    if to != i:
+        results[i] = {**r, "cells": {}, "source": {}, "labels": {}, "extra": []}
+    results[to] = new
+    return to
+
+
 def right_columns(pages, table: dict, result: dict, end: tuple[int, int]) -> dict | None:
     """The table with its columns put under the headings the page prints, if that settles every doubt about them."""
     moves: dict = {}
     before = print_check(pages, table, result, end, moves)
-    if not moves or not any(named is False for _, named, *_ in before.values()):
+    moves = {k: v for k, v in moves.items() if len(k) == 3}
+    if not any(named is False for _, named, *_ in before.values()):  # without a doubt nothing is taken out, only added
+        moves = {k: v for k, v in moves.items() if None not in v[0].values()}
+    if not moves:
         return None
     block = dict(zip([no for no, _ in table["rows"]], table["row_periods"]))
     cells, source = dict(result["cells"]), dict(result["source"])
-    for (page, period), (moved, edge, lines) in moves.items():
-        mine = [k for k in result["cells"] if block[k[0]] == period and result["source"][k][0] == page]
+    for (page, period, part), (moved, edge, lines) in moves.items():
+        mine = [k for k in result["cells"] if k[1] in part and block[k[0]] == period and result["source"][k][0] == page]
         for no, c in mine:
             if c in moved:
                 del cells[no, c], source[no, c]
@@ -696,8 +950,9 @@ def right_columns(pages, table: dict, result: dict, end: tuple[int, int]) -> dic
                         cells[no, c], source[no, c] = result["cells"][no, d], result["source"][no, d]
                 elif no in lines:
                     found = pages(page).at(lines[no], edge[d])
-                    if found and abs(found[1] - edge[d]) < 6:
-                        cells[no, c] = max(found[2]) * (-1 if found[3] else 1)
+                    if found and found[2] and abs(found[1] - edge[d]) < 6:
+                        low_, high = min(found[2]), max(found[2])  # "3,41" is no grouping of 341, "1.234" is one of 1234
+                        cells[no, c] = (low_ if low_ and high / low_ < 999 else high) * (-1 if found[3] else 1)
                         source[no, c] = (page, *result["source"][next(k for k in mine if k[0] == no)][1:])
     new = {**result, "cells": cells, "source": source}
     after = print_check(pages, table, new, end)
@@ -720,6 +975,28 @@ def _unread(P: Page, lines: list[int], band: dict[int, float], half: float) -> d
     return {-n: g[0] - half for n, g in enumerate(seen, 1) if len(g) >= 0.5 * len(lines)}
 
 
+def _own_columns(pages, lines: dict, band: dict, better: dict) -> None:
+    """Collect what each row prints in columns the form does not have: {("beside", page, row, column): figure}."""
+    for page in {p for p, _ in band}:
+        P, here = pages(page), {c: x for (p, c), x in band.items() if p == page}
+        mine = {no: k for (p, no), k in lines.items() if p == page}
+        for d, x in _unread(P, list(mine.values()), here, 0).items():
+            for no, k in mine.items():
+                found = P.at(k, x)
+                if found and abs(found[1] - x) < 6 and found[2]:
+                    v = max(found[2])  # "444.884" is an amount here
+                    better["beside", page, no, d] = -v if found[3] else v
+
+
+def beside(seen: dict) -> dict[int, dict[int, float]]:
+    """Row -> what it prints in columns the form does not have, from what `print_check` collected."""
+    out: dict[int, dict[int, float]] = collections.defaultdict(dict)
+    for key, v in seen.items():
+        if key[0] == "beside":
+            out[key[2]][key[3]] = v
+    return dict(out)
+
+
 def _cell_agrees(P: Page, line: int, here: dict, c: int, v: float) -> bool:
     x = here[c]
     left = max((y for y in here.values() if y < x - 4), default=x - 60)
@@ -737,14 +1014,43 @@ def _cell_agrees(P: Page, line: int, here: dict, c: int, v: float) -> bool:
 
 
 # ---------------------------------------------------------------- identities
+def _printed_in(P: Page, line: int, values: dict[int, float], band: dict[int, float]) -> dict[int, int] | None:
+    """Column read -> column (key of `band`) for a row whose figures all stand on the line, one in each column."""
+    place = {}
+    for c, v in values.items():
+        if not v:
+            continue
+        right = [x for k, x in P.where.get(round(abs(v), 6), ()) if k == line]
+        near_by = [d for d, x in band.items() if len(right) == 1 and abs(x - right[0]) < 4]
+        if len(near_by) != 1:
+            return None
+        place[c] = near_by[0]
+    return place if len(set(place.values())) == len(place) else None
+
+
 def _sum(cells: dict, keys: list[tuple], signs: list[int]) -> float:
     return sum(s * (cells.get(k) or 0.0) for k, s in zip(keys, signs))
 
 
-def identities(rules: dict, table: dict, cells: dict):
+def _with_own_column(failed: list[tuple], beside: dict[int, dict[int, float]]) -> set[int]:
+    """Rows whose parts miss the total by exactly what the bank prints in one more column of its own.
+
+    ISCTR prints "Faiz ve gelir reeskontları" between the terms and the total. One
+    column must close (nearly) every row that failed, so chance does not count.
+    """
+    for d, sign in itertools.product({d for figures in beside.values() for d in figures}, (1, -1)):  # total = a + b, or a = total - b
+        own = {no: sign * figures[d] for no, figures in beside.items() if figures.get(d)}
+        closed = {no for no, total, parts, n in failed if no in own and near(parts + own[no], total, n + 1)}
+        if len(closed) >= max(3, 0.8 * len(failed)):
+            return closed
+    return set()
+
+
+def identities(rules: dict, table: dict, cells: dict, beside: dict[int, dict[int, float]] | None = None):
     """Yield (kind, holds, cells that took part) for every rule of one table that has figures to test.
 
     A rule that fails somewhere in a sound report (`soft`) can confirm a figure, not accuse it.
+    `beside` holds what each row prints in columns the form does not have.
     """
     mine = rules.get(table["id"], {})
     cols, rows = table["cols"], sorted({no for no, _ in cells})
@@ -763,6 +1069,7 @@ def identities(rules: dict, table: dict, cells: dict):
                 continue
             yield "down", holds, [total, *present]
     for rule in mine.get("across", ()):
+        failed = []
         for no in rows:
             keys = [(no, c) for c in rule["parts"]]
             total = (no, rule["total"])
@@ -772,9 +1079,14 @@ def identities(rules: dict, table: dict, cells: dict):
             if not cells[total] and not any(cells[k] for k in present):
                 continue
             signs = rule.get("signs") or [1] * len(keys)
-            holds = near(_sum(cells, keys, signs) * rule.get("times", 1), cells[total], len(present))
-            if holds or not rule.get("soft"):
-                yield "across", holds, [total, *present]
+            parts = _sum(cells, keys, signs) * rule.get("times", 1)
+            if near(parts, cells[total], len(present)):
+                yield "across", True, [total, *present]
+            elif not rule.get("soft"):
+                failed.append((no, cells[total], parts, len(present), [total, *present]))
+        closed = _with_own_column([f[:4] for f in failed], beside or {})
+        for no, *_, taken in failed:
+            yield "across", no in closed, taken
 
 
 def linked(rules: dict, index: dict[str, int], results: dict[int, dict]):
@@ -857,7 +1169,7 @@ def judge(T: list[dict], results: dict[int, dict], rules: dict, printed: dict, s
     for i, r in results.items():
         if not r["cells"]:
             continue
-        for kind, holds, keys in identities(rules, T[i], r["cells"]):
+        for kind, holds, keys in identities(rules, T[i], r["cells"], r.get("beside")):
             for k in keys:
                 (good if holds else bad)[(i, *k)].add(kind)
         for keys in own_totals(r):
@@ -931,4 +1243,4 @@ def page_reader(pdf: str):
     return pages
 
 
-__all__ = ["identities", "judge", "linked", "near", "page_reader", "print_check", "right_columns", "turn_periods"]
+__all__ = ["beside", "identities", "judge", "linked", "near", "page_reader", "print_check", "right_cells", "right_columns", "right_period", "turn_periods"]

@@ -199,6 +199,30 @@ def learn(T: list[dict], filings: list[dict]) -> dict:
     return rules
 
 
+def joined(new: dict, known: dict, T: list[dict]) -> dict:
+    """Freshly learned rules and the ones known before, for `prove` to test: a rule goes only when reports deny it.
+
+    Learning takes the best split it finds, and one unusual report can hide a sum that every other report keeps.
+    """
+    tables = {B["id"]: ({no for no, _ in B["rows"]}, set(B["cols"])) for B in T}
+    out: dict = {}
+    for name in [k for k in {**new, **known} if k != "links" and k in tables]:
+        out[name] = {}
+        for kind, valid in (("down", tables[name][0]), ("across", tables[name][1])):
+            mine = list(new.get(name, {}).get(kind, ()))
+            seen = {(r["total"], tuple(sorted(r["parts"]))) for r in mine}
+            old = [{k: v for k, v in r.items() if k != "soft"} for r in known.get(name, {}).get(kind, ())]
+            out[name][kind] = mine + [
+                r for r in old if (r["total"], tuple(sorted(r["parts"]))) not in seen and {r["total"], *r["parts"]} <= valid
+            ]
+    links = [link[:2] for link in new["links"]]
+    out["links"] = links + [
+        link[:2] for link in known.get("links", ())
+        if link[:2] not in links and all(t in tables and no in tables[t][0] and c in tables[t][1] for t, no, c in link[:2])
+    ]
+    return out
+
+
 def prove(rules: dict, T: list[dict], reports: list[dict[int, dict]]) -> dict:
     """Test learned rules on reports they were not learned from: drop the weak, mark the shaky `soft`.
 

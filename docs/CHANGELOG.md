@@ -6,6 +6,33 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2026-12-31 — Statement and footnote dataset: most doubts were the checker's own
+
+Salim asked why the errors could not be removed completely. Twelve doubtful tables
+were compared with the page image: ten were read right and the page check had not
+understood the heading; two had real errors. One is fixed (`form-57`, ALNTF), the
+other stays marked `doubtful` (`ek-281`, ING).
+
+- Measured on the same 133 reports: `doubtful` falls from 3.1% to 0.7%, `proven` rises
+  from 78.2% to 82.0%. The check is no looser: of 247,210 planted errors 97.3% are
+  caught (96.9% before) and 0.22% stay `proven` (0.23% before). 46 older
+  reports the rules never saw give the same shares.
+- The page check now follows halves printed one under the other, headings on the page
+  before, phrases over two columns, names run together on one line, foreign
+  currency names, abbreviations and names broken with a hyphen.
+- Tables under the other period's heading, rows read into other columns and columns
+  that were left out are put where the page prints them (`right_period`,
+  `right_cells`, `right_columns`).
+- Numbers inside a name ("Geçici Madde 4 hükümlerine") are no longer figures, and a
+  row's first figure no longer sticks to its name.
+- A figure printed once and read into two columns is `doubtful`; the prior copy of a
+  table no longer takes "Cari Dönem" in a column name for its period.
+- `--learn` keeps a known sum until the reports deny it. Output version `note-tables-5`.
+- The full run in eight parts stood still: on the runner's Python 3.12 a process that
+  reached its eight reports was never replaced (`max_tasks_per_child`; repeated on
+  3.12.3, not on the 3.13 it had been tested with). The whole pool is now replaced
+  after 32 reports, and a part stops after 60 minutes, not 120.
+
 ### 2026-12-31 — TÜİK is read every day, and a macro row is billed once
 
 - `refresh-evds-daily.yml` reads TÜİK's series and tables on every run, so new

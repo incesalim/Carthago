@@ -329,6 +329,14 @@ def test_nothing_moves_when_the_page_does_not_name_the_new_place(tmp_path):
 
 
 # ---------------------------------------------------------------- a run in parts
+def test_reading_goes_on_after_the_processes_are_replaced(tmp_path):
+    """The first full run stopped for ever at the 33rd report: four processes had each read their eight."""
+    from scripts.graduations import build_note_dataset as B
+
+    jobs = [((tmp_path / "none.db", tmp_path / "none.pdf"), f"B{n}", "2026Q3", "unconsolidated", None) for n in range(5)]
+    assert [x["bank"] for x in B.read_all(jobs, workers=1, each=2)] == ["B0", "B1", "B2", "B3", "B4"]
+
+
 def test_a_bank_is_read_in_one_part_and_the_parts_carry_equal_work():
     from collections import Counter
 
@@ -364,3 +372,248 @@ def test_the_parts_of_a_run_become_one_dataset_and_leave_r2(tmp_path, monkeypatc
     D.write_sqlite(other, [table(id="u")], [filing(table(), result()) | {"bank": "ING"}])
     with pytest.raises(ValueError, match="another layout"):
         D.merge(tmp_path / "bad.db", [tmp_path / "0" / P.DATABASE, other])
+
+
+# ---------------------------------------------------------------- figures put where the page prints them
+def test_a_column_the_reader_missed_is_added(tmp_path):
+    pdf = draw(tmp_path / "a.pdf")
+    r = result()
+    for no in range(4):
+        del r["cells"][no, 3], r["source"][no, 3]
+    better = V.right_columns(V.page_reader(pdf), table(), r, END)
+    assert better and [better["cells"][no, 3] for no in range(4)] == [3127, 1893, 1012, 6032]
+
+
+def test_one_row_read_into_other_columns_is_put_right(pdf):
+    r = result()
+    for c in (1, 2, 3, 4):
+        del r["cells"][2, c]
+    r["cells"] |= {(2, 2): 1536.0, (2, 3): 248.0, (2, 4): 1012.0}
+    r["source"] = {k: (1, k[0]) for k in r["cells"]}
+    better = V.right_cells(V.page_reader(pdf), table(), r, END)
+    assert better and [better["cells"].get((2, c)) for c in (1, 2, 3)] == [1536, 248, 1012]
+    assert V.right_cells(V.page_reader(pdf), table(), result(), END) is None
+
+
+def periods(tmp_path, heading):
+    """One table of the current period and its twin for the prior one; the page is headed `heading`."""
+    path, doc = str(tmp_path / "p.pdf"), fitz.open()
+    page = doc.new_page()
+
+    def right(x, y, text):
+        page.insert_text((x - fitz.get_text_length(text, "helv", 9), y), text, fontname="helv", fontsize=9)
+
+    right(330, 100, heading)
+    for x, text in zip(AT, ("TP", "YP")):
+        right(x, 114, text)
+    for n, row in enumerate(FIGURES):
+        page.insert_text((50, 130 + 14 * n), NAMES[n].replace("ı", "i"), fontname="helv", fontsize=9)
+        for x, v in zip(AT, row[:2]):
+            right(x, 130 + 14 * n, money(v))
+    doc.save(path)
+    form = {n: attrs(t, END) for n, t in enumerate(("TP", "YP"), 1)}
+    common = dict(at=form, cols=[1, 2], core=[1, 2], columns=[dict(no=n, label=t, currency=t.lower()) for n, t in enumerate(("TP", "YP"), 1)])
+    T = [table(period="cari", **common), table(id="t-onceki", period="onceki", twin=0, **common)]
+    results = {0: result([row[:2] for row in FIGURES]), 1: result([])}
+    return V.right_period(V.page_reader(path), T, 0, results, END), results
+
+
+def test_a_table_headed_with_the_other_period_moves_to_its_twin(tmp_path):
+    to, results = periods(tmp_path, "Onceki Donem")
+    assert to == 1 and results[1]["cells"][0, 1] == 4210 and not results[0]["cells"]
+
+
+def test_a_table_under_its_own_period_stays(tmp_path):
+    to, results = periods(tmp_path, "Cari Donem")
+    assert to is None and results[0]["cells"][0, 1] == 4210
+
+
+# ---------------------------------------------------------------- headings
+def test_two_halves_printed_one_under_the_other_are_checked_apart():
+    side = {(no, c): (1, no) for no in range(3) for c in (1, 2, 3, 4)}
+    assert V._stacked(side) == [{1, 2, 3, 4}]
+    under = {(no, c): (1, no + (10 if c > 2 else 0)) for no in range(3) for c in (1, 2, 3, 4)}
+    assert V._stacked(under) == [{1, 2}, {3, 4}]
+
+
+def test_a_table_that_runs_over_keeps_the_names_of_its_columns():
+    named = {1: True, 2: True, 3: True}
+    heads = {(4, None): (named, {1: 100, 2: 200, 3: 300}, False), (5, None): ({}, {1: 104, 2: 204, 3: 304}, False)}
+    assert V._carried((5, None), heads) == named
+    heads[5, None] = ({}, {1: 104, 2: 260, 3: 304}, False)  # other columns
+    assert V._carried((5, None), heads) == {}
+    heads[5, None] = ({}, {1: 104, 2: 204, 3: 304}, True)  # its own heading says something else
+    assert V._carried((5, None), heads) == {}
+
+
+@pytest.mark.parametrize(
+    ("line", "order", "expected"),
+    [
+        ("Takipteki Alacak Tutarı 3. Aşama Karşılık Aktiften Silinen Tutar", (0, 1, 2), True),
+        ("Takipteki Alacak Tutarı 3. Aşama Karşılık Aktiften Silinen Tutar", (0, 2, 1), False),
+        ("Tutar Tutar Tutar", (0, 1, 2), False),
+    ],
+)
+def test_names_run_together_on_one_line_still_give_the_order(line, order, expected):
+    names = ["Takipteki Alacak Tutarı", "3. Aşama Karşılık", "Aktiften Silinen Tutar"]
+    assert V._in_one_line(line.split(), [names[n] for n in order]) is expected
+
+
+def test_what_a_heading_says():
+    assert "dagitilam" in V._facts("Dağıtıla- mayan", END)["words"]
+    assert V._facts("ABD Doları %", END)["currency"] == "usd" and V._facts("Avro %", END)["currency"] == "eur"
+    assert V._facts("TP %", END)["currency"] == "%"
+    assert V._facts("Yeniden değerleme", END)["currency"] is None  # not Yen
+
+
+def test_a_phrase_between_two_columns_heads_both_of_them():
+    """GARAN: "önce alacak tutarı" over "Bilanço içi tutar" and "Bilanço dışı tutar"; ZIRAAT runs two names together."""
+    middle = [234.0, 295.0, 347.0, 406.0, 461.0, 528.0]
+    line = [(222.0, 238.0, "önce"), (241.0, 267.0, "alacak"), (270.0, 290.0, "tutarı")]
+    assert V._over_columns(line, middle) == [[0, 1]] * 3
+    line = [(386.0, 395.0, "1-5"), (397.0, 412.0, "Yıl"), (415.0, 418.0, "5"), (420.0, 430.0, "Yıl"), (432.0, 440.0, "ve"), (442.0, 470.0, "Üzeri")]
+    assert V._over_columns(line, [209.0, 258.0, 306.0, 356.0, 406.0, 451.0, 506.0, 551.0])[0] == [4]
+
+
+def test_two_phrases_over_single_columns_are_not_a_merged_heading():
+    middle = [100.0 + 60 * n for n in range(8)]
+    line = [(155.0, 158.0, "1"), (160.0, 172.0, "Aya"), (450.0, 470.0, "Yıl"), (472.0, 480.0, "ve")]
+    assert V._over_columns(line, middle)[0] == [1]
+    halves = [(170.0, 210.0, "Cari"), (410.0, 450.0, "Önceki")]
+    assert V._over_columns(halves, middle) == [[0, 1, 2, 3], [4, 5, 6, 7]]
+
+
+def test_a_number_inside_a_name_is_not_a_figure():
+    from src.audit_reports import note_table_grid as G
+
+    words = {
+        1: [(50, 80, "Geçici"), (82, 110, "Madde"), (112, 116, "4"), (118, 170, "hükümlerine"), (300, 330, "4.210")],
+        2: [(50, 60, "31"), (62, 90, "Aralık"), (92, 112, "2025"), (300, 330, "2.718")],
+        3: [(50, 90, "Toplam"), (250, 254, "4"), (300, 330, "6.928")],
+    }
+    cells = {
+        (7, 1): [(1, 112, 116, 4.0), (2, 300, 330, 4210.0)],
+        (7, 2): [(1, 92, 112, 2025.0), (2, 300, 330, 2718.0)],
+        (7, 3): [(1, 250, 254, 4.0), (2, 300, 330, 6928.0)],
+    }
+    G._numbers_in_names([1, 2, 3], words, cells, 7)
+    assert [[v for *_, v in cells[7, n]] for n in (1, 2, 3)] == [[4210.0], [2718.0], [4.0, 6928.0]]
+
+
+@pytest.mark.parametrize(
+    ("table_id", "row", "printed"),
+    [
+        ("form-10", "Net Nazım Hesap Pozisyonu", "Net Bilanço Dışı Pozisyon"),
+        ("form-35", "Toplam", "Toplam Tüketici Kredileri"),
+        ("ek-10", "Katılım Bankası", "Katılım bankaları"),
+        ("stmt-assets", "4.3.1.Özkaynak Yöntemine Göre Muhasebeleştirilenler", "4.3.1 Özkaynak Yöntemine Göre Değerlenenler"),
+        ("form-02", "1.4.YASAL YEDEK AKÇELER (-)", "1.4. BİRİNCİ TERTİP YASAL YEDEK AKÇE (-)"),
+    ],
+)
+def test_rows_banks_call_by_another_name(table_id, row, printed):
+    from src.audit_reports.note_tables import is_other_name
+
+    assert is_other_name(table_id, row, printed) and not is_other_name(table_id, row, "Krediler")
+    assert row in dict((t, 1) for B in load_catalogue() if B["id"] == table_id for _, t in B["rows"])
+
+
+def test_a_column_only_this_bank_prints_closes_the_sum_across():
+    """ISCTR prints accruals between the terms and the total: the form's parts miss it by that column in every row."""
+    B = table(cols=[1, 2, 3])
+    rules = {"t": {"across": [{"total": 3, "parts": [1, 2], "signs": [1, 1]}]}}
+    rows = [[100, 50, 157], [200, 30, 233], [40, 10, 59], [25, 5, 34], [365, 95, 483]]
+    cells = {(n, c): float(v) for n, row in enumerate(rows) for c, v in enumerate(row, 1)}
+    own = {n: {-1: float(row[2] - row[0] - row[1])} for n, row in enumerate(rows)}
+    assert [holds for _, holds, _ in V.identities(rules, B, cells)] == [False] * 5
+    assert [holds for _, holds, _ in V.identities(rules, B, cells, own)] == [True] * 5
+    own[1][-1] += 500  # one row that does not close is still accused
+    assert [holds for _, holds, _ in V.identities(rules, B, cells, own)] == [True, False, True, True, True]
+
+
+def test_a_figure_glued_to_the_row_name_leaves_it():
+    from src.audit_reports import note_table_grid as G
+
+    rows = [
+        dict(label="Yurtiçinde Yerleşik Kişiler 27.396.911", cells=[27396911.0, 0.0]),
+        dict(label="≥2,5 yıl 16.708.194 2.089.216", cells=[16708194.0, 2089216.0]),
+        dict(label="6 numaralı şablon 1.250", cells=[88.0]),
+        dict(label="Başlık", cells=None),
+    ]
+    G._names_without_figures(rows)
+    assert [r["label"] for r in rows] == ["Yurtiçinde Yerleşik Kişiler", "≥2,5 yıl", "6 numaralı şablon 1.250", "Başlık"]
+
+
+def test_terms_percentages_and_row_numbers_beside_names_are_not_figures():
+    from src.audit_reports import note_table_grid as G
+
+    words, cells = {}, {}
+    for n in range(1, 11):  # a table that numbers its rows
+        words[n] = [(40.0, 46.0, str(n)), (50.0, 90.0, "Özkaynak"), (300.0, 330.0, "4.210")]
+        cells[1, n] = [(0, 40.0, 46.0, float(n)), (1, 300.0, 330.0, 4210.0)]
+    cells[1, 5] = cells[1, 5][:1]  # a row without figures keeps its number: it is a row of the table
+    words[11] = [(290.0, 294.0, "6"), (296.0, 320.0, "Aydan"), (322.0, 340.0, "Kısa")]
+    cells[1, 11] = [(1, 290.0, 294.0, 6.0)]
+    words[12] = [(40.0, 52.0, "%35"), (54.0, 60.0, "ya"), (62.0, 80.0, "daha"), (300.0, 330.0, "2.718")]
+    cells[1, 12] = [(0, 40.0, 52.0, 35.0), (1, 300.0, 330.0, 2718.0)]
+    G._numbers_in_names(list(range(1, 13)), words, cells, 1)
+    assert [v for *_, v in cells[1, 3]] == [4210.0] and [v for *_, v in cells[1, 5]] == [5.0]
+    assert cells[1, 11] == [] and [v for *_, v in cells[1, 12]] == [2718.0]
+
+
+def test_the_copy_below_is_not_taken_for_the_current_table():
+    """EMLAK breaks the current table over two blocks: the prior one below it looked more complete."""
+    from src.audit_reports import note_tables as N
+
+    def place(start, score, used):
+        return dict(ok=True, start=start, page=start, score=score, used=used, heading=0.8, coverage=0.5, how=["başlık"])
+
+    current, copy = place(49, 0.98, {(1, 1), (1, 2)}), place(50, 1.35, {(2, 1), (2, 2)})
+    as_prior = place(50, 1.39, {(2, 1), (2, 2)})
+    assert N._one_up({"size": 34}, copy, [copy, current], [as_prior], set()) == (current, as_prior)
+    assert N._one_up({"size": 34}, copy, [copy], [as_prior], set()) is None
+    assert N._one_up({"size": 34}, copy, [copy, current], [as_prior], {(1, 1), (1, 2)}) is None  # another table's rows
+
+
+def test_the_prior_copy_needs_no_title_of_its_own():
+    """ "Önceki Dönem" is often all that stands over the copy: the same rows right below the current table are enough."""
+    from src.audit_reports import note_tables as N
+
+    pairs = [(n, n) for n in range(6)]
+    current = dict(ok=True, page=54, start=54, pairs=pairs)
+    assert N._repeats(dict(ok=True, page=55, start=55, pairs=pairs), current)
+    assert not N._repeats(dict(ok=True, page=55, start=55, pairs=pairs[:2]), current)
+    assert not N._repeats(dict(ok=True, page=59, start=59, pairs=pairs), current)
+
+
+def test_a_figure_printed_once_does_not_fill_two_columns(pdf):
+    """Read once for this period and once for the other, neither place is confirmed."""
+    printed = V.print_check(V.page_reader(pdf), table(), result([[a, b, a, b] for a, b, *_ in FIGURES]), END)
+    assert not any(z[0] for z in printed.values())
+
+
+def test_the_planted_period_swap_exchanges_every_column_once():
+    """An income statement prints the year and the quarter for both periods: four columns, two exchanges."""
+    at = {n: attrs(t, END) for n, t in enumerate(["Cari Dönem", "Önceki Dönem", "Cari Dönem (son üç ay)", "Önceki Dönem (son üç ay)"], 1)}
+    now = F.plant("period", table(at=at), {0: result()}, 0, random.Random(1))[0]["cells"]
+    assert [now[0, c] for c in (1, 2, 3, 4)] == [FIGURES[0][n] for n in (1, 0, 3, 2)]
+
+
+def test_the_prior_copy_is_not_the_current_period_its_column_name_says(tmp_path):
+    """ "Cari Dönem Risk Tutarı" keeps its name in the prior copy; exchanged with the average it must not pass."""
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_text((250, 100), "Onceki Donem", fontsize=9), page.insert_text((370, 100), "Ortalama", fontsize=9)
+    page.insert_text((250, 112), "Risk Tutari", fontsize=9), page.insert_text((370, 112), "Risk Tutari", fontsize=9)
+    for n, (name, row) in enumerate(zip(NAMES, FIGURES)):
+        page.insert_text((50, 130 + 14 * n), name, fontsize=9)
+        for x, v in zip((260, 380), row):
+            page.insert_text((x, 130 + 14 * n), money(v), fontsize=9)
+    doc.save(tmp_path / "p.pdf")
+    called = ["Cari Dönem Risk Tutarı", "Ortalama Risk Tutarı"]
+    at = {1: attrs("Risk Tutarı", END), 2: attrs(called[1], END)}
+    B = table(at=at, cols=[1, 2], core=[1, 2], columns=[dict(no=n, label=t, period=None) for n, t in enumerate(called, 1)])
+    B |= dict(period="onceki", twin=7)
+    pages = V.page_reader(str(tmp_path / "p.pdf"))
+    swapped = V.print_check(pages, B, result([[b, a] for a, b, *_ in FIGURES]), END)
+    assert not any(z[1] for z in swapped.values())
+    assert all(z[0] for z in V.print_check(pages, B, result([[a, b] for a, b, *_ in FIGURES]), END).values())

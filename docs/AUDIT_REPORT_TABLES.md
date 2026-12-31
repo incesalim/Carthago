@@ -29,8 +29,8 @@ other. A filing takes about 16 CPU-seconds. `--keep` lets a stopped run continue
 In Actions the banks are read in eight parts on eight machines (`--shard 2/8`; a bank
 is never split). Each part goes to R2 `parts/`, then `publish_note_dataset.py merge`
 makes one dataset of them and removes the parts. If a part fails, "Re-run failed
-jobs" repeats that part only. PyMuPDF keeps some 70 MB a report, so every reading process is
-replaced after eight reports.
+jobs" repeats that part only. PyMuPDF keeps some 70 MB a report, so the four reading
+processes are replaced after every 32 reports.
 
 | Step | Module |
 |---|---|
@@ -61,9 +61,19 @@ printed under its own rows (`down`), the same figure in another table under the
 same name (`other`) or the same subject and period (`twice`), the bank's next or
 previous report (`report`).
 
-Where the page prints the form's columns in another order, or one the form does
-not have, the figures follow the printed headings (`right_columns`). The move is made
-only if the page names every moved column in its new place and no doubt is left.
+The figures follow the page, not the reader's first guess. If the printed headings
+name other columns, a row stands in other columns than the rest, or a whole table is
+headed with the other period, it is moved (`right_columns`, `right_cells`,
+`right_period`). A move is made only if the page names the new place and no doubt is left.
+
+How a heading confirms a column, when its words do not stand over the figures:
+
+- Halves printed one under the other are checked apart; a table that runs over to the
+  next page keeps the names it was given on the first one.
+- Columns between two named ones are named by position, if there are as many as the form has.
+- A heading line that prints all the names one after the other, in the form's order, names them all.
+- A column only this bank prints may close a sum across the row (`ISCTR` accruals), if it
+  closes at least four rows in five of those that failed.
 
 The page check reads the PDF again and does not use the reader's notes. Rules
 are learned from the solo year-end reports of at least four banks and kept only
@@ -86,24 +96,27 @@ A cell the bank left empty has no row; a printed dash is 0.
 
 | | proven | read | doubtful |
 |---|---|---|---|
-| deposit, development and investment banks | 78.4% | 18.7% | 3.0% |
-| participation banks | 77.7% | 18.6% | 3.7% |
+| deposit, development and investment banks | 82.1% | 17.2% | 0.7% |
+| participation banks | 81.5% | 17.7% | 0.7% |
 
-- **Planted errors** (237,933 in 24 reports, solo and consolidated, both groups):
-  96.9% of the spoiled figures turn `doubtful`; 0.23% stay `proven`. A wrong
-  digit and a wrong sign are caught every time, a lost figure in all but 0.05%. What
+- **Planted errors** (247,210 in 24 reports, solo and consolidated, both groups):
+  97.3% of the spoiled figures turn `doubtful`; 0.22% stay `proven`. A wrong
+  digit, a wrong sign and a lost figure are caught every time. What
   slips through is mostly two swapped columns or periods under a heading the page
   prints badly, and it lands in `read`.
-- **Against TBB** (19 banks, 2025Q4 solo): 1.0% of `proven` figures differ, 4.3%
-  of `read`, 11.5% of `doubtful`. The largest groups of `proven` differences were
+- **Against TBB** (19 banks, 2025Q4 solo): 1.1% of `proven` figures differ, 4.1%
+  of `read`, 34% of `doubtful`. The largest groups of `proven` differences were
   looked up on the page: the PDF prints ours (TBB shifts or swaps columns, or the
   bank prints percentages rounded another way).
 - **Older reports** (46 solo reports, 2022Q1 to 2026Q2, which the rules never saw):
-  78.8% `proven`, 2.9% `doubtful`.
+  82.0% `proven`, 0.7% `doubtful`.
+- **Doubts against the page image**: 12 tables with doubtful figures (before the last
+  round of fixes): ten were read right and the page check had not understood the
+  heading, two had real errors.
 - **By eye** (an earlier version): 200 random figures compared with the page image. All
   values and rows right; three column names wrong, none of them `proven`; their
   causes were fixed afterwards.
-- **Where the printed numbers go**: 69% in the layout; most of the rest is kept as
+- **Where the printed numbers go**: 73% in the layout; most of the rest is kept as
   printed, with a subject for about nine figures in ten; the others are row numbers and
   note references.
 
@@ -117,5 +130,5 @@ them the planted errors, the page check and the bank's next report are the test.
   bank's own form) are kept as printed with a subject, without a verdict.
 - `doubtful` is cautious: many of these figures are read right, but the heading over
   them is broken over lines in a way the page check cannot settle (`form-19`,
-  the equity statement of ISCTR and HALKB).
+  `form-21`, the equity statement of AKBNK 2026Q3 consolidated).
 - Interim reports print fewer tables than year-end ones, about 58 against 101.
