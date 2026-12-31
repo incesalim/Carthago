@@ -23,9 +23,11 @@ import requests
 _WORDS = {"tr": re.compile(r"\b(?:ve|ile|olarak|için)\b"), "en": re.compile(r"\b(?:the|and|of|for)\b")}
 
 _HAYATK, _COLENDI = "https://hayatfinans.com.tr/getmedia/", "https://www.colendibank.com/docs/finansal-raporlar/"
+_HALKB = "https://www.halkbank.com.tr/content/dam/corporate-website/tr/dokumanlar/yatirimci-iliskileri/finansal-tablolar-ve-bagimsiz-denetim-raporlari/"
 _QNBFB = "https://www.qnb.com.tr/medium/document-file-"
 BANK_PAGES = {  # the registry answers with an error page, holds a Word file, or does not list them (seen 2026-12-31)
     ("COLENDI", "2025Q3", "unconsolidated"): _COLENDI + "2025-09-30-konsolide-olmayan-bagimsiz-denetim-raporu.pdf",
+    ("HALKB", "2026Q2", "unconsolidated"): _HALKB + "2026/T%C3%BCrkiye%20Halk%20Bankas%C4%B1%20A%C5%9E%20Konsolide%20Olmayan%20Rapor%2030.06.2026.pdf",
     ("HAYATK", "2023Q1", "unconsolidated"): _HAYATK + "48ee474a-465d-4032-94bf-09522d8cb68f/denetimraporu31mart2023-08-23-2023-15-43-43",
     ("HAYATK", "2023Q2", "unconsolidated"): _HAYATK + "e8f2ea35-6608-40d2-a203-4f67539442a5/30-06-2023-denetim-raporu-08-23-2023-15-44-6",
     ("HAYATK", "2025Q3", "unconsolidated"): _HAYATK + "6cde72af-873b-41bf-bd00-4ac645134614/HAYAT-FINANS-KATILIM-BANKASI-30-09-2025-BDDK-SOLO-TR",

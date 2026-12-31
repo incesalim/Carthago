@@ -318,3 +318,66 @@ def test_a_block_cut_into_other_columns_keeps_the_heading_by_where_its_columns_e
     second = {**grid(["", ""], [("B", [7.0, 8.0])]), "edges": [455.0, 545.5], "titled": False}
     grids._carry_headers([first, second])
     assert [second["headers"][1]["cols"][j]["period"] for j in (0, 1)] == ["cari", "onceki"]
+
+
+# ---------------------------------------------------------------- rows and columns of another meaning
+@pytest.mark.parametrize(
+    ("name", "printed", "expected"),
+    [
+        ("Vadeli Döviz Alım Satım Taahhütleri", "Vadeli Döviz Alım Taahhütleri", True),
+        ("2.1.1.Vadeli Aktif Değerler Alım Satım Taahhütleri", "2.1.1 Vadeli Aktif Değerler Alım Taahhütleri", False),
+        ("3.2.1.1.Vadeli Döviz Alım İşlemleri", "3.2.1.1 Vadeli Döviz Satım İşlemleri", True),
+        ("Vadeli Döviz Alım-Satım İşlemleri", "Vadeli döviz alım satım işlemleri", False),
+        ("Alınan Faizler", "Ödenen Faizler", True),
+        ("Alınan Nakit Teminatlar", "Verilen Nakit Teminatlar", True),
+        ("Alınan ve Verilen Teminatlar", "Alınan Teminatlar", False),
+        ("Türev Finansal Araçlardan Alacaklar", "Türev Finansal Araçlardan Borçlar", True),
+        ("Diğer Alacaklar", "Diğer", False),
+    ],
+)
+def test_rows_that_say_the_opposite_or_one_half(name, printed, expected):
+    assert N.opposed(name, printed) is expected and N.opposed(printed, name) is expected
+
+
+def test_the_buying_side_does_not_fill_the_row_of_both_sides():
+    """AKTIF lists forwards bought and sold one by one: the first stood as proven under "Alım Satım"."""
+    form = ["Vadeli Döviz Alım Satım İşlemleri", "Swap Para Alım Satım İşlemleri", "Para Opsiyonları", "Diğer", "Toplam"]
+    B = table(["Cari Dönem", "Önceki Dönem"], form, "Türev işlemlere ilişkin bilgiler")
+    rows = [(label, [float(n + 3), float(n + 5)]) for n, label in enumerate(form)]
+    rows[0] = ("Vadeli Döviz Alım İşlemleri", rows[0][1])
+    cells = read_one(B, grid(["Cari Dönem", "Önceki Dönem"], rows, B["name"]))["cells"]
+    assert (0, 1) not in cells and cells[1, 1] == 4
+
+
+def test_columns_split_by_currency_are_not_those_of_a_form_that_names_none():
+    """HSBC's interest rates per currency were read as fair values: both list the same assets."""
+    B = table(["Defter Değeri", "Gerçeğe Uygun Değer"], NAMES, TITLE)
+    rows = [(label, cells[:2]) for label, cells in ROWS]
+    assert read_one(B, grid(["Defter Değeri", "Gerçeğe Uygun Değer"], rows, TITLE))["cells"][0, 1] == 10
+    r = read_one(B, grid(["Defter Değeri TP", "Gerçeğe Uygun Değer YP"], rows, TITLE))
+    assert r["cells"] == {}
+
+
+def test_a_doubtful_reading_leaves_rows_to_the_prior_copy_that_fits_them():
+    """DENIZ's interest-rate gaps of the prior period were lost to the table of fair values."""
+    doubtful, sure = dict(ok=False, score=0.6, used={(0, 1), (0, 2)}), dict(ok=True, score=0.9, used={(0, 2)})
+    assert N._is_claimed(doubtful, [[sure]])
+    assert not N._is_claimed({**doubtful, "ok": True}, [[sure]])
+    assert not N._is_claimed(doubtful, [[{**sure, "used": {(5, 2)}}]])
+    assert not N._is_claimed(doubtful, [[{**sure, "score": 0.5}], []])
+
+
+def test_a_lookalike_that_is_not_kept_takes_no_rows_of_the_other_period():
+    """DUNYAK's assets given as collateral lost their prior period to the table of dividends, itself not kept."""
+    names = ["Hisse Senetleri", "Bono, Tahvil ve Benzeri Menkul Kıymetler", "Diğer"]
+    weak = table(["Cari Dönem", "Önceki Dönem"], ["Hisse Senetleri", "Diğer", "İştirakler", "Bağlı Ortaklıklar"], "Temettü gelirleri")
+    heads = ["Cari Dönem TP", "Cari Dönem YP", "Önceki Dönem TP", "Önceki Dönem YP"]
+    kept = table(heads, names, "Teminata verilen menkul kıymetler", extra=True)  # the forms choose first
+    title = "Teminata verilen menkul kıymetler"
+    blocks = [
+        grid([f"{when} TP", f"{when} YP"], [(n, [v + k, v + 9 + k]) for k, n in enumerate(names)], title)
+        for when, v in (("Cari Dönem", 10.0), ("Önceki Dönem", 50.0))
+    ]
+    r = N.read_tables([{**weak, "id": "w"}, kept], blocks, participation=False)
+    assert r[0]["cells"] == {}
+    assert [r[1]["cells"][0, c] for c in (1, 2, 3, 4)] == [10, 19, 50, 59]
