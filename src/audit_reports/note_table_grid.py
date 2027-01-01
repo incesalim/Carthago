@@ -356,7 +356,9 @@ def _set_lower(lines: dict, block: int, first: int, last: int, page: int, cells:
     half = 0.5 * statistics.median(steps)
     for ln in [ln for ln in range(first + 1, last + 1) if ln in lines and lines[ln][2] is None and ln - 1 in mine]:
         alone, row = cells.get((page, ln), []), cells.get((page, ln - 1), [])
-        if not alone or not row or re.search(r"[^\W\d_]", lines[ln][0]) or not 0 < y.get(ln, 0) - y.get(ln - 1, 0) <= half:
+        if not alone or not row or re.search(r"[^\W\d_]", lines[ln][0]) or re.fullmatch(r"\d{1,2}(\.\d{1,2})?", lines[ln][0].strip()):
+            continue  # no figures, or the number of the row
+        if not 0 < y.get(ln, 0) - y.get(ln - 1, 0) <= half:
             continue
         if lines[ln - 1][3] is not None and any(k > ln and lines[k][3] == lines[ln - 1][3] for k in mine):
             continue  # the name goes on below it: a row of three lines, put together further on (AKTIF)
@@ -370,6 +372,63 @@ def _set_lower(lines: dict, block: int, first: int, last: int, page: int, cells:
         else:
             cells[page, ln - 1] = sorted([*row, *moved], key=lambda c: (c[1] is None, c[1] or 0))
             del lines[ln], cells[page, ln]
+
+
+_OWN_FUNDS = re.compile(
+    r"cekirdek sermaye|ilave ana sermaye|katki sermaye|net uzun pozisyon|ertelenmis vergi varlik|sermayeden indiril|ozkaynaklarina iliskin yonetmelig|sermaye koruma tamponu"
+)
+_UNFOUND = 900  # the block ids of tables the capture took for text
+
+
+def _own_funds_pages(pages: dict[int, dict]) -> set[int]:
+    """Pages with six rows of the own funds table among their text, and those beside them with two (the first page of
+    five, KLNMA)."""
+    rows = {p: sum(block is None and bool(_OWN_FUNDS.search(low(text))) for text, _, block, _ in lines.values()) for p, lines in pages.items()}
+    sure = {p for p, n in rows.items() if n >= 6}
+    return sure | {p for p, n in rows.items() if n >= 2 and sure & {p - 1, p + 1}}
+
+
+def _own_funds(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict[int, float]) -> list[tuple]:
+    """The own funds table where each period stands on pages of its own: names of two lines and one figure at their end,
+    or none, which the capture takes for text (AKBNK 2022Q4, ATBANK, ANADOLU, ISCTR). Its lines as one block, its
+    figures in the columns where they end; the blocks of the page as they are when it is no such page."""
+    last: dict[int, list] = {}  # the figures a line ends with
+    for ln, (text, label, *_) in lines.items():
+        found = [c for c in cells.get((page, ln), ()) if c[2] is not None and (_is_number(c[3]) or c[3] in DASH)]
+        rest = text[text.find(label) + len(label) :] if label and label in text else text
+        if found and _letters(rest) == 0 and not re.search(r"\b20\d\d\b", text):  # no date, no head of the page
+            last[ln] = found
+    ends = collections.Counter(round(c[2]) for found in last.values() for c in found)
+    edges: list[float] = []
+    for x, _ in ends.most_common():
+        if all(abs(x - e) > 12 for e in edges) and sum(n for e, n in ends.items() if abs(e - x) <= 3) >= (5 if not edges else 3):
+            edges.append(x)
+    edges.sort()
+    at = lambda c: next((k for k, e in enumerate(edges) if abs(c[2] - e) <= 4), None)  # noqa: E731
+    mine = sorted(ln for ln, found in last.items() if any(at(c) is not None for c in found))
+    if len(edges) not in (1, 2, 3):
+        return blocks
+    first, end = mine[0], mine[-1]
+    inside = [b for b in blocks if b[1] <= end and b[2] >= first]
+    if any(b[3] > 4 for b in inside):  # another table on the page
+        return blocks
+    for ln in [ln for ln in lines if first <= ln <= end]:
+        lines[ln] = (*lines[ln][:2], _UNFOUND, None)
+        if ln in last:
+            cells[page, ln] = [(at(c), *c[1:]) for c in last[ln]]
+        elif cells.get((page, ln)):
+            cells[page, ln] = [(None, *c[1:]) for c in cells[page, ln]]
+    for ln in [ln for ln in mine if _letters(lines[ln][0]) == 0 and ln in y]:  # figures a little above or below their name (FIBA)
+        held = {c[0] for c in cells[page, ln]}
+        near = [
+            (abs(y[k] - y[ln]), k) for k in range(max(first, ln - 2), min(end, ln + 2) + 1)
+            if k in lines and k in y and abs(y[k] - y[ln]) <= 11 and _letters(lines[k][0]) > 3 and not held & {c[0] for c in cells.get((page, k), ())}
+        ]
+        if near:
+            k = min(near)[1]
+            cells[page, k] = sorted([*cells.get((page, k), ()), *cells.pop((page, ln))], key=lambda c: (c[1] is None, c[1] or 0))
+            del lines[ln]
+    return sorted([*(b for b in blocks if b not in inside), (_UNFOUND, first, end, len(edges))], key=lambda b: b[1])
 
 
 def _in_the_name(lines: dict, words: dict, first: int, ln: int) -> bool:
@@ -1090,6 +1149,59 @@ def _carry_headers(grids: list[dict]) -> None:
         prev = g
 
 
+def _own_funds_columns(grids: list[dict]) -> None:
+    """The pages of the own funds table that `_own_funds` put together, on one set of columns: the figures of each
+    period first. A page without a heading goes on with the period of the page before; where the first rows are
+    printed once more the other period begins."""
+    runs: list[list[dict]] = []
+    for g in grids:
+        if g["block"] == _UNFOUND or g["n_cols"] <= 4 and sum(bool(_OWN_FUNDS.search(low(r["label"]))) for r in g["rows"]) >= 5:
+            if runs and g["page"] - runs[-1][-1]["page"] in (0, 1):
+                runs[-1].append(g)
+            else:
+                runs.append([g])
+    for run in runs:
+        if not any(g["block"] == _UNFOUND for g in run):
+            continue
+        said = []  # the periods each page names, in the order of its columns
+        for g in run:
+            h = g["headers"][min(g["headers"])]
+            named = [c["period"] for _, c in sorted(h["cols"].items()) if c["period"] in ("cari", "onceki")]
+            about = h["period"] if h["period"] in ("cari", "onceki") else next(
+                (p for p, other in (("cari", "onceki"), ("onceki", "cari")) if f"{p} donem" in low(g["context"]) and f"{other} donem" not in low(g["context"])), None)
+            said.append(list(dict.fromkeys(named)) or [about] * (about is not None))
+        both = next((x for x in said if len(x) == 2), None)
+        width, now = len(both or [0]), None
+        placed = []
+        for g, mine in zip(run, said):
+            count = collections.Counter(j for r in g["rows"] if r["cells"] for j, v in enumerate(r["cells"]) if v is not None)
+            first = sorted(sorted(count, key=lambda j: (-count[j], j))[:width])
+            placed.append([*first, *(j for j in sorted(count) if j not in first)])
+            again = any("bankanin tasfiyesi halinde" in low(r["label"]) for r in g["rows"][:6])
+            if both:
+                now = both
+            elif mine:
+                now = mine
+            elif now and again:
+                now = ["onceki" if now == ["cari"] else "cari"]
+            elif again:
+                now = ["cari"]  # the current period is printed first
+            for h in g["headers"].values():
+                h["cols"] = {k: {**attrs({"cari": "Cari Dönem", "onceki": "Önceki Dönem"}[p]), "period": p} for k, p in enumerate(now or ())}
+                if len(now or ()) == 1:  # beside it stands the amount under the rule of before 2014, no other period
+                    h["cols"] |= {k: {**attrs("1/1/2014 Öncesi Uygulamaya İlişkin Tutar"), "period": "2014"} for k in range(1, len(placed[-1]))}
+                h["period"] = None
+        n_cols = max(map(len, placed))
+        for g, order in zip(run, placed):
+            pad = [None] * (n_cols - len(order))
+            for r in g["rows"]:
+                if r["cells"]:
+                    r["cells"] = [r["cells"][j] for j in order] + pad
+            edges = g.get("edges") or ()
+            g["edges"] = [edges[j] if j < len(edges) else None for j in order] + pad
+            g["n_cols"] = n_cols
+
+
 def _heading_of_the_twin(grids: list[dict]) -> None:
     """A table whose heading was lost takes that of its prior-period copy, printed right after it with the same columns
     and rows.
@@ -1213,6 +1325,7 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
         "select page,block_id,first_line,last_line,n_cols from bank_audit_document_blocks order by page,block_id"
     ):
         blocks[page].append((block, first, last, n_cols))
+    own_funds = _own_funds_pages(pages)
     grids: list[dict] = []
     tail = ""  # the text after the last table of the previous page
     about: dict[str, int] = {}  # what the last titles were about, where two tables look the same
@@ -1231,6 +1344,8 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
             words[ln] = [(*w[:2], _PRIOR.sub("Önceki", w[2]), *w[3:]) for w in words.get(ln, [])]
         _names_under_figures(lines, words, cells, page, y)
         keys = _column_key(printed)
+        if page in own_funds:
+            blocks[page] = _own_funds(lines, page, cells, blocks[page], y)
         done = min(lines) - 1
         for block, first, last, n_cols in blocks[page]:
             _set_lower(lines, block, first, last, page, cells, y)
@@ -1286,6 +1401,7 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
         about = _subject_so_far(about, rest)
         tail = " ".join(rest[-8:])
     con.close()
+    _own_funds_columns(grids)
     _heading_of_the_twin(grids)
     _carry_headers(grids)
     return grids

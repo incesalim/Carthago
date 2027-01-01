@@ -343,6 +343,7 @@ def _one_name_each(P: list[dict]) -> list[dict]:
 def mapcols(B, h, use, tper=None):
     """template column -> printed column for one header; None when the header contradicts every reading.
     returns (map, how) with how = 'başlık' (header confirms), 'sıra' (no header information), or a reason"""
+    use = [k for k in use if (h["cols"].get(k) or {}).get("period") != "2014"]  # own funds: the amount under the rule of before 2014
     A = [dict(B["at"][c], bper=tper or B["period"]) for c in B["cols"]]
     P = _one_name_each([h["cols"].get(k) or attrs("") for k in use])
     hp = h["period"]

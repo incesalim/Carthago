@@ -22,7 +22,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 from src.audit_reports import note_table_site as S  # noqa: E402
-from src.audit_reports import r2_storage  # noqa: E402
+from src.audit_reports import note_table_status, r2_storage  # noqa: E402
 from src.pipeline.snapshots import CURRENT_KEYS  # noqa: E402
 
 DATASET = "state/report-tables/bank_report_tables.db.gz"
@@ -40,6 +40,7 @@ def main() -> None:
         with gzip.open(f"{path}.gz") as src, open(path, "wb") as dst:
             shutil.copyfileobj(src, dst)
         files.append(path)
+    print("\n".join(line for line in note_table_status.summary(note_table_status.status(files[1])) if line.startswith("note")))
     print("\n".join(S.report(S.compare(*files))))
 
 

@@ -79,6 +79,10 @@ SECTORS = {
     "bank_audit_loans_by_sector": ({"stage2_amount": 1, "stage3_amount": 2, "ecl_amount": 4}, "form-08", "form-08-onceki"),
     "bank_audit_risk_profile": ({"tl_amount": 18, "fc_amount": 19, "total": 20}, "form-05", "form-05-onceki"),
 }
+# the site's names of the sectors, in the order of the form's rows
+_SECTOR_ROWS = ["agri_total", "agri_farming", "agri_forestry", "agri_fishery", "mfg_total", "mfg_mining", "mfg_production", "mfg_utilities", "construction",
+                "svc_total", "svc_trade", "svc_hospitality", "svc_transport", "svc_financial", "svc_realestate", "svc_professional", "svc_education", "svc_health",
+                "other", "total"]
 # tables whose cells stand in no one place of the dataset: are their figures in it at all?
 ELSEWHERE = {
     "bank_audit_credit_quality": ["stage1_amount", "stage2_amount", "stage3_amount", "total_amount"],
@@ -231,8 +235,10 @@ def _sector(table: str, site: sqlite3.Connection, key: tuple, rows: dict, F: dic
         if not mine or not any(t == of for t, *_ in F):
             continue
         place = {re.sub(r"[^a-z]", "", low(label))[:14]: no for no, label, _ in rows[of]}
+        if len(rows[of]) == len(_SECTOR_ROWS):
+            place = dict(zip(_SECTOR_ROWS, (no for no, *_ in rows[of])))
         for raw, sector, *values in mine:
-            no = place.get(re.sub(r"[^a-z]", "", low(raw or ""))[:14])
+            no = place.get(sector) or place.get(re.sub(r"[^a-z]", "", low(raw or ""))[:14])
             if no is not None:
                 # the provisions stand under TFRS 9 or, in a form of the old regulation, one column further
                 out += [(f"{sector} {c} {period_type}", v, (of, no, 5 if c == "ecl_amount" and (of, no, 4) not in F else n)) for (c, n), v in zip(columns.items(), values)]
@@ -246,6 +252,32 @@ def _elsewhere(v: float, at: tuple | None, place: dict, name: dict, other: set) 
         t, no, c = found[0]
         return f"stands in {t} row {no} column {c}: {(name.get(t, {}).get(no) or '')[:40]}"
     return "stands outside the forms" if abs(v) in other else ""
+
+
+def _row_sums(F: dict) -> set:
+    """What two to four neighbouring cells of a printed row add up to: the site keeps the close-watch loans as one figure, the form in three columns."""
+    rows = collections.defaultdict(dict)
+    for (t, no, c), (v, *_) in F.items():
+        if v is not None:
+            rows[t, no][c] = v
+    out = set()
+    for cells in rows.values():
+        for c in cells:
+            total = cells[c]
+            for d in range(c + 1, c + 4):
+                if d not in cells:
+                    break
+                total += cells[d]
+                out.add(round(abs(total)))
+    return out
+
+
+def _found(v: float | None, place: dict, other: set, added: set) -> str:
+    if not v:
+        return ""
+    if round(abs(v), 4) in place or abs(v) in other:
+        return "in the dataset"
+    return "a sum the site makes" if round(abs(v)) in added else "not found"
 
 
 def compare(site_db: Path, dataset: Path) -> dict:
@@ -290,11 +322,20 @@ def compare(site_db: Path, dataset: Path) -> dict:
                     verdicts[lane, act][verdict] += 1
                     reports[lane].add(key)
                     list_.append((lane, act, *key, what, v, w, verdict, evidence, page, _elsewhere(v, at, place, name, other) if v else ""))
+        added = _row_sums(F)
         for table, columns in ELSEWHERE.items():
             if table in tables:
-                for values in _select(site, table, columns, "1", key):
-                    for v in filter(None, values):
-                        elsewhere[table]["in the dataset" if round(abs(v), 4) in place or abs(v) in other else "not found"] += 1
+                more = ["section", "period_type", "source_page"] if table == "bank_audit_credit_quality" else []
+                for *about, last in ((*r[: len(more)], r[len(more):]) for r in _select(site, table, [*more, *columns], "1", key)):
+                    where = [_found(v, place, other, added) for v in last]
+                    # a total the page does not print: the site adds its stages up
+                    if len(last) == 4 and where[3] == "not found" and abs((last[3] or 0) - sum(v or 0 for v in last[:3])) < 0.5 and "not found" not in where[:3]:
+                        where[3] = "a sum the site makes"
+                    for c, v, w in zip(columns, last, where):
+                        if w:
+                            elsewhere[table][w] += 1
+                            if w == "not found" and more:
+                                list_.append((table, w, *key, f"{about[0]} {c} {about[1]}", v, None, "-", "", about[2], ""))
     for con in (site, new):
         con.close()
     return dict(both=len(mine & theirs), only_site=sorted(mine - theirs), only_dataset=sorted(theirs - mine), counts={k: dict(v) for k, v in n.items()},
