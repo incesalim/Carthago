@@ -274,3 +274,17 @@ def test_a_font_without_names_gets_them_back(tmp_path):
 def test_copies_are_the_banks_own_reports():
     assert len(COPIES) > 40 and all(p >= FIRST_PERIOD for _, p, _ in COPIES)
     assert all(url.startswith("https://") and url.split("#")[0].endswith((".zip", ".pdf")) for url in COPIES.values())
+
+
+def test_a_table_can_be_looked_at_beside_its_page(tmp_path):
+    """`--show`: the PDFs in R2 can only be opened from a run, so the run prints the page and what it read."""
+    from scripts.graduations import build_note_dataset as B
+
+    pdf, doc = tmp_path / "x.pdf", fitz.open()
+    doc.new_page().insert_text((50, 100), "I. KAR PAYI GELIRLERI 4.835.660 926.892")
+    doc.save(pdf)
+    i = next(n for n, t in enumerate(B.load_catalogue()) if t["id"] == "stmt-income")
+    x = {"results": {i: {"page": 1, "cells": {(0, 2): 4835660.0, (0, 3): 926892.0}, "labels": {0: "I. KAR PAYI GELIRLERI"}}}}
+    lines = B.page_beside(pdf, x, "stmt-income")
+    assert "I. KAR PAYI GELIRLERI 4.835.660 926.892" in lines and lines[-1] == "0 I. KAR PAYI GELIRLERI | 2: 4,835,660, 3: 926,892"
+    assert B.page_beside(pdf, x, "stmt-cash") == ["stmt-cash: not read (None)"]

@@ -19,6 +19,14 @@ on:
         description: "Bank tickers, comma-separated (e.g. KUVEYT,AKBNK), or 'all'"
         type: string
         default: "KUVEYT"
+      period:
+        description: "Only these periods, comma-separated (e.g. 2025Q3); empty = all. Preview only"
+        type: string
+        default: ""
+      show:
+        description: "Print the page and the figures read, e.g. DUNYAK_2025Q3_u:stmt-income (comma-separated)"
+        type: string
+        default: ""
       publish:
         description: "Upload the dataset to R2 state/report-tables/ (off = preview, no writes)"
         type: boolean
@@ -28,9 +36,10 @@ permissions:
   contents: read
 
 # Its own group: it only reads PDFs and writes nothing but
-# state/report-tables/, so it never has to exclude an audit run.
+# state/report-tables/, so it never has to exclude an audit run. A preview of
+# named banks writes nothing at all and waits for nobody.
 concurrency:
-  group: report-dataset
+  group: report-dataset${{ !inputs.publish && inputs.bank != 'all' && format('-preview-{0}', inputs.bank) || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -51,6 +60,8 @@ jobs:
       R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
       PYTHONIOENCODING: utf-8
       BANK_INPUT: ${{ inputs.bank }}
+      PERIOD_INPUT: ${{ inputs.period }}
+      SHOW_INPUT: ${{ inputs.show }}
     steps:
       - name: Checkout repo
         uses: actions/checkout@v6
@@ -82,11 +93,15 @@ jobs:
             echo "BANK_ARGS=--bank $bank" >> "$GITHUB_ENV"
             echo "R2_PREFIX=state/report-tables/trial" >> "$GITHUB_ENV"
           fi
-          echo "scope: $bank, publish: $PUBLISH; nothing to D1"
+          period=$(echo "$PERIOD_INPUT" | tr -cd '0-9Q,')
+          [ -n "$period" ] && [ "$PUBLISH" = "true" ] && { echo "::error::a dataset of some periods is not published"; exit 1; }
+          show=$(echo "$SHOW_INPUT" | tr -cd 'A-Za-z0-9_:,-')
+          echo "READ_ARGS=${period:+--period $period} ${show:+--show $show}" >> "$GITHUB_ENV"
+          echo "scope: $bank ${period:-all periods}, publish: $PUBLISH; nothing to D1"
 
       - name: Read, check and store every report
         run: |
-          python scripts/graduations/build_note_dataset.py --fetch $BANK_ARGS --excel \
+          python scripts/graduations/build_note_dataset.py --fetch $BANK_ARGS $READ_ARGS --excel \
             --shard "${{ matrix.shard }}" --out data/report_dataset --allow-failed 0.05  # of this part; the merge allows 2% of all
 
       - name: Upload this part to R2
