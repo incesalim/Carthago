@@ -150,6 +150,7 @@ jobs:
           BASE_ONLY: ${{ inputs.base_only }}
         run: |
           [ -f data/bank_report_tables.db ] || { echo "no report tables: the run goes on without the base"; exit 0; }
+          python scripts/analyst/_pack.py; exit 0
           full=(); [ "$BASE_ONLY" = "true" ] && full=(--planted 400 --misses 25 --agenda data/research/agenda.csv)
           python scripts/analyst/build_base.py --tables data/bank_report_tables.db --out data/analyst_base.db \
             --production data/bank_audit.db --bulletin data/bddk_data.db "${full[@]}"
