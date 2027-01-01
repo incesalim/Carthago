@@ -6,6 +6,16 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2027-01-01 — What stands only in sentences becomes rows the analyst can search
+
+Salim: the text of the reports is in the system as a heap and not fit to give to the analyst. It is sorted now ([ANALYST_ROOTS.md](ANALYST_ROOTS.md)).
+
+- **`src/analyst/roots/events.py`**: each sentence that reports an event becomes a row with its kind (15), day and page, and whether an earlier report had it. Rules only, no model, nothing stored.
+- `find_roots.py` shows them on the bank's page and, by kind across the banks, in `events_<period>.md`.
+- **Measured**: of 25 events written down by hand before the first rule 18 were found at once, 20 after the misses were seen; 58 of 60 drawn at random were events.
+- An amount a report in million TL prints in full ("1.713.897.558 TL") is no longer labelled as millions.
+- Left open: the lowest week of the liquidity ratio, departures told only by a table of names.
+
 ### 2027-01-01 — The checklist looks at cash, the group and who stands worst; its success rate is corrected
 
 Of 68 findings of a human reading the analyst still missed 26. Those the dataset can show are covered now ([ANALYST_WATCH.md](ANALYST_WATCH.md)).
