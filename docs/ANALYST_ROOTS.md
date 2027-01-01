@@ -48,8 +48,8 @@ Compared with the previous quarter, the last year end and the same quarter of la
 
 ## Measured, 2026Q3, unconsolidated (2027-01-01)
 
-- 37 banks in about three minutes on the runner. 56 topics to answer for: in 10 the report itself speaks about the cause, in 23 the notes name the part, 23 stay open.
+- 38 banks in three to ten minutes on the runner (the longer when BDDK's site is slow; its downloads stop after five minutes together). 56 topics to answer for: in 6 the report itself speaks about the cause, in 25 the notes name the part, 25 stay open.
 - The open ones are mostly new bad loans (the notes give the amount, not the borrower) and a growing loan book under the capital ratio.
 - 238 printed figures of the page (parts, pairs, odd rows) looked up on their PDF page: every one there, the 40 sums over columns apart, which no page prints. The 48 odd rows of an earlier version were read on the page one by one; what that showed is now a rule (rewritten comparatives, rows not printed).
 - Known case: VAKBN 2025Q1, the release of 11 billion TL of free provisions. Found in the first topic, with the bank's sentence and page. The model had needed about $0.14 to $0.63 for a bank.
-- A cause most banks shared: BDDK's decision 11286 of 13 November 2025 ended the fixed exchange rate for risk weights and the relief on securities losses from 1 January 2026. Seven banks' pages quote it under the fall of their capital ratio.
+- A cause most banks shared: BDDK's decision 11286 of 13 November 2025 ended the fixed exchange rate for risk weights and the relief on securities losses from 1 January 2026. It is quoted only under a ratio that fell over a span in which the relief ended: three banks' pages.

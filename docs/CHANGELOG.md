@@ -11,8 +11,8 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
 Salim's test for the analyst: a detail that was missed, or the root cause of a large change. Most of that is arithmetic and text search, so code does it first ([ANALYST_ROOTS.md](ANALYST_ROOTS.md)).
 
 - **`src/analyst/roots/`**: goes from a topic to the note that adds up to it and the sentence next to the amount; lists rows that moved far outside their own history; lists sentences the bank's last three reports do not have. `scripts/analyst/find_roots.py` writes a page per bank, `analyst-research.yml` runs it with `roots` (no model call, findings encrypted).
-- **Measured on 2026Q3**: 37 banks, 56 topics: in 10 the report speaks about the cause, in 23 the notes name the part, 23 stay open. Known case VAKBN 2025Q1 (11 billion TL of free provisions released) is found with its sentence and page.
-- **Thrown out after reading the first list**: rows a bank stopped printing counted as zero, comparatives it rewrote counted as change, macro forecasts quoted as causes.
+- **Measured on 2026Q3**: 38 banks, 56 topics: in 6 the report speaks about the cause, in 25 the notes name the part, 25 stay open. Known case VAKBN 2025Q1 (11 billion TL of free provisions released) is found with its sentence and page.
+- **Thrown out after reading the first list**: rows a bank stopped printing counted as zero, comparatives it rewrote counted as change, macro forecasts quoted as causes, the end of BDDK's relief quoted under a ratio that rose.
 - Left open: why a large new bad loan arose is rarely in an interim report; those topics are what a cheap model or another source would have to answer.
 
 ### 2027-01-01 — The analyst answers the quarter's largest topics, and no run spends without a cap

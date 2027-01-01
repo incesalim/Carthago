@@ -244,12 +244,13 @@ def dig(reports: Reports, unit: Unit, n: int, topic: str, back: int, sentences: 
     named = [p for s in told for p in pairs(s, report.scale if report else 1.0) if p.now != p.then and not _WHOLE.search(fold(p.what)) and (round(abs(p.now)), round(abs(p.then))) not in tabled]
     out.words = sorted(named, key=lambda p: -abs(p.now - p.then))[:5]
     paired = {p.sentence for p in named}
-    out.said = [s for s in told if s not in paired and spec.word and re.search(spec.word, fold(s.text)) and not _POLICY.search(fold(s.heading))][:3]
+    out.said = [s for s in told if s not in paired and spec.word and re.search(spec.word, fold(s.text)) and not _POLICY.search(fold(s.heading)) and not _LAST_YEAR.search(fold(s.text))][:3]
     return out
 
 
 # The total itself said over again: no part and no reason.
-_WHOLE = re.compile(r"hesaplanan .{0,40}özkaynak tutar|standart oran|beklenen kredi zararı gideri?$")
+_WHOLE = re.compile(r"hesaplanan .{0,40}özkaynak tutar|standart oran|beklenen kredi zararı gideri?$|donuk alacak tutarı$")
+_LAST_YEAR = re.compile(r"^\W*31 aralık \d{4} tarihi? itibar")  # a footnote to the comparative column
 _POLICY = re.compile(r"^(?:karşılıklar(?:a)? |vergi uygulama|finansal varlıklar|.{0,40}politika)")
 
 

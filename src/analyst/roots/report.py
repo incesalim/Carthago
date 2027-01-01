@@ -68,12 +68,28 @@ _VAGUE = re.compile(r"^(?:\W|\d|[ivx]+\.)*(?:diğer|other|toplam)\b(?:\s+(?:faal
 _INFLOW = re.compile(r"dönem içinde (?:intikal|tahsilat)|standart yaklaşım|^personel gider")  # more loans went bad, more loans were made: the size, not the reason
 
 
-def _status(d: Dig, steps: list[tuple[str, float]]) -> str:
+# The regulator's relief on risk weights and securities losses (decisions 10747, 11038) ended on 1 January 2026 (decision 11286).
+_RELIEF = re.compile(r"\b(?:11286|11038|10747)\b|28 haziran 2024|28\.0?6\.2024")
+_RELIEF_ENDED = ordinal("2026Q1")
+_PARTS = ("tax", "operating_cost")  # the amounts their sentences name are the lines of the item, not a reason
+
+
+def _fits(d: Dig, topic: str, effect: float, n: int, back: int) -> Dig:
+    """Without the quotes about the relief, unless the ratio fell over a span in which the relief ended."""
+    if topic == "capital" and not (effect < 0 and n - back < _RELIEF_ENDED <= n):
+        d.said = [s for s in d.said if not _RELIEF.search(fold(s.text))]
+    return d
+
+
+def _status(d: Dig, steps: list[tuple[str, float]], topic: str = "") -> str:
     parts = [p for r in d.roots for p in r.parts]
     moved = sum(abs(p.change) for p in parts) or sum(abs(v) for _, v in steps)
     # a sentence with a small amount beside a large change does not explain it
-    if d.said or any(abs(w.now - w.then) >= TELLS * moved for w in d.words):
+    tells = any(abs(w.now - w.then) >= TELLS * moved for w in d.words)
+    if d.said or (tells and topic not in _PARTS):
         return "told"
+    if tells:
+        return "named"
     if not parts:
         return "named" if steps else "open"
     named = sum(abs(p.change) for p in parts if not _VAGUE.match(fold(p.label)) and not _INFLOW.search(fold(p.label)))
@@ -112,10 +128,10 @@ def bank_file(reports: Reports, base: sqlite3.Connection, bank: str, kind: str, 
     for key, place, must, score, effect, span, median in base.execute(
             "SELECT topic, place, must, score, effect, span, median FROM base_agenda WHERE bank_ticker = ? AND period = ? AND kind = ? ORDER BY place", (bank, period, kind)):
         if len(out.topics) < MOST and effect and (must or score >= ALSO or len(out.topics) < LEAST):
-            d = dig(reports, (bank, kind), ordinal(period), key, SPAN[span], said)
+            d = _fits(dig(reports, (bank, kind), ordinal(period), key, SPAN[span], said), key, effect, ordinal(period), SPAN[span])
             growth = _growth(base, bank, kind, ordinal(period), SPAN[span]) if key == "capital" else None
             steps = _steps(base, bank, period, kind, key, span) if key in BRIDGE else []
-            out.topics.append(Topic(key, SPECS[key].title, place, bool(must), effect, span, median, d, growth, steps, _status(d, steps)))
+            out.topics.append(Topic(key, SPECS[key].title, place, bool(must), effect, span, median, d, growth, steps, _status(d, steps, key)))
     out.odd = [o for o in odd if o.bank == bank]
     if now and before:
         shown = {s.text for t in out.topics for s in (*t.dig.said, *(w.sentence for w in t.dig.words))}
@@ -200,6 +216,10 @@ def _part(p: Part) -> str:
     return f"{_name(p.within) + ' / ' if p.within else ''}{_name(p.label)}: {money(p.then)} → {money(p.now)} TL" + (f" (s. {p.page})" if p.page else "")
 
 
+def _grew(v: float) -> str:
+    return f"%{abs(v):.0f} {'büyüdü' if v >= 0 else 'küçüldü'}"
+
+
 def render(f: BankFile) -> str:
     n = ordinal(f.period)
     lines = [f"## {f.bank}", ""]
@@ -211,7 +231,7 @@ def render(f: BankFile) -> str:
             size = f"{_points(v)} puan" if t.key == "capital" else f"{money(abs(v))} TL"
             lines.append(f"- {what}: {size} {'artırdı' if v > 0 else 'azalttı'}")
         if t.growth:
-            lines.append(f"- Krediye ait risk ağırlıklı varlıklar %{t.growth[0]:.0f}, toplam varlıklar %{t.growth[1]:.0f} büyüdü"
+            lines.append(f"- Krediye ait risk ağırlıklı varlıklar {_grew(t.growth[0])}, toplam varlıklar {_grew(t.growth[1])}"
                          + (": artış hacimden" if abs(t.growth[0] - t.growth[1]) <= 5 else ": ortalama risk ağırlığı yükseldi" if t.growth[0] > t.growth[1] else ": ortalama risk ağırlığı düştü"))
         for r in t.dig.roots:
             spans = {p.span for p in r.parts}

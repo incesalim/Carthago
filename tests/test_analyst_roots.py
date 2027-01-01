@@ -9,7 +9,7 @@ from src.analyst.roots.report import _effect, _status, bank_file, money, quote, 
 from src.analyst.roots.roots import Dig, Root, dig, leading
 from src.analyst.roots.scan import scan
 from src.analyst.roots.tables import Node, Part, Report, Reports, changes, compare, found_breakdown
-from src.analyst.roots.text import Sentence, body, new_sentences, number, pairs, sentences, worth
+from src.analyst.roots.text import Pair, Sentence, body, new_sentences, number, pairs, sentences, worth
 from src.audit_reports.note_table_dataset import SCHEMA
 
 KIND = "unconsolidated"
@@ -223,3 +223,20 @@ def test_one_page_per_bank_with_where_each_figure_stands(con):
     page = render(f)
     assert "Karşılık iptalleri" in page and "(s. 99)" in page
     assert "Akreditifler (Gayrinakdi krediler)" in page and "metni okunamadı" in page
+
+
+def test_the_end_of_a_relief_explains_only_a_fall_that_spans_it():
+    from src.analyst.roots.report import _fits
+
+    def d():
+        return Dig(said=[Sentence(30, "", "BDDK'nın 13 Kasım 2025 tarihli ve 11286 sayılı kararı uyarınca"), Sentence(52, "", "içsel derecelendirmeye geçiş yapılmıştır")])
+
+    n = ordinal("2026Q3")
+    assert len(_fits(d(), "capital", -3.1, n, 4).said) == 2
+    assert [len(_fits(d(), "capital", e, n, back).said) for e, back in ((3.1, 4), (-0.5, 1))] == [1, 1]
+
+
+def test_amounts_named_in_a_tax_sentence_are_parts_not_reasons():
+    pair = Pair("net faiz gelirinden", 600.0, 500.0, Sentence(1, "", "x"))
+    assert _status(Dig(words=[pair]), [], "tax") == "named"
+    assert _status(Dig(words=[pair]), [], "other_income") == "told"
