@@ -32,6 +32,8 @@ export type ReadReport = {
   drawn_pages: number;
   /** Main statements without a figure: [table id, "current" | "prior"]. */
   missing: [string, string][];
+  /** Rows of main statements that nearly every report has and this one lacks: [table id, row name]. Not in files before 2027-01-02. */
+  lost?: [string, string][];
   tables_in_doubt: number;
   /** The tables with the most doubtful figures: [table id, figures, first PDF page]. */
   doubts: [string, number, number][];
@@ -62,7 +64,7 @@ function parseReport(v: unknown): ReportStatus {
     return { bank: v.bank, period: String(v.period), kind: v.kind, state: "unread", reason: String(v.reason ?? "") };
   }
   if (!REPORT_STATES.includes(v.state as ReportState) || COUNTS.some((k) => !isCount(v[k]))
-      || !Array.isArray(v.missing) || !Array.isArray(v.doubts)) throw new Error("Invalid report status");
+      || !Array.isArray(v.missing) || !Array.isArray(v.doubts) || (v.lost !== undefined && !Array.isArray(v.lost))) throw new Error("Invalid report status");
   return v as unknown as ReadReport;
 }
 
@@ -107,6 +109,7 @@ export function reportTotals(reports: ReportStatus[]): ReportTotals {
 export function reportReasons(r: ReportStatus, tables: Record<string, string>): string[] {
   if (r.state === "unread") return [r.reason || "no table could be read"];
   const out = r.missing.map(([t, p]) => `${tables[t] ?? t}: ${p} period not read`);
+  for (const [t, name] of r.lost ?? []) out.push(`${tables[t] ?? t}: row "${name}" not read`);
   if (r.tables < 0.7 * r.usual_tables) out.push(`${r.tables} tables read, usually ${r.usual_tables}`);
   if (r.doubtful) out.push(`${r.doubtful} doubtful figures in ${r.tables_in_doubt} ${r.tables_in_doubt === 1 ? "table" : "tables"}`);
   return out;

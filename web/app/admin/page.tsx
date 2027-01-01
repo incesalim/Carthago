@@ -562,7 +562,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   {unbuilt.map(([k]) => statementLabel(k)).join(", ")}); those are not counted as missing.{" "}
                 </>
               )}
-              <a href="/admin/coverage" className="text-primary underline underline-offset-2">Open Coverage</a>
+              <a href="/admin/coverage?list=site" className="text-primary underline underline-offset-2">Open Coverage</a>
             </p>
           </div>
           <div>

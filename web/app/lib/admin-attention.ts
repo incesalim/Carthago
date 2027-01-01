@@ -156,7 +156,7 @@ export function attentionItems(input: {
       tag: `${coverageErrors.length} ${coverageErrors.length === 1 ? "cell" : "cells"}`,
       title: `${coverageErrors.length} audit ${coverageErrors.length === 1 ? "statement fails" : "statements fail"} their checks`,
       body: `${shown.join(" · ")}${parts.length > shown.length ? ` · and ${parts.length - shown.length} more` : ""}. Each cell opens with the failed check and a re-extract button.`,
-      actions: [{ label: "Open in Coverage", href: "/admin/coverage", primary: true }],
+      actions: [{ label: "Open in Coverage", href: "/admin/coverage?list=site", primary: true }],
     });
   }
 

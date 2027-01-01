@@ -30,17 +30,21 @@ def _code(label: str) -> str:
 
 def _name(label: str) -> str:
     """Row name without its code; the participation banks' words read as the form's."""
-    s = low(_CODE.sub("", label, count=1))
-    s = re.sub(r"\(sadece karsilik ayir\w* bankalar[^)]*\)?|\(\d[\d.,\-]*\)|\([ivx+\-. …±]+\)|\*", " ", s)
+    s = re.sub(r" *\bilisikteki\b.*", "", low(_CODE.sub("", label, count=1)))  # the line printed under every statement
+    s = re.sub(r"\(sadece karsilik ayir\w* bankalar[^)]*\)?|\(\d[\d.,\-]*\)|\(\d\.[ivx]+\.\d+\)|\([ivx+\-. …±]+\)|\*", " ", s)
     s = re.sub(r"\(?\b[ivx]{1,5} ?- ?\(?[a-z0-9]{1,3}\b.*$|\b5\.\d\.\d+.*$", " ", s)  # note references: "IV-i", "II-(2)"
     s = re.sub(r"kar pay(lari|i)\b", "faiz", s)
+    s = re.sub(r"^\W*(toplam (aktif|varlik)\w*|aktif(ler)? toplami)\W*$", "varliklar toplami", s)  # TSKB
+    s = re.sub(r"^\W*(toplam (pasif|yukumluluk)\w*|pasif(ler)? toplami)\W*$", "yukumlulukler toplami", s)
     return re.sub(r"\s+", " ", re.sub(r"(ozel cari|katilim fon\w*|toplanan fon\w*)", "mevduat", s)).strip()
 
 
 def _score(form: dict, row: dict) -> float:
     s = max(sim(form["name"], n) for n in row["names"]) if row["names"] else 0.0
     if form["code"] and form["code"] == row["code"]:
-        s = s + 0.3 if s >= 0.3 else 0.62 if not row["names"] or len(row["names"][0]) < 3 else s
+        # "1.3 Varlıklar 32.703.013 …" under two lines with the beginning of the name (EXIM 2026Q1)
+        rest = not row["names"] or len(row["names"][0]) < 3 or any(len(n) > 7 and form["name"].endswith(f" {n}") for n in row["names"])
+        s = s + 0.3 if s >= 0.3 else 0.62 if rest else s
     return s
 
 
@@ -254,6 +258,13 @@ def _cash_columns(rows: list[dict], use: list[int], header: dict, _) -> dict[int
     return dict(zip((2, 3), use)) if period in (["cari", "onceki"], [None, None]) else None
 
 
+_CLOSES = re.compile(r"^(varliklar|yukumlulukler) toplami|^hisse basina")
+
+
+def _words(name: str) -> list[str]:
+    return re.findall(r"[a-z]{3,}", name)
+
+
 def _pair_rows(form: list[dict], rows: list[dict]) -> list[tuple[int, int, float]]:
     """Aligned rows, and nameless printed rows that exactly fill the gap between two aligned ones."""
     pairs = _align(form, rows)
@@ -261,6 +272,16 @@ def _pair_rows(form: list[dict], rows: list[dict]) -> list[tuple[int, int, float
     for (a, b, _), (c, d, _) in zip(pairs, pairs[1:]):
         if c - a == d - b > 1 and all(not any(len(n) > 2 for n in rows[k]["names"]) for k in range(b + 1, d)):
             out += [(a + k, b + k, 0.5) for k in range(1, c - a)]
+    closes = _CLOSES.search(form[-1]["name"])
+    if pairs and closes and len(form) - (4 if "hisse" in closes[0] else 2) <= pairs[-1][0] < len(form) - 1:
+        # the figures of the last row lost their name: it runs off the page (AKBNK 2026) or is not there ("Azınlık Payları" before it, ANADOLU)
+        last = next((k for k in range(pairs[-1][1] + 1, min(pairs[-1][1] + 4, len(rows))) if not any(_words(n) for n in rows[k]["names"])), None)
+        if last:
+            count = [sum(v is not None for v in r["row"]["cells"]) for r in rows[: last + 1] if r.get("grid") == rows[last].get("grid")]
+            whole = [v for v in rows[last]["row"]["cells"] if v and v == int(v)]
+            # earnings per share are no whole numbers: "(IV-g) (17) (15)" are the minorities' of the row above (AKBNK 2026Q3)
+            if count[-1] >= max(2, sorted(count)[len(count) // 2] - 1) and not (whole and "hisse" in closes[0]):
+                out.append((len(form) - 1, last, 0.5))
     return sorted(out)
 
 
@@ -353,6 +374,7 @@ _AFTER_OPENING = re.compile(r"tms 8")  # the opening balance is the row above th
 
 _OPENING = re.compile(r"\b(onceki donem sonu|donem basi) bakiyesi$")
 _CLOSING = re.compile(r"^donem sonu bakiye")
+_ONLY_FIGURES = re.compile(r"(\(?\d[\d.,]*\)?\s+|-\s+){6}")  # "5.200 3.506 - 1.895 22.017 … Kâr veya Zar": what follows is from under the table
 
 
 def _joined_pages(G: list[dict]) -> tuple[list[dict], list[dict]]:
@@ -472,7 +494,10 @@ def _read_equity(T: list[dict], printed: list[dict], G: list[dict], closing: dic
             for j in range(pairs[-1][1] + 1, len(rows)):
                 label = rows[j]["row"]["label"]
                 known = {round(v) for v in closing.values() if v} & {round(v) for v in rows[j]["row"]["cells"] if v}
-                if known or _CLOSING.search(low(label)) or not re.search(r"[^\W\d_]{3}", label):
+                nameless = not re.search(r"[^\W\d_]{3}", label) or _ONLY_FIGURES.match(label)
+                # the last line of the table, whatever is printed in it: "Kâr veya  5.200 3.506 …" (AKBNK 2026)
+                ends = not any(r["grid"] == rows[j]["grid"] for r in rows[j + 1 :]) and sum(v is not None for v in rows[j]["row"]["cells"]) >= 13
+                if known or _CLOSING.search(low(label)) or nameless or ends:
                     pairs.append((len(form) - 1, j, 0.5))
                     break
         parts = []
@@ -510,6 +535,25 @@ def _read_equity(T: list[dict], printed: list[dict], G: list[dict], closing: dic
     return out
 
 
+def _blank_rows(B: dict, r: dict, G: list[dict]) -> dict[int, str]:
+    """Form rows the page names and leaves empty ("21.3 Diğer Durdurulan Faaliyet Giderleri", ANADOLU 2020): not read is another thing."""
+    have = {no for no, _ in r["cells"]}
+    pages = {page for page, _ in r["source"].values()}
+
+    def empty(x: dict) -> bool:
+        held = [v for v in x["cells"] or () if v is not None]  # the outline code may have been captured as a figure
+        return not held or len(held) == 1 and _code(x["label"]) == f"{held[0]:g}"
+
+    printed = [x for g in G if g["page"] in pages for x in g["rows"] if empty(x)]
+    named = [(dict(code=_code(x["label"]), names=[_name(x["label"])]), x["label"]) for x in printed]
+    out = {}
+    for no, label in B["rows"]:
+        form = dict(code=_code(label), name=_name(label))
+        if no not in have and (hit := next((said for row, said in named if _score(form, row) >= 1.0), None)):
+            out[no] = hit
+    return out
+
+
 def read_statements(T: list[dict], G: list[dict]) -> dict[int, dict]:
     """Main statements of one filing; keys are indexes into the catalogue `T`."""
     printed = _rows(G)
@@ -537,4 +581,6 @@ def read_statements(T: list[dict], G: list[dict]) -> dict[int, dict]:
             again = _read_equity(T, rows, joined, closing) if rows else {}
             if any(r["cells"] for r in again.values()):
                 out |= again
+    for i, r in out.items():
+        r["blank"] = _blank_rows(T[i], r, G) if r["cells"] else {}
     return out

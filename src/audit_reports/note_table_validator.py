@@ -35,7 +35,7 @@ import itertools
 import math
 import re
 
-from src.audit_reports.note_table_headers import MON, ONE_NAME, PAST, attrs, low, sim, unglued
+from src.audit_reports.note_table_headers import DATE, MON, ONE_NAME, PAST, attrs, low, mended, odd_marks, parted, sim, unglued, years_before
 from src.audit_reports.note_tables import is_other_name
 
 DASHES = frozenset("-‐‑–—―−") | {"--", "-,-", "-.-"}
@@ -54,7 +54,7 @@ def near(a: float, b: float, parts: int = 2) -> bool:
 def _readings(token: str) -> set[float]:
     """Both readings of a printed number: Turkish (1.234,5) and English (1,234.5)."""
     t = token.strip("()-‐‑–−+*%")
-    out = set()
+    out = set() if (whole := odd_marks(t)) is None else {whole}
     for grouping, decimal in ((".", ","), (",", ".")):
         s = t.replace(grouping, "")
         if s.count(decimal) <= 1 and (grouping not in t or re.fullmatch(r"\d{1,3}(\D\d{3})*(\D\d+)?", t)):
@@ -103,14 +103,19 @@ class Page:
             if page.rotation:
                 a, b = _turn(page, x0, y0), _turn(page, x1, y1)
                 x0, x1, y0, y1 = min(a[0], b[0]), max(a[0], b[0]), min(a[1], b[1]), max(a[1], b[1])
-            text = re.sub(r"^(\(?\d{1,3}(?:[.,]\d{3})+\)?)[A-ZÇĞİÖŞÜ]\w*\.?$", r"\1", text.strip())  # "280.664B. EMANET ..." (AKBNK)
-            words.append(((y0 + y1) / 2, x0, x1, text))
+            text = text.strip()
+            if m := re.match(r"(\(?\d{1,3}(?:[.,]\d{3})+\)?)[A-ZÇĞİÖŞÜ]\w*\.?$", text):  # "280.664B. EMANET ..." (AKBNK)
+                x1, text = x0 + (x1 - x0) * len(m[1]) / len(text), m[1]
+            for left, right, part in parted((x0, x1, text)) or ((x0, x1, text),):
+                words.append(((y0 + y1) / 2, left, right, part))
         words.sort()
         self.lines: list[dict] = []
         for y, x0, x1, text in words:
             if not self.lines or y - self.lines[-1]["y"] > 3.2:
                 self.lines.append(dict(y=y, words=[]))
             self.lines[-1]["words"].append((x0, x1, text))
+        for line in self.lines:
+            line["words"] = mended(line["words"])
         self._join_line_above()
         self.where = collections.defaultdict(list)  # figure -> [(line, right edge)]
         for k, line in enumerate(self.lines):
@@ -145,6 +150,7 @@ class Page:
                 line["data"] = False  # "... altındaki tutarlar (%250", "(Geçici Madde 4": the bracket closes on the next line
             if len(figures) == 1 and len(line["words"]) > 1 and _DAY.fullmatch(line["words"][-1][2]):
                 line["data"] = False  # "Dönem Sonu Bakiyesi 31.12.2025" over the line with the figures
+        self._note_numbers()
         self._apart_signs()
         self._from_middles()
         self._one_current_period()
@@ -152,6 +158,21 @@ class Page:
             for _, x1, values, _ in line["figures"]:
                 for v in values:
                     self.where[v].append((k, x1))
+
+    def _note_numbers(self) -> None:
+        """"III. SATIŞ AMAÇLI ELDE TUTULAN VE ... İLİŞKİN 1.15" over the line with the figures: "1.15" is the note (YKBNK).
+
+        The numbers of the notes stand in a column of their own, left of the figures of the other lines.
+        """
+        ends = []
+        for line in self.lines:
+            noted = [w[1] for w in line["words"] if re.fullmatch(r"\d{1,2}\.\d{1,2}", w[2]) and w[0] > line["words"][0][0]]
+            if len(noted) == 1 and sum(f[0] > noted[0] for f in line["figures"]) >= 2:
+                ends.append(noted[0])
+        for line in self.lines:
+            if len(line["figures"]) == 1 and len(line["words"]) > 2 and re.fullmatch(r"\d{1,2}\.\d{1,2}", line["words"][-1][2]):
+                if sum(abs(line["words"][-1][1] - x) < 6 for x in ends) >= 3:
+                    line["data"], line["figures"] = False, []
 
     def _apart_signs(self) -> None:
         """"- 12.770" with a gap after the sign is one negative figure (TSKB 2026Q2), as the reader takes it.
@@ -177,15 +198,9 @@ class Page:
 
         The second line then reads "Önceki", so that nobody takes its figures for the current ones.
         """
-        ends: dict[int, int] = {}
-        for k, line in enumerate(self.lines):
-            text = low(" ".join(w[2] for w in line["words"]))
-            years = {int(when[3]) for when in _DATE.findall(text) if int(when[0]) > 1}
-            if len(line["words"]) < 9 and re.match(r"cari donem\b", text) and len(years) == 1:
-                ends[k] = min(years)
-        for k, year in ends.items():
-            if any(j < k and other == year + 1 for j, other in ends.items()):
-                self.lines[k]["words"] = [(a, b, "Önceki" if low(t) == "cari" else t) for a, b, t in self.lines[k]["words"]]
+        for k in years_before({k: " ".join(w[2] for w in line["words"]) for k, line in enumerate(self.lines)}):
+            line = self.lines[k]
+            line["words"] = [(a, b, "Önceki" if low(t) == "cari" else t) for a, b, t in line["words"]]
 
     def _from_middles(self) -> None:
         """EMLAK prints figures in the middle of their columns: such a column gets one right edge for all its lines.
@@ -232,16 +247,40 @@ class Page:
         count = collections.Counter(len(edges(line["words"])) for line in self.lines)
         full = {n for n, lines in count.items() if n >= 6 and lines >= 4}
         usual = {n for n, lines in count.items() if n >= 2 and lines >= 4}
+        most = {n for n in usual if n >= max(usual) - 1}
+        code = re.compile(r"[IVXL]+\.?|\d{1,2}(\.\d{1,2}){1,2}\.?")
+        rows = [code.fullmatch(min(line["words"])[2]) is not None for line in self.lines if len(edges(line["words"])) in most]
+        coded = len(rows) >= 15 and sum(rows) >= 0.9 * len(rows)
+
+        def numbered(words: list[tuple]) -> bool:
+            return code.fullmatch(min(words)[2]) is not None
+
+        def fits(k: int) -> bool:
+            """Do lines k and k + 1 lie close together with their figures in columns of their own?"""
+            there, mine = (edges(self.lines[i]["words"]) for i in (k, k + 1))
+            near = self.lines[k + 1]["y"] - self.lines[k]["y"] <= (10 if coded else 9)
+            return bool(there and mine) and near and min(abs(a - b) for a in there for b in mine) > 12
+
         for k in reversed(range(len(self.lines) - 1)):
             above, here = self.lines[k]["words"], self.lines[k + 1]["words"]
             there, mine = edges(above), edges(here)
-            if not (there and mine) or self.lines[k + 1]["y"] - self.lines[k]["y"] > 9 or min(abs(a - b) for a in there for b in mine) <= 12:
+            if not fits(k):
                 continue
             numbers = sum(1 for *_, text in above if re.fullmatch(r"[IVX]+\.?|\d{1,2}(\.\d{1,2})+\.?", text))
             if len(there) + min(numbers, 1) >= len(above):
                 joined = len(there) + len(mine) in full and any(re.search(r"[^\W\d_]{3}", text) for *_, text in here)
+            elif len(mine) == len(here):  # "V. Nakden Gerçekleştirilen  -" over the other fifteen figures of the row (VAKBN 2021Q2)
+                joined = len(there) + len(mine) in full and numbered(above)
             else:
                 joined = len(there) + len(mine) in usual and goes_on(here)
+            if coded and numbered(here) and not numbered(above) and k and numbered(self.lines[k - 1]["words"]) and fits(k - 1):
+                if len(edges(self.lines[k - 1]["words"])) + len(there) in usual:
+                    continue  # the end of the row above, not the beginning of this one (ATBANK 2026Q3, "16.3")
+            if coded and numbered(above) != numbered(here) and not any(low(w[2]) in ("tp", "yp", "toplam") for w in (*above, *here)):
+                # where every row has its number, a line without one is the rest of the row beside it: the dashes of
+                # the prior period a little lower, alone or beside the end of the name (TSKB, KLNMA, ALNTF)
+                note = re.fullmatch(r"\(\d{1,2}\)", next((w[2] for w in sorted(above) if w[1] == min(there)), "")) is not None
+                joined = joined or bool({len(there) + len(mine), len(there) + len(mine) - note} & usual)  # "(75)" may be either
             if joined:
                 here += above
                 del self.lines[k]
@@ -258,6 +297,9 @@ _SAME = (
     (r"mevduat\w*\s*/\s*katilim fon\w*", "mevduat"),
     (r"\b(katilim|toplanan) fon\w*", "mevduat"),
     (r"\([ivx+\s.…]+\)", " "),  # "(III+IV+…...+X+XI)"
+    (r"\bk/z\W?a?\b|\bkar veya zarara\b", "kar zarara"),  # "K/Z'a Yansıtılan FV'larda Net (Artış) Azalış"
+    (r"\bfv\b(\W?lar\w*)?", "finansal varlik"),
+    (r"\bfy\b(\W?ler\w*)?", "finansal yukumluluk"),
     (r"\bsarta bagli olan\b", " "),  # "Şarta Bağlı Olan ve Olmayan Alacaklar"
     (r"\(sadece karsilik ayir[^)]*\)", ""),  # the form tells the bank which rows to fill in; no bank prints it
 )
@@ -971,7 +1013,6 @@ def _currency_marks(words: list[tuple]) -> list[str]:
     return ["yp" if t == "yp" else "tp" for t in found if t in ("tp", "tl", "yp")]
 
 
-_DATE = re.compile(rf"(?<!\d)(\d{{1,2}})(?:[./\s]+(\d{{1,2}})[./\s]+|\W*({'|'.join(MON)})[./\s]*)(20\d\d)(?!\d)")
 # the title over every page; "30 Haziran 2024 hesap dönemine ait konsolide finansal rapor" (SKBNK)
 _WHOLE_REPORT = re.compile(r"sona eren|tarihi(nde|yle| itib)|itibariyla|itibariyle|hesap donemine ait (konsolide|finansal)")
 
@@ -981,10 +1022,10 @@ def _period_marks(words: list[tuple], end: tuple[int, int]) -> list[str]:
     line = [low(text).strip("().,:*") for *_, text in words]
     text = " ".join(line)
     marks = [t for t, after in zip(line, [*line[1:], ""]) if t in _KNOWN and not after.startswith(("hesap", "hesab"))]
-    years = {int(when[3]) for when in _DATE.findall(text) if int(when[0]) > 1}
+    years = {int(when[3]) for when in DATE.findall(text) if int(when[0]) > 1}
     if marks == ["cari"] and years == {end[0] - 1} and len(line) < 9:
         return []  # ODEA 2025Q4 over the prior period's table: "Cari Dönem - 31 Aralık 2024". The name or the year is a slip
-    if marks and not (marks == ["cari"] and len({when[1:] for when in _DATE.findall(text) if int(when[0]) > 1}) > 1):
+    if marks and not (marks == ["cari"] and len({when[1:] for when in DATE.findall(text) if int(when[0]) > 1}) > 1):
         return marks  # ICBCT: "Cari Dönem" over the row names, "31 Mart 2024" and "31 Aralık 2023" over the columns
     marks = []
     for n, t in enumerate(line):  # "Geçmiş Dönem", not "Denetimden Geçmiş" or "Geçmiş Dönem Kârı"
@@ -994,14 +1035,14 @@ def _period_marks(words: list[tuple], end: tuple[int, int]) -> list[str]:
         return marks
     dated = [
         (int(year), MON.index(name) + 1 if name else int(month))
-        for day, month, name, year in _DATE.findall(text)
+        for day, month, name, year in DATE.findall(text)
         if int(day) > 1  # "1 Ocak - 31 Aralık 2025": the period is named by its end
     ]
     newest = end
     if not dated and len(line) > 1 and all(re.fullmatch(r"20\d\d", t) or t in MON for t in line):
         dated = [(int(t), 12) for t in line if t not in MON]  # "31 Aralık 31 Aralık" stands on the line above
         newest = (end[0], 12)
-    opened = [(int(year), 1) for day, month, name, year in _DATE.findall(text) if day in ("1", "01") and month in ("1", "01")]
+    opened = [(int(year), 1) for day, month, name, year in DATE.findall(text) if day in ("1", "01") and month in ("1", "01")]
     if not dated and len(set(opened)) == 2:
         dated = opened  # "Dönem başındaki nakit": 01.01.2025, 01.01.2024
     if len(set(dated)) > 1:

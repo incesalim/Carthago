@@ -423,6 +423,8 @@ def write_sqlite(path: Path, T: list[dict], filings: list[dict], unread: list[di
                  evidence(for_, against), r["source"][no, c][0])
             )
             labels[T[i]["id"], no] = r["labels"].get(no, "")
+        for i, r in x["results"].items():  # a row the bank names and leaves empty: its name is kept, it has no figures
+            labels |= {(T[i]["id"], no): said for no, said in r.get("blank", {}).items() if (T[i]["id"], no) not in labels}
         con.executemany(f"INSERT INTO report_figures VALUES ({','.join('?' * 12)})", rows)
         con.executemany(
             "INSERT INTO report_row_labels VALUES (?,?,?,?,?,?)", [(*key, t, no, s) for (t, no), s in labels.items() if s]

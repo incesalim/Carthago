@@ -8,7 +8,7 @@ comes from them. Participation banks are read by the same code.
 **State (2027-01-01): built; every report since 2020 goes to R2
 `state/report-tables/`** (`build-report-dataset.yml`, approved by Salim). No D1
 table and nothing on the public site; either needs Salim's go. `/admin/coverage`,
-section "Report tables", shows for every report whether it was read right.
+"All report tables", shows for every report whether it was read right.
 
 ## How it runs
 
@@ -48,7 +48,9 @@ other. A filing takes about 16 CPU-seconds. `--keep` lets a stopped run continue
 
 In Actions the banks are read in eight parts on eight machines (`--shard 2/8`; a bank
 is never split). Each part goes to R2 `parts/`, then `publish_note_dataset.py merge`
-makes one dataset of them and removes the parts. If a part fails, "Re-run failed
+makes one dataset of them, compares it with the one it replaces
+(`note_table_changes.py`: figures no longer read, read for the first time or
+changed, in the log) and removes the parts. If a part fails, "Re-run failed
 jobs" repeats that part only. PyMuPDF keeps some 70 MB a report, so the four reading
 processes are replaced after every 32 reports.
 
@@ -164,7 +166,7 @@ from the prior-period column and is `doubtful` (`stale`), although every total h
 | State | Meaning |
 |---|---|
 | `unread` | no table could be read; the reason is named |
-| `check` | a main statement lacks a period (one the bank does not print is in `NOT_PRINTED`, looked up on the page) or its TL, FC or total column, fewer than 70% of the tables the bank's reports of that kind usually hold (a new bank's first four reports aside), or one figure in fifty or more is `doubtful` |
+| `check` | a main statement lacks a period (one the bank does not print is in `NOT_PRINTED`, looked up on the page) or its TL, FC or total column, lacks a row that 95% of the reports of its group (deposit or participation banks) have and most of the bank's own do (one the bank leaves out is in `ROW_NOT_PRINTED`; one it names and leaves empty keeps its name without a figure), has fewer than 70% of the tables the bank's reports of that kind usually hold (a new bank's first four reports aside), or one figure in fifty or more is `doubtful` |
 | `doubts` | some figures are `doubtful`; the tables are named with their page |
 | `hand` | nothing is doubtful, and a person's eye read or settled some of the figures |
 | `clean` | nothing is doubtful |

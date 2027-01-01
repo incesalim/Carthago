@@ -9,7 +9,7 @@ A tab bar (`AdminHeader` in `web/app/admin/admin-ui.tsx`) joins five pages:
 | Tab | Route | Holds |
 |---|---|---|
 | Overview | `/admin` | verdict sentence · **Needs you** · Automatic jobs · Data on the site + What lands next · Cost and load · Readers · Audit filings · Tools |
-| Coverage | `/admin/coverage` | filing season + **Report tables** (every report since 2020: read right, completed by hand, in doubt, needs a look, not read) + the audit coverage matrix (moved off the overview) |
+| Coverage | `/admin/coverage` | filing season + **What was read from the reports**, one list at a time: **All report tables** (every report since 2020: read right, completed by hand, in doubt, needs a look, not read; not used on the site yet) or **Data used on the site** (the audit coverage matrix of D1, since 2022; `?list=site`) |
 | Documents | `/admin/documents` | the complete-audit-documents corpus reader (moved off the overview) |
 | Signals | `/admin/signals` | unchanged workspace, now under the shared header |
 | Agents | `/admin/agents` | rebuilt: verdict, at-a-glance table, one card per agent with its run control |
@@ -410,6 +410,7 @@ misleading and has been corrected in code (2026-09-06).
 | Needs-you items | `web/app/lib/admin-attention.ts` |
 | Cloudflare usage (D1 + Worker) | `web/app/lib/cf-usage.ts` |
 | Coverage / Documents tabs | `web/app/admin/{coverage,documents}/page.tsx` |
+| The one list area and its two options | `web/app/admin/coverage/CoverageLists.tsx` |
 | Coverage matrix + drawer | `web/app/admin/coverage/{CoverageMatrix,CoverageDrawer,status}.{tsx,ts}` |
 | Coverage queries | `web/app/lib/coverage.ts` |
 | Report tables (statement and footnote dataset) | `web/app/admin/coverage/ReportTables.tsx`, `web/app/lib/report-dataset.ts` (one R2 object, `state/report-tables/status.json`; no D1) |
@@ -459,7 +460,8 @@ for targeted repairs and for manual checks outside those windows.
   neither the bank's page nor BDDK's registry as a PDF), **acquired / extraction pending or failed**
   (PDF in R2), **extracted**. The KAP evidence links to the filing. Kind chips mark each of
   unco/cons separately; a failed extraction shows ✕.
-- **Coverage matrix** — a **per-statement-type summary table** plus an **errors & missing
+- **Coverage matrix** (`/admin/coverage?list=site`, "Data used on the site"; it mounts, and reads D1, only when that
+  option is chosen) — a **per-statement-type summary table** plus an **errors & missing
   sidebar**, both fed by one `?summary=1` round-trip (`coverageSummary` + `coverageProblems`).
   Each row is a statement type with its cell counts — **ok / manual / error / missing / N/A**
   (present and valid, hand-corrected, present but failing a structural identity check,

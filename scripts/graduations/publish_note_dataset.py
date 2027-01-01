@@ -8,8 +8,10 @@
 puts its part under `<prefix>/parts/`; `merge` makes `bank_report_tables.db.gz`,
 one `excel-<year>.zip` a year and `status.json` of them and removes the parts.
 `/admin/coverage` shows `status.json`: every report, read right, in doubt or not
-read. Every upload is read back and compared. The parts pass through R2 because
-this repository is public and so are its Actions artifacts. Never D1.
+read. What is read otherwise than in the dataset it replaces goes to the log
+(`note_table_changes.py`). Every upload is read back and compared. The parts pass
+through R2 because this repository is public and so are its Actions artifacts.
+Never D1.
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
+from src.audit_reports import note_table_changes as C  # noqa: E402
 from src.audit_reports import note_table_dataset as D  # noqa: E402
 from src.audit_reports import r2_storage  # noqa: E402
 from src.audit_reports.note_table_status import status, summary  # noqa: E402
@@ -84,6 +87,14 @@ def merge(out: Path, prefix: str, parts: int) -> None:
     print(f"{stored} filings stored, {unread} not read")
     if unread > MOST_UNREAD * (stored + unread):
         raise SystemExit("too many filings were not read; nothing uploaded, the parts are kept")
+    before = out / f"before-{DATABASE}"
+    try:
+        r2_storage.download_to(f"{prefix}/{DATABASE}.gz", f"{before}.gz")
+        with gzip.open(f"{before}.gz") as src, open(before, "wb") as dst:
+            shutil.copyfileobj(src, dst)
+        print("\n".join(C.report(C.compare(before, whole))), flush=True)
+    except Exception as e:  # noqa: BLE001 (the first run has none before it; a comparison must not stop a good dataset)
+        print(f"::warning::no comparison with the dataset before: {e}", flush=True)
     package(whole, out / f"{DATABASE}.gz")
     upload(out / f"{DATABASE}.gz", f"{prefix}/{DATABASE}.gz")
     for year, books in sorted(years.items()):

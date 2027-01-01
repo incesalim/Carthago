@@ -15,6 +15,7 @@ import pytest
 from test_note_table_validator import END, FIGURES, NAMES, draw, filing, result, table
 
 from src.audit_reports import coded_fonts
+from src.audit_reports import note_table_changes as C
 from src.audit_reports import drawn_tables as W
 from src.audit_reports import note_table_dataset as D
 from src.audit_reports import note_table_review as R
@@ -119,6 +120,25 @@ def test_each_report_has_one_state(tmp_path, monkeypatch):
     lines = S.summary(got)
     assert lines[0].startswith("6 reports: 1 clean, 1 hand, 1 doubts, 2 check, 1 unread") and len(lines) == 4 and "stmt-cash current" in lines[2]
     assert lines[3] == "main statement in doubt: AKBNK stmt-assets: 2025Q3 u 12 p.1; 2026Q2 u 1 p.1"
+
+
+def test_a_row_that_nearly_every_report_has_is_missed(tmp_path, monkeypatch):
+    """ING 2025Q4 had no "II. İTFA EDİLMİŞ MALİYETİ İLE ÖLÇÜLEN FİNANSAL VARLIKLAR", and nothing said so."""
+    monkeypatch.setattr(S, "USUAL_ROW", 0.6)
+    lame, empty = whole("2026Q2"), whole("2026Q1")
+    for x in (lame, empty):
+        for part in (x["results"][0]["cells"], x["results"][0]["source"], x["results"][0]["labels"]):
+            for k in [k for k in part if (k[0] if isinstance(k, tuple) else k) == 1]:
+                del part[k]
+        x["verdicts"] = {k: v for k, v in x["verdicts"].items() if k[:2] != (0, 1)}
+    empty["results"][0]["blank"] = {1: "a name and no figure"}
+    got = stored(tmp_path, whole(), whole("2025Q4"), whole("2025Q3"), lame, empty)
+    state = {f["period"]: (f["state"], f["lost"]) for f in got["filings"]}
+    name = MAIN[0]["rows"][1][1]
+    assert state["2026Q2"] == ("check", [["stmt-assets", name]]) and state["2026Q1"] == ("clean", []) == state["2026Q3"]
+    assert any(line.startswith("row not read: AKBNK 2026Q2") and name in line for line in S.summary(got))
+    monkeypatch.setattr(S, "ROW_NOT_PRINTED", {("AKBNK", "2026Q2", "unconsolidated", "stmt-assets", 1)})
+    assert all(f["state"] == "clean" for f in S.status(tmp_path / "d.db")["filings"])
 
 
 def test_a_balance_without_its_total_column_needs_a_look(tmp_path):
@@ -314,3 +334,35 @@ def test_what_a_new_bank_does_not_print_is_no_fault_of_the_reader(tmp_path, monk
 
 def test_the_periods_a_bank_does_not_print_are_statements_the_status_asks_for():
     assert all(absent <= set(S.STATEMENTS) and period >= FIRST_PERIOD for (_, period), absent in S.NOT_PRINTED.items())
+
+
+# ---------------------------------------------------------------- one run beside the one before it
+def test_a_new_run_says_what_it_reads_otherwise(tmp_path):
+    cells = result()["cells"]
+    (sign, mark, gone, moved), free = sorted(k for k, v in cells.items() if v)[:4], (99, 1)
+
+    def run(name, change, *periods):
+        filings = [whole(p) for p in periods]
+        first = filings[0]["results"][0]
+        change(first["cells"])
+        filings[0]["verdicts"][0, *free] = ("read", set(), set())
+        first["source"][free] = first["source"][moved]
+        D.write_sqlite(tmp_path / name, MAIN, filings, [])
+        return tmp_path / name
+
+    def otherwise(c):
+        c[sign], c[mark] = -c[sign], c[mark] * 1000
+        del c[gone]
+        c[free] = c.pop(moved)
+
+    old, new = run("old.db", lambda c: None, "2026Q3", "2026Q2"), run("new.db", otherwise, "2026Q3", "2026Q1")
+    x = C.compare(old, new)
+    assert x["both"] == 1 and [k[1] for k in x["gone"]] == ["2026Q2"] and [k[1] for k in x["added"]] == ["2026Q1"]
+    n = x["counts"]
+    assert (n["sign"], n["thousands mark"], n["left the cell"], n["came to the cell"]) == (1, 1, 2, 1)
+    assert (n["printed: sign"], n["printed: thousands mark"], n["printed: no longer read"], n["printed: read for the first time"]) == (1, 1, 1, 0)
+    lines = C.report(x)
+    assert lines[1].endswith("1 sign, 1 thousands mark, 1 no longer read, 0 read for the first time, on 1 pages")
+    assert sum("stmt-assets row" in line for line in lines) == 5
+    same = C.compare(old, old)
+    assert same["filings"] == same["pages"] == 0 and len(C.report(same)) == 3

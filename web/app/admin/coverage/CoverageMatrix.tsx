@@ -573,7 +573,7 @@ export default function CoverageMatrix() {
   return (
     <>
       <SecHead
-        title="Coverage"
+        title="Site data by kind"
         meta="audited §2/§4 · OK / manual / error / missing / n·a"
         action={
           <div className="flex flex-wrap items-center gap-2">
