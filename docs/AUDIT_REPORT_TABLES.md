@@ -132,10 +132,10 @@ A cell the bank left empty has no row; a printed dash is 0.
 
 | | proven | read | doubtful |
 |---|---|---|---|
-| deposit, development and investment banks | 83.3% | 16.2% | 0.5% |
-| participation banks | 83.1% | 16.4% | 0.5% |
+| deposit, development and investment banks | 83.4% | 16.2% | 0.4% |
+| participation banks | 83.2% | 16.4% | 0.4% |
 
-- **Planted errors** (262,800 in 24 reports, solo and consolidated, both groups):
+- **Planted errors** (263,886 in 24 reports, solo and consolidated, both groups):
   97.2% of the spoiled figures turn `doubtful`; 0.24% stay `proven`. A wrong
   digit, a wrong sign and a lost figure are caught every time. What
   slips through is mostly two swapped columns or periods under a heading the page
@@ -161,12 +161,12 @@ them the planted errors, the page check and the bank's next report are the test.
 
 ## Known gaps
 
-- Of the 1,221 reports since 2022, 14 were not read in the first full run and stand in
+- Of the 1,221 reports since 2022, 13 are not read and stand in
   `report_filings_unread`. Tables that are pictures or in a coded font: `FIBA` 2023Q3 and 2024Q1
   consolidated and 2025Q3 (the copies on the bank's own site are the same), `KLNMA` 2022Q4 and
   2023Q4 consolidated, `TAKAS` 2022Q1, `ISCTR` 2025Q3 and 2025Q4 solo (its consolidated reports are read).
   The registry answers with an error page: `EXIM` 2025Q3, `SKBNK` 2025Q3. It holds a Word file:
-  `YKBNK` 2022Q1 solo, `HALKB` 2026Q2 solo (now taken from the bank's page).
+  `YKBNK` 2022Q1 solo.
 - `PASHA` 2025Q4 and `QNBFB` 2026Q3 have no usable PDF in the measured set.
 - Tables, rows and columns of the bank's own (segment results, provisions in the
   bank's own form) are kept as printed with a subject, without a verdict.
@@ -176,4 +176,5 @@ them the planted errors, the page check and the bank's next report are the test.
 - A bank may print a figure the form has no place for, such as risk weight %2 in `form-07` (`KLNMA`): it is kept as printed.
 - When a page breaks a table so that its last rows stand in a block of their own, those rows
   may be kept as printed instead of in the layout (`VAKBN` `form-04`, `ALNTF` `ek-46`; about ten tables in the 133 reports).
-- Interim reports print fewer tables than year-end ones, about 58 against 101.
+- Interim reports print fewer tables than year-end ones (median 73 against 115).
+- Rates printed as a range ("1.26-2.52", `GARAN` interest rates by currency) are kept as printed: the form holds one figure a cell.

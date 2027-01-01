@@ -370,7 +370,20 @@ def _phrases(words: list[tuple]) -> list[list[tuple]]:
     return out
 
 
-def _over_columns(words: list[tuple], middle: list[float]) -> list[list[int]]:
+def _beside_figures(headed: list[list[tuple]], middle: list[float]) -> list[float]:
+    """`middle`, moved to where the names stand: figures end at the right edge of a column that has its name centred."""
+    off: list[float] = []
+    space = min((b - a for a, b in zip(middle, middle[1:])), default=0)
+    for words in headed:
+        centre = [(p[0][0] + p[-1][1]) / 2 for p in _phrases(words)]
+        nearest = [min(middle, key=lambda m: abs(m - x)) for x in centre]
+        aside = [x - m for x, m in zip(centre, nearest)]
+        if len(centre) >= max(3, 0.6 * len(middle)) and len({*nearest}) == len(centre) and max(aside) - min(aside) < 0.3 * space:
+            off += aside
+    return [m + sorted(off)[len(off) // 2] for m in middle] if off else middle
+
+
+def _over_columns(words: list[tuple], middle: list[float], centred: bool = False) -> list[list[int]]:
     """For every word of one heading line, the columns (by position) it stands over.
 
     As many phrases as columns: one each. Half or a third as many: each is merged
@@ -388,7 +401,7 @@ def _over_columns(words: list[tuple], middle: list[float]) -> list[list[int]]:
     while len(phrases) > n and phrases[0][-1][1] < middle[0] - 20:
         aside += len(phrases.pop(0))
     if aside and len(phrases) == n:
-        return [[]] * aside + _over_columns(words[aside:], middle)
+        return [[]] * aside + _over_columns(words[aside:], middle, centred)
     phrases = _phrases(words)
     if 1 < len(phrases) <= n and n % len(phrases) == 0:
         size = n // len(phrases)
@@ -418,7 +431,7 @@ def _over_columns(words: list[tuple], middle: list[float]) -> list[list[int]]:
                 [i, i + 1]
                 for i, (a, b) in enumerate(zip(middle, middle[1:]))
                 if abs((x0 + x1) / 2 - (a + b) / 2) < (0.1 if others & {i, i + 1} else 0.3) * (b - a)
-                and 0.8 <= (x1 - x0) / (b - a) <= 1.4
+                and 0.8 <= (x1 - x0) / (b - a) <= (2 if centred and 2 * len(phrases) <= n else 1.4)
             ),
             None,
         )
@@ -484,6 +497,7 @@ def _columns_agree(
     marks: dict[int, dict],
     end,
     alike: set[tuple[int, int]] = frozenset(),
+    centred: bool = False,
 ) -> tuple[dict[int, bool], dict[int, int | None]]:
     """Column -> does the page name it? True when no exchange with another column fits the headings as well.
 
@@ -492,7 +506,8 @@ def _columns_agree(
     form calls each column, `legend` the names of columns headed by a number only,
     `marks` what the order of the headings already settled (`_headings_agree`),
     `alike` the pairs of columns that print the same figures in every row: to
-    exchange those changes nothing ("Toplam Özkaynak" with and without minorities).
+    exchange those changes nothing ("Toplam Özkaynak" with and without minorities),
+    `centred` lays the headings where names centred over their columns stand.
     The second answer says which printed column fits a form column clearly better
     than the one the reader took: {form column: key in `middle`}, None when the page
     prints no such column.
@@ -519,8 +534,10 @@ def _columns_agree(
         headed.append(inside)
     again = _repeated(lines)  # the prior period's table prints the same headings under the current one's
     lines, headed = lines[:again], headed[:again]
+    stand = [middle[c] for c in order]
+    stand = _beside_figures(headed, stand) if centred else stand
     for inside in headed:
-        for (_, _, text), over in reversed(list(zip(inside, _over_columns(inside, [middle[c] for c in order])))):
+        for (_, _, text), over in reversed(list(zip(inside, _over_columns(inside, stand, centred)))):
             for i in over:
                 texts[order[i]].insert(0, text)
     numbers = {c: t[-1] for c, t in texts.items() if t and re.fullmatch(r"\d{1,2}", t[-1])}
@@ -632,6 +649,8 @@ def _columns_agree(
         score, c = best[0]
         if form[c]["currency"] != "%" and all(score - fit(c, e) >= 0.3 for e in printed if e != d):
             moved[c] = d
+    if any(sum(a[1] - b[0] > 3 for a, b in zip(line, line[1:])) > 2 for line in headed):
+        return {c: True for c, yes in out.items() if yes}, {}  # words printed over one another name no other column (AKBNK)
     return out, {c: d for c, d in moved.items() if c in taken or d is not None}
 
 
@@ -676,6 +695,8 @@ def _legend(*pages: Page) -> dict[int, str]:
         for n, name in _LEGEND.findall(text):
             if "alacak" in low(name) or "yatirim" in low(name) or "kiymet" in low(name):
                 out.setdefault(int(n), name)
+    if out and min(out) > len(out):  # the prior period's list counts on, "18- Merkezi yönetimlerden" for column 1 (ING)
+        out = {n - min(out) + 1: name for n, name in out.items()}
     return out if len(out) >= 5 else {}
 
 
@@ -891,7 +912,7 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
     for page, period in {(page, block[no]) for page, no in voted}:
         P, first = pages(page), min(lines[p, no] for p, no in voted if p == page and block[no] == period)
         begun = _words(next(t for no, t in table["rows"] if lines.get((page, no)) == first and (page, no) in voted))
-        while first and (name := _words(" ".join(w[2] for w in P.lines[first - 1]["words"]))) < begun and name - _words("Cari Önceki Dönem"):
+        while first and (name := _words(" ".join(w[2] for w in P.lines[first - 1]["words"]))) <= begun and name - _words("Cari Önceki Dönem"):
             first -= 1  # "Önceki Dönem Sonu", then "I. Bakiyesi" with the figures: the row's own name heads nothing
         here = {c: x for (p, c), x in band.items() if p == page}
         one = table["period"] if "twin" in table else None  # the whole table is of one period
@@ -905,13 +926,17 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
         usual = sorted(half.values())[len(half) // 2] if half else 0
         middle |= {c: x - usual for c, x in here.items() if c not in middle}
         middle |= _unread(P, [lines[p, no] for p, no in voted if p == page and block[no] == period], here, usual)
-        legend = (_legend(P) or _legend(pages(page + 1))) if len(columns) > 12 else {}
+        legend = (_legend(P) or _legend(pages(page + 1)) or _legend(pages(max(1, page - 1)))) if len(columns) > 12 else {}
         mine = {no: v for (p, no), v in rows.items() if p == page and block[no] == period}
         alike = {
             (c, d) for c in here for d in here if c != d and all(v.get(c) == v.get(d) for v in mine.values() if c in v or d in v)
         }
         known = {c: x for c, x in columns.items() if c not in elsewhere}
-        names, moved = _columns_agree(P, first, middle, list(here.values()), known, legend, marks, end, alike)
+        asked = (P, first, middle, list(here.values()), known, legend, marks, end, alike)
+        names, moved = _columns_agree(*asked)
+        if not moved and sum(names.values()) < sum(c in known for c in middle):
+            again, gone = _columns_agree(*asked, centred=True)  # names centred over right-aligned figures stand aside (GARAN)
+            names = again if not gone and False not in again.values() and sum(again.values()) > sum(names.values()) else names
         if moved and better is not None:
             edge = {c: here.get(c, m + usual) for c, m in middle.items()}
             at = {no: k for (p, no), k in lines.items() if p == page and block[no] == period}
@@ -924,8 +949,9 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
                 ok[no, c] = False
             if "period" in marks[c]:
                 dated[no, c] = marks[c]["period"]
-    for key in heads:
+    for key in sorted(heads, key=lambda h: h[0]):  # page by page: a table may run over three of them (VAKIFK own funds)
         names = _carried(key, heads)
+        heads[key] = (names, *heads[key][1:])
         called |= {(no, c): names[c] for no, c in ok if (source[no, c][0], block[no]) == key and c in names}
     rows_named: dict = {}
     # a row known by another name ("Katılım fonu" for deposits) is looked up under the name this bank prints

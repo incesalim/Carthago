@@ -34,7 +34,7 @@ from src.audit_reports.note_table_grid import load_grids, subject_of
 from src.audit_reports.note_table_headers import MON, attrs, bare, low, sim, toks
 from src.audit_reports.statement_tables import read_statements
 
-READER_VERSION = "note-tables-8"
+READER_VERSION = "note-tables-9"
 CATALOGUE = Path(__file__).with_name("note_table_catalogue.json")
 _BOTH = ("cari", "onceki")
 PARTICIPATION_BANKS = frozenset("ALBRK KUVEYT TFKB ZIRAATK VAKIFK EMLAK HAYATK TOMK DUNYAK ADILK".split())
@@ -326,11 +326,23 @@ def evid(a, b, bper=None):
     return s
 
 
+def _one_name_each(P: list[dict]) -> list[dict]:
+    """"TP", "YP" and "Toplam" printed a little beside their figures: two fall on one column and none on another (`QNBFB`).
+
+    As many names as columns, read from left to right, name one column each.
+    """
+    said = [re.findall(r"\b(?:tp|yp|toplam)\b", low(p["text"])) for p in P]
+    names = [name for some in said for name in some]
+    if len(names) != len(P) or all(len(some) == 1 for some in said) or len(P) % 3 or names != ["tp", "yp", "toplam"] * (len(P) // 3):
+        return P
+    return [dict(attrs(name), period=p["period"]) for name, p in zip(names, P)]
+
+
 def mapcols(B, h, use, tper=None):
     """template column -> printed column for one header; None when the header contradicts every reading.
     returns (map, how) with how = 'başlık' (header confirms), 'sıra' (no header information), or a reason"""
     A = [dict(B["at"][c], bper=tper or B["period"]) for c in B["cols"]]
-    P = [h["cols"].get(k) or attrs("") for k in use]
+    P = _one_name_each([h["cols"].get(k) or attrs("") for k in use])
     hp = h["period"]
     n, m = len(A), len(P)
     ok = [[not conflict(a, p, hp) for p in P] for a in A]
@@ -737,6 +749,12 @@ def _candidate(
     )
 
 
+def _in_lira(rows: list[dict], pairs: list[tuple[int, int]]) -> bool:
+    """Amounts cannot fill a form of interest rates: the same balance sheet names stand in both (`EMLAK`)."""
+    figures = sorted(abs(v) for _, b in pairs for v in rows[b]["cells"] or () if v)
+    return bool(figures) and figures[len(figures) // 2] > 1000
+
+
 def _elsewhere(B: dict, rows: list[dict], pairs: list[tuple[int, int]], like: list) -> int:
     """Rows of a short list ("Cayılamaz taahhütler") that a bank prints in an order of its own: beside the aligned ones."""
     if B["size"] > 20 or len(pairs) < 3:
@@ -904,6 +922,8 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                     if whose and _another_subject(whose, rows, pairs[0][1], pairs[-1][1], g, a0, B["id"] in _TOLD):
                         continue
                     if _another_balance(B, rows, pairs) or not _is_titled(B["id"], text, rows[: pairs[0][1]]):
+                        continue
+                    if "(%)" in B["name"] and _in_lira(rows, pairs):
                         continue
                     x = _candidate(B, G, rows, pairs, s / size, heading)
                     x["score"] -= 0.02 * join

@@ -6,6 +6,23 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2027-01-01 — Statement and footnote dataset: headings beside their figures, misprinted lists
+
+The third full run (1,208 reports, 3.43 million figures, 86.4% `proven`, 13.1% `read`, 0.5% `doubtful`) named the tables whose
+doubts come back in many reports. About twenty reports with the most doubts were compared with the page; what was a fault of the reader or of the page
+check is fixed, what the bank's own page contradicts stays `doubtful`. On the 133 measured reports 478 figures that stood in no table
+found their place, 7 partial ones left it, and `doubtful` went from 0.5% to 0.4%. Of 263,886 planted errors 97.2% were caught and 0.24% stayed `proven`, as before.
+
+- **Wrong figures corrected.** `QNBFB` 2022Q2 and Q3 consolidated off-balance sheet ("TP", "YP" and "Toplam" printed beside their figures: the columns had
+  slid by one); `ANADOLU` fair value levels (the prior table held current figures); `EMLAK` interest rate form (filled with amounts from the currency risk table).
+- **Rows and tables that were missing.** The leverage totals of `AKTIF` ("(4 ve 5 inci satırların toplamı)"), the capital ratio rows of `TSKB`, the
+  liquidity gap of `FIBA` (it prints "Net Lidite"), and the liquidity coverage table of `TSKB`: the weeks of the lowest and highest ratio, printed just above it, had dated its columns.
+- **Page check.** A table over three pages keeps its headings (`VAKIFK`, `TSKB`, `SKBNK` own funds); names centred over right-aligned figures are read where they stand
+  (`GARAN`, `EXIM`, `ALNTF` `ek-49`; tried only when the first reading leaves columns unnamed: 371 figures gained their heading in 145 reports, none lost it); the list of risk classes
+  `ING` numbers 18 to 34 under columns 1 to 17; "Önceki Dönem Sonu Bakiyesi" on a line of its own is a row, not a period (`ALNTF`); words
+  printed over one another deny no column (`AKBNK` 2026Q3 consolidated equity statement).
+- Output version `note-tables-9`.
+
 ### 2027-01-01 — Statement and footnote dataset: small figures, blank cells, second names
 
 The second full run listed the doubts that come back in many reports; each cause was looked up on the page and fixed
