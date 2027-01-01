@@ -766,6 +766,8 @@ def _candidate(
             rows = [_moved(r, *between) if (r["grid"], r["header"]) == (g, h) else r for r in rows]
             every = use = [j for j in use if j != between[0]]
         period = collections.Counter(B["row_periods"][a] for a, _ in pp).most_common(1)[0][0]
+        if len({p for p in B["row_periods"] if p}) > 1:  # its rows name both periods: the "Cari Dönem" over them is the first row's (BURGAN)
+            period, header = None, dict(header, period=None, cols={j: dict(c, period=None) for j, c in header["cols"].items()})
         columns, why = mapcols(B, header, use, period)
         if columns and len(every) > len(B["cols"]) and not any(a["period"] or a["currency"] for a in B["at"].values()):
             # a column too many: which one the form lacks, the headings say better than an empty column does

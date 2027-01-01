@@ -431,6 +431,54 @@ def _own_funds(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict
     return sorted([*(b for b in blocks if b not in inside), (_UNFOUND, first, end, len(edges))], key=lambda b: b[1])
 
 
+_TITLE = re.compile(r"\s*(?:\(?[a-zçğıöşü0-9]{1,3}(?:[.\-][a-z0-9]{1,3})*\s?[.)]|\d+(?:\.\d+)+\.?)\s*\D*\w{3}", re.I)
+_FIGURE_OR_DASH = re.compile(r"\(?-?\d[\d.,]*\)?%?|[-–—]{1,2}")
+
+
+def _unseen(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict[int, float]) -> list[tuple]:
+    """Tables the capture takes for text: two rows only ("Hisse senedi karşılığı", GARAN, EMLAK), or nothing but dashes (the
+    credits of the risk group, EMLAK, KLNMA). Lines of no block that end with as many figures or dashes, one under the other."""
+    tails: dict[int, list] = {}
+    for ln, (text, _, block, _) in lines.items():
+        words = text.split()
+        k = next((n for n, w in enumerate(reversed(words)) if not _FIGURE_OR_DASH.fullmatch(w)), len(words))
+        found = [c for c in cells.get((page, ln), ()) if c[1] is not None and c[2] is not None and (_is_number(c[3]) or c[3] in DASH)]
+        ends = words[len(words) - k :]
+        if block is None and ln in y and k >= 2 and len(found) >= k and _letters(" ".join(words[:-k])) >= 3 and not any(re.fullmatch(r"20\d\d|\d\d?[./]\d\d?[./]\d+", w) for w in ends):
+            tails[ln] = found[-k:]
+    out, group = list(blocks), []
+
+    def close():
+        if len(group) >= 2:
+            wide = max(len(tails[ln]) for ln in group)
+            spans = [(min(c[1] for c in col), max(c[2] for c in col)) for col in zip(*(tails[ln] for ln in group if len(tails[ln]) == wide))]
+            if all(b[0] > a[1] for a, b in zip(spans, spans[1:])):
+                number = _UNFOUND + 1 + sum(b[0] > _UNFOUND for b in out)
+                out.append((number, group[0], group[-1], wide))
+                for ln in range(group[0], group[-1] + 1):
+                    if ln in lines:
+                        lines[ln] = (*lines[ln][:2], number, None)
+                        at = lambda c: next((k for k, (a, b) in enumerate(spans) if c[2] >= a - 2 and c[1] <= b + 2), None)  # noqa: E731
+                        cells[page, ln] = [(at(c) if ln in tails else None, *c[1:]) for c in (tails.get(ln) or cells.get((page, ln), ()))]
+        group.clear()
+
+    def under(ln: int, above: int) -> bool:
+        a, b = tails[above], tails[ln]
+        if len(a) != len(b) or y[ln] - y[above] > 45 or any(k not in lines or lines[k][2] is not None or _TITLE.match(lines[k][0]) for k in range(above + 1, ln)):
+            return False
+        return all(
+            abs(p[2] - q[2]) <= 4 or abs(p[1] + p[2] - q[1] - q[2]) <= 8 or (p[3] in DASH or q[3] in DASH) and p[2] >= q[1] - 3 and p[1] <= q[2] + 3
+            for p, q in zip(a, b)
+        )
+
+    for ln in sorted(tails):
+        if group and not under(ln, group[-1]):
+            close()
+        group.append(ln)
+    close()
+    return sorted(out, key=lambda b: b[1])
+
+
 def _in_the_name(lines: dict, words: dict, first: int, ln: int) -> bool:
     """Is line `ln` the middle of a name that begins on line `first`: a note mark, or words under it, and no heading of columns?"""
     text = lines[ln][0].strip()
@@ -1067,6 +1115,36 @@ def _numbers_alone(rows: list[dict]) -> None:
 _HALF = re.compile(r"(\b(ve|veya|ile|farki|farki kar|gelire|zarara)|,|\([^)]*)\s*$")
 
 
+def _only_its_number(rows: list[dict]) -> None:
+    """"4. İtfa edilmiş maliyeti üzerinden değerlenen …" with the figure 4: a title inside the block (ALNTF)."""
+    for r in rows:
+        figures = [v for v in r["cells"] or () if v is not None]
+        if len(figures) == 1 and (m := re.match(r"(\d{1,2})(?:\.\d{1,2})*[.)] *\w{3}", r["label"])) and figures[0] == int(m[1]):
+            r["cells"] = None
+
+
+_BARE_DATE = re.compile(r"\W*(\d{1,2}) ([a-zçğıöşü]+) (20\d\d)(?: tarihi)?(?: itibar\w+)?(?: bakiye\w*)?\W*")
+
+
+def _dated_balances(rows: list[dict], headers: dict[int, dict], end: tuple[int, int]) -> None:
+    """A movement whose first and last balances are named by their dates alone: "31 Aralık 2019", …, "31 Mart 2020" (ALNTF)."""
+    dated = []
+    for r in rows:
+        m = _BARE_DATE.fullmatch(r["label"].lower()) if r["cells"] else None
+        if m and low(m[2]) in MON:
+            dated.append((r, (int(m[3]), MON.index(low(m[2])) + 1, int(m[1]))))
+    if len(dated) != 2 or dated[0][1] >= dated[1][1] or rows.index(dated[1][0]) - rows.index(dated[0][0]) < 3:
+        return
+    for (r, _), names in zip(dated, (("Önceki Dönem Sonu Bakiyesi", "Dönem Başı Değeri"), ("Dönem Sonu Bakiyesi", "Dönem Sonu Değeri"))):
+        r["variants"] = (r["label"], *names)
+        r["lines"] = tuple((0, 0) for _ in r["variants"])
+    about = "cari" if dated[1][1][:2] == end else "onceki"
+    for h in headers.values():  # the opening date above the columns is the first row's, not theirs
+        h["period"] = about
+        for c in h["cols"].values():
+            c["period"] = about
+
+
 def _only_a_note(rows: list[dict]) -> None:
     """"Değer Farkı Kar Zarara Yansıtılan Kısmı (2)" under its figures (VAKIFK 2021Q4): the number is a note's, the line no row."""
 
@@ -1346,6 +1424,7 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
         keys = _column_key(printed)
         if page in own_funds:
             blocks[page] = _own_funds(lines, page, cells, blocks[page], y)
+        blocks[page] = _unseen(lines, page, cells, blocks[page], y)
         done = min(lines) - 1
         for block, first, last, n_cols in blocks[page]:
             _set_lower(lines, block, first, last, page, cells, y)
@@ -1371,8 +1450,10 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
             _join_line_above(rows, n_cols)
             _names_without_figures(rows)
             _numbers_alone(rows)
+            _only_its_number(rows)
             _only_a_note(rows)
             _name_variants(rows)
+            _dated_balances(rows, headers, end)
             context = " ".join(lines[ln][0] for ln in above)
             if len(above) < 3 and done < min(lines):
                 context = f"{tail} {context}"
