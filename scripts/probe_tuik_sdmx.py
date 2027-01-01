@@ -1,31 +1,27 @@
-"""TEMPORARY read-only probe body (branch only): EVDS catalogue search."""
-import os, re, sys, time
+"""TEMPORARY read-only probe body (branch only): TCMB/TÜİK company accounts by size, printed to the log."""
+import io, time
 from concurrent.futures import ThreadPoolExecutor
-import requests
-B = "https://evds3.tcmb.gov.tr/igmevdsms-dis"
-H = {"key": os.environ["EVDS_API_KEY"], "User-Agent": "carthago/1.0", "Accept": "application/json"}
-def get(p):
+import openpyxl, requests
+B = "https://www3.tcmb.gov.tr/sektor/dosyalar/tr/"
+SEC = "TUM A C F G H I J K N 10 13 14 22 25 28 31 41 42 43 46 47 49 55 56".split()
+KIND = "BIL GEL KARTIL RISK YAPISAL".split()
+OLC = "GENEL MIKRO KUCUK ORTA BUYUK".split()
+def one(n):
     err = None
-    for _ in range(2):
+    for _ in range(3):
         try:
-            r = requests.get(B + p, headers=H, timeout=45)
-            if r.ok:
-                return r.json()
-            err = r.status_code
+            r = requests.get(B + n + ".xlsx", timeout=40, headers={"User-Agent": "Mozilla/5.0"})
+            if r.status_code == 404: return n, None, "404"
+            r.raise_for_status()
+            wb = openpyxl.load_workbook(io.BytesIO(r.content), data_only=True)
+            return n, [(ws.title, [["" if c is None else (f"{c:.10g}" if isinstance(c, (int, float)) else " ".join(str(c).split())) for c in row] for row in ws.iter_rows(values_only=True)]) for ws in wb], None
         except Exception as e:
-            err = type(e).__name__
-        time.sleep(1)
-    print("FAIL", p, err, flush=True); return []
-cats = get("/categories/type=json")
-print("CATS", len(cats), flush=True)
-for c in cats: print("C", c.get("CATEGORY_ID"), c.get("TOPIC_TITLE_TR"), sep="\t", flush=True)
-ids = [c.get("CATEGORY_ID") for c in cats]
-rx = re.compile(r"kobi|çek|senet|şirket|eğilim|yönelim|güven|ciro|faiz oran|bilan|ölçek|kapasite|perakende|ücret|işgücü maliyet|kurulan", re.I)
-with ThreadPoolExecutor(4) as ex:
-    G = [x for r in ex.map(lambda i: get(f"/datagroups/mode=2&code={int(float(i))}&type=json"), ids) for x in r]
-print("GROUPS", len(G), flush=True)
-for x in G: print("G", x.get("DATAGROUP_CODE"), x.get("DATAGROUP_NAME"), x.get("FREQUENCY_STR"), x.get("START_DATE"), x.get("END_DATE"), sep="\t", flush=True)
-hit = [x["DATAGROUP_CODE"] for x in G if rx.search(x.get("DATAGROUP_NAME") or "")]
-with ThreadPoolExecutor(4) as ex:
-    for c, L in zip(hit, ex.map(lambda c: get(f"/serieList/type=json&code={c}"), hit)):
-        for s in L: print("S", c, s.get("SERIE_CODE"), s.get("SERIE_NAME"), s.get("START_DATE"), s.get("END_DATE"), sep="\t", flush=True)
+            err = f"{type(e).__name__} {str(e)[:80]}"; time.sleep(1)
+    return n, None, err
+with ThreadPoolExecutor(8) as ex:
+    for n, sh, err in ex.map(one, [f"{s}_{k}_{o}" for s in SEC for k in KIND for o in OLC]):
+        if err: print("X", n, err, sep="\t", flush=True); continue
+        for t, rows in sh:
+            for r in rows:
+                while r and r[-1] == "": r.pop()
+                if r: print("R", n, t, *r, sep="\t", flush=True)
