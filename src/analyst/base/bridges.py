@@ -69,7 +69,7 @@ def bridge(key: str, name: str, unit: str, rest: str, closes: bool, spans: tuple
     return add
 
 
-@bridge("net_profit", "Net profit of the quarter", "tl_thousand", "associates, monetary position, rounding", True)
+@bridge("net_profit", "Net profit of the quarter", "tl_thousand", "rounding", True)
 def _net_profit(x):
     a, b = x.both("q(net_profit)")
     steps = [(name, x.maybe(f)) for name, f in (
@@ -136,7 +136,7 @@ def _npl_ratio(x):
     return a, b, [(name, v * mean_inverse) for name, v in stock] + [("growth of the loan book", growth)]
 
 
-@bridge("roe", "Return on equity of the quarter, annualised", "pp", "associates, monetary position, rounding", True)
+@bridge("roe", "Return on equity of the quarter, annualised", "pp", "rounding", True)
 def _roe(x):
     leverage = x.both("avg(assets) / avg(equity)")
     a, b = x.both("400 * q(net_profit) / avg(equity)")

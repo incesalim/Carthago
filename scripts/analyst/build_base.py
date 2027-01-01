@@ -60,7 +60,8 @@ def main() -> None:
     if args.planted:
         found.append(C.planted(reports, args.planted))
     positions = Positions(base)
-    counts = write(args.out, base, positions, found)
+    built_from = con.execute("SELECT max(extracted_at) FROM report_filings").fetchone()[0]
+    counts = write(args.out, base, positions, found, built_from)
 
     print(f"{len(reports)} reports, {time.time() - started:.0f} s, {args.out.stat().st_size / 1e6:.0f} MB: " + ", ".join(f"{k} {v:,}" for k, v in counts.items()))
     print("items:", dict(Counter(f.verdict if isinstance(f, Figure) else f for s in base.series.values() for f in s.values()).most_common(8)))

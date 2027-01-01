@@ -9,6 +9,7 @@
  * lexical + policy checks. That boundary is stated, not hidden: "automated
  * checks passed" is the strongest thing the UI may ever say.
  */
+import { measuresTouched, standsInAnotherRow, type BaseGateEntry } from "./base";
 import type { EvidenceLog, EvidenceRecord } from "./evidence";
 import type { ClaimSubject, Finding } from "./findings";
 import { metricsTouched, type SectorGateEntry } from "./sector";
@@ -51,6 +52,10 @@ const SINGLE_PERIOD_TOOLS = new Set([
   "get_validation_status",
   "list_available_data",
   "get_existing_signals",
+  "scan_measures",
+  "compare_measure",
+  "get_report_table",
+  "list_report_tables",
 ]);
 
 function collectNumbers(v: unknown, out: number[] = []): number[] {
@@ -131,7 +136,7 @@ export function verifyFindings(
   findings: Finding[],
   log: EvidenceLog,
   run: { bank: string; period: string; kind: string },
-  opts: { sectorGate?: SectorGateEntry[] } = {},
+  opts: { sectorGate?: SectorGateEntry[]; baseGate?: BaseGateEntry[] } = {},
 ): VerificationReport {
   const verdicts: FindingVerdict[] = [];
   let unsupported = 0;
@@ -170,7 +175,8 @@ export function verifyFindings(
       /* C2 — association: bank/kind always; period for single-period tools. */
       for (const e of evidence) {
         const s = c.subject as ClaimSubject;
-        if (e.provenance.bank && s.bank && e.provenance.bank !== s.bank) {
+        // compare_measure holds every bank; whose row a number stands in is checked at C3b.
+        if (e.provenance.bank && s.bank && e.provenance.bank !== s.bank && e.tool !== "compare_measure") {
           mismatches++;
           push(`${tag}: entity_association`, false, "fail", `evidence ${e.evidence_id} is about ${e.provenance.bank}, claim about ${s.bank}`);
         }
@@ -198,6 +204,16 @@ export function verifyFindings(
           push(`${tag}: value_in_evidence`, false, "flag", `${c.value} found in cited evidence but NOT within the named row '${(c.subject as ClaimSubject)?.row}'`);
         } else {
           push(`${tag}: value_in_evidence`, true, "fail", `${c.value} found${m.tier === "signed_scoped" ? " in the named row" : ""}`);
+        }
+      }
+
+      /* C3b — the number belongs to the claim's own bank, quarter and measure,
+         not to a neighbour in the same table. */
+      if (typeof c.value === "number") {
+        const wrong = evidence.find((e) => standsInAnotherRow(e.tool, e.data, c.subject as ClaimSubject, c.value as number, near));
+        if (wrong) {
+          mismatches++;
+          push(`${tag}: own_row`, false, "fail", `${c.value} stands in ${wrong.evidence_id} (${wrong.tool}) under another bank, quarter or measure than ${c.subject.bank}/${c.subject.period}/${c.subject.metric ?? "?"}`);
         }
       }
 
@@ -312,6 +328,22 @@ export function verifyFindings(
             ? "context registry cited"
             : `the context registry holds ${ctxIds.join(", ")} in this quarter's window, bearing on ${metric} — cite get_context_registry and weigh it before attributing the move to the bank`);
         }
+      }
+    }
+
+    /* S2 — the same rule over the base's measures. compare_measure carries the
+       fleet's move and the rule changes of the quarter in one record. */
+    if (opts.baseGate?.length) {
+      const touched = measuresTouched(f.claims ?? [], `${f.thesis} ${f.materiality_rationale}`);
+      const cited = [
+        ...(f.claims ?? []).flatMap((c) => c.evidence_ids ?? []),
+        ...(f.counterevidence ?? []).flatMap((c) => c.evidence_ids ?? []),
+      ].map((id) => log.get(id));
+      for (const g of opts.baseGate.filter((x) => touched.has(x.measure))) {
+        const ok = cited.some((e) => e?.tool === "compare_measure" && e.args.measure === g.measure);
+        push(`sector_move_cited: ${g.measure}`, ok, "fail", ok
+          ? "sector comparison cited"
+          : `${g.measure} moved with most banks (${g.horizons.join("/")}) — cite compare_measure for it, in a claim or as counterevidence, and separate the sector's move from the bank's own part. ${g.reading}`);
       }
     }
 

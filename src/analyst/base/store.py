@@ -41,6 +41,7 @@ CREATE TABLE base_bridges (
     bank_ticker TEXT, period TEXT, kind TEXT, bridge TEXT, span TEXT, name TEXT, unit TEXT,
     start_value REAL, end_value REAL, steps TEXT, rest REAL, rest_name TEXT, verdict TEXT, reading TEXT, missing TEXT,
     PRIMARY KEY (bank_ticker, kind, period, bridge, span)) WITHOUT ROWID;
+CREATE TABLE base_build (built_from TEXT, reports INTEGER, newest_period TEXT);
 CREATE TABLE base_checks (name TEXT, what TEXT, good INTEGER, total INTEGER, misses TEXT);
 """
 SPANS = {1: "qoq", 4: "yoy"}
@@ -97,10 +98,12 @@ def _bridges(base: Base):
                         yield (*head, b.start, b.end, json.dumps(b.steps), b.rest, b.rest_name, b.verdict, b.reading, None)
 
 
-def write(path: Path, base: Base, positions: Positions, checks: list[Check]) -> dict[str, int]:
+def write(path: Path, base: Base, positions: Positions, checks: list[Check], built_from: str) -> dict[str, int]:
     path.unlink(missing_ok=True)
     con = sqlite3.connect(path)
     con.executescript(SCHEMA)
+    newest = max(n for by in base.own.values() for n in by)
+    con.execute("INSERT INTO base_build VALUES (?, ?, ?)", (built_from, len(base.filings), period_of(newest)))
     counts = {
         "base_items": _put(con, "base_items", ((i.key, i.name, i.flow, i.unit) for i in ITEMS.values())),
         "base_measures": _put(con, "base_measures", ((m.key, m.theme, m.name, m.unit, m.formula, m.needs, m.reading, m.flow, ",".join(AFFECTS.get(m.key, ()))) for m in MEASURES.values())),

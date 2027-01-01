@@ -75,6 +75,7 @@ def second_reader(base: Base, con: sqlite3.Connection) -> list[Check]:
     and risk-weighted assets is taken from production.
     """
     checks: dict[str, Check] = {}
+    repaired = Check("misread ratios", "a capital ratio on which the two readings differ was settled by capital over risk-weighted assets")
     for unit, n, item, value in _lanes(con):
         f = base.series.get(unit, {}).get((n, item))
         if not isinstance(f, Figure) or "report" in f.source:
@@ -86,11 +87,14 @@ def second_reader(base: Base, con: sqlite3.Connection) -> list[Check]:
             base.series[unit][n, item] = replace(f, verdict=PROVEN)
         elif not same and not f.tied:
             top, bottom = (base.at(unit, n, k) for k in (RATIOS.get(item, ""), "rwa"))
-            if isinstance(top, Figure) and isinstance(bottom, Figure) and bottom.value and abs(100 * top.value / bottom.value - value) <= 0.02:
+            taken = isinstance(top, Figure) and isinstance(bottom, Figure) and bottom.value > 0 and abs(100 * top.value / bottom.value - value) <= 0.02
+            if item in RATIOS:
+                repaired.add(taken, f"{unit[0]} {period_of(n)} {unit[1]} {item}: {f.value:,.2f} or {value:,.2f}")
+            if taken:
                 base.series[unit][n, item] = replace(f, value=value, verdict=PROVEN, tied=True, note="", source=f"production table, capital over risk-weighted assets; {f.source} was misread")
             else:
                 base.series[unit][n, item] = replace(f, verdict=READ, note=f.note or f"a second reading gives {value:,.2f}")
-    return list(checks.values())
+    return [*checks.values(), repaired]
 
 
 def regulator(base: Base, con: sqlite3.Connection) -> Check:

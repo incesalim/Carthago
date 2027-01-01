@@ -79,6 +79,7 @@ _sheet(A, "leasing", "Lease receivables", 26, "2.2.Kiralama")
 _sheet(A, "factoring", "Factoring receivables", 27, "2.3.Faktoring")
 _sheet(A, "sec_amortised", "Securities at amortised cost", 28, "2.4.İtfa Edilmiş", True)
 _sheet(A, "ecl_stock", "Expected loss allowances on amortised-cost assets", 31, "2.5.Beklenen Zarar", magnitude=True)
+_sheet(A, "amortised_assets", "Financial assets at amortised cost, net of allowances", 24, "II. İTFA EDİLMİŞ")
 _sheet(A, "subsidiaries", "Equity investments", 37, "IV. ORTAKLIK")
 _sheet(A, "deferred_tax", "Deferred tax asset", 53, "IX. ERTELENMİŞ")
 _sheet(L, "deposits", "Deposits (participation banks: funds collected)", 7, "I. MEVDUAT", True, [

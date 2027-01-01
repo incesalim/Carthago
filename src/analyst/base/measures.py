@@ -167,7 +167,7 @@ t = "capital"
 _m(t, "cet1_ratio", "CET1 ratio", "cet1_ratio", "As printed, with any BDDK relief of the day in it.", weight=1.6, group="100 * cet1 / rwa")
 _m(t, "tier1_ratio", "Tier 1 ratio", "tier1_ratio", "As printed.", group="100 * (cet1 + at1) / rwa")
 _m(t, "car", "Capital adequacy ratio", "car", "As printed. BDDK expects 12.", weight=1.4, group="100 * own_funds / rwa")
-_m(t, "cet1_headroom", "CET1 above 4.5 plus the buffer requirement", "cet1_ratio - 4.5 - buffer_requirement", "Room before dividends are restricted; the other capital floors may bind first.", unit="pp", weight=1.2, group="")
+_m(t, "cet1_headroom", "CET1 above 4.5 plus the buffer requirement", "cet1_ratio - 4.5 - buffer_requirement", "Room before dividends are restricted; the other capital floors may bind first.", unit="pp", needs="buffer_requirement < 15", weight=1.2, group="")
 _m(t, "debt_in_own_funds", "AT1 and tier 2 in own funds", "100 * (own_funds - cet1) / own_funds", "Borrowed capital: the gap between the headline ratio and CET1.", weight=1.2)
 _m(t, "rwa_density", "Risk-weighted assets over assets", "100 * rwa / assets", "Low can mean safe assets or relief in the risk weights.")
 _m(t, "rwa_growth_year", "Growth of risk-weighted assets, year on year", "100 * (rwa / ago(rwa, 4) - 1)", "Against asset_growth_year it shows whether risk grows faster than the bank.")

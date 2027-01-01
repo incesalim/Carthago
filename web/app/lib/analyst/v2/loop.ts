@@ -12,6 +12,7 @@
  * what was checked" beats a manufactured story every time.
  */
 import { chatComplete } from "../../llm";
+import { baseGate } from "./base";
 import type { EvidenceRecord } from "./evidence";
 import { FINDING_SCHEMA_PROMPT, findingProblems, type Finding } from "./findings";
 import { STATEMENTS } from "./registry";
@@ -108,6 +109,39 @@ const MAX_BATCH = 4;
  */
 const DIGEST_BUDGET = 150_000;
 
+const SECTOR_AND_NOTES = `0c. SECTOR FIRST. Before you interpret ANY moved capital, asset-quality or
+   liquidity ratio, ask whether it happened to everyone: compare_sector_move
+   gives the fleet's change beside the bank's, and get_context_registry gives
+   the rule changes, forbearances and shocks of the quarter. A move most banks
+   shared is a sector or regulatory story first; only the residual against
+   the fleet median belongs to this bank. Findings that skip this on a
+   sector-wide move are rejected by the verifier.
+0d. FOOTNOTES. list_note_tables / get_note_table give the detailed notes
+   (deposit maturity, sector loans, securities, derivatives, liquidity,
+   related parties, NPL and stage movements). Read only what the verdict
+   allows: a quarantined or missing table means that detail is UNKNOWN —
+   say so, never estimate it. A figure from an arithmetic_only table must
+   be marked as checked only by the note's own sums.`;
+
+/** The same two rules where the analyst's base is attached (docs/ANALYST_BASE.md). */
+const WITH_BASE = `0c. START FROM THE BASE. scan_measures is already on file: about 130 ratios of
+   this bank beside every other bank's, with the change over a quarter and a
+   year and a verdict for each figure. Choose leads from it by theme
+   (profitability, yields, asset_quality, loan_book, sectors, funding,
+   liquidity_and_market_risk, capital); a theme scan costs one call.
+   For each lead climb the same ladder: the ratio (compare_measure) → its path
+   (get_measure_history) → its parts (explain_change) → the printed table
+   behind it (list_report_tables, get_report_table).
+   SECTOR FIRST: a move of class sector_wide is a sector or regulatory story;
+   only the bank's own part against the median belongs to this bank. Findings
+   that skip compare_measure on such a move are rejected by the verifier.
+   Use the measure key as the claim's subject.metric.
+0d. WHAT A FIGURE IS WORTH. proven = confirmed by arithmetic, another table or
+   another report. read = seen once: you may use it, but say it is not
+   confirmed. Withheld or missing = UNKNOWN: say so, never estimate it. The
+   parts of explain_change are arithmetic, not causes: a cause needs the table
+   or the text that shows it.`;
+
 const SYSTEM = `You are a bank research analyst investigating ONE bank, ONE quarter, ONE
 consolidation basis, over audited-filing data that has already been extracted
 into structured tables. You work in turns. Each turn you output EXACTLY ONE
@@ -133,7 +167,7 @@ METHOD — this is an investigation, not a report:
    identical call returns only a pointer to the file. If an entry was
    evicted for space, re-calling the tool re-delivers it.
 0b. PLAN FIRST. Your FIRST action is "plan": 2–5 leads drawn from the scout
-   candidates, each naming the statements where its counterparts would show.
+   candidates, each naming the statements, themes or measures where its counterparts would show.
    Decide what is worth checking BEFORE you start pulling data — chosen up
    front, the leads compete with each other on materiality; chosen one query
    at a time, whatever you just read always looks like the most interesting
@@ -143,19 +177,7 @@ METHOD — this is an investigation, not a report:
    test it or close it, and "closed: looked, nothing there" is a fine answer.
    An open lead you never examined is not an unresolved hypothesis, it is
    unfinished work.
-0c. SECTOR FIRST. Before you interpret ANY moved capital, asset-quality or
-   liquidity ratio, ask whether it happened to everyone: compare_sector_move
-   gives the fleet's change beside the bank's, and get_context_registry gives
-   the rule changes, forbearances and shocks of the quarter. A move most banks
-   shared is a sector or regulatory story first; only the residual against
-   the fleet median belongs to this bank. Findings that skip this on a
-   sector-wide move are rejected by the verifier.
-0d. FOOTNOTES. list_note_tables / get_note_table give the detailed notes
-   (deposit maturity, sector loans, securities, derivatives, liquidity,
-   related parties, NPL and stage movements). Read only what the verdict
-   allows: a quarantined or missing table means that detail is UNKNOWN —
-   say so, never estimate it. A figure from an arithmetic_only table must
-   be marked as checked only by the note's own sums.
+__SECTOR_AND_NOTES__
 1. Start from the scout candidates, but they are LEADS, not conclusions.
    Work BREADTH-FIRST: a real economic event leaves matching fingerprints in
    MORE THAN ONE statement (P&L ↔ balance sheet ↔ equity ↔ notes), so before
@@ -323,6 +345,10 @@ export async function runResearch(
   // Sector-first: which of the bank's headline moves the fleet shared, built
   // once — shown to the model in the briefing and held against every finding
   // by the verifier. A failed read leaves the gate empty, never blocks a run.
+  if (ctx.hasBase && ctx.baseGate === undefined) {
+    ctx.baseGate = await baseGate(ctx.db, ctx.defaults.bank, ctx.defaults.period, ctx.defaults.kind);
+    ctx.sectorGate = [];
+  }
   if (ctx.sectorGate === undefined) {
     try {
       const moves = await allSectorMoves(ctx.db, ctx.defaults.bank, ctx.defaults.period, ctx.defaults.kind);
@@ -358,6 +384,16 @@ export async function runResearch(
   const seedAvail = await runTool(ctx, "list_available_data", {});
   const seedValidation = await runTool(ctx, "get_validation_status", {});
   toolCalls += 2;
+  // With the base attached the run opens on the bank's standing and on the two
+  // bridges every reader asks for first, instead of on loose statement lines.
+  const seedBase = ctx.hasBase
+    ? await Promise.all([
+        runTool(ctx, "scan_measures", {}),
+        runTool(ctx, "explain_change", { bridge: "net_profit", span: "yoy" }),
+        runTool(ctx, "explain_change", { bridge: "cet1_ratio", span: "qoq" }),
+      ])
+    : [];
+  toolCalls += seedBase.length;
   const examinedStatements = new Set<string>();
   const findingRepairs = new Map<string, number>();
   let verifierBounces = 0;
@@ -372,7 +408,7 @@ export async function runResearch(
   const digest = new Map<string, string>();
   const stubOf = new Map<string, string>();
   const evictedStubs = new Map<string, string>();
-  const seedIds = new Set([seedAvail.evidence_id, seedValidation.evidence_id]);
+  const seedIds = new Set([seedAvail, seedValidation, ...seedBase].map((r) => r.evidence_id));
   const deliver = (rec: EvidenceRecord) => {
     digest.set(rec.evidence_id, compactEvidence(rec));
     stubOf.set(rec.evidence_id, `${rec.evidence_id} ${rec.tool}(${JSON.stringify(rec.args)})`);
@@ -388,6 +424,7 @@ export async function runResearch(
   };
   deliver(seedAvail);
   deliver(seedValidation);
+  seedBase.forEach(deliver);
 
   /**
    * Run one or more tool calls and fold every result into the case file.
@@ -435,7 +472,7 @@ export async function runResearch(
       }
       const rec = s.rec;
       toolCalls++;
-      if (typeof rec.args.statement === "string") examinedStatements.add(rec.args.statement);
+      for (const k of ["statement", "measure", "theme", "bridge", "table"]) if (typeof rec.args[k] === "string") examinedStatements.add(rec.args[k] as string);
       if (digest.has(rec.evidence_id)) {
         const unexamined = Object.keys(STATEMENTS).filter((st) => !examinedStatements.has(st));
         lines.push(
@@ -483,13 +520,14 @@ export async function runResearch(
   };
 
   const system = SYSTEM
-    .replace("__TOOL_CATALOG__", toolCatalog())
+    .replace("__SECTOR_AND_NOTES__", ctx.hasBase ? WITH_BASE : SECTOR_AND_NOTES)
+    .replace("__TOOL_CATALOG__", toolCatalog(ctx.hasBase))
     .replace("__FINDING_SCHEMA__", FINDING_SCHEMA_PROMPT)
     .replace("__MAX_BATCH__", String(MAX_BATCH));
   const briefing =
     `INVESTIGATION: ${ctx.defaults.bank} ${ctx.defaults.period} ${ctx.defaults.kind} · snapshot ${ctx.snapshot.id}\n\n` +
     `SCOUT — ranked movements (leads, not conclusions; scores are surprise-weighted):\n` +
-    scout.candidates.slice(0, 28).map((c) => `  [${c.score}] ${c.source} ${c.statement ?? ""} ${c.row ?? c.metric ?? ""} — ${c.description} :: ${JSON.stringify(c.values)}`).join("\n") +
+    scout.candidates.slice(0, ctx.hasBase ? 14 : 28).map((c) => `  [${c.score}] ${c.source} ${c.statement ?? ""} ${c.row ?? c.metric ?? ""} — ${c.description} :: ${JSON.stringify(c.values)}`).join("\n") +
     (ctx.sectorGate?.length
       ? `\n\nSECTOR-WIDE MOVES — this bank moved WITH the fleet on these; any finding about them must cite compare_sector_move (and get_context_registry where a rule change is listed) and explain the sector effect before the bank-specific residual:\n` +
         ctx.sectorGate.map((g) => `  [${g.metric} ${g.horizon}] ${g.reading}` + (g.context_ids.length ? ` · registry entries in window: ${g.context_ids.join(", ")}` : "")).join("\n")
@@ -587,7 +625,7 @@ export async function runResearch(
       if (unchangedPlans > 0) {
         const next = plan.find((l) => l.status === "open");
         const unread = next ? next.statements.filter((st) => !examinedStatements.has(st)) : [];
-        const noteToolsUsed = trace.some((t) => t.action === "tool" && /^(repeat )?(list_note_tables|get_note_table)/.test(t.detail ?? ""));
+        const noteToolsUsed = trace.some((t) => t.action === "tool" && /^(repeat )?(list_note_tables|get_note_table|list_report_tables|get_report_table)/.test(t.detail ?? ""));
         const suggestion = next
           ? (unread.length
               ? `get_statement_rows on ${unread[0]} for ${next.lead_id}`
@@ -597,7 +635,7 @@ export async function runResearch(
           `PLAN UNCHANGED (${unchangedPlans}× in a row) — re-committing the same plan advances nothing. ` +
           `Your next action must be "tool"/"tools", "finding", or a plan that CLOSES a lead with its resolution. ` +
           `Suggested: ${suggestion}` +
-          (noteToolsUsed ? "" : "; list_note_tables shows which footnote tables this filing has") +
+          (noteToolsUsed ? "" : `; ${ctx.hasBase ? "list_report_tables" : "list_note_tables"} shows which footnote tables this filing has`) +
           `.` +
           (unchangedPlans >= MAX_UNCHANGED_PLANS - 1 ? " One more unchanged plan ends the run." : "");
       }
@@ -670,7 +708,7 @@ export async function runResearch(
       // final report) — a wrong number or wrong evidence pointer comes back
       // as a named failing check with ONE repair chance, instead of silently
       // dying at publication.
-      const verdict = verifyFindings([...findings, cand], ctx.log, ctx.defaults, { sectorGate: ctx.sectorGate }).findings.at(-1);
+      const verdict = verifyFindings([...findings, cand], ctx.log, ctx.defaults, { sectorGate: ctx.sectorGate, baseGate: ctx.baseGate }).findings.at(-1);
       if (verdict && verdict.verdict === "fail") {
         verifierBounces++;
         const failed = verdict.checks.filter((c) => !c.ok && c.severity === "fail").map((c) => `${c.check} — ${c.detail}`).slice(0, 6);

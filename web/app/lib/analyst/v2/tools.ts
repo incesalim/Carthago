@@ -10,6 +10,7 @@
  */
 import type { Queryable } from "../data";
 import { buildPeerContext } from "../peers";
+import { BASE_TOOLS, SUPERSEDED, type BaseGateEntry } from "./base";
 import { canonical, evidenceId, EvidenceLog, type EvidenceRecord, type SnapshotId } from "./evidence";
 import { PEER_METRICS, RECONCILIATIONS, STATEMENTS, type ReconciliationName } from "./registry";
 import {
@@ -36,6 +37,10 @@ export interface ToolContext {
   contextRegistry?: ContextRegistry | null;
   /** Sector-wide moves for the run's bank, built once by the loop; read by the verifier. */
   sectorGate?: SectorGateEntry[];
+  /** True when the analyst's base (docs/ANALYST_BASE.md) is attached: its tools replace the older comparison and note tools. */
+  hasBase?: boolean;
+  /** The sector-first gate over the base's measures; takes the place of sectorGate. */
+  baseGate?: BaseGateEntry[];
 }
 
 interface ParamSpec {
@@ -52,7 +57,9 @@ interface ParamSpec {
 export interface ToolSpec {
   name: string;
   description: string;
-  params: ParamSpec[];
+  params: readonly ParamSpec[];
+  /** The result carries the verdict of every figure, so the production lanes' failures say nothing about it. */
+  ownVerdicts?: boolean;
   run: (ctx: ToolContext, args: Record<string, unknown>) => Promise<{
     data: unknown;
     warnings: string[];
@@ -905,11 +912,17 @@ async function runReconciliation(
 
 /* ------------------------------------------------------------- execution */
 
+/** With the base attached its tools come first and the ones they replace are not offered. */
+export function toolsFor(hasBase = false): ToolSpec[] {
+  return hasBase ? [...BASE_TOOLS, ...TOOLS.filter((t) => !SUPERSEDED.has(t.name))] : TOOLS;
+}
+
 export async function runTool(
   ctx: ToolContext, name: string, rawArgs: Record<string, unknown>,
 ): Promise<EvidenceRecord> {
-  const spec = TOOLS.find((t) => t.name === name);
-  if (!spec) bad(`unknown tool '${name}' — available: ${TOOLS.map((t) => t.name).join(", ")}`);
+  const offered = toolsFor(ctx.hasBase);
+  const spec = offered.find((t) => t.name === name) ?? TOOLS.find((t) => t.name === name);
+  if (!spec) bad(`unknown tool '${name}' — available: ${offered.map((t) => t.name).join(", ")}`);
   const args = validateArgs(spec, rawArgs ?? {}, ctx.defaults);
   const id = evidenceId(name, args, ctx.snapshot.id);
   const cached = ctx.log.get(id);
@@ -920,7 +933,7 @@ export async function runTool(
   const period = (args.period as string) ?? null;
   const kind = (args.kind as string) ?? null;
   const vWarnings =
-    bank && period && kind
+    bank && period && kind && !spec.ownVerdicts
       ? await validationWarnings(ctx, bank, period, kind, typeof args.statement === "string" ? (args.statement as string) : undefined)
       : [];
 
@@ -947,8 +960,8 @@ export async function runTool(
 }
 
 /** The tool catalog as shown to the model — names, params, one-line purpose. */
-export function toolCatalog(): string {
-  return TOOLS.map((t) => {
+export function toolCatalog(hasBase = false): string {
+  return toolsFor(hasBase).map((t) => {
     const params = t.params.map((p) => `${p.name}${p.required ? "" : "?"}: ${p.enum ? p.enum.join("|") : p.type}`).join(", ");
     return `- ${t.name}(${params}) — ${t.description}`;
   }).join("\n");
@@ -961,7 +974,8 @@ export async function snapshotIdOf(db: Queryable): Promise<SnapshotId> {
     );
     const m = r[0]?.m ?? null;
     const n = r[0]?.n ?? 0;
-    return { id: `audit:${m ?? "unknown"}:${n}`, max_extracted_at: m, extraction_rows: n };
+    const base = await db.all<{ v: string | null }>("SELECT built_from AS v FROM base_build", []).catch(() => []);
+    return { id: `audit:${m ?? "unknown"}:${n}` + (base[0]?.v ? `+base:${base[0].v}` : ""), max_extracted_at: m, extraction_rows: n };
   } catch {
     return { id: "audit:unknown:0", max_extracted_at: null, extraction_rows: 0 };
   }

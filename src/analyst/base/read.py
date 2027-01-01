@@ -208,6 +208,21 @@ def ties(x: dict[str, Figure | str]) -> None:
     both = figures("assets", "liabilities")
     if both and _same(*both):
         proven("assets", "liabilities")
+    for total, plus, minus in (
+        ("amortised_assets", ("loans", "leasing", "factoring", "sec_amortised"), ("ecl_stock",)),
+        ("npl", ("npl_opening", "npl_added"), ("npl_collected", "npl_written_off", "npl_sold")),
+    ):
+        # Banks leave out lines they have nothing for. Where the printed lines already make up
+        # the total, a line that is not printed is zero, and the sum proves the others.
+        lines = {k: x.get(k) for k in (total, *plus, *minus)}
+        there = {k: f for k, f in lines.items() if isinstance(f, Figure)}
+        if total not in there or len(there) < 3 or any(k not in there and lines[k] != "not printed" for k in lines):
+            continue
+        added = sum(f.value for k, f in there.items() if k in plus) - sum(f.value for k, f in there.items() if k in minus)
+        if abs(added - there[total].value) <= sum(f.tolerance for f in there.values()):
+            for k in lines:
+                x[k] = replace(there[k], verdict=PROVEN, tied=True) if k in there else Figure(
+                    0.0, PROVEN, there[total].source, "not printed; the total leaves nothing for it", there[total].tolerance, True)
     # The LCR is the mean of daily ratios, its two sides are means of their own: close, not equal.
     found = figures("lcr", "hqla", "net_outflows")
     if found and found[2].value and abs(found[1].value / found[2].value * 100 / found[0].value - 1) <= 0.02:
