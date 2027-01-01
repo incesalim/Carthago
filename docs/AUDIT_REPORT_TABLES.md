@@ -102,6 +102,14 @@ How a row finds its place in a form:
 - A row that holds two rows of the form, or only half of one, stays the bank's own: "T.C. Merkez Bankası ve Diğer Bankalar", or "İkamet amaçlı" and
   "Ticari amaçlı" where the form has one row for mortgages (`more_or_less`). Its figure would be wrong under either name.
 
+How a broken table gets its headings:
+
+- A block without a heading of its own takes the one above it. On the same page the columns are matched by where they end
+  (`_by_edges`), on the next page by their number. A piece of a row's name over a block is no heading (`_goes_on_below`).
+- The second half of a long table is looked for near the first, in the same period. It may print one column fewer, or its
+  derivatives centred between columns (`_between_columns`).
+- A heading that was lost is taken from the prior-period copy of the same table printed right below (`_heading_of_the_twin`).
+
 The page check reads the PDF again and does not use the reader's notes. Rules
 are learned from the solo year-end reports of at least four banks and kept only
 if they hold in the other reports; `--learn` repeats this.
@@ -124,27 +132,27 @@ A cell the bank left empty has no row; a printed dash is 0.
 
 | | proven | read | doubtful |
 |---|---|---|---|
-| deposit, development and investment banks | 82.3% | 17.1% | 0.6% |
-| participation banks | 81.6% | 17.7% | 0.6% |
+| deposit, development and investment banks | 83.3% | 16.2% | 0.5% |
+| participation banks | 83.1% | 16.4% | 0.5% |
 
-- **Planted errors** (248,807 in 24 reports, solo and consolidated, both groups):
-  97.4% of the spoiled figures turn `doubtful`; 0.21% stay `proven`. A wrong
+- **Planted errors** (262,800 in 24 reports, solo and consolidated, both groups):
+  97.2% of the spoiled figures turn `doubtful`; 0.24% stay `proven`. A wrong
   digit, a wrong sign and a lost figure are caught every time. What
   slips through is mostly two swapped columns or periods under a heading the page
   prints badly, and it lands in `read`.
-- **Against TBB** (19 banks, 2025Q4 solo): 1.1% of `proven` figures differ, 4.1%
-  of `read`, 24% of `doubtful`. The largest groups of `proven` differences were
+- **Against TBB** (19 banks, 2025Q4 solo): 0.9% of `proven` figures differ, 1.9%
+  of `read`, 4.8% of `doubtful`. The largest groups of `proven` differences were
   looked up on the page: the PDF prints ours (TBB shifts or swaps columns, or the
   bank prints percentages rounded another way).
-- **Older reports** (46 solo reports, 2022Q1 to 2026Q2, which the rules never saw):
-  82.0% `proven`, 0.7% `doubtful`.
+- **Older reports** (12 reports, 2022Q4 to 2025Q2, which the rules never saw):
+  81.9% `proven`, 0.8% `doubtful`; 46 solo reports gave 82.0% and 0.7% with an earlier version.
 - **Doubts against the page image**: 12 tables with doubtful figures (before the last
   round of fixes): ten were read right and the page check had not understood the
   heading, two had real errors.
 - **By eye** (an earlier version): 200 random figures compared with the page image. All
   values and rows right; three column names wrong, none of them `proven`; their
   causes were fixed afterwards.
-- **Where the printed numbers go**: 73% in the layout; most of the rest is kept as
+- **Where the printed numbers go**: 75% in the layout; most of the rest is kept as
   printed, with a subject for about nine figures in ten; the others are row numbers and
   note references.
 

@@ -852,6 +852,7 @@ def test_a_reading_with_known_columns_is_worth_more_than_one_without():
     assert N._pick([x, y], set()) is y
     assert N._pick([x, dict(y, score=0.7)], set()) is x
     assert N._pick([x, dict(y, heading=0.0)], set()) is x  # EMLAK: another table, its columns known by chance
+    assert N._pick([dict(x, other_period=True), dict(y, heading=0.0)], set())["start"] == (2, 0)  # EXIM
 
 
 def test_a_heading_is_handed_down_by_where_the_columns_stand():

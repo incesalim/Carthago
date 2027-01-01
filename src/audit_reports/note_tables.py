@@ -718,7 +718,10 @@ def _candidate(
     if B["size"] <= 12 and "başlık" in how and "başlık çelişiyor" in how:
         score -= 0.3  # ALNTF form-63: its "Toplam" came from the leases printed above; the block below is read alone
     start = rows[pairs[0][1]]["at"]
+    wanted = {p for p in B["row_periods"] if p}
+    dated = {c["period"] for g, h in groups for c in (G[g]["headers"][h], *G[g]["headers"][h]["cols"].values())} - {None}
     return dict(
+        other_period=len(wanted) == 1 and bool(dated) and not dated & wanted,
         score=score,
         start=start,
         pairs=pairs,
@@ -924,7 +927,8 @@ def _pick(found: list[dict], used: set) -> dict | None:
         return None
     top = found[0]
     if not top["ok"]:  # its columns cannot be named: a reading as good whose columns can is worth more
-        top = next((x for x in found if x["ok"] and x["score"] >= top["score"] - 0.1 and x["heading"] > 0), top)
+        other = top.get("other_period")  # EXIM: the prior table was all but the best for the current one as well
+        top = next((x for x in found if x["ok"] and x["score"] >= top["score"] - 0.1 and (other or x["heading"] > 0)), top)
     near = [
         x
         for x in found

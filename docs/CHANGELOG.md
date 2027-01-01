@@ -9,7 +9,9 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
 ### 2027-01-01 — Statement and footnote dataset: small figures, blank cells, second names
 
 The second full run listed the doubts that come back in many reports; each cause was looked up on the page and fixed
-in the reader, the capture or the page check. ZZNUMBERS
+in the reader, the capture or the page check. On 133 reports of 2025Q4 and 2026Q3: 396,905 figures became 418,260, of which
+83.2% `proven`, 16.3% `read` and 0.5% `doubtful` (82.2, 17.2 and 0.6 before). Of 262,800 planted errors 97.2% were caught and 0.24% stayed
+`proven`. Against TBB (19 banks, 2025Q4 solo) 0.9% of `proven` and 1.9% of `read` figures differ; the larger new groups (`BURGAN`, `EXIM`, `YKBNK`, `ISCTR`) were looked up, and the PDF prints ours.
 
 - **Million TL.** Since 2026Q2 the reports print millions, and tables of small figures ("3", "41") were not captured, or
   their first rows were taken for headings. Twelve small banks' reports: 591 tables became 748.
@@ -47,7 +49,7 @@ in the reader, the capture or the page check. ZZNUMBERS
 - **Second halves.** The lower part of a broken table counts its columns from another place, or prints the derivatives once for all maturities, a little
   beside each: the funding ratio was read only half in the 2026Q3 reports of `GARAN`, `VAKBN`, `HALKB` and `ISCTR`, and one column short in `SKBNK`.
 - **Headings handed down.** A block without a heading takes the one above it by where its columns stand on the page, not by their number, and a piece of a row's name
-  over a block is no heading (`EMLAK` risk weights). "31 Aralık 2025" between the rows of one table dates the rows below it (`BURGAN`, `ZIRAAT` maturities: eight
+  over a block is no heading (`EMLAK` risk weights; its whole current table had lost its heading and takes that of the prior copy below it). "31 Aralık 2025" between the rows of one table dates the rows below it (`BURGAN`, `ZIRAAT` maturities: eight
   prior-period rows were left out). `EXIM` 2026Q3 funding ratios, `FIBA` risk by region and the summary of tangible assets of `ISCTR` were not read at all.
 - **One table for each period** fills both halves of the form whichever of them has the better title (`TAKAS`, `TSKB` fair values), and "31 Aralık 2024" printed over "TP" and "YP"
   dates both (`DUNYAK` derivatives).
