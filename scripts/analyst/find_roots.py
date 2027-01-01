@@ -16,6 +16,7 @@ import argparse
 import json
 import sqlite3
 import sys
+import time
 from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
@@ -29,6 +30,8 @@ from src.analyst.roots.tables import Reports  # noqa: E402
 from src.analyst.roots.text import read_pdf  # noqa: E402
 
 
+PATIENCE = 300  # seconds all of BDDK's downloads together may take: the site can answer very slowly
+waited = 0.0
 LINKS: dict[str, dict] = {}  # bank -> its filings in BDDK's registry
 
 
@@ -36,6 +39,10 @@ def filed(bank: str, period: str, kind: str, at: Path) -> bool:
     """The Turkish original from BDDK's registry, for the banks whose copy in R2 is the English translation."""
     from src.audit_reports.turkish_filing import download_filed, registry_links
 
+    global waited
+    if waited > PATIENCE:
+        return False
+    start = time.monotonic()
     try:
         if bank not in LINKS:
             LINKS[bank] = registry_links([bank])
@@ -44,6 +51,8 @@ def filed(bank: str, period: str, kind: str, at: Path) -> bool:
             return True
     except Exception as e:  # noqa: BLE001 - the registry is a second chance, not a condition
         print(f"  {at.name}: registry {type(e).__name__}")
+    finally:
+        waited += time.monotonic() - start
     return False
 
 

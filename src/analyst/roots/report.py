@@ -216,6 +216,10 @@ def _part(p: Part) -> str:
     return f"{_name(p.within) + ' / ' if p.within else ''}{_name(p.label)}: {money(p.then)} → {money(p.now)} TL" + (f" (s. {p.page})" if p.page else "")
 
 
+def _grew(v: float) -> str:
+    return f"%{abs(v):.0f} {'büyüdü' if v >= 0 else 'küçüldü'}"
+
+
 def render(f: BankFile) -> str:
     n = ordinal(f.period)
     lines = [f"## {f.bank}", ""]
@@ -227,7 +231,7 @@ def render(f: BankFile) -> str:
             size = f"{_points(v)} puan" if t.key == "capital" else f"{money(abs(v))} TL"
             lines.append(f"- {what}: {size} {'artırdı' if v > 0 else 'azalttı'}")
         if t.growth:
-            lines.append(f"- Krediye ait risk ağırlıklı varlıklar %{t.growth[0]:.0f}, toplam varlıklar %{t.growth[1]:.0f} büyüdü"
+            lines.append(f"- Krediye ait risk ağırlıklı varlıklar {_grew(t.growth[0])}, toplam varlıklar {_grew(t.growth[1])}"
                          + (": artış hacimden" if abs(t.growth[0] - t.growth[1]) <= 5 else ": ortalama risk ağırlığı yükseldi" if t.growth[0] > t.growth[1] else ": ortalama risk ağırlığı düştü"))
         for r in t.dig.roots:
             spans = {p.span for p in r.parts}
