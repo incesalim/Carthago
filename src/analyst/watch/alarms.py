@@ -4,6 +4,8 @@ limit      a legal floor is broken, or is close
 level      a published scale calls the ratio bad
 build_up   it got worse in at least three of the last four quarters, and over the year by more than most banks see
 jump       it got worse in one quarter by more than most banks see
+rank       the bank stands among the worst tenth and is worse than a year ago, however slowly it got there
+apart      the ratio is far outside where the other banks stand (Tukey's outer fence), moved or not
 combined   ratios that are harmless one by one and not together
 
 "More than most banks see" is measured, not chosen by eye: the change is placed
@@ -21,7 +23,7 @@ from dataclasses import dataclass, field
 from src.analyst.base.peers import NOT_A_PEER, group_of
 from src.analyst.base.position import ENOUGH, TOGETHER, quantile
 from src.analyst.base.read import period_of
-from src.analyst.watch.market import SMALL, Series, of
+from src.analyst.watch.market import GROUP, SMALL, Series, of
 from src.analyst.watch.questions import QUESTIONS, WATCHES, Question, Watch
 
 RARE = 0.9  # a change larger than this share of past changes is an alarm
@@ -29,6 +31,9 @@ RARE_NEWS = 0.95  # the same where either way is only news, such as a market sha
 GREAT = 2.0  # this many times what is rare is serious by itself
 WHOLE = 0.5  # what a move counts for where the other banks made it too
 OWN_MOVE = 4  # standing still while others improve is not a move: the bank's own part counts up to this many times what it moved itself
+WORST = 0.1  # the share of banks that stands last
+WORSE = 0.05  # and this much of last year's figure is how much worse it has to be
+FENCE = 3.0  # Tukey: this many times the middle half's width beyond it is far out
 MANY = 60  # fewer past changes than this in the peer group and all banks are the scale
 FASTER = 1.5  # Moody's: this many times the market's growth
 URGENT, SERIOUS, WATCHED = 1, 2, 3
@@ -58,8 +63,8 @@ def pct(v: float, digits: int = 1) -> str:
 def shown(w: Watch, v: float) -> str:
     if w.measure == "leverage_times":
         return f"{tr(v)} kat"
-    digits = 2 if w.measure in ("leverage_ratio", "roa_ttm", "opex_to_assets", "fees_to_assets") or w.measure.startswith("share_") else 1
-    points = w.measure in ("capital_headroom", "growth_over_capital", "spread_tl") or w.measure.startswith("price_")
+    digits = 2 if w.measure in ("leverage_ratio", "group_leverage", "roa_ttm", "opex_to_assets", "fees_to_assets") or w.measure.startswith("share_") else 1
+    points = w.measure in ("capital_headroom", "group_headroom", "growth_over_capital", "spread_tl", "tier2_points") or w.measure.startswith("price_")
     return f"{tr(v, digits)} puan" if points else pct(v, digits)
 
 
@@ -123,20 +128,43 @@ def _fixed(q: Question, w: Watch, bank: str, s: dict[int, float], n: int) -> Ala
     since = f"; bir yıl önce {shown(w, before)}" if before is not None else ""
     if w.floor is not None and bank not in w.exempt:
         target = w.measure == "car"  # the supervisor's target: below it a bank may not grow its branches, it breaks no law
-        edge = "BDDK'nın hedefi" if target else "sınır" if w.measure == "capital_headroom" else "yasal sınır"
+        edge = "BDDK'nın hedefi" if target else "sınır" if w.measure in ("capital_headroom", "group_headroom") else "yasal sınır"
         if beyond(v, w.floor):
             if w.measure == "operating_result":
                 return Alarm(q.key, "limit", (w.measure,), URGENT, f"Asıl bankacılık işi bu çeyrek zarar etti; yıllık hızıyla özkaynağın {pct(-v)} kadarı.", abs(v) / 10)
-            if w.measure == "capital_headroom":
-                return Alarm(q.key, "limit", (w.measure,), URGENT, f"Sermayesi, tamponlar dahil istenen en düşük düzeyin {tr(-v)} puan altında" + (f"; bir yıl önce {tr(abs(before))} puan {'üstündeydi' if before >= 0 else 'altındaydı'}." if before is not None else "."), abs(v))
+            if w.measure in ("capital_headroom", "group_headroom"):
+                return Alarm(q.key, "limit", (w.measure,), URGENT, f"{'Sermayesi' if w.measure == 'capital_headroom' else 'İştirakleriyle birlikte sermayesi'}, tamponlar dahil istenen en düşük düzeyin {tr(-v)} puan altında" + (f"; bir yıl önce {tr(abs(before))} puan {'üstündeydi' if before >= 0 else 'altındaydı'}." if before is not None else "."), abs(v))
             return Alarm(q.key, "limit", (w.measure,), SERIOUS if target else URGENT, f"{w.name} {shown(w, v)}: {edge} {shown(w, w.floor)}{since}.", abs(v - w.floor))
         if beyond(v, w.floor - w.bad * w.near):
             falling = before is not None and w.bad * (v - before) > 0
+            if w.measure == "group_headroom":
+                return Alarm(q.key, "near_limit", (w.measure,), SERIOUS if falling or v < 0.5 else WATCHED, f"İştirakleriyle birlikte sermayesi, tamponlar dahil istenen en düşük düzeyin yalnız {tr(v)} puan üstünde{f'; bir yıl önce {tr(before)} puandı' if before is not None else ''}. Büyük bankalarda grup için istenen tampon bankanınkinden yüksektir.", w.near - v)
             return Alarm(q.key, "near_limit", (w.measure,), SERIOUS if falling else WATCHED, f"{w.name} {shown(w, v)}, {edge} {shown(w, w.floor)}{since}.", w.near - abs(v - w.floor))
     if w.level is not None and bank not in w.exempt and beyond(v, w.level):
         worse = before is not None and w.bad * (v - before) > 0
         return Alarm(q.key, "level", (w.measure,), SERIOUS if worse else WATCHED, f"{w.name} {shown(w, v)}; kötü sayılan düzey {shown(w, w.level)} ({w.level_by}){since}.", abs(v - w.level) / max(abs(w.level), 1))
     return None
+
+
+def _apart(q: Question, w: Watch, bank: str, series: Series, n: int) -> Alarm | None:
+    at = {b: w.bad * s[n] for b, s in of(series, w.measure, n).items() if n in s and b not in NOT_A_PEER}
+    if not w.apart or bank not in at or len(at) < 2 * ENOUGH:
+        return None
+    low, high = (quantile(list(at.values()), x) for x in (0.25, 0.75))
+    if high <= low or at[bank] <= (fence := high + FENCE * (high - low)):
+        return None
+    return Alarm(q.key, "apart", (w.measure,), WATCHED, f"{w.name} {shown(w, w.bad * at[bank])}; bankaların ortasında {shown(w, w.bad * quantile(list(at.values()), 0.5))}. Diğerlerinden çok uzakta.", (at[bank] - fence) / (high - low))
+
+
+def _rank(q: Question, w: Watch, bank: str, series: Series, n: int) -> Alarm | None:
+    at = {b: w.bad * s[n] for b, s in of(series, w.measure, n).items() if n in s and b not in NOT_A_PEER}
+    before = of(series, w.measure, n).get(bank, {}).get(n - 4)
+    if not w.rank or bank not in at or bank in w.exempt or len(at) < 2 * ENOUGH or before is None or at[bank] - w.bad * before < WORSE * abs(before):
+        return None
+    if w.calm is not None and at[bank] < w.bad * w.calm or at[bank] < quantile(list(at.values()), 1 - WORST):
+        return None
+    better = sum(v < at[bank] for v in at.values())
+    return Alarm(q.key, "rank", (w.measure,), WATCHED, f"{w.name} {shown(w, w.bad * at[bank])}, {len(at)} bankanın {better} tanesinden kötü; bir yıl önce {shown(w, before)}.", better / len(at))
 
 
 def _moved(q: Question, w: Watch, bank: str, series: Series, n: int, scale: Scale) -> Alarm | None:
@@ -280,6 +308,85 @@ def weak_profit_and_fragile_funding(x: View) -> tuple[int, float, tuple[str, ...
     return SERIOUS, market, ("roa_ttm", "market_funding_share"), f"Kârı en zayıf beşte birde (varlıkların {pct(profit, 2)} kadarı) ve fonlamasının {pct(market, 0)} kadarı mevduat dışından: ikisi bir arada tek başlarına olduğundan çok daha riskli."
 
 
+def _bn(v: float) -> str:
+    """Billion TL, in millions where that says more."""
+    return f"{tr(abs(v))} milyar TL" if abs(v) >= 1 else f"{tr(abs(v) * 1000, 0)} milyon TL"
+
+
+def profit_made_by_tax(x: View) -> tuple[int, float, tuple[str, ...], str] | None:
+    before, net = x("ytd:pre_tax"), x("ytd:net_profit")
+    if before is None or net is None or not before < 0 < net:
+        return None
+    return SERIOUS, 2.0, ("ytd:pre_tax", "ytd:net_profit"), f"Yıl başından beri vergi öncesi {_bn(before)} zarar var; {_bn(net)} kâr yalnız vergi geliri sayesinde."
+
+
+EATERS = (("ticari zarar", ("trading",), -1), ("kredi karşılığı", ("ecl", "other_provision_cost"), 1), ("personel ve diğer giderler", ("personnel", "other_opex"), 1), ("diğer gelirlerdeki düşüş", ("other_income", "dividends", "fees"), -1))
+
+
+def margin_gain_lost(x: View) -> tuple[int, float, tuple[str, ...], str] | None:
+    """Net interest income rose by a tenth or more, over the quarter or the year, and less than a quarter of the gain reached the operating result."""
+    for back, since in ((1, "bir çeyrekte"), (4, "geçen yılın aynı çeyreğine göre")):
+        now, before, gain, result = x("q:nii"), x("q:nii", back), x.change("q:nii", back), x.change("q:operating_profit", back)
+        if None in (now, before, gain, result) or x.bank in NOT_A_PEER or before <= 0 or gain < 0.1 * before or result >= 0.25 * gain:
+            continue
+        took = []
+        for name, items, sign in EATERS:
+            changes = [x.change(f"q:{i}", back) for i in items]
+            if (eaten := sum(sign * c for c in changes if c is not None)) > 0.1 * gain:
+                took.append((eaten, name))
+        if took:
+            where = ", ".join(f"{name} {_bn(v)}" for v, name in sorted(took, reverse=True))
+            return WATCHED, gain / before, ("q:nii", "q:operating_profit"), f"Net faiz geliri {since} {_bn(before)} düzeyinden {_bn(now)} düzeyine çıktı ama artış kâra geçmedi. Artışı yiyenler: {where}."
+    return None
+
+
+def profit_rests_on_other_income(x: View) -> tuple[int, float, tuple[str, ...], str] | None:
+    """Released provisions, sold property and the like: what does not come back next year (CAMELS, quality of earnings)."""
+    other, profit = x("ytd:other_income"), x("ytd:pre_tax")
+    if other is None or profit is None or x.bank in NOT_A_PEER or profit <= 0 or other < 0.5 * profit:
+        return None
+    without = "kalmazdı" if other >= profit else f"{_bn(profit - other)} olurdu"
+    return WATCHED, other / profit, ("ytd:other_income", "ytd:pre_tax"), f"Yıl başından beri {_bn(other)} diğer gelir yazdı; geri alınan karşılık ve mal satışı gibi tekrarlanması garanti olmayan bu gelir olmasa vergi öncesi {_bn(profit)} kâr {without}."
+
+
+def capital_from_owners(x: View) -> tuple[int, float, tuple[str, ...], str] | None:
+    paid, cet1, rwa, ratio = x("ytd:capital_paid_in"), x("end:cet1"), x("end:rwa"), x("cet1_ratio")
+    if None in (paid, cet1, rwa, ratio) or rwa <= 0 or 100 * paid / rwa < 0.5:
+        return None
+    without = ratio - 100 * paid / rwa
+    return SERIOUS if without < 4.5 + 2.5 else WATCHED, ratio - without, ("ytd:capital_paid_in",), f"Ortaklar bu yıl {_bn(paid)} sermaye koydu. Bu para olmasa çekirdek sermaye oranı {pct(ratio)} yerine {pct(without) if without > 0 else 'sıfırın altında'} olurdu."
+
+
+def buffer_used_up(x: View) -> tuple[int, float, tuple[str, ...], str] | None:
+    now, equity = x("end:other_provisions"), x("end:equity")
+    past = [v for back in range(1, 5) if (v := x("end:other_provisions", back)) is not None]
+    if now is None or not equity or equity <= 0 or len(past) < 3 or now > max(past) / 3 or max(past) - now < 0.01 * equity:
+        return None
+    return WATCHED, 100 * (max(past) - now) / equity, ("end:other_provisions",), f"Serbest karşılıkların da durduğu diğer karşılıklar son bir yılda {_bn(max(past))} düzeyinden {_bn(now)} düzeyine indi: kârı destekleyebilecek bu kaynak azaldı."
+
+
+TABLES = {"form-00": "Bilanço dışı işlemler", "form-03": "Sermaye", "form-10": "Kur riski", "form-11": "Faiz riski", "form-15": "Likidite karşılama oranı", "form-19": "Vade dağılımı", "form-20": "Net istikrarlı fonlama", "form-22": "Kaldıraç", "form-32": "Kredi sınıfları",
+          "form-35": "Tüketici kredileri", "form-36": "Taksitli ticari krediler", "form-42": "Takipteki kredi hareketi", "form-56": "Mevduat vadesi", "ek-10": "Toplanan fonların vadesi", "ek-14": "Risk ağırlıklı tutarlar", "stmt-assets": "Bilanço varlıklar", "stmt-liabilities": "Bilanço yükümlülükler", "stmt-income": "Gelir", "stmt-cash": "Nakit akış"}
+
+
+def table_not_renewed(x: View) -> tuple[int, float, tuple[str, ...], str] | None:
+    found = [(k.partition(":")[2], int(at[x.bank][x.n])) for k, at in x.series.items() if k.startswith("repeated:") and x.n in at.get(x.bank, {})]
+    if not found:
+        return None
+    said = "; ".join(f"{TABLES.get(t, t)} tablosu {quarter(n)} rakamlarını taşıyor" for t, n in found)
+    return SERIOUS, 3.0, tuple(f"repeated:{t}" for t, _ in found), f"{said}. Tablo yenilenmemiş ya da yanlış basılmış olabilir; bu rakamlar hesaba katılmadı."
+
+
+def flow_restated(x: View) -> tuple[int, float, tuple[str, ...], str] | None:
+    if x.n % 4 == 0:
+        return None
+    for key, name in (("ytd:npl_added", "takibe yeni düşen kredi"), ("ytd:npl_collected", "takipten tahsilat")):
+        now, before = x(key), x(key, 1)
+        if now is not None and before is not None and now < 0.95 * before and before - now > 0.05:
+            return WATCHED, 1.0, (key,), f"Yıl başından beri {name} {quarter(x.n - 1)} raporunda {_bn(before)}, bu raporda {_bn(now)}: birikimli rakam azalmaz, banka önceki rakamını düzeltmiş."
+    return None
+
+
 def _price_and_share(x: View, price: str, share: str, loans: bool) -> tuple[int, float, tuple[str, ...], str] | None:
     gap, now, change = x(price), x(share), x.change(share)
     before = x(share, 4)
@@ -342,7 +449,7 @@ def sector(series: Series, n: int, back: int = 4) -> list[Shared]:
     return sorted(out, key=lambda x: -x.worse / x.banks)
 
 
-COMBINED = {f.__name__: f for f in (more_bad_loans_ahead, loss_ahead, outgrows_market, growth_on_thin_capital, limits_up_while_cards_sour, profit_from_released_provisions, flattered_npl, bad_loans_outrun_cover, profit_made_elsewhere, costs_outrun_income, weak_profit_and_fragile_funding, price_and_share_loans, price_and_share_deposits)}
+COMBINED = {f.__name__: f for f in (more_bad_loans_ahead, loss_ahead, outgrows_market, growth_on_thin_capital, limits_up_while_cards_sour, profit_from_released_provisions, flattered_npl, bad_loans_outrun_cover, profit_made_elsewhere, costs_outrun_income, weak_profit_and_fragile_funding, profit_made_by_tax, margin_gain_lost, profit_rests_on_other_income, capital_from_owners, buffer_used_up, table_not_renewed, flow_restated, price_and_share_loans, price_and_share_deposits)}
 
 
 def alarms(series: Series, bank: str, n: int, scale: Scale) -> list[Alarm]:
@@ -363,11 +470,13 @@ def alarms(series: Series, bank: str, n: int, scale: Scale) -> list[Alarm]:
             s = of(series, w.measure, n).get(bank, {})
             if n not in s or w.measure in told:
                 continue
+            if w.measure.startswith("group_") and (own := view(GROUP[w.measure])) is not None and s[n] > own - 0.3:
+                continue  # the bank's own ratio says it already
             fixed = _fixed(q, w, bank, s, n)
             moved = None if w.twin in told else _moved(q, w, bank, series, n, scale)
             if fixed and moved and fixed.weight > SERIOUS:
                 fixed.weight = SERIOUS  # bad already, and getting worse faster than most
-            if a := fixed or moved:
+            if a := fixed or moved or _rank(q, w, bank, series, n) or _apart(q, w, bank, series, n):
                 found.append(a)
                 told.add(w.measure)
         for a in found:

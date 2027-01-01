@@ -81,6 +81,8 @@ _sheet(A, "sec_amortised", "Securities at amortised cost", 28, "2.4.İtfa Edilmi
 _sheet(A, "ecl_stock", "Expected loss allowances on amortised-cost assets", 31, "2.5.Beklenen Zarar", magnitude=True)
 _sheet(A, "amortised_assets", "Financial assets at amortised cost, net of allowances", 24, "II. İTFA EDİLMİŞ")
 _sheet(A, "subsidiaries", "Equity investments", 37, "IV. ORTAKLIK")
+_sheet(A, "intangibles", "Intangible assets", 48, "VI. MADDİ OLMAYAN")
+_sheet(A, "funds_and_projects", "Other assets at fair value through profit or loss (funds, property projects, partnerships)", 16, "1.2.3.Diğer")
 _sheet(A, "deferred_tax", "Deferred tax asset", 53, "IX. ERTELENMİŞ")
 _sheet(L, "deposits", "Deposits (participation banks: funds collected)", 7, "I. MEVDUAT", True, [
     _r("form-56", [_row("form-56", 20, "Toplam")], [9], [9], "form-57", [_row("form-57", 37, "Toplam")]),
@@ -179,6 +181,17 @@ for key, name, row, label in (
 ):
     _flow(key, name, _r("form-42", [_row("form-42", row, label)], G, G, "form-42-onceki"))
 
+# ---------------------------------------------------------------- cash flow
+def _cash(key, name, row, label):
+    _row("stmt-cash", row, label)
+    _flow(key, name, _r("stmt-cash", [row], [2], [3]))
+
+
+_cash("cash_interest_in", "Interest collected in cash", 9, "1.1.1.Alınan Faizler")
+_cash("cash_interest_out", "Interest paid in cash", 10, "1.1.2.Ödenen Faizler")
+_row("stmt-equity", 40, "V. Nakden")
+_flow("capital_paid_in", "Capital paid in by the owners in cash", _r("stmt-equity", [40], [2, 3]))
+
 # ------------------------------------------------------------ asset quality
 _add("npl", "Non-performing loans, gross",
      _r("form-42", [_row("form-42", 246, "Dönem Sonu")], G, G, "form-42-onceki"),
@@ -189,6 +202,8 @@ for n, g in ((1, "III"), (2, "IV"), (3, "V")):
 _add("npl_provisions", "Provisions for non-performing loans (stage 3)",
      _r("form-42", [_row("form-42", 247, "Karşılık")], G, G, "form-42-onceki"),
      _r("form-40", [_row("form-40", 216, "Toplam")], [1], [2]), magnitude=True)
+_row("form-41", 226, "Yeniden Yapılandırılan"), _row("form-41", 229, "Yeniden Yapılandırılan")
+_add("npl_restructured", "Non-performing loans that had been restructured", _r("form-41", [226], G, G, None, [229]))
 _row("form-32", 98, "Toplam")
 for key, name, cols in (
     ("loans_standard", "Standard loans (stage 1)", [1]),
@@ -246,6 +261,13 @@ _row("form-58", 43, "Tasarruf Mevduatı"), _row("form-58", 44, "Tasarruf Mevduat
 _add("deposits_insured", "Household deposits under insurance", _r("form-58", [43, 44], [1], [2]))
 _add("deposits_over_limit", "Household deposits above the insurance limit", _r("form-58", [43, 44], [3], [4]))
 
+_row("form-62", 82, "Kısa"), _row("form-62", 84, "Toplam")
+_add("borrowings_short", "Loans received, short term", _r("form-62", [82], [1, 2], [3, 4]))
+_add("borrowings_note", "Loans received, all maturities (note)", _r("form-62", [84], [1, 2], [3, 4]))
+_row("form-15", 400, "Gerçek kişi mevduat ve perakende mevduat"), _row("form-15", 403, "Gerçek kişi mevduat ve perakende mevduat dışında")
+_add("retail_funding", "Deposits of households and small firms (quarter average)", _r("form-15", [400], [1]))
+_add("wholesale_funding", "Unsecured funding from large customers and banks (quarter average)", _r("form-15", [403], [1]))
+
 # --------------------------------------------------- liquidity and maturity
 _add("lcr", "Liquidity coverage ratio", _r("form-16", [_row("form-16", 423, "LİKİDİTE")], [3]), unit="pct")
 _add("lcr_fc", "Liquidity coverage ratio, foreign currency", _r("form-16", [423], [4]), unit="pct")
@@ -291,6 +313,7 @@ _add("guarantees", "Guarantees and non-cash loans", _r("form-00", [_row("form-00
      _r("form-69", [_row("form-69", 12, "Toplam")], [1], [2]))
 _add("commitments", "Irrevocable commitments", _r("form-00", [_row("form-00", 26, "2.1.Cayılamaz")], [4], [7]))
 _add("card_limits", "Undrawn card limits", _r("form-00", [_row("form-00", 35, "2.1.9.Kredi")], [4], [7]))
+_add("forward_deals", "Commitments to buy or sell assets at a later date", _r("form-00", [_row("form-00", 27, "2.1.1.Vadeli")], [4], [7]))
 _add("derivatives_notional", "Derivatives, notional", _r("form-00", [_row("form-00", 43, "III. TÜREV")], [4], [7]))
 _add("related_loans", "Cash loans to the bank's own risk group", _r("form-85", [_row("form-85", 12, "Dönem Sonu")], [1, 3, 5]))
 _add("related_guarantees", "Non-cash loans to the bank's own risk group", _r("form-85", [12], [2, 4, 6]))

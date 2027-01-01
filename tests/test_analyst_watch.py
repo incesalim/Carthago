@@ -10,8 +10,8 @@ from src.analyst.base.items import ITEMS
 from src.analyst.base.measures import MEASURES
 from src.analyst.base.peers import LICENCE
 from src.analyst.base.read import ordinal
-from src.analyst.watch.alarms import COMBINED, SERIOUS, URGENT, WATCHED, Scale, View, alarms, pct, sector, tr
-from src.analyst.watch.market import PRICES, SHARES, load, of
+from src.analyst.watch.alarms import COMBINED, SERIOUS, URGENT, WATCHED, Scale, View, _rank, alarms, pct, sector, tr
+from src.analyst.watch.market import GROUP, PRICES, SHARES, load, of
 from src.analyst.watch.questions import CANNOT_SEE, NO_LIQUIDITY_FLOOR, QUESTIONS, READERS
 from src.analyst.watch.trial import halves, more_bad_loans, turned_to_loss
 
@@ -34,12 +34,12 @@ def raised(series, bank="ODEA", n=NOW):
 
 
 def test_every_question_has_a_source_readers_and_ratios_that_exist():
-    known = set(MEASURES) | {f"share_{s}" for s in SHARES} | set(PRICES)
+    known = set(MEASURES) | {f"share_{s}" for s in SHARES} | set(PRICES) | set(GROUP)
     used = [name for q in QUESTIONS for name in q.combined]
     assert len({q.key for q in QUESTIONS}) == len(QUESTIONS)
     assert sorted(used) == sorted(COMBINED)  # each rule is asked once
     for q in QUESTIONS:
-        assert q.source and q.ask.endswith("?") and q.watch and set(q.readers) <= set(READERS)
+        assert q.source and q.ask.endswith("?") and (q.watch or q.combined) and set(q.readers) <= set(READERS)
         for w in q.watch:
             assert w.measure in known, w.measure
             assert (w.level is None) == (not w.level_by)
@@ -161,9 +161,90 @@ def test_numbers_are_written_as_a_turkish_reader_writes_them():
     assert (tr(1234.5), pct(-3.25, 2), pct(40, 0)) == ("1.234,5", "-%3,25", "%40")
 
 
+def amounts(now: dict, before: dict | None = None, back: int = 1):
+    """One bank's amounts, in billion TL, now and `back` quarters ago."""
+    series = world()
+    for when, values in ((NOW, now), (NOW - back, before or {})):
+        for key, v in values.items():
+            series[key]["ODEA"][when] = v
+    return series
+
+
+def rule(name: str, series):
+    return COMBINED[name](View(series, "ODEA", NOW))
+
+
+def test_among_the_worst_and_worse_than_a_year_ago():
+    q, w = next((q, w) for q in QUESTIONS for w in q.watch if w.measure == "npl_coverage")
+    series = world(npl_coverage=70)
+    mine = series["npl_coverage"]["ODEA"]
+    mine[NOW], mine[NOW - 4] = 40.0, 43.6
+    a = _rank(q, w, "ODEA", series, NOW)
+    assert a.rule == "rank" and a.weight == WATCHED and "tanesinden kötü" in a.text
+    mine[NOW - 4] = 40.4  # as low a year ago: nothing new
+    assert _rank(q, w, "ODEA", series, NOW) is None
+    mine[NOW], mine[NOW - 4] = 72.0, 90.0  # worse than it was, and not among the worst
+    assert _rank(q, w, "ODEA", series, NOW) is None
+
+
+def test_far_from_every_other_bank_is_an_alarm_without_a_move():
+    series = world(funds_and_projects_to_equity=2)
+    for back in range(20):
+        series["funds_and_projects_to_equity"]["ODEA"][NOW - back] = 70.0
+    assert raised(series)["apart", "funds_and_projects_to_equity"].weight == WATCHED
+
+
+@pytest.mark.parametrize("back, words", [(1, "bir çeyrekte"), (4, "geçen yılın aynı çeyreğine göre")])
+def test_what_ate_the_gain_in_interest_income(back, words):
+    before = {"q:nii": 10.0, "q:trading": -1.0, "q:ecl": 2.0, "q:operating_profit": 5.0}
+    now = {"q:nii": 20.0, "q:trading": -9.0, "q:ecl": 3.5, "q:operating_profit": 5.5}
+    text = rule("margin_gain_lost", amounts(now, before, back))[3]
+    assert words in text and text.index("ticari zarar 8,0") < text.index("kredi karşılığı 1,5")
+    assert rule("margin_gain_lost", amounts({**now, "q:operating_profit": 9.0}, before, back)) is None  # enough of it was kept
+
+
+def test_profit_that_rests_on_income_that_may_not_come_back():
+    assert "kalmazdı" in rule("profit_rests_on_other_income", amounts({"ytd:other_income": 4.0, "ytd:pre_tax": 3.7}))[3]
+    assert rule("profit_rests_on_other_income", amounts({"ytd:other_income": 1.0, "ytd:pre_tax": 3.7})) is None
+    assert rule("profit_rests_on_other_income", amounts({"ytd:pre_tax": 3.7})) is None  # not printed is not nought
+
+
+def test_profit_made_by_tax_and_capital_put_in_by_the_owners():
+    assert rule("profit_made_by_tax", amounts({"ytd:pre_tax": -0.5, "ytd:net_profit": 0.2}))[0] == SERIOUS
+    assert rule("profit_made_by_tax", amounts({"ytd:pre_tax": 0.5, "ytd:net_profit": 0.2})) is None
+    paid = {"ytd:capital_paid_in": 2.0, "end:cet1": 10.0, "end:rwa": 100.0, "cet1_ratio": 10.0}
+    weight, _, _, text = rule("capital_from_owners", amounts(paid))
+    assert weight == WATCHED and "%8,0" in text
+    assert rule("capital_from_owners", amounts({**paid, "ytd:capital_paid_in": 0.1})) is None
+
+
+def test_a_provision_buffer_that_was_used_up():
+    series = amounts({"end:other_provisions": 1.0, "end:equity": 100.0})
+    for back, v in enumerate((6.0, 9.0, 9.0), 1):
+        series["end:other_provisions"]["ODEA"][NOW - back] = v
+    assert "9,0 milyar TL" in rule("buffer_used_up", series)[3]
+
+
+def test_a_table_printed_again_and_a_flow_that_shrank_are_said():
+    assert "2025 3. çeyrek" in rule("table_not_renewed", amounts({"repeated:form-15": NOW - 4}))[3]
+    assert rule("flow_restated", amounts({"ytd:npl_added": 3.0}, {"ytd:npl_added": 4.0}))[0] == WATCHED
+    assert rule("flow_restated", amounts({"ytd:npl_added": 5.0}, {"ytd:npl_added": 4.0})) is None
+
+
+def test_the_group_is_named_only_where_it_is_thinner_than_the_bank():
+    series = world(capital_headroom=4, group_headroom=4)
+    for bank in DEPOSIT:
+        series["group_headroom"][bank] = dict(series["capital_headroom"][bank])
+    series["group_headroom"]["ODEA"][NOW] = 0.4
+    assert raised(series)["near_limit", "group_headroom"].weight == SERIOUS
+    series["capital_headroom"]["ODEA"][NOW] = 0.4
+    assert ("near_limit", "group_headroom") not in raised(series)
+
+
 def base_file(path: Path) -> sqlite3.Connection:
     con = sqlite3.connect(path)
     con.execute("CREATE TABLE base_standings (bank_ticker, period, kind, measure, value, note)")
+    con.execute("CREATE TABLE base_repeated (bank_ticker, period, kind, table_id, earlier, same, compared)")
     con.execute("CREATE TABLE base_figures (bank_ticker, period, kind, item, amount, verdict, quarter_amount, quarter_verdict)")
     return con
 
