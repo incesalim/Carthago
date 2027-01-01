@@ -6,6 +6,10 @@ name: Analyst V2 research
 # typed read-only tools, deterministic verification of the structured
 # findings, and a rendered summary of the survivors.
 #
+# NOTHING READABLE IN PUBLIC: this repository is public, so its job logs and
+# artifacts are too. What a run finds is encrypted for data/analyst_eval/reader.pem
+# before it reaches either (scripts/analyst/seal.py); the log shows counts only.
+#
 # ARTIFACT-ONLY, evaluation phase:
 #   - No D1 writes of any kind.
 #   - No schedule — manual dispatch only; nothing publishes automatically.
@@ -28,6 +32,15 @@ on:
         type: choice
         options: [unconsolidated, consolidated]
         default: unconsolidated
+      cases:
+        description: "Evaluation cases instead of banks: 'all', or case ids (comma-separated) from data/analyst_eval/cases.json."
+        type: string
+        default: ""
+      repeat:
+        description: "How many times to research each bank or case on the same data (stability)."
+        type: choice
+        options: ["1", "2", "3"]
+        default: "1"
       lead_model:
         description: "Research-loop lead (a member of the loop's chain); empty = default (gpt-5.6-luna-pro)."
         type: choice
@@ -54,10 +67,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  research:
-    name: Scout → research loop → verifier (artifacts only)
+  plan:
+    name: What to research
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
+    outputs:
+      units: ${{ steps.units.outputs.units }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: units
+        env:
+          BANKS: ${{ inputs.banks }}
+          PERIOD: ${{ inputs.period }}
+          KIND: ${{ inputs.kind }}
+          CASES: ${{ inputs.cases }}
+          BASE_ONLY: ${{ inputs.base_only }}
+        run: python scripts/analyst/eval_research.py --units >> "$GITHUB_OUTPUT"
+
+  research:
+    name: ${{ matrix.unit.name }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        unit: ${{ fromJSON(needs.plan.outputs.units) }}
     env:
       R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
       R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -111,7 +147,7 @@ jobs:
           BASE_ONLY: ${{ inputs.base_only }}
         run: |
           [ -f data/bank_report_tables.db ] || { echo "no report tables: the run goes on without the base"; exit 0; }
-          full=(); [ "$BASE_ONLY" = "true" ] && full=(--planted 400 --misses 25)
+          full=(); [ "$BASE_ONLY" = "true" ] && full=(--planted 400 --misses 25 --agenda data/research/agenda.csv)
           python scripts/analyst/build_base.py --tables data/bank_report_tables.db --out data/analyst_base.db \
             --production data/bank_audit.db --bulletin data/bddk_data.db "${full[@]}"
 
@@ -122,19 +158,10 @@ jobs:
       - name: Prepare filing text (per-page PDF extract for the source tools)
         if: ${{ !inputs.base_only }}
         env:
-          BANKS: ${{ inputs.banks }}
-          PERIOD: ${{ inputs.period }}
-          KIND: ${{ inputs.kind }}
-        run: |
-          if ! printf '%s' "$PERIOD" | grep -Eq '^[0-9]{4}Q[1-4]$'; then
-            echo "bad period input: $PERIOD" >&2; exit 2
-          fi
-          IFS=',' read -ra TICKERS <<< "$BANKS"
-          for t in "${TICKERS[@]}"; do
-            t="$(printf '%s' "$t" | tr -cd 'A-Z')"
-            [ -z "$t" ] && continue
-            python scripts/analyst/prepare_filing_text.py --bank "$t" --period "$PERIOD" --kind "$KIND"
-          done
+          BANK: ${{ matrix.unit.bank }}
+          PERIOD: ${{ matrix.unit.period }}
+          KIND: ${{ matrix.unit.kind }}
+        run: python scripts/analyst/prepare_filing_text.py --bank "$BANK" --period "$PERIOD" --kind "$KIND"
 
       - name: Setup Node
         if: ${{ !inputs.base_only }}
@@ -156,29 +183,38 @@ jobs:
           OPEN_ROUTER_API: ${{ secrets.OPEN_ROUTER_API }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CEREBRAS_KEY: ${{ secrets.CEREBRAS_KEY }}
-          BANKS: ${{ inputs.banks }}
-          PERIOD: ${{ inputs.period }}
-          KIND: ${{ inputs.kind }}
+          BANK: ${{ matrix.unit.bank }}
+          PERIOD: ${{ matrix.unit.period }}
+          KIND: ${{ matrix.unit.kind }}
+          REPEAT: ${{ inputs.repeat }}
           MODE: ${{ inputs.scout_only && '--scout' || '--research' }}
           ANALYST_RESEARCH_LEAD: ${{ inputs.lead_model }}
         run: |
-          IFS=',' read -ra TICKERS <<< "$BANKS"
-          for t in "${TICKERS[@]}"; do
-            t="$(printf '%s' "$t" | tr -cd 'A-Z')"
-            [ -z "$t" ] && continue
-            echo "── research: $t $PERIOD $KIND ($MODE)"
-            npx tsx scripts/analyst-research.ts --bank "$t" --period "$PERIOD" --kind "$KIND" $MODE \
-              --out-dir ../data/research
+          for i in $(seq 1 "$REPEAT"); do
+            echo "── run $i of $REPEAT ($MODE)"
+            npx tsx scripts/analyst-research.ts --bank "$BANK" --period "$PERIOD" --kind "$KIND" "$MODE" \
+              --out-dir "../data/research/run$i"
           done
 
-      - name: Upload research artifacts
-        if: ${{ always() && !inputs.base_only }}
+      - name: Score against the evaluation case
+        if: ${{ matrix.unit.case && !inputs.scout_only && !inputs.base_only }}
+        env:
+          CASE: ${{ matrix.unit.case }}
+        run: python scripts/analyst/eval_research.py --dir data/research --case "$CASE" --out data/research/score.json
+
+      - name: Seal what was found (log and artifact are public)
+        if: always()
+        run: |
+          [ -d data/research ] || { echo "nothing was written"; exit 0; }
+          python scripts/analyst/seal.py data/research --out data/research.sealed
+
+      - name: Upload the sealed research
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: research-${{ inputs.period }}-${{ github.run_id }}
-          path: |
-            data/research/
-          if-no-files-found: error
+          name: research-${{ matrix.unit.name }}-${{ github.run_id }}
+          path: data/research.sealed
+          if-no-files-found: ignore
           retention-days: 30
 
       - name: Alert on failure
