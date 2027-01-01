@@ -1,0 +1,75 @@
+name: Refresh news feed (hourly)
+
+# The headline feed on /news. Light on purpose: no R2 snapshot, no wrangler,
+# only new or changed lines written to D1 (scripts/sync_news_feed.py).
+#
+# When it runs:
+#   - Weekdays, hourly at :35 from 08:35 to 20:35 Turkey time. The web Worker's
+#     cron trigger dispatches it (web/custom-worker.ts): GitHub's own schedule
+#     starts hours late in this repo, which is no use for news.
+#   - Once a day on GitHub's schedule, weekends included, so the feed still
+#     moves if the Worker's trigger stops.
+#   - Manually, with a dry run or a wider KAP window.
+on:
+  schedule:
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print the lines and the bank filings the rules hide; write nothing"
+        type: boolean
+        required: false
+        default: false
+      kap_days:
+        description: "KAP look-back in days (blank = automatic; wider = backfill)"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# Its own group: it shares no state with the snapshot lanes and must not queue
+# behind a 30-minute refresh. A newer run replaces a waiting one.
+concurrency:
+  group: news-feed
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install the four packages this job uses
+        run: pip install requests lxml pandas python-dotenv
+
+      - name: Refresh the feed
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          KAP_DAYS: ${{ inputs.kap_days }}
+        run: |
+          args=()
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          if [ -n "$KAP_DAYS" ]; then
+            case "$KAP_DAYS" in
+              *[!0-9]*) echo "kap_days must be a positive integer"; exit 1 ;;
+            esac
+            args+=(--kap-days "$KAP_DAYS")
+          fi
+          python scripts/sync_news_feed.py "${args[@]}"

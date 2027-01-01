@@ -30,8 +30,13 @@ import {
 
 export type MFreq = "M" | "Q" | "W";
 /** pct: a rate or share in percent (change in points). fx: lira per unit (change in percent).
- *  usdbn: US dollars, billions (change in dollars). mn: millions (change in millions). */
-export type MUnit = "pct" | "fx" | "usdbn" | "mn";
+ *  usdbn: US dollars, billions (change in dollars). mn: millions (change in millions).
+ *  count: a flow counted in millions, transactions in a quarter (change in percent).
+ *  trytrn: Turkish lira, trillions (change in percent). trybn: Turkish lira, billions (change in lira).
+ *  num: a plain count, funds or branches (change in the same count). */
+export type MUnit = "pct" | "fx" | "usdbn" | "mn" | "count" | "trytrn" | "trybn" | "num";
+/** The units the mobile app's wire format knows; the economy section's measures stay inside them. */
+type AppUnit = "pct" | "fx" | "usdbn" | "mn";
 type L2 = Record<Locale, string>;
 
 export interface MacroMeasure {
@@ -58,7 +63,9 @@ export interface MacroMeasure {
   /** Publisher and table, one line. */
   source: L2;
   deriv?: L2;
-  /** EVDS codes behind it (the API serves each). */
+  /** What the unit counts, for the source drawer; the frame's own wording for the unit otherwise. */
+  unitText?: L2;
+  /** EVDS codes behind it, or codes of our own API (BDDK.…, which the drawer links); empty when there is neither. */
   codes: string[];
   original: string;
   /** Where the measure is analysed in full (a page or an anchor). */
@@ -68,8 +75,12 @@ export interface MacroMeasure {
 const EVDS = "https://evds3.tcmb.gov.tr";
 const TCMB_EVDS: L2 = { en: "TCMB, via EVDS", tr: "TCMB, EVDS üzerinden" };
 const TUIK_EVDS: L2 = { en: "TÜİK, via TCMB EVDS", tr: "TÜİK, TCMB EVDS üzerinden" };
+const TUIK: L2 = { en: "TÜİK", tr: "TÜİK" };
+const TUIK_SITE = "https://veriportali.tuik.gov.tr";
+const TUIK_TRADE: L2 = { en: "TÜİK, Foreign Trade Statistics", tr: "TÜİK, Dış Ticaret İstatistikleri" };
 
-export const MACRO: Record<string, MacroMeasure> = {
+/** The economy section's measures. They also go to the mobile app, so they keep to its units. */
+export const MACRO: Record<string, MacroMeasure & { unit: AppUnit }> = {
   cpi: {
     id: "cpi", freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 1, analysis: "/economy/inflation",
     label: { en: "Inflation", tr: "Enflasyon" },
@@ -77,9 +88,9 @@ export const MACRO: Record<string, MacroMeasure> = {
     subj: { en: "annual consumer inflation", tr: "yıllık tüketici enflasyonu" },
     note: { en: "CPI, all items, 2025 = 100.", tr: "TÜFE, genel endeks, 2025 = 100." },
     def: { en: "The consumer price index this month against the same month a year earlier.", tr: "Tüketici fiyat endeksinin bu ayki değerinin bir yıl önceki aynı aya oranı." },
-    source: TUIK_EVDS,
+    source: TUIK,
     deriv: { en: "Carthago computes the change from the published index: this month ÷ the same month a year earlier − 1.", tr: "Carthago değişimi yayımlanan endeksten hesaplar: bu ay ÷ bir yıl önceki aynı ay − 1." },
-    codes: ["TP.TUKFIY2025.GENEL"], original: EVDS,
+    codes: ["TP.TUKFIY2025.GENEL"], original: TUIK_SITE,
   },
   core: {
     id: "core", freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 1, analysis: "#headline",
@@ -88,9 +99,9 @@ export const MACRO: Record<string, MacroMeasure> = {
     subj: { en: "core inflation", tr: "çekirdek enflasyon" },
     note: { en: "C index: CPI without energy, food and non-alcoholic drinks, alcohol, tobacco and gold.", tr: "C endeksi: enerji, gıda ve alkolsüz içecekler, alkollü içecekler, tütün ve altın hariç TÜFE." },
     def: { en: "The special-scope C index against the same month a year earlier.", tr: "Özel kapsamlı C endeksinin bir yıl önceki aynı aya göre değişimi." },
-    source: TUIK_EVDS,
+    source: TUIK,
     deriv: { en: "Carthago computes the change from the published index.", tr: "Carthago değişimi yayımlanan endeksten hesaplar." },
-    codes: ["TP.FE25.OKTG04"], original: EVDS,
+    codes: ["TP.FE25.OKTG04"], original: TUIK_SITE,
   },
   ppi: {
     id: "ppi", freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 1, analysis: "#producer",
@@ -99,9 +110,9 @@ export const MACRO: Record<string, MacroMeasure> = {
     subj: { en: "annual producer-price inflation", tr: "yıllık üretici fiyat enflasyonu" },
     note: { en: "Domestic PPI (Yİ-ÜFE).", tr: "Yurt içi ÜFE (Yİ-ÜFE)." },
     def: { en: "The domestic producer price index against the same month a year earlier.", tr: "Yurt içi üretici fiyat endeksinin bir yıl önceki aynı aya göre değişimi." },
-    source: TUIK_EVDS,
+    source: TUIK,
     deriv: { en: "Carthago computes the change from the published index.", tr: "Carthago değişimi yayımlanan endeksten hesaplar." },
-    codes: ["TP.TUFE1YI.T1"], original: EVDS,
+    codes: ["TP.YURTICIUFE.BE36"], original: TUIK_SITE,
   },
   exp12m: {
     id: "exp12m", freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 1, analysis: "#expectations",
@@ -159,9 +170,9 @@ export const MACRO: Record<string, MacroMeasure> = {
     subj: { en: "industrial production growth", tr: "sanayi üretimi büyümesi" },
     note: { en: "Seasonally and calendar adjusted index, 2021 = 100.", tr: "Mevsim ve takvim etkisinden arındırılmış endeks, 2021 = 100." },
     def: { en: "The industrial production index against the same month a year earlier.", tr: "Sanayi üretim endeksinin bir yıl önceki aynı aya göre değişimi." },
-    source: TUIK_EVDS,
+    source: TUIK,
     deriv: { en: "Carthago computes the change from the published index.", tr: "Carthago değişimi yayımlanan endeksten hesaplar." },
-    codes: ["TP.TSANAYMT2021.BCD"], original: EVDS,
+    codes: ["TP.TSANAYMT2021.BCD"], original: TUIK_SITE,
   },
   unemp: {
     id: "unemp", freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 0.5, analysis: "#jobs",
@@ -170,7 +181,7 @@ export const MACRO: Record<string, MacroMeasure> = {
     subj: { en: "unemployment", tr: "işsizlik oranı" },
     note: { en: "Household labour force survey, seasonally adjusted.", tr: "Hanehalkı işgücü anketi, mevsimsellikten arındırılmış." },
     def: { en: "The unemployed as a share of the labour force.", tr: "İşsizlerin işgücüne oranı." },
-    source: TUIK_EVDS, codes: ["TP.TIG08"], original: EVDS,
+    source: TUIK, codes: ["TP.MEA.TOPLAM.TIG08"], original: TUIK_SITE,
   },
   employed: {
     id: "employed", freq: "M", unit: "mn", dp: 1, chgDp: 2, yoyMin: 0.3, analysis: "#jobs",
@@ -179,7 +190,7 @@ export const MACRO: Record<string, MacroMeasure> = {
     subj: { en: "employment", tr: "istihdam" },
     note: { en: "Household labour force survey, millions of people.", tr: "Hanehalkı işgücü anketi, milyon kişi." },
     def: { en: "People aged 15 and over in employment.", tr: "15 ve daha yukarı yaştaki istihdam edilen kişiler." },
-    source: TUIK_EVDS, codes: ["TP.TIG03"], original: EVDS,
+    source: TUIK, codes: ["TP.MEA.TOPLAM.TIG03"], original: TUIK_SITE,
   },
   caGdp: {
     id: "caGdp", gdpShare: true, freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 0.5, analysis: "/economy/balance-of-payments",
@@ -229,7 +240,7 @@ export const MACRO: Record<string, MacroMeasure> = {
     subj: { en: "12-month exports", tr: "12 aylık ihracat" },
     note: { en: "Customs basis, US dollars.", tr: "Gümrük verisi, ABD doları." },
     def: { en: "Goods exports summed over the latest twelve months, customs basis.", tr: "Son on iki ayın mal ihracatı toplamı, gümrük verisi." },
-    source: TUIK_EVDS, codes: ["TP.IHRACATBEC.9999"], original: EVDS,
+    source: TUIK_TRADE, codes: ["TUIK.TRADE.EXPORTS"], original: TUIK_SITE,
   },
   imports: {
     id: "imports", freq: "M", unit: "usdbn", dp: 1, chgDp: 1, yoyMin: 5, analysis: "#flows",
@@ -238,7 +249,7 @@ export const MACRO: Record<string, MacroMeasure> = {
     subj: { en: "12-month imports", tr: "12 aylık ithalat" },
     note: { en: "Customs basis, US dollars.", tr: "Gümrük verisi, ABD doları." },
     def: { en: "Goods imports summed over the latest twelve months, customs basis.", tr: "Son on iki ayın mal ithalatı toplamı, gümrük verisi." },
-    source: TUIK_EVDS, codes: ["TP.ITHALATBEC.9999"], original: EVDS,
+    source: TUIK_TRADE, codes: ["TUIK.TRADE.IMPORTS"], original: TUIK_SITE,
   },
   tradeBal: {
     id: "tradeBal", freq: "M", unit: "usdbn", dp: 1, chgDp: 1, yoyMin: 3, analysis: "#balance",
@@ -248,7 +259,7 @@ export const MACRO: Record<string, MacroMeasure> = {
     deficit: { en: "12-month trade deficit", tr: "12 aylık dış ticaret açığı" },
     note: { en: "Exports less imports, customs basis.", tr: "İhracat eksi ithalat, gümrük verisi." },
     def: { en: "Goods exports less goods imports, summed over the latest twelve months.", tr: "Son on iki ayın mal ihracatı eksi mal ithalatı." },
-    source: TUIK_EVDS, codes: ["TP.IHRACATBEC.9999", "TP.ITHALATBEC.9999"], original: EVDS,
+    source: TUIK_TRADE, codes: ["TUIK.TRADE.EXPORTS", "TUIK.TRADE.IMPORTS"], original: TUIK_SITE,
   },
   coverage: {
     id: "coverage", freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 2, analysis: "#balance",
@@ -257,7 +268,7 @@ export const MACRO: Record<string, MacroMeasure> = {
     subj: { en: "export cover of imports", tr: "ihracatın ithalatı karşılama oranı" },
     note: { en: "Rolling 12-month exports ÷ imports.", tr: "12 aylık ihracat ÷ ithalat." },
     def: { en: "Twelve months of exports as a share of twelve months of imports.", tr: "On iki aylık ihracatın on iki aylık ithalata oranı." },
-    source: TUIK_EVDS, codes: ["TP.IHRACATBEC.9999", "TP.ITHALATBEC.9999"], original: EVDS,
+    source: TUIK_TRADE, codes: ["TUIK.TRADE.EXPORTS", "TUIK.TRADE.IMPORTS"], original: TUIK_SITE,
   },
   budgetGdp: {
     id: "budgetGdp", gdpShare: true, freq: "M", unit: "pct", dp: 1, chgDp: 1, yoyMin: 0.5, analysis: "/economy/budget",
@@ -298,7 +309,7 @@ export const MACRO: Record<string, MacroMeasure> = {
     subj: { en: "real tax revenue growth", tr: "reel vergi geliri artışı" },
     note: { en: "Monthly tax revenue deflated by CPI.", tr: "Aylık vergi geliri, TÜFE ile arındırılmış." },
     def: { en: "Tax revenue this month against the same month a year earlier, after consumer inflation.", tr: "Bu ayki vergi gelirinin bir yıl önceki aynı aya göre, tüketici enflasyonundan arındırılmış değişimi." },
-    source: { en: "Ministry of Treasury and Finance and TÜİK, via TCMB EVDS", tr: "Hazine ve Maliye Bakanlığı ve TÜİK, TCMB EVDS üzerinden" },
+    source: { en: "Ministry of Treasury and Finance, via TCMB EVDS; inflation: TÜİK", tr: "Hazine ve Maliye Bakanlığı, TCMB EVDS üzerinden; enflasyon: TÜİK" },
     deriv: { en: "(1 + nominal growth) ÷ (1 + CPI inflation) − 1, month on the same month a year earlier.", tr: "(1 + nominal artış) ÷ (1 + TÜFE enflasyonu) − 1; bir yıl önceki aynı aya göre." },
     codes: ["TP.KB.GEL003", "TP.TUKFIY2025.GENEL"], original: EVDS,
   },
@@ -316,6 +327,10 @@ const signOf = (v: number, dp: number) => {
 };
 const neg = (v: number, dp: number) => (Number(v.toFixed(dp)) < 0 ? MINUS : "");
 
+/** Word joiner: keeps a sign with the "₺", "$" or "%" that follows it when the line wraps. */
+const WJ = "\u2060";
+const glued = (sign: string) => (sign ? sign + WJ : "");
+
 /** A level, as it prints beside a figure: "30.1%", "₺51.16", "−$38.4bn", "32.4 mn". */
 export function fmtValue(v: number | null | undefined, unit: MUnit, dp: number, l: Locale): string {
   if (v == null || !Number.isFinite(v)) return "—";
@@ -323,8 +338,12 @@ export function fmtValue(v: number | null | undefined, unit: MUnit, dp: number, 
   switch (unit) {
     case "pct": return l === "tr" ? `%${s}${d}` : `${s}${d}%`;
     case "fx": return `${s}₺${d}`;
-    case "usdbn": return l === "tr" ? `${s}$${d} milyar` : `${s}$${d}bn`;
-    case "mn": return l === "tr" ? `${s}${d} milyon` : `${s}${d} mn`;
+    case "usdbn": return l === "tr" ? `${glued(s)}$${d} milyar` : `${glued(s)}$${d}bn`;
+    case "mn":
+    case "count": return l === "tr" ? `${s}${d} milyon` : `${s}${d} mn`;
+    case "trytrn": return l === "tr" ? `${glued(s)}₺${d} trilyon` : `${glued(s)}₺${d}trn`;
+    case "trybn": return l === "tr" ? `${glued(s)}₺${d} milyar` : `${glued(s)}₺${d}bn`;
+    case "num": return `${s}${d}`;
   }
 }
 
@@ -333,14 +352,18 @@ export function fmtTick(v: number, unit: MUnit, dp: number, l: Locale): string {
   const d = dec(v, dp, l), s = neg(v, dp);
   switch (unit) {
     case "pct": return l === "tr" ? `%${s}${d}` : `${s}${d}%`;
-    case "fx": return `${s}₺${d}`;
+    case "fx":
+    case "trytrn":
+    case "trybn": return `${s}₺${d}`;
     case "usdbn": return `${s}$${d}`;
-    case "mn": return `${s}${d}`;
+    case "mn":
+    case "count":
+    case "num": return `${s}${d}`;
   }
 }
 
-/** How a measure's change is counted: points for a rate, percent for a price, units otherwise. */
-export const changeKind = (unit: MUnit): "pp" | "rel" | "abs" => (unit === "pct" ? "pp" : unit === "fx" ? "rel" : "abs");
+/** How a measure's change is counted: points for a rate, percent for a price or a nominal lira stock, units otherwise. */
+export const changeKind = (unit: MUnit): "pp" | "rel" | "abs" => (unit === "pct" ? "pp" : unit === "fx" || unit === "count" || unit === "trytrn" ? "rel" : "abs");
 
 /** A change: "+0.3 pp" / "+0,3 puan", "+20.0%" / "+%20,0", "−$4.1bn" / "−$4,1 milyar". */
 export function fmtChange(v: number | null | undefined, unit: MUnit, dp: number, l: Locale): string {
@@ -348,8 +371,12 @@ export function fmtChange(v: number | null | undefined, unit: MUnit, dp: number,
   const s = signOf(v, dp), d = dec(Number(v.toFixed(dp)), dp, l);
   switch (changeKind(unit)) {
     case "pp": return `${s}${d} ${l === "tr" ? "puan" : "pp"}`;
-    case "rel": return l === "tr" ? `${s}%${d}` : `${s}${d}%`;
-    case "abs": return unit === "usdbn" ? (l === "tr" ? `${s}$${d} milyar` : `${s}$${d}bn`) : l === "tr" ? `${s}${d} milyon` : `${s}${d} mn`;
+    case "rel": return l === "tr" ? `${glued(s)}%${d}` : `${s}${d}%`;
+    case "abs": {
+      const cur = unit === "usdbn" ? "$" : unit === "trybn" ? "₺" : "";
+      if (cur) return l === "tr" ? `${glued(s)}${cur}${d} milyar` : `${glued(s)}${cur}${d}bn`;
+      return unit === "num" ? `${s}${d}` : l === "tr" ? `${s}${d} milyon` : `${s}${d} mn`;
+    }
   }
 }
 
@@ -505,7 +532,7 @@ export function macroHeadline(a: MacroAnalysis, l: Locale): { kind: MacroHeadlin
   if (a.chgYear != null && a.year && Math.abs(a.chgYear) >= m.yoyMin) {
     const up = a.chgYear > 0;
     const d = dec(a.chgYear, m.chgDp, l);
-    const amount = { pp: { en: `${d} points`, tr: `${d} puan` }, rel: { en: `${d}%`, tr: `%${d}` }, abs: m.unit === "usdbn" ? { en: `$${d}bn`, tr: `${d} milyar dolar` } : { en: `${d} million`, tr: `${d} milyon` } }[changeKind(m.unit)];
+    const amount = { pp: { en: `${d} points`, tr: `${d} puan` }, rel: { en: `${d}%`, tr: `%${d}` }, abs: m.unit === "usdbn" ? { en: `$${d}bn`, tr: `${d} milyar dolar` } : m.unit === "trybn" ? { en: `₺${d}bn`, tr: `₺${d} milyar` } : m.unit === "num" ? { en: d, tr: d } : { en: `${d} million`, tr: `${d} milyon` } }[changeKind(m.unit)];
     if (deficitAt(lv, a.year.value)) return { kind: "yoy", text: l === "en"
       ? `The ${m.deficit!.en} is ${amount.en} ${up ? "narrower" : "wider"} than a year earlier`
       : `${Def} bir yıl öncesine göre ${amount.tr} ${up ? "daraldı" : "genişledi"}` };

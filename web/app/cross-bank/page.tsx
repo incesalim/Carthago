@@ -26,9 +26,11 @@ import {
   BANK_TYPE_BADGE_LABELS,
   BANK_GROUP_ORDER,
 } from "@/app/lib/bank_names";
-import { ReportHeader, SectorFooter, SectorReport } from "@/app/components/sector-report";
+import { SectorFooter } from "@/app/components/sector-report";
+import { ListPage } from "@/app/components/front/ListFront";
+import { createFormatters } from "@/app/lib/chart-format";
 import CompareBoard from "./CompareBoard";
-import MarketShareSection from "./MarketShareSection";
+import MarketShareSection, { hhiBand } from "./MarketShareSection";
 import { parseCompareQuery, type BoardBank } from "./picks";
 import type { PanelCell } from "./HeatmapOverTime";
 
@@ -70,6 +72,8 @@ type QueryValue = string | string[] | undefined;
 
 export default async function CrossBankPage({ searchParams }: { searchParams: Promise<Record<string, QueryValue>> }) {
   const tx = await getText();
+  const t = (en: string, tr: string) => (tx.locale === "tr" ? tr : en);
+  const fmt = createFormatters(tx.locale);
   const sp = await searchParams;
   const [period, sharePanel] = await Promise.all([
     latestCommonPeriod(),
@@ -125,15 +129,34 @@ export default async function CrossBankPage({ searchParams }: { searchParams: Pr
     ? new Set(panel.filter((r) => r.period === period).map((r) => r.bank_ticker)).size
     : 0;
 
-  return (
-    <SectorReport>
-      <ReportHeader
-        crumbs={[{ label: "Banks", href: "/banks" }, { label: "Compare" }]}
-        title={tx("Compare banks")}
-        record={tx("Record {0} · {1} of {2} banks reporting", { 0: quarterLabel(period), 1: reporting, 2: banks.length })}
-        observations={[{ cadence: "quarterly", asOf: quarterLabel(period), source: "BRSA quarterly reports, solo" }]}
-      />
+  // The opening: who is largest and whose loan share moved most in a year.
+  const nameOf = (ticker: string) => BANK_NAMES[ticker] ?? ticker;
+  const largest = league.find((e) => e.assets_share != null) ?? null;
+  const moved = league.filter((e) => e.loans_share_yoy_pp != null)
+    .sort((a, b) => (b.loans_share_yoy_pp as number) - (a.loans_share_yoy_pp as number));
+  const gained = moved[0] && (moved[0].loans_share_yoy_pp as number) > 0 ? moved[0] : null;
+  const lastMoved = moved[moved.length - 1];
+  const lost = lastMoved && (lastMoved.loans_share_yoy_pp as number) < 0 ? lastMoved : null;
+  const hhi = hhiLatest?.assets_hhi ?? null;
+  const loanShare = (e: (typeof league)[number]) =>
+    t(`${nameOf(e.bank_ticker)}, now ${fmt.pct((e.loans_share ?? 0) * 100, 1)} of loans`, `${nameOf(e.bank_ticker)}, şimdi kredilerin ${fmt.pct((e.loans_share ?? 0) * 100, 1)} kadarı`);
 
+  return (
+    <ListPage
+      crumbs={[{ label: t("Banks", "Bankalar"), href: "/banks" }, { label: t("Compare", "Karşılaştır") }]}
+      name={t("Compare banks", "Bankaları karşılaştır")}
+      headline={gained
+        ? t(`${nameOf(gained.bank_ticker)} gained the most loan share over the past year`, `Son bir yılda kredi payını en çok artıran banka ${nameOf(gained.bank_ticker)}`)
+        : t("Compare banks", "Bankaları karşılaştır")}
+      lede={t("Pick up to four banks and read every measure beside their peers' median and rank.", "En fazla dört banka seçin; her göstergeyi benzer bankaların medyanı ve sırasıyla birlikte okuyun.")}
+      record={<><b>{tx(quarterLabel(period))}</b>{" · "}{t(`${reporting} of ${banks.length} banks reporting, solo accounts`, `${banks.length} bankadan ${reporting} tanesi raporladı, solo tablolar`)}</>}
+      cells={league.length === 0 ? [] : [
+        { label: t("Largest bank", "En büyük banka"), value: largest ? fmt.pct((largest.assets_share as number) * 100, 1) : "—", note: largest ? t(`${nameOf(largest.bank_ticker)}, share of assets`, `${nameOf(largest.bank_ticker)}, aktif payı`) : undefined, href: "#market-share" },
+        { label: t("Most loan share gained", "Kredi payı en çok artan"), value: gained ? fmt.pp(gained.loans_share_yoy_pp as number, 2) : "—", note: gained ? loanShare(gained) : undefined, href: "#market-share" },
+        { label: t("Most loan share lost", "Kredi payı en çok azalan"), value: lost ? fmt.pp(lost.loans_share_yoy_pp as number, 2) : "—", note: lost ? loanShare(lost) : undefined, href: "#market-share" },
+        { label: t("Asset concentration (HHI)", "Aktif yoğunlaşması (HHI)"), value: hhi != null ? fmt.raw(hhi, 0) : "—", note: hhi != null ? tx(hhiBand(hhi)) : undefined, href: "#market-share" },
+      ]}
+    >
       {period ? (
         <CompareBoard
           metrics={METRIC_DEFS}
@@ -151,6 +174,6 @@ export default async function CrossBankPage({ searchParams }: { searchParams: Pr
       )}
 
       <SectorFooter />
-    </SectorReport>
+    </ListPage>
   );
 }

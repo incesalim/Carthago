@@ -1,9 +1,5 @@
 import {
-  SectorReport,
-  SectorHeader,
   SectorContents,
-  SectorMetrics,
-  SectorOpening,
   SectorGrid,
   SectorPanel,
   SectorSection,
@@ -32,7 +28,6 @@ import {
   weeklyTotalDepositsYoY,
   depositMaturityMix,
   ratioLdr,
-  ratioLdrAll,
   latestPerBank,
   PRIMARY_BANK_TYPES,
   BANK_TYPES,
@@ -44,16 +39,10 @@ import {
   WEEKS_ALL,
 } from "@/app/lib/metrics";
 import {
-  CadenceBand,
   ChartRow,
-  Levels,
-  Movers,
   SecHead,
   Standings,
   Transmission,
-  Vital,
-  Vitals,
-  type MoverRow,
   type StandingsGroup,
   type TransmissionItem,
 } from "@/app/components/desk";
@@ -64,7 +53,7 @@ import {
   signedPp,
   valAgo,
 } from "@/app/lib/desk";
-import { LDR_PUBLISHED, LDR_PUBLISHED_ALL } from "@/app/lib/ldr";
+import { LDR_PUBLISHED } from "@/app/lib/ldr";
 import { everyOf, firstClaim } from "@/app/lib/prose";
 import { GlobalRangeSelector } from "@/app/components/range-context";
 import SectorTrend from "@/app/components/SectorTrend";
@@ -81,6 +70,11 @@ import Takeaway from "@/app/components/Takeaway";
 import { depositsInsights } from "@/app/lib/insights";
 import { seriesFinding } from "@/app/lib/chart-findings";
 import { withLlmHeadline } from "@/app/lib/read-headlines";
+import { EconomyFrame, parseEconomy } from "@/app/components/front/EconomyFrame";
+import { DEPOSITS_SPEC, frontPts } from "@/app/lib/funding-detail-measures";
+import { asLocale, type Pt } from "@/app/lib/findings";
+import fs from "@/app/components/front/front.module.css";
+import rs from "@/app/components/sector-report.module.css";
 import {
   cpiYoYByMonth,
   nominalVsReal,
@@ -199,10 +193,12 @@ function pivotByCode(
   );
 }
 
-export default async function DepositsPage({ searchParams }: { searchParams: Promise<{ asof?: string }> }) {
+export default async function DepositsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   // "Data as of": set the month for this request before anything is read.
   const asOf = await readAsOf(searchParams);
   const tx = await getText();
+  const l = asLocale(tx.locale);
+  const view = parseEconomy(await searchParams, DEPOSITS_SPEC, asOf);
   const all = Object.values(WEEKLY_BANK_TYPES);
   const sector = [WEEKLY_BANK_TYPES.SECTOR];
   const groups = all.filter((c) => c !== WEEKLY_BANK_TYPES.SECTOR);
@@ -223,7 +219,6 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
     fxSec,
     mix,
     ldr,
-    ldrAll,
     loansYoYSector,
     tlYoySector,
     fundingDetail,
@@ -240,10 +235,9 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
     weeklySeries(MEVDUAT, TOTAL, "FX", sector, WEEKS_ALL),
     depositMaturityMix(BANK_TYPES.SECTOR),
     ratioLdr(PRIMARY_BANK_TYPES),
-    ratioLdrAll(PRIMARY_BANK_TYPES),
     // Loan growth (sector) — only for the deposits-vs-loans funding-gap read.
     weeklyGrowth("krediler", "1.0.1", "TOTAL", 52, sector, WEEKS_ALL),
-    // TL-only deposit growth — the vitals' de-dollarized read of the base.
+    // TL-only deposit growth, free of the exchange rate.
     weeklyGrowth(MEVDUAT, TOTAL, "TL", 52, sector, WEEKS_ALL),
     loadDepositFundingDetail(),
   ]);
@@ -286,9 +280,6 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
   }
 
   const ldrSector = ldr.filter((r) => r.bank_type_code === BANK_TYPES.SECTOR);
-  const ldrAllSector = ldrAll.filter(
-    (r) => r.bank_type_code === BANK_TYPES.SECTOR,
-  );
 
   // "The Read" — deterministic, computed from the same series the charts show.
   const read = depositsInsights(
@@ -303,30 +294,18 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
   );
   const readData = await withLlmHeadline("deposits", read, tx.locale);
 
-  // ---- the vitals — every figure computed from the series above -------------
-  const recWeek = weekLabel(depSector.at(-1)?.period);
-  const vsWeek = weekLabel(depSector.at(-2)?.period, false);
-
+  // ---- latest figures ------------------------------------------------------
   const depYoYNow = lastVal(yoySector);
   const loansYoYNow = lastVal(loansYoYSector);
   const fundingGap =
     loansYoYNow != null && depYoYNow != null ? loansYoYNow - depYoYNow : null;
 
   const tlYoYNow = lastVal(tlYoySector);
-  const mom4Now = lastVal(mom4Sector);
 
   const fxShareNow = lastVal(fxShare);
   const fxShare52 = valAgo(fxShare, 52);
   const fxShareDelta =
     fxShareNow != null && fxShare52 != null ? fxShareNow - fxShare52 : null;
-
-  const dShareNow = lastVal(dShare);
-  const dShare52 = valAgo(dShare, 52);
-  const dShareDelta =
-    dShareNow != null && dShare52 != null ? dShareNow - dShare52 : null;
-
-  const ldrNow = lastVal(ldrSector);
-  const ldrAllNow = lastVal(ldrAllSector);
 
   // "Every deposit-taking group funds its loan book below the 100% line" was
   // guarded on the SECTOR ratio — while the Standings table on this very page
@@ -401,8 +380,6 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
       : null;
 
   const fmtTrn = (v: number | null) => (v == null ? "—" : `₺${v.toFixed(2)}`);
-  const share = (pct: number | null) =>
-    levelNow != null && pct != null ? levelNow * (pct / 100) : null;
 
   // The maturity ladder, read out: how much of the book reprices inside a
   // quarter. This is the page's headline fact and nothing was saying it.
@@ -432,58 +409,6 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
   );
   const cpiImplied =
     depYoYNow != null && realNow != null ? depYoYNow - realNow : null;
-
-  // ---- movers: the six vitals, week on week, plus the level ----------------
-  const wow = (s: { value: number | null }[]) => ({
-    prev: s.at(-2)?.value ?? null,
-    curr: s.at(-1)?.value ?? null,
-  });
-  const moverRows: MoverRow[] = [
-    {
-      label: "Deposit growth, 52w",
-      ...wow(yoySector),
-      fmt: (v) => `${v.toFixed(1)}%`,
-      deltaDecimals: 1,
-      good: "up",
-    },
-    {
-      label: "Deposit growth, 4w annualized",
-      note: "annualized from four weekly prints — volatile by construction",
-      ...wow(mom4Sector),
-      fmt: (v) => `${v.toFixed(1)}%`,
-      deltaDecimals: 1,
-      good: "up",
-    },
-    {
-      label: "TL deposit growth, 52w",
-      ...wow(tlYoySector),
-      fmt: (v) => `${v.toFixed(1)}%`,
-      deltaDecimals: 1,
-      good: "up",
-    },
-    {
-      label: "FX share",
-      note: "the dollarization tell",
-      ...wow(fxShare),
-      good: "down",
-    },
-    {
-      label: "Demand share",
-      note: "cheap, but flighty",
-      ...wow(dShare),
-      good: "neutral",
-    },
-    {
-      label: "Total deposits",
-      note: "the level, ₺ trn",
-      prev: levelPrev,
-      curr: levelNow,
-      fmt: (v) => `₺${v.toFixed(2)}`,
-      deltaDecimals: 2,
-      deltaUnit: " trn",
-      good: "up",
-    },
-  ];
 
   // ---- the base → the balance sheet ---------------------------------------
   const transmission: TransmissionItem[] = [];
@@ -548,7 +473,7 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
               2: fmtPct(Math.abs(realNow)),
             },
           )}{" "}
-          <Go href="/economy">{tx("/economy")}</Go>
+          <Go href="/economy">{tx("Economy")}</Go>
         </>
       ),
     });
@@ -580,7 +505,6 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
       ),
     });
   }
-
 
   // ---- standings: growth by group, and who is closest to the 100% line -----
   const growthRanked = [...yoyByBank]
@@ -619,39 +543,20 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
     },
   ];
 
+  const front: Record<string, Pt[]> = {
+    growth: frontPts(yoySector), real: frontPts(realVsNominal.filter((r) => r.bank_type_code === "REAL")), lira: frontPts(tlYoySector),
+    fx: frontPts(fxShare), demand: frontPts(dShare), ldr: frontPts(ldrSector),
+  };
+
   return (
-    <SectorReport>
-      <SectorHeader asOf={asOf}
-        sector="deposits"
-        record={
-          <>
-            {tx("Latest data: ")}
-            <b className="font-normal text-foreground">
-              {tx("week ending {0}", { 0: recWeek })}
-            </b>
-            {tx(" · vs ")}
-            {tx(vsWeek)}
-          </>
-        }
-        observations={[
-          {
-            cadence: "weekly",
-            role: "current",
-            asOf: depSector.at(-1)?.period,
-            window: "4w and 52w",
-            basis: "BDDK weekly sector bulletin",
-          },
-          {
-            cadence: "monthly",
-            role: "structure",
-            asOf: ldrSector.at(-1)?.period,
-            basis: "published TL+FC funding ratio (ex development & investment)",
-          },
-        ]}
-      />
+    <main>
+      <div className={fs.front} style={{ minHeight: 0 }}>
+        <EconomyFrame spec={DEPOSITS_SPEC} series={front} l={l} view={view} />
+      </div>
+      <div data-sector-report data-chapter className={rs.report} style={{ minHeight: 0 }}>
       <SectorContents
+        front={[{ id: "front-headline", label: "Overview" }]}
         sections={[
-          { id: "overview", label: "Key indicators" },
           { id: "growth", label: "Deposit growth" },
           { id: "bank-groups", label: "Bank groups" },
           { id: "currency", label: "Currency composition" },
@@ -661,102 +566,6 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
         ]}
         controls={<GlobalRangeSelector compact />}
       />
-      <SectorOpening>
-        <SectorMetrics>
-          <Vital
-            label={tx("Deposit growth, 52w")}
-            value={depYoYNow != null ? depYoYNow.toFixed(1) : "—"}
-            unit="%"
-            series={yoySector.slice(-26)}
-            decimals={1}
-            note={
-              fundingGap != null ? (
-                <>
-                  {tx("loans ")}
-                  {tx(fmtPct(loansYoYNow))} —{" "}
-                  <em
-                    className={
-                      fundingGap > 0
-                        ? "not-italic font-semibold text-negative"
-                        : "not-italic font-semibold text-positive"
-                    }
-                  >
-                    {tx(
-                      fundingGap > 0
-                        ? "Loans are growing {0}pp faster than deposits."
-                        : "Deposits are growing {0}pp faster than loans.",
-                      { 0: Math.abs(fundingGap).toFixed(1) },
-                    )}
-                  </em>{" "}
-                  <Link href="/credit" className="font-semibold text-primary">
-                    {tx("Credit")}
-                  </Link>
-                </>
-              ) : undefined
-            }
-          />
-          <Vital
-            label={tx("Deposit growth, 4w annualized")}
-            value={mom4Now != null ? mom4Now.toFixed(1) : "—"}
-            unit="%"
-            series={mom4Sector.slice(-26)}
-            decimals={1}
-            note={
-              mom4Now != null && depYoYNow != null ? (
-                <>
-                  {tx(signedPp(mom4Now - depYoYNow, 1))}
-                  {tx(" vs the 52w pace —")}{" "}
-                  {tx(mom4Now > depYoYNow ? "accelerating" : "cooling")}
-                </>
-              ) : undefined
-            }
-          />
-          <Vital
-            label={tx("TL deposit growth, 52w")}
-            value={tlYoYNow != null ? tlYoYNow.toFixed(1) : "—"}
-            unit="%"
-            series={tlYoySector.slice(-26)}
-            decimals={1}
-            note={
-              tlYoYNow != null && depYoYNow != null ? (
-                <>
-                  {tx(
-                    tlYoYNow >= depYoYNow
-                      ? "TL deposits are growing {0}pp faster than total deposits."
-                      : "TL deposits are growing {0}pp slower than total deposits.",
-                    { 0: Math.abs(tlYoYNow - depYoYNow).toFixed(1) },
-                  )}
-                </>
-              ) : undefined
-            }
-          />
-          <Vital
-            label={tx("FX share of deposits")}
-            value={fxShareNow != null ? fxShareNow.toFixed(1) : "—"}
-            unit="%"
-            series={fxShare.slice(-26)}
-            decimals={1}
-            note={
-              <>
-                {tx(
-                  fxShareDelta != null
-                    ? tx("{0} over 52w — {1}", {
-                        0: signedPp(fxShareDelta, 1),
-                        1:
-                          fxShareDelta < 0
-                            ? "de-dollarizing"
-                            : "re-dollarizing",
-                      })
-                    : "the dollarization tell",
-                )}{" "}
-                <Link href="/liquidity" className="font-semibold text-primary">
-                  {tx("Liquidity")}
-                </Link>
-              </>
-            }
-          />
-        </SectorMetrics>
-      </SectorOpening>
       <SectorSection
         id="growth"
         title={tx("Deposit growth")}
@@ -806,39 +615,6 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
           />
         </SectorGrid>
 <Takeaway data={readData} variant="report" />
-
-        <SectorGrid columns={2} ratio="balanced">
-          <SectorPanel>
-            <SecHead
-              title={tx("Period changes")}
-              meta={tx(
-                `${vsWeek} → ${weekLabel(depSector.at(-1)?.period, false)}`,
-              )}
-              className="mb-2.5"
-            />
-            <Movers
-              from={vsWeek.toUpperCase()}
-              to={weekLabel(depSector.at(-1)?.period, false).toUpperCase()}
-              rows={moverRows}
-            />
-          </SectorPanel>
-          <SectorPanel title={tx("Deposit balances")}>
-            <Levels
-              items={[
-                { k: "Total deposits", v: fmtTrn(levelNow), unit: "trn" },
-                {
-                  k: "TL leg",
-                  v: fmtTrn(
-                    share(fxShareNow != null ? 100 - fxShareNow : null),
-                  ),
-                  unit: "trn",
-                },
-                { k: "FX leg", v: fmtTrn(share(fxShareNow)), unit: "trn" },
-                { k: "Demand", v: fmtTrn(share(dShareNow)), unit: "trn" },
-              ]}
-            />
-          </SectorPanel>
-        </SectorGrid>
       </SectorSection>
       <SectorSection
         id="bank-groups"
@@ -1045,26 +821,6 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
         title={tx("Maturity structure")}
         description={tx("weekly demand share · monthly maturity ladder")}
       >
-        <Vital
-          label={tx("Demand share")}
-          value={dShareNow != null ? dShareNow.toFixed(1) : "—"}
-          unit="%"
-          series={dShare.slice(-26)}
-          decimals={1}
-          note={
-            dShareDelta != null ? (
-              <>
-                {tx(signedPp(dShareDelta, 1))}
-                {tx(" over 52w — funding")}{" "}
-                {tx(
-                  dShareDelta >= 0
-                    ? "cheaper, less sticky in rate terms"
-                    : "termed out",
-                )}
-              </>
-            ) : undefined
-          }
-        />
         <SectorGrid columns={2} ratio="balanced">
           <SectorTrend
             data={dShare}
@@ -1212,51 +968,6 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
           "Published monthly ratio for TL and foreign-currency loans and deposits, development & investment banks excluded.",
         )}
       >
-        <CadenceBand
-          title={tx("Monthly funding structure")}
-          observation={{
-            cadence: "monthly",
-            role: "structure",
-            asOf: ldrSector.at(-1)?.period,
-            basis: LDR_PUBLISHED.basis,
-          }}
-        >
-          <Vitals cols={2} rule="hair">
-            <Vital
-              label={tx(LDR_PUBLISHED.label)}
-              value={ldrNow != null ? ldrNow.toFixed(1) : "—"}
-              unit="%"
-              series={ldrSector.slice(-13)}
-              decimals={1}
-              note={
-                <>
-                  {tx(
-                    ldrNow != null && ldrNow < LDR_PUBLISHED.line
-                      ? "Below the {0}% line. This is the BDDK-published monthly sector ratio for all currencies, development & investment banks excluded. The weekly TL-only public/private comparison is on"
-                      : "Above the {0}% line. This is the BDDK-published monthly sector ratio for all currencies, development & investment banks excluded. The weekly TL-only public/private comparison is on",
-                    { 0: LDR_PUBLISHED.line },
-                  )}{" "}
-                  <Link
-                    href={LDR_PUBLISHED.elsewhere.href}
-                    className="font-semibold text-primary"
-                  >
-                    {tx(LDR_PUBLISHED.elsewhere.href)}
-                  </Link>
-                </>
-              }
-            />
-            <Vital
-              label={tx(LDR_PUBLISHED_ALL.label)}
-              value={ldrAllNow != null ? ldrAllNow.toFixed(1) : "—"}
-              unit="%"
-              series={ldrAllSector.slice(-13)}
-              decimals={1}
-              note={tx(
-                "the same Table 15 row including development & investment banks, whose project-finance lending has no deposit counterpart.",
-              )}
-            />
-          </Vitals>
-        </CadenceBand>
         <SectorTrend
           data={ldrDisplayed}
           seriesLabels={BANK_TYPE_LABELS}
@@ -1309,6 +1020,7 @@ export default async function DepositsPage({ searchParams }: { searchParams: Pro
       </SectorSection>
       <SectorDirectory sector="deposits" asOf={asOf} />
       <SectorFooter />
-    </SectorReport>
+      </div>
+    </main>
   );
 }

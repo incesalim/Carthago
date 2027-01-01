@@ -16,7 +16,7 @@ For anything not listed, the commented `.gitignore` is the authority.
 | `product_benchmark/` | Per-bank product-benchmark JSONs (32 banks × 100 attributes) + the explorer page. Loaded by `src.products.build` |
 | `metric_knowledge/` | The 162-metric banking-knowledge registry ([docs/BANKING_METRICS.md](../docs/BANKING_METRICS.md); CLI `scripts/metric_knowledge.py`) |
 | `dashboard_rationale/` | `rationale.json` — the reasoning behind dashboard copy |
-| `news/` | News-lane source config: `bank_aliases.json`, `google_news_topics.json`, `press_feeds.json` |
+| `news/` | News-lane source config: `bank_aliases.json`, `press_feeds.json` |
 | `chart_specs/` | `schema.json` for the chart-reproduction specs ([docs/REPRODUCING_CHARTS.md](../docs/REPRODUCING_CHARTS.md)) |
 | `analyst_eval/` | `cases.json` — the analyst-lane feasibility eval cases |
 | `backfill_evidence/` | `evidence.json` + `report.md` from repair campaigns (bulk evidence stays local) |

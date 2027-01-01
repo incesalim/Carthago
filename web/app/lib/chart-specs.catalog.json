@@ -231,14 +231,14 @@
         "key": "unemp",
         "label": "Unemployment rate",
         "source": "evds",
-        "locator": { "code": "TP.TIG08", "years_back": 8 },
+        "locator": { "code": "TP.MEA.TOPLAM.TIG08", "years_back": 8 },
         "transform": []
       },
       {
         "key": "lfp",
         "label": "Participation rate",
         "source": "evds",
-        "locator": { "code": "TP.TIG06", "years_back": 8 },
+        "locator": { "code": "TP.MEA.TOPLAM.TIG06", "years_back": 8 },
         "transform": []
       }
     ],
@@ -252,8 +252,8 @@
       }
     ],
     "registry_additions": [
-      { "code": "TP.TIG08", "label": "Unemployment Rate (SA %)", "category": "macro", "freq": "monthly" },
-      { "code": "TP.TIG06", "label": "Labour Force Participation Rate (SA %)", "category": "macro", "freq": "monthly" }
+      { "code": "TP.MEA.TOPLAM.TIG08", "label": "Unemployment Rate (SA %)", "category": "macro", "freq": "monthly" },
+      { "code": "TP.MEA.TOPLAM.TIG06", "label": "Labour Force Participation Rate (SA %)", "category": "macro", "freq": "monthly" }
     ]
   },
   {
@@ -632,7 +632,7 @@
     "series": [
       { "key": "cpi", "label": "CPI (y/y)", "source": "evds", "locator": { "code": "TP.TUKFIY2025.GENEL", "years_back": 9 }, "transform": [{ "op": "growth", "window": 12, "mode": "yoy" }] },
       { "key": "core", "label": "Core C (y/y)", "source": "evds", "locator": { "code": "TP.FE25.OKTG04", "years_back": 9 }, "transform": [{ "op": "growth", "window": 12, "mode": "yoy" }] },
-      { "key": "ppi", "label": "PPI Yİ-ÜFE (y/y)", "source": "evds", "locator": { "code": "TP.TUFE1YI.T1", "years_back": 9 }, "transform": [{ "op": "growth", "window": 12, "mode": "yoy" }] }
+      { "key": "ppi", "label": "PPI Yİ-ÜFE (y/y)", "source": "evds", "locator": { "code": "TP.YURTICIUFE.BE36", "years_back": 9 }, "transform": [{ "op": "growth", "window": 12, "mode": "yoy" }] }
     ],
     "verify": [
       { "series": "cpi", "date": "2026-05", "value": 32.61, "tolerance": 0.2, "tolerance_unit": "pp" },
@@ -641,7 +641,7 @@
     ],
     "registry_additions": [
       { "code": "TP.FE25.OKTG04", "label": "CPI Core C (excl. energy/food/alc-tob/gold)", "kind": "monthly" },
-      { "code": "TP.TUFE1YI.T1", "label": "PPI Yİ-ÜFE General (domestic PPI)", "kind": "monthly" }
+      { "code": "TP.YURTICIUFE.BE36", "label": "PPI Yİ-ÜFE General (domestic PPI)", "kind": "monthly" }
     ]
   },
   {
@@ -657,7 +657,7 @@
       { "key": "clothing", "label": "Clothing m/m", "source": "evds", "locator": { "code": "TP.TUKFIY2025.03", "years_back": 9 }, "transform": [{ "op": "growth", "window": 1, "mode": "yoy" }] },
       { "key": "food", "label": "Food m/m", "source": "evds", "locator": { "code": "TP.TUKFIY2025.01", "years_back": 9 }, "transform": [{ "op": "growth", "window": 1, "mode": "yoy" }] },
       { "key": "coreC_mm", "label": "Core C m/m", "source": "evds", "locator": { "code": "TP.FE25.OKTG04", "years_back": 9 }, "transform": [{ "op": "growth", "window": 1, "mode": "yoy" }] },
-      { "key": "ppi_elec", "label": "PPI electricity & gas m/m", "source": "evds", "locator": { "code": "TP.TUFE1YI.T118", "years_back": 9 }, "transform": [{ "op": "growth", "window": 1, "mode": "yoy" }] }
+      { "key": "ppi_elec", "label": "PPI electricity & gas m/m", "source": "evds", "locator": { "code": "TP.YURTICIUFE.D35", "years_back": 9 }, "transform": [{ "op": "growth", "window": 1, "mode": "yoy" }] }
     ],
     "verify": [
       { "series": "clothing", "date": "2026-05", "value": 11.29, "tolerance": 0.2, "tolerance_unit": "pp" },
@@ -668,7 +668,32 @@
     "registry_additions": [
       { "code": "TP.TUKFIY2025.03", "label": "CPI 03 Clothing & footwear (2025=100)", "kind": "monthly" },
       { "code": "TP.TUKFIY2025.01", "label": "CPI 01 Food & non-alcoholic beverages (2025=100)", "kind": "monthly" },
-      { "code": "TP.TUFE1YI.T118", "label": "PPI Electricity, gas, steam & A/C", "kind": "monthly" }
+      { "code": "TP.YURTICIUFE.D35", "label": "PPI Electricity, gas, steam & A/C", "kind": "monthly" }
+    ]
+  },
+  {
+    "id": "economy.inflation_cpi_contributions",
+    "title": "Contributions of the main groups to consumer inflation (points, TÜİK)",
+    "source": { "report": "TÜİK — SDMX DF_TUFE_SDMX_TT03", "page": "Contributions to the annual (25) and monthly (24) rate", "as_of": "2026-11" },
+    "placement": { "tab": "economy", "section": "Inflation" },
+    "unit": "points",
+    "format": "raw",
+    "decimals": 2,
+    "chart": "table",
+    "series": [
+      { "key": "food_annual", "label": "Food, annual", "source": "evds", "locator": { "code": "TUIK.CONTRIB.CPI_Y_01", "years_back": 2 } },
+      { "key": "transport_annual", "label": "Transport, annual", "source": "evds", "locator": { "code": "TUIK.CONTRIB.CPI_Y_07", "years_back": 2 } },
+      { "key": "food_monthly", "label": "Food, monthly", "source": "evds", "locator": { "code": "TUIK.CONTRIB.CPI_M_01", "years_back": 2 } }
+    ],
+    "verify": [
+      { "series": "food_annual", "date": "2026-11", "value": 7.62, "tolerance": 0.01, "tolerance_unit": "abs" },
+      { "series": "transport_annual", "date": "2026-11", "value": 5.95, "tolerance": 0.01, "tolerance_unit": "abs" },
+      { "series": "food_monthly", "date": "2026-11", "value": 0.54, "tolerance": 0.01, "tolerance_unit": "abs" }
+    ],
+    "registry_additions": [
+      { "code": "TUIK.CONTRIB.CPI_Y_01", "label": "Contribution to annual CPI: food", "kind": "monthly" },
+      { "code": "TUIK.CONTRIB.CPI_Y_07", "label": "Contribution to annual CPI: transport", "kind": "monthly" },
+      { "code": "TUIK.CONTRIB.CPI_M_01", "label": "Contribution to monthly CPI: food", "kind": "monthly" }
     ]
   },
   {
@@ -734,8 +759,8 @@
     "decimals": 0,
     "chart": "TimeSeriesChart",
     "series": [
-      { "key": "exports", "label": "Exports", "source": "evds", "locator": { "code": "TP.IHRACATBEC.9999", "years_back": 16 }, "transform": [{ "op": "rolling_sum", "window": 12, "scale": 0.000001 }] },
-      { "key": "imports", "label": "Imports", "source": "evds", "locator": { "code": "TP.ITHALATBEC.9999", "years_back": 16 }, "transform": [{ "op": "rolling_sum", "window": 12, "scale": 0.000001 }] },
+      { "key": "exports", "label": "Exports", "source": "evds", "locator": { "code": "TUIK.TRADE.EXPORTS", "years_back": 16 }, "transform": [{ "op": "rolling_sum", "window": 12, "scale": 0.000001 }] },
+      { "key": "imports", "label": "Imports", "source": "evds", "locator": { "code": "TUIK.TRADE.IMPORTS", "years_back": 16 }, "transform": [{ "op": "rolling_sum", "window": 12, "scale": 0.000001 }] },
       { "key": "balance", "label": "Trade balance", "source": "derived", "transform": [{ "op": "derive", "formula": { "op": "sub", "args": [{ "ref": "exports" }, { "ref": "imports" }] } }] }
     ],
     "verify": [
@@ -744,8 +769,8 @@
       { "series": "balance", "date": "2022-06", "value": -76.6, "tolerance": 1.0 }
     ],
     "registry_additions": [
-      { "code": "TP.IHRACATBEC.9999", "label": "Exports, total (customs, USD k)", "kind": "monthly" },
-      { "code": "TP.ITHALATBEC.9999", "label": "Imports, total (customs, USD k)", "kind": "monthly" }
+      { "code": "TUIK.TRADE.EXPORTS", "label": "Exports, total (general trade, USD k)", "kind": "monthly" },
+      { "code": "TUIK.TRADE.IMPORTS", "label": "Imports, total (general trade, USD k)", "kind": "monthly" }
     ]
   },
   {

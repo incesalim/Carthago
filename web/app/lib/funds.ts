@@ -1,30 +1,31 @@
 /**
- * Data layer for the /funds tab — TEFAS fund-market sector aggregates.
+ * Data layer for /funds: TEFAS fund-market aggregates.
  * Reads the four `tefas_*` tables populated by scripts/update_tefas.py
  * (daily grain, aggregated at ingest from the per-fund TEFAS endpoints).
  *
- * The lane holds ~1,500 trading days; every time series here samples the
- * MONTH-END trading day per fund type (~72 points) and charts by 'YYYY-MM'
- * so the per-type samples align even when their last trading day differs.
- * AUM is stored in raw TL — rescaled to ₺ trillion / billion at query time.
+ * Every series samples the MONTH-END trading day per fund type and is keyed by
+ * 'YYYY-MM', so the types align even when their last trading day differs. The
+ * running month shows its latest trading day. AUM is stored in raw TL and
+ * rescaled to ₺ trillion here.
  *
- * GYF/GSYF are excluded from all time series: those funds aren't daily-priced,
- * so a single date's SUM would only count the funds that happened to report.
+ * GYF/GSYF (real-estate and venture-capital funds) are left out: they are not
+ * priced daily, so one date's SUM counts only the funds that happened to report.
+ * TEFAS publishes no investor count for exchange-traded funds; the stored 0 is
+ * "not reported" and is returned as null, never as zero investors.
  */
 import { cachedAll } from "./db";
-import type { TrendPoint } from "@/app/components/TrendChart";
+import type { Locale, Pt } from "./findings";
 import type { StackPoint } from "@/app/components/StackedArea";
 
-/** Fund types that are daily-priced and safe to chart over time. */
-export const TREND_TYPES = ["YAT", "EMK", "BYF"] as const;
+type L2 = Record<Locale, string>;
 
-export const TYPE_LABELS: Record<string, string> = {
-  YAT: "Mutual funds",
-  EMK: "Pension funds",
-  BYF: "ETFs",
-  GYF: "Real-estate funds",
-  GSYF: "Venture-capital funds",
-};
+/** Fund types priced daily, largest group first. */
+export const FUND_TYPES = [
+  { key: "YAT", label: { en: "Mutual funds", tr: "Yatırım fonları" } },
+  { key: "EMK", label: { en: "Pension funds", tr: "Emeklilik fonları" } },
+  { key: "BYF", label: { en: "Exchange-traded funds", tr: "Borsa yatırım fonları" } },
+] as const satisfies readonly { key: string; label: L2 }[];
+export type FundType = (typeof FUND_TYPES)[number]["key"];
 
 const TL_TO_TRN = 1 / 1e12;
 const TL_TO_BN = 1 / 1e9;
@@ -57,47 +58,40 @@ export async function monthlyByType(): Promise<MonthlyTypeRow[]> {
   );
 }
 
-/** Total AUM by fund type as a stacked series (₺ trillion). */
-export function aumStack(rows: MonthlyTypeRow[]): StackPoint[] {
-  const byPeriod = new Map<string, StackPoint>();
-  for (const r of rows) {
-    if (!byPeriod.has(r.period)) byPeriod.set(r.period, { period: r.period });
-    byPeriod.get(r.period)![r.fon_tipi] = (r.aum_try ?? 0) * TL_TO_TRN;
-  }
-  return [...byPeriod.values()].sort((a, b) =>
-    String(a.period).localeCompare(String(b.period)));
+export interface FundBook {
+  /** ₺ trillion. */
+  aum: Record<FundType, Pt[]>;
+  /** Millions of accounts; empty for exchange-traded funds. */
+  investors: Record<FundType, Pt[]>;
+  funds: Record<FundType, Pt[]>;
 }
 
-/** Long-form per-type series for TrendChart (investors in millions, or fund counts). */
-export function typeTrend(
-  rows: MonthlyTypeRow[],
-  field: "investors" | "funds",
-  scale = 1,
-): TrendPoint[] {
-  return rows.map((r) => ({
-    period: r.period,
-    bank_type_code: r.fon_tipi,
-    value: r[field] == null ? null : r[field]! * scale,
-  }));
+/** The monthly rows as one series per fund type and field. */
+export function fundBook(rows: readonly MonthlyTypeRow[]): FundBook {
+  const of = (key: FundType, field: "aum_try" | "investors" | "funds", scale: number): Pt[] => rows
+    .filter((r) => r.fon_tipi === key)
+    .map((r) => {
+      const v = r[field];
+      return { period: r.period, value: v == null || (field === "investors" && v === 0) ? null : v * scale };
+    });
+  const all = (field: "aum_try" | "investors" | "funds", scale: number) =>
+    Object.fromEntries(FUND_TYPES.map((t) => [t.key, of(t.key, field, scale)])) as Record<FundType, Pt[]>;
+  return { aum: all("aum_try", TL_TO_TRN), investors: all("investors", 1e-6), funds: all("funds", 1) };
 }
 
-// ── Fund categories (from fund names; YAT only on the page) ─────────────────
-
-/** Stack order: the money-market boom story leads. Small categories merge
- *  into "rest" so the stack stays readable. */
+/** Fund categories, read from fund names. Small categories merge into "rest", which stays last. */
 export const CATEGORY_SERIES = [
-  { key: "money_market", label: "Money market" },
-  { key: "debt", label: "Debt" },
-  { key: "equity", label: "Equity" },
-  { key: "hedge", label: "Hedge (serbest)" },
-  { key: "precious_metals", label: "Precious metals" },
-  { key: "rest", label: "Other" },
-] as const;
+  { key: "hedge", label: { en: "Hedge (serbest)", tr: "Serbest" } },
+  { key: "money_market", label: { en: "Money market", tr: "Para piyasası" } },
+  { key: "precious_metals", label: { en: "Precious metals", tr: "Kıymetli madenler" } },
+  { key: "equity", label: { en: "Equity", tr: "Hisse senedi" } },
+  { key: "debt", label: { en: "Debt", tr: "Borçlanma araçları" } },
+  { key: "rest", label: { en: "Other", tr: "Diğer" } },
+] as const satisfies readonly { key: string; label: L2 }[];
 
-const MAIN_CATEGORIES = new Set<string>(
-  CATEGORY_SERIES.map((s) => s.key).filter((k) => k !== "rest"),
-);
+const MAIN_CATEGORIES = new Set<string>(CATEGORY_SERIES.map((s) => s.key).filter((k) => k !== "rest"));
 
+/** Mutual-fund AUM by category, ₺ trillion, one wide row per month. */
 export async function categoryStack(fonTipi: string): Promise<StackPoint[]> {
   const rows = await cachedAll<{ period: string; category: string; aum_try: number | null }>(
     `WITH month_ends AS (
@@ -129,19 +123,17 @@ export async function categoryStack(fonTipi: string): Promise<StackPoint[]> {
     String(a.period).localeCompare(String(b.period)));
 }
 
-// ── Portfolio allocation (AUM-weighted asset mix) ───────────────────────────
-
 /** Display rollup of the ~11 stored asset classes into a readable stack. */
 export const ALLOCATION_SERIES = [
-  { key: "money_market", label: "Deposits, repo & money market" },
-  { key: "gov_debt", label: "Government debt" },
-  { key: "corp_debt", label: "Corporate debt" },
-  { key: "equity", label: "Equity" },
-  { key: "participation", label: "Participation (sukuk & accounts)" },
-  { key: "precious_metals", label: "Precious metals" },
-  { key: "fund_units", label: "Fund units" },
-  { key: "other", label: "Other" },
-] as const;
+  { key: "money_market", label: { en: "Deposits, repo and money market", tr: "Mevduat, repo ve para piyasası" } },
+  { key: "corp_debt", label: { en: "Corporate debt", tr: "Özel sektör borçlanma araçları" } },
+  { key: "participation", label: { en: "Participation (sukuk and accounts)", tr: "Katılım (kira sertifikası ve hesap)" } },
+  { key: "gov_debt", label: { en: "Government debt", tr: "Devlet borçlanma araçları" } },
+  { key: "equity", label: { en: "Equity", tr: "Hisse senedi" } },
+  { key: "fund_units", label: { en: "Fund units", tr: "Fon payları" } },
+  { key: "precious_metals", label: { en: "Precious metals", tr: "Kıymetli madenler" } },
+  { key: "other", label: { en: "Other", tr: "Diğer" } },
+] as const satisfies readonly { key: string; label: L2 }[];
 
 const ALLOCATION_DISPLAY: Record<string, string> = {
   equity_tr: "equity",
@@ -157,6 +149,7 @@ const ALLOCATION_DISPLAY: Record<string, string> = {
   other: "other",
 };
 
+/** AUM-weighted portfolio mix, percent, one wide row per month. */
 export async function allocationStack(fonTipi: string): Promise<StackPoint[]> {
   const rows = await cachedAll<{ period: string; asset_class: string; pct: number | null }>(
     `WITH month_ends AS (
@@ -189,44 +182,16 @@ export async function allocationStack(fonTipi: string): Promise<StackPoint[]> {
     String(a.period).localeCompare(String(b.period)));
 }
 
-// ── Real (CPI-deflated) AUM index ───────────────────────────────────────────
+/** One column of a wide stack as a series. */
+export const stackSeries = (rows: readonly StackPoint[], key: string): Pt[] =>
+  rows.map((r) => ({ period: String(r.period), value: typeof r[key] === "number" ? (r[key] as number) : null }));
 
-/** Total fund AUM (YAT+EMK+BYF) nominal vs CPI-deflated, indexed to 100 at
- *  the first common month. CPI: TP.TUKFIY2025.GENEL (already in evds_series). */
-export async function realAumIndex(rows: MonthlyTypeRow[]): Promise<TrendPoint[]> {
-  const cpi = await cachedAll<{ period_date: string; value: number }>(
-    `SELECT period_date, value FROM evds_series
-      WHERE code = 'TP.TUKFIY2025.GENEL' AND value IS NOT NULL
-      ORDER BY period_date`,
-  );
-  const cpiByMonth = new Map(cpi.map((r) => [r.period_date.slice(0, 7), r.value]));
-  const totals = new Map<string, number>();
-  for (const r of rows) {
-    totals.set(r.period, (totals.get(r.period) ?? 0) + (r.aum_try ?? 0));
-  }
-  const months = [...totals.keys()].sort().filter((m) => cpiByMonth.has(m));
-  if (months.length === 0) return [];
-  const baseAum = totals.get(months[0])!;
-  const baseCpi = cpiByMonth.get(months[0])!;
-  const out: TrendPoint[] = [];
-  for (const m of months) {
-    const nominal = (totals.get(m)! / baseAum) * 100;
-    out.push({ period: m, bank_type_code: "nominal", value: nominal });
-    out.push({
-      period: m,
-      bank_type_code: "real",
-      value: nominal / (cpiByMonth.get(m)! / baseCpi),
-    });
-  }
-  return out;
-}
-
-export const AUM_INDEX_LABELS: Record<string, string> = {
-  nominal: "Nominal",
-  real: "Real (CPI-deflated)",
-};
-
-// ── Largest funds (latest snapshot) ─────────────────────────────────────────
+/** One column as a percent of the row's total. */
+export const stackShare = (rows: readonly StackPoint[], key: string, keys: readonly string[]): Pt[] =>
+  rows.map((r) => {
+    const total = keys.reduce((s, k) => s + (Number(r[k]) || 0), 0);
+    return { period: String(r.period), value: total > 0 ? (100 * (Number(r[key]) || 0)) / total : null };
+  });
 
 export interface TopFundRow {
   fon_tipi: string;

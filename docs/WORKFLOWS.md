@@ -20,13 +20,14 @@ dispatching operations.
 |---|---|---|
 | `refresh-data.yml` | Sat 03:00 | Full bulletin lane: BDDK monthly+weekly, EVDS, TBB/TKBB, KAP, TEFAS, TÜİK, Faaliyet → one D1 batch + snapshot promote |
 | `refresh-bddk-bulletins.yml` | first/last 5 days 13:00; Fri 13:30 + 15:30 | BDDK bulletins only (`--skip-evds`, no audit). Probes monthly at month edges, weekly on Friday |
-| `refresh-evds-daily.yml` | Sun–Fri 05:00 | EVDS **daily/workday** series only (FX, policy/funding, sterilization) |
-| `refresh-news-daily.yml` | Daily 04:00 | `sync_news.py` → `news_items`, `news_item_banks` |
+| `refresh-evds-daily.yml` | Sun–Fri 05:00 | EVDS **daily/workday** series (FX, policy/funding, sterilization) and all of TÜİK |
+| `refresh-news-daily.yml` | Daily 04:00 | `sync_news.py` → `news_items` (KAP, TCMB, BDDK, Resmî Gazete) |
+| `refresh-news-feed.yml` | weekdays hourly 05:35–17:35, dispatched by the web Worker's cron trigger; daily 09:00 fallback | `sync_news_feed.py` → `news_feed`, `news_feed_sources` (the /news headlines) |
 | `refresh-audit.yml` | filing-window crons (Jan/Apr/Jul/Oct 20–31; Feb 1–29; May/Aug/Nov 1–month-end; Mar 1–15) | Acquire (URL config + IR-page discovery + BDDK's registry) → extract → derive/validate/build coverage → **one** D1 batch → snapshot. Quiet runs write nothing |
 | `refresh-advertised-rates.yml` | Mon 06:00 | `python -m src.rates.scraper` → `bank_advertised_rates` |
 | `refresh-calendar.yml` | 1st 06:00 | `python -m src.release_calendar.scraper` → `release_calendar` |
 | `refresh-presentations-weekly.yml` | Sat 06:00 | `update_presentations.py` → `bank_earnings` |
-| `refresh-transcripts-weekly.yml` | Sat 07:00 | `update_transcripts.py` → `bank_call_transcripts` |
+| `refresh-transcripts-weekly.yml` | manual (source closed) | `update_transcripts.py` → `bank_call_transcripts` |
 | `summarize-regulations.yml` | Sun 06:00 | Kimi weekly briefing → `regulation_briefings` (publication-gated) |
 | `extract-regulation-rules.yml` | manual | DeepSeek reading of TCMB rule releases → gated backtest report (artifact only) |
 | `generate-reads.yml` | Sun 07:30 | free-LLM tab lead → `read_headlines` (number-validated) |
@@ -55,11 +56,13 @@ analytical rows.
 | `backfill-audit-source-capture.yml` | Evidence-only upgrade for 8 normalized/summary audit lanes |
 | `backfill-document-capture.yml` | Document-scoped capture of every table every filing prints (own ledger + R2 object) |
 | `build-analyst-tables.yml` | The 26 graduated audit-note tables (`bank_audit_*_full`) minted from the R2 capture ledger for the analyst → R2 `state/analyst/` (no D1) |
+| `build-report-dataset.yml` | Every statement and footnote of every report since 2022 as one checked dataset ([AUDIT_REPORT_TABLES.md](AUDIT_REPORT_TABLES.md)) → R2 `state/report-tables/` (no D1) |
 | `build-note-summaries.yml` | Per-filing summaries of three captured notes (deposit maturity, insurance, risk-group loans) → `bank_audit_note_summary` |
 | `backfill-faaliyet.yml` | Annual-report franchise history |
 | `backfill-nonbank.yml` | Non-bank monthly bulletin history |
 | `backfill-tefas.yml` | TEFAS fund-market history |
 | `build-products.yml` | Seed the product-shelf benchmark (frozen snapshot) |
+| `probe-tuik-sdmx.yml` | Read-only look at TÜİK's keyed SDMX service: catalogue, named dataflows and EVDS codes side by side, or a rehearsal of the refresh step that counts its rows, to the log |
 | `measure-free-provision.yml` | Read-only corpus-wide diff of a classifier change; returns an artifact, writes nothing |
 
 ## Repair — manual, targeted correction of stored rows
@@ -92,6 +95,7 @@ analytical rows.
 | Workflow | Role |
 |---|---|
 | `ci.yml` | PR + master: ruff, pytest, eslint, tsc, vitest, standalone gates, mobile bundle |
+| `mobile-test-build.yml` | Manual: an installable Android test APK of `mobile/`, no Expo account or secret |
 | `deploy-cloudflare.yml` | Exact-SHA verified release + smoke check (also in Refresh above) |
 | `healthcheck.yml` | Daily freshness/alert + webhook drift (also in Refresh above) |
 | `telegram-webhook.yml` | Register/inspect the Q&A bot webhook (`set` / `info` / `check`) |

@@ -1,6 +1,6 @@
 import { GlobalRangeSelector } from "@/app/components/range-context";
 import { readAsOf } from "@/app/lib/as-of-server";
-import { SectorReport, SectorHeader, SectorContents, SectorMetrics, SectorSection, SectorDirectory, SectorFooter, SectorOpening, SectorGrid, SectorPanel } from "@/app/components/sector-report";
+import { SectorContents, SectorSection, SectorDirectory, SectorFooter, SectorGrid, SectorPanel } from "@/app/components/sector-report";
 /**
  * Market Risk tab — CAMELS "S" (Sensitivity to market risk). Homes spine S8
  * (the dashboard audit's P0). Per-bank §4 audit data aggregated "of reporting
@@ -12,12 +12,10 @@ import { SectorReport, SectorHeader, SectorContents, SectorMetrics, SectorSectio
 import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ChartCard } from "@/app/components/ui/chart-card";
 import {
   Vital,
 } from "@/app/components/desk";
-import { lastVal, monthLabel, signedPp, valAgo } from "@/app/lib/desk";
 import SectorTrend from "@/app/components/SectorTrend";
 import SectorBalanceBridge from "@/app/components/SectorBalanceBridge";
 import SectorBreakdown from "@/app/components/SectorBreakdown";
@@ -30,12 +28,16 @@ import {
   FX_CURRENCY_BARS,
   repricingGap1y,
   repricingLadder,
-  marketRiskLatestPeriod,
   niiSensitivity,
 } from "@/app/lib/market-risk";
 import Takeaway from "@/app/components/Takeaway";
 import { marketRiskInsights } from "@/app/lib/insights";
 import { seriesFinding } from "@/app/lib/chart-findings";
+import { EconomyFrame, parseEconomy } from "@/app/components/front/EconomyFrame";
+import { MARKET_RISK_SPEC, frontPts } from "@/app/lib/funding-detail-measures";
+import { asLocale, type Pt } from "@/app/lib/findings";
+import fs from "@/app/components/front/front.module.css";
+import rs from "@/app/components/sector-report.module.css";
 import { withLlmHeadline } from "@/app/lib/read-headlines";
 
 export const dynamic = "force-dynamic";
@@ -54,46 +56,24 @@ const SECTOR = { SECTOR: "Sector (reporting banks)" };
 
 // The ≤1y buckets of the repricing ladder, keyed by their display labels
 // (market-risk.ts BUCKET_LABEL) — used to derive the ₺bn short-gap vital.
-const LE_1Y_LABELS = new Set(["≤1 month", "1–3 months", "3–12 months"]);
 
-export default async function MarketRiskPage({ searchParams }: { searchParams: Promise<{ asof?: string }> }) {
+export default async function MarketRiskPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   // "Data as of": set the month for this request before anything is read.
   const asOf = await readAsOf(searchParams);
   const tx = await getText();
-  const [nop, byCcy, gap1y, ladder, latest, nii, bulletin] = await Promise.all([
+  const l = asLocale(tx.locale);
+  const view = parseEconomy(await searchParams, MARKET_RISK_SPEC, asOf);
+  const [nop, byCcy, gap1y, ladder, nii, bulletin] = await Promise.all([
     fxNopToCapital(),
     fxByCurrency(),
     repricingGap1y(),
     repricingLadder(),
-    marketRiskLatestPeriod(),
     niiSensitivity(),
     marketRiskBulletinDetail(),
   ]);
 
   // "The Read" — deterministic, computed from the same series the charts show.
   const read = marketRiskInsights({ nop, gap1y }, tx.locale);
-
-  // ---- the brief's computed vitals -----------------------------------------
-  const nopNow = lastVal(nop);
-  const nopHeadroom = nopNow != null ? 20 - Math.abs(nopNow) : null; // vs the ±20% limit
-  const gapNow = lastVal(gap1y);
-  const gap4qAgo = valAgo(gap1y, 4);
-  const gapD4q = gapNow != null && gap4qAgo != null ? gapNow - gap4qAgo : null;
-
-  // ≤1y net repricing gap in ₺bn, off the latest ladder — same rows the ladder
-  // chart renders; deepest bucket = the largest |gap| among the ≤1y buckets.
-  const le1yRows = ladder.data
-    .filter((r) => LE_1Y_LABELS.has(String(r.x)) && typeof r.gap === "number")
-    .map((r) => ({ x: String(r.x), gap: r.gap as number }));
-  const le1yBn = le1yRows.length
-    ? le1yRows.reduce((s, r) => s + r.gap, 0)
-    : null;
-  const deepest = le1yRows.length
-    ? le1yRows.reduce((a, b) => (Math.abs(b.gap) > Math.abs(a.gap) ? b : a))
-    : null;
-
-  // First-order ΔNII for the +250bp scenario (same math as the panel below).
-  const nii250 = nii.scenarios.find((s) => s.bps === 250) ?? null;
 
   // Largest single-currency net position, off the latest by-currency row.
   const ccyLast = byCcy.at(-1) ?? null;
@@ -110,76 +90,20 @@ export default async function MarketRiskPage({ searchParams }: { searchParams: P
 
   const sectorAssessment = await withLlmHeadline("market-risk", read, tx.locale);
 
+  const front: Record<string, Pt[]> = {
+    nop: frontPts(nop), gap: frontPts(gap1y),
+    net: bulletin.fx.history.filter((r) => r.bank_type_code === "NET").map((r) => ({ period: r.period, value: r.value == null ? null : r.value / 1000 })),
+    fairValue: bulletin.securities.map((r) => ({ period: r.period, value: r.fvpl == null || r.fvoci == null ? null : r.fvpl + r.fvoci })),
+  };
+
   return (
-    <SectorReport>
-<SectorHeader asOf={asOf} sector="market-risk" record={<>{tx("Latest data: ")}<b className="font-normal text-foreground">{tx(monthLabel(latest))}</b>{tx(" · quarterly BRSA §4 · Σ of reporting banks")}</>} />
-<SectorContents sections={[{id: "overview", label: "Key indicators"}, {id: "fx-position", label: "FX position"}, {id: "securities", label: "Securities portfolio"}, {id: "repricing", label: "Repricing gap"}, ...(nii.scenarios.length > 0 ? [{id: "scenarios", label: "Rate scenarios"}] : []), {id: "commitments", label: "Off-balance-sheet commitments"}]} controls={<GlobalRangeSelector compact />} />
-<SectorOpening>
-<SectorMetrics><Vital
-          label={tx("FX net open / capital")}
-          value={nopNow != null ? nopNow.toFixed(1) : "—"}
-          unit="%"
-          series={nop.slice(-8)}
-          decimals={1}
-          note={
-            nopHeadroom != null ? (
-              <>
-                <b
-                  className={
-                    nopHeadroom >= 0 ? "font-semibold text-positive" : "font-semibold text-negative"
-                  }
-                >
-                  {tx(nopHeadroom >= 0
-                    ? tx("{0}pp inside", { 0: nopHeadroom.toFixed(1) })
-                    : tx("{0}pp outside", { 0: Math.abs(nopHeadroom).toFixed(1) }))}
-                </b>{" "}{tx("the ±20% regulatory limit")}</>
-            ) : undefined
-          }
-        />
-<Vital
-          label={tx("≤1y repricing gap / assets")}
-          value={gapNow != null ? gapNow.toFixed(1) : "—"}
-          unit="%"
-          series={gap1y.slice(-8)}
-          decimals={1}
-          note={
-            gapNow != null ? (
-              <>
-                {tx(gapNow < 0 ? "liabilities reprice first" : "assets reprice first")}
-                {gapD4q != null && <> · {tx(signedPp(gapD4q, 1))}{tx(" over 4q")}</>}
-              </>
-            ) : undefined
-          }
-        />
-<Vital
-          label={tx("≤1y net gap")}
-          value={le1yBn != null ? signedBn(le1yBn) : "—"}
-          unit="₺bn"
-          note={
-            deepest != null ? (
-              <>{tx("deepest bucket ")}{tx(deepest.x)} ({tx(signedBn(deepest.gap))}{tx("₺bn) · per-bank ladders on")}{" "}
-                <Link href="/banks" className="font-semibold text-primary">{tx("Banks")}</Link>
-              </>
-            ) : undefined
-          }
-        />
-<Vital
-          label={tx("Net interest income change: 250bp rate rise")}
-          value={nii250 != null ? signedBn(nii250.niiBn) : "—"}
-          unit="₺bn"
-          note={
-            nii250 != null ? (
-              <>
-                {nii250.pctRsa != null && (
-                  <>
-                    {tx(nii250.pctRsa >= 0 ? "+" : "−")}
-                    {tx(Math.abs(nii250.pctRsa).toFixed(2))}{tx("% of rate-sensitive assets ·")}{" "}
-                  </>
-                )}{tx("first-order, one year — not a forecast")}</>
-            ) : undefined
-          }
-        /></SectorMetrics>
-</SectorOpening>
+    <main>
+      <div className={fs.front} style={{ minHeight: 0 }}>
+        <EconomyFrame spec={MARKET_RISK_SPEC} series={front} l={l} view={view} />
+      </div>
+      <div data-sector-report data-chapter className={rs.report} style={{ minHeight: 0 }}>
+<SectorContents
+        front={[{ id: "front-headline", label: "Overview" }]} sections={[{id: "fx-position", label: "FX position"}, {id: "securities", label: "Securities portfolio"}, {id: "repricing", label: "Repricing gap"}, ...(nii.scenarios.length > 0 ? [{id: "scenarios", label: "Rate scenarios"}] : []), {id: "commitments", label: "Off-balance-sheet commitments"}]} controls={<GlobalRangeSelector compact />} />
 <SectorSection id="fx-position" title={tx("FX position")} description={tx("Monthly bulletin totals show the whole sector. Quarterly financial statements add the currency breakdown for reporting banks.")}>
 <SectorGrid ratio="balanced">
   <SectorBalanceBridge rows={bulletin.fx.bridge} title={tx("On- and off-balance-sheet FX positions")}
@@ -228,7 +152,6 @@ export default async function MarketRiskPage({ searchParams }: { searchParams: P
 </ChartCard>
 </SectorGrid>
 <Takeaway data={sectorAssessment} variant="report" />
-
 
 </SectorSection>
 <SectorSection id="securities" title={tx("Securities portfolio")}
@@ -285,6 +208,7 @@ export default async function MarketRiskPage({ searchParams }: { searchParams: P
 </SectorSection>
 <SectorDirectory sector="market-risk" asOf={asOf} />
 <SectorFooter />
-    </SectorReport>
+      </div>
+    </main>
   );
 }

@@ -247,7 +247,7 @@ async function loadLiquidity(): Promise<LiquidityPrototypeData> {
 
   const headline = fundingNow == null
     ? "Günlük sistem likiditesi için güncel gözlem bulunamadı."
-    : fundingNow < 0
+    : fundingNow > 0
       ? "Bankacılık sistemi lirada açık veriyor; fonlama baskısı TCMB bilançosunda doğrudan görülüyor."
       : "Bankacılık sistemi lirada fazla veriyor; fazla likidite TCMB’ye geri dönüyor.";
 

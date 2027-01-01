@@ -1,0 +1,82 @@
+name: Probe TÜİK SDMX API
+
+# READ-ONLY. Signs in to TÜİK's official web service with the repository's key
+# and prints its catalogue, or named dataflows beside named EVDS series, to the
+# log. With `rehearse` it runs the refresh's own TÜİK step on a downloaded copy
+# of the snapshot and counts the rows. Writes NOTHING: no D1, no R2, no snapshot. It runs here because the
+# service cannot be reached from cloud sessions and the key exists only as a
+# secret. The log is public; it holds published statistics, never the key.
+on:
+  workflow_dispatch:
+    inputs:
+      flows:
+        description: "Dataflow ids, comma-separated, each optionally ID:series.key (NONE = print the catalogue)"
+        type: string
+        default: "NONE"
+      evds:
+        description: "EVDS codes to print beside them, comma-separated (NONE = skip)"
+        type: string
+        default: "NONE"
+      start:
+        description: "First period, e.g. 2025-01"
+        type: string
+        default: "2025-01"
+      max_series:
+        description: "Print at most this many series per dataflow"
+        type: string
+        default: "400"
+      rehearse:
+        description: "Instead: run the refresh step on a copy of the current snapshot and count what it would write"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: probe-tuik-sdmx
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Rehearse the refresh step on a copy of the snapshot
+        if: inputs.rehearse
+        env:
+          TUIK_API_KEY: ${{ secrets.TUIK_API_KEY }}
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          python - <<'PY'
+          import gzip, pathlib, shutil
+          from src.audit_reports import r2_storage
+          gz = pathlib.Path("data/bddk_data.db.gz")
+          r2_storage.download_to("state/bddk_data.db.gz", gz)
+          with gzip.open(gz, "rb") as s, open("data/bddk_data.db", "wb") as d:
+              shutil.copyfileobj(s, d)
+          PY
+          python scripts/update_tuik_series.py --dry-run
+      - name: Read the service
+        if: ${{ !inputs.rehearse }}
+        env:
+          TUIK_API_KEY: ${{ secrets.TUIK_API_KEY }}
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
+          PYTHONIOENCODING: utf-8
+          FLOWS: ${{ inputs.flows }}
+          EVDS: ${{ inputs.evds }}
+          START: ${{ inputs.start }}
+          MAX_SERIES: ${{ inputs.max_series }}
+        run: |
+          python scripts/probe_tuik_sdmx.py \
+            --flows "$FLOWS" --evds "$EVDS" --start "$START" --max-series "$MAX_SERIES"

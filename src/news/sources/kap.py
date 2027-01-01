@@ -188,12 +188,12 @@ def _post_window(from_date, to_date, request_timeout: int, max_retries: int) -> 
     raise RuntimeError(f"KAP fetch failed after {max_retries} retries: {last_err}")
 
 
-def fetch(
-    days_back: int = 30,
+def fetch_rows(
+    days_back: int,
     request_timeout: int = 45,
     max_retries: int = 3,
-) -> list[NewsItem]:
-    """Fetch KAP disclosures for fleet banks in the trailing window.
+) -> list[dict]:
+    """Every member's disclosures in the trailing window, as KAP returns them.
 
     Paged in `_CHUNK_DAYS` slices so the window actually covers `days_back` —
     see `_ROW_CAP`. Duplicates across slice boundaries are dropped on
@@ -220,7 +220,12 @@ def fetch(
                 seen_idx.add(idx)
             rows.append(row)
         start = end + timedelta(days=1)
+    return rows
 
+
+def fetch(days_back: int = 30) -> list[NewsItem]:
+    """KAP disclosures of the fleet banks in the trailing window (see module doc)."""
+    rows = fetch_rows(days_back)
     bist_banks = _bist_ticker_set()
     by_title = _member_title_map()
     items: list[NewsItem] = []

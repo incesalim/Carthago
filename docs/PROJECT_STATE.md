@@ -68,19 +68,20 @@ rule or absent-to-zero substitution was needed.
 | `evds_series` | TCMB EVDS | 2018-01 → present | daily / weekly / monthly per series. Loan/deposit **rates here are SECTOR-level only** (`TP.KTFTUK`/`TP.KTF17`/`TP.KTF12`/`TP.TRY.MT06`) — the per-bank complement is `bank_advertised_rates` below |
 | `bank_advertised_rates` | doviz.com (loans) + hangikredi (deposits) — public rate-comparison pages | 2026-07-12 → present (accumulating) | weekly (Mon); per-bank **advertised** (posted-to-new-customers) rates — the only per-bank rate source, since EVDS/BDDK publish rates at sector granularity only. Loans = POINT rate, MONTHLY % (consumer/mortgage/vehicle); deposits = min–max BAND, ANNUAL %. Each run appends a dated `snapshot_date` (the sources only expose "today", so history builds forward — rows never deleted). Distinct from the P&L-derived *realized* yield/cost in `heatmap.ts` |
 | `product_attributes`, `bank_products`, `bank_product_profile` | Bank-site research pass, scored against a fixed 100-attribute taxonomy (`data/product_benchmark/`) | snapshot 2026-07-22 (accreting) | **which bank offers which products** — 32 banks × 100 attributes / 10 blocks (deposits, lending, cards, investment, insurance, digital, SME, trade finance, treasury, subsidiaries). Every `yes`/`partial` carries an `evidence_url` on the bank's own domain (3,200 cells, **0 uncited**); `no` = category page checked (about the bank), `unknown` = unverified (about us). English column labels + per-bank prose (`src/products/labels_en.py`, `profiles_en.json`). Powers `/products`. Loaded by `src.products.build` (deterministic, idempotent) via `build-products.yml`; snapshots accrete like `bank_advertised_rates`. **Refresh automation is designed, not built** — two variants (free-model lane / agent routine) over a change-detector spine, see [knowledge/turkish-bank-product-benchmark-2026-07-22.md](knowledge/turkish-bank-product-benchmark-2026-07-22.md) §5 |
-| `tbb_digital_stats` | TBB quarterly digital-banking report | 2019-Q1 → present | quarterly (Mar/Jun/Sep/Dec) |
+| `tbb_digital_stats` | TBB quarterly digital-banking report | 2017-Q1 → present | quarterly (Mar/Jun/Sep/Dec). Counts in III.4, III.6 and IV sit under the unit `volume_bn_try` (METRICS §13) |
 | `tkbb_digital_stats` | TKBB Veri Peteği (Turboard JSON API) — participation-bank digital stats | 2020-Q1 → present | quarterly; active customers (total/channel-mix/province) + txn volume & count (channel/segment/category), RAW units |
-| `tkbb_acquisition_stats` | TKBB Veri Peteği — remote-vs-branch acquisition | 2025-07 → present (accumulating) | monthly; source exposes only a rolling 12-month window — history builds forward, rows never deleted |
+| `tkbb_acquisition_stats` | TKBB Veri Peteği — remote-vs-branch acquisition | 2025-06 → present (accumulating) | monthly; source exposes only a rolling 12-month window — history builds forward, rows never deleted |
 | `kap_ownership` | KAP Genel Bilgi Formu §5 + §7 subsidiaries (kap.org.tr) | current state per bank (`as_of` = filing date) | weekly full replace; 30/31 banks (ATBANK files no form); subsidiaries grid only on the full form (~15 banks) |
 | `tefas_manager_daily`, `tefas_category_daily`, `tefas_allocation_daily`, `tefas_top_funds` | TEFAS fund-market JSON API (tefas.gov.tr) | rolling ~5 years (API rejects older start dates) → present | daily T+1, trading days; aggregated at ingest (no per-fund rows) |
 | ~~`bist_prices`, `bist_dividends`, `bist_shares`~~ | ~~Borsa İstanbul via Yahoo~~ | frozen at 2026-08-01 | **LANE REMOVED 2026-08-01** — Yahoo forbids redistribution. Rows retained in D1 but nothing reads them and the bot denies them; do not re-enable without a licensed feed |
 | `faaliyet_franchise` | Bank annual reports (Faaliyet Raporu PDFs) | annual (FY ending 31 Dec) | ATM / POS / merchant / customer / card counts (the stats audit reports don't carry; branches & employees stay in `bank_audit_profile`); deterministic regex+coordinate extraction with confidence flags. **⚠️ NOT TRUSTWORTHY — the `/franchise` tab is unpublished (2026-07-12): the extractor samples stray prose numbers, ~75% of non-ATM values are wrong and the confidence flags don't correlate with correctness. Needs a rebuilt extractor + validation gate, NOT more URL curation** |
 | `faaliyet_extractions` | per-PDF extraction ledger for the lane above | — | one row per annual report processed: success flag, rows written, confidence — the lane's audit trail |
-| `tbb_acquisition_stats` | TBB workbooks — remote-vs-branch customer acquisition | monthly | the **TBB** twin of `tkbb_acquisition_stats` above (deposit banks vs participation banks) |
+| `tbb_acquisition_stats` | TBB workbooks — remote-vs-branch customer acquisition | monthly | the **TBB** twin of `tkbb_acquisition_stats` above (deposit banks vs participation banks). The individual row for 2022-04 repeats 2023-04 in TBB's own workbook; the page uses TBB's 2022 editions for it (METRICS §13.1) |
 | `regulation_events` | Resmî Gazete (Official Gazette) — documents whose issuing body, or listing title, names TCMB or BDDK | 2026-11-27 → (fills from the first Saturday refresh) | one row per document: publication date, issuer, instrument, title, link to the document. `summary` is the opening of the document's own text and is **NULL when it has none** — BDDK board decisions are scanned images. No TCMB document appeared in 75 days of issues before this lane was written, so its issuer rule is untested against a live one |
 | `tcmb_card_rate_caps` | TCMB's table of maximum credit-card / overdraft-account interest rates | 2026-01 → current (the page carries the current year) | one row per effective month × currency (`TL`/`FX`) × tier × rate kind (`reference`, `contractual`, `late_payment`); percent per month. The debt-band thresholds are values on the row (`tier_floor_tl`, `tier_ceiling_tl`), read from the header. A cut shows as dated changes: 2026-12-01 lowered all eleven |
 | `bddk_province_stats` | BDDK FinTürk (bddk.org.tr/BultenFinTurk) | 2007-12 → present (loads on the first Saturday refresh after 2026-12-11) | quarterly; one row per quarter × province (81 + 'abroad') × bank group (sector, deposit, dev_inv, participation, state, private, foreign). Loans, deposits, retail credit, 10 sector loans with NPL and non-cash, branches, per-capita figures, gold. Money in **thousand TL**; per-capita in TL. Each quarter must pass BDDK's own identities (row sums, both group splits, FinTürk's printed ratios) before it is written; compare-before-write. Feeds the Regions page |
 | `regulation_briefings` | BDDK/TCMB regulation text → weekly LLM summary (`deepseek-v4-flash` via OpenRouter by default; `BRIEFING_LLM`) | weekly (Sun 06:00 UTC cron) | one briefing row per run. **Since 2026-07-13 it no longer supplies any figure on `/regulation`** — the corridor and reserve ratios are compiled from `news_items.body_text` + EVDS and reconciled, so no model-set figure reaches the page. ⚠️ That is now **this lane's own choice**, not a repo-wide rule — "No LLM sets a number" was reversed 2026-08-03 (see AGENTS.md); the briefing's `find_contradictions()` gate and the compiled-figure design stand until this lane decides otherwise. The briefing supplies **editorial coverage only**: the categories the band does not model (licensing, payments, structure). Two categories stay unsourced by design — see [regulation_followups.md](regulation_followups.md) |
+| `news_feed` / `news_feed_sources` | KAP, TCMB (EVDS weekly series + announcements), BDDK, Resmî Gazete, Bloomberg HT / Dünya / AA headlines, not served (`sync_news_feed.py`, migration 0063) | 2026-12-24 → · weekdays hourly | one row per headline (`has_time=0` when the source gives a date only) / one row per source with its last answer. Lives only in D1: no staging copy, no R2 snapshot |
 | `regulation_rule_reads` | TCMB rule releases (Turkish) → DeepSeek extraction + gate failures + the parser's reading (`extract_regulation_rules.py --store`, migration 0062) | daily (`refresh-news-daily.yml`), only new or changed releases | one row per release. A **model-set figure can reach `/regulation`** here, by this lane's choice: only where the parser has none and the reading passed every gate (literal number, continuity, shape), and marked as a model reading; where both read a figure the page shows the parser's and marks agreement or flags the disagreement (Telegram alert) |
 | `bank_audit_balance_sheet` (assets / liabilities / off-balance) | BRSA quarterly PDFs | 2022-Q1 → 2026-Q3 | per-bank |
 | `bank_audit_profit_loss` | BRSA quarterly PDFs | same | per-bank |
@@ -119,6 +120,8 @@ rule or absent-to-zero substitution was needed.
 | `bank_audit_deposit_insurance_full` | Minted from the DOCUMENT layer by `scripts/build_deposit_insurance_full.py` — the fourteenth graduated lane, fifth from the notes | **built 2026-08-21: 476 filings / 2,833 rows (10 instances refused), local `data/bank_audit_tables.db`, not D1** | Saving deposits covered by / exceeding the deposit-insurance limit: saving TL / FX / other, foreign-branch and off-shore deposits under a foreign insurer, commercial rows where printed (30), total where printed (283) × (covered, exceeding) × (current, prior). Column order read off the labels — HSBC prints period-major under a year header row, which was the bulk of the 67 → 10 refusals. Gate: a printed total must equal Σ rows in every column; 193 instances carry `total_check='not_printed'` because the regulator's template has no total row. Roles cover 97.3% of value-bearing rows; the rest are wrap tails whose head the capture left outside the grid **Re-minted 2026-08-21: 486 filings / 2,893 rows, refusals 10 → 0, roles 99.6%.** **Updated 2026-08-21: a block opening on a year row (AKBNK) and the participation banks' "Turkish Lira / Foreign currency accounts" rows — 577 filings / 21 banks / 3,339 rows, 0 refused, roles 99.7%.** |
 | `bank_audit_deposit_maturity_full` | Minted from the DOCUMENT layer by `scripts/build_deposit_maturity_full.py` — the fifteenth graduated lane, sixth from the notes, and the largest by an order of magnitude | **built 2026-08-21: 689 filings / 2,106 instances / 275,639 rows (157 instances refused; 133 blocks with no readable band header unminted), local `data/bank_audit_tables.db`, not D1** | Deposits by type × maturity band, LONG (row_role × band → amount), plus the same-shaped interest-paid-on-deposits matrix; `measure` = balance (935 instances) / interest_expense (738) / unknown (433, heading kept), decided with `period_label` by the grand total against the narrow BS deposits line or P&L deposit-interest line — current filing, prior year-end, or prior year's same quarter. Gate: total = Σ bands on ≥90% of rows and the grand total, tolerance scaled to the declared unit. Bands cover 98.8% of value cells, roles 90.0% of value-bearing rows. Capture lessons: header fragments park in dead columns between the live ones, one cell names two bands (`Vadesiz İhbarlı`, `3-6 Ay 6 Ay-1 Yıl`), matrices break across blocks at page ends (a continuation block inherits the model), and some banks print an unlabelled prior-period total column (found by which layout adds up). The Section-4 maturity-gap table wears the same columns and is excluded by vocabulary **Re-minted 2026-08-21: 2,111 instances / 275,970 rows; roles 90.0 → 92.4%, bands 98.8 → 99.1%, anchored 942 balance / 745 interest.** **+ the participation banks' template (2026-08-21): current and participation accounts × real persons / other × TL / FC with their institution and bank sub-rows, bands demand / ≤1m / ≤3m / ≤6m / ≤9m / ≤1y / 1y+ / accumulating read in the regulation's order — 1,476 instances; the lane now covers 32 of 38 banks (the six left take no deposits), 938 filings / 467,594 rows, 1,342 instances anchored to the BS funds-collected / deposits line.**  **Audited 2026-08-22**: the matrix's grand total meets the balance sheet's deposits line on **all but 2 of the filings compared** (ICBCT 2023Q1 and ZIRAAT 2026Q1, both inside 0.2%) — the strongest confirmation any lane has, and it covers the largest one |
 | `bank_audit_section4_matrix_full` | Minted from the DOCUMENT layer by `scripts/build_section4_matrix_full.py` — the sixteenth graduated lane, three families in one table | **built 2026-08-21: 1,072 filings / 4,473 instances / 529,101 rows (278 instances refused), local `data/bank_audit_tables.db`, not D1** | The Section-4 risk tables on one row template, LONG (row_role × band → amount): `liquidity_gap` 1,613 instances (demand … 5y+, unallocated), `repricing` 1,186 (≤1m … 5y+, non-interest-bearing), `fx_position` 1,674 (EUR, USD, other FC), current and prior. Cross-lane: total assets per bucket equal the narrow `bank_audit_repricing` on 96.4% of 1,034 instances, per currency the narrow `bank_audit_fx_position` on 99.8% of 1,445, and the liquidity gap's total assets the balance sheet on 92.9% of 476 — the two narrow lanes now have a wide auditor. Roles on 87.7% of value-bearing rows at first mint; the rest were wrap tails whose head the capture left outside the grid — fixed 2026-08-21 in the document layer (`inline` rows + `absorb_inline`) and re-minted (see the 2026-08-21 re-mint numbers below). `fold()` now folds circumflexed vowels (Kâr, Resmî), which every registry lane inherits **Re-minted 2026-08-21: 4,479 instances / 529,917 rows, roles 87.7 → 92.7%, anchors unchanged (96.4 / 99.8 / 92.9%).**  **A stray split fragment was hiding whole tables, 2026-08-22**: ALNTF's repricing header reads `['1 Aya Kadar', '1-3 Ay', '3-12 ay', 5.0, '1-5 yıl 5 Yıl ve Üzeri', 'Faizsiz', 'Toplam']` — the "5" of "5 Yıl" split into a column of its own — and that lone float disqualified the whole row as a header, so the band vocabulary never reached the family test and the CURRENT table was dropped for the prior one beside it. Every quarter of 2025 then carried December 2024's 11,429,617 where the narrow lane has 16,677,889 / 14,360,541 / 15,723,278 / 19,541,331. `band_matrix.is_header_row` now tolerates a small integer fragment among the words (twice as many words as numbers, each number integral and ≤ 12). Instances **repricing 1,186 → 1,308, liquidity_gap 1,619 → 1,759**, 96 more agreeing repricing rows at a flat 96.1%, and the lane reaches 569,702 rows  **And the family was read from words both matrices print, 2026-08-22**: HALKB's capture truncated "Non-bearing interest" to "interest" and "5 years and over" to "over", so its repricing table matched nothing under its own name and fell to liquidity_gap on "1-5 years" — a band BOTH print. AKTIF's survives as `["itibarıyla) aya", "", "", "", "yıl ve", "", ""]`, naming no family at all. Each time the prior-period copy beside it became the only repricing instance: 3,022,219,724 for HALKB's 4,028,954,890 and 49,018,578 for AKTIF's 65,778,856. The words that name ONE matrix are now tried first, and a block naming none is read by shape — repricing prints six bands and a total, the liquidity gap seven and a total. Instances **repricing 1,308 → 1,507, liquidity_gap 1,759 → 1,761**; repricing anchor 96.1% → **96.5%** and the liquidity gap's total assets vs the narrow balance sheet 92.8% → **98.7%**. The check itself was comparing one of seven buckets — the narrow lane stores codes (`lt_1m`, `1_3m`, …) and every needle was written for the printed Turkish, so only `non_sensitive` matched through "NON". With all seven compared the indictments read 110 → **14**, the last of it two ODEA filings. The final piece was AKTIF's own caption: "(Yeniden fiyatlandırmaya kalan süreler itibarıyla)" — literally "by remaining repricing period" — sits in a header row's LABEL, and the family text was built from header CELLS only, so the loose `5 YIL` needle in the heading claimed the block for liquidity_gap first. Header labels count now, and the caption words lead the strict repricing pattern: instances 1,507 → **1,606**, anchor 96.5% → **97.1%**  **And the column borrow only looked backwards, 2026-08-22**: a block whose own header is unreadable takes the columns of the nearest block of the same family, but only from EARLIER ones — so the block that got dropped was always the FIRST of a family, which is the current-period one. ODEA prints its current repricing table on page 58 with the labels shredded to `["gerektiği nazım hesap", "zaman önlem kalemlerinin", …]` and the prior on page 59 with a readable header, so both 2022Q3 and 2022Q4 reported the prior 55,466,005 against 68,996,849 and 63,745,557. The borrow now reaches in either direction, nearest first. Repricing indictments **14 → 0** — the bucket is empty |
+| *(files)* statements and footnotes with verdicts | `scripts/graduations/build_note_dataset.py`, every report since 2022 in Actions by `build-report-dataset.yml` (Salim approved one run to R2, 2026-12-31); design in [AUDIT_REPORT_TABLES.md](AUDIT_REPORT_TABLES.md) | **built 2026-12-31; R2 `state/report-tables/` only: no D1 table, nothing on the site** | 1,208 of the 1,221 reports since 2022Q1 (the others are named in `report_filings_unread`), solo and consolidated, participation banks included: 3.4 million non-zero figures in 172 table layouts, 86.5% `proven`, 13.1% `read`, 0.4% `doubtful`; about a quarter of the printed numbers stand outside the layout, kept as printed with a subject. 0.24% of planted errors stay `proven` |
+| *(files)* all footnote tables | `scripts/graduations/build_note_tables.py` over the capture ledger and the PDF; reader `src/audit_reports/note_tables.py` | **built 2026-12-31, NOT published: no D1 table, no R2 object, no workflow, nothing on the site** | One JSON per filing: 156 known tables (89 from the reporting form, the rest learned from the filings, participation fund tables included) plus the bank's other tables as printed. Measured on 19 deposit and development banks' 2025Q4 solo reports: 84% of the figures in TBB's workbook found, 98.2% of those equal; on 23 reports of 2022–2026 never used while building it 85% and 98.3%. With the 26 lanes below 93% are found. TBB is only the answer key of that test, never an input. Nine participation banks: 65–104 tables each; their 2025Q4 figures equal the prior-period columns of the 2026Q3 reports in 91% of 3,272 cases, most of the rest being the funds table the banks later reclassified. Status A/B (heading confirmed, totals hold or none to test) is the publishable part; C is held back |
 | *(report)* graduated lanes | `scripts/report_graduated_lanes.py` — coverage across all wide lanes | **run 2026-08-21: 26 lanes, 1,420,775 rows** | Coverage of the 1,095 filings: Section-4 matrices 97.7%, risk group 90.7%, RWA 83.2%, TL/FC notes 79.9%, capital 79.7%, two-period notes 65.3%, deposits by maturity 61.3% (23 of 38 banks — the participation banks' "funds collected" rows and 133 unreadable headers are the gap), … sector 23.0%, stage movement 9.4% (the row-wise shape is rare). The Pillar 3 lanes (CR1/2/4/5, NSFR) cover 9–10 periods by the document's own cadence. Per-bank matrix in `docs/knowledge/2026-08-21-graduated-lanes-readiness.md` (internal) |
 | *(audit)* narrow vs wide | `scripts/audit_narrow_vs_wide.py` — the graduated lanes turned on the narrow ones | **run 2026-08-21 (second pass, after the inline re-mint): 1,764 narrow rows indicted** | `bank_audit_loans_by_sector` 1,563 cells (the wide stage/ECL table passes the sector hierarchy, the narrow lane has no identity), `bank_audit_liquidity.lcr_total` 31, `.nsfr` 6, `bank_audit_capital` 15, `bank_audit_repricing` 18 buckets, `bank_audit_npl_movement` 6 cells across all ten movement columns plus 8 closing sums (EMLAK, a perimeter gap), `bank_audit_fx_position` 0; and the narrow statement lines behind the breakdown notes — interest on securities 53, interest from banks 36, securities issued 14, interest on borrowings 11, interest on loans 2, cash & CBRT 1 (a gated note total that meets no narrow line; filings with no narrow line at all are a gap, not counted). Full list in `docs/knowledge/2026-08-21-narrow-vs-wide-repair-list.md` (internal). Repairing the narrow rows — or serving the wide figure where the two disagree — is the open follow-up |
 | `bank_audit_sector_full` | Minted from the DOCUMENT layer by `scripts/build_sector_full.py` — the seventeenth graduated lane, five families on one sector template | **built 2026-08-22: 291 filings / 34 banks / 149,409 rows, local `data/bank_audit_tables.db`, not D1** | Sector × column, LONG: `stage_ecl` 221 instances, `loans_currency` 194, `risk_profile` 134 (17 exposure classes + TL/FC/total), `two_period` 43, `npl_provisions` 34. Mint gate: agriculture / industry / services = Σ their items and total = Σ groups. Sector on 97.1% of value-bearing rows. Cross-lane: the gated `stage_ecl` cells equal the narrow `bank_audit_loans_by_sector` on 80.6% of 6,222 cells (78.1% of filings at ≥90%) — the narrow lane has no identity of its own, so the disagreements are its repair list. Unread: the risk profile whose column labels are all "Alacaklar" and whose numeric header row the capture dropped (the CR1-by-sector and 8-column variants too) **Re-minted 2026-08-21: 643 instances / 108,271 rows, refusals 223 → 206; narrow agreement 75.4% of 6,753 cells.** **Updated 2026-08-21: numbered row labels ("1.1 Çiftçilik") stripped and the 20-column risk profile read by the regulator's position when its labels are all "Alacaklar" — risk_profile 143 → 205 instances, 705 instances / 133,884 rows. Coverage stays at ~350 filings: the sector template is Pillar 3 semi-annual content, bounded by the document.** **Widened 2026-08-22: 253 → 291 filings** (loans_currency 169 → 223) — QNBFB and VAKBN print TL / (%) / FC / (%) twice with a dead column between the pairs, live in a fifth of the rows because the capture parks stray cells there; the column model now retries on a half-of-the-rows reading when the quarter reading matches no family shape. Of the 346 partitions that print a sector table at all, 291 are minted  **Fixed 2026-08-22**: a block that prints the sector list twice holds the current table and then last year's (AKTIF page 53). Stored as one instance both copies were labelled 'current', and a blank current cell fell through to the prior copy's figure; the list is now split where it starts over and the second copy is `prior`. The narrow-lane comparison in `audit_narrow_vs_wide.py` was itself wrong in the same place — it kept the LAST row for a sector where the note prints the loan table and the non-cash one together — and reported 1,686 disagreements that were mostly its own; 1,686 → 472, and the whole repair list halves from 2,251 to 1,037  **Then 2026-08-22**: ING prints the sector note in the same block as the risk-weight table above it, so the note's rows were read with that table's columns and the lane fell through to the next page's copy — which is the NON-CASH table, disagreeing with the narrow lane on every cell (agri_farming 11,231 against the narrow lane's 6,345, both internally consistent because they are different tables). The grid is now cut to the sector list where another table sits above it — three or more figure-bearing rows naming no sector — and ING reads page 47 like the narrow lane. Indictments 472 → 357, rows 145,204 → 146,979  **And 2026-08-22**: two more ways a table was filed as the stage/ECL note when it is not — TFKB's non-performing note prints receivables / provisions / write-offs, three columns, so it fell through to the stage branch (the NPL family now reads three as well as two and four), and ICBCT prints last year's copy first, which position alone called current (an instance is now labelled from the date it prints above itself). Sector indictments 1,686 → **43** across the session, and the whole repair list 2,251 → 608. The 43 that remain are VAKBN's cash-loan sector breakdown, which has no stage vocabulary at all to tell it apart — dropping the bare three-column fallback to catch it took the count to 316, because it also dropped the genuine stage tables whose header words the capture lost  **The last 43 close, 2026-08-22**: VAKBN's "Kredi alacaklarının sektörel kırılımı / Sektörlere Göre Kırılım Nakdi Krediler" is three columns wide and names no stage at all, so the bare three-column fallback claimed it and 17,521,436 of cash loans was stored where the narrow lane keeps 1,234,307 of stage-2. The fallback — and only the fallback — is now refused where the block's own title lines say cash loans: a block that NAMES a stage is still read however it is worded, which is what the earlier attempt (require stage words, indictments → 316) got wrong. Those title lines are read off the RAW grid, because `absorb_inline` merges them into the row below and the sector cut then drops what is left. Indictments **43 → 3** (one ZIRAAT sector line, ~3% apart), rows 146,979 → 146,916 |
@@ -1343,14 +1346,15 @@ The **weekly** bulletin numbers the same groups differently — see METRICS.md �
 Two independent ingestion lanes (separate staging DB + R2 snapshot +
 concurrency group), so audit failures can't stall the bulletin pipeline:
 
-- `.github/workflows/refresh-evds-daily.yml` — Sun–Fri 05:00 UTC. Polls EVDS daily/workday series only; slow-frequency EVDS and all unrelated loaders wait for Saturday. If SQLite is unchanged, D1 and R2 are untouched.
+- `.github/workflows/refresh-evds-daily.yml` — Sun–Fri 05:00 UTC. Polls EVDS daily/workday series and all of TÜİK (since 2026-12-31); slow-frequency EVDS and all unrelated loaders wait for Saturday. If SQLite is unchanged, D1 and R2 are untouched.
 - `.github/workflows/refresh-bddk-bulletins.yml` — 13:00 UTC on the first/last five days (monthly-only) + Fri 13:30/15:30 UTC (weekly-only). The redundant Sat 02:00 backstop is removed because `refresh-data.yml` follows at 03:00. This workflow now explicitly skips every non-BDDK loader and writes nothing on a byte-stable result.
 - `.github/workflows/refresh-data.yml` — Sat 03:00 UTC. Full catch-up: monthly + weekly BDDK + all EVDS frequencies + TBB/TKBB/KAP/TEFAS/Faaliyet. TBB, TKBB, TÜİK and KAP now preserve identical rows instead of refreshing their write timestamps, so the no-change gate can actually fire. It batches the changed rows and snapshot once; a quiet run has no D1/R2 write. *(Audit remains its own workflow.)*
 - `.github/workflows/backfill-tefas.yml` — manual dispatch only. Resumable ~5-year TEFAS history backfill (the API rejects start dates older than 5 years; 28-day windows, rate-limited ≈2–2.5 h; re-dispatch with the same `from` to resume — completed windows are skipped via `tefas_fetch_log`).
 - `.github/workflows/repair-loans-zeros.yml` — manual dispatch only, `dry_run=true` by default. Repairs the falsy-`or` zero loss in `loans` (see `scripts/repair_loans_zeros.py`): a reported 0 was discarded and stored NULL in the five `or`-chained columns. Re-derives from `raw_api_responses` (no re-fetch) — ~44k cells / ~30k rows measured. Idempotent: fills NULLs only, and refuses to overwrite a non-NULL value that disagrees with the raw JSON (that would be a different defect, and it reports rather than rewrites). Stamps `downloaded_at` on changed rows only so the D1 push stays scoped. Scraper fixed 2026-08-01 (`first_val`), guarded by `tests/test_bddk_api_scraper.py`.
 - `.github/workflows/backfill-nonbank.yml` — manual dispatch only. One-time historical backfill of the non-bank sector lane (leasing/factoring/financing) from `from_year` (default 2020 = banking-aggregate horizon) → now (~5–10 min). The incremental refresh rides the Saturday `refresh-data.yml` non-critical `update_nonbank.py` step; this workflow is only for the initial history load. Apply migration 0013 (via a `web/**` deploy) before dispatching.
+- `.github/workflows/refresh-news-feed.yml` — hourly on weekdays (dispatched by the web Worker's cron trigger, GitHub's own schedule being hours late) plus a daily 09:00 UTC run. `scripts/sync_news_feed.py` → `news_feed`, `news_feed_sources`. Own `news-feed` group; no snapshot.
 - `.github/workflows/refresh-presentations-weekly.yml` — Sat 06:00 UTC. `scripts/update_presentations.py` → `bank_earnings` (IR presentation decks) → D1 (`--only-tables=bank_earnings`). Bulletin lane (`bddk-pipeline` group), rides the shared snapshot. Tier-1 results filings instead ride the daily `refresh-news-daily.yml` (classified in `sync_news.py`). Apply migration 0015 (via a `web/**` deploy) before the first push.
-- `.github/workflows/refresh-transcripts-weekly.yml` — **Sat 07:00 UTC (scheduled 2026-12-14).** `scripts/update_transcripts.py` → `bank_call_transcripts` (earnings-call transcripts for the 8 listed banks that hold an English call) → D1 (`--only-tables=bank_call_transcripts`). Bulletin lane (`bddk-pipeline` group), rides the shared snapshot. The cron had been held back since the 2026-08-01 freeze (a new workflow is born enabled and `gh workflow disable` leaves no trace in git); with the freeze lifted, a scheduled run always pushes and a manual run pushes unless `push` is turned off. **Source outage (found 2026-12-20):** alphaspread has answered 403 to every bank since Aug 2026 (latest stored call 2026Q2) while the job stayed green; since 2026-12-20 the script exits 2 when the index is unreachable for half or more of the banks in scope, so the run goes red (and alerts) until a new source is wired. Alerts on failure. Inputs use an explicit `ALL`/`NONE` bank sentinel (a blank dispatch input arrives as the default, not empty).
+- `.github/workflows/refresh-transcripts-weekly.yml` — **manual dispatch only since 2026-12-26** (it ran Saturdays from 2026-12-14; the source refuses us, see below, so each run could only fail). `scripts/update_transcripts.py` → `bank_call_transcripts` (earnings-call transcripts for the 8 listed banks that hold an English call) → D1 (`--only-tables=bank_call_transcripts`). Bulletin lane (`bddk-pipeline` group), rides the shared snapshot. The cron had been held back since the 2026-08-01 freeze (a new workflow is born enabled and `gh workflow disable` leaves no trace in git); with the freeze lifted, a scheduled run always pushes and a manual run pushes unless `push` is turned off. **Source outage (found 2026-12-20):** alphaspread has answered 403 to every bank since Aug 2026 (latest stored call 2026Q2) while the job stayed green; since 2026-12-20 the script exits 2 when the index is unreachable for half or more of the banks in scope, so the run goes red (and alerts) until a new source is wired. Alerts on failure. Inputs use an explicit `ALL`/`NONE` bank sentinel (a blank dispatch input arrives as the default, not empty).
 - `.github/workflows/refresh-advertised-rates.yml` — Mon 06:00 UTC. `python -m src.rates.scraper` → `bank_advertised_rates` → D1 (`--only-tables=bank_advertised_rates`). Bulletin lane (`bddk-pipeline` group), rides the shared snapshot (re-gzips it explicitly — this lane doesn't run `refresh.py`, which is what VACUUMs+gzips for the other refresh workflows). Migration 0023 applies via the `web/**` deploy that ships it.
 - `.github/workflows/refresh-calendar.yml` — 1st of month 06:00 UTC. `python -m src.release_calendar.scraper` → `release_calendar` → D1 (`--only-tables=release_calendar`). Scrapes TCMB's published "MPC Meeting and Reports Calendar" (rate decisions + minutes + Inflation Report + Financial Stability Report). The web analysis pages no longer render release calendars (removed 2026-09-02); the table remains live for the app overview API and operational freshness checks. The lane retired the hand-typed `MPC_DATES` (now a derivation fallback, still guarded by `check_calendar_fresh.py`). `requests`+`lxml`, no browser — same `www.tcmb.gov.tr` host the news lane scrapes. Bulletin lane (`bddk-pipeline` group), re-gzips the snapshot explicitly. Migration 0025 applies via the `web/**` deploy that ships it.
 - `.github/workflows/refresh-audit.yml` — daily during earnings windows (Jan 20–all February, Mar 1–15, Apr/Jul/Oct 20 through the end of May/Aug/Nov since 2026-11-27) plus manual dispatch. It acquires and validates new PDFs (URL config, IR-page discovery, then BDDK's registry), extracts pending partitions immediately, rebuilds stages/validation/coverage locally, sends one registry-derived audit batch to D1, then uploads the snapshot. A no-change run stops before all writes. Own DB/snapshot/group remain `data/bank_audit.db`, `state/bank_audit.db.gz`, `bddk-audit`; targeted `/admin` re-extraction is unchanged.
@@ -1403,7 +1407,7 @@ on-balance-sheet FX lines, which change from slate to olive. Page layouts are
 unchanged. The home and sector page structures follow the 2026-12-10 redesign
 plan (live overview with a "Data as of" period, then chapters); the draft home
 in PR 109 was not merged. Contract: [web/DESIGN.md](../web/DESIGN.md).
-The mobile app takes the new colours; its type is unchanged.
+The mobile app took the new colours then, and the type and frame on 2026-12-25.
 
 **Front page and Asset Quality journey, direction A (2026-12-12).** `/` now
 leads with one computed finding (`web/app/lib/findings.ts`: streak, extreme,
@@ -1460,9 +1464,10 @@ Retire `overview` from `reads.ts` or bring the Read back. Sector pages do not
 take `?asof` yet.
 
 **Regions page (2026-12-11).** `/regions` ("Banking by province", in the
-Sector menu) reads `bddk_province_stats` (`web/app/lib/regions.ts`). Key
-indicators: İstanbul's share of loans and of deposits, provinces whose cash
-loans exceed deposits, domestic branch count. A province choropleth
+Sector menu) reads `bddk_province_stats` (`web/app/lib/regions.ts`). It opens
+on the front frame since 2026-12-26 (`lib/regions-measures.ts`): İstanbul's
+share of loans and of deposits, provinces whose cash loans exceed deposits,
+domestic branch count. A province choropleth
 (`RegionMap.tsx`) with eight measures (loans/deposits, loans and deposits per
 person, NPL ratio, 12-month loan growth, FX share, gold share, people per
 branch), five bank groups switched client-side, equal-count classes, the 100%
@@ -1543,6 +1548,26 @@ after the last move the other way; base = the rate just before it,
 rates (weekly new-business survey) are each compared with the policy move as
 a share, with a 100% line, beside a chart of every rate's change since the
 base. Nothing about the cycle is typed in.
+
+**Rates, Deposits, Liquidity and Market risk on the front frame (2026-12-26).**
+All four open with `EconomyFrame` (`lib/rates-measures.ts`,
+`lib/funding-detail-measures.ts`): a computed headline with its chart and a band of
+four or six measures, in place of the KPI card. Panels that only repeated those
+figures (period changes, movers, a second loan-to-deposit chart) are gone. `/rates`
+samples its daily series to the last day of each week (`weekSample`) so all six
+measures share a cadence. Two errors were corrected with it: the lira the central bank
+takes back was drawn 1,000 times too large on `/rates` (`TP.APIFON2.*` is in million
+TL), and the sign of net CBRT funding was read backwards in the prose of `/liquidity`
+and `/funding` (positive means the banks are short of lira; see METRICS.md).
+
+**List and text pages on the same opening (2026-12-26).** `/banks`, `/cross-bank`,
+`/ownership`, `/actions`, `/products`, `/regulation`, `/news`, `/pipeline` and the call
+transcripts open with `ListPage`, and `/data`, `/methodology`, `/about` and `/privacy` with
+`TextPage` (`components/front/ListFront.tsx`), so every public page now shares one frame.
+Their headlines are computed: the top-five asset share, the largest one-year gain in loan
+share, banks with a single owner, funding filings in the window, the policy rate and its
+last change. On `/actions` a bank's repeated act (a buyback files every trading day) takes
+one row with its earlier filings behind it (`groupActs`), and the act labels are translated.
 
 **Bilingual public UI (2026-08-31).**
 English/Turkish display copy, financial labels, deterministic reads, chart labels,
@@ -1682,15 +1707,28 @@ Three things worth knowing:
 ## Mobile app
 
 `mobile/` — Expo SDK 57 / React Native 0.86 / expo-router, iOS + Android.
-**Built and verified locally (typecheck, lint, token gate, Metro bundle all
-green); NOT submitted to either store.** Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
+On Google Play's closed testing track since 2026-07-31 (below); not on the App
+Store. Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 § Mobile app. Working notes: `mobile/CLAUDE.md`.
 
-Four tabs — **Overview** (the Desk brief: vitals, movers, transmission, flags,
-standings, ahead), **Banks** (searchable index → per-bank scorecard with a
-selectable charted metric, earnings quality, stages, franchise, KAP feed),
-**Economy** (12 EVDS series, one selectable chart), **News** (merged feed +
-the regulation briefing with its provenance line).
+**Redesigned onto the website's front frame (2026-12-25, version 1.1.0), in
+Turkish and English.** Four tabs: **Sector** (one computed finding with its
+chart, six measures that switch it, "Who moved?" by bank group, the other
+findings, coming releases), **Banks** (one ranking at a time: six measures,
+licence-group filter, order switch, search), **Economy** (eleven macro findings
+in four themes, any of which leads) and **News** (official lines by day, KAP or
+authorities; the regulation briefing has its own screen). A bank's screen opens
+on its strongest finding against its licence class, then every measure as a
+strip among those peers, loan stages, free provisions, network and disclosures.
+Findings, sentences, medians and ranks are the website's own, sent by
+`web/app/lib/app-findings.ts`. The old vitals, movers, transmission, flags and
+standings blocks are no longer drawn; the API still sends them because build 1
+reads them. The language follows the phone and can be switched on the Sector tab.
+Checked in a browser at 360 and 390 px, light and dark, both languages, online
+and offline, and on a phone on 2026-12-25 (TECNO POVA Curve 2, Android 16: cold
+start under a second, no crash; it found text cut at large text sizes, since fixed).
+`mobile-test-build.yml` (manual) builds an APK for trying it on a
+phone; testers on Play have had the redesign since 2026-12-26 (below).
 
 Served by `/api/app/v1` on the same Worker — a **private** wire format, kept
 apart from the public `/api/v1` series contract so the app can reshape screens
@@ -1705,19 +1743,22 @@ Three decisions worth not re-litigating:
 - **Stale-while-revalidate, with the staleness printed.** Cached payloads paint
   instantly on launch (the data moves monthly to quarterly, so yesterday's copy
   is not stale in any sense a reader cares about), and any figure not fetched
-  this session carries a `Cached · fetched Nh ago` line. A failed refresh keeps
+  this session carries a "Saved copy, N h ago" line. A failed refresh keeps
   the data on screen rather than blanking it.
 - **Single-series charts only** — see Known issues for the colorblind finding
   behind that.
 
-**Play Store: published to closed testing, gathering testers (2026-07-31).**
+**Play Store: published to closed testing (since 2026-07-31).**
 Runbook: `mobile/RELEASE.md`. Path is EAS Build (cloud) — `eas.json` ships
 `development` / `preview` / `production` profiles, production emitting an `.aab`
 and submitting to the **internal track as a draft**, never straight to public.
 
-Live state — package `app.carthago.mobile`, release `2 (1.0.0)`, closed track
-**Alpha**, 177 countries. Production is Inactive and stays that way until the
-12-testers-for-14-days gate clears.
+Live state — package `app.carthago.mobile`, release `3 (1.1.0)`, closed track
+**Alpha**, 178 countries. That is the redesign, out since 2026-12-26 with a new
+Turkish and English store listing; it replaced `2 (1.0.0)`. Production is
+Inactive; on that day the Console showed the 12-testers-for-14-days gate as
+cleared and let us apply, which has not been done. The account's trader status
+must be declared by February 2027 (`mobile/RELEASE.md`).
 
 - **Testers are admitted by Google Group**, `carthago-testers@googlegroups.com`,
   set to *anyone on the web can join*. It was originally an email list; that
@@ -2062,13 +2103,14 @@ page node as parked, not linked).
 The **Non-Bank** tab (`/non-bank`) covers the BDDK-supervised non-bank lenders
 that compete with bank credit — financial leasing, factoring, and financing
 companies — from the BDDK non-bank monthly bulletin (`nonbank_balance_sheet`).
-The **Overview** shows sector size over time + a per-sector snapshot; the
-**Share of Banking** sub-page (`/non-bank/share-of-banking`) answers "how much of
-banking business is done by non-banks" with three views — asset share, credit
-(disintermediation) share, and per-segment share of bank loans — all measured
-against the in-D1 banking aggregate (`balance_sheet`, code 10001), same-source
-and same-unit (both Million TL). At 2026-04 the three sectors are ≈2.9% of
-banking assets / ≈4.6% of system credit. VYŞ asset-management (a complement) and
+Both pages open on the front frame (`EconomyFrame`, 2026-12-26) with measures from
+`lib/non-bank-measures.ts`. The overview leads with total assets and shows size after
+inflation, real growth of the lending book and equity per sector. The
+**Share of Banking** sub-page (`/non-bank/share-of-banking`) gives the non-bank share of
+credit and assets, credit growth against the banks', and each sector's lending book as a
+percent of bank loans, all measured against the in-D1 banking aggregate (`balance_sheet`,
+code 10001), same-source and same-unit (both Million TL). A month one of the three
+sectors did not report has no total. VYŞ asset-management (a complement) and
 savings-finance (not in this bulletin) are out of scope; data layer
 `web/app/lib/non-bank.ts`. Reconciles to FKB published sector totals.
 
@@ -2268,10 +2310,11 @@ An **Inflation** sub-page (`/economy/inflation`) reproduces the Albaraka
 «Enflasyon» monthly report off **28 new TÜİK CPI (2025=100) + PPI (Yİ-ÜFE)
 series** (`inflation`/monthly): CPI/core-C/PPI KPIs + Şekil 1, core A/B/C/D
 table (m/m, cumulative, y/y, 12m-avg), Şekil 4/5 (clothing & electricity m/m),
-Şekil 2/3 CPI-group & PPI-sector m/m, and the monthly-history table. EVDS gaps
-flagged in-page: Şekil 2/3 weighted **contributions** (need TÜİK weights →
-shown as m/m) and the PPI **Main-Industrial-Groupings** table (TÜİK-Excel
-only). Two `economy.inflation_*` chart-specs.
+Şekil 2 the CPI groups' **contributions** to the annual and the monthly rate
+(TÜİK's own, `TUIK.CONTRIB.CPI_*`, since 2026-12-31) with each group's m/m
+beneath, Şekil 3 PPI-sector m/m, and the monthly-history table. The PPI
+**Main-Industrial-Groupings** table is TÜİK-Excel only. Four
+`economy.inflation_*` chart-specs.
 
 A **TÜİK direct-detail lane** (`src/tuik/`, run by `update_tuik.py` as a
 non-critical step in `refresh.py`/the EVDS workflow) fills part of those gaps
@@ -2283,8 +2326,17 @@ download via the veriportali cookie-session theme tree (the verified recipe is
 in METRICS §14 + the `reference_tuik_data_access` memory); values match the
 reports exactly. Pages gate the new charts on data presence (`hasTuik`/`hasMig`)
 so they appear once CI populates D1. Still on the EVDS fallback: GDP q/q SA line,
-calendar-adjusted production, and exact Şekil 2/3 contributions (TÜİK's
-contribution table is a lagged single-month snapshot). Two `economy.*` specs.
+calendar-adjusted production, and PPI contributions (Şekil 3). Two `economy.*`
+specs.
+Since 2026-12-31 **38 macro series come from TÜİK's keyed SDMX service** instead
+of EVDS: CPI and its 13 groups, core A to D, 14 domestic PPI series, three labour
+series, industrial production and the two unit-value indices.
+`update_tuik_series.py` writes them under their EVDS codes and reads EVDS beside
+them: it fills a month TÜİK did not answer for and never overrules it
+(`src/tuik/official.choose`). The same step stores how much each main group added
+to monthly and annual CPI (`TUIK.CONTRIB.CPI_*`, from January 2026). GDP, export
+and import values and the BEC groups are not in the service and stay where they were.
+`probe-tuik-sdmx.yml` (manual, read-only) prints what else the service holds.
 
 A **Foreign Trade** sub-page (`/economy/foreign-trade`) reproduces the Albaraka
 «Dış Ticaret Dengesi» report off **11 new EVDS customs-trade series**
@@ -2298,24 +2350,24 @@ reproduced): the «Çekirdek Denge» core line (Albaraka-internal, doesn't
 reconcile) and the HS-chapter «Fasıl» tables (TÜİK dynamic-DB only — not in EVDS
 or the TÜİK theme-tree Excel).
 
-A **Digital** tab (`/digital`) surfaces the TBB quarterly digital/internet/mobile
-banking statistics (`tbb_digital_stats`, sector-wide): channel adoption (active
-mobile vs internet customers; mobile-only/both/internet-only usage), quarterly
-money-transfer volume (₺ trn) & count and bill-payment count split internet vs
-mobile, and demographics of active individual digital customers (gender + age).
-Data layer `web/app/lib/digital.ts` pins verified full-history series by their
-`(channel, segment, section, unit, metric_slug)` key. See [METRICS.md](METRICS.md) §13.
-Two **Participation banks** sections add the TKBB side (`tkbb_digital_stats` /
-`tkbb_acquisition_stats`, data layer `web/app/lib/tkbb.ts`): active digital
-customers with the participation share of the combined total, a mobile-only-share
-comparison vs TBB, transaction volume by channel, and remote-vs-branch
-acquisition with a remote-share comparison. Province-level active customers are
-ingested but not yet charted (no choropleth component).
+A **Digital** tab (`/digital`, redesigned 2026-12-25) covers TBB's quarterly
+digital-banking statistics (`tbb_digital_stats`), the monthly acquisition counts
+(`tbb_acquisition_stats`) and their TKBB counterparts. It uses the economy
+pages' front frame (`EconomyFrame` with its own registry, `digital-measures.ts`):
+one computed finding with its chart, six measures to switch between, then six
+sections: channels, what goes through the phone, loans, new customers, who uses
+it, participation banks. Four collapsed tables at the end carry the quarterly
+and monthly figures, age shares and participation customers by province. Lira
+growth is given after inflation. The page takes no `asof`. Definitions, the
+stored-unit trap and what is left out on purpose: [METRICS.md](METRICS.md) §13.
 
-A **Funds** tab (`/funds`) surfaces TEFAS fund-market sector aggregates: AUM by
-fund type (mutual / pension / ETF, ₺ trn) with a CPI-deflated index, mutual-fund
-AUM by category (the money-market & hedge-fund boom), AUM-weighted portfolio
-allocation, investor-account counts, and the latest top-15 funds per type. Time
+A **Funds** tab (`/funds`, on the front frame since 2026-12-26) surfaces TEFAS
+fund-market aggregates. Six measures open it (`lib/funds-measures.ts`): fund assets,
+real growth, the money-market share, the deposit-and-repo share of portfolios, investor
+accounts, number of funds. The body has assets by fund type after inflation, mutual
+funds by category and portfolio mix (shares, with a year-apart table), investors, and
+the ten largest mutual funds, with the top 15 of each type in collapsed tables. TEFAS
+reports no investor count for ETFs: the stored 0 is shown as not reported. Time
 series sample the month-end trading day; GYF/GSYF (not daily-priced) are
 excluded from trends. Data layer `web/app/lib/funds.ts`. See
 [METRICS.md](METRICS.md) §15.
@@ -2452,26 +2504,24 @@ A qualitative-data layer feeds four tabs from the `news_items` table
   its own "Payment licences" tab. PDF-only acts have no readable issuer, so for
   them the title is the only evidence. Per-bank KAP disclosures surface on each
   bank's page.
-- **/news** (Sector Press) — banking-sector *journalism* aggregated from TR
-  financial-media RSS feeds (Bloomberg HT, Dünya, Ekonomim, AA, NTV) via
-  `src/news/sources/press.py`, keyword-filtered to banking-relevant items
-  (`source='press'`). Feed list is hand-edited in `data/news/press_feeds.json`.
-  Only headline + link + snippet are stored (no full body); cards link out.
-  Removing a feed there purges its stored items on the next cron (a one-time
-  manual D1 delete clears what was already pushed). Hürriyet was dropped — its
-  RSS froze a stale Oct-2024 block.
-- **/news/google** (Google News) — the long tail of regional/trade outlets, via
-  topic-scoped Google News *search* RSS feeds (`src/news/sources/google_news.py`,
-  `source='google_news'`; topics in `data/news/google_news_topics.json`). Reuses
-  the press banking-relevance filter; publisher names come from the RSS
-  `<source url>` tag, and outlets already on /news are skipped (no duplicates).
-  Google News links are `news.google.com` redirect tokens — resolved to real
-  publisher URLs via the `googlenewsdecoder` library, **serially and only for
-  new items** (Google 429s parallel/volume decoding). `news_items` is the decode
-  cache: a stable id from the RSS `<guid>` means each run only decodes the
-  handful of new items (capped by `--google-max-decode`, default 60), so the
-  rate-limit never bites; a decode failure keeps the still-clickable google link
-  and retries next run.
+- **/news** — the headline feed (`news_feed`, migration 0063; built 2026-12-24,
+  `src/news/feed/` + `scripts/sync_news_feed.py`, `refresh-news-feed.yml`). One
+  line per event with its time and source, linked to the original. Official
+  sources first: KAP (the banks' own filings minus the mechanical ones, plus
+  other companies' credit events: restructuring, konkordato, ratings, defaults;
+  rules in `kap_rules.py`), TCMB's weekly reserves and non-resident flows as
+  fixed-template lines from EVDS, TCMB / BDDK announcements, Resmî Gazete banking
+  acts. Press headlines (Bloomberg HT, Dünya, AA; `data/news/press_feeds.json`)
+  are **collected and never served** (Salim, 2026-12-24): the papers' terms ask
+  for permission. They stay in `news_feed` as `source='press'`, headline + link,
+  for our own use. `newsFeed()` leaves them out of every page and the mobile API;
+  `bot-sql.ts` hides them, and the historical press rows of `news_items`, from
+  the public Telegram bot. Ekonomim and NTV were dropped the same day.
+  No model writes or picks a line. `news_feed_sources` holds when each source
+  last answered; the page prints the last check and names a source that has gone
+  quiet. Filters are component state, not URL parameters (crawl cost).
+  The bank pages' "In the news" block and the mobile API read the same query.
+  /news/google redirects here.
 - **/actions** — the banks' own **KAP filings** (`source='kap'`), **classified by
   the act each records** rather than shown reverse-chronologically. Replaces the old
   `/earnings` (a link directory) and `/disclosures` (a raw feed, 27% of it
@@ -2489,20 +2539,19 @@ A qualitative-data layer feeds four tabs from the `news_items` table
   amount/ISIN/maturity/coupon fields live on the detail form, `body_text` is empty), so
   the page **counts acts; it does not measure them**. Same items still surface on
   `/banks/[ticker]` via `news_item_banks`.
-- **Per-bank tagging** (`news_item_banks`, migration 0018) — a sync_news
-  post-step (`src/news/bank_tagger.py`, pure-local like the earnings
-  classifier) matches every press/google item's title+summary against a
-  hand-curated alias map (`data/news/bank_aliases.json`, 31 canonical
-  tickers) and writes one junction row per article × bank — Yahoo-Finance
-  style per-ticker news, deterministic regex, no LLM. Turkish collision
-  traps are encoded as match modes: prefix aliases catch agglutinative
-  suffixes ("garanti bankas" → Bankası'nın) while word-bounded aliases stop
-  "teb"→tebliğ, "ing"→İngiltere, "yapı kredi"→yapı kredisi; matching is
-  dotless-ı-folded so ASCII caps ("ING", "GARANTI") still hit. The full
-  corpus is retagged every run (alias edits apply retroactively; removals
-  propagate via the `d1_pending_deletes` outbox). Surfaces as an
-  "In the News" section on `/banks/[ticker]` (`pressNewsByBank`) and bank
-  chips on /news + /news/google cards.
+- **Per-bank tagging** — `src/news/bank_tagger.py` matches a press headline and
+  its summary against a hand-curated alias map (`data/news/bank_aliases.json`,
+  every bank on the site), deterministic regex, no LLM; the tickers are stored on the
+  `news_feed` row (`bank_tickers`). KAP lines take the filer. Turkish collision
+  traps are encoded as match modes: prefix aliases catch agglutinative suffixes
+  ("garanti bankas" → Bankası'nın) while word-bounded aliases stop "teb"→tebliğ,
+  "ing"→İngiltere, "yapı kredi"→yapı kredisi; matching is dotless-ı-folded so
+  ASCII caps ("ING", "GARANTI") still hit. An alias edit applies to new lines
+  only. `news_item_banks` (migration 0018) and the `press` / `google_news` rows
+  of `news_items` are history: nothing writes them since 2026-12-24.
+- **Google News** (`source='google_news'`) was removed on
+  2026-12-24: its links stopped resolving to publishers (0 of 60 in every run
+  since 29 Oct 2026) and the feed is licensed for personal use only.
 
 A separate **earnings lane** (`bank_earnings` table, migration 0015,
 `src/earnings/`) feeds the **"Results season"** section of **/actions** (the
@@ -2582,12 +2631,31 @@ reader at `/banks/[ticker]/calls/[period]`.
 
 ## Known issues / pending work
 
-- **TÜİK's domestic PPI Main Industrial Groupings table is missing (found
-  2026-12-10).** The "(2003=100)" table `update_tuik.py` reads is no longer in
-  TÜİK's theme tree; only the archive and the non-domestic index remain. The
-  ingest skips it and exits non-zero, so the `TUIK.PPI.MIG_*` series stop at
-  their last stored month until the table's new name (likely a rebased index)
-  is found and the pattern in `scripts/update_tuik.py` updated.
+- **⚠️ EVDS serves wrong foreign trade totals (since 2026-12-24).** Under the
+  imports code `TP.ITHALATBEC.9999` it answers another series for the whole
+  history, and `TP.IHRACATBEC.9999` for October 2024 holds the "other goods"
+  figure (0.26 instead of 23.47 USD bn). The three goods groups are right. The
+  two totals now come from TÜİK's own bulletin as `TUIK.TRADE.EXPORTS` and
+  `TUIK.TRADE.IMPORTS`, checked on every read against TÜİK's annual totals. The
+  EVDS totals are no longer fetched; their rows stay in `evds_series`, wrong.
+- **⚠️ EVDS holds old industrial production figures for 12 months (found
+  2026-12-31).** `TP.TSANAYMT2021.BCD` differs from TÜİK in March, June, October
+  and December 2021 and in eight months of 2022, by up to 0.47%. TÜİK's Excel
+  and its web service agree with each other. The series is read from TÜİK since
+  the same day; the log of every refresh still counts the 12 months.
+- **⚠️ No source for new earnings calls.** alphaspread.com refuses automated
+  reading (403 for every bank since August 2026), so the newest stored call is
+  2026Q2 and the weekly job is manual only. A replacement source is open;
+  Garanti BBVA publishes its own webcast transcripts as PDF.
+
+- **✅ EVDS renamed 17 series codes (found and moved 2026-12-24).** The labour
+  series (`TP.TIG03/06/08`) answered HTTP 400 from the 2026-11-28 run and the
+  domestic PPI family (14 `TP.TUFE1YI.*` codes) from 2026-12-19. They are now
+  `TP.MEA.TOPLAM.TIG03/06/08` and `TP.YURTICIUFE.*` (general index `.BE36`),
+  still 2003=100. Scraper, pages and chart specs all read the new codes. PPI
+  equals the old history month by month; labour differs only by TÜİK's usual
+  seasonal-adjustment revisions (at most 11 thousand people, 0.1 point). The old
+  codes' rows stay in `evds_series`, frozen at September and November 2026.
 
 - **✅ An invalid R2 object no longer freezes a partition (2026-08-06).**
   `exists(key)` was read as "acquired". TSKB's 2026Q2 KAP notification — 14

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<!--
+  Play Store feature graphic, 1024x500, in the app's own face and colours.
+  Render: open with ?l=tr or ?l=en in a 1024x500 browser window and screenshot it
+  (feature-graphic-tr.png, feature-graphic-en.png). The face is read from
+  mobile/node_modules, so run `npm ci` first. The line is the sector NPL ratio,
+  monthly, Oct 2023 to Oct 2026, from /api/app/v1/overview: a real series, no
+  figure printed, so the picture does not go out of date with the next bulletin.
+-->
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: F; font-weight: 600; src: url(../../node_modules/@expo-google-fonts/familjen-grotesk/600SemiBold/FamiljenGrotesk_600SemiBold.ttf); }
+  @font-face { font-family: F; font-weight: 400; src: url(../../node_modules/@expo-google-fonts/familjen-grotesk/400Regular/FamiljenGrotesk_400Regular.ttf); }
+  body { margin: 0; width: 1024px; height: 500px; background: #fff; color: #10131a; font-family: F; position: relative; overflow: hidden; }
+  header { position: absolute; left: 64px; top: 58px; display: flex; align-items: center; gap: 16px; font-size: 40px; font-weight: 600; letter-spacing: -.02em; }
+  img { width: 58px; height: 58px; }
+  h1 { position: absolute; left: 64px; top: 142px; margin: 0; width: 560px; font-size: 54px; line-height: 1.08; font-weight: 600; letter-spacing: -.025em; }
+  p { position: absolute; left: 64px; top: 384px; margin: 0; width: 420px; font-size: 24px; line-height: 1.35; color: #4e5562; }
+  svg { position: absolute; left: 0; top: 0; }
+</style>
+<svg width="1024" height="500"></svg>
+<header><img src="../../../scripts/brand/carthago-mark.png" alt="">Carthago</header>
+<h1></h1>
+<p></p>
+<script>
+  const T = {
+    tr: ["Bankacılık sektörünü bulgularıyla okuyun", "BDDK, TCMB ve bankaların denetimli raporlarından"],
+    en: ["Read Türkiye’s banking sector finding by finding", "From BDDK, TCMB and banks’ audited reports"],
+  }[new URLSearchParams(location.search).get("l") === "en" ? "en" : "tr"];
+  document.querySelector("h1").textContent = T[0];
+  document.querySelector("p").textContent = T[1];
+  const v = [1.536, 1.513, 1.601, 1.599, 1.545, 1.492, 1.516, 1.523, 1.526, 1.681, 1.687, 1.711, 1.769, 1.802, 1.781, 1.871, 1.926, 1.934, 2.029, 2.087, 2.115, 2.182, 2.216, 2.286, 2.386, 2.425, 2.474, 2.565, 2.594, 2.623, 2.649, 2.69, 2.772, 2.862, 2.921, 3.054, 3.237];
+  const x0 = 540, x1 = 984, y0 = 446, y1 = 96, lo = Math.min(...v), hi = Math.max(...v);
+  const at = v.map((n, i) => [x0 + (i / (v.length - 1)) * (x1 - x0), y0 - ((n - lo) / (hi - lo)) * (y0 - y1)]);
+  const run = at[v.length - 23], end = at.at(-1);
+  document.querySelector("svg").innerHTML =
+    `<rect x="${run[0]}" y="0" width="${1024 - run[0]}" height="500" fill="#2236d4" opacity=".07"/>` +
+    `<path d="M${at.map((p) => p.map((n) => n.toFixed(1)).join(" ")).join("L")}" fill="none" stroke="#2236d4" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>` +
+    `<circle cx="${end[0]}" cy="${end[1]}" r="12" fill="#2236d4" stroke="#fff" stroke-width="4"/>`;
+</script>

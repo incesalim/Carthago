@@ -308,7 +308,7 @@ export default async function FundingPage({ searchParams }: { searchParams: Prom
             decimals={0}
             zeroLine
             title={tx("Net CBRT funding")}
-            description={tx("Above zero, the system has a TL surplus placed at the CBRT; below zero, banks borrow the shortfall from the CBRT. ₺ bn, daily.")}
+            description={tx("Lira the CBRT lends to banks minus the lira it takes back. Above zero, banks borrow a shortfall; below zero, they hold spare lira. ₺ bn, daily.")}
             height={320}
             mode="trend"
           />

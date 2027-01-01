@@ -22,8 +22,8 @@ import { ApiError, get } from "./client";
 import { readCache, writeCache } from "./cache";
 import { useCompatibility } from "./compatibility";
 
-/** Cached payloads older than this are still SHOWN, but the screen says so. */
-export const STALE_AFTER_MS = 6 * 60 * 60 * 1000; // 6h
+/** Coming back to the app re-reads a screen only when its copy is older than this. */
+const REREAD_AFTER_MS = 30 * 60 * 1000;
 
 export interface Resource<T> {
   data: T | null;
@@ -38,7 +38,7 @@ export interface Resource<T> {
 }
 
 export function useResource<T>(path: string): Resource<T> {
-  const { online, recheck } = useCompatibility();
+  const { online, epoch, recheck } = useCompatibility();
   const [dataPath, setDataPath] = useState(path);
   const [data, setData] = useState<T | null>(null);
   const [cachedAt, setCachedAt] = useState<number | null>(null);
@@ -120,6 +120,11 @@ export function useResource<T>(path: string): Resource<T> {
       inflight.current?.abort();
     };
   }, [path, load]);
+
+  useEffect(() => {
+    const at = lastFetchedAt.current;
+    if (at != null && Date.now() - at > REREAD_AFTER_MS) void load(false);
+  }, [epoch, load]);
 
   const refresh = useCallback(() => void load(true), [load]);
 

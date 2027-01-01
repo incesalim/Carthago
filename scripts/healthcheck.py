@@ -59,7 +59,13 @@ THRESHOLDS = [
     # genuine publishing break, which `downloaded_at` never could. 120h survives
     # a normal long weekend.
     ("evds", "EVDS rates/FX", 120),
-    ("news", "News", 48),
+    # 120h, not the 48h it carried while press feeds landed here: since
+    # 2026-12-24 news_items holds official documents only and unchanged rows are
+    # not re-stamped, so a long weekend without a filing is normal.
+    ("news", "News", 120),
+    # The /news headline lane stamps checked_at on every run, news or not. The
+    # thinnest stretch is the weekend, one run a day.
+    ("news_feed", "News feed", 36),
     # Checked on the latest DATA date (not downloaded_at, which refreshes even
     # when TEFAS publishes nothing) so publishing breaks are caught. 240h, not
     # the 120h it carried until 2026-11-27. That limit was written for a daily
@@ -93,6 +99,7 @@ SQL = (
     "(SELECT MAX(downloaded_at) FROM weekly_series) AS weekly,"
     "(SELECT MAX(period_date) FROM evds_series) AS evds,"
     "(SELECT MAX(fetched_at) FROM news_items) AS news,"
+    "(SELECT MAX(checked_at) FROM news_feed_sources) AS news_feed,"
     "(SELECT MAX(date) FROM tefas_manager_daily) AS tefas,"
     "(SELECT MAX(extracted_at) FROM bank_audit_extractions) AS audit,"
     "(SELECT COUNT(*) FROM bank_audit_extractions WHERE success=0) AS audit_failed"
@@ -562,6 +569,26 @@ def d1_spend_problem(used: int | None = None) -> str | None:
             f"campaign pushes are being refused until it rolls over")
 
 
+# --- the hourly news trigger -----------------------------------------------------
+
+NEWS_TRIGGER_HOURS = 3
+
+
+def news_trigger_problem(checked_at: str | None, now: datetime | None = None) -> str | None:
+    """The news feed's hourly runs are started by the web Worker's cron trigger.
+    If that stops, the workflow's own daily run keeps the 36h limit green while
+    the page falls most of a day behind, so ask on a weekday inside the hourly
+    window (05:35-17:35 UTC) whether a run happened in the last few hours."""
+    now = now or datetime.now(timezone.utc)
+    if not checked_at or now.weekday() > 4 or not 9 <= now.hour < 18:
+        return None
+    age = (now - datetime.fromisoformat(checked_at)).total_seconds() / 3600
+    if age <= NEWS_TRIGGER_HOURS:
+        return None
+    return (f"News feed: last run {age:.0f}h ago on a weekday; the web Worker's hourly "
+            "trigger is not starting refresh-news-feed.yml (GITHUB_DISPATCH_TOKEN expired?)")
+
+
 def main() -> int:
     try:
         row = query_d1()
@@ -591,6 +618,10 @@ def main() -> int:
             problems.append(f"{label}: no data")
         elif age > max_age:
             problems.append(f"{label}: stale ({age / 24:.1f}d old, limit {max_age // 24}d)")
+
+    trigger = news_trigger_problem(row.get("news_feed"))
+    if trigger:
+        problems.append(trigger)
 
     failed = row.get("audit_failed") or 0
     if failed > AUDIT_FAILED_ALERT:

@@ -1,9 +1,5 @@
 import {
-  SectorReport,
-  SectorHeader,
   SectorContents,
-  SectorMetrics,
-  SectorOpening,
   SectorGrid,
   SectorPanel,
   SectorSection,
@@ -62,25 +58,14 @@ import {
 } from "@/app/lib/reserves";
 import {
   ChartRow,
-  Compare,
-  Levels,
-  Movers,
-  SecHead,
   Transmission,
-  Vital,
-  Vitals,
-  type CompareRow,
-  type MoverRow,
   type TransmissionItem,
 } from "@/app/components/desk";
 import {
   lastVal,
   latestByGroup,
-  monthLabel,
   signedPp,
-  windowExtremes,
 } from "@/app/lib/desk";
-import { LDR_WEEKLY_TL } from "@/app/lib/ldr";
 import { VERBS, bandsFor, direction, firstClaim } from "@/app/lib/prose";
 import { GlobalRangeSelector } from "@/app/components/range-context";
 import SectorTrend from "@/app/components/SectorTrend";
@@ -96,6 +81,12 @@ import Takeaway from "@/app/components/Takeaway";
 import { liquidityInsights } from "@/app/lib/insights";
 import { seriesFinding } from "@/app/lib/chart-findings";
 import { withLlmHeadline } from "@/app/lib/read-headlines";
+import { EconomyFrame, parseEconomy } from "@/app/components/front/EconomyFrame";
+import { LIQUIDITY_SPEC, frontPts } from "@/app/lib/funding-detail-measures";
+import { weekSample } from "@/app/lib/rates-measures";
+import { asLocale, type Pt } from "@/app/lib/findings";
+import fs from "@/app/components/front/front.module.css";
+import rs from "@/app/components/sector-report.module.css";
 import { createFormatters } from "@/app/lib/chart-format";
 
 export const dynamic = "force-dynamic";
@@ -157,41 +148,12 @@ function quarterLabel(p: string | null | undefined): string {
   return m ? `Q${Math.ceil(Number(m[2]) / 3)} ${m[1]}` : "latest quarter";
 }
 
-/** 'YYYY-MM-DD' → '03 Jul' — a weekly record needs its day, not just its month. */
-function weekLabel(p: string | null | undefined, withYear = false): string {
-  const m = p ? /^\d{4}-\d{2}-(\d{2})/.exec(p) : null;
-  return m ? `${m[1]} ${monthLabel(p, withYear)}` : monthLabel(p, withYear);
-}
-
-/** Value ~a year (364 d) before the latest point, paired by DATE not row offset. */
-function valYearAgoByDate(
-  s: { period: string; value: number | null }[],
-): number | null {
-  const last = s.at(-1)?.period;
-  if (!last) return null;
-  const d = new Date(last);
-  d.setUTCDate(d.getUTCDate() - 364);
-  const cut = d.toISOString().slice(0, 10);
-  for (let i = s.length - 1; i >= 0; i--) {
-    if (s[i].period <= cut) return s[i].value;
-  }
-  return null;
-}
-
-/** Trailing ~year of points (sparkline window for weekly/daily cadences). */
-function lastYearWindow<T extends { period: string }>(s: T[]): T[] {
-  const last = s.at(-1)?.period;
-  if (!last) return s;
-  const d = new Date(last);
-  d.setUTCDate(d.getUTCDate() - 364);
-  const cut = d.toISOString().slice(0, 10);
-  return s.filter((r) => r.period >= cut);
-}
-
-export default async function LiquidityPage({ searchParams }: { searchParams: Promise<{ asof?: string }> }) {
+export default async function LiquidityPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   // "Data as of": set the month for this request before anything is read.
   const asOf = await readAsOf(searchParams);
   const tx = await getText();
+  const l = asLocale(tx.locale);
+  const view = parseEconomy(await searchParams, LIQUIDITY_SPEC, asOf);
 
   const LOANS = { category: "krediler", item_id: "1.0.1" };
   const DEPOSITS = { category: "mevduat", item_id: "4.0.1" };
@@ -306,7 +268,6 @@ export default async function LiquidityPage({ searchParams }: { searchParams: Pr
   const nsfrS = liqRatios.filter((r) => r.bank_type_code === "NSFR");
   const tlLdrPub = tlLtd.filter((r) => r.bank_type_code === "PUBLIC");
   const tlLdrPriv = tlLtd.filter((r) => r.bank_type_code === "PRIVATE");
-  const dollSector = dollarization.filter((r) => r.bank_type_code === "SECTOR");
   const netFundingBn = netFunding.map((r) => ({
     period: r.period,
     value: r.value / 1000,
@@ -316,11 +277,8 @@ export default async function LiquidityPage({ searchParams }: { searchParams: Pr
   const nsfrNow = lastVal(nsfrS);
   const pubNow = lastVal(tlLdrPub);
   const privNow = lastVal(tlLdrPriv);
-  const dollNow = lastVal(dollSector);
   const fundNow = lastVal(netFundingBn);
 
-  const lcrFloor = lcrNow != null ? lcrNow - 100 : null; // regulatory floor 100%
-  const nsfrFloor = nsfrNow != null ? nsfrNow - 100 : null; // regulatory floor 100%
   const pubPrivGap =
     pubNow != null && privNow != null ? pubNow - privNow : null;
 
@@ -334,15 +292,8 @@ export default async function LiquidityPage({ searchParams }: { searchParams: Pr
     ownGrowth.length >= 2
       ? Math.max(...ownGrowth) - Math.min(...ownGrowth)
       : null;
-  const privRange = windowExtremes(tlLdrPriv, 52);
-  const dollYearAgo = valYearAgoByDate(dollSector);
-  const dollYoY =
-    dollNow != null && dollYearAgo != null ? dollNow - dollYearAgo : null;
 
   const auditQ = quarterLabel(lcrS.at(-1)?.period ?? liqRatios.at(-1)?.period);
-  // The page's cadence is WEEKLY (the bulletin + the CBRT balance sheet); the §4
-  // ratios are the one quarterly input, so the record line names both.
-  const recWeek = weekLabel(tlLtd.at(-1)?.period, true);
 
   // "The Read" — deterministic, computed from the same series the charts show.
   const read = liquidityInsights(
@@ -418,73 +369,6 @@ export default async function LiquidityPage({ searchParams }: { searchParams: Pr
   const fmtBn = (v: number | null) => (v == null ? "—" : `$${v.toFixed(1)}bn`);
   const fmtPct = (v: number | null, d = 1) =>
     v == null ? "—" : `${v.toFixed(d)}%`;
-
-  // ---- movers: the WEEKLY record only -------------------------------------
-  // Net CBRT funding is DAILY; putting it in this Δ column would mix cadences,
-  // so it goes to the transmission below, where its basis is stated.
-  const gross = (evds["TP.AB.TOPLAM"] ?? []).map((r) => ({
-    period: r.period_date,
-    value: r.value / 1000,
-  }));
-  const wk = (s: { value: number | null }[]) => ({
-    prev: s.at(-2)?.value ?? null,
-    curr: s.at(-1)?.value ?? null,
-  });
-  const moverRows: MoverRow[] = [
-    {
-      label: tx("{0} — public", { 0: LDR_WEEKLY_TL.label }),
-      ...wk(tlLdrPub),
-      fmt: (v) => `${v.toFixed(1)}%`,
-      deltaDecimals: 1,
-      good: "down",
-    },
-    {
-      label: tx("{0} — private", { 0: LDR_WEEKLY_TL.label }),
-      note:
-        privNow != null
-          ? tx("{0}pp from the 100% line", { 0: (100 - privNow).toFixed(1) })
-          : undefined,
-      ...wk(tlLdrPriv),
-      fmt: (v) => `${v.toFixed(1)}%`,
-      deltaDecimals: 1,
-      good: "down",
-    },
-    {
-      label: "FC share of deposits",
-      note: "the dollarization tell",
-      ...wk(dollSector),
-      good: "down",
-    },
-    {
-      label: "Gross reserves",
-      note: "USD bn",
-      ...wk(gross),
-      fmt: (v) => `$${v.toFixed(1)}`,
-      deltaDecimals: 1,
-      deltaUnit: "",
-      good: "up",
-    },
-    {
-      label: "Net reserves",
-      note: "derived · USD bn",
-      prev: buffer.at(-2)?.net ?? null,
-      curr: netNow,
-      fmt: (v) => `$${v.toFixed(1)}`,
-      deltaDecimals: 1,
-      deltaUnit: "",
-      good: "up",
-    },
-    {
-      label: "Net excl. swaps",
-      note: "the CBRT's own FX · USD bn",
-      prev: buffer.at(-2)?.own ?? null,
-      curr: ownNow,
-      fmt: (v) => `$${v.toFixed(1)}`,
-      deltaDecimals: 1,
-      deltaUnit: "",
-      good: "up",
-    },
-  ];
 
   // ---- the buffer → the system --------------------------------------------
   const transmission: TransmissionItem[] = [];
@@ -569,12 +453,12 @@ export default async function LiquidityPage({ searchParams }: { searchParams: Pr
   }
   if (fundNow != null) {
     transmission.push({
-      k: fundNow < 0 ? "TL deficit" : "TL surplus",
-      v: `₺${fundNow.toFixed(0)}`,
+      k: fundNow > 0 ? "TL deficit" : "TL surplus",
+      v: `₺${Math.abs(fundNow).toFixed(0)}`,
       unit: "bn · daily",
       effect: (
         <>
-          {fundNow < 0 ? (
+          {fundNow > 0 ? (
             <>
               {tx("The system is ")}
               <b>{tx("short of lira")}</b>
@@ -631,70 +515,26 @@ export default async function LiquidityPage({ searchParams }: { searchParams: Pr
     });
   }
 
-
   // ---- the two systems ----------------------------------------------------
   const fcPub = lastVal(fcLtd.filter((r) => r.bank_type_code === "PUBLIC"));
   const fcPriv = lastVal(fcLtd.filter((r) => r.bank_type_code === "PRIVATE"));
-  const dollPub = lastVal(
-    dollarization.filter((r) => r.bank_type_code === "PUBLIC"),
-  );
-  const dollPriv = lastVal(
-    dollarization.filter((r) => r.bank_type_code === "PRIVATE"),
-  );
-  const compareRows: CompareRow[] = [
-    { label: "TL loan / deposit (weekly)", a: pubNow, b: privNow },
-    { label: "FC loan / deposit (weekly)", a: fcPub, b: fcPriv },
-    { label: "FC share of deposits", a: dollPub, b: dollPriv },
-  ];
 
   const sectorAssessment = await withLlmHeadline("liquidity", read, tx.locale);
 
+  const front: Record<string, Pt[]> = {
+    private: frontPts(tlLdrPriv), state: frontPts(tlLdrPub), lcr: frontPts(lcrS), nsfr: frontPts(nsfrS),
+    cbrt: weekSample(netFundingBn), reserves: buffer.map((p) => ({ period: p.period, value: p.net })),
+  };
+
   return (
-    <SectorReport>
-      <SectorHeader asOf={asOf}
-        sector="liquidity"
-        record={
-          <>
-            {tx("Latest data: ")}
-            <b className="font-normal text-foreground">
-              {tx("week ending {0}", { 0: recWeek })}
-            </b>{" "}
-            · {tx(auditQ)}
-            {tx(" filings + weekly")}
-          </>
-        }
-        observations={[
-          {
-            cadence: "daily",
-            role: "current",
-            asOf: netFundingBn.at(-1)?.period,
-            basis: "TCMB system liquidity",
-          },
-          {
-            cadence: "weekly",
-            role: "current",
-            asOf: tlLdrPriv.at(-1)?.period,
-            window: "52w context",
-            basis: "BDDK TL funding",
-          },
-          {
-            cadence: "monthly",
-            role: "structure",
-            asOf: reer.at(-1)?.period_date,
-            window: "12m change",
-            basis: "TCMB real effective exchange rate",
-          },
-          {
-            cadence: "quarterly",
-            role: "audited",
-            asOf: auditQ,
-            basis: "BRSA LCR and NSFR filings",
-          },
-        ]}
-      />
+    <main>
+      <div className={fs.front} style={{ minHeight: 0 }}>
+        <EconomyFrame spec={LIQUIDITY_SPEC} series={front} l={l} view={view} />
+      </div>
+      <div data-sector-report data-chapter className={rs.report} style={{ minHeight: 0 }}>
       <SectorContents
+        front={[{ id: "front-headline", label: "Overview" }]}
         sections={[
-          { id: "overview", label: "Key indicators" },
           { id: "liquidity-ratios", label: "Liquidity ratios" },
           { id: "lira-funding", label: "Lira funding" },
           { id: "fx-funding", label: "FX liquidity" },
@@ -704,118 +544,6 @@ export default async function LiquidityPage({ searchParams }: { searchParams: Pr
         ]}
         controls={<GlobalRangeSelector compact />}
       />
-      <SectorOpening>
-        <SectorMetrics>
-          <Vital
-            label={tx("{0} — public", { 0: LDR_WEEKLY_TL.label })}
-            value={pubNow != null ? pubNow.toFixed(1) : "—"}
-            unit="%"
-            series={lastYearWindow(tlLdrPub)}
-            decimals={1}
-            note={
-              pubPrivGap != null ? (
-                <>
-                  {tx(
-                    pubPrivGap >= 0
-                      ? tx("{0}pp above", { 0: pubPrivGap.toFixed(1) })
-                      : tx("{0}pp below", {
-                          0: Math.abs(pubPrivGap).toFixed(1),
-                        }),
-                  )}{" "}
-                  {tx("private")}
-                </>
-              ) : undefined
-            }
-            observation={{
-              cadence: "weekly",
-              role: "current",
-              asOf: tlLdrPriv.at(-1)?.period,
-              window: "52w context",
-              basis: LDR_WEEKLY_TL.basis,
-            }}
-          />
-          <Vital
-            label={tx("{0} — private", { 0: LDR_WEEKLY_TL.label })}
-            value={privNow != null ? privNow.toFixed(1) : "—"}
-            unit="%"
-            series={lastYearWindow(tlLdrPriv)}
-            decimals={1}
-            note={
-              privRange ? (
-                <>
-                  {tx("52w range ")}
-                  {tx(privRange.min.toFixed(0))}–{tx(privRange.max.toFixed(0))}%
-                </>
-              ) : undefined
-            }
-            observation={{
-              cadence: "weekly",
-              role: "current",
-              asOf: tlLdrPriv.at(-1)?.period,
-              window: "52w context",
-              basis: LDR_WEEKLY_TL.basis,
-            }}
-          />
-          <Vital
-            label={tx("FC share of deposits")}
-            value={dollNow != null ? dollNow.toFixed(1) : "—"}
-            unit="%"
-            series={lastYearWindow(dollSector)}
-            decimals={1}
-            note={
-              dollYoY != null ? (
-                <>
-                  <b
-                    className={
-                      dollYoY <= 0
-                        ? "font-semibold text-positive"
-                        : "font-semibold text-negative"
-                    }
-                  >
-                    {tx(signedPp(dollYoY, 1))}
-                  </b>{" "}
-                  {tx("y/y")}{" "}
-                  <Link href="/deposits" className="font-semibold text-primary">
-                    {tx("Deposits")}
-                  </Link>
-                </>
-              ) : undefined
-            }
-            observation={{
-              cadence: "weekly",
-              role: "current",
-              asOf: tlLdrPriv.at(-1)?.period,
-              window: "52w context",
-              basis: LDR_WEEKLY_TL.basis,
-            }}
-          />
-          <Vital
-            label={tx("Net CBRT funding")}
-            value={fundNow != null ? fundNow.toFixed(0) : "—"}
-            unit={tx.locale === "tr" ? "milyar ₺" : "₺bn"}
-            series={lastYearWindow(netFundingBn)}
-            format="raw"
-            decimals={0}
-            note={
-              fundNow != null ? (
-                <>
-                  {tx(
-                    fundNow >= 0
-                      ? "The system has a TL surplus; banks place the excess at the CBRT."
-                      : "The system has a TL shortage; banks borrow from the CBRT.",
-                  )}
-                </>
-              ) : undefined
-            }
-            observation={{
-              cadence: "daily",
-              role: "current",
-              asOf: netFundingBn.at(-1)?.period,
-              basis: "TCMB net funding balance",
-            }}
-          />
-        </SectorMetrics>
-      </SectorOpening>
       <SectorSection
         id="liquidity-ratios"
         title={tx("Liquidity ratios")}
@@ -824,61 +552,6 @@ export default async function LiquidityPage({ searchParams }: { searchParams: Pr
           { 0: auditQ },
         )}
       >
-        <SecHead
-          title={tx("Regulatory buffers")}
-          meta={tx("audited quarterly · not a live weekly measure")}
-          className="mb-2.5 mt-6"
-        />
-        <Vitals cols={2}>
-          <Vital
-            label={tx("LCR")}
-            value={lcrNow != null ? lcrNow.toFixed(0) : "—"}
-            unit="%"
-            series={lcrS.slice(-13)}
-            decimals={0}
-            note={
-              lcrFloor != null ? (
-                <>
-                  <b
-                    className={
-                      lcrFloor >= 0
-                        ? "font-semibold text-positive"
-                        : "font-semibold text-negative"
-                    }
-                  >
-                    {tx(signedPp(lcrFloor, 0))}
-                  </b>{" "}
-                  {tx("vs the 100% floor · audited ")}
-                  {tx(auditQ)}
-                </>
-              ) : undefined
-            }
-          />
-          <Vital
-            label={tx("NSFR")}
-            value={nsfrNow != null ? nsfrNow.toFixed(0) : "—"}
-            unit="%"
-            series={nsfrS.slice(-13)}
-            decimals={0}
-            note={
-              nsfrFloor != null ? (
-                <>
-                  <b
-                    className={
-                      nsfrFloor >= 0
-                        ? "font-semibold text-positive"
-                        : "font-semibold text-negative"
-                    }
-                  >
-                    {tx(signedPp(nsfrFloor, 0))}
-                  </b>{" "}
-                  {tx("vs the 100% floor · audited ")}
-                  {tx(auditQ)}
-                </>
-              ) : undefined
-            }
-          />
-        </Vitals>
         <SectorGrid columns={2} ratio="balanced">
           <SectorTrend
             data={liqRatios.filter((row) => row.bank_type_code !== "LEV")}
@@ -989,9 +662,11 @@ export default async function LiquidityPage({ searchParams }: { searchParams: Pr
                   {tx("net cbrt funding, ₺ bn, daily · zero = neutral")}
                   <p className="mt-2 text-[14px] leading-relaxed">
                     {tx(
-                      fundNow != null && fundNow < 0
-                        ? "The system is short of lira — it funds the gap at the CBRT"
-                        : "Net CBRT funding",
+                      fundNow == null
+                        ? "Net CBRT funding"
+                        : fundNow > 0
+                          ? "The system is short of lira — it funds the gap at the CBRT"
+                          : "Banks hold spare lira, and the CBRT takes it back",
                     )}
                   </p>
                 </>
@@ -1015,36 +690,6 @@ export default async function LiquidityPage({ searchParams }: { searchParams: Pr
               }
             />
           </div>
-        </SectorGrid>
-        <SectorGrid columns={2} ratio="balanced">
-          <SectorPanel>
-            <SecHead
-              title={tx("Period changes")}
-              meta={tx("the weekly record · {0} → {1}", {
-                0: weekLabel(tlLdrPriv.at(-2)?.period),
-                1: weekLabel(tlLdrPriv.at(-1)?.period),
-              })}
-              className="mb-2.5"
-            />
-            <Movers
-              from={weekLabel(tlLdrPriv.at(-2)?.period).toUpperCase()}
-              to={weekLabel(tlLdrPriv.at(-1)?.period).toUpperCase()}
-              rows={moverRows}
-            />
-          </SectorPanel>
-          <SectorPanel>
-            <SecHead
-              title={tx("Public and private banks")}
-              meta={tx("public vs private · w/e {0}", { 0: recWeek })}
-              className="mb-2.5"
-            />
-            <Compare a="Public" b="Private" rows={compareRows} />
-            <p className="mt-4 text-[14px] leading-relaxed text-muted-foreground">
-              {tx(
-                "Public: state-owned banks. Private: domestic private and foreign-owned banks.",
-              )}
-            </p>
-          </SectorPanel>
         </SectorGrid>
         <SectorGrid columns={2} ratio="balanced">
           <SectorTrend
@@ -1262,16 +907,6 @@ export default async function LiquidityPage({ searchParams }: { searchParams: Pr
           "whose fx is it · derived from the tcmb analytical balance sheet",
         )}
       >
-        <SectorPanel>
-          <Levels
-            items={[
-              { k: "Gross reserves", v: fmtBn(grossNow) },
-              { k: "Net (derived)", v: fmtBn(netNow) },
-              { k: "Net excl. swaps", v: fmtBn(ownNow) },
-              { k: "Residents' FX + gold", v: fmtBn(hhTotal) },
-            ]}
-          />
-        </SectorPanel>
         <SectorGrid columns={2} ratio="wide-left">
           <ReserveBuffer
             data={buffer}
@@ -1451,6 +1086,7 @@ export default async function LiquidityPage({ searchParams }: { searchParams: Pr
       </SectorSection>
       <SectorDirectory sector="liquidity" asOf={asOf} />
       <SectorFooter />
-    </SectorReport>
+      </div>
+    </main>
   );
 }

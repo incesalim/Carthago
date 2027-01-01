@@ -4,7 +4,8 @@ A Python ingestion pipeline (BDDK bulletins, TCMB EVDS macro series, TBB/TKBB
 digital stats, per-bank BRSA audit-report PDFs) landing in Cloudflare D1 + R2,
 read by a Next.js dashboard on Cloudflare Workers (<https://carthago.app>) and an
 Expo native app. Everything scheduled runs in GitHub Actions — there is no server
-we own and no other scheduler.
+we own. One job, the hourly news feed, is started by the web Worker's cron trigger
+because GitHub's own schedule runs hours late; the work itself is still an Actions run.
 
 **Orientation:** [docs/SYSTEM_MAP.md](docs/SYSTEM_MAP.md) for the one-page mental
 model (data flow, domain catalog, script lifecycle) →

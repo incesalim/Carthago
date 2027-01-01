@@ -1,7 +1,7 @@
 {
   "_doc": [
     "Bank-name aliases for src/news/bank_tagger.py (per-ticker news tagging).",
-    "Keys = the canonical 31 bank tickers (data/banks/kap_company_map.json).",
+    "Keys = the site's bank tickers (data/banks/kap_company_map.json).",
     "Two match modes against Turkish-normalized (lowercased, I/İ-aware) text:",
     "  prefix — left word boundary only; the alias may grow a suffix, so",
     "           stems like 'garanti bankas' catch bankası/bankasının.",
@@ -10,8 +10,7 @@
     "           doesn't match yapı kredisi, 'türkiye finans' doesn't match",
     "           türkiye finansal. \\b still matches before an apostrophe,",
     "           so TEB'den / Yapı Kredi'nin work.",
-    "Hand-edited (like press_feeds.json); the daily cron retags ALL stored",
-    "press/google items on every run, so edits apply retroactively.",
+    "Hand-edited (like press_feeds.json); an edit applies to new headlines only.",
     "Keep src/news/bank_tagger.py DEFAULT_ALIASES in sync by hand."
   ],
   "banks": {
@@ -24,6 +23,13 @@
     "BURGAN": {"prefix": ["burgan"]},
     "DENIZ": {"prefix": ["denizbank"]},
     "EMLAK": {"word": ["emlak katılım"]},
+    "ENPARA": {"prefix": ["enpara"]},
+    "DUNYAK": {"word": ["dünya katılım"]},
+    "HAYATK": {"word": ["hayat finans"]},
+    "COLENDI": {"prefix": ["colendi bank"]},
+    "TOMK": {"word": ["hadi katılım", "tom katılım"]},
+    "ZIRAATD": {"word": ["ziraat dinamik"]},
+    "TAKAS": {"prefix": ["takasbank"]},
     "EXIM": {"prefix": ["eximbank", "ihracat kredi bankas"]},
     "FIBA": {"prefix": ["fibabanka"]},
     "GARAN": {"prefix": ["garanti bbva", "garanti bankas"]},

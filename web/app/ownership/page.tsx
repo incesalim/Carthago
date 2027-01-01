@@ -17,13 +17,11 @@ import OwnershipNetwork from "@/app/components/OwnershipNetwork";
 import { sectorOwnership } from "@/app/lib/kap";
 import { buildOwnershipGraph, trimLabel } from "@/app/lib/ownership-graph";
 import { bankSummaries } from "@/app/lib/audit";
-import { Vital } from "@/app/components/desk";
+import { ListPage } from "@/app/components/front/ListFront";
+import { nf } from "@/app/lib/chart-format";
 import {
   ReportDirectory,
-  ReportHeader,
   SectorFooter,
-  SectorMetrics,
-  SectorReport,
   SectorSection,
 } from "@/app/components/sector-report";
 import { monthLabel } from "@/app/lib/desk";
@@ -46,6 +44,7 @@ interface Props {
 
 export default async function OwnershipPage({ searchParams }: Props) {
   const tx = await getText();
+  const t = (en: string, tr: string) => (tx.locale === "tr" ? tr : en);
   const sp = await searchParams;
   const rows = await sectorOwnership();
   const graph = buildOwnershipGraph(rows);
@@ -61,7 +60,7 @@ export default async function OwnershipPage({ searchParams }: Props) {
     // keep {}
   }
 
-  // ---- the brief's computed vitals -----------------------------------------
+  // ---- the opening's figures -----------------------------------------
   const filed = graph.banks.filter((b) => b.holders.length + b.subs.length > 0);
   const hollow = graph.banks.length - filed.length;
   const totalSubs = graph.banks.reduce((n, b) => n + b.subs.length, 0);
@@ -83,17 +82,13 @@ export default async function OwnershipPage({ searchParams }: Props) {
   }
   const nameOf = (t: string) => graph.banks.find((b) => b.ticker === t)?.name ?? t;
 
-  // Largest single ≥5% holder stake + how many banks sit at 100% with one holder.
-  let maxStake: { pct: number; holder: string; bank: string } | null = null;
+  // Banks whose whole capital sits with one holder.
   let wholly = 0;
   for (const b of graph.banks) {
     let bankMax = 0;
     for (const h of b.holders) {
       if (h.isOther || h.ratioPct == null) continue;
       if (h.ratioPct > bankMax) bankMax = h.ratioPct;
-      if (!maxStake || h.ratioPct > maxStake.pct) {
-        maxStake = { pct: h.ratioPct, holder: h.label, bank: b.name };
-      }
     }
     if (bankMax >= 99.995) wholly++;
   }
@@ -106,62 +101,23 @@ export default async function OwnershipPage({ searchParams }: Props) {
   }
 
   return (
-    <SectorReport>
-      <ReportHeader
-        crumbs={[{ label: "Banks", href: "/banks" }, { label: "Ownership" }]}
-        title={tx("Ownership")}
-        description={tx("Who owns Türkiye's banks and what the banks own, from their KAP general information forms: shareholders with 5% or more, subsidiaries, and the stakes banks hold in each other.")}
-        record={tx("Latest filing {0} · read weekly", { 0: monthLabel(latestAsOf) })}
-        observations={[{ cadence: "weekly", asOf: monthLabel(latestAsOf), source: "KAP general information forms" }]}
-      />
-
-      <SectorMetrics>
-        <Vital
-          label={tx("Banks filing KAP forms")}
-          value={String(filed.length)}
-          note={tx(hollow === 1 ? "One more appears only through a stake held in it." : hollow > 1 ? tx("{0} more appear only through stakes held in them.", { 0: hollow }) : "Each bank's own fan is on its page.")}
-        />
-        <Vital
-          label={tx("Subsidiaries mapped")}
-          value={String(totalSubs)}
-          note={tx("From the subsidiary tables of {0} of {1} banks.", { 0: banksWithSubs, 1: filed.length })}
-        />
-        <Vital
-          label={tx("Shared entities")}
-          value={String(graph.sharedHolders.length)}
-          note={
-            topShared
-              ? tx("{0} alone links {1} banks.", { 0: trimLabel(topShared.label, 26), 1: topSharedBanks })
-              : "Entities held by two or more banks."
-          }
-        />
-        <Vital
-          label={tx("Cross-bank stakes")}
-          value={String(graph.bankEdges.length)}
-          note={
-            maxEdge
-              ? tx("Largest: {0} in {1}, {2}%.", { 0: nameOf(maxEdge.from), 1: nameOf(maxEdge.to), 2: maxEdge.pct.toFixed(1) })
-              : "Stakes one bank holds in another."
-          }
-        />
-        <Vital
-          label={tx("Foreign-owned banks")}
-          value={String(foreignOwned)}
-          note={tx("Deposit banks in BDDK's foreign-owned group.")}
-        />
-        <Vital
-          label={tx("Largest single stake")}
-          value={maxStake ? maxStake.pct.toFixed(1) : "—"}
-          unit="%"
-          note={
-            wholly > 0
-              ? tx("{0} banks are wholly owned by a single holder.", { 0: wholly })
-              : maxStake
-                ? `${trimLabel(maxStake.holder, 20)} in ${maxStake.bank}`
-                : "No shareholder rows extracted."
-          }
-        />
-      </SectorMetrics>
+    <ListPage
+      crumbs={[{ label: t("Banks", "Bankalar"), href: "/banks" }, { label: t("Ownership", "Ortaklık yapısı") }]}
+      name={t("Ownership", "Ortaklık yapısı")}
+      headline={wholly > 1
+        ? t(`${wholly} banks belong entirely to a single owner`, `${wholly} bankanın tamamı tek bir ortağa ait`)
+        : t("Who owns the banks", "Bankaların sahipleri")}
+      lede={t("Who owns Türkiye's banks and what the banks own, from their KAP general information forms: shareholders with 5% or more, subsidiaries, and the stakes banks hold in each other.", "Türkiye'deki bankaların sahipleri ve bankaların sahip oldukları, KAP genel bilgi formlarından: %5 ve üzeri ortaklar, iştirakler ve bankaların birbirindeki payları.")}
+      record={tx("Latest filing {0} · read weekly", { 0: monthLabel(latestAsOf) })}
+      cells={[
+        { label: t("Banks with a KAP form", "KAP formu olan bankalar"), value: String(filed.length), note: hollow > 0 ? t(`${hollow} more appear only through a stake held in them`, `${hollow} banka daha yalnızca kendisindeki bir pay üzerinden görünüyor`) : undefined },
+        { label: t("Subsidiaries", "Bağlı ortaklıklar"), value: String(totalSubs), note: t(`Listed by ${banksWithSubs} banks`, `${banksWithSubs} bankanın listelerinden`) },
+        { label: t("Shared entities", "Ortak kuruluşlar"), value: String(graph.sharedHolders.length), note: topShared ? t(`${trimLabel(topShared.label, 26)} alone links ${topSharedBanks} banks`, `${trimLabel(topShared.label, 26)} tek başına ${topSharedBanks} bankayı bağlıyor`) : undefined },
+        { label: t("Banks owning a bank", "Bankalar arası paylar"), value: String(graph.bankEdges.length), note: maxEdge ? t(`Largest: ${nameOf(maxEdge.from)} in ${nameOf(maxEdge.to)}, ${maxEdge.pct.toFixed(1)}%`, `En büyüğü ${nameOf(maxEdge.from)}, ${nameOf(maxEdge.to)} içinde %${nf(maxEdge.pct, 1, "tr-TR")}`) : undefined },
+        { label: t("Foreign-owned banks", "Yabancı sermayeli bankalar"), value: String(foreignOwned), note: t("Deposit banks in BDDK's foreign-owned group", "BDDK'nın yabancı sermayeli mevduat bankaları grubu") },
+        { label: t("Owned by one holder", "Tek ortaklı bankalar"), value: String(wholly), note: t("100% with a single shareholder", "Sermayesinin tamamı tek ortakta") },
+      ]}
+    >
 
       <SectorSection
         id="network"
@@ -188,6 +144,6 @@ export default async function OwnershipPage({ searchParams }: Props) {
       />
 
       <SectorFooter />
-    </SectorReport>
+    </ListPage>
   );
 }

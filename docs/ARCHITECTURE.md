@@ -84,12 +84,12 @@ ended hand-binding a new quarter bank by bank.
 | **TKBB participation digital** | `src/tkbb/` | Python — TKBB Veri Peteği (Turboard JSON API) → `tkbb_digital_stats`, `tkbb_acquisition_stats` |
 | **TEFAS fund market** | `src/tefas/` | Python — rate-limited tefas.gov.tr JSON client → per-day sector aggregates in `tefas_*` (per-fund rows not persisted) |
 | **KAP ownership** | `src/kap/` | Python — KAP Genel Bilgi Formu §5 + §7 → `kap_ownership` (weekly full replace) |
-| **News + regulations** | `src/news/` | Python — KAP / TCMB / BDDK / press / Google News → `news_items`; free-LLM clients (`free_llm.py`, `kimi.py`) for "The Read" + `regulation_briefings` |
+| **News + regulations** | `src/news/` | Python — KAP / TCMB / BDDK → `news_items`, headlines incl. press → `news_feed`; free-LLM clients (`free_llm.py`, `kimi.py`) for "The Read" + `regulation_briefings` |
 | **Earnings calendar** | `src/earnings/` | Python — KAP results filings + IR presentation decks → `bank_earnings` |
 | **Franchise (annual reports)** | `src/faaliyet/` | Python — Faaliyet Raporu PDFs → `faaliyet_franchise`, `faaliyet_extractions` |
 | **Non-bank lenders** | `src/nonbank/` | Python — BDDK non-bank monthly bulletin → `nonbank_balance_sheet` |
 | **Advertised rates** | `src/rates/` | Python — doviz.com (loans) + hangikredi (deposits) → `bank_advertised_rates`; the only **per-bank** rate source (EVDS/BDDK publish rates at sector level only) |
-| **TÜİK tables** | `src/tuik/` | Python — veriportali cookie-session → `.xls` downloads (series EVDS lacks) |
+| **TÜİK** | `src/tuik/` | Python — keyed SDMX service (CPI, core, domestic PPI, labour, industrial production, unit values, CPI contributions; EVDS is the check and the fallback) and veriportali `.xls` downloads (series EVDS lacks) |
 | **Audit-report extraction** | `src/audit_reports/` | **PyMuPDF (fitz) only** for every lane — pdfplumber was removed entirely on 2026-07-15 (the frozen BS/P&L `extractor.py`, `profiler.py`, and `src/faaliyet/extractor.py`, the last holdouts, moved to `_fitz_page_text`, a strict superset of the old pdfplumber layout-repair). `_fitz_page_text` is the single text reader; don't add another PDF engine. See `docs/AUDIT_EXTRACTION_GUIDE.md` |
 | **R2 wrapper** | `src/audit_reports/r2_storage.py` | boto3 against S3-compatible R2 |
 | **D1 sync** | `scripts/push_to_d1.py` | incremental push via wrangler. Audit lanes pass `--table-set audit` — the table list is derived from `src/audit_reports/registry.py`, never hand-written (a hand-written copy is what silently kept `bank_audit_fx_position`/`_repricing` out of D1) |
@@ -182,10 +182,12 @@ partition; an absent timestamp-window entry never proves that a partition is emp
 ### Daily — `.github/workflows/refresh-evds-daily.yml`
 Sun–Fri 05:00 UTC. Polls only EVDS series declared daily/workday, keeping FX,
 policy/funding rates and sterilization current within 24h. Weekly, monthly and
-quarterly EVDS series are polled by Saturday's full refresh. Every unrelated
+quarterly EVDS series are polled by Saturday's full refresh. TÜİK's series and
+tables are read here too, so a release does not wait for Saturday. Every unrelated
 `refresh.py` lane is explicitly skipped, and a byte-stable DB result skips the
 D1 push and R2 upload. A separate daily job, `refresh-news-daily.yml` (04:00 UTC),
-refreshes `news_items`.
+refreshes `news_items`; the /news headlines are their own light lane
+(`refresh-news-feed.yml`, hourly on weekdays, straight to D1 with no snapshot).
 
 ### BDDK bulletins — `.github/workflows/refresh-bddk-bulletins.yml`
 Isolated BDDK-only refresh (`--skip-evds`, no audit), split by schedule via
@@ -225,17 +227,17 @@ knows is running:
 | `refresh-advertised-rates.yml` | Mon 06:00 UTC | `python -m src.rates.scraper` → `bank_advertised_rates` (per-bank posted loan/deposit rates; the sources only expose "today", so history accretes forward) |
 | `refresh-calendar.yml` | 1st of month 06:00 UTC | `python -m src.release_calendar.scraper` → `release_calendar` (TCMB's published calendar — MPC decisions/minutes, Inflation Report, Financial Stability Report; feeds the Ahead strips, retires the hand-typed `MPC_DATES`) |
 | `refresh-presentations-weekly.yml` | Sat 06:00 UTC | `update_presentations.py` → `bank_earnings` (IR presentation decks) |
-| `refresh-transcripts-weekly.yml` | Sat 07:00 UTC | `update_transcripts.py` → `bank_call_transcripts` (earnings-call transcripts, 8 listed banks). Ships without a `schedule:` and with `push` defaulting to false — a posture from the 2026-08-01 write freeze; the freeze has lifted, and turning the cron/push on is a decision not yet taken |
+| `refresh-transcripts-weekly.yml` | manual | `update_transcripts.py` → `bank_call_transcripts` (earnings-call transcripts, 8 listed banks). The source has answered 403 since August 2026, so its Saturday schedule was removed on 2026-12-26 |
 | `summarize-regulations.yml` | Sun 06:00 UTC | `summarize_regulations.py` → `regulation_briefings` (weekly Kimi briefing; needs `KIMI_API_TOKEN`) |
 | `extract-regulation-rules.yml` | manual | `extract_regulation_rules.py --backtest` — DeepSeek reads TCMB rule releases, gated by `src/news/rule_extract.py`; report artifact only, no writes |
 | `generate-reads.yml` | Sun 07:30 UTC | `generate_read_headlines.py` → `read_headlines` (free-LLM rewrite of the one-sentence lead on each T1 tab; number-validated, and shown only while its `det_hash` matches the live page) |
 
-Nine more workflows are **manual dispatch only**. Eight exist to load or strengthen
+Ten more workflows are **manual dispatch only**. Nine exist to load or strengthen
 history, not to keep it fresh: `backfill-audit.yml`,
 `backfill-audit-source-capture.yml`, `backfill-document-capture.yml`,
-`build-note-summaries.yml`, `build-analyst-tables.yml`,
+`build-note-summaries.yml`, `build-analyst-tables.yml`, `build-report-dataset.yml`,
 `backfill-faaliyet.yml`,
-`backfill-nonbank.yml` and `backfill-tefas.yml`. The ninth,
+`backfill-nonbank.yml` and `backfill-tefas.yml`. The tenth,
 `repair-loans-zeros.yml`, is a one-time idempotent correction — it re-derives the
 zeros `_save_loans` discarded (falsy `or` chains turned every reported 0 into
 NULL) from the raw responses already on disk. Recipes in
@@ -288,6 +290,10 @@ goes to its own R2 object and its own
 local `data/bank_audit_capture.db`, never into the audit snapshot that every
 workflow downloads; only `bank_audit_document_manifest` — one row per filing —
 reaches D1.
+
+**`probe-tuik-sdmx.yml`** (dispatch-only) — prints what TÜİK's keyed SDMX
+service holds, beside EVDS, to the log, or rehearses the refresh step on a copy
+of the snapshot; writes nothing.
 
 **`measure-free-provision.yml`** (dispatch-only) — the same read-only posture,
 aimed at one extractor. It downloads every audit PDF from R2, re-runs
@@ -424,12 +430,12 @@ public API.
 | Endpoint | Screen | Reuses |
 |---|---|---|
 | `GET /api/app/v1` | launch handshake (`minSupportedClient`) | — (no D1 read on the launch path) |
-| `GET /api/app/v1/overview` | Overview | `metrics.ts`, `desk.ts`, `insights.ts`, `audit-ratios.ts`, `real-terms.ts`, `ahead-data.ts` |
+| `GET /api/app/v1/overview` | Overview | `metrics.ts`, `desk.ts`, `insights.ts`, `audit-ratios.ts`, `real-terms.ts`, `ahead-data.ts`; `front` block: `front-data.ts` + `findings.ts` via `app-findings.ts` |
 | — | *(no market tape)* | `market-ticker.ts` is deliberately **not** called here — Yahoo terms forbid redistribution, which a store listing makes formal. USD/TRY comes from EVDS `TP.DK.USD.A` instead. Website unaffected. |
 | `GET /api/app/v1/banks` | Banks index | `heatmap.ts`, `audit.ts`, `bank_names.ts` |
-| `GET /api/app/v1/banks/{ticker}` | Bank detail | `heatmap.ts`, `audit.ts`, `news.ts` |
-| `GET /api/app/v1/economy` | Economy | `economy.ts` |
-| `GET /api/app/v1/news` | News | `news.ts` |
+| `GET /api/app/v1/banks/{ticker}` | Bank detail | `heatmap.ts`, `audit.ts`, `news.ts`; `peers` block: `bank-overview.ts` + `bank-overview-copy.ts` via `app-findings.ts` |
+| `GET /api/app/v1/economy` | Economy | `economy.ts`; `findings` block: `macro.ts`, `budget.ts` via `app-findings.ts` |
+| `GET /api/app/v1/news` | News | `news-feed.ts`, `news.ts` (briefing) |
 
 Kill switch: `APP_API_DISABLED=1` on the Worker. **Separate** from
 `PUBLIC_API_DISABLED` on purpose — that one sheds third-party load in an
@@ -460,17 +466,24 @@ the two surfaces cannot print different values for the same metric. The client
 formats (`mobile/src/format.ts`) and writes copy around figures; it never makes
 them. A new number goes into `web/app/lib` first.
 
+### Builds
+
+Store builds come from EAS (`mobile/RELEASE.md`). `mobile-test-build.yml` is the
+manual lane for a phone test: `expo prebuild` plus Gradle on a GitHub runner, a
+separate package id, no Expo account and no secret.
+
 ### Deliberate divergences from the website
 
-- **Four tabs, not ~30 routes.** Overview / Banks / Economy / News. The depth
+- **Four tabs, not ~30 routes.** Sector / Banks / Economy / News. The depth
   routes (`/capital`, `/liquidity`, `/cross-bank`, `/regulation`, `/pipeline`)
   stay on the web, and each screen links out.
 - **The page is the screen.** On the website `card` is the white page and
   `background` the cool ground that workspaces sit on; on the phone `card` is
   the screen fill and `background` only separates grouped sections.
-- **Single-series charts only.** A multi-series line chart is unreadable at
-  390pt, and the website's relief — direct-labelled chart feet — has no room on
-  a phone. (The other original reason, a categorical ramp that failed the
+- **One subject per chart.** The ultramarine line is the measure; it is read
+  against at most one grey dashed line (inflation, or the peers' median with
+  their middle half). Bank groups are compared as dots, not as more lines.
+  Reading a period happens in a fixed row above the plot. (The other original reason, a categorical ramp that failed the
   colorblind check, was fixed by the 2026-11-30 palette; see PROJECT_STATE.md
   § Known issues.)
 - **Payloads are trimmed server-side.** Sparklines ship 13 points, metric trends

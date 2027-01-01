@@ -7,19 +7,21 @@
  * Recharts and a client bundle for 48 static points.
  */
 import { useText } from "@/i18n/use-text";
+import { createFormatters } from "@/app/lib/chart-format";
 import type { PolicyPoint } from "@/app/lib/regulation";
 
 const W = 620;
 const H = 190;
-const PAD = { l: 4, r: 46, t: 12, b: 20 };
+const PAD = { l: 4, r: 62, t: 18, b: 30 };
 
 export default function PolicyPath({ path, through }: { path: PolicyPoint[]; through: string }) {
   const tx = useText();
+  const pct = (v: number) => createFormatters(tx.locale).pct(v, v % 1 === 0 ? 0 : 1);
   if (path.length < 2) return null;
 
   const t0 = Date.parse(path[0].date);
   const t1 = Date.parse(through);
-  const lo = 5;
+  const lo = 0;
   const hi = Math.ceil(Math.max(...path.map((p) => p.rate)) / 10) * 10 + 2;
 
   const x = (iso: string) =>
@@ -45,21 +47,21 @@ export default function PolicyPath({ path, through }: { path: PolicyPoint[]; thr
   const years: number[] = [];
   for (let yr = new Date(t0).getUTCFullYear(); yr <= new Date(t1).getUTCFullYear(); yr++) years.push(yr);
 
-  const axis = "font-mono text-[11px] fill-faint";
+  const axis = "text-[13px] max-sm:text-[21px] fill-faint";
 
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
-      className="mt-2.5 block h-[190px] w-full overflow-visible"
+      className="mt-2.5 block h-[190px] max-sm:h-auto w-full overflow-visible"
       role="img"
       aria-label={tx("CBRT policy rate across {0} Committee decisions, from {1}% in {2} to {3}% today; peak {4}%, trough {5}%.", {0: path.length, 1: path[0].rate, 2: path[0].date.slice(0, 4), 3: last.rate, 4: peak.rate, 5: trough.rate})}
     >
       {gridValues.map((v) => (
         <g key={v}>
           <line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} stroke="var(--hair)" strokeWidth="1" />
-          <text x={W - PAD.r + 5} y={y(v) + 3} className={axis}>
-            {tx(v)}%
-          </text>
+          {Math.abs(y(v) - y(last.rate)) > 16 && <text x={W - PAD.r + 5} y={y(v) + 4} className={axis}>
+            {pct(v)}
+          </text>}
         </g>
       ))}
 
@@ -67,24 +69,24 @@ export default function PolicyPath({ path, through }: { path: PolicyPoint[]; thr
       <path d={line} fill="none" stroke="var(--data)" strokeWidth="1.6" strokeLinejoin="round" />
 
       {[
-        { p: peak, dy: -9, label: tx("{0}% peak", {0: peak.rate}) },
-        { p: trough, dy: 14, label: tx("{0}% trough", {0: trough.rate}) },
+        { p: peak, dy: -9, label: `${pct(peak.rate)} ${tx.locale === "tr" ? "zirve" : "peak"}` },
+        { p: trough, dy: 18, label: `${pct(trough.rate)} ${tx.locale === "tr" ? "dip" : "trough"}` },
       ].map(({ p, dy, label }) => (
         <g key={label}>
           <circle cx={x(p.date)} cy={y(p.rate)} r="2.6" fill="var(--data)" />
-          <text x={x(p.date)} y={y(p.rate) + dy} className="font-mono text-[11px] fill-muted-foreground" textAnchor="middle">
-            {tx(label)}
+          <text x={x(p.date)} y={y(p.rate) + dy} className="text-[13px] max-sm:text-[21px] fill-muted-foreground" textAnchor="middle">
+            {label}
           </text>
         </g>
       ))}
 
       <circle cx={x(last.date)} cy={y(last.rate)} r="3" fill="var(--data)" />
-      <text x={W - PAD.r + 5} y={y(last.rate) - 3} className="font-mono text-[10px] font-semibold fill-data">
-        {tx(last.rate)}%
+      <text x={W - PAD.r + 5} y={y(last.rate) + 4} className="text-[13px] max-sm:text-[21px] font-semibold fill-data">
+        {pct(last.rate)}
       </text>
 
       {years.map((yr) => (
-        <text key={yr} x={x(`${yr}-01-01`)} y={H - 5} className={axis} textAnchor="middle">
+        <text key={yr} x={Math.max(PAD.l, x(`${yr}-01-01`))} y={H - 5} className={axis} textAnchor={yr === years[0] ? "start" : "middle"}>
           {tx(yr)}
         </text>
       ))}

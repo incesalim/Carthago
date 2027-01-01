@@ -87,8 +87,8 @@ export function evaluateProfitabilitySignals(input: ProfitabilitySignalInputs): 
     "BDDK aylık sektör gelir tablosu ve mevduat bilançosu. Yılbaşından itibaren biriken tutarlar son 12 aya çevrilir (YBİ + geçen aralık − geçen yılın aynı ayı); mevduat ve özkaynak bakiyelerinde mevcut en fazla 13 gözlemin ortalaması kullanılır. Vadesiz mevduata faiz ödenmesi; hizmet maliyetlerini ve davranışsal tepkileri içermeyen örnek bir maliyet hesabıdır, tahmin değildir.",
   );
   const cpiSource = text(
-    "BDDK published annualized sector ROE and TCMB EVDS/TÜİK CPI (TP.TUKFIY2025.GENEL). Inflation is the arithmetic mean of 12 monthly year-on-year CPI rates; Fisher deflation is (1 + ROE)/(1 + CPI) − 1. The comparison uses the latest common observation month. Separately dated latest readings are retained as context.",
-    "BDDK'nın yayımladığı yıllıklandırılmış sektör özkaynak kârlılığı ve TCMB EVDS/TÜİK TÜFE serisi (TP.TUKFIY2025.GENEL). Enflasyon, 12 aylık yıllık TÜFE değişimlerinin aritmetik ortalamasıdır; Fisher düzeltmesi (1 + özkaynak kârlılığı)/(1 + TÜFE) − 1 biçimindedir. Karşılaştırma son ortak gözlem ayını kullanır. Serilerin son değerleri, kendi tarihleriyle ayrıca korunur.",
+    "BDDK published annualized sector ROE and TÜİK CPI (TP.TUKFIY2025.GENEL). Inflation is the arithmetic mean of 12 monthly year-on-year CPI rates; Fisher deflation is (1 + ROE)/(1 + CPI) − 1. The comparison uses the latest common observation month. Separately dated latest readings are retained as context.",
+    "BDDK'nın yayımladığı yıllıklandırılmış sektör özkaynak kârlılığı ve TÜİK TÜFE serisi (TP.TUKFIY2025.GENEL). Enflasyon, 12 aylık yıllık TÜFE değişimlerinin aritmetik ortalamasıdır; Fisher düzeltmesi (1 + özkaynak kârlılığı)/(1 + TÜFE) − 1 biçimindedir. Karşılaştırma son ortak gözlem ayını kullanır. Serilerin son değerleri, kendi tarihleriyle ayrıca korunur.",
   );
 
   return [

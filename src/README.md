@@ -17,7 +17,7 @@ tables; a thin CLI in `../scripts/` drives it. For the pipeline shape see
 | [`kap/`](kap/) | KAP ownership form | `update_kap_ownership.py` | `kap_ownership` |
 | [`tefas/`](tefas/) | TEFAS fund market | `update_tefas.py` | `tefas_*` |
 | [`tuik/`](tuik/) | TÜİK detail series | `update_tuik.py` | `evds_series` (`TUIK.*`) |
-| [`news/`](news/) | News feeds, regulation briefing, "The Read" | `sync_news.py`, `summarize_regulations.py`, `generate_read_headlines.py` | `news_items`, `news_item_banks`, `regulation_briefings`, `read_headlines` |
+| [`news/`](news/) | Headline feed, official news, regulation briefing, "The Read" | `sync_news_feed.py`, `sync_news.py`, `summarize_regulations.py`, `generate_read_headlines.py` | `news_feed`, `news_feed_sources`, `news_items`, `regulation_briefings`, `read_headlines` |
 | [`earnings/`](earnings/) | Results calendar + IR decks | `update_presentations.py` | `bank_earnings` |
 | [`transcripts/`](transcripts/) | Earnings-call transcripts | `update_transcripts.py` | `bank_call_transcripts` |
 | [`faaliyet/`](faaliyet/) | Annual-report franchise stats | `update_faaliyet.py` | `faaliyet_franchise`, `faaliyet_extractions` |

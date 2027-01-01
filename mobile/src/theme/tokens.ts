@@ -1,7 +1,6 @@
 /**
  * "Front Page" — the palette, ported from web/app/globals.css (2026-11-30).
- * The website moved to Familjen Grotesk at the same time; this app keeps its
- * own type families (below) until it is redesigned in its own right.
+ * The app moved onto the site's type family and frame on 2026-12-25.
  *
  * These hexes are COPIES, and copies drift. The rule that keeps them honest is
  * the same one web/DESIGN.md sets for chart-theme.ts: the token names here match
@@ -32,7 +31,7 @@ export interface Palette {
   border: string;
   /** Inner row hairlines — one step quieter than `border`. */
   hair: string;
-  /** Ultramarine. In this app: links and routes ONLY (see mobile/AGENTS.md). */
+  /** Ultramarine: what navigates (links, the active tab, the selected measure). */
   primary: string;
   primaryForeground: string;
   /** Chart hero ultramarine: lines, KPI figures, sparklines. */
@@ -87,24 +86,21 @@ export const dark: Palette = {
 };
 
 /**
- * Type scale. The Desk gets its hierarchy from weight and size in ONE family,
- * not from a second typeface — so this is a size ramp, not a set of styles.
- *
- * Sizes run larger than the website's. The site prints 8.5px mono captions,
- * which is legible at a laptop's viewing distance and illegible at arm's length
- * on a phone; the floor here is 11. Where the site's caption tracking was tuned
- * for 8.5px it is re-tuned, not copied.
+ * Type scale. One family; hierarchy comes from size and weight. The floor is 12
+ * (chart ticks, sources): nothing a reader needs is set smaller, and there are
+ * no spaced capitals anywhere.
  */
 export const type = {
-  display: 28,
-  title: 21,
-  heading: 16,
+  figure: 40,
+  headline: 28,
+  title: 22,
+  heading: 17,
   body: 15,
   small: 13,
-  caption: 11,
+  caption: 12,
 } as const;
 
-/** 4pt grid. The website's spacing is on a 4px grid too, so the rhythm carries. */
+/** 4pt grid, the website's. `gutter` is the page margin. */
 export const space = {
   xs: 4,
   sm: 8,
@@ -112,22 +108,19 @@ export const space = {
   lg: 16,
   xl: 24,
   xxl: 32,
+  gutter: 16,
 } as const;
 
-/** 8px — "document, not app-chrome", per the website's `--radius`. */
-export const radius = 8;
+export const radius = 10;
 
 /**
- * Font families, by the names expo-font registers them under in the root
- * layout. The layout holds the splash until they resolve, and hides it even if
- * they fail — a bare custom family name renders nothing on Android, so a failed
- * font load must not be able to produce a blank app.
+ * Familjen Grotesk, by the names expo-font registers in the root layout. It is
+ * the website's face, chosen there because it draws ₺ and every Turkish letter
+ * and keeps `.` `,` `%` narrow under tabular figures; the previous pair
+ * (Instrument Sans + Plex Mono) had no ₺ in the text face.
  */
 export const font = {
-  sans: "InstrumentSans_400Regular",
-  sansMedium: "InstrumentSans_500Medium",
-  sansSemibold: "InstrumentSans_600SemiBold",
-  /** Labels and EVERY figure — the Desk's rule, and the reason columns align. */
-  mono: "IBMPlexMono_400Regular",
-  monoMedium: "IBMPlexMono_500Medium",
+  regular: "FamiljenGrotesk_400Regular",
+  medium: "FamiljenGrotesk_500Medium",
+  semibold: "FamiljenGrotesk_600SemiBold",
 } as const;

@@ -18,6 +18,7 @@ from typing import NamedTuple
 # EVDS HTTP client lives alongside this file
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from src.scrapers import evds_client as evds  # noqa: E402
+from src.tuik.official import CODES as FROM_TUIK  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 DB = ROOT / "data" / "bddk_data.db"
@@ -178,10 +179,12 @@ SERIES: list[Series] = [
     # .BCD is the same "Toplam Sanayi" SA aggregate under its new code.
     Series("TP.TSANAYMT2021.BCD", "Industrial Production (SA, 2021=100)", "macro", evds.FREQ_MONTHLY),
 
-    # Labor market (TURKSTAT, seasonally adjusted, monthly)
-    Series("TP.TIG03", "Employed (thousand persons, SA)",        "macro", evds.FREQ_MONTHLY),
-    Series("TP.TIG06", "Labour Force Participation Rate (SA %)", "macro", evds.FREQ_MONTHLY),
-    Series("TP.TIG08", "Unemployment Rate (SA %)",               "macro", evds.FREQ_MONTHLY),
+    # Labor market (TURKSTAT, seasonally adjusted, monthly; bie_tisguc).
+    # Recoded 2026-12-24: TP.TIG03/06/08 answer 400 since late November. Same
+    # series: the shared months differ only by seasonal-adjustment revisions.
+    Series("TP.MEA.TOPLAM.TIG03", "Employed (thousand persons, SA)",        "macro", evds.FREQ_MONTHLY),
+    Series("TP.MEA.TOPLAM.TIG06", "Labour Force Participation Rate (SA %)", "macro", evds.FREQ_MONTHLY),
+    Series("TP.MEA.TOPLAM.TIG08", "Unemployment Rate (SA %)",               "macro", evds.FREQ_MONTHLY),
 
     # Balance of payments (CBRT, monthly, USD million)
     Series("TP.ODANA6.Q01", "Current Account (USD m)",        "macro", evds.FREQ_MONTHLY),
@@ -292,7 +295,7 @@ SERIES: list[Series] = [
     # and the Yİ-ÜFE (domestic PPI) NACE family. All monthly index levels;
     # the page derives m/m, y/y, cumulative-since-Dec, and 12m-avg (ratio of
     # trailing-12m index averages). NOTE: CPI 2025=100 levels ≈116–129 while
-    # the PPI TP.TUFE1YI.* family is still 2003-base (≈5454) — % derivations
+    # the PPI TP.YURTICIUFE.* family is still 2003-base (≈6077) — % derivations
     # are scale-invariant so this only matters for raw-level charts (none).
     # Şekil 2/3 plot weighted CONTRIBUTIONS (need TÜİK group weights, not in
     # EVDS) → the page shows m/m % per group instead. Verified to the report.
@@ -316,21 +319,23 @@ SERIES: list[Series] = [
     Series("TP.TUKFIY2025.11", "CPI 11 Restaurants & accommodation",      "inflation", evds.FREQ_MONTHLY),
     Series("TP.TUKFIY2025.12", "CPI 12 Insurance & financial services",   "inflation", evds.FREQ_MONTHLY),
     Series("TP.TUKFIY2025.13", "CPI 13 Personal care & misc",             "inflation", evds.FREQ_MONTHLY),
-    # Yİ-ÜFE (domestic PPI) — headline + NACE sub-sectors (2003-base)
-    Series("TP.TUFE1YI.T1",   "PPI Yİ-ÜFE General (domestic PPI)",        "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T118", "PPI Electricity, gas, steam & A/C",        "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T16",  "PPI Food products",                        "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T6",   "PPI Crude petroleum & natural gas",        "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T49",  "PPI Coke & refined petroleum",             "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T52",  "PPI Chemicals & chemical products",        "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T61",  "PPI Rubber & plastic products",            "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T64",  "PPI Other non-metallic mineral products",  "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T73",  "PPI Basic metals",                         "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T79",  "PPI Fabricated metal products",            "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T93",  "PPI Electrical equipment",                 "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T30",  "PPI Textiles",                             "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T28",  "PPI Tobacco products",                     "inflation", evds.FREQ_MONTHLY),
-    Series("TP.TUFE1YI.T114", "PPI Other manufactured goods",             "inflation", evds.FREQ_MONTHLY),
+    # Yİ-ÜFE (domestic PPI) — headline + NACE sub-sectors (2003-base; bie_yuiufe).
+    # Recoded 2026-12-24 from TP.TUFE1YI.* (400 since mid-December). Same index:
+    # each series equals its predecessor over 2018-01..2026-11.
+    Series("TP.YURTICIUFE.BE36", "PPI Yİ-ÜFE General (domestic PPI)",        "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.D35",  "PPI Electricity, gas, steam & A/C",        "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C10",  "PPI Food products",                        "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.B06",  "PPI Crude petroleum & natural gas",        "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C19",  "PPI Coke & refined petroleum",             "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C20",  "PPI Chemicals & chemical products",        "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C22",  "PPI Rubber & plastic products",            "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C23",  "PPI Other non-metallic mineral products",  "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C24",  "PPI Basic metals",                         "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C25",  "PPI Fabricated metal products",            "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C27",  "PPI Electrical equipment",                 "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C13",  "PPI Textiles",                             "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C12",  "PPI Tobacco products",                     "inflation", evds.FREQ_MONTHLY),
+    Series("TP.YURTICIUFE.C32",  "PPI Other manufactured goods",             "inflation", evds.FREQ_MONTHLY),
 
     # ------------------------------------------------------------------
     # Foreign trade (TÜİK customs, general trade system) — feeds the
@@ -340,8 +345,9 @@ SERIES: list[Series] = [
     # balance / coverage / terms-of-trade. Energy balance for Şekil 8 reuses
     # the already-ingested TP.HARICCARIACIK.K7. Verified to the report (Q2-22).
     # ------------------------------------------------------------------
-    Series("TP.IHRACATBEC.9999", "Exports, total (customs, USD k)",            "macro", evds.FREQ_MONTHLY),
-    Series("TP.ITHALATBEC.9999", "Imports, total (customs, USD k)",            "macro", evds.FREQ_MONTHLY),
+    # The two totals (.9999) are not here: since 2026-12-24 EVDS answers another
+    # series under the imports code. They come from TÜİK's own bulletin as
+    # TUIK.TRADE.EXPORTS / IMPORTS (src/tuik/parser.py, parse_foreign_trade).
     Series("TP.IHRACATBEC.1",    "Exports — Investment goods (BEC, USD k)",    "macro", evds.FREQ_MONTHLY),
     Series("TP.IHRACATBEC.2",    "Exports — Intermediate goods (BEC, USD k)",  "macro", evds.FREQ_MONTHLY),
     Series("TP.IHRACATBEC.3",    "Exports — Consumption goods (BEC, USD k)",   "macro", evds.FREQ_MONTHLY),
@@ -482,8 +488,9 @@ def fetch_one(s: Series, start: str = "01-01-2018") -> int:
     end = datetime.now().strftime("%d-%m-%Y")
     df = evds.fetch_series(s.code, start=start, end=end, frequency=s.freq)
     if df is None or df.empty:
-        print(f"  [warn] {s.code} ({s.label}): empty response")
-        return 0
+        # Every fetch asks for the history back to 2018, so nothing at all is
+        # a series that is gone, not a quiet week.
+        raise LookupError("empty response for the whole history")
 
     # The client returns columns ['date', 'value']
     rows: list[tuple] = []
@@ -537,12 +544,14 @@ def fetch_one(s: Series, start: str = "01-01-2018") -> int:
 
 
 def update_all(start: str = "01-01-2018",
-               frequencies: set[int] | None = None) -> dict[str, int]:
+               frequencies: set[int] | None = None,
+               failures: list[str] | None = None) -> dict[str, int]:
     """Fetch + upsert configured series in the requested cadence groups.
 
     Returns per-series counts of rows actually WRITTEN (not fetched) — a settled
     series reports 0 on a normal day, and that is the healthy reading. `-1` is a
-    failure. A run that writes 0 across the board means EVDS published nothing
+    failure, and each one is described in `failures` when a list is passed.
+    A run that writes 0 across the board means EVDS published nothing
     new, not that the scraper broke; freshness is judged on `MAX(period_date)`,
     see scripts/healthcheck.py."""
     conn = sqlite3.connect(str(DB))
@@ -551,7 +560,11 @@ def update_all(start: str = "01-01-2018",
     finally:
         conn.close()
 
-    selected = [s for s in SERIES if frequencies is None or s.freq in frequencies]
+    # TÜİK's own series keep their entry above (label, category) but are written
+    # by scripts/update_tuik_series.py. Two writers would undo each other weekly:
+    # EVDS holds older values for some months, and each swap bills in D1.
+    selected = [s for s in SERIES
+                if (frequencies is None or s.freq in frequencies) and s.code not in FROM_TUIK]
     counts: dict[str, int] = {}
     for s in selected:
         try:
@@ -560,6 +573,10 @@ def update_all(start: str = "01-01-2018",
             print(f"  [ok]  {s.code:24} {s.label:40} → {n} rows")
         except Exception as e:
             counts[s.code] = -1
+            if failures is not None:
+                status = getattr(getattr(e, "response", None), "status_code", None)
+                reason = f"HTTP {status}" if status else type(e).__name__
+                failures.append(f"EVDS {s.code} ({s.label}): {reason}")
             print(f"  [err] {s.code:24} {s.label:40} {type(e).__name__}: {e}")
     return counts
 
@@ -572,12 +589,23 @@ if __name__ == "__main__":
         default="all",
         help="comma-separated: daily, weekly, monthly, quarterly, or all",
     )
+    parser.add_argument(
+        "--failures-file",
+        default="",
+        help="append one line per series that could not be fetched",
+    )
     cli = parser.parse_args()
     try:
         wanted = parse_frequency_groups(cli.frequencies)
     except ValueError as exc:
         parser.error(str(exc))
-    counts = update_all(frequencies=wanted)
+    failures: list[str] = []
+    counts = update_all(frequencies=wanted, failures=failures)
     total = sum(c for c in counts.values() if c >= 0)
     fails = sum(1 for c in counts.values() if c < 0)
     print(f"\n{len(counts)} series · {total} rows written · {fails} failures")
+    if cli.failures_file and failures:
+        # Exit 0 on purpose: the series that did arrive must still be pushed.
+        # The workflow reads this file last and fails the run on it.
+        with open(cli.failures_file, "a", encoding="utf-8") as fh:
+            fh.write("".join(f"{line}\n" for line in failures))

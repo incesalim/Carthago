@@ -615,7 +615,7 @@ export function liquidityInsights(d: {
   tlLdrPublic: SeriesPoint[];
   tlLdrPrivate: SeriesPoint[];
   dollarization: SeriesPoint[]; // sector FC share of deposits
-  netCbrtFunding: SeriesPoint[]; // million TL; + = excess per page convention
+  netCbrtFunding: SeriesPoint[]; // million TL; lent minus taken back, so + = banks are short of lira
   lcr: SeriesPoint[]; // audited quarterly sector LCR (may lag)
 }, locale = "en"): TabTakeaway {
   const tx = createText(locale);
@@ -657,7 +657,7 @@ export function liquidityInsights(d: {
   if (fund != null) {
     items.push({
       label: tx("CBRT funding"),
-      text: tx("Net CBRT funding ₺{0}bn {1}.", {0: Math.abs(fund / 1000).toFixed(0), 1: fund >= 0 ? "surplus — the system parks TL at the central bank" : "shortfall — the system leans on CBRT for TL"}),
+      text: tx("Net CBRT funding ₺{0}bn {1}.", {0: Math.abs(fund / 1000).toFixed(0), 1: fund <= 0 ? "surplus — the system parks TL at the central bank" : "shortfall — the system leans on CBRT for TL"}),
       tone: "neutral",
       href: "/rates",
     });

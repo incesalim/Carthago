@@ -1,23 +1,16 @@
 /**
- * GET /api/app/v1/news — the merged feed.
+ * GET /api/app/v1/news — the headline feed, for the mobile app.
  *
  * Query: ?source=press|google_news|all (default all), ?limit=1..100 (default 50).
  *
- * Press releases (TCMB/BDDK/KAP) and Google News are stored in the same table
- * but arrive on different crons at different volumes, so they are fetched
- * separately and merged here rather than in SQL — a single ORDER BY across both
- * lets a burst of aggregator noise bury the regulator announcement that actually
- * moves the sector.
- *
- * `tickers` (the per-bank alias tagging) rides along so the client can offer
- * "news about this bank" without a second round trip.
+ * The two source names are the installed app's, kept so it needs no update: it
+ * labels `press` REGULATORS and `google_news` PRESS. The first returns every
+ * line; the second is empty, because newspaper lines are not served. The feed
+ * is the same query the /news page reads (lib/news-feed.ts).
  */
-import {
-  latestGoogleNews,
-  latestPress,
-  latestRegulationBriefing,
-  type NewsItem,
-} from "@/app/lib/news";
+import { latestRegulationBriefing } from "@/app/lib/news";
+import { newsFeed, tickersOf, type FeedRow } from "@/app/lib/news-feed";
+import tr from "@/i18n/tr.json";
 import {
   appApiDisabled,
   disabledResponse,
@@ -31,16 +24,18 @@ export const dynamic = "force-dynamic";
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 50;
 
-const wire = (n: NewsItem) => ({
+const wire = (n: FeedRow) => ({
   id: `${n.source}:${n.external_id}`,
   publishedAt: n.published_at,
   title: n.title,
-  summary: n.summary,
+  summary: null,
   url: n.url,
   source: n.source,
-  category: n.category,
-  language: n.language,
-  tickers: n.tickers ? n.tickers.split(",").filter(Boolean) : [],
+  category: n.outlet,
+  language: "tr" as const,
+  tickers: tickersOf(n),
+  titleEn: n.title_en,
+  hasTime: n.has_time === 1,
 });
 
 export async function GET(req: Request) {
@@ -58,18 +53,13 @@ export async function GET(req: Request) {
   }
   const limit = Math.min(Math.floor(rawLimit), MAX_LIMIT);
 
-  const [press, google, briefing] = await Promise.all([
-    source === "google_news" ? Promise.resolve([]) : latestPress(limit),
-    source === "press" ? Promise.resolve([]) : latestGoogleNews(limit),
+  const [rows, briefing] = await Promise.all([
+    newsFeed(),
     // The briefing is an extra; a missing or malformed one must not cost the
     // reader their feed.
     latestRegulationBriefing().catch(() => null),
   ]);
-
-  const items = [...press, ...google]
-    .sort((a, b) => b.published_at.localeCompare(a.published_at))
-    .slice(0, limit)
-    .map(wire);
+  const items = (source === "google_news" ? [] : rows).slice(0, limit).map(wire);
 
   return appResponse("news", {
     source,
@@ -84,7 +74,7 @@ export async function GET(req: Request) {
           windowDays: briefing.window_days,
           itemCount: briefing.item_count,
           model: briefing.model,
-          categories: briefing.categories,
+          categories: briefing.categories.map((c) => ({ ...c, nameTr: tr[c.name as keyof typeof tr] ?? c.name })),
         }
       : null,
   });

@@ -403,3 +403,19 @@ def test_coverage_trend_is_non_fatal(monkeypatch):
     monkeypatch.setattr(healthcheck, "query_d1_rows", boom)
     monkeypatch.setattr(healthcheck, "execute_d1", lambda sql: True)
     healthcheck.write_coverage_trend()  # must not raise
+
+
+# --- the hourly news trigger ------------------------------------------------
+
+def test_news_trigger_alerts_only_inside_the_weekday_window():
+    from datetime import datetime, timezone
+
+    def at(day, hour):
+        return datetime(2026, 12, day, hour, tzinfo=timezone.utc)
+
+    yesterday = "2026-12-23T16:00:00+00:00"
+    assert "trigger" in healthcheck.news_trigger_problem(yesterday, at(24, 12))  # Thursday noon
+    assert healthcheck.news_trigger_problem("2026-12-24T11:35:00+00:00", at(24, 12)) is None
+    assert healthcheck.news_trigger_problem(yesterday, at(24, 6)) is None        # before the window
+    assert healthcheck.news_trigger_problem(yesterday, at(26, 12)) is None       # Saturday
+    assert healthcheck.news_trigger_problem(None, at(24, 12)) is None            # "no data" says it

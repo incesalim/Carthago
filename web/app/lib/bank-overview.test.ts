@@ -33,6 +33,13 @@ describe("peer table", () => {
     expect(hero?.kind).toBe("worse_streak");
   });
 
+  it("prints one median: the chart's last quarter equals the stated median and middle half", () => {
+    for (const r of peerTable(panel((b, q) => 0.01 * (b + 1) + q * 0.001), "ZIRAAT", "2026Q3")) {
+      const last = r.bands[r.bands.length - 1];
+      expect([last.lo, last.mid, last.hi]).toEqual([r.q1, r.median, r.q3]);
+    }
+  });
+
   it("never opens on size, and honours a chosen measure", () => {
     const rows = peerTable(panel((b) => 0.01 * (b + 1)), "ZIRAAT", "2026Q3");
     expect(pickHero(rows)?.row.spec.key).not.toBe("total_assets");

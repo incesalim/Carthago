@@ -5,6 +5,8 @@ import importlib.util
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[1]
 
 
@@ -49,9 +51,37 @@ def test_the_daily_evds_workflow_cannot_run_slow_or_unrelated_lanes():
         encoding="utf-8")
     assert "--evds-frequencies daily" in wf
     for flag in ("--skip-nonbank", "--skip-tbb", "--skip-tkbb", "--skip-kap",
-                 "--skip-tefas", "--skip-faaliyet", "--skip-tuik"):
+                 "--skip-tefas", "--skip-faaliyet"):
         assert flag in wf
     assert wf.count("steps.refresh.outputs.changed == 'true'") >= 3
+
+
+def test_the_daily_workflow_reads_tuik_and_pushes_a_row_once():
+    wf = (REPO / ".github/workflows" / "refresh-evds-daily.yml").read_text(
+        encoding="utf-8")
+    assert "--skip-tuik" not in wf
+    # A window longer than the run sends yesterday's rows to D1 again.
+    assert "HOURS: ${{ inputs.hours || 2 }}" in wf
+    # One silent day at TÜİK is a note; Saturday's run still fails on it.
+    assert "--tuik-failures-file tuik_failures.txt" in wf
+    weekly = (REPO / ".github/workflows" / "refresh-data.yml").read_text(encoding="utf-8")
+    assert "--tuik-failures-file" not in weekly
+
+
+@pytest.mark.parametrize("own_file", [True, False])
+def test_tuik_failures_go_to_their_own_file_when_asked(monkeypatch, tmp_path, own_file):
+    r = _module("refresh_tuik", "scripts/refresh.py")
+    monkeypatch.setattr(r, "file_digest", lambda _path: "same")
+    steps: dict[str, str] = {}
+    monkeypatch.setattr(r, "_run_step",
+                        lambda name, _cmd, critical=True, failures_file="": steps.update({name: failures_file}))
+    main, tuik = tmp_path / "all.txt", tmp_path / "tuik.txt"
+    monkeypatch.setattr(sys, "argv", ["refresh.py", "--failures-file", str(main),
+                                      *(["--tuik-failures-file", str(tuik)] if own_file else [])])
+    r.main()
+    want = str(tuik if own_file else main)
+    assert steps["TÜİK series update"] == steps["TÜİK detail update"] == want
+    assert main.exists() and tuik.exists() == own_file
 
 
 def test_audit_is_scheduled_only_in_filing_windows_and_acquire_is_manual():

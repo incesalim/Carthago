@@ -230,6 +230,21 @@ export function glossKap(row: KapRow, category: ActCategory): string {
   return raw.length > 90 ? `${raw.slice(0, 88)}…` : raw || "—";
 }
 
+/** The same act by the same bank, filed again and again (a buyback reports every
+ *  trading day). Groups keep the feed's order by their newest filing, so nothing
+ *  is hidden and one programme takes one row. */
+export interface ActGroup { head: ClassifiedRow; rows: ClassifiedRow[] }
+export function groupActs(rows: ClassifiedRow[]): ActGroup[] {
+  const byAct = new Map<string, ActGroup>();
+  for (const r of [...rows].sort((a, b) => b.published_at.localeCompare(a.published_at))) {
+    const key = `${r.ticker}|${r.gloss}`;
+    const g = byAct.get(key);
+    if (g) g.rows.push(r);
+    else byAct.set(key, { head: r, rows: [r] });
+  }
+  return [...byAct.values()];
+}
+
 // ─────────────────────────────────────────────────────────── query ──
 
 const CATS: ActCategory[] = [

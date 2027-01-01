@@ -88,11 +88,7 @@ const SECTIONS: NavSection[] = [
       {
         href: "/news",
         label: "News",
-        blurb: "Sector coverage from the press",
-        children: [
-          { href: "/news", label: "Sector press" },
-          { href: "/news/google", label: "Google News" },
-        ],
+        blurb: "Filings, data and headlines, hour by hour",
       },
     ],
   },

@@ -1,6 +1,6 @@
 /**
  * Foreign-trade data layer — reproduces the Albaraka "Dış Ticaret Dengesi"
- * report from TÜİK customs-trade series in EVDS: the trade balance, exports &
+ * report from TÜİK customs-trade series (totals from the bulletin, the rest via EVDS): the trade balance, exports &
  * imports (level + growth), the export/import coverage ratio, terms of trade,
  * trade by BEC product group, and the energy deficit vs Brent.
  *
@@ -21,8 +21,9 @@ const KBN = 1 / 1e6; // USD thousand → bn$
 const MBN = 1 / 1e3; // USD million → bn$
 
 const C = {
-  exp: "TP.IHRACATBEC.9999",
-  imp: "TP.ITHALATBEC.9999",
+  // Totals from TÜİK's own bulletin: EVDS's copies (…BEC.9999) went wrong on 2026-12-24.
+  exp: "TUIK.TRADE.EXPORTS",
+  imp: "TUIK.TRADE.IMPORTS",
   expInv: "TP.IHRACATBEC.1",
   expInter: "TP.IHRACATBEC.2",
   expCons: "TP.IHRACATBEC.3",

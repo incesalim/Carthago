@@ -394,7 +394,7 @@ Related (not plotted currently):
 ### CBRT Net Funding / Sterilization (cat 3002, `bie_apifon`)
 | Label | EVDS code | Notes |
 |---|---|---|
-| **CBRT Net Funding** | `TP.APIFON3` | Already equals `APIFON1 − APIFON2` at source — **do not recompute**. Daily, thousand TL (÷1000 → bn TL). Positive = excess TL liquidity (CBRT net funding market); negative = lack of liquidity (CBRT net absorbing). |
+| **CBRT Net Funding** | `TP.APIFON3` | Already equals `APIFON1 − APIFON2` at source — **do not recompute**. Daily, million TL (÷1000 → bn TL). **Positive = the system is short of TL and the CBRT is a net lender; negative = excess TL that the CBRT absorbs.** Checked 2026-12-26 against `APIFON2.TOP`: in Jan 2025 gross sterilization averaged ₺882bn and this series −₺878bn. Until then the site read the sign backwards. |
 | Total funding (A) | `TP.APIFON1.TOP` | Gross daily funding to market. |
 | Total sterilization (B) | `TP.APIFON2.TOP` | Gross daily absorption. Sub: `.IHA` auction, `.KOT` quotation, `.LIK` liquidity bills. |
 | Effective cost of funding | `TP.APIFON4` | Weighted-avg rate CBRT charges on daily operations. Operational indicator, not the policy rate. |
@@ -920,20 +920,33 @@ transfers, payments, gender, age) are continuous across the full history.
 
 ### Charted on /digital
 
-| Chart | Series | section / unit |
-|---|---|---|
-| Active customers — mobile vs internet | `mobile`/`internet` total, `aktif_musteri_sayisi` | I / persons |
-| Active individuals by channel usage | mobile-only / both / internet-only | I / persons (digital, individual) |
-| Registered customer base by channel | `mobile`/`internet` total, `sistemde_kayitli_en_az_bir_kez_login_olmus_musteri_sayisi` | I / persons |
-| Net new registered customers per quarter | QoQ Δ of the registered base (derived; `quarterlyDeltas`) | I / persons |
-| Product applications via mobile | `kredi_basvurusu` / `kredi_karti_ve_ek_kart_basvurusu` (mobile total) | II / count |
-| Money-transfer volume per quarter | mobile vs internet grand total | III.1 / volume (₺ trn) |
-| Money-transfer count per quarter | mobile vs internet grand total | III.1 / count |
-| Bill-payment count per quarter | mobile vs internet `fatura_odemeleri` | III.2 / count |
-| Active individuals by gender | Kadın / Erkek (TOPLAM) | II / persons (digital) |
-| Active individuals by age group | 0–17 … 66+ (TOPLAM) | III / persons (digital) |
-| Customers acquired (trailing 3m) — digital vs branch | derived from `tbb_acquisition_stats` (see §13.1) | acquisition / persons |
-| Digital share of new customers (%) | derived: remote ÷ (remote + branch), trailing 3m | acquisition / % |
+Measures and wording: `web/app/lib/digital-measures.ts`. Series:
+`digital.ts`, `acquisition.ts`, `tkbb.ts`. Arithmetic: `digital-math.ts`.
+
+| Shown | Definition |
+|---|---|
+| Active mobile / internet customers | `aktif_musteri_sayisi`, channel total. Logged in at least once in the quarter; a customer of three banks counts three times |
+| Mobile-only, both, internet-only | the three disjoint groups of active individuals; they add up to the total |
+| Registered to active | registered base, logged in within a year, logged in within the quarter |
+| Transfers, count and value | III.1 grand total, mobile and internet. Company share = corporate ÷ total |
+| Average size | value ÷ count of the same block |
+| Real change on the year | value ÷ value a year earlier, each deflated by the average CPI (`TP.TUKFIY2025.GENEL`) of its own quarter's three months. CPI starts 2018-01, so real yearly growth starts 2019-Q1 |
+| Constant-price value | value × latest quarter's average CPI ÷ that quarter's average CPI |
+| Mobile payments | mobile III.5 `mobil_odemeler`: paid with the phone at a physical or virtual terminal by QR, NFC or in the car; bill payments (III.2 `fatura_odemeleri`) are a separate line |
+| Loan applications, loans drawn in the app | mobile totals; a rejected application is counted too |
+| Age and gender | active individuals, share of the total |
+| Participation share | TKBB active ÷ (TKBB active + TBB active) |
+| New customers | derived from `tbb_acquisition_stats` / `tkbb_acquisition_stats` (§13.1) |
+
+**Stored-unit trap.** Counts in sections III.4, III.6 and IV are stored in D1
+under the unit `volume_bn_try`. They are transaction counts in thousands, not
+lira. `digital.ts` reads them as counts and says so in its header; anything else
+that queries `tbb_digital_stats` (the SQL bot included) has to know this until
+the parser is fixed and the rows are renamed.
+
+**TKBB transaction values are not shown.** The source's own series jumps
+(corporate transfers +87% in one quarter in 2026-Q2) and in 2022-Q4 to 2023-Q2
+the parts exceed the total by 1–2%. TKBB counts do add up and are used.
 
 ### 13.1 Remote vs branch customer acquisition (`tbb_acquisition_stats`)
 
@@ -945,7 +958,7 @@ visit) vs **at a branch**. Sector-wide; no per-bank breakdown. Ingestion:
 [`src/tbb/acquisition.py`](../src/tbb/acquisition.py) driven by
 [`scripts/update_tbb_acquisition.py`](../scripts/update_tbb_acquisition.py). Each
 monthly workbook is **cumulative** (full history Mayıs 2021 → latest), so one fetch
-refreshes everything. Surfaces in the **"Customer acquisition — digital vs branch"**
+refreshes everything. Surfaces in the **"Where new customers come from"**
 section of `/digital` ([`web/app/lib/acquisition.ts`](../web/app/lib/acquisition.ts)).
 
 | Dimension | Values | Notes |
@@ -955,13 +968,28 @@ section of `/digital` ([`web/app/lib/acquisition.ts`](../web/app/lib/acquisition
 | `method` | `branch` · `remote_rep` · `remote_courier` · `bulk` · `remote_application` | `branch` = finalised in person; `remote_rep` = video call with a representative; `remote_courier` = online application, ID confirmed by courier/field staff; `bulk` = bulk onboarding (payroll/corporate). `remote_application` is **intake** (a funnel count, not a finalised customer) — exclude it from acquisition/share figures. |
 | `value` | persons (raw count) | The dashboard rescales to thousands. |
 
-**"Digital" = branch-free finalisation** = `remote_rep + remote_courier + bulk`;
-`branch` is non-digital. **Definition break:** individual-panel definitions were
-refined as of **Ocak 2023** (the series continues). The monthly series is noisy, so
-the dashboard plots a **trailing 3-month sum** for each month (`acquisitionData()`
-sums each channel/method over the month plus the prior two; the first two months —
-May–Jun 2021 — have no full window). The digital share of individual acquisition
-rose from ~30% (2021) to a ~60% peak (2024–25), overtaking branch around 2023.
+**Remote share** = (`remote_rep` + `remote_courier`) ÷ (those + `branch`), over a
+**trailing three months**. `bulk` is shown on its own and is in neither side: a
+payroll or institution batch is not a customer choosing a channel. Until
+2026-12-25 the page counted bulk as remote, which put the share at 60% and
+falling by 3.8 points for November 2026; without bulk it is 55.7% and rising by
+3.0 points. A window with a missing month gives no value (`windowTotals`).
+
+**Definition break:** individual-panel definitions were refined as of
+**Ocak 2023** (the series continues).
+
+**April 2022 comes from TBB's older editions.** The current workbook repeats
+April 2023 on the April 2022 line (video call 687,113; branch 747,097; bulk
+128,646) and has since the April 2023 edition. The editions from April 2022 to
+March 2023 give 331,771, 735,912 and 118,889. The page uses those while the two
+lines are identical (`COPIED_MONTH` in `acquisition.ts`); D1 still holds TBB's
+line as published.
+
+**TBB revises the split.** Its editions up to April 2026 counted part of the bulk
+sign-ups under `branch`; a later edition moved them for August 2025 to April 2026
+(November 2025: bulk 407 thousand to 899 thousand, branch 1,030 thousand to 538
+thousand). On the first figures the remote share for November 2025 was 45.2%; on
+the revised ones it is 52.7%. Figures quoted from older editions will not match.
 
 ## 14. Economy tab (macro)
 
@@ -977,7 +1005,7 @@ Data layer: `web/app/lib/economy.ts`; all series live in `evds_series`
 | Growth | `TP.GSYIH20.CY.B1GQ` | GDP, chain-linked volume index | quarterly |
 | Growth | `TP.GSYIH20.BY.B1GQ` | GDP, current prices (TL thousand) | quarterly |
 | Growth | `TP.TSANAYMT2021.BCD` | Industrial production, SA+cal adj (2021=100) | monthly |
-| Labor | `TP.TIG03` / `TP.TIG06` / `TP.TIG08` | Employed (thousand, SA) / LFP (SA %) / unemployment (SA %) | monthly |
+| Labor | `TP.MEA.TOPLAM.TIG03` / `TP.MEA.TOPLAM.TIG06` / `TP.MEA.TOPLAM.TIG08` | Employed (thousand, SA) / LFP (SA %) / unemployment (SA %) | monthly |
 | Inflation | `TP.TUKFIY2025.GENEL` | CPI (2025=100) | monthly |
 | Inflation | `TP.PKAUO.S01.D.U` / `.I.U` / `.E.U` | CBRT survey CPI expectations (current y-e / next y-e / 12m) | monthly |
 | Policy | `TP.APIFON4` | CBRT effective cost of funding | daily |
@@ -1159,23 +1187,22 @@ monthly y/y figures, which is ~0.1 pp off).
 
 | Element | Series |
 |---|---|
-| KPIs / Şekil 1 | CPI `TP.TUKFIY2025.GENEL`, Core C `TP.FE25.OKTG04`, PPI `TP.TUFE1YI.T1` (y/y) |
+| KPIs / Şekil 1 | CPI `TP.TUKFIY2025.GENEL`, Core C `TP.FE25.OKTG04`, PPI `TP.YURTICIUFE.BE36` (y/y) |
 | Şekil 6 core | `TP.FE25.OKTG04` (m/m + y/y) |
 | Core table A/B/C/D | `TP.FE25.OKTG02/03/04/05` |
 | Şekil 4 clothing | `TP.TUKFIY2025.03` (m/m) |
-| Şekil 5 electricity & gas | `TP.TUFE1YI.T118` (m/m) |
-| Şekil 2 CPI groups | `TP.TUKFIY2025.01–13` (m/m) |
-| Şekil 3 PPI sectors | `TP.TUFE1YI.T{16,6,49,52,61,64,73,79,93,30,28,114}` (m/m) |
+| Şekil 5 electricity & gas | `TP.YURTICIUFE.D35` (m/m) |
+| Şekil 2 CPI groups | contributions `TUIK.CONTRIB.CPI_{M,Y}_01–13` (points, TÜİK's own; keyed service below) beside each group's m/m from `TP.TUKFIY2025.01–13` |
+| Şekil 3 PPI sectors | `TP.YURTICIUFE.{C10,B06,C19,C20,C22,C23,C24,C25,C27,C13,C12,C32}` (m/m) |
 | Table 1 history | GENEL + T1 (m/m, y/y) |
 
 **Gotchas:** Core **C** (`OKTG04`, excl. energy/food/alc-tob/gold) is the
 headline "çekirdek". CPI 2025=100 levels are ≈116–129 while the PPI
-`TP.TUFE1YI.*` family is still 2003-base (≈5454) — never compare levels, but
-all %-derivations are scale-invariant. **Two coverage gaps (TÜİK-Excel only,
-not in EVDS, flagged in-page):** (1) Şekil 2/3 plot weighted **contributions**
-(need group weights) → the page shows **m/m % per group** instead; (2) the PPI
-**Main-Industrial-Groupings** table (intermediate/durable/energy/capital
-goods) — only the Yurtiçi-ÜFE header maps. 28 new series in `evds_series`
+`TP.YURTICIUFE.*` family is still 2003-base (≈6077) — never compare levels, but
+all %-derivations are scale-invariant. **Not in EVDS, read from TÜİK
+instead:** the group **contributions** (since 2026-12-31) and the PPI
+**Main-Industrial-Groupings** table. Şekil 3 (PPI sectors) still shows m/m per
+sector: TÜİK's service carries no PPI contributions we have found. 28 new series in `evds_series`
 (category `inflation`/monthly); two `economy.inflation_*` chart-specs anchor
 verification.
 
@@ -1191,8 +1218,9 @@ on `veriportali.tuik.gov.tr` (`/<lang>/statistical-themes` → sets `NSC_ESNS`
 → `/api/<lang>/data/statistical-themes` with Referer/Origin/X-Requested-With)
 returns the theme tree whose leaf `url`s are the exact
 `/api/<lang>/data/downloads?t=i&p=<encoded>` **.xls** URLs (OLE2/BIFF → xlrd,
-the TBB pattern). The SDMX `nsiws.tuik.gov.tr/rest` endpoint 401s; the
-`data.tuik.gov.tr/Bulten` pages are JS-only — both avoided.
+the TBB pattern). The SDMX `nsiws.tuik.gov.tr/rest` endpoint 401s without a
+key (see the next section for what it holds with one); the
+`data.tuik.gov.tr/Bulten` pages are JS-only.
 
 | Filled | TÜİK table → codes | Page |
 |---|---|---|
@@ -1207,23 +1235,62 @@ report: consumption durable −0.22 / services 2.15, investment construction
 **non-critical** step (`--skip-tuik`), runs **in CI** on the EVDS lane and rides
 its `evds_series` push. Two `economy.{growth_tuik_detail,inflation_ppi_mig}`
 chart-specs anchor it. **Still on the EVDS fallback (not filled):** GDP q/q SA
-line + calendar-adjusted production (messy interleaved-annual Excel) and exact
-weighted contributions for Şekil 2/3 (TÜİK's only contribution table is a
-lagged single-month snapshot; weight×m/m is approximate) — Şekil 2/3 keep m/m.
+line + calendar-adjusted production (messy interleaved-annual Excel), and PPI
+contributions for Şekil 3. The CPI contributions of Şekil 2 come from the keyed
+service below; the Excel theme only holds a lagged single-month snapshot.
+
+### TÜİK's keyed SDMX service (source of 38 series since 2026-12-31)
+
+`update_tuik_series.py` reads it through `src/tuik/`; `probe-tuik-sdmx.yml`
+prints it beside EVDS. 690 dataflows. Of the 64 EVDS series here that originate
+at TÜİK, 38 have a counterpart and 37 of those carry the same values.
+
+| Our series | Dataflow | Against EVDS |
+|---|---|---|
+| CPI, 13 groups (`TP.TUKFIY2025.*`) | `DF_TUFE_SDMX_TT01` | identical, 2018-01 to 2026-11 |
+| Core A to D (`TP.FE25.OKTG02..05`) | `DF_TUFE_SDMX_TT06` | identical, same months |
+| Labour (`TP.MEA.TOPLAM.TIG03/06/08`) | `DF_ISGUCU_AYLIK_TEMEL_ISGUCU_C` | identical, same months |
+| Unit values (`TP.DT.IH/IT.FIY.D01.2010`) | `DF_IHRACAT_BIRIM_DEGER_V1`, `DF_ITHALAT_BIRIM_DEGER_ENDEKSI_V1` | identical, 2018-01 to 2026-10 |
+| Industrial production (`TP.TSANAYMT2021.BCD`) | `DF_SANAYI_URETIM_ENDEKS_ANA_C` | 94 of 106 months identical; 12 months of 2021 and 2022 differ by up to 0.47% and TÜİK's own Excel agrees with the service |
+| Domestic PPI (`TP.YURTICIUFE.*`) | `DF_YIUFE_EDO_V1` | identical, 14 series, 2018-01 to 2026-11 |
+| Quarterly GDP, export and import values, BEC groups | none | not in the service: Excel, bulletins and EVDS stay the only sources |
+
+**Which value is stored.** TÜİK's, compared with EVDS and with what we hold over
+the last 24 shared months. EVDS adds only months TÜİK did not give. If TÜİK's
+level is more than 5% away from the stored one, it is written only when EVDS
+moved the same way and the new series covers the whole stored history.
+
+**Contributions.** Points each main group added to monthly and annual CPI
+(`DF_TUFE_SDMX_TT03`, `DEGISIM` 24 and 25) → `TUIK.CONTRIB.CPI_M_01..13` and
+`CPI_Y_01..13`, from January 2026. TÜİK's own figures, not weight × change. A
+month is stored only when its 13 groups add up to TÜİK's published change
+(within 0.075 points: some months are rounded to two decimals per group). The
+service has the same for PPI (`DF_UFE_V6`, `DEGISIM` 7 and 6) and CPI weights by
+year; neither is ingested from it.
+
+**Traps.** `?format=SDMX-CSV`, the guide's own example, answers XML with a 200:
+ask by `Accept` header. About one call in four hung past 40 s (22 of 86
+measured) and the retry got through. A key with an empty dimension fails in the
+web server when it leaves two dots side by side or a dot at the end; join codes
+with `+` instead. A token lives 300 s. `BASE_PER` and `YAYIM_DONEMI` sit inside the series key, so a rebase or a
+new publication period changes the key: match on the other dimensions and stop
+when more than one series is left.
 
 ### Foreign Trade sub-page (`/economy/foreign-trade`)
 
 Reproduces the Albaraka **«Dış Ticaret Dengesi»** report from TÜİK customs-trade
-series in EVDS. Data layer: `web/app/lib/foreign-trade.ts`. **Unit traps:** the
+series. Total exports and imports come from TÜİK's bulletin (`TUIK.TRADE.EXPORTS`,
+`TUIK.TRADE.IMPORTS`, USD thousand); EVDS's copies have been wrong since
+2026-12-24. The rest is EVDS. Data layer: `web/app/lib/foreign-trade.ts`. **Unit traps:** the
 BEC trade flows (`TP.IHRACATBEC.*` / `TP.ITHALATBEC.*`) are USD **thousand**
 (÷1e6 → bn$); the energy balance `TP.HARICCARIACIK.K7` is USD **million**
 (÷1e3 → bn$) — do not mix. "Annualised" panels are trailing-12m rolling sums.
 
 | Figure | Series / derivation |
 |---|---|
-| KPIs | trailing-3-month `…BEC.9999` exports/imports; deficit = imp − exp |
-| Şekil 1 balance + ex-energy | `bal = roll12(IHRACATBEC.9999) − roll12(ITHALATBEC.9999)`; ex-energy `= bal − roll12(K7)/1e3` |
-| Şekil 2-3 exports/imports + growth | `…BEC.9999` (12m level + y/y) |
+| KPIs | trailing-3-month `TUIK.TRADE.*` exports/imports; deficit = imp − exp |
+| Şekil 1 balance + ex-energy | `bal = roll12(TRADE.EXPORTS) − roll12(TRADE.IMPORTS)`; ex-energy `= bal − roll12(K7)/1e3` |
+| Şekil 2-3 exports/imports + growth | `TUIK.TRADE.*` (12m level + y/y) |
 | Şekil 4 coverage | `exports/imports × 100` (12m) |
 | Şekil 5 terms of trade | `TP.DT.IH.FIY.D01.2010 / TP.DT.IT.FIY.D01.2010 × 100` (unit-value indices, 2015=100) |
 | Şekil 6-7 by BEC group | `…BEC.1/.2/.3` (investment/intermediate/consumption) |
@@ -1315,11 +1382,11 @@ engagement, not unique people. `bilFiyat` (allocation endpoint) and
 
 | Chart | Series | Source table |
 |---|---|---|
-| AUM by fund type (₺ trn, stacked) | YAT / EMK / BYF, month-end | `tefas_manager_daily` (SUM over managers) |
-| Total AUM nominal vs real (index) | deflated by CPI `TP.TUKFIY2025.GENEL` | same + `evds_series` |
-| Mutual-fund AUM by category (₺ trn + % stack) | money_market / debt / equity / hedge / precious_metals / rest | `tefas_category_daily` |
+| Opening measures | total AUM, real AUM y/y, money-market share, deposit-and-repo share, investor accounts, fund count | all four, `lib/funds-measures.ts` |
+| Fund assets after inflation (₺ trn) | YAT / EMK / BYF at the latest CPI month's prices (`TP.TUKFIY2025.GENEL`; a month-end stock takes that month's index) | `tefas_manager_daily` + `evds_series` |
+| Mutual-fund AUM by category (% stack) | money_market / debt / equity / hedge / precious_metals / rest | `tefas_category_daily` |
 | Portfolio allocation (% stack) | 8 display classes (gov/corp debt, equity, … merged from the 11 stored) | `tefas_allocation_daily` |
-| Investor accounts & fund counts | per fund type, month-end | `tefas_manager_daily` |
+| Investor accounts & fund counts | per fund type, month-end; TEFAS sends no investor count for BYF, so its stored 0 is null, not zero | `tefas_manager_daily` |
 | Largest funds tables | latest top-15 per YAT / EMK / BYF | `tefas_top_funds` |
 
 All time series sample the **month-end trading day** per fund type and chart

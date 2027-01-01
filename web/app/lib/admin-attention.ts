@@ -47,6 +47,7 @@ const SOURCE_JOB: Record<string, string> = {
   weekly: "refresh-bddk-bulletins.yml",
   evds: "refresh-evds-daily.yml",
   news: "refresh-news-daily.yml",
+  news_feed: "refresh-news-feed.yml",
   regulation: "summarize-regulations.yml",
 };
 

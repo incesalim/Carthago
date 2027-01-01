@@ -6,6 +6,413 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2027-01-01 — Statement and footnote dataset: headings beside their figures, misprinted lists
+
+The third full run (1,208 reports, 3.43 million figures, 86.4% `proven`, 13.1% `read`, 0.5% `doubtful`) named the tables whose
+doubts come back in many reports. About twenty reports with the most doubts were compared with the page; what was a fault of the reader or of the page
+check is fixed, what the bank's own page contradicts stays `doubtful`. On the 133 measured reports 371 figures that stood in no table
+found their place, 7 partial ones left it, and `doubtful` went from 0.5% to 0.4%. The fourth full run (53074346010) stored the same
+1,208 reports with this reader: 3,429,960 figures, 86.5% `proven`, 13.1% `read`, 0.4% `doubtful`; a later report of the bank repeats 96.7% of the 1.41 million figures it prints again. Of 263,886 planted errors 97.2% were caught and 0.24% stayed `proven`, as before.
+
+- **Wrong figures corrected.** `QNBFB` 2022Q2 and Q3 consolidated off-balance sheet ("TP", "YP" and "Toplam" printed beside their figures: the columns had
+  slid by one); `ANADOLU` fair value levels (the prior table held current figures); `EMLAK` interest rate form (filled with amounts from the currency risk table).
+- **Rows and tables that were missing.** The leverage totals of `AKTIF` ("(4 ve 5 inci satırların toplamı)"), the capital ratio rows of `TSKB`, the
+  liquidity gap of `FIBA` (it prints "Net Lidite"), and the liquidity coverage table of `TSKB`: the weeks of the lowest and highest ratio, printed just above it, had dated its columns.
+- **Page check.** A table over three pages keeps its headings (`VAKIFK`, `TSKB`, `SKBNK` own funds); names centred over right-aligned figures are read where they stand
+  (`GARAN`, `EXIM`, `ALNTF` `ek-49`; tried only when the first reading leaves columns unnamed: 371 figures gained their heading in 145 reports, none lost it); the list of risk classes
+  `ING` numbers 18 to 34 under columns 1 to 17; "Önceki Dönem Sonu Bakiyesi" on a line of its own is a row, not a period (`ALNTF`); words
+  printed over one another deny no column (`AKBNK` 2026Q3 consolidated equity statement).
+- Output version `note-tables-9`.
+
+### 2027-01-01 — Statement and footnote dataset: small figures, blank cells, second names
+
+The second full run listed the doubts that come back in many reports; each cause was looked up on the page and fixed
+in the reader, the capture or the page check. On 133 reports of 2025Q4 and 2026Q3: 396,905 figures became 418,260, of which
+83.2% `proven`, 16.3% `read` and 0.5% `doubtful` (82.2, 17.2 and 0.6 before). Of 262,800 planted errors 97.2% were caught and 0.24% stayed
+`proven`. Against TBB (19 banks, 2025Q4 solo) 0.9% of `proven` and 1.9% of `read` figures differ; the larger new groups (`BURGAN`, `EXIM`, `YKBNK`, `ISCTR`) were looked up, and the PDF prints ours.
+
+- **Million TL.** Since 2026Q2 the reports print millions, and tables of small figures ("3", "41") were not captured, or
+  their first rows were taken for headings. Twelve small banks' reports: 591 tables became 748.
+- **Blank cells.** `ISCTR` prints no dash in an empty cell; a few blank rows cut a table in two and the first half was lost.
+  Rows of names alone, left of the columns, now belong to the table (`capture_document(small=True)`, this dataset only).
+- **Names.** "Yurt içi" is "Yurtiçi", "TCMB" is "T.C. Merkez Bankası", and a name printed over two lines finds its row even where the bank
+  prints it in another place (`ALBRK` "İşletme Kredileri", "Sağlık ve Sosyal Hizmetler" in many sector tables).
+  `ODEA`, `VAKBN` and `VAKIFK` had their loans by region in the table of non-performing loans by region.
+- **Blocks.** A table that has reached its total takes nothing from the next one (`YKBNK` consumer loans had the commercial cards'
+  "Taksitli", "Taksitsiz" and "Toplam"); a total below many risk classes of the bank's own is found (`ALNTF`); a title between two tables of one block belongs to the second.
+- **Columns.** The consolidated `ek-4` prints one column more than the form: the headings say which. A column between two known
+  ones is no longer left out without a word (`HSBC`, `ZIRAATK`), and one whose words disagree is no longer filled (`KLNMA`: "Toplam (net)" had
+  become "Aktiften silinen tutar", "Krediler" the non-performing loans). The last quarter beside the year to date, row numbers
+  under a heading and one of two currencies are not read as the form's column. `SKBNK`'s "Önceki  Dönem" fell apart over two columns
+  and prior figures stood in the current period.
+- **Another table with the same rows.** Loans by region in two periods filled the provisions by region (`AKBNK`, `BURGAN`, `FIBA`); the
+  borrowings, derivatives or deposits of a participation bank's risk group filled the loans given to it (`KUVEYT`, `VAKIFK`, `HAYATK`).
+- **Prior period beside the current one.** Where both stand in the same rows, the form's prior copy was never filled (`AKBNK`, `HALKB`, `KLNMA`, `SKBNK`).
+- **Profit share by maturity** (`ek-227`): the layout had joined "Toplam" with the next heading, "Yabancı para", and no
+  participation bank's Turkish-lira total was read.
+- **Rows of dashes.** A small table counts by its rows of figures or dashes in columns, not by rows that end in a figure: 436 more tables
+  are seen in 145 reports, 318 of them in 2026Q3.
+- **Page check.** It reads headings glued together (`AKBNK` equity statement), the minus sign U+2010 (`ISCTR`), a heading a little beside its two
+  columns (`FIBA` `ek-49`), a deduction printed without its minus (`QNBFB` leverage), a bank's own capital rate (`TOMK` 12.5%), a row name cut short (`ANADOLU` liquidity ratio) and a date after a name (`TEB`).
+- **Rows that stood outside their table.** Some rows of a read table were kept as the bank's own, without a verdict, because the bank adds a remark or a number
+  to the name or prints it in another place: "Toplam risk tutarı" of the leverage ratio (62 of 133 reports), the total of commitments (13),
+  "Krediler" and the investment agency pools of participation banks, fair value levels (`ICBCT`, `TEB`, `TFKB`), receivables sold (`ISCTR`).
+  They now fill the form's row, if no other row of the form could be meant.
+- **Rows that hold two rows** ("T.C. Merkez Bankası ve Diğer Bankalar") or half of one (`DENIZ` "İkamet amaçlı", `ZIRAAT` "Ticari amaçlı" mortgages) stay the bank's own.
+- **Names on several lines.** A name that begins above the block or ends below its figures (`ZIRAATK`, `ZIRAAT`, `ANADOLU` maturity tables) finds its row.
+- **Funding ratio (`form-20`, `form-21`).** A long table broken over blocks took its second half from the prior period in `GARAN` 2025Q4 and 2026Q3 consolidated, `KUVEYT` 2025Q4
+  and `VAKIFK` 2025Q4; the rows were right, the period was not. The nearest blocks come first now. 17 of 133 prior tables had been read only half.
+- **Look-alikes with the same rows.** Lease liabilities stood under lease receivables in about 25 banks; assets held for sale and investment property stood
+  under intangible or tangible assets. They have tables of their own (four new, 172 in all), and a form that has a double needs its title on the page.
+- **Second halves.** The lower part of a broken table counts its columns from another place, or prints the derivatives once for all maturities, a little
+  beside each: the funding ratio was read only half in the 2026Q3 reports of `GARAN`, `VAKBN`, `HALKB` and `ISCTR`, and one column short in `SKBNK`.
+- **Headings handed down.** A block without a heading takes the one above it by where its columns stand on the page, not by their number, and a piece of a row's name
+  over a block is no heading (`EMLAK` risk weights; its whole current table had lost its heading and takes that of the prior copy below it). "31 Aralık 2025" between the rows of one table dates the rows below it (`BURGAN`, `ZIRAAT` maturities: eight
+  prior-period rows were left out). `EXIM` 2026Q3 funding ratios, `FIBA` risk by region and the summary of tangible assets of `ISCTR` were not read at all.
+- **One table for each period** fills both halves of the form whichever of them has the better title (`TAKAS`, `TSKB` fair values), and "31 Aralık 2024" printed over "TP" and "YP"
+  dates both (`DUNYAK` derivatives).
+- **Not read on purpose:** two printed columns for each of the form's two (`TEB` derivatives for trading and for hedging), and book values under the levels of fair value (`ANADOLU`).
+- **Columns of single banks.** `KUVEYT` prints more maturities than the form; `ALBRK`'s counterparty risk table puts two tables beside each other.
+- Repairs of a table are repeated until nothing moves. Output version `note-tables-8`.
+
+### 2026-12-31 — Statement and footnote dataset: look-alike tables and rows
+
+The first full run (1,207 reports, 3.28 million figures, 85.7% `proven`, 0.7% `doubtful`) showed
+which doubts come back in many reports. Their causes are fixed; the 135 measured reports were read with
+the old and the new reader and compared table by table.
+
+- A table whose columns are split by currency is no longer read as a form that names no currency
+  (`HSBC` interest rates stood as fair values, `ODEA` 2026Q3 balance sheet as risk amounts).
+- A row that says the opposite of the form's row, or only one half of it, is no longer put there
+  ("alım" under "alım satım", "ödenen" under "alınan"). Some of these figures were `proven` under the
+  wrong name: `AKTIF` and `ING` `ek-40`, `VAKIFK` `ek-taahhut`. A row with the form's own outline number stays.
+- A look-alike that is not kept takes no rows from other tables: about 25 tables that were lost
+  are back (`ek-49-onceki` in 15 reports, `form-12` of `GARAN`, `form-14` of `FIBA`).
+- When a page heads only the first of two periods printed one under the other, the second is put under the
+  same headings (`right_block`; `HALKB` `form-04`, 36 doubts and 25 missing figures).
+- `KLNMA` "Diğer krediler" goes to "Diğer", not to credit cards. `SKBNK` "Serbest olmayan" is
+  the form's "Ayrılmış".
+- `HALKB` 2026Q2 solo, a Word file in the registry, is taken from the bank's page.
+- On the 133 reports: 396,905 figures (1,094 more), 82.2% `proven`, 0.6% `doubtful`; of 248,807 planted errors
+  97.4% are caught, 0.21% stay `proven`. Output version `note-tables-7`.
+
+### 2026-12-31 — Statement and footnote dataset: tables under the other period
+
+Found by following the doubts that were left in the 133 measured and 46 older reports.
+
+- Tables standing in the wrong period are now moved also when the form numbers the prior
+  rows anew (`ANADOLU` 2022Q3 `form-11`), when one block has a row more than the other
+  (`VAKBN` 2023Q4 and 2025Q4 `form-04`), or when a column prints no figure (`ODEA` 2022Q4 `form-05`).
+- A dash the reader missed no longer moves its neighbours to the next column (`FIBA` `ek-49`).
+  That also uncovered two shifted columns, now put right (`FIBA` 2023Q4 `form-24`, `ICBCT` 2025Q4 `form-04`).
+- The first row's name, when it begins on the line above its figures, is no longer taken for
+  a heading ("Önceki Dönem Sonu" over the `VAKBN` equity statement) and no longer hides the
+  headings above it (`ICBCT` `form-10`).
+- On the 133 reports: 82.1% `proven`, 0.6% `doubtful`; of 247,381 planted errors 97.3% are caught, 0.22% stay `proven`.
+
+### 2026-12-31 — Statement and footnote dataset: what the first full reading showed
+
+In the first reading of all reports since 2022 in Actions one of the eight parts stopped,
+because four of its 150 reports could not be opened, so nothing was merged. In the 1,059
+reports measured then (that part included, one that was still running left out) 85.5% of 2.83
+million figures were `proven` and 0.84% `doubtful`.
+
+- `TFKB` changes the thousands mark from page to page. Whole statements were read as
+  decimals (35.425 for 35,425) and marked `doubtful`. The mark is now decided page by
+  page: in four of its reports the doubts fall from 1,244 to 37. Single pages of `ATBANK`, `ICBCT` and
+  `VAKBN` had the same fault.
+- Six reports the regulator's registry lists but does not deliver as a PDF are read from the
+  bank's own page (`HAYATK` 3, `QNBFB` 2, `COLENDI` 1). When R2's copy holds its tables as pictures the registry's
+  copy is read (`FIBA` 2022Q1).
+- A report that cannot be read is named with its reason in `report_filings_unread` instead of standing in
+  the dataset with no tables. A part may miss 5% of its reports, the whole 2%.
+- Columns shifted by one are put right also beside a column of dashes the page does not name
+  (`FIBA`, `TFKB`, `ANADOLU`, `COLENDI`, `EXIM`, `KLNMA`, `ALNTF`), and never at the price of a figure under an undoubted heading. Output version `note-tables-6`.
+
+### 2026-12-31 — Statement and footnote dataset: most doubts were the checker's own
+
+Salim asked why the errors could not be removed completely. Twelve doubtful tables
+were compared with the page image: ten were read right and the page check had not
+understood the heading; two had real errors. One is fixed (`form-57`, ALNTF), the
+other stays marked `doubtful` (`ek-281`, ING).
+
+- Measured on the same 133 reports: `doubtful` falls from 3.1% to 0.7%, `proven` rises
+  from 78.2% to 82.0%. The check is no looser: of 247,210 planted errors 97.3% are
+  caught (96.9% before) and 0.22% stay `proven` (0.23% before). 46 older
+  reports the rules never saw give the same shares.
+- The page check now follows halves printed one under the other, headings on the page
+  before, phrases over two columns, names run together on one line, foreign
+  currency names, abbreviations and names broken with a hyphen.
+- Tables under the other period's heading, rows read into other columns and columns
+  that were left out are put where the page prints them (`right_period`,
+  `right_cells`, `right_columns`).
+- Numbers inside a name ("Geçici Madde 4 hükümlerine") are no longer figures, and a
+  row's first figure no longer sticks to its name.
+- A figure printed once and read into two columns is `doubtful`; the prior copy of a
+  table no longer takes "Cari Dönem" in a column name for its period.
+- `--learn` keeps a known sum until the reports deny it. Output version `note-tables-5`.
+- The full run in eight parts stood still: on the runner's Python 3.12 a process that
+  reached its eight reports was never replaced (`max_tasks_per_child`; repeated on
+  3.12.3, not on the 3.13 it had been tested with). The whole pool is now replaced
+  after 32 reports, and a part stops after 60 minutes, not 120.
+
+### 2026-12-31 — TÜİK is read every day, and a macro row is billed once
+
+- `refresh-evds-daily.yml` reads TÜİK's series and tables on every run, so new
+  inflation or labour figures no longer wait for Saturday. It adds about two
+  minutes to a run; a day without a release writes nothing.
+- The daily push sends only the rows its own run wrote (2 hours, was 30). The old
+  window sent each row again the next day: on 31 December 16 new rows were billed
+  as 1,224 writes.
+- TÜİK not answering on a weekday is a warning in the run. Saturday's run still
+  fails and alerts on it.
+
+### 2026-12-31 — The full run of the statement and footnote dataset is split into eight parts
+
+- The first run over all 1,204 reports lost its machine after 97 minutes with nothing
+  stored. Each reading process grew by some 70 MB a report (measured on eight
+  large reports), so four of them outgrew the machine's memory.
+- A reading process is now replaced after eight reports, and
+  `build-report-dataset.yml` reads the banks on eight machines; a failed part is
+  re-run alone. `publish_note_dataset.py` merges the parts in R2.
+
+### 2026-12-31 — Inflation page: what each group adds to inflation
+
+- `/economy/inflation` shows TÜİK's contribution of the 13 main groups to the
+  annual and the monthly rate, in points, with a computed sentence naming the
+  three largest. In November 2026 food, transport and housing made 60% of 30.1.
+- Each group's own monthly change stays beneath, now with insurance and finance,
+  which was stored but left out of the list.
+- Series read from TÜİK are labelled "TÜİK"; GDP and trade by use keep "via EVDS".
+- Chart-spec `economy.inflation_cpi_contributions` checks the stored figures.
+- The first load wrote 384 rows, as the rehearsal had counted (1,688 billed with
+  the daily and Excel rows in the same push).
+
+### 2026-12-31 — 38 macro series read from TÜİK itself, EVDS as the second witness
+
+Salim chose this after the comparison in [METRICS.md](METRICS.md) (§14): EVDS
+withdrew 17 of these codes in December and holds an older industrial production
+vintage for 12 months of 2021 and 2022.
+
+- `scripts/update_tuik_series.py` writes CPI, core, domestic PPI, labour,
+  industrial production and unit values from TÜİK's keyed service under their
+  EVDS codes. `evds_scraper` skips them, so there is one writer.
+- Values that differ only in the printed digits are not written. On the
+  comparison data the switch changes 12 rows and adds 286 (CPI contributions).
+- TÜİK sends some values with binary noise (8.799999999999999). They are stored
+  as 8.8; the first day's rows are tidied by the next run.
+- An outage is one line in the alert; months not held yet then come from EVDS.
+- `probe-tuik-sdmx.yml` gained `rehearse`: the refresh step on a copy of the
+  snapshot, counting rows, writing nothing.
+
+### 2026-12-31 — Statement and footnote dataset: more figures in the layout, more of them proven
+
+Measured on the same 133 reports as before.
+
+- 69% of the printed numbers stand in the layout (was 64%), 78% of them are
+  `proven` (was 67%), 3.1% `doubtful`. Of 237,933 planted errors 96.9% are caught,
+  0.23% stay `proven`.
+- Twelve new layouts (fair value levels, currency sensitivity, commitments, loans in
+  arrears by sector, provisions, derivatives by term) and the rows the
+  forms lack; the equity statements and cash flows that could not be read.
+- New evidence: a total printed under its own rows, the same figure in two tables, the
+  same quarter of the next year.
+- Figures follow the printed headings when a bank prints the columns in another order
+  or adds one: about 30 tables of 10 banks were wrong (`TEB`, `DENIZ`,
+  `KUVEYT`, `YKBNK`, `ZIRAAT`, `ING`, `HAYATK` and others).
+- Also fixed: associates read as subsidiaries, derivative assets as liabilities, a
+  table cut in two with its periods exchanged (`GARAN` leverage).
+- English translations and missing PDFs are replaced by the Turkish original from
+  the BDDK registry (`turkish_filing.py`); `--from-r2` became `--fetch`.
+- Tables without a layout carry a `subject`.
+
+### 2026-12-31 — The statement and footnote dataset runs over every report since 2022
+
+Salim approved one run over the full history, stored in R2 (no D1, no site).
+
+- `build-report-dataset.yml` (manual): capture ledger and PDFs from R2, one
+  checked SQLite file and a zip of workbooks per year to `state/report-tables/`.
+- `build_note_dataset.py --from-r2` works bank by bank, so a bank's reports
+  confirm each other; an unreadable PDF is reported and does not stop the run.
+  A summary by period closes the log.
+- Tested on 46 solo reports of 2022Q1 to 2026Q2 that the rules never saw:
+  verdict shares as in the first run; of 132,133 errors planted in 20 of them
+  97.3% are caught and 0.20% stay `proven`.
+
+### 2026-12-31 — Statements and footnotes as one dataset, a verdict for every figure (not published)
+
+Salim's goal: statements and footnotes in the layout of the forms, taken
+correctly from the PDFs, stored as structured data, participation banks
+included. Design, tables and limits: [AUDIT_REPORT_TABLES.md](AUDIT_REPORT_TABLES.md).
+
+- `statement_tables.py` reads the five main statements with every printed
+  period into the same layout as the notes.
+- `note_table_validator.py` gives each figure `proven`, `read` or `doubtful`. It
+  reads the page again and needs a sum, another table or another report **and**
+  a named row, column and period for `proven`. The sums and links are learned
+  from the reports (`note_table_rules.json`), not typed in.
+- `right_columns` puts figures under the headings the page prints; about 45
+  tables in 132 reports had them under a neighbour.
+- Other names of form rows are known ("Bankalar katılım fonu" = "Bankalar
+  Mevduatı"), 1,950 more figures in the layout; the 184 that TBB can check are all right.
+- `build_note_dataset.py` writes SQLite and one workbook per filing. Run on 132
+  reports of 38 banks: 359,459 non-zero figures, 67% proven, 29% read, 4%
+  doubtful. Of 110,959 planted errors 95.8% are caught, 0.24% stay `proven`.
+- Removed the learned table `ek-279`, a copy of `form-71-onceki` that carried
+  the wrong period. The catalogue holds 156 tables.
+- Open: history before 2025Q4 and where to keep the dataset (R2), both waiting
+  for Salim's go.
+
+### 2026-12-31 — Footnote reader: a learned table must print its column names
+
+Found while drawing a sample page from the output. A table learned from one
+bank's filing could match another bank's table under a bare "Cari Dönem": at
+AKBNK 2025Q4 total loans by region were read as non-performing loans, at YKBNK
+and ALBRK fixed-asset columns were off by one. Totals hold in both cases.
+
+- `unnamed_columns`: the words that tell a learned table's columns apart must
+  stand above them, otherwise status C ("sütun adı raporda başka"). The 89 form
+  tables are exempt, they were checked against TBB.
+- A period stacked as "Önceki" over "Dönem" stays with its own column; the RWA
+  overview (GB1) now reads its prior-period column at 24 of 28 banks.
+- Each column carries the bank's own heading (`printed`); a row name printed
+  over two lines is kept whole. Output version `note-tables-2`.
+- 28 banks' 2025Q4 solo reports: figures against TBB unchanged (84.8% found,
+  98.2% equal). Still not published.
+
+### 2026-12-31 — A reader for every footnote table, from the PDF alone (not published)
+
+Salim wants the depth of TBB's per-bank workbooks, taken from the banks' own
+PDFs and with the participation banks included.
+
+- `src/audit_reports/note_tables.py` reads 151 known tables in one pass and keeps
+  what it does not know as printed. Columns are paired by the printed heading,
+  never by position. CLI: `scripts/graduations/build_note_tables.py`, one JSON
+  per filing, local files only.
+- Against TBB's workbooks (answer key only): 19 banks' 2025Q4 solo reports 84%
+  of figures found, 98.2% equal; 23 other reports of 2022-2026 never used while
+  building it 85% and 98.3%. In a sample of 36 of the tuned banks' differing
+  figures the PDF printed our figure in about 30.
+- Participation banks have no such key. Their 2025Q4 figures were compared with
+  the prior-period columns of the 2026Q3 reports: 91% of 3,272 equal.
+- Open: publishing (storage, page, schedule) waits for Salim; the risk-class
+  tables of banks with their own class list are kept as printed, not mapped.
+
+### 2026-12-29 — Credit/GDP chart: the March 2023 hole is filled
+
+Salim asked why /credit's "New credit as a share of GDP" line breaks in early
+2024. Each point needs the loan balance four quarters earlier, and
+`weekly_series` holds no loan rows for the 11 weeks 2023-02-17 to 2023-04-28.
+BDDK's API does return those weeks: the hole is in our table, not in the
+bulletin, as the chart's note claimed.
+
+- `computeCreditToGdp` takes a quarter end with no weekly print from the monthly
+  bulletin (Table 3 total, Table 4 households, firms = the difference). On month
+  ends that were also weekly dates (2021-12 to 2026-07) the two agree within
+  0.1% on every leg. Only 2023-03 is filled; the note under both charts names it.
+- 2024 Q1 reads 8.4% for all loans, between 2023 Q4 and 2024 Q2.
+- The hole itself: 2023-02-17 to 2023-04-28 missed all but 4-5 items and
+  2023-05-05 to 2023-07-28 missed 74 of 124. `refresh-bddk-bulletins` takes a
+  `weekly_fill` range that fetches only the missing weeks (OPERATIONS.md). Run
+  the same day: 40,745 rows, no failed call, every week now at 2,217 rows, and
+  36 sampled cells equal to BDDK's API. The monthly fill and its note switched
+  off by themselves; 2024 Q1 stays at 8.4%.
+
+### 2026-12-29 — USD/TRY was missing for the first quarter of 2021
+
+With the period set to All, the credit/GDP chart also broke at 2021 Q1 and 2022
+Q1, and the FX-adjusted growth lines around them. EVDS answers at most 1,000 rows
+and drops the oldest. The exchange-rate series carry every calendar day, so each
+3-year request (1,096 days) lost its first 96: USD and EUR had no value for
+2018-01-01 to 04-06 and 2021-01-01 to 04-06. Daily series are now
+asked for 990 days at a time (`evds_client.CHUNK_DAYS_DAILY`). The daily EVDS run asks for the whole history, so it
+writes the missing days itself, about 260 rows.
+
+### 2026-12-26 — Foreign trade totals come from TÜİK, not EVDS
+
+The chart check failed on 25 and 26 December: 12-month imports for June 2022
+read 353.3 USD bn against 322.6. The stored value was wrong. In the 2026-12-24
+refresh EVDS rewrote all 106 months of `TP.ITHALATBEC.9999` with another series
+and put October 2024's "other goods" in as that month's total exports. Against
+TÜİK's bulletin, 12-month imports to October 2026 read 366.6 instead of 380.8,
+and the trade deficit 80.9 instead of 95.1.
+
+- `parse_foreign_trade` reads both totals from the bulletin's months-and-years
+  table. Each bulletin holds two years; 2018 to 2024 are in
+  `src/tuik/foreign_trade_history.csv`, taken from the December bulletins. From
+  2019 the months sum to TÜİK's annual totals exactly, 2018 within 0.2%.
+- A bulletin whose months miss its annual total, or that is in another unit, is
+  refused: the stored rows stay and the run fails.
+- The theme tree linked foreign trade's June bulletin while October's was out.
+  `find_press_url` now follows the page's own link to the latest one.
+- `refresh-evds-daily` can read the TÜİK tables on a manual run (`tuik`).
+
+### 2026-12-26 — The call-transcript job no longer runs on a schedule
+
+alphaspread.com still answers 403 to every bank, so the Saturday run could only
+fail. It is manual until there is another source. Stored calls are unaffected.
+
+### 2026-12-25 — /digital redesigned, and its figures checked
+
+The page now opens with one computed finding and its chart, lets the reader
+switch between six measures, and groups the rest under six questions. Text is in
+both languages; the old page showed English labels to Turkish readers.
+
+The stored figures were compared with their sources. TBB's 37 quarterly workbooks:
+the row count and the sum of all 28,348 stored values match in every one of the 39
+quarters, and the 11,260 values the page could draw on match one by one. The
+acquisition workbook: all 567 match. TKBB's live dashboard: 678 of the 699 values
+compared match, and the 21 others are one revised quarter. What changed:
+
+- **Remote share of new customers** counted bulk payroll and institution
+  sign-ups as remote. It read 60% for November 2026, down 3.8 points on the
+  year. Without them it is 55.7%, up 3.0 points.
+- **Growth in lira values** was nominal. Mobile transfer value is up 27.3% on the
+  year and down 2.8% after inflation (2026-Q3).
+- **April 2022** in TBB's acquisition workbook repeats April 2023. The page uses
+  the figures TBB's own 2022 editions gave.
+- **TKBB revisions** were missed. 2026-Q1 transaction counts were revised after
+  2026-Q2 came out (total +2.7%, internet +20.5%), and the weekly run only read
+  the newest quarter again. It now reads the newest four; unchanged rows are not
+  rewritten.
+- **TKBB transaction values** are no longer shown; the source series jumps.
+
+Left open: counts in sections III.4, III.6 and IV are stored in D1 under the unit
+`volume_bn_try`. The page reads them as counts; the parser and the stored rows
+still carry the wrong unit.
+
+### 2026-12-24 — Labour and domestic PPI read from EVDS's new codes
+
+EVDS renamed `TP.TIG03/06/08` to `TP.MEA.TOPLAM.TIG03/06/08` and the 14
+`TP.TUFE1YI.*` codes to `TP.YURTICIUFE.*`. The scraper polls the new codes, a
+manual `refresh-data` run loaded their history, and the pages and chart specs
+now read them. Same series, same base; PROJECT_STATE's known issues has the
+comparison. The old codes' rows are kept, unread.
+
+### 2026-12-24 — A macro series that stops arriving now fails the run
+
+The weekly refresh had been logging HTTP 400 for the labour series since
+2026-11-28 and, on 2026-12-19, for the whole domestic PPI family too, and
+finishing green each time. Three changes:
+
+- `refresh-data` and `refresh-evds-daily` publish what arrived, then fail and
+  name what did not. An empty history counts as a failure. Timeouts, 429 and 5xx
+  are retried twice first; the last 25 daily runs had no fetch failure at all,
+  so the alert should stay quiet.
+- TÜİK moved its Excel links to `/statistical-table/<uuid>/download`. The client
+  only knew the old form, so on 2026-12-19 it found none of its four tables. It
+  now reads both forms, and an unrecognised one raises an error that says so.
+- The D-PPI main industrial groupings left TÜİK's theme tree but are still
+  attached to the monthly press release, on the same 2003=100 index; they are
+  read from there. The stored series stop at September 2026, and
+  `/economy/inflation` showed those figures beside November's without a date:
+  energy +3.55% on the month where TÜİK's November release says −0.35%. The
+  groupings and the sector bars now each state their own month.
+
+Checked against D1: all history TÜİK serves for the groupings and the GDP detail
+equals the stored rows, so the next run writes only October and November, ten
+rows. The replacement EVDS codes are a separate change.
+
 ### 2026-12-20 — Analyst research loop: luna-pro leads again
 
 Measured on GARAN 2026Q3 consolidated with the footnote tools wired.
@@ -1751,7 +2158,6 @@ levels now use a labelled latest-value row, distinct outlines and restrained gap
 fills. Consumer-credit and consumer-NPL facets have full-width comparison cards.
 The underlying series, calculations, sources and exports are preserved.
 
-
 ### Sector report analytical coverage (2026-09-14)
 
 The eight sector reports use the Garanti BBVA sector-outlook framework and the
@@ -2059,7 +2465,6 @@ Detailed source/code evidence and per-lane results:
 Full tables/dipnotes, source-completeness validators and structured prose coverage
 remain the active sequence in AUDIT_DOCUMENT_PLAN.md.
 
-
 ### Audit completeness priority (2026-09-13)
 
 The user's active order is: independently audit all listed extractors and actual
@@ -2075,7 +2480,6 @@ item labels with NULL footnote fields. Summary-lane checks permit omitted detail
 No financial rows are changed by this diagnostic. Full table/note integration,
 validator repairs and structured prose coverage remain active work. See
 [AUDIT_DOCUMENT_PLAN.md](AUDIT_DOCUMENT_PLAN.md) for acceptance criteria.
-
 
 Concise snapshot of what's in the system right now. Updated as data
 coverage or known issues change.
@@ -2439,7 +2843,6 @@ fail review validation. Receipt: `reviewed-grid-cloud-independent-verification.j
 under `docs/knowledge/2026-09-06-document-corpus/`. Whole-report content review
 remains open.
 
-
 TOMK 2023Q3 now has five further complete table reviews: the 17-column equity
 statement (PDF page 15), daily rates (page 30), the combined
 current/prior FX exposure table (page 31), the small liquidity high/low table
@@ -2489,7 +2892,6 @@ including `registered-base-refresh-independent-reconciliation.json`,
 `narrative-cloud-independent-verification.json`,
 `region-direct-independent-verification.json` and
 `period-header-cloud-independent-verification.json`.
-
 
 ### Architecture safeguards (2026-09-06; rolled out 2026-09-15/16, first live pass observed)
 

@@ -54,6 +54,8 @@ _COL_TOLERANCE = 6.0
 # A table block is a run of value-bearing lines. Wrapped labels and blank
 # separators are tolerated inside a block up to this many consecutive lines.
 _BLOCK_MAX_GAP = 2
+# Names of rows whose cells are left blank, one under the other, that still belong to one table.
+_BLANK_ROWS_MAX = 8
 # Below this many value-bearing lines a run is a stray figure in prose, not a
 # table. Three is the smallest thing that can have a header and two data rows.
 _BLOCK_MIN_ROWS = 2
@@ -584,8 +586,29 @@ def _infer_columns(rows: list[list[tuple[float, float, str]]]) -> list[float]:
         [sum(c) / len(c) for c in clusters]
 
 
+def _only_blank_rows(lines, block: list[int], i: int, excluded: frozenset[int]) -> bool:
+    """Do nothing but names of blank rows stand between the last line of `block` and line i?
+
+    İş Bankası leaves the cells of a row without figures blank, where others print
+    a dash: its counterparty risk table prints 3.701.159 for the central bank, then
+    five lines of names, then the next figures. Each name must end left of the
+    figures (a new heading does not), and line i must print one of the block's columns.
+    """
+    prev = block[-1]
+    if not prev + 1 < i <= prev + 1 + _BLANK_ROWS_MAX or _fold(_split_label(lines[prev][1])).startswith("toplam"):
+        return False
+    figures = [(x0, x1) for k in (*block, i) for x0, x1, t in lines[k][1] if _SUBSTANTIAL.search(t) or t.isdigit()]
+    here = [x1 for _x0, x1, t in lines[i][1] if _is_value(t)]
+    if not figures or not any(abs(x - x1) <= _COL_TOLERANCE for x in here for k in block
+                              for _x0, x1, t in lines[k][1] if _is_value(t)):
+        return False
+    left = min(x0 for x0, _x1 in figures)
+    return all(j not in excluded and lines[j][1] and lines[j][1][-1][1] < left - _COL_TOLERANCE
+               for j in range(prev + 1, i))
+
+
 def _detect_blocks(lines: list[tuple[float, list[tuple[float, float, str]]]],
-                   note_idx: frozenset[int]) -> list[list[int]]:
+                   note_idx: frozenset[int], blank_rows: bool = False) -> list[list[int]]:
     """Group line indices into table blocks — maximal runs of value-bearing
     lines, tolerating short gaps for wrapped labels and rule lines.
 
@@ -626,7 +649,8 @@ def _detect_blocks(lines: list[tuple[float, list[tuple[float, float, str]]]],
     for i in value_rows[1:]:
         prev = blocks[-1][-1]
         bridged_note = any(j in note_idx for j in range(prev + 1, i))
-        if i - prev - 1 <= _BLOCK_MAX_GAP and not bridged_note:
+        if not bridged_note and (i - prev - 1 <= _BLOCK_MAX_GAP
+                                 or blank_rows and _only_blank_rows(lines, blocks[-1], i, note_idx)):
             blocks[-1].append(i)
         else:
             blocks.append([i])
@@ -1005,6 +1029,25 @@ def _has_substantial_figures(lines, idxs: list[int]) -> bool:
     return False
 
 
+def _has_small_figures_in_columns(lines, idxs: list[int]) -> bool:
+    """True when at least three rows print figures of any size, or dashes, in columns of their own.
+
+    Since 2026Q2 the filings are in million TL: a small bank's whole statement may print
+    nothing above 999 (ATBANK 2026Q3: 801, 413, 20, 18). A telephone number does not
+    end across a wide gap from the group before it, and has no three values far apart.
+    """
+    rows, figure = 0, False
+    for i in idxs:
+        toks = lines[i][1]
+        apart = [t for before, t in zip(toks, toks[1:]) if t[0] - before[1] >= _COLUMN_CHANNEL_PT and _is_value(t[2])]
+        if not apart or not _is_value(toks[-1][2]):
+            continue
+        digits = any(c.isdigit() for t in (*apart, toks[-1]) for c in t[2])
+        figure = figure or digits
+        rows += len(apart) >= 3 or digits and apart[-1] is toks[-1]
+    return figure and rows >= _BLOCK_MIN_SUBSTANTIAL
+
+
 def _every_figure_is_inline(lines, idxs: list[int]) -> bool:
     """True when every figure in the run sits inside running text — no table.
 
@@ -1044,7 +1087,7 @@ def _every_figure_is_inline(lines, idxs: list[int]) -> bool:
     return saw
 
 
-def _reaches_terminal(lines, idxs: list[int], cols: list[float]) -> bool:
+def _reaches_terminal(lines, idxs: list[int], cols: list[float], last: int = 1) -> bool:
     """True when enough of a candidate block's rows populate its final column.
 
     A genuine table foots: nearly every row prints a value in the rightmost
@@ -1053,11 +1096,11 @@ def _reaches_terminal(lines, idxs: list[int], cols: list[float]) -> bool:
     """
     if len(cols) < 2:
         return False
-    terminal = cols[-1]
+    terminal = cols[-last:]
     hits = 0
     for i in idxs:
         for _x0, x1, t in lines[i][1]:
-            if _is_value(t) and abs(x1 - terminal) <= _COL_TOLERANCE * 2:
+            if _is_value(t) and min(abs(x1 - x) for x in terminal) <= _COL_TOLERANCE * 2:
                 hits += 1
                 break
     # Floor of TWO rows reaching the last column. Lowering it to one — to admit
@@ -1494,7 +1537,7 @@ def _raster_content(page) -> bool:
     return True
 
 
-def capture_page(page, page_number: int, furniture: frozenset[str]) -> PageCapture:
+def capture_page(page, page_number: int, furniture: frozenset[str], small: bool = False) -> PageCapture:
     """Capture one page: lines with roles, cells snapped to inferred columns,
     table blocks, and footnotes linked back to the rows they qualify."""
     raw, rotation = _page_word_lines(page)
@@ -1523,7 +1566,7 @@ def capture_page(page, page_number: int, furniture: frozenset[str]) -> PageCaptu
         and sum(1 for _x0, _x1, tok in raw[i][1] if _is_value(tok)) <= 1)
     excluded = note_idx | section_idx | frozenset(
         i for i, t in enumerate(line_text) if _fold(t) and _fold(t) in furniture)
-    candidates = _detect_blocks(raw, excluded)
+    candidates = _detect_blocks(raw, excluded, blank_rows=small)
     # A candidate run only becomes a table once its rows actually REACH its last
     # column. The wrapped continuation lines of a long footnote quote figures at
     # scattered x, so they cluster into a nominal grid but almost never populate
@@ -1532,10 +1575,13 @@ def capture_page(page, page_number: int, furniture: frozenset[str]) -> PageCaptu
     block_line_idx: list[list[int]] = []
     block_cols: dict[int, list[float]] = {}
     for idxs in candidates:
-        if not _has_substantial_figures(raw, idxs):
+        in_columns = small and _has_small_figures_in_columns(raw, idxs)
+        if not (in_columns or _has_substantial_figures(raw, idxs)):
             continue
         cols = _infer_columns([raw[i][1] for i in idxs])
-        if not _reaches_terminal(raw, idxs, cols):
+        # the prior period may be left blank in most rows: then the column before it counts too
+        sparse = in_columns and len(cols) > 2 and _reaches_terminal(raw, idxs, cols, last=2)
+        if not (sparse or _reaches_terminal(raw, idxs, cols)):
             continue
         idxs = _trim_trailing_prose(raw, idxs, cols)
         if len(idxs) < _BLOCK_MIN_ROWS:
@@ -1974,10 +2020,13 @@ def _inherit_column_labels(cap: DocumentCapture) -> None:
                     blk, col_labels=tuple(inherited))
 
 
-def capture_document(pdf_path: str | Path) -> DocumentCapture:
+def capture_document(pdf_path: str | Path, small: bool = False) -> DocumentCapture:
     """Capture every page of one filing. Read-only; opens the PDF twice (once to
     learn the running furniture, once to capture) because a line can only be
-    known to repeat after the whole document has been seen."""
+    known to repeat after the whole document has been seen.
+
+    `small` keeps tables whose figures all have three digits or fewer. The statement
+    and footnote dataset asks for them; the stored ledger was built without."""
     if not _HAS_FITZ:
         raise RuntimeError("PyMuPDF (fitz) is required for document capture")
     path = str(pdf_path)
@@ -1986,7 +2035,7 @@ def capture_document(pdf_path: str | Path) -> DocumentCapture:
         furniture = _furniture_lines(doc)
         cap = DocumentCapture(pdf_path=path, page_count=len(doc))
         for i in range(len(doc)):
-            cap.pages.append(capture_page(doc[i], i + 1, furniture))
+            cap.pages.append(capture_page(doc[i], i + 1, furniture, small))
         _inherit_column_labels(cap)
     finally:
         doc.close()

@@ -74,7 +74,8 @@ import {
 import { ordOf, periodFromOrd, ttmEndingAt, yoyPct } from "@/app/lib/period-math";
 import { remapPlLines } from "@/app/lib/pl-sankey";
 import type { PlRow } from "@/app/lib/audit";
-import { newsByTicker, pressNewsByBank } from "@/app/lib/news";
+import { newsByTicker } from "@/app/lib/news";
+import { feedForBank, newsFeed } from "@/app/lib/news-feed";
 import { earningsByTicker } from "@/app/lib/earnings";
 import { callsByTicker, TRANSCRIPT_BANKS } from "@/app/lib/transcripts";
 import { bankOwnership, holderShortName, largestDisclosedShareholder } from "@/app/lib/kap";
@@ -447,7 +448,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
     : [];
   const deskQuarters = deskOrd != null ? [5, 4, 3, 2, 1, 0].map((k) => periodFromOrd(deskOrd - k)) : [];
 
-  const [bsPivot, bsNames, plPivot, plRows, plRoles, cfPivot, kapItems, profile, validation, ownership, heatmap, sharePanel, earnings, calls, mrDetail, bankNews, cpiRaw, sectorShares, shockPanel, roomSummary, formationPanel, depositPanel, relatedPanel, fleetPl, fleetRoles, fleetBs, fleetStg, deskPl, deskRoles] =
+  const [bsPivot, bsNames, plPivot, plRows, plRoles, cfPivot, kapItems, profile, validation, ownership, heatmap, sharePanel, earnings, calls, mrDetail, newsRows, cpiRaw, sectorShares, shockPanel, roomSummary, formationPanel, depositPanel, relatedPanel, fleetPl, fleetRoles, fleetBs, fleetStg, deskPl, deskRoles] =
     await Promise.all([
       balanceSheetMultiPeriod(ticker, kind, balanceSheetPeriods),
       balanceSheetLineNames(ticker, kind, periods),
@@ -483,7 +484,9 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         ? callsByTicker(ticker, 40)
         : Promise.resolve([]),
       bankMarketRiskDetail(kind, ticker),
-      pressNewsByBank(ticker, 10),
+      // The shared /news query, cut to this bank in code: one cache entry for
+      // every bank page.
+      newsFeed(),
       // The deflator — every "real terms" read on this page (real ROE, and the
       // Financials real-growth lens) comes off this one series.
       evdsSeries("TP.TUKFIY2025.GENEL", 10),
@@ -1039,6 +1042,8 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   // In-page jump-nav: only list groups that actually render (the ownership
   // group is conditional on having a KAP form), so every anchor resolves.
   const hasOwnership = ownership.length > 0;
+  const bankNews = feedForBank(newsRows, ticker, 10,
+    new Set(kapItems.filter((k) => k.source === "kap").map((k) => k.external_id)));
   const hasBankNews = bankNews.length > 0;
   // Tabs with nothing to say for this bank are not offered at all.
   const hiddenTabs: BankTab[] = [
@@ -1079,11 +1084,12 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
   };
 
   return (
-    <SectorReport>
+    <SectorReport front={tab === "desk" ? "page" : "head"}>
       {/* The chapter frame (2026-12-11): the same breadcrumb, title, record
           line and pinned strip as every chapter. The bank's views are the
           strip's tabs, the chart period sits at its right end, and the name is
           printed once (the logo beside the title said it a second time). */}
+      <div data-front-head>
       <ReportHeader
         crumbs={[{ label: "Banks", href: "/banks" }, { label: bankDisplayName(ticker) }]}
         title={bankDisplayName(ticker)}
@@ -1103,6 +1109,7 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         </>}
       />
       <BankTabs ticker={ticker} active={tab} hide={hiddenTabs} query={finQuery} controls={tab === "desk" ? undefined : <GlobalRangeSelector compact />} />
+      </div>
 
       {/* ══ THE DESK ═══════════════════════════════════════════════════════
           The brief: who this bank is, where it stands in the field, what moved,
@@ -1517,8 +1524,8 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
       )}
 
       {/* ── In the News ───────────────────────────────────────────────────
-          Press + Google News items tagged with this bank (news_item_banks,
-          deterministic name→ticker matcher). Only renders when tagged items
+          The /news lines that name this bank, less the filings listed below
+          (deterministic name→ticker matcher). Only renders when tagged items
           exist, so quiet banks don't get an empty section. */}
       {tab === "news" && hasBankNews && (
         <div className="mb-8 mt-6">

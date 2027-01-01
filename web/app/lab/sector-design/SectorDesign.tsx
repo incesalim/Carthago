@@ -128,7 +128,7 @@ function LiquiditySections({ data, includeTrend = true }: { data: DesignData["li
   return <>
     {includeTrend && <Section id="trend" index="01" title="Sistemin günlük lira pozisyonu" meta="GÜNLÜK · TCMB · NET FONLAMA BAKİYESİ">
       <Plot rows={data.funding} series={[{ key: "value", label: "Net TCMB fonlaması" }]} unit="Milyar TL" title="Sistem likiditesi" />
-      <p className={styles.note}>Kaynak: TCMB EVDS · TP.APIFON3. Bu seride sıfırın altı sistem açığını, üstü fazlayı gösterir. Gözlemler arasında tahmin yapılmaz.</p>
+      <p className={styles.note}>Kaynak: TCMB EVDS · TP.APIFON3. Bu seride sıfırın üstü sistem açığını, altı fazlayı gösterir. Gözlemler arasında tahmin yapılmaz.</p>
     </Section>}
     <Section id="drivers" index="02" title="Kamu ve özel bankaların fonlama yapısı" meta={`HAFTALIK · ${date(data.ldr.at(-1)?.period)} · TL KREDİ / MEVDUAT`}>
       <Plot rows={data.ldr} series={[{ key: "PRIVATE", label: "Özel + yabancı" }, { key: "PUBLIC", label: "Kamu", dash: true }]} title="TL kredi / mevduat" baseline={100} />
@@ -151,7 +151,7 @@ export default function SectorDesign({ data }: { data: DesignData }) {
   const change = funding != null && previous != null ? funding.value - previous.value : null;
   const headline = credit
     ? b.realFxAdj == null ? "Kredi büyümesinin nominal ve reel görünümü" : b.realFxAdj < 0 ? "Kur ve fiyat etkileri sonrası kredi hacmi daralıyor." : b.realFxAdj > 0 ? "Kredi hacmi reel ve sabit kurla büyüyor." : "Kredi hacmi reel ve sabit kurla değişmedi."
-    : funding == null ? "Sistemin günlük likidite pozisyonu" : funding.value < 0 ? "Bankacılık sistemi lirada açık veriyor." : funding.value > 0 ? "Bankacılık sistemi lirada fazla veriyor." : "Sistemin net lira bakiyesi sıfırda.";
+    : funding == null ? "Sistemin günlük likidite pozisyonu" : funding.value > 0 ? "Bankacılık sistemi lirada açık veriyor." : funding.value < 0 ? "Bankacılık sistemi lirada fazla veriyor." : "Sistemin net lira bakiyesi sıfırda.";
   const sections = credit ? ["Büyümenin seyri", "Kur ve fiyat etkisi", "Segmentler ve gruplar"] : ["Sistem likiditesi", "Fonlama yapısı", "Likidite tamponları"];
   const stats = credit ? [
     { label: "Reel, sabit kur", value: number(b.realFxAdj), unit: "%", note: "52 haftalık kredi büyümesi" },

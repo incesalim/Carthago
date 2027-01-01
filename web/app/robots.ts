@@ -15,7 +15,13 @@ export default function robots(): MetadataRoute.Robots {
       // an earlier month. From 2026-12-11 crawlers walked every month of every
       // page through the ‹ › links — ~200k requests a day, each a KV/D1 cache
       // miss — so they are closed to crawlers; every page itself stays open.
-      disallow: ["/admin", "/api/", "/*?asof=", "/*&asof=", "/*?cmp=", "/*&cmp="],
+      // The front frame's view links (?m= which measure leads, ?range=, ?src=
+      // the source drawer) are the same page rearranged, about a hundred
+      // combinations each, so they are closed for the same reason.
+      disallow: [
+        "/admin", "/api/",
+        ...["asof", "cmp", "m", "range", "src"].flatMap((k) => [`/*?${k}=`, `/*&${k}=`]),
+      ],
     },
     sitemap: `${BASE}/sitemap.xml`,
   };

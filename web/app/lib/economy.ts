@@ -46,9 +46,9 @@ const CODES = [
   "TP.GSYIH20.CY.B1GQ",  // GDP chain-linked volume index, quarterly
   "TP.GSYIH20.BY.B1GQ",  // GDP current prices (TL thousand), quarterly
   "TP.TSANAYMT2021.BCD", // industrial production, SA, 2021=100
-  "TP.TIG03",           // employed (thousand persons, SA)
-  "TP.TIG06",           // labour force participation rate (SA %)
-  "TP.TIG08",           // unemployment rate (SA %)
+  "TP.MEA.TOPLAM.TIG03",           // employed (thousand persons, SA)
+  "TP.MEA.TOPLAM.TIG06",           // labour force participation rate (SA %)
+  "TP.MEA.TOPLAM.TIG08",           // unemployment rate (SA %)
   // inflation & policy
   "TP.TUKFIY2025.GENEL", // CPI (2025=100)
   "TP.PKAUO.S01.D.U",    // CPI expectation, current year-end
@@ -70,7 +70,7 @@ const CODES = [
   "TP.ODANA6.Q31",       // net errors & omissions (USD m)
   "TP.HARICCARIACIK.K8", // CA ex gold (USD m)
   "TP.HARICCARIACIK.K10",// CA ex gold & energy (USD m)
-  "TP.ITHALATBEC.9999",  // customs imports, total (USD k) — reserve import cover
+  "TUIK.TRADE.IMPORTS",  // customs imports, total (USD k), from TÜİK's bulletin — reserve import cover
   // residents' FC (the dollarization the households choose)
   "TP.HPBITABLO4.4", // households USD deposits (USD m)
   "TP.HPBITABLO4.5", // households EUR deposits (USD eq, USD m)
@@ -116,7 +116,7 @@ export async function getEconomyData(yearsBack = 8): Promise<EconomyData> {
     caPctGdp.push({ period_date: c.period_date, value: 100 * (c.value / gdpUsdBn) });
   }
 
-  const imports12m = rollingSum(g("TP.ITHALATBEC.9999"), 12, 1 / 1e6); // USD k → bn
+  const imports12m = rollingSum(g("TUIK.TRADE.IMPORTS"), 12, 1 / 1e6); // USD k → bn
   const reserves = reserveBuffer(s);
 
   // The scorecard scores against the latest year the CPI series actually has,
@@ -128,9 +128,9 @@ export async function getEconomyData(yearsBack = 8): Promise<EconomyData> {
   return {
     gdpGrowth: pctChange(g("TP.GSYIH20.CY.B1GQ"), 4),
     ipGrowth: pctChange(g("TP.TSANAYMT2021.BCD"), 12),
-    unemployment: scaled(g("TP.TIG08"), 1),
-    participation: scaled(g("TP.TIG06"), 1),
-    employedMn: scaled(g("TP.TIG03"), 1 / 1000),
+    unemployment: scaled(g("TP.MEA.TOPLAM.TIG08"), 1),
+    participation: scaled(g("TP.MEA.TOPLAM.TIG06"), 1),
+    employedMn: scaled(g("TP.MEA.TOPLAM.TIG03"), 1 / 1000),
     cpiYoY,
     cpiMoM: pctChange(g("TP.TUKFIY2025.GENEL"), 1),
     expCurrentYearEnd: scaled(g("TP.PKAUO.S01.D.U"), 1),

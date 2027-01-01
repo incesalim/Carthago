@@ -6,6 +6,17 @@
 .header { position:relative; padding-bottom:20px; display:flex; flex-direction:column; align-items:flex-start; }
 .breadcrumb { display:flex; align-items:center; gap:10px; margin-bottom:12px; font-size:12px; font-weight:500; color:var(--muted-foreground);  }
 .breadcrumb a { color:var(--primary); }
+/* On the front frame (SectorReport front): white from the header down, and the
+   breadcrumb on the frame's dateline. The head's white runs full bleed by an
+   outset border image, which paints outside the column without widening it. */
+.report[data-front] { padding-top:0; }
+.report[data-front="page"] { background:var(--card); }
+.report[data-front="head"] > [data-front-head] { border-image:conic-gradient(var(--card) 0 0) fill 0 / / 0 100vw; }
+.report[data-front] .breadcrumb { width:100%; min-height:48px; justify-content:flex-end; gap:8px; margin-bottom:28px; border-bottom:1px solid var(--hair); font-size:14px; font-weight:400; }
+.report[data-front] .breadcrumb a { color:var(--muted-foreground); }
+.report[data-front] .breadcrumb a:hover { color:var(--primary); text-decoration:underline; }
+.report[data-front] .breadcrumb > :last-child > span:last-child { color:var(--foreground); font-weight:600; }
+@media (max-width:767px) { .report[data-front] .breadcrumb { justify-content:flex-start; margin-bottom:18px; } }
 .titleRow { display:flex; flex-wrap:wrap; align-items:center; gap:10px 20px; width:100%; }
 .titleRow > a { display:inline-flex; align-items:center; gap:6px; height:36px; padding:0 14px; border:1px solid var(--border); border-radius:8px; background:var(--card); color:var(--foreground); font-size:14px; font-weight:600; white-space:nowrap; transition:border-color .15s, color .15s; }
 .titleRow > a:hover { border-color:var(--primary); color:var(--primary); }

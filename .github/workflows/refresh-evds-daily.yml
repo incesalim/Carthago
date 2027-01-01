@@ -4,14 +4,22 @@ name: Refresh EVDS (daily)
 #   - Sunday through Friday 05:00 UTC (08:00 Turkey).
 #     Saturday is intentionally skipped — the weekly Refresh BDDK data
 #     workflow already polls every EVDS cadence as part of its broader refresh.
-#   - This daily lane polls only series declared daily/workday. Weekly, monthly
-#     and quarterly series are polled by the Saturday full refresh instead of
-#     being treated as if they published every day.
+#   - Of EVDS this daily lane polls only series declared daily/workday. Weekly,
+#     monthly and quarterly series are polled by the Saturday full refresh
+#     instead of being treated as if they published every day.
+#   - TÜİK's series and tables are read every day (since 2026-12-31): a release
+#     should not wait for Saturday. A day without one writes nothing.
 #   - Manually from the Actions tab.
 on:
   schedule:
     - cron: "0 5 * * 0-5"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: "Push rows written in the last N hours (2 = only this run's; more sends earlier rows again)"
+        type: number
+        required: false
+        default: 2
 
 # Read-only — snapshot lives in R2 now, not in git.
 permissions:
@@ -64,16 +72,18 @@ jobs:
               print("No snapshot in R2 yet — starting from empty DB.")
           PY
 
-      - name: Refresh daily EVDS series only (and detect a quiet run)
+      - name: Refresh daily EVDS series and TÜİK (and detect a quiet run)
         id: refresh
         env:
           EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
+          TUIK_API_KEY: ${{ secrets.TUIK_API_KEY }}
         run: |
           python scripts/refresh.py \
             --skip-monthly --skip-weekly --skip-nonbank --skip-tbb --skip-tkbb \
-            --skip-kap --skip-tefas --skip-faaliyet --skip-tuik --skip-regulation --skip-finturk \
+            --skip-kap --skip-tefas --skip-faaliyet --skip-regulation --skip-finturk \
             --evds-frequencies daily --change-file refresh_changed.txt \
-            --defer-packaging
+            --defer-packaging --failures-file refresh_failures.txt \
+            --tuik-failures-file tuik_failures.txt
           echo "changed=$(cat refresh_changed.txt)" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node (for wrangler)
@@ -86,10 +96,12 @@ jobs:
         if: steps.refresh.outputs.changed == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        # 30h window — covers daily cadence with a 6h safety margin so a
-        # late-publishing series doesn't get missed. Idempotent INSERT
-        # OR REPLACE on (code, period_date).
-        run: python scripts/push_to_d1.py --table-set evds --hours 30
+          HOURS: ${{ inputs.hours || 2 }}
+        # Only this run's rows. The snapshot is uploaded after the push, so a
+        # failed push leaves the old one in R2 and the next run fetches and
+        # stamps the same rows again. The former 30h window billed every row a
+        # second time the day after.
+        run: python scripts/push_to_d1.py --table-set evds --hours "$HOURS"
 
       - name: Upload new SQLite snapshot back to R2
         if: steps.refresh.outputs.changed == 'true'
@@ -100,10 +112,33 @@ jobs:
           publish_snapshot(Path("data/bddk_data.db"), "bulletin")
           PY
 
+      # Last, so everything that did arrive is already in D1 and R2. Until
+      # 2026-12 a series EVDS had withdrawn (HTTP 400) left this run green, and
+      # the labour series sat frozen for a month before anyone noticed.
+      - name: Fail the run if a macro series could not be fetched
+        run: |
+          if [ -s refresh_failures.txt ]; then
+            echo "::error::$(wc -l < refresh_failures.txt) macro source(s) could not be fetched"
+            cat refresh_failures.txt
+            exit 1
+          fi
+
+      # Not a failure here: the next day reads TÜİK again and EVDS fills in for
+      # the monthly series. Saturday's full refresh does fail and alert on it.
+      - name: Note what TÜİK did not answer
+        if: always()
+        run: |
+          if [ -s tuik_failures.txt ]; then
+            echo "::warning::TÜİK: $(wc -l < tuik_failures.txt) source(s) not read today"
+            cat tuik_failures.txt
+          fi
+
       - name: Alert on failure
         if: failure()
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
-        run: python scripts/notify.py "❌ ${{ github.workflow }} failed — ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        run: |
+          python scripts/notify.py "❌ ${{ github.workflow }} failed — ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          $(head -n 25 refresh_failures.txt 2>/dev/null)"

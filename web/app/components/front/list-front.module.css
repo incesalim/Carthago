@@ -1,0 +1,26 @@
+/* ListPage: the front frame's opening for a page whose subject is a list. */
+.open { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gut); align-items: start; padding: 36px 0 32px; }
+.head { grid-column: 1 / span 7; }
+.headline { margin: 0; font-size: clamp(32px, 3.6vw, 50px); font-weight: 700; letter-spacing: -0.028em; line-height: 1.05; text-wrap: balance; }
+.side { grid-column: 9 / -1; font-size: 15px; line-height: 1.5; color: var(--muted-foreground); }
+.side p { margin: 0; }
+.record { font-size: 14px; }
+.side p + .record { margin-top: 10px; }
+.record b, .record strong { color: var(--foreground); }
+.note { font-size: 13px; line-height: 1.45; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.note b { color: var(--foreground); font-weight: 600; }
+.note a { color: var(--primary); }
+/* Cells that lead nowhere do not light up under the pointer. */
+.band > div:hover > span:first-child { color: var(--muted-foreground); }
+.end { height: 40px; }
+.front { padding: 0 0 48px; }
+.text { max-width: 820px; }
+@media (max-width: 1023px) {
+  .open { display: block; padding: 24px 0 24px; }
+  .side { margin-top: 16px; max-width: 62ch; }
+}
+@media (max-width: 767px) {
+  .open { padding: 18px 0 20px; }
+  .headline { font-size: 31px; line-height: 1.08; }
+  .end { height: 28px; }
+}

@@ -12,7 +12,7 @@
  */
 import { useText } from "@/i18n/use-text";
 import { bankDisplayName } from "@/app/lib/bank_names";
-import { nf } from "@/app/lib/chart-format";
+import { createFormatters, nf } from "@/app/lib/chart-format";
 import { SecHead } from "@/app/components/desk";
 import type { LeagueEntry, HhiPoint } from "@/app/lib/market-share";
 import { ScrollX } from "@/app/components/ui/scroll-x";
@@ -24,16 +24,16 @@ const pct = (v: number | null, d = 2): string => (v == null ? "—" : `${(v * 10
 function ShareShift({ pp }: { pp: number | null }) {
   const tx = useText();
   if (pp == null) return <span className="text-faint">—</span>;
-  if (Math.abs(pp) < 0.005) return <span className="text-faint">{tx("0.00pp")}</span>;
+  if (Math.abs(pp) < 0.005) return <span className="text-faint">{createFormatters(tx.locale).pp(0, 2)}</span>;
   return (
     <span className={pp > 0 ? "text-positive" : "text-negative"}>
-      {tx(pp > 0 ? "+" : "−")}
-      {tx(Math.abs(pp).toFixed(2))}{tx("pp")}</span>
+      {createFormatters(tx.locale).pp(pp, 2)}
+    </span>
   );
 }
 
 /** US-DOJ concentration bands on the 0–10 000 HHI scale. */
-function hhiBand(h: number | null): string {
+export function hhiBand(h: number | null): string {
   if (h == null) return "—";
   if (h < 1500) return "unconcentrated";
   if (h <= 2500) return "moderately concentrated";
@@ -68,11 +68,11 @@ export default function MarketShareSection({
   const year = period.slice(0, 4);
 
   const head =
-    "border-b border-foreground pb-1.5 text-[12px] font-medium text-faint";
-  const cell = "border-b border-hair py-1.5 font-mono text-[11.5px] tabular-nums";
+    "border-b border-foreground pb-1.5 text-[13px] font-medium text-faint";
+  const cell = "border-b border-hair py-1.5 text-[13px] tabular-nums";
 
   return (
-    <section>
+    <section id="market-share" className="scroll-mt-16">
       <SecHead
         title={tx("Market share & concentration")}
         meta={tx("asset league · Q{0} {1} · share of the {2} banks reporting", {0: q, 1: year, 2: league.length})}
@@ -89,11 +89,11 @@ export default function MarketShareSection({
             ] as const
           ).map(([label, v]) => (
             <div key={label} className="border-r border-hair px-4 py-2.5 last:border-r-0 sm:first:pl-0">
-              <div className="text-[12.5px] text-muted-foreground">{tx(label)}</div>
-              <div className="mt-0.5 font-mono text-[18px] font-semibold tabular-nums text-foreground">
+              <div className="text-[13px] text-muted-foreground">{tx(label)}</div>
+              <div className="mt-0.5 text-[18px] font-semibold tabular-nums text-foreground">
                 {tx(v != null ? nf(v, 0) : "—")}
               </div>
-              <div className="mt-0.5 text-[12px] text-faint">{tx(hhiBand(v))}</div>
+              <div className="mt-0.5 text-[13px] text-faint">{tx(hhiBand(v))}</div>
             </div>
           ))}
         </div>
@@ -117,7 +117,7 @@ export default function MarketShareSection({
             {league.map((e) => (
               <tr key={e.bank_ticker}>
                 <td className={`${cell} text-left text-faint`}>{tx(e.rank)}</td>
-                <td className="border-b border-hair py-1.5 text-[12.5px] font-medium text-foreground">
+                <td className="border-b border-hair py-1.5 text-[13px] font-medium text-foreground">
                   <span className="flex items-center gap-2">
                     <BankMark ticker={e.bank_ticker} />
                     {tx(bankDisplayName(e.bank_ticker))}
@@ -141,7 +141,7 @@ export default function MarketShareSection({
         </table>
       </ScrollX>
 
-      <p className="mt-2.5 text-[12px] leading-relaxed text-faint">{tx("Δ y/y columns show who is TAKING share (pp vs four quarters ago). HHI = Σ share² × 10,000, banded on the US-DOJ scale. Shares are of the reporting banks, not the whole sector.")}</p>
+      <p className="mt-2.5 text-[13px] leading-relaxed text-faint">{tx("Δ y/y columns show who is TAKING share (pp vs four quarters ago). HHI = Σ share² × 10,000, banded on the US-DOJ scale. Shares are of the reporting banks, not the whole sector.")}</p>
     </section>
   );
 }

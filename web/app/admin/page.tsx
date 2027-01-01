@@ -197,6 +197,7 @@ const SOURCE_NEXT: Record<string, (a: AheadSlots) => string | null> = {
   evds: () => "daily, Sunday–Friday",
   audit: (a) => (a["brsa-filings"] ? `${a["brsa-filings"].record ?? "next"} filings, ${a["brsa-filings"].when}` : null),
   news: () => "daily",
+  news_feed: () => "hourly on weekdays",
   regulation: () => "Sundays",
 };
 

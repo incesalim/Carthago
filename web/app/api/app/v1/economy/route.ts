@@ -17,7 +17,10 @@
  * can show it; a phone chart resolves maybe three, and the untrimmed payload is
  * roughly ten times the size for pixels nobody can see.
  */
-import { getEconomyData, type Point } from "@/app/lib/economy";
+import { macroFinding } from "@/app/lib/app-findings";
+import { getBudgetData } from "@/app/lib/budget";
+import { getEconomyData, monthlyAverage, type Point } from "@/app/lib/economy";
+import { toMacroPts, type MFreq } from "@/app/lib/macro";
 import { appApiDisabled, disabledResponse, appResponse } from "../_shared";
 
 export { OPTIONS } from "../_shared";
@@ -35,9 +38,24 @@ const trim = (rows: Point[], n: number) =>
 export async function GET() {
   if (await appApiDisabled()) return disabledResponse();
 
-  const d = await getEconomyData();
+  const [d, budget] = await Promise.all([getEconomyData(), getBudgetData().catch(() => null)]);
 
   const latest = (rows: Point[]) => rows.at(-1)?.value ?? null;
+
+  const find = (id: string, rows: readonly Point[] | undefined, f: MFreq) =>
+    rows?.length ? [macroFinding(id, toMacroPts(rows, f))] : [];
+  const themes = [
+    { id: "prices", label: { en: "Prices", tr: "Fiyatlar" }, measures: [
+      ...find("cpi", d.cpiYoY, "M"), ...find("exp12m", d.exp12m, "M")] },
+    { id: "money", label: { en: "Rates and the lira", tr: "Faiz ve kur" }, measures: [
+      ...find("policy", d.policyRate, "M"), ...find("real", d.realRate, "M"), ...find("usdtry", monthlyAverage(d.usdtry), "M")] },
+    { id: "activity", label: { en: "Growth and jobs", tr: "Büyüme ve istihdam" }, measures: [
+      ...find("gdp", d.gdpGrowth, "Q"), ...find("ip", d.ipGrowth, "M"), ...find("unemp", d.unemployment, "M")] },
+    { id: "balances", label: { en: "External balance and budget", tr: "Dış denge ve bütçe" }, measures: [
+      ...find("caGdp", d.caPctGdp, "M"),
+      ...(d.reserves.points.length ? [macroFinding("reserves", d.reserves.points.map((p) => ({ period: p.period, value: p.gross })))] : []),
+      ...find("budgetGdp", budget?.pctGdp["Budget balance"], "M")] },
+  ].filter((t) => t.measures.length > 0);
 
   return appResponse("economy", {
     // The band at the top of the screen — one figure each, no chart.
@@ -72,5 +90,7 @@ export async function GET() {
       reer: "index", ca12m: "USD bn, 12m", budgetPctGdp: "% GDP, 12m",
     },
     source: "TCMB EVDS · TÜİK",
-  });
+    // The website's macro findings (lib/macro.ts), by theme.
+    findings: themes,
+  }, ["findings"]);
 }

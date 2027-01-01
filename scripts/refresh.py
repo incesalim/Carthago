@@ -59,7 +59,8 @@ def file_digest(path: Path) -> str | None:
     return digest.hexdigest()
 
 
-def _run_step(name: str, cmd: list[str], critical: bool = True) -> None:
+def _run_step(name: str, cmd: list[str], critical: bool = True,
+              failures_file: str = "") -> None:
     print(f"\n{'='*8} {name} {'='*8}", flush=True)
     res = subprocess.run(cmd, cwd=str(ROOT))
     if res.returncode != 0:
@@ -67,6 +68,9 @@ def _run_step(name: str, cmd: list[str], critical: bool = True) -> None:
         if critical:
             sys.exit(res.returncode)
         print(f"(non-critical) continuing despite {name} failure", flush=True)
+        if failures_file:
+            with open(failures_file, "a", encoding="utf-8") as fh:
+                fh.write(f"{name}: exit code {res.returncode}\n")
 
 
 def vacuum() -> None:
@@ -103,6 +107,9 @@ def main():
                         help="git add/commit/push the new bddk_data.db.gz snapshot")
     parser.add_argument("--skip-monthly", action="store_true")
     parser.add_argument("--skip-weekly", action="store_true")
+    parser.add_argument("--weekly-fill", nargs=2, metavar=("FROM", "TO"),
+                        help="close a hole in the weekly bulletin between two "
+                             "dates instead of fetching the newest weeks")
     parser.add_argument("--skip-nonbank", action="store_true",
                         help="skip the BDDK non-bank sector (leasing/factoring/"
                              "financing/VYŞ) refresh")
@@ -142,7 +149,25 @@ def main():
         help=("do not VACUUM/gzip a changed DB here; workflows use this so they "
               "package after the D1 writer records successful push state"),
     )
+    parser.add_argument(
+        "--failures-file",
+        default="",
+        help=("write one line per macro series or TÜİK table that could not be "
+              "fetched; workflows publish what did arrive, then fail on it"),
+    )
+    parser.add_argument(
+        "--tuik-failures-file",
+        default="",
+        help=("write the TÜİK lines there instead of --failures-file; the daily "
+              "workflow only notes them, the next day reads TÜİK again"),
+    )
     args = parser.parse_args()
+    for name in ("failures_file", "tuik_failures_file"):
+        if path := getattr(args, name):
+            Path(path).resolve().write_text("", encoding="utf-8")
+            # Absolute: the steps run with cwd=ROOT, which need not be ours.
+            setattr(args, name, str(Path(path).resolve()))
+    tuik_failures = args.tuik_failures_file or args.failures_file
 
     start = datetime.now()
     print(f"Refresh starting at {start:%Y-%m-%d %H:%M}", flush=True)
@@ -153,7 +178,9 @@ def main():
                    [sys.executable, "scripts/update_monthly.py"])
     if not args.skip_weekly:
         _run_step("Weekly update",
-                   [sys.executable, "scripts/update_weekly.py"])
+                   [sys.executable, "scripts/update_weekly.py",
+                    *(["--fill-from", args.weekly_fill[0],
+                       "--fill-to", args.weekly_fill[1]] if args.weekly_fill else [])])
     if not args.skip_nonbank:
         # BDDK non-bank financial sectors (BultenAylikBdmk): leasing, factoring,
         # financing companies, VYŞ asset management. Sibling of the monthly bank
@@ -165,7 +192,8 @@ def main():
     if not args.skip_evds:
         _run_step("EVDS update",
                    [sys.executable, "-m", "src.scrapers.evds_scraper",
-                    "--frequencies", args.evds_frequencies])
+                    "--frequencies", args.evds_frequencies,
+                    "--failures-file", args.failures_file])
     if not args.skip_tbb:
         # Quarterly source; latest 2 reports refresh the newest quarter and pick
         # up TBB's revisions. Non-critical: a TBB outage must not abort the core
@@ -181,7 +209,7 @@ def main():
     if not args.skip_tkbb:
         # Participation-bank digital stats from TKBB's Veri Peteği (Turboard
         # JSON API). Incremental: fetches only quarters missing locally plus the
-        # newest stored one. Non-critical: a TKBB outage must not abort the core
+        # four newest stored ones (TKBB revises). Non-critical: a TKBB outage must not abort the core
         # BDDK refresh — the next cron retries.
         _run_step("TKBB digital-banking update",
                    [sys.executable, "scripts/update_tkbb_digital.py"],
@@ -199,7 +227,14 @@ def main():
         # next cron self-heals. Rides the EVDS lane (its evds_series snapshot/push).
         _run_step("TÜİK detail update",
                    [sys.executable, "scripts/update_tuik.py"],
-                   critical=False)
+                   critical=False, failures_file=tuik_failures)
+        # CPI, core, domestic PPI, labour, industrial production and unit values
+        # from TÜİK's keyed service, checked against EVDS → evds_series under
+        # their EVDS codes. Names its own failures, so an outage is one line.
+        _run_step("TÜİK series update",
+                   [sys.executable, "scripts/update_tuik_series.py",
+                    *(["--failures-file", tuik_failures] if tuik_failures else [])],
+                   critical=False, failures_file=tuik_failures)
     if not args.skip_kap:
         # Ownership structure from KAP Genel Bilgi Formu pages. Non-critical:
         # a KAP outage must not abort the core BDDK refresh; per-bank parse

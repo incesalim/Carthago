@@ -11,6 +11,7 @@ import { localizeMetadata } from "@/i18n/metadata";
 import { useText } from "@/i18n/use-text";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
+import { TextPage } from "@/app/components/front/ListFront";
 import Link from "next/link";
 import { bankSummaries } from "@/app/lib/audit";
 import { BANK_COUNT } from "@/app/lib/bank_names";
@@ -32,8 +33,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   const tx = useText();
   return (
     <section className="border-t border-hair pt-5">
-      <h2 className="mb-2 text-[15px] font-semibold tracking-tight text-foreground">{tx(title)}</h2>
-      <div className="space-y-3 text-[13.5px] leading-relaxed text-foreground">{children}</div>
+      <h2 className="mb-2 text-[20px] font-semibold tracking-tight text-foreground">{tx(title)}</h2>
+      <div className="space-y-3 text-[15px] leading-relaxed text-foreground">{children}</div>
     </section>
   );
 }
@@ -44,19 +45,15 @@ export default async function AboutPage() {
   const latest = summaries.map((s) => s.latest_period).sort().at(-1) ?? null;
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-8 lg:px-8 lg:py-10">
-      <header className="mb-6">
-        <h1 className="text-[26px] font-semibold tracking-tight text-foreground">{tx("About")}</h1>
-        <p className="mt-1 text-[12px] text-faint">{tx("Carthago · Turkish banking sector")}</p>
-      </header>
+    <TextPage title={tx("About")} note={<>{tx("Carthago · Turkish banking sector")}</>}>
 
-      <p className="mb-7 text-[13.5px] leading-relaxed text-foreground">{tx("Carthago is an independent dashboard of the Turkish banking sector: the regulator’s own aggregates, every listed and unlisted bank’s audited quarterly filings, and the macro series that move them — compiled into one place and kept current automatically.")}</p>
+      <p className="mb-7 text-[15px] leading-relaxed text-foreground">{tx("Carthago is an independent dashboard of the Turkish banking sector: the regulator’s own aggregates, every listed and unlisted bank’s audited quarterly filings, and the macro series that move them — compiled into one place and kept current automatically.")}</p>
 
       <div className="space-y-6">
         <Section title={tx("What it covers")}>
           <p>{tx("Sector aggregates from the BDDK monthly and weekly bulletins; per-bank audited financial statements for ")}<b className="font-semibold">{tx(BANK_COUNT)}{tx(" banks")}</b>{" "}{tx("extracted from their BRSA quarterly reports")}{latest && <>{tx(" and current through ")}<b className="font-semibold">{tx(latest)}</b></>}{tx("; capital, liquidity, asset quality, market risk and profitability views over both; ownership from KAP; and the macro backdrop from TCMB and TÜİK — policy rate, inflation, reserves, the balance of payments and the budget.")}</p>
           <p>{tx("A public, read-only API serves the bulletin series under")}{" "}
-            <code className="font-mono text-[12px]">/api/v1</code>{tx(", no key required.")}</p>
+            <code className="font-mono text-[13px]">/api/v1</code>{tx(", no key required.")}</p>
         </Section>
 
         <Section title={tx("Why it exists")}>
@@ -94,11 +91,11 @@ export default async function AboutPage() {
         </Section>
       </div>
 
-      <footer className="mt-9 border-t border-border pt-3 text-[12px] leading-relaxed text-faint">
+      <footer className="mt-9 border-t border-border pt-3 text-[13px] leading-relaxed text-faint">
         <Link href="/methodology" className="text-primary">{tx("Methodology")}</Link> ·{" "}
         <Link href="/privacy" className="text-primary">{tx("Privacy")}</Link> ·{" "}
         <Link href="/" className="text-primary">{tx("Back to the dashboard")}</Link>
       </footer>
-    </div>
+    </TextPage>
   );
 }

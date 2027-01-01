@@ -49,6 +49,9 @@ _EXTERNAL: frozenset[str] = frozenset({
     # The shared sectioning module the build_document_tables and viewer rows
     # cite — lives in src/audit_reports/.
     "document_sections.py",
+    # The footnote reader the build_note_tables row cites — lives in
+    # src/audit_reports/.
+    "note_tables.py",
     # The shared numbered-template machinery the LCR/NSFR/leverage rows cite —
     # lives in src/audit_reports/.
     "numbered_template.py",

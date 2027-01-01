@@ -18,6 +18,10 @@
       "state": "active",
       "reason": "Active but DISPATCH-ONLY. Mints the 26 graduated audit-note tables (bank_audit_*_full) from the R2 capture ledger for the analyst; preview by default, publish uploads the tables DB to R2 state/analyst/. Never writes D1."
     },
+    "build-report-dataset.yml": {
+      "state": "active",
+      "reason": "Active but DISPATCH-ONLY. Reads the statements and footnotes of every report into one checked dataset; preview by default, publish uploads it to R2 state/report-tables/. Never writes D1."
+    },
     "build-note-summaries.yml": {
       "state": "active",
       "reason": "Active but DISPATCH-ONLY. Reduces three locally minted audit notes (deposit maturity, deposit insurance, risk-group loans) to bank_audit_note_summary; preview by default, publish pushes only changed filings."
@@ -101,6 +105,10 @@
     "apply-audit-overrides.yml": {
       "state": "active"
     },
+    "probe-tuik-sdmx.yml": {
+      "state": "active",
+      "reason": "Active but DISPATCH-ONLY and READ-ONLY. Prints what TUIK's keyed SDMX service holds beside EVDS; no D1, no R2, no snapshot."
+    },
     "purge-partition.yml": {
       "state": "active"
     },
@@ -132,6 +140,14 @@
     },
     "refresh-news-daily.yml": {
       "state": "active"
+    },
+    "mobile-test-build.yml": {
+      "state": "active",
+      "reason": "Active but DISPATCH-ONLY. Builds an installable Android test APK of mobile/ and keeps it 14 days. No secrets, no data read or written."
+    },
+    "refresh-news-feed.yml": {
+      "state": "active",
+      "reason": "Hourly on weekdays (approved 2026-12-24 at about 12k D1 rows written a month; the lane itself writes about half of that). Writes only new or changed lines."
     },
     "refresh-presentations-weekly.yml": {
       "state": "active",

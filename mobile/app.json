@@ -3,7 +3,7 @@
     "name": "Carthago",
     "slug": "carthago",
     "owner": "carthago",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "carthago",
@@ -40,11 +40,17 @@
       "expo-font",
       "expo-web-browser",
       [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#FFFFFF",
           "dark": {
-            "backgroundColor": "#171B21"
+            "backgroundColor": "#12151F"
           },
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76

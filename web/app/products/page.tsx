@@ -12,17 +12,14 @@ import { localizeMetadata } from "@/i18n/metadata";
 import { getText } from "@/i18n/server";
 import type { Metadata } from "next";
 import { getProductBenchmark, type ProductBenchmark } from "@/app/lib/products";
-import { Vital } from "@/app/components/desk";
+import { ListPage } from "@/app/components/front/ListFront";
 import { nf } from "@/app/lib/chart-format";
 import {
   ReportDirectory,
-  ReportHeader,
   SectorContents,
   SectorFooter,
   SectorGrid,
-  SectorMetrics,
   SectorPanel,
-  SectorReport,
   SectorSection,
 } from "@/app/components/sector-report";
 import ProductMatrix from "./ProductMatrix";
@@ -47,16 +44,17 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 export default async function ProductsPage() {
   const tx = await getText();
+  const t = (en: string, tr: string) => (tx.locale === "tr" ? tr : en);
+  const crumbs = [{ label: t("Banks", "Bankalar"), href: "/banks" }, { label: t("Products", "Ürünler") }];
   const data = await getProductBenchmark();
 
   if (!data.snapshot || !data.banks.length) {
     return (
-      <SectorReport>
-        <ReportHeader
-          crumbs={[{ label: "Banks", href: "/banks" }, { label: "Products" }]}
-          title={tx("Product shelves")}
-          description={tx("Which bank sells which product, each answer backed by the bank's own published page.")}
-        />
+      <ListPage
+        crumbs={crumbs}
+        headline={tx("Product shelves")}
+        lede={tx("Which bank sells which product, each answer backed by the bank's own published page.")}
+      >
         <SectorSection
           id="overview"
           title={tx("No data yet")}
@@ -65,44 +63,45 @@ export default async function ProductsPage() {
           <div />
         </SectorSection>
         <SectorFooter />
-      </SectorReport>
+      </ListPage>
     );
   }
 
   const findings = computeFindings(data, tx.locale);
+  const counted = data.attrs.filter((a) => a.enough).length;
+  const common = data.attrs.filter((a) => a.enough && (a.pen ?? 0) >= 0.9).length;
   const tiers = computeTiers(data, tx.locale);
 
   return (
-    <SectorReport>
-      <ReportHeader
-        crumbs={[{ label: "Banks", href: "/banks" }, { label: "Products" }]}
-        title={tx("Product shelves")}
-        description={tx("The rest of the site measures what banks earn. This page measures what they sell: which bank offers which product, each answer backed by the bank's own published page. A broad shelf is a strategy, not a mark of quality.")}
-        record={<>{tx("Snapshot ")}<b className="font-normal text-foreground">{data.snapshot}</b>{tx(" · banks' own product pages")}</>}
-      />
+    <ListPage
+      crumbs={crumbs}
+      name={tx("Product shelves")}
+      headline={t(`${common} of ${counted} products are sold by nearly every bank`, `${counted} üründen ${common} tanesi hemen her bankada var`)}
+      lede={tx("The rest of the site measures what banks earn. This page measures what they sell: which bank offers which product, each answer backed by the bank's own published page. A broad shelf is a strategy, not a mark of quality.")}
+      record={<>{tx("Snapshot ")}<b>{tx(data.snapshot)}</b>{tx(" · banks' own product pages")}</>}
+      cells={[
+        { label: tx("Banks"), value: String(data.nBanks), note: tx("Every bank with a researched shelf.") },
+        { label: tx("Products checked"), value: String(data.nAttrs), note: t("From deposits and cards to trade finance", "Mevduat ve karttan dış ticarete kadar") },
+        { label: tx("Answers"), value: nf(data.nCells, 0, tx.locale === "tr" ? "tr-TR" : "en-US"), note: tx("One per bank and product.") },
+        { label: tx("Evidence links"), value: nf(data.nUrls, 0, tx.locale === "tr" ? "tr-TR" : "en-US"), note: tx("Every “has it” links to its evidence.") },
+      ]}
+    >
       <SectorContents
+        front={[{ id: "front-headline", label: "Overview" }]}
         sections={[
-          { id: "overview", label: "The snapshot" },
           { id: "findings", label: "What the shelf shows" },
           { id: "matrix", label: "Evidence matrix" },
           { id: "tiers", label: "Common and rare products" },
           { id: "method", label: "How this was compiled" },
         ]}
       />
-      <SectorMetrics title="The snapshot">
-        <Vital label={tx("Banks")} value={String(data.nBanks)} note={tx("Every bank with a researched shelf.")} />
-        <Vital label={tx("Products checked")} value={String(data.nAttrs)} note={tx("Deposits, lending, cards, investment, insurance, business banking, trade finance and treasury.")} />
-        <Vital label={tx("Answers")} value={nf(data.nCells, 0)} note={tx("One per bank and product.")} />
-        <Vital label={tx("Evidence links")} value={nf(data.nUrls, 0)} note={tx("Pages on the banks' own sites.")} />
-        <Vital label={tx("Uncited answers")} value="0" note={tx("Every “has it” links to its evidence.")} />
-      </SectorMetrics>
 
       <SectorSection
         id="findings"
         title={tx("What the shelf shows")}
         description={tx("Counts computed from the matrix below.")}
       >
-        <SectorGrid columns={3}>
+        <SectorGrid columns={2}>
           {findings.map((f) => (
             <SectorPanel key={f.stat + f.cap}>
               <div className="text-[30px] font-semibold leading-none tracking-tight tabular-nums text-foreground">
@@ -186,7 +185,7 @@ export default async function ProductsPage() {
         ]}
       />
       <SectorFooter />
-    </SectorReport>
+    </ListPage>
   );
 }
 
@@ -207,8 +206,6 @@ function computeFindings(data: ProductBenchmark, locale = "en"): Finding[] {
   const stateInsurers = state.filter((b) => offers(b, "J03")).length;
   const forexBanks = data.banks.filter((b) => offers(b, "D08")).map((b) => b.ticker);
   const crypto = attr("D12")?.yes ?? 0;
-  const enough = data.attrs.filter((a) => a.enough).length;
-  const entry = data.attrs.filter((a) => a.enough && (a.pen ?? 0) >= 0.9).length;
   const bottom5 = [...data.banks].sort((a, b) => a.shelf - b.shelf).slice(0, 5);
   const lo = bottom5.length ? Math.min(...bottom5.map((b) => b.shelf)) : null;
   const hi = bottom5.length ? Math.max(...bottom5.map((b) => b.shelf)) : null;
@@ -227,9 +224,6 @@ function computeFindings(data: ProductBenchmark, locale = "en"): Finding[] {
         : tx("{0} of the {1} state deposit banks own one.", { 0: stateInsurers, 1: state.length }) });
   }
   out.push(
-    { stat: `${entry}`, unit: `/ ${enough}`,
-      head: tx("Products nearly every bank offers."),
-      cap: tx("{0} of the {1} well-covered products are offered by 90% or more of banks.", { 0: entry, 1: enough }) },
     { stat: `${forexBanks.length}`, unit: tx(forexBanks.length === 1 ? "bank" : "banks"),
       head: tx("Leveraged forex."),
       cap: forexBanks.length

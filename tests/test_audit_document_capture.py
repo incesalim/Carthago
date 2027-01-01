@@ -92,6 +92,37 @@ def test_data_rows_carry_the_data_role(table_pdf):
     assert len(data) == 4
 
 
+_MILLIONS = [
+    (60, 100, "Alinan Temettuler"), (300, 100, "Cari Donem"), (420, 100, "Onceki Donem"),
+    (60, 120, "Istirakler"), (330, 120, "801"), (450, 120, "413"),
+    (60, 135, "Bagli Ortakliklar"), (335, 135, "20"), (455, 135, "18"),
+    (60, 150, "Diger"), (338, 150, "3"), (460, 150, "-"),
+    (60, 165, "Toplam"), (330, 165, "824"), (450, 165, "431"),
+]
+
+
+def test_a_table_with_no_figure_above_999_is_kept_only_when_asked_for(tmp_path):
+    """Reports are in million TL since 2026Q2: ATBANK's comprehensive income prints nothing above 999."""
+    _write_pdf(tmp_path / "m.pdf", _MILLIONS)
+    assert not capture_document(tmp_path / "m.pdf").pages[0].blocks  # the stored ledger stays as it was built
+    (block,) = capture_document(tmp_path / "m.pdf", small=True).pages[0].blocks
+    assert (block.n_cols, block.row_count) == (2, 4)
+
+
+def test_a_small_table_may_leave_most_of_its_last_column_blank(tmp_path):
+    more = [(60, 180 + 15 * n, f"Kalem {chr(65 + n)}") for n in range(3)]
+    more += [(x, 180 + 15 * n, str(v + n)) for n in range(3) for x, v in ((335, 41), (455, 27))]
+    _write_pdf(tmp_path / "b.pdf", _MILLIONS + more + [(540, 120, "12"), (540, 165, "12")])
+    (block,) = capture_document(tmp_path / "b.pdf", small=True).pages[0].blocks
+    assert (block.n_cols, block.row_count) == (3, 7)
+
+
+def test_an_address_is_no_table_of_small_figures(tmp_path):
+    lines = [(60, 100 + 15 * n, f"{name} : (0 212) 385 55 5{n}") for n, name in enumerate(("Telefon", "Faks", "Santral", "Hat"))]
+    _write_pdf(tmp_path / "a.pdf", lines)
+    assert not capture_document(tmp_path / "a.pdf", small=True).pages[0].blocks
+
+
 def _write_landscape_pdf(path, lines, width=842.0):
     """Render `lines` given in DISPLAY coordinates onto a /Rotate 90 page.
 
@@ -725,3 +756,39 @@ def test_jsonl_export_is_one_object_per_page_plus_manifest(table_pdf, tmp_path):
     # cells are nested inside the line they belong to
     cells = sum(len(ln["cells"]) for p in pages for ln in p["lines"])
     assert cells == cap.cell_count
+
+
+def test_rows_left_blank_do_not_cut_a_table(tmp_path):
+    """İş Bankası prints no dash in an empty cell: five blank rows cut its counterparty risk table in two."""
+    from src.audit_reports import document_capture as dc
+
+    def line(y, name, *figures):
+        words = [(60.0 + 40 * n, 95.0 + 40 * n, w) for n, w in enumerate(name.split())]
+        return y, [*words, *((x - 30.0, float(x), t) for x, t in figures)]
+
+    names = ["Bölgesel Yönetimlerden", "İdari Birimlerden", "Kalkınma Bankalarından", "Uluslararası Teşkilatlardan"]
+    head = [line(100, "Merkezi Yönetimlerden", (300, "3.701.159"), (500, "3.701.159"))]
+    blank = [line(113 + 13 * n, name) for n, name in enumerate(names)]
+    tail = [line(170, "Kurumsal Alacaklar", (400, "294.945"), (500, "294.945")), line(183, "Toplam", (400, "294.945"), (500, "3.996.104"))]
+    lines = [*head, *blank, *tail]
+    assert dc._detect_blocks(lines, frozenset()) == [[5, 6]]
+    assert dc._detect_blocks(lines, frozenset(), blank_rows=True) == [[0, 5, 6]]
+    # a heading printed over the columns begins another table, and so does whatever follows a total
+    headed = [*head, *blank[:3], line(152, "Cari Dönem", (400, "Tutar"), (500, "Toplam")), *tail]
+    assert dc._detect_blocks(headed, frozenset(), blank_rows=True) == [[5, 6]]
+    closed = [line(100, "Toplam", (300, "3.701.159"), (500, "3.701.159")), *blank, *tail]
+    assert dc._detect_blocks(closed, frozenset(), blank_rows=True) == [[5, 6]]
+
+
+def test_a_small_table_may_end_in_dashes():
+    """HAYATK 2026Q3 in million TL: "Alınan kâr payı  13  1  10  -" is a row of figures; 202 such tables were left out."""
+    from src.audit_reports import document_capture as dc
+
+    def line(name, *values):
+        return 100.0, [(60.0, 160.0, name), *((300.0 + 50 * k, 310.0 + 50 * k, v) for k, v in enumerate(values))]
+
+    rows = [line("Dönem Başı", "-", "2", "-"), line("Dönem Sonu", "359", "556", "-"), line("Kâr payı", "13", "1", "-")]
+    assert dc._has_small_figures_in_columns(rows, [0, 1, 2])
+    assert dc._has_small_figures_in_columns([*rows[:2], line("Diğer", "-", "-", "-")], [0, 1, 2])
+    assert not dc._has_small_figures_in_columns([line("Diğer", "-", "-", "-")] * 3, [0, 1, 2])
+    assert not dc._has_small_figures_in_columns([*rows[:2], line("Diğer", "-")], [0, 1, 2])

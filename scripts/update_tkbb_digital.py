@@ -6,7 +6,10 @@ value at a time, and upserts tidy ``tkbb_digital_stats`` rows into the
 bulletin-lane DB. After this runs, ``scripts/push_to_d1.py`` syncs to D1.
 
 The default run is incremental: it fetches the periods missing from the local
-DB plus the newest stored period (revision safety). On an empty table that
+DB plus the four newest stored ones, because TKBB revises: 2026-Q1 transaction
+counts moved by up to 20% after 2026-Q2 had been published, and a run that only
+re-read the newest quarter never saw it. The loader writes changed rows only, so
+an unrevised quarter costs GETs and no D1 rows. On an empty table that
 means the FULL 2020Q1→present backfill (~25 periods × 11 dashlets ≈ 275 GETs,
 a few minutes at the default throttle) — no separate backfill mode.
 
@@ -38,6 +41,20 @@ from src.tkbb.schema import init_schema      # noqa: E402
 from src.tkbb.turboard import _session, get_filter_values  # noqa: E402
 
 DB_PATH = REPO_ROOT / "data" / "bddk_data.db"
+
+#: Newest stored quarters read again on every run, for the source's revisions.
+RECHECK_PERIODS = 4
+
+
+def select_periods(
+    parsed: list[tuple[str, str]], have: set[str], *, everything: bool = False
+) -> list[tuple[str, str]]:
+    """The live (period, label) pairs to fetch: the missing ones plus the
+    newest stored quarters."""
+    if everything:
+        return list(parsed)
+    recheck = set(sorted(have)[-RECHECK_PERIODS:])
+    return [(p, lbl) for p, lbl in parsed if p not in have or p in recheck]
 
 
 def main() -> int:
@@ -77,12 +94,7 @@ def main() -> int:
         init_schema(conn)
         have = {r[0] for r in conn.execute(
             "SELECT DISTINCT period FROM tkbb_digital_stats")}
-        if args.all:
-            selected = parsed
-        else:
-            newest_stored = max(have) if have else None
-            selected = [(p, lbl) for p, lbl in parsed
-                        if p not in have or p == newest_stored]
+        selected = select_periods(parsed, have, everything=args.all)
         if not selected:
             print("Nothing to fetch — table is current.", flush=True)
         for period, label in selected:

@@ -99,7 +99,8 @@
 .svg .dotNow { fill: var(--chart-1); stroke: var(--card); stroke-width: 2; }
 .svg .dotInk { fill: var(--foreground); stroke: var(--card); stroke-width: 2; }
 .svg .dotPrior { fill: var(--card); stroke: var(--chart-1); stroke-width: 2; }
-.svg .dotLabel { font-size: 13px; fill: var(--foreground); font-variant-numeric: tabular-nums; }
+/* The halo keeps a label readable where a jagged line leaves it no clear side. */
+.svg .dotLabel { font-size: 13px; fill: var(--foreground); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
 .svg .dlDate { fill: var(--muted-foreground); }
 .svg .dlVal { font-weight: 600; }
 .svg .dlValNow { font-weight: 600; fill: var(--primary); }

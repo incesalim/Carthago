@@ -252,7 +252,7 @@ async function auditSource(db: DB): Promise<SourceHealth> {
 
 export async function getHealthReport(): Promise<HealthReport> {
   const db = await getDB();
-  const [monthly, weekly, evds, audit, news, regulation] = await Promise.all([
+  const [monthly, weekly, evds, audit, news, newsFeed, regulation] = await Promise.all([
     monthlySource(db),
     simpleSource(db, {
       key: "weekly",
@@ -279,6 +279,18 @@ export async function getHealthReport(): Promise<HealthReport> {
       table: "news_items",
       periodCol: "published_at",
       refreshCol: "fetched_at",
+      // 3 days, not one: since the press feeds moved to news_feed
+      // (2026-12-24) this table holds official documents only, and a weekend
+      // can pass without one. Unchanged rows are not re-stamped.
+      cadenceHours: 3 * DAY,
+    }),
+    simpleSource(db, {
+      key: "news_feed",
+      label: "News feed",
+      table: "news_feed_sources",
+      // checked_at moves on every run, whether or not there was news.
+      periodCol: "checked_at",
+      refreshCol: "checked_at",
       cadenceHours: DAY,
     }),
     simpleSource(db, {
@@ -291,5 +303,5 @@ export async function getHealthReport(): Promise<HealthReport> {
     }),
   ]);
 
-  return { sources: [monthly, weekly, evds, audit, news, regulation] };
+  return { sources: [monthly, weekly, evds, audit, news, newsFeed, regulation] };
 }

@@ -37,59 +37,11 @@ import {
   type QuarterSlice,
   type StageRow,
 } from "@/app/lib/bank-overview";
+import { GROUP, MEDIAN_OF, MET, UNI_LOC, UNI_PL, cap, heroHeadline, heroUp, rankText, t2, uniCount, type L2 } from "@/app/lib/bank-overview-copy";
 import type { MetricKey } from "@/app/lib/heatmap";
 import { realRate } from "@/app/lib/real-terms";
 import { nf } from "@/app/lib/chart-format";
 
-type L2 = Record<Locale, string>;
-const t2 = (en: string, tr: string): L2 => ({ en, tr });
-
-const MET: Partial<Record<MetricKey, { name: L2; def: L2 }>> = {
-  total_assets: { name: t2("Total assets", "Toplam aktifler"), def: t2("Balance-sheet size", "Bilanço büyüklüğü") },
-  car: { name: t2("Capital adequacy", "Sermaye yeterliliği"), def: t2("Total own funds ÷ risk-weighted assets", "Toplam özkaynak ÷ risk ağırlıklı varlıklar") },
-  cet1: { name: t2("CET1 ratio", "Çekirdek sermaye oranı"), def: t2("Common equity tier 1 ÷ risk-weighted assets", "Ana sermaye (CET1) ÷ risk ağırlıklı varlıklar") },
-  npl_ratio: { name: t2("NPL ratio", "Takipteki kredi oranı"), def: t2("Stage 3 loans ÷ gross loans", "Üçüncü aşama ÷ brüt krediler") },
-  npl_coverage: { name: t2("NPL coverage", "Karşılık oranı"), def: t2("Stage 3 provisions ÷ non-performing loans", "Üçüncü aşama karşılığı ÷ takipteki krediler") },
-  roe: { name: t2("Return on equity", "Özkaynak kârlılığı"), def: t2("Last 12 months' net profit ÷ average equity", "Son 12 ay net kâr ÷ ortalama özkaynak") },
-  nim: { name: t2("Net interest margin", "Net faiz marjı"), def: t2("Last 12 months' net interest ÷ average interest-earning assets", "Son 12 ay net faiz ÷ ortalama faiz getiren aktifler") },
-  cost_income: { name: t2("Cost / income", "Gider / gelir"), def: t2("Last 12 months' operating expenses ÷ income; lower is better", "Son 12 ay faaliyet giderleri ÷ gelirler; düşük olan iyi") },
-  lcr: { name: t2("Liquidity coverage", "Likidite karşılama oranı"), def: t2("High-quality liquid assets ÷ 30-day net outflows", "Yüksek kaliteli likit varlık ÷ 30 günlük net çıkış") },
-};
-const GROUP: Record<PeerRow["spec"]["group"], L2> = {
-  scale: t2("Scale", "Ölçek"),
-  capital: t2("Capital", "Sermaye"),
-  quality: t2("Asset quality", "Aktif kalitesi"),
-  returns: t2("Profitability", "Kârlılık"),
-  liquidity: t2("Liquidity", "Likidite"),
-};
-/** "23 deposit banks" / "23 mevduat bankası" (Turkish keeps the noun singular after a numeral). */
-const UNI_N: Record<PeerUniverse, L2> = {
-  deposit: t2("deposit banks", "mevduat bankası"),
-  participation: t2("participation banks", "katılım bankası"),
-  devinv: t2("development & investment banks", "kalkınma ve yatırım bankası"),
-  all: t2("banks", "banka"),
-};
-const UNI_PL: Record<PeerUniverse, L2> = {
-  deposit: t2("Deposit banks", "Mevduat bankaları"),
-  participation: t2("Participation banks", "Katılım bankaları"),
-  devinv: t2("Development & investment banks", "Kalkınma ve yatırım bankaları"),
-  all: t2("All banks", "Tüm bankalar"),
-};
-const UNI_LOC: Record<PeerUniverse, string> = {
-  deposit: "mevduat bankalarında",
-  participation: "katılım bankalarında",
-  devinv: "kalkınma ve yatırım bankalarında",
-  all: "tüm bankalarda",
-};
-const uniCount = (n: number, u: PeerUniverse, l: Locale) => `${n} ${UNI_N[u][l]}`;
-/** "The deposit-bank median" / "Mevduat bankalarının medyanı". */
-const MEDIAN_OF: Record<PeerUniverse, L2> = {
-  deposit: t2("the deposit-bank median", "mevduat bankalarının medyanı"),
-  participation: t2("the participation-bank median", "katılım bankalarının medyanı"),
-  devinv: t2("the development & investment bank median", "kalkınma ve yatırım bankalarının medyanı"),
-  all: t2("the median across all banks", "tüm bankaların medyanı"),
-};
-const cap = (s: string) => s.charAt(0).toLocaleUpperCase("tr") + s.slice(1);
 const lc = (s: string, l: Locale) => s.charAt(0).toLocaleLowerCase(l === "tr" ? "tr" : "en") + s.slice(1);
 const num = (v: number, dp: number, l: Locale) => nf(Math.abs(v), dp, l === "tr" ? "tr-TR" : "en-US");
 /** ₺ per 100 of assets: "₺5.13", "−₺1.11". */
@@ -106,7 +58,6 @@ const money = (thousands: number, l: Locale) =>
 const fmtMetric = (r: PeerRow, v: number, l: Locale) => (r.spec.key === "total_assets" ? money(v, l) : pct(v, r.spec.dec, l));
 const fmtChange = (r: PeerRow, v: number | null, l: Locale) =>
   v == null ? "—" : r.spec.change === "growth" ? signedPct(v, 1, l) : pp(v, r.spec.dec, l);
-const rankText = (rank: number, n: number, l: Locale) => (l === "tr" ? `${n} içinde ${rank}.` : `${rank} of ${n}`);
 
 // ───────────────────────────────────────────────────────────── shared ──
 
@@ -169,30 +120,8 @@ export function OverviewLead({ hero, bank, l, compareHref }: { hero: HeroPick; b
   const m = MET[r.spec.key];
   if (!m) return null;
   const name = m.name[l];
-  const up = r.spec.higherIsBetter ? hero.kind === "better_streak" : hero.kind === "worse_streak";
-  const aboveMed = r.value > r.median;
-  const favourable = r.spec.higherIsBetter ? aboveMed : !aboveMed;
-  const side = l === "tr" ? (aboveMed ? "üstünde" : "altında") : aboveMed ? "above" : "below";
-  const highest = (hero.kind === "worst") !== r.spec.higherIsBetter;
-  let headline: string;
-  if (hero.kind === "worse_streak" || hero.kind === "better_streak") {
-    const move = l === "tr" ? `${name} ${hero.streak} çeyrektir ${up ? "yükseliyor" : "düşüyor"}` : `${name} has ${up ? "risen" : "fallen"} for ${hero.streak} quarters in a row`;
-    const pos =
-      hero.kind === "better_streak"
-        ? l === "tr" ? `emsal medyanın ${side}` : `${side} the peer median`
-        : favourable
-          ? l === "tr" ? `hâlâ emsal medyanın ${side}` : `still ${side} the peer median`
-          : l === "tr" ? `emsal medyanın da ${side}` : `and is ${side} the peer median`;
-    headline = `${move}; ${pos}`;
-  } else if (hero.kind === "worst" || hero.kind === "best") {
-    headline = l === "tr"
-      ? `${name} ${uniCount(r.n, r.universe, l)} arasında en ${highest ? "yüksek" : "düşük"}`
-      : `${name}: the ${highest ? "highest" : "lowest"} of ${uniCount(r.n, r.universe, l)}`;
-  } else {
-    headline = l === "tr"
-      ? `${name} emsal medyanın ${side}: ${rankText(r.rank, r.n, l)} sırada`
-      : `${name} ${side} the peer median: ${rankText(r.rank, r.n, l)}`;
-  }
+  const up = heroUp(hero);
+  const headline = heroHeadline(hero, l);
   const lower = r.field.filter((p) => p.value < r.value).length;
   const last = r.series[r.series.length - 1];
   const ago = r.series[r.series.length - 5];

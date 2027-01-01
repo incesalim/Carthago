@@ -61,7 +61,7 @@ export const SCHEDULED_JOBS: ScheduledJob[] = [
   {
     file: "refresh-evds-daily.yml",
     label: "EVDS daily series",
-    detail: "FX, policy rate, funding",
+    detail: "FX, policy rate, funding, TÜİK",
     group: "data",
     crons: ["0 5 * * 0-5"],
     scheduleText: "Sunday–Friday, 08:00",
@@ -77,10 +77,21 @@ export const SCHEDULED_JOBS: ScheduledJob[] = [
   {
     file: "refresh-news-daily.yml",
     label: "News",
-    detail: "KAP, TCMB, BDDK, press",
+    detail: "KAP bank filings, TCMB, BDDK, Official Gazette",
     group: "data",
     crons: ["0 4 * * *"],
     scheduleText: "Daily, 07:00",
+  },
+  {
+    file: "refresh-news-feed.yml",
+    label: "News feed",
+    detail: "headlines on /news",
+    group: "data",
+    // Only GitHub's own fallback run is listed: the hourly weekday runs are
+    // dispatched by the web Worker's cron trigger, so they never count as a
+    // missed GitHub schedule here.
+    crons: ["0 9 * * *"],
+    scheduleText: "Weekdays hourly, 08:35–20:35; daily, 12:00",
   },
   {
     file: "refresh-advertised-rates.yml",
@@ -97,14 +108,6 @@ export const SCHEDULED_JOBS: ScheduledJob[] = [
     group: "data",
     crons: ["0 6 * * 6"],
     scheduleText: "Saturday, 09:00",
-  },
-  {
-    file: "refresh-transcripts-weekly.yml",
-    label: "Call transcripts",
-    detail: "earnings-call transcripts",
-    group: "data",
-    crons: ["0 7 * * 6"],
-    scheduleText: "Saturday, 10:00",
   },
   {
     file: "refresh-audit.yml",
