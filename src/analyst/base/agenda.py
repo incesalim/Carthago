@@ -29,6 +29,7 @@ from src.analyst.base.peers import GROUPS, NOT_A_PEER, group_of
 from src.analyst.base.position import ENOUGH, FLAT, TOGETHER, quantile
 from src.analyst.base.read import PROVEN, READ, Base, period_of
 
+LEGAL_TAX = 0.30  # corporate tax of banks since 2023
 MUST = 3  # topics a run has to answer for
 WHOLE = 0.5  # what a move counts for where the other banks made it too
 MANY = 60  # a peer group with fewer moves than this takes the scale of all banks
@@ -55,7 +56,7 @@ TOPICS = {t.key: t for t in (
     Topic("other_provisions", "Other provisions, free provisions included", "roe", ("other provisions",), ("other_provisions_to_equity",), ("roe", "net_profit")),
     Topic("operating_cost", "Operating cost", "roe", ("operating cost",), ("cost_income", "opex_to_assets", "opex_growth", "fees_cover_costs"), ("roe", "net_profit")),
     Topic("below_the_line", "Associates, mergers and the monetary position", "roe", ("associates, mergers, monetary position",), ("roe",), ("roe", "net_profit")),
-    Topic("tax", "Tax", "roe", ("tax",), ("tax_rate", "deferred_tax_to_equity"), ("roe", "net_profit")),
+    Topic("tax", "Tax beyond the legal rate", "roe", ("tax",), ("tax_rate", "deferred_tax_to_equity"), ("roe", "net_profit")),
     Topic("discontinued", "Discontinued operations", "roe", ("discontinued operations",), ("roe",), ("roe", "net_profit")),
     Topic("capital", "Capital ratio", "cet1", measures=("cet1_ratio", "car", "tier1_ratio", "cet1_headroom", "rwa_density", "rwa_growth_year", "capital_generation"), bridges=("cet1_ratio",)),
     Topic("bad_loans", "Non-performing loans not covered by provisions", "bad_loans",
@@ -120,6 +121,8 @@ def _effects(base: Base, bridges: dict[tuple, Bridge]) -> tuple[dict[tuple, dict
         if key == "roe":
             out[kind, n, back, "total_roe"][bank] = (b.end - b.start, b.verdict)
             steps = dict(b.steps)
+            # Tax follows profit by itself; the topic is what it did beyond that.
+            steps["tax"] += LEGAL_TAX * sum(v for s, v in steps.items() if s not in ("tax", "discontinued operations", "leverage (assets over equity)"))
             a, c = steps["net interest margin over assets"], steps["trading, dividends"]
             if a * c < 0:
                 larger = abs(a) >= abs(c)

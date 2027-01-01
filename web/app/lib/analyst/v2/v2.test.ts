@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Queryable } from "../data";
 import { canonical, evidenceId, EvidenceLog } from "./evidence";
+import type { Topic } from "./base";
 import type { ScoutResult } from "./scout";
 import { runTool, snapshotIdOf, ToolError, toolCatalog, type ToolContext } from "./tools";
 
@@ -636,6 +637,65 @@ describe("research loop — what held gets written down", () => {
     const s = { candidates: [line("equity_change", "Adjusted Balances at Beginning of Period (I+II)"), ...[1, 2, 3, 4, 5].map((i) => line("off_balance", `row ${i}`)), line("profit_loss", "Fees")] } as unknown as ScoutResult;
     expect(scoutLines(s, true).map((c) => c.row)).toEqual(["row 1", "row 2", "row 3", "Fees"]);
     expect(scoutLines(s, false)).toHaveLength(7);
+  });
+});
+
+describe("research loop — the topics of the quarter have to be answered", () => {
+  const scout = { candidates: [] } as unknown as ScoutResult;
+  const topic = (key: string, place: number): Topic => ({
+    topic: key, name: key, place, must: true, score: 3 - place, span: "yoy", measures: [], bridges: [], reading: `${key} moved`,
+  });
+  const conclude = JSON.stringify({ action: "conclude", reason: "done" });
+  const answer = (id: string, topic_id: string | null, thesis: string, eid: string, value: number) => JSON.stringify({
+    action: "finding",
+    finding: {
+      finding_id: id, topic_id, bank: "TESTBK", period: "2026Q1", kind: "unconsolidated", classification: "observed_fact", thesis,
+      materiality_rationale: "large", confidence: "medium", counterevidence: [], caveats: ["the equity_change validator is failing on this partition"], missing: [], source_pages: [],
+      claims: [{ claim_id: "c", claim_kind: "value", value, subject: { bank: "TESTBK", period: "2026Q1", kind: "unconsolidated", statement: "equity_change" }, evidence_ids: [eid] }],
+    },
+  });
+
+  it("a topic cannot be planned away, and the run may leave it only after three refusals, on record", async () => {
+    const { runResearch } = await import("./loop");
+    const c = { ...(await ctx()), agenda: [topic("margin", 1), topic("capital", 2)] };
+    llmScript.calls.length = 0;
+    llmScript.replies = [
+      JSON.stringify({ action: "plan", leads: [{ lead_id: "capital", question: "q", statements: [], status: "closed", resolution: "every bank moved alike" }] }),
+      conclude, conclude, conclude, conclude,
+    ];
+    const res = await runResearch(c, scout, {});
+    expect(llmScript.calls[0].user).toContain("[margin] MUST be answered");
+    expect(llmScript.calls[1].user).toContain("[margin] OPEN");
+    expect(res.metrics.turns).toBe(5);
+    expect(res.agenda).toEqual([
+      { topic: "margin", place: 1, outcome: "unanswered" },
+      { topic: "capital", place: 2, outcome: "set_aside", reason: "every bank moved alike" },
+    ]);
+  });
+
+  it("the largest effect comes first whatever order the findings were written in, and a topic is told once", async () => {
+    const { runResearch } = await import("./loop");
+    const c = await ctx();
+    c.agenda = [
+      { ...topic("equity_outside_profit", 1), measures: ["x"] },
+      { ...topic("other_income", 2), measures: ["x"] },
+    ];
+    const args = { bank: "TESTBK", period: "2026Q1", kind: "unconsolidated", statement: "equity_change", period_type: "current" };
+    const eid = evidenceId("get_statement_rows", args, c.snapshot.id);
+    llmScript.calls.length = 0;
+    llmScript.replies = [
+      JSON.stringify({ action: "tool", tool: "get_statement_rows", args: { statement: "equity_change" } }),
+      answer("F1", "margin", "Equity moved.", eid, -8), // not a topic of this quarter
+      answer("F1", null, "A movement of its own.", eid, -8),
+      answer("F2", "other_income", "Equity moved.", eid, 10), // the text is about something else
+      conclude, conclude, conclude, conclude,
+    ];
+    const res = await runResearch(c, scout, {});
+    expect(llmScript.calls[2].user).toContain("there is no topic 'margin'");
+    expect(llmScript.calls[4].user).toContain("the text does not speak about other_income");
+    expect(res.findings.map((f) => f.finding_id)).toEqual(["F1"]);
+    expect(res.metrics.usage.calls).toBe(res.metrics.turns);
+    expect(res.metrics.usage.cost_usd).toBeNull(); // not reported is not free
   });
 });
 

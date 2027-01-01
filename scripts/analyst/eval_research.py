@@ -88,7 +88,7 @@ def score_case(case: dict, run_dir: Path) -> dict:
         if matched:
             hits.append(f"alternative: {matched[0]}")
     for m in case.get("forbidden_markers", []):
-        if fold(m) in all_text:
+        if re.search(rf"\b{re.escape(fold(m))}\b", all_text):
             problems.append(f"FORBIDDEN marker present: {m}")
 
     for tool in case.get("required_evidence_tools", []):
@@ -122,7 +122,7 @@ def score_case(case: dict, run_dir: Path) -> dict:
         hits.append("abstention (acceptable)")
 
     summ = verification.get("summary", {})
-    for metric in ("unsupported_numeric_claims", "association_mismatches", "contradictions"):
+    for metric in ("unsupported_numeric_claims", "association_mismatches", "contradictions", "reversed_directions"):
         if summ.get(metric, 0) > 0:
             problems.append(f"verifier: {metric}={summ[metric]} (publication bar is zero)")
 

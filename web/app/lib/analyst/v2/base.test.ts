@@ -1,11 +1,11 @@
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import type { Queryable } from "../data";
-import { baseGate, falseMedians, hasBase, standsInAnotherRow, SUPERSEDED } from "./base";
+import { baseGate, falseMedians, hasBase, standsInAnotherRow, SUPERSEDED, topicProblem } from "./base";
 import { EvidenceLog } from "./evidence";
 import type { Finding } from "./findings";
 import { runTool, toolCatalog, type ToolContext } from "./tools";
-import { verifyFindings } from "./verifier";
+import { verifyFindings, wrongDirections } from "./verifier";
 
 const near = (a: number, b: number) => Math.abs(a - b) <= 0.011;
 
@@ -112,6 +112,20 @@ describe("the verifier over the base", () => {
     const data = { fleet: [{ bank: "GARAN", value: 4.46 }, { bank: "AKBNK", value: 3.9 }] };
     expect(standsInAnotherRow("compare_measure", data, { bank: "GARAN", period: "2026Q3", metric: "npl_ratio fleet median" }, 3.9, near)).toBe(false);
     expect(standsInAnotherRow("compare_measure", data, { bank: "GARAN", period: "2026Q3", metric: "npl_ratio" }, 3.9, near)).toBe(true);
+  });
+
+  it("refuses a verb that contradicts its own numbers", () => {
+    expect(wrongDirections("The margin fell from 4.51% to 1.62% while loans rose from 5.5 billion to 6,9 billion.")).toEqual([]);
+    expect(wrongDirections("The margin rose from 4.51% at 2026Q2 to 1.62% at 2026Q3.")).toEqual(["rose from 4.51 to 1.62"]);
+    expect(wrongDirections("Income fell from 980 million to 1.1 billion TL")).toEqual([]); // other units: not judged
+    expect(wrongDirections("Coverage dropped; loans from 5 to 6")).toEqual(["dropped from 5 to 6"]);
+  });
+
+  it("holds a finding to the topic it names", () => {
+    const t = { topic: "margin", name: "Net interest margin", place: 1, must: true, score: 2, span: "yoy" as const, measures: ["nim"], bridges: ["net_interest_income"], reading: "" };
+    expect(topicProblem(t, "The margin fell.", [{ tool: "compare_measure", args: { measure: "nim" } }])).toBeNull();
+    expect(topicProblem(t, "The margin fell.", [{ tool: "compare_measure", args: { measure: "npl_ratio" } }])).toContain("cite compare_measure");
+    expect(topicProblem(t, "Bad loans rose.", [{ tool: "compare_measure", args: { measure: "nim" } }])).toContain("does not speak");
   });
 
   it("refuses the ratio of all banks added up as a median", () => {
