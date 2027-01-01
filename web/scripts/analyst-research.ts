@@ -124,7 +124,7 @@ async function main(): Promise<number> {
     const { runResearch } = await import("../app/lib/analyst/v2/loop");
     const { verifyFindings } = await import("../app/lib/analyst/v2/verifier");
     const research = await runResearch(ctx, scout, process.env as Record<string, string | undefined>);
-    const verification = verifyFindings(research.findings, ctx.log, { bank, period, kind }, { sectorGate: ctx.sectorGate, baseGate: ctx.baseGate });
+    const verification = verifyFindings(research.findings, ctx.log, { bank, period, kind }, { sectorGate: ctx.sectorGate, baseGate: ctx.baseGate, agenda: ctx.agenda });
     writeFileSync(resolve(outDir, `research_trace_${tag}.jsonl`), research.traceJsonl, "utf-8");
     // The plan is the audit trail for what the run committed to and what it
     // actually closed — a lead left open is unfinished work, and that has to
@@ -132,6 +132,7 @@ async function main(): Promise<number> {
     writeFileSync(resolve(outDir, `plan_${tag}.json`), JSON.stringify(research.plan, null, 2), "utf-8");
     writeFileSync(resolve(outDir, `hypotheses_${tag}.json`), JSON.stringify(research.hypotheses, null, 2), "utf-8");
     writeFileSync(resolve(outDir, `findings_${tag}.json`), JSON.stringify(research.findings, null, 2), "utf-8");
+    writeFileSync(resolve(outDir, `agenda_${tag}.json`), JSON.stringify({ topics: ctx.agenda ?? [], outcome: research.agenda }, null, 2), "utf-8");
     writeFileSync(resolve(outDir, `verification_${tag}.json`), JSON.stringify(verification, null, 2), "utf-8");
     writeFileSync(resolve(outDir, `run_metrics_${tag}.json`), JSON.stringify(research.metrics, null, 2), "utf-8");
     const { renderSummary } = await import("../app/lib/analyst/v2/render");
@@ -140,6 +141,14 @@ async function main(): Promise<number> {
       `research: ${research.findings.length} finding(s), ${research.metrics.turns} turns, ` +
         `${research.metrics.tool_calls} tool calls, abstained=${research.abstained} → ${outDir}`,
     );
+    const u = research.metrics.usage;
+    console.log(
+      `model use: ${u.calls} calls, ${u.input_tokens.toLocaleString("en")} tokens in (${u.cached_tokens.toLocaleString("en")} from cache), ${u.output_tokens.toLocaleString("en")} out, ` +
+        (u.cost_usd == null ? "cost not reported" : `$${u.cost_usd.toFixed(4)}${u.calls_without_cost ? ` and ${u.calls_without_cost} calls without a reported cost` : ""}`),
+    );
+    const count = (o: string) => research.agenda.filter((t) => t.outcome === o).length;
+    console.log(`topics that had to be answered: ${research.agenda.length} (written ${count("written")}, set aside ${count("set_aside")}, unanswered ${count("unanswered")})`);
+    for (const t of research.agenda) keep(`  topic ${t.place} ${t.topic}: ${t.outcome}${t.finding_id ? ` ${t.finding_id}` : ""}${t.reason ? ` — ${t.reason.slice(0, 300)}` : ""}`);
     // One line per step, the findings and the abstain reason.
     for (const line of research.traceJsonl.trim().split("\n")) {
       if (!line) continue;
@@ -151,7 +160,7 @@ async function main(): Promise<number> {
       keep(`  lead ${l.lead_id} [${l.status}] ${l.question.slice(0, 160)}${l.resolution ? ` → ${l.resolution.slice(0, 160)}` : ""}`);
     }
     for (const f of research.findings) {
-      keep(`  finding ${f.finding_id} (${f.confidence ?? "?"}): ${f.thesis.slice(0, 900)}`);
+      keep(`  finding ${f.finding_id} [${f.topic_id ?? "own"}] (${f.confidence ?? "?"}): ${f.thesis.slice(0, 900)}`);
       keep(`    why it matters: ${f.materiality_rationale.slice(0, 500)}`);
       for (const c of f.claims) keep(`    ${c.claim_kind} ${c.subject.period} ${c.subject.metric ?? c.subject.row ?? "?"}: ${JSON.stringify(c.change ?? c.comparison ?? c.derivation ?? {})} value=${c.value ?? "-"}`);
       for (const c of f.caveats ?? []) keep(`    caveat: ${String(c).slice(0, 300)}`);

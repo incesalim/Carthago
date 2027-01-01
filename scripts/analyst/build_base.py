@@ -90,7 +90,7 @@ def main() -> None:
     if args.agenda:
         args.agenda.parent.mkdir(parents=True, exist_ok=True)
         with args.agenda.open("w", encoding="utf-8", newline="") as f:
-            rows = topics.execute("SELECT bank_ticker, period, kind, place, must, topic, round(score, 2), span, round(effect, 2), round(median, 2), shared, verdict FROM base_agenda WHERE place <= 6 ORDER BY 1, 3, 2, 4")
+            rows = topics.execute("SELECT bank_ticker, period, kind, place, must, topic, round(score, 2), span, round(effect, 2), round(median, 2), shared, verdict FROM base_agenda WHERE place <= 8 ORDER BY 1, 3, 2, 4")
             csv.writer(f).writerows([[c[0] for c in rows.description], *rows])
     for (kind, key, n, bank), s in positions.standings.items():
         if args.misses and "this one quarter" in s.point.note:

@@ -195,9 +195,19 @@ export function llmConfigured(env: StringEnv): boolean {
   return PROVIDERS.some((p) => keyFor(env, p) !== undefined);
 }
 
+/** What a call consumed, as the provider reports it. `cost_usd` is null where
+ *  the provider does not say (only OpenRouter does): unknown, not free. */
+export interface ChatUsage {
+  input_tokens: number;
+  cached_tokens: number;
+  output_tokens: number;
+  cost_usd: number | null;
+}
+
 export interface ChatResult {
   text: string;
   model: string;
+  usage?: ChatUsage;
 }
 
 interface ChatOpts {
@@ -231,7 +241,7 @@ async function callProvider(
   key: string,
   messages: ChatMessage[],
   opts: ChatOpts,
-): Promise<string> {
+): Promise<{ text: string; usage?: ChatUsage }> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 45_000);
   try {
@@ -257,8 +267,18 @@ async function callProvider(
     }
     const data = (await r.json()) as {
       choices?: { message?: { content?: string } }[];
+      usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number; prompt_tokens_details?: { cached_tokens?: number } };
     };
-    return stripReasoning(data.choices?.[0]?.message?.content ?? "");
+    const u = data.usage;
+    return {
+      text: stripReasoning(data.choices?.[0]?.message?.content ?? ""),
+      usage: u && {
+        input_tokens: u.prompt_tokens ?? 0,
+        cached_tokens: u.prompt_tokens_details?.cached_tokens ?? 0,
+        output_tokens: u.completion_tokens ?? 0,
+        cost_usd: typeof u.cost === "number" ? u.cost : null,
+      },
+    };
   } finally {
     clearTimeout(timer);
   }
@@ -291,7 +311,7 @@ async function attemptChain(
       continue;
     }
     try {
-      const text = await callProvider(p, key, messages, opts);
+      const { text, usage } = await callProvider(p, key, messages, opts);
       if (text) {
         // WHICH provider actually answered. The chain falls back silently by
         // design, so without this a mis-set key or a wrong model id looks
@@ -305,7 +325,7 @@ async function attemptChain(
             (skipped.length ? ` (no key for: ${skipped.join(", ")})` : "") +
             (errors.length ? ` (failed first: ${errors.join("; ")})` : ""),
         );
-        return { text, model: p.name };
+        return { text, model: p.name, usage };
       }
       errors.push(`${p.name}: empty`);
     } catch (e) {

@@ -9,7 +9,7 @@
  * lexical + policy checks. That boundary is stated, not hidden: "automated
  * checks passed" is the strongest thing the UI may ever say.
  */
-import { falseMedians, measuresTouched, standsInAnotherRow, type BaseGateEntry } from "./base";
+import { falseMedians, measuresTouched, standsInAnotherRow, topicProblem, type BaseGateEntry, type Topic } from "./base";
 import type { EvidenceLog, EvidenceRecord } from "./evidence";
 import type { ClaimSubject, Finding } from "./findings";
 import { metricsTouched, type SectorGateEntry } from "./sector";
@@ -37,6 +37,8 @@ export interface VerificationReport {
     unsupported_numeric_claims: number;
     association_mismatches: number;
     contradictions: number;
+    /** "fell from 1.62 to 4.51" — the words against their own numbers. */
+    reversed_directions: number;
   };
 }
 
@@ -53,6 +55,7 @@ const SINGLE_PERIOD_TOOLS = new Set([
   "list_available_data",
   "get_existing_signals",
   "scan_measures",
+  "get_topics",
   "compare_measure",
   "get_report_table",
   "list_report_tables",
@@ -132,16 +135,35 @@ function numberInEvidence(value: number, evidence: EvidenceRecord[]): boolean {
 const CAUSAL_RE = /\b(because|due to|driven by|caused by|led to|as a result of|thanks to|stems? from)\b/i;
 const FORECAST_RE = /\b(will|is expected to|by next|within (one|two|three|\d) quarters?|forecast|is likely to|should (fall|rise|reach))\b/i;
 
+const UP = "rose|risen|increased|grew|grown|climbed|went up|jumped|gained";
+const DOWN = "fell|fallen|decreased|declined|dropped|shrank|went down|lost|slid";
+const MOVE_RE = new RegExp(`\\b(${UP}|${DOWN})\\b`, "gi");
+const FROM_TO_RE = /\bfrom\s+(-?\d[\d,]*(?:\.\d+)?)\s*(%|pp|percent|trillion|tn|billion|bn|million|mn|thousand)?((?:(?!\bfrom\b)[\s\S]){0,50}?)\bto\s+(-?\d[\d,]*(?:\.\d+)?)\s*(%|pp|percent|trillion|tn|billion|bn|million|mn|thousand)?/gi;
+
+/** "fell from 1.62 to 4.51": phrases whose verb says the opposite of their own numbers. */
+export function wrongDirections(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(FROM_TO_RE)) {
+    const a = parseFloat(m[1].replace(/,/g, "")), b = parseFloat(m[4].replace(/,/g, ""));
+    if (a === b || (m[2] && m[5] && m[2] !== m[5])) continue;
+    const verb = [...text.slice(Math.max(0, m.index - 70), m.index).matchAll(MOVE_RE)].at(-1)?.[1].toLowerCase();
+    if (!verb) continue;
+    if (UP.split("|").includes(verb) !== b > a) out.push(`${verb} from ${m[1]} to ${m[4]}`);
+  }
+  return out;
+}
+
 export function verifyFindings(
   findings: Finding[],
   log: EvidenceLog,
   run: { bank: string; period: string; kind: string },
-  opts: { sectorGate?: SectorGateEntry[]; baseGate?: BaseGateEntry[] } = {},
+  opts: { sectorGate?: SectorGateEntry[]; baseGate?: BaseGateEntry[]; agenda?: Topic[] } = {},
 ): VerificationReport {
   const verdicts: FindingVerdict[] = [];
   let unsupported = 0;
   let mismatches = 0;
   let contradictions = 0;
+  let reversed = 0;
 
   // Cross-finding contradiction ledger: metric-key → asserted directions.
   const directionByKey = new Map<string, { finding_id: string; op: string; value: number; rhs: number }[]>();
@@ -286,6 +308,22 @@ export function verifyFindings(
       }
     }
 
+    /* T1c — the verb agrees with the numbers beside it. */
+    {
+      const wrong = wrongDirections(`${f.thesis} ${f.materiality_rationale}`);
+      if (wrong.length) {
+        reversed += wrong.length;
+        push("direction_of_words", false, "fail", `the words contradict their own numbers: ${wrong.join("; ")}`);
+      }
+    }
+
+    /* T1d — a finding filed under a topic of the quarter speaks about that topic. */
+    if (f.topic_id && opts.agenda?.length) {
+      const topic = opts.agenda.find((t) => t.topic === f.topic_id);
+      const why = topic ? topicProblem(topic, f.thesis, allEvidenceNumbers) : `there is no topic '${f.topic_id}'; the topics are ${opts.agenda.map((t) => t.topic).join(", ")}, or null`;
+      push("answers_its_topic", !why, "fail", why ?? "cites its topic");
+    }
+
     /* T2 — causal language needs connective machinery. */
     if (CAUSAL_RE.test(f.thesis) || CAUSAL_RE.test(f.materiality_rationale)) {
       const hasConnective = (f.claims ?? []).some((c) => c.claim_kind === "reconciliation" || c.derivation);
@@ -421,6 +459,7 @@ export function verifyFindings(
       unsupported_numeric_claims: unsupported,
       association_mismatches: mismatches,
       contradictions,
+      reversed_directions: reversed,
     },
   };
 }

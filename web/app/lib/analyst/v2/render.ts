@@ -29,6 +29,11 @@ export function renderSummary(
   } else {
     out.push(`**${passing.length} verified finding(s)** (of ${research.findings.length} emitted; automated checks, not a human review).`);
     out.push("");
+    const open = research.agenda.filter((t) => t.outcome !== "written");
+    if (open.length) {
+      out.push(`Topics of the quarter without a finding: ${open.map((t) => `${t.topic} (${t.outcome === "set_aside" ? `set aside: ${t.reason}` : "not answered"})`).join("; ")}.`);
+      out.push("");
+    }
     for (const f of passing) {
       const v = verdictOf(f.finding_id);
       out.push(`## ${f.finding_id} — ${f.classification}${v === "flag" ? " · ⚠ flagged" : ""} · confidence ${f.confidence}`);

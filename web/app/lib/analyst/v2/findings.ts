@@ -45,6 +45,8 @@ export interface Finding {
   bank: string;
   period: string;
   kind: string;
+  /** The topic of the quarter this finding answers (docs/ANALYST_V2.md), or null for the analyst's own discovery. */
+  topic_id?: string | null;
   classification: Classification;
   /** One-to-three-sentence thesis. Numbers here must appear among the
    *  finding's claim values or cited evidence. */
@@ -98,6 +100,7 @@ export function findingProblems(f: unknown): string[] {
       }
     });
   }
+  if (o.topic_id != null && typeof o.topic_id !== "string") problems.push("topic_id must be a topic key or null");
   for (const k of ["counterevidence", "caveats", "missing", "source_pages"] as const) {
     if (o[k] != null && !Array.isArray(o[k])) problems.push(`'${k}' must be an array`);
   }
@@ -108,6 +111,7 @@ export function findingProblems(f: unknown): string[] {
 export const FINDING_SCHEMA_PROMPT = `A FINDING is a JSON object:
 {
   "finding_id": "F1",
+  "topic_id": "the topic key this finding answers (e.g. margin), or null for something else you found",
   "bank": "...", "period": "YYYYQN", "kind": "consolidated|unconsolidated",
   "classification": "observed_fact" | "interpretation" | "scenario",
   "thesis": "1-3 sentences. Every number here must also appear in a claim or cited evidence.",

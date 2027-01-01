@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from src.analyst.base import checks
+from src.analyst.base import agenda, checks
 from src.analyst.base.bridges import BRIDGES, explain
 from src.analyst.base.evaluate import Missing, Scope, added_up, evaluate, run
 from src.analyst.base.items import ITEMS, layout_problems, used_cells
@@ -137,6 +137,39 @@ def test_bridges_add_up():
     assert explain(base, unit, n, 4, "net_profit").rest == pytest.approx(0, abs=1e-6)
 
 
+def topics_of(base):
+    made = {(unit, n, key, back): b for unit, by in base.own.items() for n in by for key in BRIDGES for back in (1, 4) if not isinstance(b := explain(base, unit, n, back, key), str)}
+    return agenda.build(base, made)[0]
+
+
+def test_the_largest_effect_on_profit_leads_the_agenda():
+    """Ten banks run alike; one of them loses most of its margin. That bank's first topic is the margin, the others have none."""
+    def quarters(bank):
+        for i, p in enumerate(("2025Q2", "2025Q3", "2025Q4", "2026Q1", "2026Q2", "2026Q3")):
+            lost = 30 * int(p[-1]) if (bank, p) == ("GARAN", "2026Q3") else 0
+            f = 1 + i / 100
+            base = {k: INCOME[k] * f * int(p[-1]) - lost for k in ("nii", "gross_operating", "operating_profit", "pre_tax", "net_continuing", "net_profit")}
+            yield report(bank, p, f, int_expense=INCOME["int_expense"] * f * int(p[-1]) + lost, int_deposits=None, cet1_ratio=15.0, **base)
+    topics = topics_of(base_of(*(r for b in sorted(LARGE) for r in quarters(b))))
+    n = ordinal("2026Q3")
+    first = topics["GARAN", KIND, n][0]
+    assert (first.topic, first.must, first.place) == ("margin", True, 1)
+    assert first.effect < -2 and "took" in first.reading and "the median bank" in first.reading
+    assert not first.shared and not any(e.must for e in topics["AKBNK", KIND, n])
+
+
+def test_what_the_trading_result_gives_back_is_out_of_the_margin():
+    """Swap cost moved from the trading result to the margin: no story by itself."""
+    def quarters():
+        for i, p in enumerate(("2025Q2", "2025Q3", "2025Q4", "2026Q1", "2026Q2", "2026Q3")):
+            q, f = int(p[-1]), 1 + i / 100
+            moved = 20 * q if p == "2026Q3" else 0
+            yield report("GARAN", p, f, cet1_ratio=15.0, int_deposits=None, nii=INCOME["nii"] * q * f - moved, int_expense=INCOME["int_expense"] * q * f + moved,
+                         trading=INCOME["trading"] * q * f + moved, trading_derivatives=INCOME["trading_derivatives"] * q * f + moved)
+    by = {e.topic: e for e in topics_of(base_of(*quarters()))["GARAN", KIND, ordinal("2026Q3")]}
+    assert abs(by["margin"].effect) < 0.5 and abs(by["trading"].effect) < 0.5
+
+
 def test_a_group_is_added_up_before_the_ratio_is_taken():
     reports = [report(b, "2026Q3", assets=a, liabilities=a, equity=e) for b, a, e in (("GARAN", 1000, 100), ("AKBNK", 3000, 100), ("TEB", 6000, 200))]
     base = base_of(*reports)
@@ -220,3 +253,19 @@ def test_a_statement_read_from_the_comparative_column_is_withheld():
     assert isinstance(base.at(unit, ordinal("2026Q2"), "nii"), Figure)
     assert isinstance(base.at(unit, ordinal("2026Q3"), "assets"), Figure)
     assert [c[1:3] for c in base.checks["column"] if c[-1]] == [(ordinal("2026Q3"), "stmt-income")]
+
+
+def test_sealed_research_is_read_back_from_a_job_log(tmp_path, monkeypatch):
+    """Packing and the log format; the encryption itself is openssl's (a test may not start a process)."""
+    from types import SimpleNamespace
+
+    from scripts.analyst import seal
+
+    monkeypatch.setattr(seal.subprocess, "run", lambda args, input, **kw: SimpleNamespace(stdout=bytes(b ^ 90 for b in input)))
+    (tmp_path / "in" / "run1").mkdir(parents=True)
+    (tmp_path / "in" / "run1" / "findings.json").write_text("the margin fell", encoding="utf-8")
+    text = seal.seal(tmp_path / "in")
+    assert "margin" not in text
+    log = "\n".join("2027-01-01T12:56:29.1234567Z " + line for line in ["other output", *text.splitlines(), "more"])
+    assert seal.unseal(log, tmp_path / "key", tmp_path / "out") == 1
+    assert (tmp_path / "out" / "run1" / "findings.json").read_text(encoding="utf-8") == "the margin fell"

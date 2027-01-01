@@ -10,7 +10,7 @@
  */
 import type { Queryable } from "../data";
 import { buildPeerContext } from "../peers";
-import { BASE_TOOLS, SUPERSEDED, type BaseGateEntry } from "./base";
+import { BASE_TOOLS, SUPERSEDED, type BaseGateEntry, type Topic } from "./base";
 import { canonical, evidenceId, EvidenceLog, type EvidenceRecord, type SnapshotId } from "./evidence";
 import { PEER_METRICS, RECONCILIATIONS, STATEMENTS, type ReconciliationName } from "./registry";
 import {
@@ -41,6 +41,8 @@ export interface ToolContext {
   hasBase?: boolean;
   /** The sector-first gate over the base's measures; takes the place of sectorGate. */
   baseGate?: BaseGateEntry[];
+  /** The topics of the quarter in order of effect; the `must` ones have to be answered. */
+  agenda?: Topic[];
 }
 
 interface ParamSpec {
