@@ -25,9 +25,4 @@ jobs:
           python-version: "3.12"
       - run: pip install -q boto3 pymupdf==1.27.2 requests
       - run: python scripts/tmp_noncash_extract.py ${{ matrix.part }}
-      - run: python scripts/analyst/seal.py data/x --out data/x.sealed > /dev/null
-      - uses: actions/upload-artifact@v4
-        with:
-          name: x-${{ matrix.part }}
-          path: data/x.sealed
-          retention-days: 3
+      - run: python scripts/analyst/seal.py data/x --out data/x.sealed
