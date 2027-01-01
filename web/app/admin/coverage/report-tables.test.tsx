@@ -2,8 +2,9 @@ import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup as draw } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { ReadReport, ReportStatus } from "@/app/lib/report-dataset";
+import type { ReadReport, ReportStatus, TableLists } from "@/app/lib/report-dataset";
 import { ListChoice, listOf } from "./CoverageLists";
+import { Rows } from "./TableList";
 import ReportTables, { ReportDetail, ReportGrid } from "./ReportTables";
 
 const base: ReadReport = {
@@ -25,20 +26,18 @@ describe("report tables", () => {
   it("shows one cell a report, and a dot where there is no report", () => {
     const html = renderToStaticMarkup(<ReportGrid reports={reports.filter((r) => r.kind === "unconsolidated")} chosen={null} onOpen={none} />);
     expect(html.match(/<button/g)).toHaveLength(3);
-    expect(html).toContain("BBB 2020Q4: some doubtful figures");
+    expect(html).toContain("BBB 2020Q4: some open points");
     expect(html).toContain("completed by hand");
     expect(html).toContain("·");
   });
-  it("names the doubtful tables with their page, and where the PDF came from", () => {
+  it("says how much of a report is doubtful, and where the PDF came from", () => {
     const html = renderToStaticMarkup(<ReportDetail report={reports[2]} tables={tables} />);
-    expect(html).toContain("Kur riski");
-    expect(html).toContain("42");
     expect(html).toContain("0.5%");
     expect(html).toContain("report archive");
   });
   it("lists the reports of both bases that need a look, with the reason", () => {
     const html = renderToStaticMarkup(<ReportTables dataset={{ builtAt: null, readerVersion: null, tables, reports }} />);
-    expect(html).toContain("4 of 5 reports are read. 2 hold no doubtful figure, 1 hold a few, 1 need a look and 1 could not be read.");
+    expect(html).toContain("4 of 5 reports are read. 2 have no open point, 1 hold a few doubtful figures or an unread note, 1 need a look and 1 could not be read.");
     expect(html).toContain("Nakit akış tablosu: current period not read");
     expect(html).toContain("scanned paper");
   });
@@ -46,6 +45,34 @@ describe("report tables", () => {
     const html = renderToStaticMarkup(<ReportDetail report={reports[4]} tables={tables} />);
     expect(html).toContain("Not read: scanned paper");
     expect(html).not.toContain("figures");
+  });
+});
+
+describe("the tables of one report", () => {
+  const lists: TableLists = {
+    bank: "AAA",
+    tables: {
+      "stmt-assets": ["Aktif kalemler", "Mali tablolar", 1], "form-64": ["Özkaynaklar", "Mali bünye", 2], "form-15": ["Kur riski", "Mali bünye", 3],
+      "ek-1": ["Bankanın kendi tablosu", "Yeni bölüm", 4], "form-70": ["Ücretler", "Gelir tablosu dipnotları", 5], "form-71": ["Temettü", "Gelir tablosu dipnotları", 6],
+    },
+    reports: {
+      "2020Q4 unconsolidated": [
+        ["stmt-assets", "verified", 7, 90, 90, 0, 0], ["form-64", "unread", 42, 0, 0, 0, 0], ["form-15", "doubtful", 50, 80, 70, 3, 0],
+        ["ek-1", "own", 61, 12, 0, 0, 0], ["form-70", "expected", null, 0, 0, 0, 0],
+      ],
+    },
+  };
+  const rows = () => renderToStaticMarkup(<Rows lists={lists} reportKey="2020Q4 unconsolidated" />);
+  it("lists every table once with its state and page, a section it does not know included", () => {
+    const html = rows();
+    for (const name of ["Aktif kalemler", "Özkaynaklar", "Kur riski", "Bankanın kendi tablosu", "Ücretler"]) expect(html.split(name)).toHaveLength(2);
+    expect(html).toContain("3 of 80 figures doubtful");
+    expect(html).toContain("printed, not read");
+    expect(html).toContain("expected, not found in the report");
+    expect(html).toContain("Other notes the banks print");
+  });
+  it("keeps the tables the report does not hold apart from those that were missed", () => {
+    expect(rows()).toMatch(/1 tables? of the usual layout (is|are) not in this report.*Temettü/);
   });
 });
 

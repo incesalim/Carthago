@@ -250,7 +250,11 @@ def table_lists(database: Path, x: dict) -> dict[str, dict]:
         reports[tuple(key)].append([table, "own" if mine else "unread", page, own[*key, table] if mine else 0, 0, 0, 0])
     for f in x["filings"]:
         reports[f["bank"], f["period"], f["kind"]] += [[t, "expected", None, 0, 0, 0, 0] for t in f.get("lost_tables", ())]
-    layout = {t: [name, section, no] for t, name, section, no in con.execute("SELECT table_id, table_name, section, position FROM report_tables")}
+    place = dict(con.execute("SELECT table_id, position FROM report_tables"))
+    layout = {  # the copy for the prior period right after its table, and named so
+        t: [f"{name} (önceki dönem)" if of else name, section, place[of] + 0.5 if of else no]
+        for t, name, section, no, of in con.execute("SELECT table_id, table_name, section, position, prior_of FROM report_tables")
+    }
     con.close()
     of_group = collections.defaultdict(collections.Counter)  # a table that half of a group's reports hold is one of its layout
     sizes: collections.Counter = collections.Counter()

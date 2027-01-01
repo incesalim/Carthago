@@ -431,7 +431,7 @@ def _own_funds(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict
     return sorted([*(b for b in blocks if b not in inside), (_UNFOUND, first, end, len(edges))], key=lambda b: b[1])
 
 
-_TITLE = re.compile(r"\s*(?:\(?[a-zçğıöşü0-9]{1,3}(?:[.\-][a-z0-9]{1,3})*\s?[.)]|\d+(?:\.\d+)+\.?)\s*\D*\w{3}", re.I)
+_NUMBERED_TITLE = re.compile(r"\s*(?:\(?[a-zçğıöşü0-9]{1,3}(?:[.\-][a-z0-9]{1,3})*\s?[.)]|\d+(?:\.\d+)+\.?)\s*\D*\w{3}", re.I)
 _FIGURE_OR_DASH = re.compile(r"\(?-?\d[\d.,]*\)?%?|[-–—]{1,2}")
 
 
@@ -453,7 +453,7 @@ def _unseen(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict[in
         """Four rows under their period, or the end of a block of one column (its rows of dashes)."""
         before = [ln for ln in sorted(lines) if ln < group[0]][-2:]
         over = next((n for n, b in enumerate(out) if before and b[2] in before), None)
-        if over is not None and not any(_TITLE.match(lines[ln][0]) for ln in before if ln > out[over][2]):
+        if over is not None and not any(_NUMBERED_TITLE.match(lines[ln][0]) for ln in before if ln > out[over][2]):
             number, first, last, n_cols = out[over]
             held = [cells[page, ln] for ln in range(last, first - 1, -1) if cells.get((page, ln))][:3]
             one = {c[0] for row in held for c in row}
@@ -481,7 +481,7 @@ def _unseen(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict[in
 
     def under(ln: int, above: int) -> bool:
         a, b = tails[above], tails[ln]
-        if len(a) != len(b) or y[ln] - y[above] > 45 or any(k not in lines or lines[k][2] is not None or _TITLE.match(lines[k][0]) for k in range(above + 1, ln)):
+        if len(a) != len(b) or y[ln] - y[above] > 45 or any(k not in lines or lines[k][2] is not None or _NUMBERED_TITLE.match(lines[k][0]) for k in range(above + 1, ln)):
             return False
         return all(
             abs(p[2] - q[2]) <= 4 or abs(p[1] + p[2] - q[1] - q[2]) <= 8 or (p[3] in DASH or q[3] in DASH) and p[2] >= q[1] - 3 and p[1] <= q[2] + 3

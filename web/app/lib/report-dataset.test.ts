@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ context: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("@opennextjs/cloudflare", () => ({ getCloudflareContext: mocks.context }));
-import { getReportDataset, parseReportDataset, reportReasons, reportTotals, STATUS_KEY, type ReadReport } from "./report-dataset";
+import { getReportDataset, getTableLists, parseReportDataset, parseTableLists, reportReasons, reportTotals, STATUS_KEY, type ReadReport } from "./report-dataset";
 
 const report: ReadReport = {
   bank: "TEST", period: "2021Q4", kind: "unconsolidated", state: "doubts", source: "archive", tables: 100, usual_tables: 104,
@@ -37,6 +37,15 @@ describe("report dataset status", () => {
   it("counts reports and figures, and an unread report adds no figure", () => {
     const t = reportTotals(parseReportDataset(file).reports);
     expect(t).toMatchObject({ reports: 2, doubts: 1, unread: 1, clean: 0, figures: 1000, proven: 850, read: 147, doubtful: 3 });
+  });
+  it("reads the table list of one bank, and refuses a state it does not know", async () => {
+    const lists = { schema: "report-tables-1", bank: "TEST", built_at: null, tables: { "form-15": ["Kur riski", "Mali bünye", 3] },
+      reports: { "2021Q4 unconsolidated": [["form-15", "doubtful", 42, 80, 70, 3, 0]] } };
+    const get = vi.fn(async () => ({ size: 100, json: async () => lists }));
+    mocks.context.mockReturnValue({ env: { AUDIT_DOCUMENTS: { get } } });
+    expect(await getTableLists("TEST")).toMatchObject({ bank: "TEST", tables: lists.tables, reports: lists.reports });
+    expect(get).toHaveBeenCalledWith(expect.stringMatching(/tables\/TEST\.json$/));
+    expect(() => parseTableLists({ ...lists, reports: { x: [["form-15", "fine", 42, 80, 70, 3, 0]] } })).toThrow();
   });
   it("says in words why a report needs a look", () => {
     const why = (x: Partial<ReadReport>) => reportReasons({ ...report, doubtful: 0, ...x }, file.tables);

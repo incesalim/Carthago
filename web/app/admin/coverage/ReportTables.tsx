@@ -20,11 +20,12 @@ import {
   type ReportState,
   type ReportStatus,
 } from "@/app/lib/report-dataset";
+import TableList from "./TableList";
 
 const CELL: Record<ReportState, { cls: string; word: string }> = {
   clean: { cls: "bg-positive/15 text-positive", word: "nothing doubtful" },
   hand: { cls: "bg-info/15 text-info", word: "nothing doubtful, part of it completed by hand" },
-  doubts: { cls: "bg-warning/15 text-warning", word: "some doubtful figures" },
+  doubts: { cls: "bg-warning/15 text-warning", word: "some open points" },
   check: { cls: "bg-negative/15 text-negative", word: "needs a look" },
   unread: { cls: "bg-negative/15 text-negative", word: "not read" },
 };
@@ -42,7 +43,7 @@ const SOURCE: Record<string, string> = {
 /** ✓, ✎, the number of tables in doubt, ! or ×. */
 function glyph(r: ReportStatus): string {
   if (r.state === "unread") return "×";
-  if (r.state === "doubts") return String(r.tables_in_doubt);
+  if (r.state === "doubts") return String(r.tables_in_doubt + (r.unread_tables?.length ?? 0));
   return { clean: "✓", hand: "✎", check: "!" }[r.state];
 }
 
@@ -102,7 +103,7 @@ const share = (part: number, whole: number) => (whole ? `${nf((100 * part) / who
 export function ReportDetail({ report: r, tables }: { report: ReportStatus; tables: Record<string, string> }) {
   if (r.state === "unread") return <p className="text-[13px] text-muted-foreground">Not read: {r.reason}</p>;
   const notes = [
-    ...reportReasons({ ...r, doubtful: 0 }, tables),
+    ...reportReasons({ ...r, doubtful: 0, unread_tables: [], lost_tables: [] }, tables), // the list below names those
     ...(r.by_eye ? [`${count(r.by_eye)} figures read or settled by eye`] : []),
     ...(r.drawn_pages ? [`${r.drawn_pages} pages hold their tables as pictures, read by the shape of the letters`] : []),
     `PDF from ${SOURCE[r.source] ?? r.source}`,
@@ -121,29 +122,6 @@ export function ReportDetail({ report: r, tables }: { report: ReportStatus; tabl
       <ul className="mt-3 list-disc space-y-0.5 pl-5 text-[13px] text-muted-foreground">
         {notes.map((n) => <li key={n}>{n}</li>)}
       </ul>
-      {r.doubts.length > 0 && (
-        <table className="mt-4 w-full text-[13px]">
-          <thead>
-            <tr className="border-b border-border text-left text-[12px] text-faint">
-              <th className="pb-1 pr-6 font-normal">Tables with doubtful figures</th>
-              <th className="pb-1 pr-6 text-right font-normal">Figures</th>
-              <th className="pb-1 text-right font-normal">PDF page</th>
-            </tr>
-          </thead>
-          <tbody>
-            {r.doubts.map(([id, n, page]) => (
-              <tr key={id} className="border-b border-hair">
-                <td className="py-1 pr-6 text-foreground">{tables[id] ?? id}</td>
-                <td className="py-1 pr-6 text-right tabular-nums">{n}</td>
-                <td className="py-1 text-right tabular-nums">{page}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {r.tables_in_doubt > r.doubts.length && (
-        <p className="mt-1 text-[12px] text-faint">and {r.tables_in_doubt - r.doubts.length} more tables with fewer</p>
-      )}
     </div>
   );
 }
@@ -158,7 +136,7 @@ function ReportDrawer({ report, tables, onClose }: { report: ReportStatus; table
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={title(report)}>
       <button type="button" aria-label="Close" className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-border bg-background shadow-xl">
+      <div className="relative flex h-full w-full max-w-2xl flex-col overflow-y-auto border-l border-border bg-background shadow-xl">
         <div className="flex items-start justify-between gap-3 border-b border-border p-4">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-foreground">{title(report)}</p>
@@ -166,7 +144,10 @@ function ReportDrawer({ report, tables, onClose }: { report: ReportStatus; table
           </div>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close drawer">✕</Button>
         </div>
-        <div className="p-4"><ReportDetail report={report} tables={tables} /></div>
+        <div className="p-4">
+          <ReportDetail report={report} tables={tables} />
+          {report.state !== "unread" && <TableList key={title(report)} report={report} />}
+        </div>
       </div>
     </div>
   );
@@ -182,15 +163,15 @@ export default function ReportTables({ dataset }: { dataset: ReportDatasetStatus
   return (
     <div>
       <p className="max-w-[90ch] text-[14px] leading-relaxed text-muted-foreground">
-        {count(t.reports - t.unread)} of {count(t.reports)} reports are read. {count(t.clean + t.hand)} hold no doubtful figure,{" "}
-        {count(t.doubts)} hold a few, {count(t.check)} need a look and {count(t.unread)} could not be read.
+        {count(t.reports - t.unread)} of {count(t.reports)} reports are read. {count(t.clean + t.hand)} have no open point,{" "}
+        {count(t.doubts)} hold a few doubtful figures or an unread note, {count(t.check)} need a look and {count(t.unread)} could not be read.
         Of {count(t.figures)} figures {share(t.proven, t.figures)} are confirmed by a second check, {share(t.read, t.figures)} are
         read without one and {share(t.doubtful, t.figures)} are doubtful.
       </p>
       <div className="mb-3 mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
         <Segmented options={KINDS} value={kind} onChange={setKind} aria-label="Report basis" />
         <p className="text-[12px] text-muted-foreground">
-          ✓ nothing doubtful · ✎ completed by hand · a number: tables with doubtful figures · ! needs a look · × not read · dot: no report
+          ✓ nothing doubtful · ✎ completed by hand · a number: tables with doubtful figures, or printed and not read · ! needs a look · × not read · dot: no report
         </p>
       </div>
       <ReportGrid reports={shown} chosen={chosen} onOpen={setChosen} />

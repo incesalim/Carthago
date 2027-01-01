@@ -34,6 +34,10 @@ export type ReadReport = {
   missing: [string, string][];
   /** Rows of main statements that nearly every report has and this one lacks: [table id, row name]. Not in files before 2027-01-02. */
   lost?: [string, string][];
+  /** Notes the report prints and the reader did not take: [table id, PDF page]. Not in files before 2027-01-02, like the next. */
+  unread_tables?: [string, number][];
+  /** Notes the bank's other reports or its peers print and nothing of which is found in this one. */
+  lost_tables?: string[];
   tables_in_doubt: number;
   /** The tables with the most doubtful figures: [table id, figures, first PDF page]. */
   doubts: [string, number, number][];
@@ -64,7 +68,7 @@ function parseReport(v: unknown): ReportStatus {
     return { bank: v.bank, period: String(v.period), kind: v.kind, state: "unread", reason: String(v.reason ?? "") };
   }
   if (!REPORT_STATES.includes(v.state as ReportState) || COUNTS.some((k) => !isCount(v[k]))
-      || !Array.isArray(v.missing) || !Array.isArray(v.doubts) || (v.lost !== undefined && !Array.isArray(v.lost))) throw new Error("Invalid report status");
+      || !Array.isArray(v.missing) || !Array.isArray(v.doubts) || [v.lost, v.unread_tables, v.lost_tables].some((x) => x !== undefined && !Array.isArray(x))) throw new Error("Invalid report status");
   return v as unknown as ReadReport;
 }
 
@@ -110,7 +114,42 @@ export function reportReasons(r: ReportStatus, tables: Record<string, string>): 
   if (r.state === "unread") return [r.reason || "no table could be read"];
   const out = r.missing.map(([t, p]) => `${tables[t] ?? t}: ${p} period not read`);
   for (const [t, name] of r.lost ?? []) out.push(`${tables[t] ?? t}: row "${name}" not read`);
+  for (const [t, page] of r.unread_tables ?? []) out.push(`${tables[t] ?? t}: printed on PDF page ${page}, not read`);
+  for (const t of r.lost_tables ?? []) out.push(`${tables[t] ?? t}: expected, not found in the report`);
   if (r.tables < 0.7 * r.usual_tables) out.push(`${r.tables} tables read, usually ${r.usual_tables}`);
   if (r.doubtful) out.push(`${r.doubtful} doubtful figures in ${r.tables_in_doubt} ${r.tables_in_doubt === 1 ? "table" : "tables"}`);
   return out;
+}
+
+/** How one table of one report was read; docs in src/audit_reports/note_table_status.py. */
+export const TABLE_STATES = ["verified", "read", "hand", "doubtful", "own", "unread", "expected"] as const;
+export type TableState = (typeof TABLE_STATES)[number];
+/** [table id, state, first PDF page, figures, proven, doubtful, by eye] */
+export type TableEntry = [string, TableState, number | null, number, number, number, number];
+export type TableLists = {
+  bank: string;
+  /** Table id to [Turkish name, section, place in the layout]: what the bank's group usually prints and what this bank does. */
+  tables: Record<string, [string, string, number]>;
+  /** "2026Q3 unconsolidated" to the tables of that report; a table that is not listed is not in the report. */
+  reports: Record<string, TableEntry[]>;
+};
+
+export function parseTableLists(value: unknown): TableLists {
+  if (!isRecord(value) || value.schema !== "report-tables-1" || typeof value.bank !== "string" || !isRecord(value.tables) || !isRecord(value.reports)
+      || Object.values(value.tables).some((t) => !Array.isArray(t) || t.length !== 3)
+      || Object.values(value.reports).some((r) => !Array.isArray(r) || r.some((t) => !Array.isArray(t) || !TABLE_STATES.includes(t[1])))) {
+    throw new Error("Invalid table lists");
+  }
+  return { bank: value.bank, tables: value.tables as TableLists["tables"], reports: value.reports as TableLists["reports"] };
+}
+
+export async function getTableLists(bank: string): Promise<TableLists | null> {
+  const bucket = await getCorpusBucket();
+  if (!bucket) return null;
+  try {
+    const object = await bucket.get(`state/report-tables/tables/${bank}.json`);
+    return object && object.size <= 2_000_000 ? parseTableLists(await object.json()) : null;
+  } catch {
+    return null;
+  }
 }
