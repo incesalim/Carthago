@@ -51,7 +51,7 @@ def main() -> None:
         raise SystemExit("the layout of the dataset has changed:\n" + "\n".join(problems))
     reports = load(con)
     base = Base(reports)
-    found = [C.routes(reports), C.repeated(base), C.quarters(base)]
+    found = [C.routes(reports), C.repeated(base), C.quarters(base), C.column(base)]
     if args.production:
         found += C.second_reader(base, reader(args.production))
     if args.bulletin:

@@ -14,7 +14,7 @@ from src.analyst.base.items import ITEMS, layout_problems, used_cells
 from src.analyst.base.measures import AFFECTS, MEASURES
 from src.analyst.base.peers import LARGE, LICENCE
 from src.analyst.base.position import Positions
-from src.analyst.base.read import PROVEN, READ, Base, Report, ordinal
+from src.analyst.base.read import PROVEN, READ, WRONG_COLUMN, Base, Figure, Report, ordinal
 from src.analyst.base.store import write
 
 REPO = Path(__file__).resolve().parents[1]
@@ -148,7 +148,7 @@ def test_a_group_is_added_up_before_the_ratio_is_taken():
 
 def test_a_move_most_banks_share_is_sector_wide():
     banks = sorted(LARGE)
-    reports = [report(b, p, assets=20000, liabilities=20000, equity=e) for i, b in enumerate(banks) for p, e in (("2026Q2", 2000), ("2026Q3", 2500 if i else 1900))]
+    reports = [report(b, p, 1.1 if p == "2026Q3" else 1, assets=20000, liabilities=20000, equity=e) for i, b in enumerate(banks) for p, e in (("2026Q2", 2000), ("2026Q3", 2500 if i else 1900))]
     standings = Positions(base_of(*reports)).standings
     n = ordinal("2026Q3")
     shared, alone = (standings[KIND, "leverage_times", n, b] for b in (banks[1], banks[0]))
@@ -206,3 +206,17 @@ def test_the_licence_classes_are_those_of_the_site():
     assert {b: names.get(c, "deposit") for b, c in re.findall(r'(\w+): "(1000\d)"', block)} == LICENCE
 
 
+
+
+def test_a_statement_read_from_the_comparative_column_is_withheld():
+    reports = year(n=6)  # 2025Q3 to 2026Q4
+    by = {r.filing[1]: r for r in reports}
+    for cell, value in by["2025Q3"].cells.items():
+        if cell[0] == "stmt-income":
+            by["2026Q3"].cells[cell] = value  # its sums still hold
+    base = base_of(*reports)
+    unit = ("GARAN", "unconsolidated")
+    assert base.at(unit, ordinal("2026Q3"), "nii") == WRONG_COLUMN
+    assert isinstance(base.at(unit, ordinal("2026Q2"), "nii"), Figure)
+    assert isinstance(base.at(unit, ordinal("2026Q3"), "assets"), Figure)
+    assert [c[1:3] for c in base.checks["column"] if c[-1]] == [(ordinal("2026Q3"), "stmt-income")]

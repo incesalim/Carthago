@@ -138,6 +138,13 @@ def repeated(base: Base) -> Check:
     return c
 
 
+def column(base: Base) -> Check:
+    c = Check("column", "the table does not repeat what the earlier report said for its comparative date (a miss is withheld)")
+    for unit, n, table, amounts, slipped in base.checks["column"]:
+        c.add(not slipped, f"{unit[0]} {period_of(n)} {unit[1]} {table}: its {'amounts' if amounts else 'ratios'} are those of the comparative date")
+    return c
+
+
 def routes(reports: dict[tuple[str, str, str], Report]) -> Check:
     c = Check("two tables", "two tables of one report print the same figure for an item")
     for filing, report in reports.items():

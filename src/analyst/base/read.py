@@ -253,6 +253,9 @@ def part_of_report(report: Report, part: str) -> dict[str, Figure | str]:
 
 
 # ------------------------------------------------------------- all reports
+WRONG_COLUMN = "the table repeats the earlier report's figures: read from the comparative column"
+
+
 class Base:
     """Stocks, cumulative flows and quarterly flows of every bank, by quarter."""
 
@@ -262,21 +265,57 @@ class Base:
         self.repeated: dict[tuple[str, str], dict[tuple[int, str], list[Figure]]] = defaultdict(lambda: defaultdict(list))
         self.printed_quarter: dict[tuple[str, str], dict[int, dict[str, Figure | str]]] = defaultdict(dict)
         self.checks: dict[str, list] = defaultdict(list)
-        for (bank, period, kind), report in sorted(reports.items()):
+        order = sorted(reports.items())
+        for (bank, period, kind), report in order:
+            self.own[bank, kind][ordinal(period)] = part_of_report(report, "cells")
+        as_read = {unit: {n: dict(x) for n, x in by.items()} for unit, by in self.own.items()}
+        for (bank, period, kind), report in order:
             unit, n = (bank, kind), ordinal(period)
-            self.own[unit][n] = part_of_report(report, "cells")
+            wrong = self._wrong_column(unit, n, as_read[unit])
             for key, f in part_of_report(report, "prior").items():
-                if isinstance(f, Figure):
+                if isinstance(f, Figure) and key not in wrong:
                     at = ordinal(comparative_period(period, ITEMS[key].flow))
                     self.repeated[unit][at, key].append(replace(f, source=f"{period} report, {f.source}"))
             if period[-1] in "23":
-                self.printed_quarter[unit][n] = part_of_report(report, "quarter")
+                self.printed_quarter[unit][n] = {
+                    key: WRONG_COLUMN if key in wrong else f for key, f in part_of_report(report, "quarter").items()}
             if period[-1] in "123":  # the prior three-month column: the same quarter a year ago
                 for key, f in part_of_report(report, "quarter_prior").items():
-                    if isinstance(f, Figure):
+                    if isinstance(f, Figure) and key not in wrong:
                         self.printed_quarter[unit].setdefault(n - 4, {}).setdefault(
                             key, replace(f, source=f"{period} report, {f.source}"))
         self._merge()
+
+    def _wrong_column(self, unit: tuple[str, str], n: int, as_read: dict[int, dict[str, Figure | str]]) -> set[str]:
+        """Items read from the comparative column: their table says exactly what the earlier report said.
+
+        Sums hold in either column, so arithmetic cannot see this; the earlier report can. Amounts and
+        ratios are judged apart, because a table may slip in its ratio rows only. Two quarters of one year
+        that agree on every stock slipped together: both show the last year end. The figures are withheld, and a later report's comparative fills the place if there is one.
+        """
+        def table_of(key: str, f: Figure) -> tuple[str, bool]:
+            return f.source.split(" p.")[0], ITEMS[key].unit == "tl_thousand"
+
+        mine, seen, wrong = as_read[n], set(), set()
+        for against in ("comparative", n - 1, n + 1):
+            tables: dict[tuple[str, bool], list[bool]] = defaultdict(list)
+            for key, f in mine.items():
+                flow = ITEMS[key].flow
+                other = ordinal(comparative_period(period_of(n), flow)) if against == "comparative" else against
+                if against != "comparative" and (flow or other // 4 != n // 4):
+                    continue
+                before = as_read.get(other, {}).get(key)
+                if isinstance(f, Figure) and isinstance(before, Figure) and f.value and abs(f.value) > 20 * f.tolerance:
+                    tables[table_of(key, f)].append(_same(f, before))
+            tables = {t: same for t, same in tables.items() if len(same) >= 3}
+            seen |= set(tables)
+            wrong |= {t for t, same in tables.items() if sum(same) >= 3 and sum(same) >= 0.8 * len(same)}
+        for table in sorted(seen):
+            self.checks["column"].append((unit, n, *table, table in wrong))
+        wrong = {key for key, f in mine.items() if isinstance(f, Figure) and table_of(key, f) in wrong}
+        for key in wrong:
+            self.own[unit][n][key] = WRONG_COLUMN
+        return wrong
 
     def _merge(self) -> None:
         """Own figure first; a later report confirms it, restates it or fills the gap."""
