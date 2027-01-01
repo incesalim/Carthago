@@ -34,7 +34,7 @@ from src.audit_reports.note_table_grid import load_grids, subject_of
 from src.audit_reports.note_table_headers import MON, attrs, bare, low, sim, toks
 from src.audit_reports.statement_tables import read_statements
 
-READER_VERSION = "note-tables-9"
+READER_VERSION = "note-tables-10"
 CATALOGUE = Path(__file__).with_name("note_table_catalogue.json")
 _BOTH = ("cari", "onceki")
 PARTICIPATION_BANKS = frozenset("ALBRK KUVEYT TFKB ZIRAATK VAKIFK EMLAK HAYATK TOMK DUNYAK ADILK".split())
@@ -362,8 +362,8 @@ def mapcols(B, h, use, tper=None):
         return None, "başlık belirsiz"
     if _two_of_each(A, P):
         return None, "başlık belirsiz"
-    if n == m and all(ok[i][i] for i in range(n)):
-        # a different order must not fit better
+    other_order = n == m > 5 and _another_order(A, P, ok, ev)
+    if n == m and all(ok[i][i] for i in range(n)) and not other_order:
         s = sum(ev[i][i] for i in range(n))
         onlyper = (
             max(collections.Counter(a["period"] or a["bper"] for a in A).values()) > 1
@@ -423,6 +423,7 @@ def mapcols(B, h, use, tper=None):
         if sum(1 for x in range(m) if ok[i][x] and ev[i][x] >= ev[i][j] - 1e-6) == 1
         and (sum(1 for y in range(n) if ok[y][j] and ev[y][j] >= ev[i][j] - 1e-6) == 1)
         or n == m
+        and not other_order
     ]
     here = [dict(a, period=None, bper=None) for a in A]  # that all are "Cari Dönem" tells no two columns apart
     if n != m and len({a["period"] or a["bper"] for a in A}) == 1:  # "1. Seviye" is not "Kayıtlı Değeri", though both are of this period
@@ -438,6 +439,22 @@ def mapcols(B, h, use, tper=None):
 
     p = _fill_between(p, n, m, alike)
     return {B["cols"][i]: use[j] for i, j in p}, "başlık"
+
+
+def _another_order(A: list[dict], P: list[dict], ok: list[list[bool]], ev: list[list[float]]) -> bool:
+    """As many printed columns as the form has, but some of them are other columns of the form.
+
+    DENIZ 2023Q4 prints 17 risk classes like the form, two of them for its one class of mortgages
+    and none for securitisations, and the last two the other way round.
+    """
+    n = len(A)
+    if not all(a["tokens"] and p["tokens"] or a["total"] and p["total"] for a, p in zip(A, P)):
+        return False
+    elsewhere = 0
+    for j in range(n):
+        best = max((i for i in range(n) if ok[i][j]), key=lambda i: ev[i][j], default=j)
+        elsewhere += best != j and ev[best][j] >= max(1.0, ev[j][j] + 0.5)
+    return elsewhere >= 2
 
 
 def _two_of_each(A: list[dict], P: list[dict]) -> bool:
@@ -899,7 +916,7 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                 # between two tables of one block it is a line of its own
                 heading = max(heading, (_INSIDE if a0 == 0 else 1.0) * hscore(B, f"{text} {title}", weights))
                 if re.search(r"karsi taraf kredi riski|\bkkr\b", low(text[-260:])) and not counterparty and size > 8:
-                    heading -= 0.4
+                    heading -= 0.9
                 like = _likeness(B["rows"], rows, known, B["id"])
                 if sum(map(max, like)) / size < (0.3 if size >= 8 else 0.45):
                     continue  # no alignment can reach the coverage asked for below
@@ -986,6 +1003,24 @@ def _window(G: list[dict], after: tuple | None, before: tuple | None, used: set)
     return out
 
 
+def _same_period(B: dict, G: list[dict], at: tuple[int, int], columns: dict[int, int], first: dict) -> dict[int, int]:
+    """The columns of a part after a page break, where the first part prints one period only.
+
+    The own funds table prints two amounts, now and under the rule of before 2014. Where the next page
+    repeats no heading, the second one was taken for the prior period (KLNMA 2021Q4). Such a part
+    has its figures where the first part had them.
+    """
+    header = G[at[0]]["headers"][at[1]]["cols"]
+    have = {B["at"][c]["period"] for m in first.values() for c in m}
+    if len(have) > 1 or have == {None} or any(a["period"] for a in header.values()):
+        return columns
+    for (g, h), m in first.items():
+        before = sorted(G[g]["headers"][h]["cols"])
+        if len(before) == len(header) and set(m.values()) <= set(before):
+            return {c: sorted(header)[before.index(j)] for c, j in m.items()}
+    return {c: j for c, j in columns.items() if B["at"][c]["period"] in have}
+
+
 def _go_on(B: dict, x: dict, G: list[dict], used: set) -> None:
     """Find the rest of a long table that the page breaks cut into blocks of their own."""
     form = B["rows"]
@@ -1024,6 +1059,7 @@ def _go_on(B: dict, x: dict, G: list[dict], used: set) -> None:
         part = _candidate(B, G, rows, [(a + lo, b) for a, b in pairs], score / len(form), x["heading"])
         if not part["ok"]:
             continue
+        part["maps"] = {k: _same_period(B, G, k, m, x["maps"]) for k, m in part["maps"].items()}
         x["more"].append(part)
         used |= part["used"]
         at |= {a: rows[b]["at"] for a, b in part["pairs"]}
@@ -1379,18 +1415,19 @@ def read_tables(T: list[dict], G: list[dict], participation: bool) -> dict[int, 
                 z
                 for z in found[i]
                 if z["ok"]
-                and abs(z["page"] - x["page"]) <= 1
-                and not z["used"] & x["used"]
+                and abs(z["page"] - x["page"]) <= (1 if B["size"] < 40 else 6)  # own funds: three pages for each period
+                and not z["used"] & r["used"]
                 and _free(z, used)
-                and z["coverage"] >= x["coverage"] - 0.2
+                and z["coverage"] >= (x["coverage"] - 0.2 if B["size"] < 40 else 0.3)
                 and (z["start"] > x["start"] or prior)
                 and not have & {c for m in z["maps"].values() for c in m}
             ]
             if others:
                 z = min(others, key=lambda z: z["start"])
-                parts.append(z)
-                used |= z["used"]
-                r["used"] |= z["used"]
+                _go_on(B, z, G, used)
+                parts += [z, *z["more"]]
+                r["used"] = r["used"].union(*(y["used"] for y in (z, *z["more"])))
+                used |= r["used"]
         if not strong:
             continue
         for z in parts:

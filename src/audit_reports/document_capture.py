@@ -1048,6 +1048,24 @@ def _has_small_figures_in_columns(lines, idxs: list[int]) -> bool:
     return figure and rows >= _BLOCK_MIN_SUBSTANTIAL
 
 
+def _every_row_ends_in_a_column(lines, idxs: list[int], cols: list[float]) -> bool:
+    """True when a long run ends nearly every line with a figure set apart in one of its columns.
+
+    The first page of the own funds table prints "Tutar" in every row and the amount
+    of before 2014 only in the lower half, so its last column is mostly blank
+    (KLNMA 2021Q4, VAKBN 2021Q4). Prose does not end line after line in a column.
+    """
+    ends = 0
+    for i in idxs:
+        toks = lines[i][1]
+        (x0, x1, t), before = toks[-1], toks[-2] if len(toks) > 1 else None
+        ends += bool(
+            before and _is_value(t) and min(abs(x1 - x) for x in cols) <= _COL_TOLERANCE * 2
+            and (x0 - before[1] >= _COLUMN_CHANNEL_PT or _is_value(before[2]) or len(toks) > 2)
+        )
+    return len(idxs) >= 6 and ends >= 0.8 * len(idxs)
+
+
 def _every_figure_is_inline(lines, idxs: list[int]) -> bool:
     """True when every figure in the run sits inside running text — no table.
 
@@ -1580,7 +1598,10 @@ def capture_page(page, page_number: int, furniture: frozenset[str], small: bool 
             continue
         cols = _infer_columns([raw[i][1] for i in idxs])
         # the prior period may be left blank in most rows: then the column before it counts too
-        sparse = in_columns and len(cols) > 2 and _reaches_terminal(raw, idxs, cols, last=2)
+        sparse = in_columns and (
+            len(cols) > 2 and _reaches_terminal(raw, idxs, cols, last=2)
+            or len(cols) == 2 and _reaches_terminal(raw, idxs, cols, last=2) and _every_row_ends_in_a_column(raw, idxs, cols)
+        )
         if not (sparse or _reaches_terminal(raw, idxs, cols)):
             continue
         idxs = _trim_trailing_prose(raw, idxs, cols)

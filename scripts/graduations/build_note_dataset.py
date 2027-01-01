@@ -6,7 +6,7 @@
 
 Reads the capture ledger (`scripts/backfill_document_capture.py`; several files
 may be given) and the PDFs it was made from, in a directory (`<bank>_<period>_<u|c>.pdf`).
-With `--fetch` it needs neither: it takes every report since 2022 from R2, or from
+With `--fetch` it needs neither: it takes every report since 2020 from R2, or from
 the regulator's registry where R2 holds a translation or nothing, and captures it
 for the time it is read. `build-report-dataset.yml` runs it that way.
 Every figure gets a verdict: `proven`, `read` or `doubtful`
@@ -38,8 +38,10 @@ sys.path.insert(0, str(REPO))
 
 from src.audit_reports import note_table_dataset as D  # noqa: E402
 from src.audit_reports import note_table_rules as L  # noqa: E402
+from src.audit_reports.drawn_tables import DRAWN_BANKS, typed_tables, write_words  # noqa: E402
+from src.audit_reports.note_table_status import status, summary  # noqa: E402
 from src.audit_reports.note_tables import load_catalogue  # noqa: E402
-from src.audit_reports.turkish_filing import fetch_turkish, registry_links  # noqa: E402
+from src.audit_reports.turkish_filing import COPIES, FIRST_PERIOD, fetch_turkish, registry_links  # noqa: E402
 
 
 def captured(databases: list[Path]) -> list[tuple[Path, str, str, str]]:
@@ -72,13 +74,18 @@ def read_tables(x: dict) -> int:
 
 def read_fetched(r2_key: str | None, link: str | None, bank: str, period: str, kind: str) -> dict:
     """One filing from R2, and from the regulator's registry when R2's copy holds its tables as pictures."""
+    name = f"{bank}_{period}_{D.KIND_LETTER[kind]}"
+    if (bank, period, kind) in COPIES or typed_tables(name):
+        r2_key = None  # a copy was chosen for this filing, or tables were typed in by the pages of the registry's
     with tempfile.TemporaryDirectory(prefix="note-dataset-") as scratch:
         pdf = Path(scratch) / f"{bank}_{period}_{kind}.pdf"
         for n, key in enumerate((r2_key, None)):
             database = Path(scratch) / f"capture-{n}.db"
             origin = fetch_turkish(key, link, pdf)
+            drawn = write_words(pdf, name) if bank in DRAWN_BANKS else {}
             capture(pdf, database, bank, period, kind)
-            x = D.read_checked(str(database), str(pdf), bank, period, kind, load_catalogue()) | {"origin": origin}
+            x = D.read_checked(str(database), str(pdf), bank, period, kind, load_catalogue())
+            x |= {"origin": origin, "drawn": drawn}
             if read_tables(x) >= FEWEST_TABLES or not link or not origin.startswith("r2:"):
                 break
     return x
@@ -181,7 +188,7 @@ def main() -> int:
     if args.fetch:
         from src.audit_reports import r2_storage
 
-        stored = {(bank, period, kind): key for bank, period, kind, key in r2_storage.list_audit_pdfs()}
+        stored = {(b, p, k): key for b, p, k, key in r2_storage.list_audit_pdfs() if p >= FIRST_PERIOD}
         mine = wanted(stored)
         filed = registry_links(sorted(mine)) if mine else {}
         sources = {f: (stored.get(f), filed.get(f)) for f in stored.keys() | filed.keys()}
@@ -218,7 +225,7 @@ def main() -> int:
     rules = L.load_rules()
     for _, filings in groupby(read, key=lambda x: x["bank"]):
         failed += finish(list(filings), T, rules, args.out, args.excel)
-    print("\n".join(D.summary(args.out / "bank_report_tables.db")))
+    print("\n".join([*D.summary(args.out / "bank_report_tables.db"), *summary(status(args.out / "bank_report_tables.db"))]))
     print(f"{total - failed} of {total} filings stored with a known unit, {failed} not")
     return 1 if failed > args.allow_failed * total else 0
 

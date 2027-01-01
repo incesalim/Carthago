@@ -9,7 +9,7 @@ A tab bar (`AdminHeader` in `web/app/admin/admin-ui.tsx`) joins five pages:
 | Tab | Route | Holds |
 |---|---|---|
 | Overview | `/admin` | verdict sentence · **Needs you** · Automatic jobs · Data on the site + What lands next · Cost and load · Readers · Audit filings · Tools |
-| Coverage | `/admin/coverage` | filing season + the audit coverage matrix (moved off the overview) |
+| Coverage | `/admin/coverage` | filing season + **Report tables** (every report since 2020: read right, completed by hand, in doubt, needs a look, not read) + the audit coverage matrix (moved off the overview) |
 | Documents | `/admin/documents` | the complete-audit-documents corpus reader (moved off the overview) |
 | Signals | `/admin/signals` | unchanged workspace, now under the shared header |
 | Agents | `/admin/agents` | rebuilt: verdict, at-a-glance table, one card per agent with its run control |
@@ -412,6 +412,7 @@ misleading and has been corrected in code (2026-09-06).
 | Coverage / Documents tabs | `web/app/admin/{coverage,documents}/page.tsx` |
 | Coverage matrix + drawer | `web/app/admin/coverage/{CoverageMatrix,CoverageDrawer,status}.{tsx,ts}` |
 | Coverage queries | `web/app/lib/coverage.ts` |
+| Report tables (statement and footnote dataset) | `web/app/admin/coverage/ReportTables.tsx`, `web/app/lib/report-dataset.ts` (one R2 object, `state/report-tables/status.json`; no D1) |
 | Dispatch / coverage / purge-cache endpoints | `web/app/api/admin/{dispatch,coverage,purge-cache}/route.ts` |
 | Presentation deck (route + data + HTML builder) | `web/app/api/presentation/route.ts`, `web/app/lib/presentation-data.ts`, `web/app/lib/presentation-deck.ts`, `web/public/fonts/` |
 | Telegram webhook self-register | `web/app/api/admin/telegram-register/route.ts` |

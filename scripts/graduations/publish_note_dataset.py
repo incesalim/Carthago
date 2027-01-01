@@ -5,16 +5,18 @@
     python scripts/graduations/publish_note_dataset.py merge --prefix state/report-tables --shard 0/8 --out <dir>
 
 `build-report-dataset.yml` reads the banks in parts on several machines. Each
-puts its part under `<prefix>/parts/`; `merge` makes `bank_report_tables.db.gz`
-and one `excel-<year>.zip` of them and removes the parts. Every upload is read
-back and compared. The parts pass through R2 because this repository is public
-and so are its Actions artifacts. Never D1.
+puts its part under `<prefix>/parts/`; `merge` makes `bank_report_tables.db.gz`,
+one `excel-<year>.zip` a year and `status.json` of them and removes the parts.
+`/admin/coverage` shows `status.json`: every report, read right, in doubt or not
+read. Every upload is read back and compared. The parts pass through R2 because
+this repository is public and so are its Actions artifacts. Never D1.
 """
 
 from __future__ import annotations
 
 import argparse
 import gzip
+import json
 import shutil
 import sqlite3
 import sys
@@ -28,6 +30,7 @@ sys.path.insert(0, str(REPO))
 
 from src.audit_reports import note_table_dataset as D  # noqa: E402
 from src.audit_reports import r2_storage  # noqa: E402
+from src.audit_reports.note_table_status import status, summary  # noqa: E402
 from src.pipeline.snapshots import digest, package  # noqa: E402
 
 DATABASE = "bank_report_tables.db"
@@ -35,7 +38,8 @@ MOST_UNREAD = 0.02  # of all filings; some 0.6% hold their tables as pictures
 
 
 def upload(path: Path, key: str) -> None:
-    r2_storage.upload_file(path, key, content_type="application/gzip" if path.suffix == ".gz" else "application/zip")
+    kind = {".gz": "application/gzip", ".json": "application/json"}.get(path.suffix, "application/zip")
+    r2_storage.upload_file(path, key, content_type=kind)
     back = path.with_name(path.name + ".check")
     r2_storage.download_to(key, back)
     same = digest(back) == digest(path)
@@ -89,6 +93,10 @@ def merge(out: Path, prefix: str, parts: int) -> None:
                 with zipfile.ZipFile(source) as z:
                     bundle.writestr(name, z.read(name))
         upload(path, f"{prefix}/{path.name}")
+    state = status(whole)
+    print("\n".join(summary(state)))
+    (out / "status.json").write_text(json.dumps(state, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    upload(out / "status.json", f"{prefix}/status.json")
     for key in keys:  # only now: until here a failed merge can be started again
         r2_storage.delete(key)
 

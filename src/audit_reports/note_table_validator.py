@@ -197,6 +197,9 @@ def _is_row(words: list[tuple]) -> bool:
     tail = [low(w[2]) for w in words[-4:]]
     if any(t in MON for t in tail) and all(t in MON or t in DASHES or re.fullmatch(r"\d{1,2}|20\d\d", t) for t in tail):
         return False  # "1 Ocak - 30 1 Ocak - 30"
+    weights = [int(t.strip("%")) for *_, t in words if re.fullmatch(r"%\d{1,4}|\d{1,4}%", t)]
+    if len(weights) >= 4 and weights == sorted(set(weights)):
+        return False  # the risk weights over the columns: "%0 %2 %10 %20 %50"
     if all(t in DASHES for t in last):
         return len(_words(" ".join(w[2] for w in words))) > 0
     if any(re.search(r"\d[./]\d\d?[./]20\d\d|^\(?20\d\d\)?$", t) for t in last):
@@ -209,7 +212,7 @@ _LONE = re.compile(
     r"^\W*(\w{1,3}[.)]*\W+){0,2}(cari|onceki|\d{1,2}\s?[./a-z])|\((cari|onceki) donem|(cari|onceki) donem\W*(%|\d|$)"
 )
 _KNOWN = ("cari", "onceki")
-_OUTLINE_ROW = re.compile(r"^(\d{1,2}|[IVX]+)[.)]")  # "I. Önceki Dönem Sonu Bakiyesi" is a row, not a heading
+_OUTLINE_ROW = re.compile(r"^(\d{1,2}|[IVX]+)[.)](?!\d\d?[.]20)")  # "I. Önceki Dönem Sonu Bakiyesi" is a row, not a heading
 
 
 def _rows_agree(page: Page, lines: dict[int, int], names: dict[int, str]) -> dict[int, bool]:
@@ -318,6 +321,8 @@ def _headings_agree(page: Page, top: int, band: dict[int, float], columns: dict[
         right = list(band.values())
         if len({p for _, p in mine}) > 1:
             found = _marks_agree(_above(page, top, right), kind, mine, end)
+            if not found and kind == "period":
+                found = _beside_the_columns(_above(page, top, right), mine, min(right), end)
         else:  # a block of one period stands right under its own heading
             found = _marks_agree(_above(page, top, right, 0), kind, mine, end)
             if not found:  # or under rows the reader has no name for; what is above them may be another table's
@@ -328,16 +333,44 @@ def _headings_agree(page: Page, top: int, band: dict[int, float], columns: dict[
     return said
 
 
+def _beside_the_columns(lines, mine: list[tuple[int, str]], left: float, end) -> dict[int, bool]:
+    """Column -> does it agree with the one period printed over the names of the rows, where the columns name none?
+
+    "Önceki Dönem (31.12.2020)      Tutar   1/1/2014 Öncesi ...": the whole block is of the
+    prior period, and the column read as the current one is not (KLNMA and VAKBN 2021Q4).
+    """
+    for words in itertools.islice(lines, 6):
+        if not _period_marks(words, end):
+            continue
+        beside = [w for w in words if w[1] < left - 70]
+        alone = all(re.fullmatch(r"\W*|[\d./]+|cari|onceki|donem(i|e ait)?|" + "|".join(MON), low(w[2]).strip("().,:*-–")) for w in beside)
+        mark = set(_period_marks(beside, end)) if beside and alone else set()
+        if len(mark) != 1 or set(_period_marks(words, end)) != mark or _period_marks(words[len(beside) :], end):
+            return {}
+        return {c: p in mark for c, p in mine}
+    return {}
+
+
+def _names_a_period(words: list[tuple]) -> bool:
+    """Does the line say "Cari" or "Önceki", or does it only print a date?"""
+    return any(low(w[2]).strip("().,:*") in _KNOWN for w in words)
+
+
 def _marks_agree(lines, kind: str, mine: list[tuple[int, str]], end) -> dict[int, bool]:
     """Column -> is it what the nearest line with marks calls it?
 
     Marks are compared in reading order, not by distance: a heading merged over
     three columns stands far from two of them, but its order never lies.
     """
-    for words in lines:
+    lines = list(itertools.islice(lines, 60))
+    for n, words in enumerate(lines):
         marks = _period_marks(words, end) if kind == "period" else _currency_marks(words)
         if not marks or _OUTLINE_ROW.match(words[0][2]) and len(set(marks)) < 2:
             continue
+        if kind == "period" and len(set(marks)) == 1 and not _names_a_period(words) and n + 1 < len(lines):
+            over = lines[n + 1]
+            if _names_a_period(over) and len(said := set(_period_marks(over, end))) == 1 and said != set(marks):
+                return {}  # "Cari Dönem", and under it the date of the other period: one of the two is a typo (ICBCT 2020Q4)
         if len(set(marks)) > 1 and len({p for _, p in mine}) == 1:
             return {}  # only one side of the table is here: the order cannot tell which
         if len(marks) == len(mine):
@@ -360,10 +393,15 @@ def _is_prose(words: list[tuple]) -> bool:
     return len(words) >= 8 and max(gaps) < 9
 
 
+_SPAN = re.compile(r"\d+(-\d+)?$")
+
+
 def _phrases(words: list[tuple]) -> list[list[tuple]]:
     out: list[list[tuple]] = []
-    for w in words:
-        if out and w[0] - out[-1][-1][1] < 4.5:
+    for n, w in enumerate(words):
+        # "1-5 Yıl 5 Yıl ve Üzeri": two columns with hardly a gap between them
+        opens = n and _SPAN.match(w[2]) and low(words[n - 1][2]) in ("yil", "ay", "aya", "yila", "uzeri", "kadar")
+        if out and w[0] - out[-1][-1][1] < 4.5 and not (opens and len(words) > n + 1 and low(words[n + 1][2])[:2] in ("yi", "ay")):
             out[-1].append(w)
         else:
             out.append([w])
@@ -713,7 +751,7 @@ def _period_marks(words: list[tuple], end: tuple[int, int]) -> list[str]:
     """'cari' and 'onceki' as one line names them from left to right, by word or by date."""
     line = [low(text).strip("().,:*") for *_, text in words]
     text = " ".join(line)
-    marks = [t for t, after in zip(line, [*line[1:], ""]) if t in _KNOWN and not after.startswith("hesap")]
+    marks = [t for t, after in zip(line, [*line[1:], ""]) if t in _KNOWN and not after.startswith(("hesap", "hesab"))]
     if marks and not (marks == ["cari"] and len({when[1:] for when in _DATE.findall(text) if int(when[0]) > 1}) > 1):
         return marks  # ICBCT: "Cari Dönem" over the row names, "31 Mart 2024" and "31 Aralık 2023" over the columns
     marks = []
@@ -736,6 +774,8 @@ def _period_marks(words: list[tuple], end: tuple[int, int]) -> list[str]:
         dated = opened  # "Dönem başındaki nakit": 01.01.2025, 01.01.2024
     if len(set(dated)) > 1:
         newest = min(newest, max(dated))  # opening balances carry older dates
+    elif dated and dated[0] < newest and dated[0][0] == end[0]:
+        return []  # a date within the year is neither this period nor the prior one: "30/06/2020" in the third quarter
     return ["cari" if when >= newest else "onceki" for when in dated]
 
 
@@ -839,43 +879,46 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
                 chosen[n] = next((k for score, k in options[n] if score >= whole and k not in chosen), None)
                 voted |= {(page, no)} if chosen[n] is not None else set()
         lines |= {(page, no): k for no, k in zip(order, chosen) if k is not None}
-    # 2. where each column stands: the right edge of its figures
+    # 2. where each column stands: the right edge of its figures. A page that prints the prior period under
+    # the current one may set its columns a little aside (DENIZ 2023Q4): each block `q` has its own places
+    block = dict(zip(form, table["row_periods"]))
     edges, middles = collections.defaultdict(list), collections.defaultdict(list)
-    equal: list = []  # (page, column, right edge, middle) of figures a row prints more than once: "-   9   9"
+    equal: list = []  # (block, column, right edge, middle) of figures a row prints more than once: "-   9   9"
     twice: set = set()  # a figure printed once cannot stand in two columns
     for (page, no), k in lines.items():
-        P = pages(page)
+        P, q = pages(page), (page, block[no])
         for c, v in rows[page, no].items():
             right = [x for j, x in P.where.get(round(abs(v), 6), ()) if j == k] if v else []
             if right and list(rows[page, no].values()).count(v) > len(right):
                 twice.add((no, c))
             if len(right) == 1:
-                edges[page, c].append(right[0])
-                middles[page, c].append(sum(P.at(k, right[0])[:2]) / 2)
+                edges[q, c].append(right[0])
+                middles[q, c].append(sum(P.at(k, right[0])[:2]) / 2)
             elif right:
                 same = [d for d in table["cols"] if rows[page, no].get(d) == v]
                 if len(same) == len(right):
                     x = sorted(right)[same.index(c)]
-                    equal.append((page, c, x, sum(P.at(k, x)[:2]) / 2))
-    unseen = {(page, c) for page, c, _, _ in equal} - edges.keys()
-    for page, c, x, middle in equal:
-        if (page, c) in unseen:
-            edges[page, c].append(x)
-            middles[page, c].append(middle)
+                    equal.append((q, c, x, sum(P.at(k, x)[:2]) / 2))
+    unseen = {(q, c) for q, c, _, _ in equal} - edges.keys()
+    for q, c, x, middle in equal:
+        if (q, c) in unseen:
+            edges[q, c].append(x)
+            middles[q, c].append(middle)
     band = {key: sorted(v)[len(v) // 2] for key, v in edges.items()}
     # a column of nothing but dashes stands between the ones found on both sides of it
     dashes, loose = collections.defaultdict(list), collections.defaultdict(list)
     for (page, no), k in lines.items():
+        q = page, block[no]
         cols = [c for c in table["cols"] if c in rows[page, no]]
-        found = iter(sorted((c for c in cols if (page, c) in band), key=lambda c: band[page, c]))
-        cols = [next(found) if (page, c) in band else c for c in cols]  # the page may print two columns the other way round
+        found = iter(sorted((c for c in cols if (q, c) in band), key=lambda c: band[q, c]))
+        cols = [next(found) if (q, c) in band else c for c in cols]  # the page may print two columns the other way round
         right = [f[1] for f in pages(page).lines[k]["figures"]]
         left, waiting = -1.0, []
         for c in [*cols, None]:  # as many figures between two known columns as the form has there: one each
-            if c is not None and (page, c) not in band:
+            if c is not None and (q, c) not in band:
                 waiting.append(c)
                 continue
-            x = band[page, c] if c is not None else 1e9
+            x = band[q, c] if c is not None else 1e9
             between = [y for y in right if left + 8 <= y <= x - 8]
             seats = dashes
             if left < 0 and len(between) > len(waiting):  # an outline number may stand before the first column
@@ -883,11 +926,16 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
                 between = between[-len(waiting) :]
             if len(between) == len(waiting):
                 for w, y in zip(waiting, between):
-                    seats[page, w].append(y)
+                    seats[q, w].append(y)
             left, waiting = x, []
     band |= {key: sorted(v)[len(v) // 2] for key, v in {**loose, **dashes}.items()}
+    for (page, period), c in list(band):  # where one block leaves a column out, the other one on the page shows its place
+        for other in {block[no] for p, no in rows if p == page} - {period}:
+            band.setdefault(((page, other), c), band[(page, period), c])
+            if ((page, period), c) in middles and ((page, other), c) not in middles:
+                middles[(page, other), c] = middles[(page, period), c]
     if better is not None:
-        better.update({("stands", page, c, 0): x for (page, c), x in band.items()})
+        better.update({("stands", q[0], c, 0): x for (q, c), x in sorted(band.items(), key=lambda b: b[0][0][1] or "", reverse=True)})
     # 3. every cell against the figure printed on its line in its column
     ok: dict = {}
     called: dict = {}
@@ -895,33 +943,36 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
     heads: dict = {}
     for (page, no), values in rows.items():
         P = pages(page)
-        here = {c: band[page, c] for c in values if (page, c) in band}
+        mine = {c: x for (q, c), x in band.items() if q == (page, block[no])}
+        here = {c: mine[c] for c in values if c in mine}
         line = lines.get((page, no))
         for c, v in values.items():
             ok[no, c] = line is not None and c in here and _cell_agrees(P, line, here, c, v)
         if better is not None and line is not None and not all(ok[no, c] for c, v in values.items() if v):
-            spare = _unread(P, [k for (p, _), k in lines.items() if p == page], {c: x for (p, c), x in band.items() if p == page}, 0)
-            place = _printed_in(P, line, values, {**{c: x for (p, c), x in band.items() if p == page}, **spare})
+            spare = _unread(P, [k for (p, _), k in lines.items() if p == page], mine, 0)
+            place = _printed_in(P, line, values, {**mine, **spare})
             if place:
                 better[page, no] = place
     ok |= dict.fromkeys(twice, False)
     if better is not None:
-        _own_columns(pages, lines, band, better)
+        _own_columns(pages, lines, band, block, better)
     # 4. a heading that names another period or currency
-    block = dict(zip(form, table["row_periods"]))  # one table may print both periods one under the other
     for page, period in {(page, block[no]) for page, no in voted}:
         P, first = pages(page), min(lines[p, no] for p, no in voted if p == page and block[no] == period)
         begun = _words(next(t for no, t in table["rows"] if lines.get((page, no)) == first and (page, no) in voted))
-        while first and (name := _words(" ".join(w[2] for w in P.lines[first - 1]["words"]))) <= begun and name - _words("Cari Önceki Dönem"):
+        plain = _words("Cari Önceki Dönem")
+        while first and (name := _words(" ".join(w[2] for w in P.lines[first - 1]["words"]))) - plain and (
+            name <= begun or begun <= name and begun - plain and not P.lines[first - 1]["data"]
+        ):
             first -= 1  # "Önceki Dönem Sonu", then "I. Bakiyesi" with the figures: the row's own name heads nothing
-        here = {c: x for (p, c), x in band.items() if p == page}
+        here = {c: x for (q, c), x in band.items() if q == (page, period)}
         one = table["period"] if "twin" in table else None  # the whole table is of one period
         columns = {
             c["no"]: {**c, "period": c.get("period") or period or table.get("period"), "at": table["at"][c["no"]], "only": one}
             for c in table["columns"]
         }
         marks = _headings_agree(P, first, here, columns, end)
-        middle = {c: sorted(v)[len(v) // 2] for (p, c), v in middles.items() if p == page}
+        middle = {c: sorted(v)[len(v) // 2] for (q, c), v in middles.items() if q == (page, period)}
         half = {c: here[c] - m for c, m in middle.items() if c in here}
         usual = sorted(half.values())[len(half) // 2] if half else 0
         middle |= {c: x - usual for c, x in here.items() if c not in middle}
@@ -970,13 +1021,16 @@ def _carried(key: tuple, heads: dict) -> dict[int, bool]:
     the headed block are the same columns.
     """
     names, here, doubt = heads[key]
-    if doubt or len(here) < 2 or any(names.values()):
+    if doubt or not here or False in names.values() or all(names.get(c) for c in here):
         return names
+    alone = len(here) == 1  # each period in a table of its own: one column, at the same place on the page before
     for other, (called, there, doubt) in sorted(heads.items(), key=lambda h: (h[0][0] != key[0], -h[0][0])):
         both = [c for c in here if called.get(c) and c in there]
-        if other == key or doubt or other[0] > key[0] or len(both) < 2 or len(both) < 0.6 * len(here):
+        if other == key or doubt or other[0] > key[0] or len(both) < (1 if alone else 2) or len(both) < 0.6 * len(here):
             continue
         shift = sorted(here[c] - there[c] for c in both)
+        if alone and (other[0] != key[0] - 1 or abs(shift[0]) >= 8):
+            continue
         same = shift[-1] - shift[0] < 8 and (other[0] != key[0] or abs(shift[0]) < 8)
         # the next page may set the same columns a little closer
         whole = other[0] == key[0] - 1 and set(here) == set(there) == set(both) and shift[-1] - shift[0] < 30
@@ -1109,6 +1163,44 @@ def right_block(pages, table: dict, result: dict, end: tuple[int, int]) -> dict 
     return {**result, **new} if fine else None
 
 
+def right_twin(pages, T: list[dict], i: int, results: dict[int, dict], end: tuple[int, int]) -> dict | None:
+    """Table `i` with its figures under the columns where its twin, the other period's table, has them.
+
+    Both are printed with the same columns, one under the other. Over the second one the
+    headings often run together: VAKBN 2020Q4 had "Toplam risk tutarı" read as a risk weight.
+    """
+    j = next((j for j, B in enumerate(T) if B.get("twin") == i), T[i].get("twin"))
+    if j is None or not results.get(j, {}).get("cells") or len(T[i]["columns"]) != len(T[j]["columns"]):
+        return None
+    sides = []
+    for k in (i, j):
+        seen: dict = {}
+        answers = print_check(pages, T[k], results[k], end, seen)
+        figures = [a for key, a in answers.items() if results[k]["cells"][key]]
+        stands = {key[1:3]: x for key, x in seen.items() if key[0] == "stands"}
+        sides.append((stands, sum(bool(a[0] and a[1]) for a in figures) / max(1, len(figures))))
+    (here, mine), (there, sure) = sides
+    if sure < 0.9 or mine >= 0.9:
+        return None
+    same = {d["no"]: c["no"] for c, d in zip(T[i]["columns"], T[j]["columns"])}
+    places = {same[d]: x for (_, d), x in sorted(there.items()) if d in same}
+    goes, filled = {}, {c for (no, c), v in results[i]["cells"].items() if v}
+    for (_, c), x in here.items():
+        near_by = [d for d, y in places.items() if abs(x - y) < 4]
+        if len(near_by) != 1 and c in filled or goes.get(c, near_by) != near_by:
+            return None
+        goes[c] = near_by
+    if all(d == [c] for c, d in goes.items() if d):
+        return None
+    new: dict = {"cells": {}, "source": {}}
+    for (no, c), v in results[i]["cells"].items():
+        if goes.get(c):
+            new["cells"][no, goes[c][0]], new["source"][no, goes[c][0]] = v, results[i]["source"][no, c]
+    after = print_check(pages, T[i], {**results[i], **new}, end)
+    fine = all(yes and called is not False for k, (yes, called, *_) in after.items() if new["cells"][k])
+    return {**results[i], **new} if fine else None
+
+
 def right_columns(pages, table: dict, result: dict, end: tuple[int, int]) -> dict | None:
     """The table with its columns put under the headings the page prints, if that settles every doubt about them."""
     moves: dict = {}
@@ -1167,11 +1259,12 @@ def _unread(P: Page, lines: list[int], band: dict[int, float], half: float) -> d
     return {-n: g[0] - half for n, g in enumerate(seen, 1) if len(g) >= 0.5 * len(lines)}
 
 
-def _own_columns(pages, lines: dict, band: dict, better: dict) -> None:
+def _own_columns(pages, lines: dict, band: dict, block: dict, better: dict) -> None:
     """Collect what each row prints in columns the form does not have: {("beside", page, row, column): figure}."""
-    for page in {p for p, _ in band}:
-        P, here = pages(page), {c: x for (p, c), x in band.items() if p == page}
-        mine = {no: k for (p, no), k in lines.items() if p == page}
+    for q in {q for q, _ in band}:
+        page = q[0]
+        P, here = pages(page), {c: x for (p, c), x in band.items() if p == q}
+        mine = {no: k for (p, no), k in lines.items() if (p, block[no]) == q}
         for d, x in _unread(P, list(mine.values()), here, 0).items():
             for no, k in mine.items():
                 found = P.at(k, x)
@@ -1365,12 +1458,15 @@ def printed_twice(T: list[dict], results: dict[int, dict]):
 
 
 # ---------------------------------------------------------------- verdicts
-def judge(T: list[dict], results: dict[int, dict], rules: dict, printed: dict, status: dict, reports: dict) -> dict:
+def judge(
+    T: list[dict], results: dict[int, dict], rules: dict, printed: dict, status: dict, reports: dict, stale=()
+) -> dict:
     """(table index, row, column) -> (verdict, evidence for, evidence against).
 
     printed  (i, no, c) -> three answers         from `print_check`
     status   i -> 'A' | 'B' | 'C'                from `table_status`
     reports  (i, no, c) -> bool                  the same figure in another report of the bank
+    stale    table indexes                       its current figures are those of the earlier report
 
     'C' says that the reader could not confirm the table's headings. The words the
     page prints above the column can, and so can the same figure in another table;
@@ -1431,8 +1527,10 @@ def judge(T: list[dict], results: dict[int, dict], rules: dict, printed: dict, s
             ratios = T[i].get("ratios")
             if ratios and r["cells"][no, c] % 1 and c not in ratios["columns"] and no not in ratios["rows"]:
                 against.add("scale")  # an amount printed with decimals: a percentage, or a misread point
+            if i in stale and (T[i]["at"][c]["period"] or block[i].get(no) or "cari") == "cari":
+                against.add("stale")
             sums, denied = for_ - {"column", "row", "period"}, against - {"report"}
-            if denied & {"print", "column", "row", "scale"} or denied and len(sums) <= len(denied):
+            if denied & {"print", "column", "row", "scale", "stale"} or denied and len(sums) <= len(denied):
                 verdict = "doubtful"
             elif sums and (sure or column and row and "period" in for_) and "report" not in against:
                 verdict = "proven"

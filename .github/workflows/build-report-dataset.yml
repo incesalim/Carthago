@@ -4,11 +4,12 @@ run-name: ${{ format('Build report dataset ({0}{1})', inputs.bank, inputs.publis
 # Statements and every footnote of the banks' BRSA reports as one checked
 # dataset (docs/AUDIT_REPORT_TABLES.md): each figure with a verdict, from the
 # PDFs alone. scripts/graduations/build_note_dataset.py takes every report since
-# 2022 from R2, or from the regulator's public registry where R2 holds an English
-# translation or nothing, and captures its text on the runner.
+# 2020 from R2, or from the regulator's public registry where R2 holds an English
+# translation or nothing (all of 2020 and 2021), and captures its text on the runner.
 #
 # NOTHING reaches D1 and no snapshot is written. publish=true uploads the
-# SQLite file and one zip of workbooks per year to R2 under
+# SQLite file, one zip of workbooks per year and status.json (what
+# /admin/coverage shows about every report) to R2 under
 # state/report-tables/ (bank=all) or state/report-tables/trial/ (named banks).
 # Manual only.
 on:
@@ -34,12 +35,12 @@ concurrency:
 
 jobs:
   # The banks are read in eight parts, each on its own machine: one machine for
-  # all 1,200 reports ran out of memory on 2026-12-31 and took everything with
+  # 1,200 reports ran out of memory on 2026-12-31 and took everything with
   # it. A part that fails is run again alone ("Re-run failed jobs").
   build:
     name: Report PDFs → checked statements and footnotes
     runs-on: ubuntu-latest
-    timeout-minutes: 60 # some 150 reports of 16 CPU-seconds each: 10 to 20 minutes
+    timeout-minutes: 90 # some 215 reports of 16 CPU-seconds each: 15 to 30 minutes
     strategy:
       fail-fast: false
       matrix:
@@ -62,6 +63,10 @@ jobs:
 
       - name: Install dependencies
         run: pip install -r requirements.txt
+
+      # A few filings are Word files in the registry; they are read as the PDF Word would print.
+      - name: Install LibreOffice
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libreoffice-writer fonts-liberation > /dev/null
 
       - name: Resolved scope
         env:

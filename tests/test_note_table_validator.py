@@ -447,7 +447,7 @@ def test_the_parts_of_a_run_become_one_dataset_and_leave_r2(tmp_path, monkeypatc
         P.put_part(out, "x", n)
     assert len(store) == 4
     P.merge(tmp_path / "whole", "x", 2)
-    assert sorted(store) == ["x/bank_report_tables.db.gz", "x/excel-2026.zip"]
+    assert sorted(store) == ["x/bank_report_tables.db.gz", "x/excel-2026.zip", "x/status.json"]
     con = sqlite3.connect(tmp_path / "whole" / P.DATABASE)
     assert con.execute("select bank_ticker, count(*) from report_figures_named group by 1").fetchall() == [("AKBNK", 16), ("TEB", 16)]
 
@@ -767,7 +767,7 @@ def test_the_registry_is_asked_when_the_tables_are_pictures(monkeypatch, in_r2, 
     monkeypatch.setattr(B, "fetch_turkish", fetch)
     monkeypatch.setattr(B, "capture", lambda *_: None)
     monkeypatch.setattr(B.D, "read_checked", read)
-    x = B.read_one((("a", "b"), "FIBA", "2022Q1", "unconsolidated", None))
+    x = B.read_one((("a", "b"), "TEST", "2022Q1", "unconsolidated", None))
     assert x.get("origin") == origin and ("failed" in x) == (origin is None)
 
 

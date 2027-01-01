@@ -7,19 +7,31 @@ are pictures (some of FIBA), or nothing at all.
 The regulator's registry (`bddk_registry_source.py`) holds what the bank filed,
 in Turkish, for every bank and quarter; it is asked only when R2 cannot serve.
 For the few filings it lists but does not deliver, `BANK_PAGES` names the
-original on the bank's own site.
+original on the bank's own site, and `bank_report_copies.json` the bank's file as
+the Banks Association keeps it in its report archive. Only the document comes from
+there: the figures are read from the bank's report like all others, never from the
+association's own tables. Three of those reports are scans with the Word file
+beside them; the Word file is turned into a PDF and read.
 """
 
 from __future__ import annotations
 
 import io
+import json
 import re
+import shutil
+import subprocess
+import tempfile
 import time
 import zipfile
 from pathlib import Path
 
 import requests
 
+from src.audit_reports.coded_fonts import name_characters
+
+FIRST_PERIOD = "2020Q1"  # of the dataset; the site's own tables begin with discovery.MIN_PERIOD
+_KINDS = {"u": "unconsolidated", "c": "consolidated"}
 _WORDS = {"tr": re.compile(r"\b(?:ve|ile|olarak|için)\b"), "en": re.compile(r"\b(?:the|and|of|for)\b")}
 
 _HAYATK, _COLENDI = "https://hayatfinans.com.tr/getmedia/", "https://www.colendibank.com/docs/finansal-raporlar/"
@@ -33,6 +45,13 @@ BANK_PAGES = {  # the registry answers with an error page, holds a Word file, or
     ("HAYATK", "2025Q3", "unconsolidated"): _HAYATK + "6cde72af-873b-41bf-bd00-4ac645134614/HAYAT-FINANS-KATILIM-BANKASI-30-09-2025-BDDK-SOLO-TR",
     ("QNBFB", "2026Q2", "consolidated"): _QNBFB + "4666.vsf",
     ("QNBFB", "2026Q2", "unconsolidated"): _QNBFB + "4665.vsf",
+}
+
+ARCHIVE = "https://www.tbb.org.tr/sites/default/files/raporlar/"
+COPIES = {  # "#docx" at the end: the zip's PDF is a scan, its Word file is the report
+    (bank, period, _KINDS[kind]): ARCHIVE + path
+    for name, path in json.loads(Path(__file__).with_name("bank_report_copies.json").read_text(encoding="utf-8")).items()
+    for bank, period, kind in [name.split("_")]
 }
 
 
@@ -50,13 +69,28 @@ def is_turkish(pdf: Path) -> bool:
 
 
 def registry_links(banks: list[str]) -> dict[tuple[str, str, str], str]:
-    """(ticker, period, kind) → download link of every report in the regulator's registry since 2022, or on the bank's page."""
+    """(ticker, period, kind) → download link of every report in the regulator's registry since `FIRST_PERIOD`, or of the bank's own copy."""
     from src.audit_reports import bddk_registry_source as registry
 
-    links = {(b, p, k): url for b, p, k, url in registry.bddk_registry_targets({b: {} for b in banks})}
+    links = {(b, p, k): url for b, p, k, url in registry.bddk_registry_targets({b: {} for b in banks}, since=FIRST_PERIOD)}
     if registry.BDDK_REGISTRY_FAILURES:
         raise RuntimeError(f"registry listing not read: {registry.BDDK_REGISTRY_FAILURES[0]}")
-    return links | {k: url for k, url in BANK_PAGES.items() if k[0] in banks}
+    return links | {k: url for k, url in (BANK_PAGES | COPIES).items() if k[0] in banks}
+
+
+def _pdf_of_word(body: bytes) -> bytes:
+    """The Word file as a PDF, by LibreOffice."""
+    program = shutil.which("soffice") or shutil.which("libreoffice")
+    if not program:
+        raise RuntimeError("the report is a Word file and LibreOffice is not installed")
+    with tempfile.TemporaryDirectory(prefix="word-") as scratch:
+        word = Path(scratch) / "report.docx"
+        word.write_bytes(body)
+        subprocess.run(
+            [program, f"-env:UserInstallation=file://{scratch}/profile", "--headless", "--convert-to", "pdf", "--outdir", scratch, str(word)],
+            check=True, capture_output=True, timeout=300,
+        )
+        return word.with_suffix(".pdf").read_bytes()
 
 
 def download_filed(url: str, target: Path) -> None:
@@ -79,6 +113,10 @@ def download_filed(url: str, target: Path) -> None:
         if not body.startswith(b"PK"):
             break
         with zipfile.ZipFile(io.BytesIO(body)) as bundle:
+            if url.endswith("#docx"):
+                words = [i for i in bundle.infolist() if i.filename.lower().endswith(".docx")]
+                body = _pdf_of_word(bundle.read(max(words, key=lambda i: i.file_size)))
+                break
             names = [n for n in bundle.namelist() if n.lower().endswith(".pdf")]
             zips = [n for n in bundle.namelist() if n.lower().endswith(".zip")]
             if names:
@@ -93,18 +131,21 @@ def download_filed(url: str, target: Path) -> None:
 
 
 def fetch_turkish(r2_key: str | None, registry_url: str | None, target: Path) -> str:
-    """Put the Turkish report at `target`; returns where it came from."""
+    """Put the Turkish report at `target`, its characters named; returns where it came from."""
     from src.audit_reports import r2_storage
 
     refused = "not in R2"
     if r2_key:
         r2_storage.download_to(r2_key, target)
+        name_characters(target)
         if is_turkish(target):
             return f"r2:{r2_key}"
         refused = "the copy in R2 is not a Turkish text"
     if not registry_url:
         raise ValueError(f"{refused}, and the registry does not list the filing")
     download_filed(registry_url, target)
+    name_characters(target)
     if not is_turkish(target):
         raise ValueError(f"{refused}, and the registry's copy has no Turkish text either")
-    return f"{'bddk' if 'bddk.org.tr' in registry_url else 'bank'}:{registry_url.rsplit('/', 1)[-1]}"
+    place = "bddk" if "bddk.org.tr" in registry_url else "archive" if registry_url.startswith(ARCHIVE) else "bank"
+    return f"{place}:{registry_url.removeprefix(ARCHIVE) if place == 'archive' else registry_url.rsplit('/', 1)[-1]}"

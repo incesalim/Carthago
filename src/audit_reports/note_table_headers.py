@@ -152,12 +152,16 @@ def currency(t):
             return k
 
 
-# "Geçmiş Dönem" as a heading; not "Denetimden Geçmiş / Dönem", not "Geçmiş Dönem Kârı"
-PAST = re.compile(r"(?<!denetimden )\bgecmis donem\b(?!\W*(net\W+)?(kar|zarar))")
+# "Geçmiş Dönem" as a heading; not "Denetimden Geçmiş / Dönem", not "Geçmiş Dönem Kârı",
+# nor the names of two columns of the equity statement side by side, "Geçmiş Dönem | Dönem Net"
+PAST = re.compile(r"(?<!denetimden )\bgecmis donem\b(?!\W*((donem\W+)?net\b|kar|zarar))")
 
 
 def periodof(t, end):
     """'cari' / 'onceki' from words or printed dates; end=(year,month) of the filing"""
+    # the own funds table's second column holds amounts under the rule of before 1/1/2014: no period of the report
+    # and its last rows name the years of a passing rule, "1 Ocak 2018 ve 1 Ocak 2022 arasında"
+    t = re.sub(r"\b0?1[./]0?1[./]2014\b|\b0?1([./]0?1[./]| [Oo]cak )20\d\d ve 0?1([./]0?1[./]| [Oo]cak )20\d\d aras", " ", t)
     # "Önceki" above "Dönem", with a neighbour's "Cari Dönem" on the second line
     t = PAST.sub("onceki donem", re.sub(r"onceki cari donem donem", "onceki donem", low(t)))
     w = re.findall(

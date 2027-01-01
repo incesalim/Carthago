@@ -5,14 +5,15 @@ the reporting forms, each figure with a verdict. TBB's workbooks are only the
 answer key of one accuracy test; no figure and no layout decision at run time
 comes from them. Participation banks are read by the same code.
 
-**State (2026-12-31): built; one run over every report since 2022 goes to R2
+**State (2027-01-01): built; every report since 2020 goes to R2
 `state/report-tables/`** (`build-report-dataset.yml`, approved by Salim). No D1
-table and nothing on the site; either needs Salim's go.
+table and nothing on the public site; either needs Salim's go. `/admin/coverage`,
+section "Report tables", shows for every report whether it was read right.
 
 ## How it runs
 
 ```bash
-# every report since 2022, in Actions (R2 credentials needed)
+# every report since 2020, in Actions (R2 credentials needed)
 python scripts/graduations/build_note_dataset.py --fetch --excel --out <dir>
 # from a capture ledger and PDFs on disk
 python scripts/graduations/build_note_dataset.py --capture-db <ledger.db ...> \
@@ -21,10 +22,26 @@ python scripts/graduations/build_note_dataset.py --capture-db <ledger.db ...> \
 
 `--fetch` takes the PDF from R2 and captures its text for the time it is read.
 Where R2 holds an English translation, a file whose tables are pictures, or nothing
-(all of `TSKB`, some of `AKBNK` and `FIBA`, `DENIZ` 2025Q4), it takes the Turkish
-original from the regulator's public registry (`turkish_filing.py`); the reader knows
-Turkish names only. Seven filings the registry lists but does not deliver as a PDF come
-from the bank's own page (`BANK_PAGES`).
+(all of 2020 and 2021, all of `TSKB`, some of `AKBNK` and `FIBA`, `DENIZ` 2025Q4), it takes
+the Turkish original from the regulator's public registry (`turkish_filing.py`); the reader
+knows Turkish names only. Seven filings the registry lists but does not deliver as a PDF come
+from the bank's own page (`BANK_PAGES`), and 43 whose registry copy is a scan, an error page or
+another report from the Banks Association's archive of the banks' reports
+(`bank_report_copies.json`): the bank's own document, never the association's tables. Some of
+them are Word files, which LibreOffice turns into a PDF.
+
+Three kinds of files hide their text and are read in their own way:
+
+- Fonts that do not say which sign is which letter (`TAKAS` 2022Q1, `AKBNK` 2020Q1): the list is put back (`coded_fonts.py`).
+- Tables drawn as outlines or cut into pictures (`FIBA`): each shape is compared with labelled letters, and the words
+  are written into the file unseen, so every later check works as on any report (`drawn_tables.py`). A shape that resembles no letter is left out.
+- Blurred photographs of tables (`FIBA`): typed in by eye (`typed_tables.json`).
+
+What a person settled by looking at the page stands in `note_table_review.json`: a figure, a
+column order, or "read right although the checks contradict it", each with the page and the
+reason. Such a figure is `read` with `eye` in its evidence. The entry holds the count and the
+sum of what the reader had found; if that changes, it lapses and the log of the run names it.
+
 Give a bank's year-end and its later reports in one run, they confirm each
 other. A filing takes about 16 CPU-seconds. `--keep` lets a stopped run continue.
 
@@ -44,6 +61,8 @@ processes are replaced after every 32 reports.
 | planted errors, to measure the validator | `note_table_faults.py` |
 | the subject of a table that has no layout | `note_table_topics.py` |
 | SQLite and Excel | `note_table_dataset.py` |
+| corrections made by hand | `note_table_review.py` → `note_table_review.json` |
+| one line for each report: there, read right, in doubt | `note_table_status.py` → `status.json`, shown in `/admin/coverage` |
 
 ## The verdict
 
@@ -114,6 +133,21 @@ The page check reads the PDF again and does not use the reader's notes. Rules
 are learned from the solo year-end reports of at least four banks and kept only
 if they hold in the other reports; `--learn` repeats this.
 
+A table whose current figures repeat the bank's earlier report for the comparative date was read
+from the prior-period column and is `doubtful` (`stale`), although every total holds in either column.
+
+## The state of a report
+
+`status.json` beside the dataset, one line for a report, the first that fits:
+
+| State | Meaning |
+|---|---|
+| `unread` | no table could be read; the reason is named |
+| `check` | a main statement lacks a period, fewer than 70% of the tables the bank's reports of that kind usually hold, or one figure in fifty or more is `doubtful` |
+| `doubts` | some figures are `doubtful`; the tables are named with their page |
+| `hand` | nothing is doubtful, and a person's eye read or settled some of the figures |
+| `clean` | nothing is doubtful |
+
 ## Tables of `bank_report_tables.db`
 
 | Table | One row for |
@@ -161,12 +195,9 @@ them the planted errors, the page check and the bank's next report are the test.
 
 ## Known gaps
 
-- Of the 1,221 reports since 2022, 13 are not read and stand in
-  `report_filings_unread`. Tables that are pictures or in a coded font: `FIBA` 2023Q3 and 2024Q1
-  consolidated and 2025Q3 (the copies on the bank's own site are the same), `KLNMA` 2022Q4 and
-  2023Q4 consolidated, `TAKAS` 2022Q1, `ISCTR` 2025Q3 and 2025Q4 solo (its consolidated reports are read).
-  The registry answers with an error page: `EXIM` 2025Q3, `SKBNK` 2025Q3. It holds a Word file:
-  `YKBNK` 2022Q1 solo.
+- Of the 1,706 reports since 2020, one is not read: `ANADOLU` 2020Q2 consolidated. It is a scan of paper without a text layer, in the registry and in the archive alike.
+- Reports the registry does not list for a bank and quarter are not in the dataset: it follows the registry, and
+  `status.json` shows no cell for them.
 - `PASHA` 2025Q4 and `QNBFB` 2026Q3 have no usable PDF in the measured set.
 - Tables, rows and columns of the bank's own (segment results, provisions in the
   bank's own form) are kept as printed with a subject, without a verdict.
