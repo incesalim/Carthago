@@ -1141,11 +1141,6 @@ def _assign(T: list[dict], G: list[dict], found: list[list[dict]], taken: set) -
             open_.remove(-i)
         for i in (i for i in phase if "twin" in T[i]):  # the prior-period copy stands below the current one
             current = chosen.get(T[i]["twin"])
-            alone = next((x for x in found[i] if current and not current["ok"] and x["ok"] and set(x["how"]) == {"başlık"} and _free(x, used) and _is_strong(x, T[i]["size"])), None)
-            if alone:  # the bank prints the prior period only, and its own heading says so (AKTIF's liquidity ratio in 2020)
-                chosen[i], used = alone, used | alone["used"]
-                del chosen[T[i]["twin"]]
-                continue
             same_rows = next((x for x in found[i] if current and _beside(x, current)), None)
             if same_rows:
                 chosen[i] = same_rows
