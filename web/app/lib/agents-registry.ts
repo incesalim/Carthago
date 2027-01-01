@@ -17,7 +17,7 @@
  * `workflowFile` must exist and every input `name` must be a real
  * `workflow_dispatch` input of that file — the gate enforces both directions.
  *
- * ── Two deliberate omissions ───────────────────────────────────────────────
+ * ── Three deliberate omissions ─────────────────────────────────────────────
  *  - `analyst-daily.yml`'s `push` input is NOT exposed. It is a publishing
  *    decision, not an agent parameter, and it triggers a `_FULL_REBUILD` of
  *    three D1 tables (~9,030 billed rows). Rows written are ~1000× the price
@@ -26,9 +26,12 @@
  *  - Worker-resident agents (the Q&A bot) carry no `workflowFile`. They answer
  *    per request and cannot be "triggered"; the page shows them for the map,
  *    with no Run control.
+ *  - A `retired` agent keeps its `workflowFile`, so its history stays readable,
+ *    but has no Run control and the dispatch route refuses it.
  */
 
-export type AgentStatus = "live" | "evaluation" | "planned";
+/** `retired`: its output is shown nowhere and nothing depends on it. */
+export type AgentStatus = "live" | "evaluation" | "planned" | "retired";
 export type AgentRuntime = "actions" | "worker";
 
 /** What a run of this agent persists. Surfaced in the confirm dialog — a D1
@@ -125,8 +128,8 @@ export const AGENTS: AgentDef[] = [
   {
     id: "analyst-research",
     name: "Research analyst",
-    tagline: "Agentic discovery over deterministic evidence",
-    audience: "Credit, DFI and treasury desks reading one bank's quarter",
+    tagline: "What changed at each bank, why, and what the report says happened",
+    audience: "Bank management, strategy and sales teams, investors, lenders and the supervisor",
     question: "What actually happened at this bank this quarter that the ratios don't say?",
     status: "evaluation",
     runtime: "actions",
@@ -137,12 +140,17 @@ export const AGENTS: AgentDef[] = [
     guardrail: "Deterministic verifier, 18 checks, run again at emission — findings that fail are excluded by name",
     outputs: [
       "research.sealed — encrypted; the repository is public",
+      "watch_<P>, roots_<P>, events_<P> (.md + .json) — every bank, no model",
       "analyst_summary_<B>_<P>_<K>.md — survivors only",
       "agenda + findings + verification + hypotheses JSON",
       "evidence.jsonl + research_trace.jsonl — every turn, every id",
     ],
     stages: [
-      { id: "base", label: "The analyst's base", kind: "deterministic", detail: "138 ratios · rank among banks · split changes · topics of the quarter" },
+      { id: "base", label: "The analyst's base", kind: "deterministic", detail: "157 ratios · rank among banks · split changes · topics of the quarter" },
+      { id: "watch", label: "Checklist", kind: "deterministic", detail: "36 questions · 101 ratios · alarms tested on past quarters" },
+      { id: "roots", label: "What is behind it", kind: "deterministic", detail: "notes that explain the largest changes · odd rows" },
+      { id: "events", label: "Events in the text", kind: "deterministic", detail: "15 kinds from the sentences · in an earlier report or not" },
+      { id: "scan", label: "Every bank's page", kind: "output", detail: "the free scan ends here · no model" },
       { id: "scout", label: "Anomaly scout", kind: "deterministic", detail: "QoQ/YoY z-scores · sign flips · reconciliation breaks" },
       { id: "plan", label: "Committed plan", kind: "model", detail: "holds the largest topics · closing one needs a reason" },
       { id: "loop", label: "Research loop", kind: "model", detail: "one action per turn · ≤4 concurrent tool calls · 32 turns · 14 min" },
@@ -153,6 +161,10 @@ export const AGENTS: AgentDef[] = [
       { id: "summary", label: "Rendered summary", kind: "output", detail: "survivors, with failures named" },
     ],
     edges: [
+      { from: "base", to: "watch" },
+      { from: "watch", to: "roots" },
+      { from: "roots", to: "events" },
+      { from: "events", to: "scan", label: "every bank" },
       { from: "base", to: "plan", label: "where the bank stands" },
       { from: "scout", to: "plan", label: "ranked leads" },
       { from: "plan", to: "loop", label: "committed" },
@@ -167,26 +179,29 @@ export const AGENTS: AgentDef[] = [
       { from: "verifier", to: "loop", kind: "retry", label: "one repair" },
     ],
     inputs: [
-      { name: "banks", label: "Banks", type: "text", default: "ALBRK", placeholder: "ALBRK or ALBRK,TEB", pattern: "^[A-Z]{2,10}(,[A-Z]{2,10})*$", help: "Comma-separated tickers. Each runs its own investigation." },
-      { ...PERIOD_INPUT, default: "2025Q1" },
+      { name: "base_only", label: "All banks, free scan", type: "boolean", default: "true", help: "On: goes through every bank without a model and ignores Banks and the cap. Off: investigates the banks named below." },
+      { name: "roots", label: "Causes and events", type: "boolean", default: "true", help: "With the free scan: also what the notes say is behind the largest changes, and the events in the text. Adds about ten minutes." },
+      { name: "banks", label: "Banks", type: "text", default: "ALBRK", placeholder: "ALBRK or ALBRK,TEB", pattern: "^[A-Z]{2,10}(,[A-Z]{2,10})*$", help: "Comma-separated tickers, used when the free scan is off. Each runs its own investigation." },
+      { ...PERIOD_INPUT, default: "2026Q3" },
       KIND_INPUT,
       { name: "max_usd", label: "Spending cap ($)", type: "text", default: "0", placeholder: "0.25", pattern: "^[0-4](\\.[0-9]+)?$", help: "The most the whole run may spend on the model. 0 runs the deterministic half only." },
     ],
     notes: [
+      "As the form stands, Run is the free scan: every bank, no model, no cost. To investigate one bank with a model, turn the scan off, name the bank and set a cap.",
       "Artifact-only by design: no D1 writes, no schedule, nothing publishes on its own.",
       "Abstention is a success. A run that finds nothing material and says what it checked is green.",
       "A full loop is up to 32 model calls carrying a large case file — $0.14 to $0.65 on 2027-01-01. It stops at the spending cap, and without one no model is called.",
     ],
   },
 
-  // ── Analyst V1 — the memo, and the regression baseline ────────────────────
+  // ── Analyst V1 — the memo. Retired 2027-01-01: its two memos left the site ──
   {
     id: "analyst-memo",
     name: "Analyst memo",
     tagline: "Deterministic assembly, model prose, figure guard",
     audience: "Anyone who wants the quarter written up rather than investigated",
     question: "What is the one story of this bank's quarter, and what are the figures behind it?",
-    status: "live",
+    status: "retired",
     runtime: "actions",
     writes: "artifacts",
     workflowFile: "analyst-daily.yml",
@@ -224,7 +239,7 @@ export const AGENTS: AgentDef[] = [
       { name: "force_regen", label: "Force regenerate", type: "boolean", default: "false", help: "Without this, a memo whose data hash is unchanged is SKIPPED — you get no file, which looks like a failure and isn't." },
     ],
     notes: [
-      "The `push` input (D1 write, ~9,030 rows) is deliberately not exposed here — dispatch it explicitly when you mean it.",
+      "First generation. Its memos were taken off the bank pages on 2027-01-01; the Research analyst replaces it. To run it for a comparison, dispatch analyst-daily.yml from GitHub Actions.",
       "A memo that fails its fact-check turns the run red on purpose. That is a result to read, not a broken job.",
     ],
   },
@@ -307,7 +322,7 @@ export const AGENTS: AgentDef[] = [
 
 /** Agents that can be dispatched from the panel. */
 export const RUNNABLE_AGENTS = AGENTS.filter(
-  (a): a is AgentDef & { workflowFile: string } => Boolean(a.workflowFile),
+  (a): a is AgentDef & { workflowFile: string } => Boolean(a.workflowFile) && a.status !== "retired",
 );
 
 export function agentById(id: string): AgentDef | undefined {

@@ -133,8 +133,8 @@ export const PIPELINE_NODES: PipelineNode[] = [
   { id: "wf-apply-overrides", kind: "workflow", layer: "ingestion", lane: "audit", label: "apply-audit-overrides", sublabel: "manual · hand-checked cells → snapshot + D1", workflowFile: "apply-audit-overrides.yml" },
   { id: "wf-audit-triage", kind: "workflow", layer: "ingestion", lane: "audit", label: "audit-triage", sublabel: "manual · read-only · why a partition fails (writes nothing)", workflowFile: "audit-triage.yml" },
   { id: "wf-measure-fp", kind: "workflow", layer: "ingestion", lane: "audit", label: "measure-free-provision", sublabel: "manual · read-only · classifier diff vs stored (writes nothing)", workflowFile: "measure-free-provision.yml" },
-  { id: "wf-analyst", kind: "workflow", layer: "ingestion", lane: "audit", label: "analyst-daily", sublabel: "manual · detectors → LLM memos (V1 baseline, artifacts)", workflowFile: "analyst-daily.yml" },
-  { id: "wf-analyst-research", kind: "workflow", layer: "ingestion", lane: "audit", label: "analyst-research", sublabel: "manual · V2 scout → research loop → verifier (artifacts only, eval phase)", workflowFile: "analyst-research.yml" },
+  { id: "wf-analyst", kind: "workflow", layer: "ingestion", lane: "audit", label: "analyst-daily", sublabel: "manual · first-generation memos, not in use (artifacts)", workflowFile: "analyst-daily.yml" },
+  { id: "wf-analyst-research", kind: "workflow", layer: "ingestion", lane: "audit", label: "analyst-research", sublabel: "manual · free scan of every bank, or a model on one (artifacts only, eval phase)", workflowFile: "analyst-research.yml" },
 
   // ── Audit lane · storage ───────────────────────────────────────────────
   { id: "store-document-corpus", kind: "store", layer: "storage", lane: "audit", label: "R2 · document corpus", sublabel: "PDF revisions · source text and geometry · capture failures" },

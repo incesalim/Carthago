@@ -51,13 +51,13 @@ export const WORKFLOWS: WorkflowDef[] = [
     file: "analyst-daily.yml",
     label: "Analyst memos (V1)",
     description:
-      "Detectors → grounded LLM memos (artifacts; the regression baseline) · manual · banks=CALIBRATE for the ALBRK+SKBNK pair",
+      "First-generation memos · not in use, kept for comparison · manual",
   },
   {
     file: "analyst-research.yml",
     label: "Analyst research (V2)",
     description:
-      "Anomaly scout → bounded research loop over typed tools → deterministic verifier · artifacts only, evaluation phase · manual",
+      "Free scan of every bank (checklist, causes, events), or a model investigating one bank · artifacts only, evaluation phase · manual",
   },
   {
     file: "refresh-audit.yml",

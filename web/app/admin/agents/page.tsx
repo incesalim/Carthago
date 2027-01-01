@@ -113,12 +113,12 @@ export default async function AgentsPage() {
       lastAt,
       lastGoodAt: marks.find((m) => m.outcome === "success")?.at ?? null,
       failing: agent.status === "live" && finished?.outcome === "failure",
-      idle: lastAt != null && now.getTime() - new Date(lastAt).getTime() > IDLE_DAYS * DAY,
+      idle: agent.status !== "retired" && lastAt != null && now.getTime() - new Date(lastAt).getTime() > IDLE_DAYS * DAY,
     };
   });
 
-  // Live first, failing first within that; then evaluation.
-  const rank = (s: AgentState) => (s.agent.status === "live" ? 0 : s.agent.status === "evaluation" ? 2 : 3) - (s.failing ? 1 : 0);
+  // Live first, failing first within that; then evaluation; what is no longer used comes last.
+  const rank = (s: AgentState) => (s.agent.status === "live" ? 0 : s.agent.status === "evaluation" ? 2 : s.agent.status === "planned" ? 3 : 4) - (s.failing ? 1 : 0);
   const ordered = [...states].sort((a, b) => rank(a) - rank(b));
 
   const failing = ordered.filter((s) => s.failing);
@@ -148,7 +148,7 @@ export default async function AgentsPage() {
         {sentences.join(" ") || "Every agent's latest run succeeded."}
       </p>
       <p className="mt-2 text-[14px] text-muted-foreground">
-        {AGENTS.length} model-driven lanes. For each: is it working, is anyone using it, what a run writes, and how to run it.
+        {AGENTS.filter((a) => a.status !== "retired").length} model-driven lanes in use. For each: is it working, is anyone using it, what a run writes, and how to run it.
       </p>
 
       {!configured && (
@@ -179,7 +179,7 @@ export default async function AgentsPage() {
                   <td className={`py-2.5 pr-3 ${s.failing ? "pl-3" : ""}`}>
                     <a href={`#${s.agent.id}`} className="font-semibold text-foreground hover:underline">{s.agent.name}</a>
                     <div className="mt-0.5 text-[12px] text-faint">
-                      {s.agent.status === "evaluation" ? "in evaluation · " : ""}
+                      {s.agent.status === "evaluation" ? "in evaluation · " : s.agent.status === "retired" ? "not in use · " : ""}
                       {s.agent.runtime === "worker" ? "answers per message" : s.agent.workflowFile === "summarize-regulations.yml" ? "weekly, Sunday 09:00" : "manual"}
                     </div>
                   </td>
@@ -234,15 +234,16 @@ export default async function AgentsPage() {
           </table>
         </div>
         <p className="mt-2 text-[12px] text-faint">
-          Grey in a strip is a cancelled run. A red memo run can be its figure guard doing its job, so red
-          means &ldquo;read the log&rdquo;, not always &ldquo;broken&rdquo;. Model spend per run is not recorded anywhere yet.
+          Grey in a strip is a cancelled run. Red means &ldquo;read the log&rdquo;, not always &ldquo;broken&rdquo;. Model spend per run is not recorded anywhere yet.
         </p>
       </AdminSection>
 
       <AdminSection title="Agents" question="what each one is for, and how to run it">
         {ordered.map((s, i) => {
           const a = s.agent;
-          const stateWord = s.failing
+          const stateWord = a.status === "retired"
+            ? { t: "Not in use", c: "text-muted-foreground" }
+            : s.failing
             ? { t: `Failing · last good ${s.lastGoodAt ? trDate(s.lastGoodAt, now) : "not in the last 8 runs"}`, c: "text-negative" }
             : a.runtime === "worker" && bot && bot.last30 < 10
               ? { t: "Live · barely used", c: "text-muted-foreground" }
@@ -307,7 +308,12 @@ export default async function AgentsPage() {
                 </details>
               </div>
               <div>
-                {a.workflowFile ? (
+                {a.status === "retired" ? (
+                  <div className="rounded-lg bg-background p-4 text-[13px] leading-relaxed text-muted-foreground">
+                    <div className="mb-1 font-semibold text-foreground">Not in use</div>
+                    Its output is not shown on the site. The How it works notes say what replaced it.
+                  </div>
+                ) : a.workflowFile ? (
                   <AgentRunControls agent={a} disabled={!configured} />
                 ) : (
                   <div className="rounded-lg bg-background p-4 text-[13px] leading-relaxed text-muted-foreground">
