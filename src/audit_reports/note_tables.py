@@ -31,10 +31,10 @@ import re
 from pathlib import Path
 
 from src.audit_reports.note_table_grid import load_grids, subject_of
-from src.audit_reports.note_table_headers import attrs, low, sim, toks
+from src.audit_reports.note_table_headers import MON, attrs, bare, low, sim, toks
 from src.audit_reports.statement_tables import read_statements
 
-READER_VERSION = "note-tables-7"
+READER_VERSION = "note-tables-8"
 CATALOGUE = Path(__file__).with_name("note_table_catalogue.json")
 _BOTH = ("cari", "onceki")
 PARTICIPATION_BANKS = frozenset("ALBRK KUVEYT TFKB ZIRAATK VAKIFK EMLAK HAYATK TOMK DUNYAK ADILK".split())
@@ -65,6 +65,7 @@ def load_catalogue(path: Path = CATALOGUE) -> list[dict]:
         t["size"] = sum(not r.get("added") for r in t["rows"])  # rows only some banks print count for no bank
         at = {r["no"]: a for a, r in enumerate(t["rows"])}
         t["under"] = {at[r["no"]]: at[r["under"]] for r in t["rows"] if "under" in r}
+        t["parts"] = {at[r["no"]]: at[r["part_of"]] for r in t["rows"] if "part_of" in r}
         t["rows"] = [(r["no"], r["label"]) for r in t["rows"]]
         if "prior_of" in t:
             t["twin"] = index[t["prior_of"]]
@@ -75,7 +76,23 @@ _SIDES = (  # the two sides of a name, and whether one of them alone is another 
     (re.compile(r"\balim"), re.compile(r"\bsatim"), True),
     (re.compile(r"\balinan\b"), re.compile(r"\b(odenen|verilen)\b"), False),
     (re.compile(r"\balacaklar\b"), re.compile(r"\bborclar\b"), False),
+    (re.compile(r"\b(zarar\w*|k/z\W?a?) yansitilan"), re.compile(r"\bkapsamli gelir\w* yansitilan"), False),
 )
+
+
+# rows that are alike and yet hold more or less than the form row: they stay the bank's own
+_NOT_IT = (
+    (re.compile(r"\bmerkez (bankasi|bnk)$|\btcmb$"), re.compile(r"(merkez (bankasi|bnk)|tcmb)\b.*\bbankalar$")),
+    (re.compile(r"^gayrimenkul ipotegi"), re.compile(r"\b(ikamet|ticari) amacli\b")),
+    (re.compile(r"\b(ikamet|ticari) amacli gayrimenkul"), re.compile(r"^(?!.*\b(ikamet|ticari) amacli\b).*gayrimenkul ipotegi")),
+    (re.compile(r"guvence hizmet|denetim disi diger"), re.compile(r"guvence hizmet.*\bve\b.*denetim disi")),
+)
+
+
+def more_or_less(name: str, printed: str) -> bool:
+    """Is the printed row two rows of the form in one ("T.C. Merkez Bankası ve Diğer Bankalar"), or half of one?"""
+    a, b = low(name).strip(), low(printed).strip(" *()0123456789")
+    return any(one.search(a) and other.search(b) for one, other in _NOT_IT)
 
 
 def opposed(name: str, printed: str) -> bool:
@@ -100,18 +117,74 @@ def _sides(name: str) -> tuple[tuple[bool, bool], ...]:
     return tuple((bool(one.search(text)), bool(other.search(text))) for one, other, _ in _SIDES)
 
 
+def _alike(name: str, printed: str) -> float:
+    """How alike the name of a form row and a printed name are, 0 to 1."""
+    s = sim(name, printed)
+    if s < 0.94:
+        own, short = bare(name), bare(printed)
+        if own != name or short != printed:
+            without = sim(own, short)
+            s = max(s, 0.94 * without) if without >= 0.7 else s
+    if s < 0.3:
+        return s
+    if opposed(name, printed):
+        return 0.0
+    # "Finansal varlıklar" are all of them, not the "Diğer finansal varlıklar"
+    return s if _is_other(name) == _is_other(printed) else 0.8 * s
+
+
+@functools.lru_cache(None)
+def _is_other(name: str) -> bool:
+    return re.match(r"dig(er\b|\.)", low(bare(name))) is not None
+
+
+def _names(TB: list, rows: list[dict], known: dict) -> list[tuple]:
+    """The names each printed row may have.
+
+    Where the lines around a row make it exactly a row of the form, that is its name, and those lines are not free
+    for the rows beside it: "Krediler" / "İtfa edilmiş maliyeti ile ölçülen" / "Finansal varlıklar (net)" are two rows.
+    """
+    names = [r["variants"] for r in rows]
+    sure: dict[int, tuple[float, int]] = {}
+    for q, r in enumerate(rows):
+        if len(names[q]) > 1 and r["cells"] and "lines" in r:
+            fit = [max(_vector(TB, x, known)) for x in names[q]]
+            best = max(range(len(fit)), key=lambda v: fit[v])
+            enough = 0.97 if r["lines"][best][1] else 0.9  # the line below more often starts the next name
+            if best and fit[best] >= enough and fit[best] > fit[0] + 0.05:
+                sure[q] = (fit[best], best)
+    lines = lambda q, v: range(q - rows[q]["lines"][v][0], q + rows[q]["lines"][v][1] + 1)  # noqa: E731
+    taken: dict[int, int] = {}
+    for q, (_, best) in sorted(sure.items(), key=lambda t: (-t[1][0], t[0])):
+        if not any(k in taken for k in lines(q, best)):
+            names[q] = (names[q][best],)
+            taken |= dict.fromkeys(lines(q, best), q)
+    for q, r in enumerate(rows):
+        if len(names[q]) > 1 and "lines" in r:
+            names[q] = tuple(x for v, x in enumerate(names[q]) if not any(k in taken for k in lines(q, v) if k != q)) or names[q][:1]
+    return names
+
+
+def _vector(TB: list, printed: str, known: dict) -> list[float]:
+    if printed not in known:
+        known[printed] = [_alike(name, printed) for _, name in TB]
+    return known[printed]
+
+
 def _likeness(TB, rows, known=None, table_id="", way=None):
     """How alike each template row (first index) and each printed row (second) are."""
-    known = {} if known is None else known  # variants of a printed row -> its likeness to every template row
+    known = {} if known is None else known  # a printed name, or all names of a printed row -> its likeness to every row
     out = []
-    for r in rows:
-        names = r["ways"][way] if way is not None and "ways" in r else r["variants"]
+    free = _names(TB, rows, known) if way is None else [r.get("ways", (r["variants"],) * 3)[way] for r in rows]
+    for names, r in zip(free, rows):
         v = (*names, bool(r["cells"]))
         if v not in known:
-            known[v] = [max([0.0 if opposed(t[1], x) else sim(t[1], x) for x in v[:-1]]) for t in TB]
+            known[v] = [max(t) for t in zip(*(_vector(TB, x, known) for x in names))]
             for a, (_, name) in enumerate(TB) if table_id in _RENAMED and r["cells"] else ():
-                if _other_names(table_id, name) and any(is_other_name(table_id, name, x) for x in v[:-1]):
-                    known[v][a] = max(known[v][a], 0.8)
+                same = [x for x in v[:-1] if is_other_name(table_id, name, x)] if _other_names(table_id, name) else []
+                if same:  # "Diğer Mevduat" is "Diğer Özel Cari Hesap ..." before it is "Toplanan Fonlar"
+                    first = low(name).split()[0]
+                    known[v][a] = max(known[v][a], 0.9 if any(low(x).split()[:1] == [first] for x in same) else 0.8)
         out.append(known[v])
     return list(zip(*out))
 
@@ -158,27 +231,41 @@ def _figures_first(rows: list[dict], like: list) -> list:
     for q, r in enumerate(rows):
         if not r["cells"] or not q or rows[q - 1]["cells"]:
             continue
-        best = max(t[q] for t in like)
-        named = [a for a, t in enumerate(like) if t[q] == best]
-        if best < 0.5 or len(named) > 1:  # a heading and a row of the form may have one name
-            continue
-        a = named[0]
+        begun = []
         for b in range(q - 1, max(-1, q - 4), -1):
             if rows[b]["cells"]:
                 break
-            if like[a][b] < 0.95:  # else it is that very row, a heading over this one
-                like[a][b] = 0.0
+            begun.append(b)
+        named = _named(like, q)
+        for b in begun:
+            for a in named if len(named) == 1 else ():  # a heading and a row of the form may have one name
+                if like[a][b] < 0.95:  # else it is that very row, a heading over this one
+                    like[a][b] = 0.0
+            if "ways" in r and len(its := _named(like, b)) == 1 and like[its[0]][q] >= 0.5 and like[its[0]][b] < 0.95:
+                like[its[0]][b] = 0.0  # a long name on several lines, whose last word alone is like another row
     return like
+
+
+def _named(like: list, q: int) -> list[int]:
+    """The rows of the form a printed row is most like."""
+    best = max(t[q] for t in like)
+    return [a for a, t in enumerate(like) if t[q] == best] if best >= 0.5 else []
 
 
 def _one_way(TB: list, rows: list[dict], like: list, known: dict, table_id: str) -> list:
     """The likeness with long names read the same way in every row, if the table makes sense like that."""
     if not any("ways" in r for r in rows):
         return like
-    ways = [_likeness(TB, rows, known, table_id, way) for way in range(3)]
-    scores = [align(TB, rows, 0, x)[0] for x in ways]
-    best = max(range(3), key=scores.__getitem__)
-    return ways[best] if scores[best] >= 0.9 * align(TB, rows, 0, like)[0] else like
+    ways = [_figures_first(rows, _likeness(TB, rows, known, table_id, way)) for way in range(3)]
+    read = [align(TB, rows, 0, x) for x in ways]
+    named = [sum(x[a][b] for a, b in pairs if rows[b]["cells"]) for x, (_, pairs) in zip(ways, read)]
+    best = max(range(3), key=lambda w: (round(named[w], 6), read[w][0]))
+    if read[best][0] < 0.9 * align(TB, rows, 0, like)[0]:
+        return like
+    found = {b for _, b in read[best][1]}  # a row the common way leaves without a name is read in its own way
+    sure = {q for q, names in enumerate(_names(TB, rows, known)) if len(names) == 1 and names != rows[q]["variants"]}
+    own = [bool(r["cells"]) and q not in found or q in sure for q, r in enumerate(rows)]
+    return [[o if mine else w for w, o, mine in zip(*x, own)] for x in zip(ways[best], like)]
 
 
 def idf(T):
@@ -261,6 +348,8 @@ def mapcols(B, h, use, tper=None):
     ) + (m if hp else 0)
     if any(a["currency"] for a in A) and any(p.get("ambiguous") for p in P):
         return None, "başlık belirsiz"
+    if _two_of_each(A, P):
+        return None, "başlık belirsiz"
     if n == m and all(ok[i][i] for i in range(n)):
         # a different order must not fit better
         s = sum(ev[i][i] for i in range(n))
@@ -323,11 +412,48 @@ def mapcols(B, h, use, tper=None):
         and (sum(1 for y in range(n) if ok[y][j] and ev[y][j] >= ev[i][j] - 1e-6) == 1)
         or n == m
     ]
+    here = [dict(a, period=None, bper=None) for a in A]  # that all are "Cari Dönem" tells no two columns apart
+    if n != m and len({a["period"] or a["bper"] for a in A}) == 1:  # "1. Seviye" is not "Kayıtlı Değeri", though both are of this period
+        p = [(i, j) for i, j in p if not (A[i]["tokens"] and P[j]["tokens"]) or evid(here[i], dict(P[j], period=None)) >= 0.3]
     if not p:
         return None, "başlık çelişiyor" if known else f"sütun {m}≠{n}"
     if len(p) < min(n, m) * 0.5:
         return None, "başlık yetersiz"
+
+    def alike(i, j):
+        named = A[i]["tokens"] and P[j]["tokens"]
+        return ok[i][j] and (evid(here[i], P[j]) if named else ev[i][j]) >= 0.3
+
+    p = _fill_between(p, n, m, alike)
     return {B["cols"][i]: use[j] for i, j in p}, "başlık"
+
+
+def _two_of_each(A: list[dict], P: list[dict]) -> bool:
+    """Two printed columns for each of the form's two, current and prior: which of them is meant, no heading says.
+
+    TEB splits its derivatives into trading and hedging, each for two periods; the form has one column a period.
+    """
+    if len(A) != 2 or {a["period"] for a in A} != {"cari", "onceki"} or A[0]["tokens"] != A[1]["tokens"]:
+        return False
+    count = collections.Counter(p["period"] for p in P)
+    return count["cari"] == count["onceki"] == 2 == len(P) / 2 and not any(p["total"] for p in P)
+
+
+def _fill_between(pairs: list[tuple[int, int]], n: int, m: int, alike) -> list[tuple[int, int]]:
+    """Add the columns that stand between two known ones, if the form and the page have equally many there.
+
+    ZIRAATK prints "Kalemlerin TMS uyarınca değerlenmiş tutarı" over "Kredi riskine tabi" and
+    the form does not: too little in common to be sure of it alone, enough between its neighbours.
+    """
+    known = sorted(pairs)
+    if any(b[1] <= a[1] for a, b in zip(known, known[1:])):
+        return pairs
+    out = list(pairs)
+    for (i0, j0), (i1, j1) in zip([(-1, -1), *known], [*known, (n, m)]):
+        if i1 - i0 == j1 - j0 > 1:
+            between = [(i0 + k, j0 + k) for k in range(1, i1 - i0)]
+            out += between if all(alike(i, j) for i, j in between) else []
+    return out
 
 
 def _by_currency(B: dict, header: dict, columns: dict) -> bool:
@@ -338,8 +464,29 @@ def _by_currency(B: dict, header: dict, columns: dict) -> bool:
     """
     if any(B["at"][c]["currency"] for c in columns):
         return False
-    last = [" ".join((header["cols"].get(k) or {}).get("text", "").split()[-2:]) for k in columns.values()]
-    return len({attrs(text)["currency"] for text in last} - {None}) > 1
+    named = {k: attrs(" ".join(c.get("text", "").split()[-2:]))["currency"] for k, c in header["cols"].items()}
+    mine = {named.get(k) for k in columns.values()} - {None}
+    # one of two halves is no whole either: ATBANK's TP and YP columns of a form that has "Cari Dönem" alone
+    return len(mine) > 1 or bool(mine) and bool(set(named.values()) - mine - {None})
+
+
+_MONTHS = {m[:6] for m in MON}
+
+
+def _by_period(B: dict, header: dict, columns: dict) -> bool:
+    """The page prints two periods where the form names two subjects of one period: rows alike, another table.
+
+    BURGAN's loans by region (31 Aralık 2025, 31 Aralık 2024) look like "Alacak tutarı, Özel karşılık" by region.
+    """
+    form = [B["at"][c] for c in B["cols"]]
+    if len(form) < 2 or any(a["period"] or not a["tokens"] for a in form):
+        return False
+    printed = header["cols"].values()
+    if {h["period"] for h in printed if h["period"] in _BOTH} != set(_BOTH):
+        return False
+    if all(a["group"] for a in form):  # "Nakdi, G. nakdi" of the group's loans; its deposits print "Cari, Önceki" there
+        return not any(h["group"] for h in printed)
+    return not any(h["tokens"] - _MONTHS for h in printed)
 
 
 def usable(rows, pairs, n):
@@ -353,10 +500,20 @@ def usable(rows, pairs, n):
     return use, M, [rows[b]["label"] for a, b in pairs if rows[b]["cells"]]
 
 
+def _starts(text: str) -> int | None:
+    """The month in which the span printed over a column starts: 7 for "01.07.2026 30.09.2026"."""
+    m = re.search(rf"\b0?1[./ ]+(?:(\d\d)[./ ]+20\d\d|({'|'.join(MON)}))", low(text))
+    return None if not m else int(m[1]) if m[1] else MON.index(m[2]) + 1
+
+
 def trim(use, M, k, h, labels=None):
-    """drop printed row numbers, outline codes and note references"""
+    """drop printed row numbers, outline codes, note references and the last quarter beside the year to date"""
     use = list(use)
     hc = h["cols"]
+    if len(use) > k:
+        starts = {j: _starts((hc.get(j) or {}).get("text", "")) for j in use}
+        if 1 in starts.values():
+            use = [j for j in use if starts[j] not in (4, 7, 10)]
     if labels and len(use) > 1:  # the outline code itself was captured as a figure
         q = [
             (c[use[0]], re.match(r"\s*(\d+(?:\.\d+)?)", l))
@@ -371,6 +528,10 @@ def trim(use, M, k, h, labels=None):
     )
     cnt = collections.Counter(map(sig, use))
     named = lambda j: any(sig(j)) and not (len(use) > k and (cnt[sig(j)] > 1 or j == use[0]))
+    if len(use) > 2:  # "1  Özel Sermaye …", "2  Borsada …", "3  Diğer …": the bank's row numbers (GARAN ek-696)
+        v = [c[use[0]] for c in M if c[use[0]] is not None]
+        if len(v) > 2 and v[0] in (1, 2) and all(q - p in (1, 2) for p, q in zip(v, v[1:])):
+            use = use[1:]
     if len(use) > 1 and not named(use[0]):
         v = [c[use[0]] for c in M if c[use[0]] is not None]
         o = [abs(c[j]) for c in M for j in use[1:] if c[j]]
@@ -393,22 +554,27 @@ def trim(use, M, k, h, labels=None):
 
 def rescue(TB, rows, p):
     """a printed row whose name is exactly a template row's name wins over an approximate neighbour"""
-    nm = lambda s: re.sub(
-        r"\W+", "", re.sub(r"\(\W*\d{0,2}\W*\)", "", re.sub(r"^\s*[\divx]+([.\)]\d*)+\s*", "", low(s)))
-    )
+
+    def nm(s):
+        s = re.sub(r"^\s*([\divx]+([.)]\d*)+\s*|\d{1,2}\s+(?=[a-z]{3}))", "", low(s))  # "1.2. Nakit", "2 Nakit"
+        return re.sub(r"\W+", "", re.sub(r"\(\W*\d{0,2}\W*\)", "", s))
+
     if not p:
         return p
     lo, hi = p[0][1], p[-1][1]
     a0, a1 = p[0][0], p[-1][0]
     pn = collections.defaultdict(list)
     tn = collections.defaultdict(list)
+    blocks = {rows[b].get("grid") for _, b in p}
     for j in range(max(0, lo - 2), min(len(rows), hi + 3)):
-        if rows[j]["cells"]:
-            pn[nm(rows[j]["label"])].append(j)
-    for a in range(max(0, a0 - 2), min(len(TB), a1 + 3)):
+        if rows[j]["cells"] and rows[j].get("grid") in blocks:
+            for name in {nm(x) for x in (rows[j]["label"], *rows[j].get("variants", ()))}:  # over two lines, too
+                pn[name].append(j)
+    short = len(TB) <= 20  # a short form is one list, whatever order a bank prints it in
+    for a in range(0 if short else max(0, a0 - 2), len(TB) if short else min(len(TB), a1 + 3)):
         tn[nm(TB[a][1])].append(a)
     out = {a: b for a, b in p}
-    for n, A in tn.items():
+    for n, A in sorted(tn.items(), key=lambda t: len(t[0])):  # the longer of two names a row has decides
         if len(n) < 4 or len(A) != 1 or len(pn.get(n, [])) != 1:
             continue
         a, b = A[0], pn[n][0]
@@ -419,12 +585,28 @@ def rescue(TB, rows, p):
         out[a] = b
     for a, b in list(out.items()):  # printed name belongs exactly to another template row
         n = nm(rows[b]["label"])
-        if rows[b]["cells"] and n in tn and a not in tn[n] and nm(TB[a][1]) != n:
+        if rows[b]["cells"] and n in tn and a not in tn[n] and b not in pn.get(nm(TB[a][1]), ()):
             del out[a]
     return sorted(out.items())
 
 
 # ---------------------------------------------------------------- finding the tables
+def _down_to_total(form: list, rows: list[dict], pairs: list) -> list:
+    """Add the closing total where a bank prints many risk classes of its own between the form's last rows and it."""
+    a, b = pairs[-1]
+    last = len(form) - 1
+    if not 0 < last - a <= 3 or not low(form[last][1]).startswith("toplam") or len(pairs) < 0.6 * last:
+        return pairs
+    for k in range(b + 1, len(rows)):
+        if rows[k]["grid"] != rows[b]["grid"] or rows[k]["cells"] and rows[k]["header"] != rows[b]["header"]:
+            return pairs
+        if rows[k]["cells"] and re.match(r"\W*(\d+\W+)?(genel )?toplam", low(rows[k]["label"])):
+            if sim(form[last][1], rows[k]["label"]) < 0.95:
+                return pairs
+            return rescue(form, rows, [*pairs, (last, k)])
+    return pairs
+
+
 def _segments(grid: dict) -> list[tuple[int, int]]:
     """Row ranges of a printed block that stand under one heading each."""
     rows = grid["rows"]
@@ -471,6 +653,31 @@ def _right_half(B: dict, G: list[dict], rows: list[dict], pairs: list) -> list:
     return sorted(out)
 
 
+def _between_columns(use: list[int], M: list[list], heads: dict) -> tuple[int, int] | None:
+    """A printed column that is none, and the one after it: figures centred under several columns at once.
+
+    The funding ratio prints the derivatives once for all four maturities (`GARAN`, `VAKBN`, `ISCTR`), a little beside
+    each of them. Such rows hold nothing else but their total. One such row is enough if the column has its
+    neighbour's heading (`TSKB`).
+    """
+    bucket = lambda j: (heads.get(j) or {}).get("bucket")  # noqa: E731
+    found = []
+    for x, y in zip(use[1:-2], use[2:-1]):
+        own = [c for c in M if c[x] is not None]
+        alone = all(not any(c[j] for j in use[:-1] if j != x) and c[y] is None for c in own)
+        if len(own) >= (1 if bucket(x) and bucket(x) == bucket(y) else 2) and alone and sum(c[y] is not None for c in M) > len(own):
+            found.append((x, y))
+    return found[0] if len(found) == 1 else None
+
+
+def _moved(row: dict, x: int, y: int) -> dict:
+    if not row["cells"] or row["cells"][x] is None:
+        return row
+    cells = list(row["cells"])
+    cells[x], cells[y] = None, cells[x]
+    return dict(row, cells=cells)
+
+
 def _candidate(
     B: dict, G: list[dict], rows: list[dict], pairs: list, coverage: float, heading: float
 ) -> dict:
@@ -485,11 +692,21 @@ def _candidate(
         header = G[g]["headers"][h]
         alike = [(a, b) for a, b in pairs if G[rows[b]["grid"]]["n_cols"] == G[g]["n_cols"]]
         use, M, labels = usable(rows, pp if len(pp) > 1 else alike, G[g]["n_cols"])
-        use = trim(use, M, len(B["cols"]), header, labels)
+        every, use = use, trim(use, M, len(B["cols"]), header, labels)
+        if len(use) == len(B["cols"]) + 1 and (between := _between_columns(use, M, header["cols"])):
+            rows = [_moved(r, *between) if (r["grid"], r["header"]) == (g, h) else r for r in rows]
+            every = use = [j for j in use if j != between[0]]
         period = collections.Counter(B["row_periods"][a] for a, _ in pp).most_common(1)[0][0]
         columns, why = mapcols(B, header, use, period)
+        if columns and len(every) > len(B["cols"]) and not any(a["period"] or a["currency"] for a in B["at"].values()):
+            # a column too many: which one the form lacks, the headings say better than an empty column does
+            whole, said = mapcols(B, header, every, period)
+            if whole and said == "başlık" and len(whole) >= max(3, len(columns)):
+                columns, why = whole, said
         if columns and _by_currency(B, header, columns):
             columns, why = None, "para birimi sütunları"
+        if columns and _by_period(B, header, columns):
+            columns, why = None, "dönem sütunları"
         if columns:
             maps[g, h] = columns
             mapped += len(pp)
@@ -498,8 +715,13 @@ def _candidate(
     full = max((len(m) for m in maps.values()), default=0) / len(B["cols"])
     confirmed = sum(w == "başlık" for w in how) / len(how)
     score = coverage + 0.5 * heading - (0 if ok else 0.25) + 0.06 * confirmed + 0.04 * full
+    if B["size"] <= 12 and "başlık" in how and "başlık çelişiyor" in how:
+        score -= 0.3  # ALNTF form-63: its "Toplam" came from the leases printed above; the block below is read alone
     start = rows[pairs[0][1]]["at"]
+    wanted = {p for p in B["row_periods"] if p}
+    dated = {c["period"] for g, h in groups for c in (G[g]["headers"][h], *G[g]["headers"][h]["cols"].values())} - {None}
     return dict(
+        other_period=len(wanted) == 1 and bool(dated) and not dated & wanted,
         score=score,
         start=start,
         pairs=pairs,
@@ -513,6 +735,18 @@ def _candidate(
         full=full,
         ok=ok,
     )
+
+
+def _elsewhere(B: dict, rows: list[dict], pairs: list[tuple[int, int]], like: list) -> int:
+    """Rows of a short list ("Cayılamaz taahhütler") that a bank prints in an order of its own: beside the aligned ones."""
+    if B["size"] > 20 or len(pairs) < 3:
+        return 0
+    held, placed = {a for a, _ in pairs}, {b for _, b in pairs}
+    block = {rows[b]["grid"] for b in placed}
+    free = [b for b, r in enumerate(rows) if r["cells"] and b not in placed and r["grid"] in block]
+    exact = [[b for b in free if like[a][b] >= 0.9] for a in range(len(B["rows"])) if a not in held]
+    one = collections.Counter(hit[0] for hit in exact if len(hit) == 1)
+    return sum(n == 1 for n in one.values())
 
 
 def _under_heading(B: dict, pairs: list[tuple[int, int]]) -> list[tuple[int, int]]:
@@ -529,22 +763,89 @@ def _under_heading(B: dict, pairs: list[tuple[int, int]]) -> list[tuple[int, int
     return sorted(out)
 
 
+def _parts(B: dict, rows: list[dict], pairs: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Rows that break down the row above them are the ones right under it: a bank may break down every row alike."""
+    at = dict(pairs)
+    for whole in set(B.get("parts", {}).values()) & set(at):
+        parts = [a for a, w in B["parts"].items() if w == whole]
+        for a in parts:
+            at.pop(a, None)
+        for b in range(at[whole] + 1, len(rows)):
+            a = next((a for a in parts if a not in at and _alike(B["rows"][a][1], rows[b]["label"]) >= 0.6), None)
+            if a is None or rows[b]["cells"] is None or b in at.values():
+                break
+            at[a] = b
+    return sorted(at.items())
+
+
 _OWNED = re.compile(r"^(diger )?mali (olmayan )?(istirak|bagli ortakl)")
 
 
-def _another_subject(whose: dict[str, int], rows: list[dict], first: int, last: int, g: dict, a0: int) -> bool:
-    """Do the table's own rows, or else the title nearest above it, name the other table of a pair?"""
+# Tables read only where a title says which of the pair they are: without one, most are neither.
+_TOLD = {"ek-577", "ek-kiralama-alacak", "ek-288", "ek-satis-amacli", "ek-yatirim-gayrimenkul"}
+
+
+def _another_subject(whose: dict[str, int], rows: list[dict], first: int, last: int, g: dict, a0: int, told: bool) -> bool:
+    """Do the table's own rows, or else the title nearest above it, name the other table of a pair (or, if told, none)?"""
     said = [subject_of(r["label"]).get("owned") for r in rows[max(0, first - 1) : last + 3] if _OWNED.search(low(r["label"]))]
     above = g.get("about") or {}
     for r in [*g["rows"][:a0], *rows[:first]]:
-        if not r["cells"]:
+        if sum(v is not None for v in r["cells"] or ()) <= 1:  # the number of a title may stand in a column
             above = above | subject_of(r["label"])
     if said.count(0) != said.count(1):
         above = above | {"owned": int(said.count(1) > said.count(0))}
-    return any(above.get(pair, one) != one for pair, one in whose.items())
+    return any(above.get(pair, None if told else one) != one for pair, one in whose.items())
 
 
 _INSIDE = 0.5
+
+# Forms whose row names ("Tahviller", "Yurt içi", "Diğer", "Toplam") stand in many tables: their title must be printed
+# near the table. Found by comparing the titles over one form in all banks.
+_TITLED = {
+    "ek-806": re.compile(r"ihrac edil"),
+    "form-78": re.compile(r"ihrac edil.*(faiz|kar pay)|(faiz|kar pay).*ihrac edil"),
+    "ek-515": re.compile(r"sermaye benzer|sermaye nitelig|donusturme opsiyon"),
+    "form-80": re.compile(r"temettu"),
+    "ek-341": re.compile(r"repo\b.*kapsaml|kapsaml.*\brepo\b"),
+    "ek-751": re.compile(r"teminat|bloke"),
+}
+
+
+def _is_titled(table_id: str, text: str, rows: list[dict]) -> bool:
+    known = _TITLED.get(table_id.removesuffix("-onceki"))
+    # the "3." of "3. Temettü gelirlerine ilişkin açıklamalar" may stand in a column
+    heads = [r["label"] for r in rows if not r["cells"] or re.match(r"\W*\d", r["label"]) and sum(v is not None for v in r["cells"]) <= 1]
+    above = f"{text} {' '.join(heads)}"
+    return known is None or bool(known.search(low(above[-400:])))
+
+
+def _is_closed(form: list, rows: list[dict], pairs: list, share: float) -> bool:
+    """Does the reading run from the form's first row to its closing total? Then no next block belongs to it."""
+    last = low(form[-1][1])
+    return (
+        share >= 0.5
+        and pairs[0][0] <= 1
+        and pairs[-1][0] == len(form) - 1
+        and last.startswith("toplam")
+        and sim(form[-1][1], rows[pairs[-1][1]]["label"]) >= 0.95
+        and pairs[-1][1] >= len(rows) - 4
+    )
+
+
+_LOANS, _DEPOSITS = re.compile(r"^\W*alinan (faiz|kar pay)"), re.compile(r"^\W*(mevduat|katil|toplanan|ozel cari|verilen faiz)")
+_UNDER_BALANCE = {"form-85": _LOANS, "form-85-onceki": _LOANS, "form-86": _LOANS, "form-87": _DEPOSITS}
+
+
+def _another_balance(B: dict, rows: list[dict], pairs: list) -> bool:
+    """The risk group's loans, deposits, derivatives and borrowings all print "Dönem Başı", "Dönem Sonu".
+
+    The row under them tells which it is: "Alınan faiz ...", "Mevduat faiz gideri", "Toplam Kâr / Zarar", "Ödenen faiz ...".
+    """
+    known = _UNDER_BALANCE.get(B["id"])
+    last = max((b for a, b in pairs if low(B["rows"][a][1]).startswith("donem sonu")), default=None)
+    if known is None or last is None or last + 1 >= len(rows) or rows[last + 1]["grid"] != rows[last]["grid"]:
+        return False
+    return not known.search(low(rows[last + 1]["label"]))
 
 
 def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[dict]:
@@ -575,29 +876,41 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                 header = g["headers"].get(first["header"])
                 text = (g["context"] if a0 == 0 else header["text"] if header else "") + " " + above
                 heading = hscore(B, text, weights)
-                if a0 == 0:  # the title may stand inside the block, over its first row of figures, among other words
-                    title = " ".join(r["label"] for r in itertools.takewhile(lambda r: r["cells"] is None, rows))
-                    heading = max(heading, _INSIDE * hscore(B, f"{text} {title}", weights))
-                if "karsi taraf kredi riski" in low(text[-260:]) and not counterparty and size > 8:
+                title = " ".join(r["label"] for r in itertools.takewhile(lambda r: r["cells"] is None, rows))
+                # the title may stand inside the block, over its first row of figures, among other words;
+                # between two tables of one block it is a line of its own
+                heading = max(heading, (_INSIDE if a0 == 0 else 1.0) * hscore(B, f"{text} {title}", weights))
+                if re.search(r"karsi taraf kredi riski|\bkkr\b", low(text[-260:])) and not counterparty and size > 8:
                     heading -= 0.4
                 like = _likeness(B["rows"], rows, known, B["id"])
                 if sum(map(max, like)) / size < (0.3 if size >= 8 else 0.45):
                     continue  # no alignment can reach the coverage asked for below
                 like = _figures_first(rows, _one_way(B["rows"], rows, like, known, B["id"]))
                 start = 0
+                closed = False
                 for _ in range(4):  # the same row names may be printed again further down
                     s, pairs = align(B["rows"], rows, start, like)
                     if not pairs or s < 0.5:
                         break
+                    closed = closed or _is_closed(B["rows"], rows, pairs, s / size)
                     start = pairs[-1][1] + 1
-                    pairs = _under_heading(B, rescue(B["rows"], rows, pairs))
+                    aligned = pairs
+                    pairs = _down_to_total(B["rows"], rows, rescue(B["rows"], rows, pairs))
+                    pairs = _parts(B, rows, _under_heading(B, pairs))
+                    apart = _elsewhere(B, rows, pairs, like)
+                    s += 0.9 * (apart + (sum(like[a][b] >= 0.9 for a, b in {*pairs} - {*aligned}) if size <= 20 else 0))
                     if s / size < (0.3 if size >= 8 else 0.45) or not any(rows[b]["cells"] for _, b in pairs):
                         continue
-                    if whose and _another_subject(whose, rows, pairs[0][1], pairs[-1][1], g, a0):
+                    if whose and _another_subject(whose, rows, pairs[0][1], pairs[-1][1], g, a0, B["id"] in _TOLD):
+                        continue
+                    if _another_balance(B, rows, pairs) or not _is_titled(B["id"], text, rows[: pairs[0][1]]):
                         continue
                     x = _candidate(B, G, rows, pairs, s / size, heading)
                     x["score"] -= 0.02 * join
+                    x["apart"] = apart
                     found.append(x)
+                if closed:
+                    break
     if B.get("hand"):  # its row names also stand in other tables: only the printed heading can tell
         found = [x for x in found if x["ok"] and set(x["how"]) == {"başlık"} and ("twin" in B or _is_strong(x, size))]
     return sorted(found, key=lambda x: -x["score"])
@@ -613,6 +926,9 @@ def _pick(found: list[dict], used: set) -> dict | None:
     if not found:
         return None
     top = found[0]
+    if not top["ok"]:  # its columns cannot be named: a reading as good whose columns can is worth more
+        other = top.get("other_period")  # EXIM: the prior table was all but the best for the current one as well
+        top = next((x for x in found if x["ok"] and x["score"] >= top["score"] - 0.1 and (other or x["heading"] > 0)), top)
     near = [
         x
         for x in found
@@ -621,6 +937,7 @@ def _pick(found: list[dict], used: set) -> dict | None:
         or x["ok"]
         and x["score"] >= top["score"] - 0.22
         and x["coverage"] >= top["coverage"] - 0.12
+        and x["full"] >= top["full"]  # "Krediler" by region is not "Takipteki krediler, özel karşılık" by region
         and abs(x["page"] - top["page"]) <= 2
         and x["start"] < top["start"]
         and len(x["pairs"]) >= 0.8 * len(top["pairs"])
@@ -671,7 +988,13 @@ def _go_on(B: dict, x: dict, G: list[dict], used: set) -> None:
         rows = _window(G, after, before, used)
         if not any(r["cells"] for r in rows):
             continue
-        score, pairs = align(form[lo:hi], rows)
+        grids = list(dict.fromkeys(r["grid"] for r in rows))
+        near = grids if after else grids[::-1]
+        reach = [align(form[lo:hi], [r for r in rows if r["grid"] in near[:n]]) for n in range(1, len(near) + 1)]
+        # the same rows may be printed once more further on, for the other period: the nearer ones go on with this table
+        n = next(n for n, (s, _) in enumerate(reach, 1) if s >= 0.9 * max(s for s, _ in reach))
+        rows = [r for r in rows if r["grid"] in near[:n]]
+        score, pairs = reach[n - 1]
         filled = [b for _, b in pairs if rows[b]["cells"]]
         if score < 2.4 or len(filled) < 3:
             continue
@@ -705,6 +1028,10 @@ def _assign(T: list[dict], G: list[dict], found: list[list[dict]], taken: set) -
             open_.remove(-i)
         for i in (i for i in phase if "twin" in T[i]):  # the prior-period copy stands below the current one
             current = chosen.get(T[i]["twin"])
+            same_rows = next((x for x in found[i] if current and _beside(x, current)), None)
+            if same_rows:
+                chosen[i] = same_rows
+                continue
             below = [
                 x
                 for x in found[i]
@@ -731,6 +1058,17 @@ def _assign(T: list[dict], G: list[dict], found: list[list[dict]], taken: set) -
             if _stands(T, i, chosen):
                 used |= taking
     return chosen, used
+
+
+def _beside(x: dict, current: dict) -> bool:
+    """Is this reading the prior period of the same rows, in the columns next to the current period's?"""
+    return (
+        x["ok"]
+        and set(x["how"]) == {"başlık"}
+        and x["used"] == current["used"]
+        and x["maps"].keys() == current["maps"].keys()
+        and all(not {*m.values()} & {*current["maps"][k].values()} for k, m in x["maps"].items())
+    )
 
 
 def _is_claimed(x: dict, prior: list[list[dict]]) -> bool:
@@ -769,6 +1107,8 @@ def _repeats(x: dict, current: dict | None) -> bool:
     if not current:
         return False
     a, b = {a for a, _ in x["pairs"]}, {a for a, _ in current["pairs"]}
+    if len(a) >= 10:  # a long table may break after these rows
+        b = {k for k in b if k <= max(a)}
     return len(a & b) >= max(3, 0.8 * len(a | b)) and 0 <= x["page"] - current["page"] <= 2
 
 
@@ -781,6 +1121,7 @@ def _is_strong(x: dict, size: int) -> bool:
         and (size > 2 or heading >= 0.6)
         or size >= 14
         and coverage >= 0.7
+        and x["ok"]  # a long table whose headings contradict the form keeps no other table from its rows
         or confirmed
         and (
             size >= 6
@@ -799,6 +1140,23 @@ def _stands(T: list[dict], i: int, chosen: dict[int, dict]) -> bool:
     return _is_strong(x, size) or bool(current) and _repeats(x, current) and _is_strong(current, size)
 
 
+_GOES_ON = re.compile(
+    r"(\b(ve|veya|ile|icin|iliskin|amacli|farki|farki kar|gelire|zarara|kayip|diger|finansal|menkul|mali)"
+    r"|\w{2}(lan|len|nan|nen)|\w{3}[dt][ae]n|[,/-]|\([^)]*)$"
+)
+
+
+def _full_name(rows: list[dict], b: int) -> str:
+    """The name of a row no form knows, with the lines above that cannot be the end of a name or a heading."""
+    name = rows[b]["label"]
+    for k in range(b - 1, max(-1, b - 4), -1):
+        above = rows[k]["label"].strip()
+        if rows[k]["cells"] is not None or not (_GOES_ON.search(low(above)) or re.match(r"[a-zçğıöşü]", name)):
+            break
+        name = f"{above} {name}"
+    return name
+
+
 def _extra_rows(x: dict, G: list[dict], used: set) -> list[dict]:
     """Rows the bank prints inside a known table that the catalogue does not name."""
     rows, matched = x["rows"], {b for _, b in x["pairs"]}
@@ -815,7 +1173,7 @@ def _extra_rows(x: dict, G: list[dict], used: set) -> list[dict]:
     group = lambda b: (rows[b]["grid"], rows[b]["header"])  # noqa: E731
     for edge, step in ((start, -1), (stop, 1)):  # the same printed block, when most of it is this table
         mine = [b for b in range(len(rows)) if group(b) == group(edge) and rows[b]["cells"]]
-        if sum(b in matched for b in mine) >= max(4, 0.5 * len(mine)):
+        if sum(b in matched for b in mine) + x.get("apart", 0) >= max(4, 0.5 * len(mine)):
             while 0 <= edge + step < len(rows) and group(edge + step) == group(edge) and rows[edge + step]["at"] not in used:
                 edge += step
             start, stop = (edge, stop) if step < 0 else (start, edge)
@@ -829,7 +1187,7 @@ def _extra_rows(x: dict, G: list[dict], used: set) -> list[dict]:
             c: r["cells"][j] for c, j in columns.items() if j < len(r["cells"]) and r["cells"][j] is not None
         }
         if values:
-            out.append(dict(after=after, label=r["label"], values=values, page=G[r["grid"]]["page"], line=r["line"], at=r["at"]))
+            out.append(dict(after=after, label=_full_name(rows, b), values=values, page=G[r["grid"]]["page"], line=r["line"], at=r["at"], names=r["variants"]))
     return out
 
 
@@ -850,9 +1208,34 @@ OTHER_NAMES = [
     ({"stmt-assets"}, "4.3.1.Özkaynak Yöntemine Göre Muhasebeleştirilenler", _EQUITY_METHOD),
     ({"form-02"}, "1.4.YASAL YEDEK AKÇELER (-)", re.compile(r"birinci tertip yasal yedek")),
     ({"form-32", "form-32-onceki"}, "Diğer", re.compile(r"^diger krediler\b")),
+    ({"form-32", "form-32-onceki"}, "İhtisas Dışı Krediler", re.compile(r"^krediler$")),
+    ({"form-44"}, "Cari Dönem (Net)", re.compile(r"^\d+ \w+ 20\d\d \W*net\W*$")),
+    ({"form-44"}, "Önceki Dönem (Net)", re.compile(r"^\d+ \w+ 20\d\d \W*net\W*$")),
+    ({"form-52"}, "Alışlar", re.compile(r"^alislar\b")),
+    ({"form-21"}, "Operasyonel Mevduat", re.compile(r"^\W*\d* ?operasyonel (toplanan|katilim) fon")),
+    ({"ek-508"}, "Banka Aval ve Kabulleri", re.compile(r"^(diger )?banka (kabul|kredi)|^(aval ve )?kabul(ler| kredi)")),
+    ({"ek-227", "ek-227-onceki"}, "hesapları aracılığı", re.compile(r"^bankalar katilma h")),
+    ({"ek-281"}, "Bankalararası para piyasası", re.compile(r"^(bankalararasi )?para piyasa")),
+    ({"ek-281"}, "Bankalardaki vadeli depo", re.compile(r"\bvadeli (bankalar|depo)|^bankalar\W.*\bvadeli")),
     ({"form-35", "form-35-onceki"}, "Toplam", re.compile(r"^toplam tuketici kredi")),
+    ({"ek-288"}, "Açılış Bakiyesi", re.compile(r"^donem basi net")),
+    ({"ek-satis-amacli", "ek-yatirim-gayrimenkul"}, "Dönem başı net defter değeri", re.compile(r"^acilis (bakiye|net)|^donem basi bakiye")),
+    ({"ek-satis-amacli", "ek-yatirim-gayrimenkul"}, "Kapanış net defter değeri", re.compile(r"^(donem sonu (net|bakiye)|kapanis)")),
+    ({"ek-satis-amacli", "ek-yatirim-gayrimenkul"}, "Değer düşüşü (-)", re.compile(r"^deger (dusuk|dusus|azal|artis\W+/?\W*(dusus|azal))")),
+    ({"ek-kiralama-net"}, "Brüt finansal kiralama yatırımı", re.compile(r"^(brut finansal kiralama|finansal kiralama.*\bbrut\b)")),
+    ({"ek-kiralama-net"}, "Finansal kiralamadan kazanılmamış finansal gelirler (-)", re.compile(r"^kazanilmamis finansal")),
+    ({"ek-kiralama-net"}, "Net finansal kiralama yatırımı", re.compile(r"^toplam$|^(finansal )?kiralama.*\bnet\b")),
     ({"form-69"}, "Toplam", re.compile(r"^toplam gayrinakdi kredi")),
     ({"form-71", "form-71-onceki"}, "Toplam", re.compile(r"^toplam gayrinakdi kredi")),
+    ({"ek-seviye", "ek-seviye-onceki"}, "Toplam varlıklar", re.compile(r"^finansal varliklar$")),
+    ({"ek-seviye", "ek-seviye-onceki"}, "Toplam yükümlülükler", re.compile(r"^finansal yukumlulukler$")),
+    ({"ek-seviye", "ek-seviye-onceki"}, "Alım satım amaçlı türev finansal varlıklar", re.compile(r"^turev finansal varlik.*zarar\w* yansitilan")),
+    ({"ek-seviye", "ek-seviye-onceki"}, "Riskten korunma amaçlı türev finansal varlıklar", re.compile(r"^turev finansal varlik.*gelir\w* yansitilan")),
+    ({"ek-seviye", "ek-seviye-onceki"}, "Alım satım amaçlı türev finansal borçlar", re.compile(r"^turev finansal (yuk|borc).*zarar\w* yansitilan")),
+    ({"ek-seviye", "ek-seviye-onceki"}, "Riskten korunma amaçlı türev finansal borçlar", re.compile(r"^turev finansal (yuk|borc).*gelir\w* yansitilan")),
+    ({"ek-227", "ek-227-onceki"}, "Toplam (Türk parası)", re.compile(r"^toplam$")),
+    ({"form-85", "form-85-onceki", "form-86"}, "Alınan Faiz ve Komisyon Gelirleri", re.compile(r"^alinan kar pay")),
+    ({"form-87"}, "Mevduat Faiz Gideri", re.compile(r"^(katilma|katilim|toplanan|ozel cari)\W.*gider")),
     ({"ek-10", "ek-10-onceki"}, "Katılım Bankası", re.compile(r"^katilim bankalari")),
     ({"form-25"}, "TCMB", re.compile(r"^t\.? ?c\.? ?merkez bankasi")),
     ({"form-64"}, "BMV", re.compile(r"^bsmv\b|^banka(cilik)? ve sigorta muamele")),
@@ -884,28 +1267,43 @@ def _other_names(table_id: str, row: str) -> tuple[re.Pattern, ...]:
 
 def is_other_name(table_id: str, row: str, printed: str) -> bool:
     """Is `printed` another name of a form row?"""
-    return any(known.search(low(printed)) for known in _other_names(table_id, row))
+    printed = re.sub(r"[\s(]*\*[\s(*)]*$", "", re.sub(r"\bk/z\W?a?\b", "kar zarara", low(printed)))
+    return any(known.search(printed) for known in _other_names(table_id, row))
 
 
 def _settle(B: dict, r: dict) -> None:
-    """Put a bank's own row under the form row it is another name of, if that row is empty and in the right place."""
-    form = B["rows"]
-    filled = {no for no, _ in r["cells"]}
-    left, last = [], -1
+    """Put a bank's own row under the empty form row it is, whether its name is another one or it is printed out of order."""
+    form, twice = B["rows"], collections.Counter(low(name) for _, name in B["rows"])
+    flat = sum(n > 1 for n in twice.values()) < 2  # else the form has parts, and a row stands in one of them
+    filled = {no for no, _ in r["cells"]} | set(r["labels"])
+    left, last, printed = [], -1, collections.Counter(low(x) for x in r["labels"].values())
+    printed.update(low(e["label"]) for e in r["extra"])
     for e in r["extra"]:
+        names = e.get("names") or (e["label"],)
         after = max(last, -1 if e["after"] is None else e["after"])
-        room = []
-        for a in range(after + 1, len(form)):
-            if form[a][0] in filled:
-                break
-            room.append(a)
-        at = next((a for a in room if is_other_name(B["id"], form[a][1], e["label"])), None)
+        room = list(itertools.takewhile(lambda a: form[a][0] not in filled, range(after + 1, len(form))))
+        at = next((a for a in room if any(is_other_name(B["id"], form[a][1], x) for x in names)), None)
+        if at is None:
+            fit = [0.0 if more_or_less(name, e["label"]) else max(_alike(name, x) for x in names) for _, name in form]
+            for a, (_, name) in enumerate(form):
+                if any(is_other_name(B["id"], name, x) for x in names):
+                    fit[a] = max(fit[a], 0.85)
+            best = max(fit)
+            alone = [a for a, s in enumerate(fit) if s == best]
+            near = [a for a in alone if a in room or best >= 0.9 and 0 < a - after <= 3 and form[a][0] not in filled]
+            if best >= 0.5 and near and (len(alone) == 1 or best >= 0.9):
+                at = near[0]
+            elif best >= 0.75 and len(alone) == 1 and form[alone[0]][0] not in filled and (flat or best >= 0.97):
+                name = low(form[alone[0]][1])
+                if twice[name] == 1 == printed[low(e["label"])] and name.startswith("diger") == low(e["label"]).startswith("diger"):
+                    at = alone[0]
         if at is None:
             left.append(e)
             continue
-        no, last = form[at][0], at
+        no = form[at][0]
+        last = at if at in room else last
         filled.add(no)
-        r["labels"][no] = e["label"]
+        r["labels"][no] = max(names, key=lambda x: _alike(form[at][1], x))
         for c, v in e["values"].items():
             r["cells"][no, c], r["source"][no, c] = v, (e["page"], e["line"])
     r["extra"] = left
@@ -956,15 +1354,16 @@ def read_tables(T: list[dict], G: list[dict], participation: bool) -> dict[int, 
         r["used"] = x["used"].union(*(z["used"] for z in x["more"]))
         if strong and x["full"] < 1:  # the other period is printed as a separate table
             have = {c for m in x["maps"].values() for c in m}
+            prior = {B["at"][c]["period"] for c in have} == {"onceki"}  # then the current one may stand above it
             others = [
                 z
                 for z in found[i]
                 if z["ok"]
                 and abs(z["page"] - x["page"]) <= 1
                 and not z["used"] & x["used"]
-                and not z["used"] & used
+                and _free(z, used)
                 and z["coverage"] >= x["coverage"] - 0.2
-                and z["start"] > x["start"]
+                and (z["start"] > x["start"] or prior)
                 and not have & {c for m in z["maps"].values() for c in m}
             ]
             if others:
@@ -981,6 +1380,11 @@ def read_tables(T: list[dict], G: list[dict], participation: bool) -> dict[int, 
                 if not row["cells"] or not columns:
                     continue
                 no = B["rows"][a][0]
+                if more_or_less(B["rows"][a][1], row["label"]):
+                    values = {c: row["cells"][j] for c, j in columns.items() if j < len(row["cells"]) and row["cells"][j] is not None}
+                    own = dict(label=row["label"], names=row["variants"], values=values, page=G[row["grid"]]["page"], line=row["line"])
+                    r["extra"].append(dict(own, after=a - 1 if a else None, at=row["at"]))
+                    continue
                 # a name printed over two lines: the reading closest to the catalogue's name
                 r["labels"].setdefault(no, max(row["variants"], key=lambda v: sim(B["rows"][a][1], v)))
                 header = G[row["grid"]]["headers"][row["header"]]
@@ -993,6 +1397,14 @@ def read_tables(T: list[dict], G: list[dict], participation: bool) -> dict[int, 
                         r["source"][no, c] = (G[row["grid"]]["page"], row["line"])
             r["extra"] += _extra_rows(z, G, used)
         r["used"] = r["used"] | {e["at"] for e in r["extra"]}
+        own: list[dict] = []
+        for e in r["extra"]:  # a row whose periods were read apart is still one row
+            same = [x for x in own if x["label"] == e["label"] and not x["values"].keys() & e["values"].keys()]
+            if same:
+                same[0]["values"].update(e["values"])
+            else:
+                own.append(e)
+        r["extra"] = own
         _settle(B, r)
     return out
 

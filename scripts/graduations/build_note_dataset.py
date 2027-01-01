@@ -58,7 +58,7 @@ def capture(pdf: Path, database: Path, bank: str, period: str, kind: str) -> Non
 
     con = sqlite3.connect(database)
     document_store.init_ledger(con)
-    document_store.upsert_ledger(con, bank, period, kind, capture_document(pdf))
+    document_store.upsert_ledger(con, bank, period, kind, capture_document(pdf, small=True))
     con.commit()
     con.close()
 

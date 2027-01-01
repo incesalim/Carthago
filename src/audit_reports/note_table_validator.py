@@ -35,11 +35,12 @@ import itertools
 import math
 import re
 
-from src.audit_reports.note_table_headers import MON, PAST, attrs, low, sim
+from src.audit_reports.note_table_headers import MON, ONE_NAME, PAST, attrs, low, sim
 from src.audit_reports.note_tables import is_other_name
 
-DASHES = frozenset("-–—―−") | {"--", "-,-", "-.-"}
-_NUMBER = re.compile(r"^(?!\(\d{1,2}(\.\d{1,2})*\.\)$|\(\d{1,2}(\.\d{1,2}){2,}\)$)[(\-–−+%]*\d[\d.,]*\)?[%*]*$")  # not "(5.1.2.)"
+DASHES = frozenset("-‐‑–—―−") | {"--", "-,-", "-.-"}
+_NUMBER = re.compile(r"^(?!\(\d{1,2}(\.\d{1,2})*\.\)$|\(\d{1,2}(\.\d{1,2}){2,}\)$)[(\-‐‑–−+%]*\d[\d.,]*\)?[%*]*$")  # not "(5.1.2.)"
+_DAY = re.compile(r"\d{1,2}[./]\d{1,2}[./](19|20)\d\d")
 
 VERDICTS = ("proven", "read", "doubtful")
 
@@ -52,7 +53,7 @@ def near(a: float, b: float, parts: int = 2) -> bool:
 # ---------------------------------------------------------------- the page
 def _readings(token: str) -> set[float]:
     """Both readings of a printed number: Turkish (1.234,5) and English (1,234.5)."""
-    t = token.strip("()-–−+*%")
+    t = token.strip("()-‐‑–−+*%")
     out = set()
     for grouping, decimal in ((".", ","), (",", ".")):
         s = t.replace(grouping, "")
@@ -64,12 +65,41 @@ def _readings(token: str) -> set[float]:
     return out
 
 
+_GLUED = re.compile(r"[a-zçğıöşü)](?=[A-ZÇĞİÖŞÜ])")
+
+
+def _page_words(page) -> list[tuple]:
+    """The words of a page. Where headings of neighbouring columns come glued together, they are cut by place.
+
+    AKBNK's equity statement gives "KârlarıDiğer" and "Bölüm)Ödenmiş": the letters
+    stand far apart, or on two lines, with no blank between them in the file.
+    """
+    words = page.get_text("words")
+    if sum(1 for w in words if len(w[4]) > 8 and _GLUED.search(w[4])) < 3:
+        return words
+    out: list[list] = []
+    for block in page.get_text("rawdict")["blocks"]:
+        for line in block.get("lines", ()):
+            last = None  # the letter before, when the word may go on
+            for size, ch in ((span["size"], c) for span in line["spans"] for c in span["chars"]):
+                x0, y0, x1, y1 = ch["bbox"]
+                if not ch["c"].strip():
+                    last = None
+                    continue
+                if last is None or abs(y0 - last[1]) > 2 or not -0.5 * size < x0 - last[2] < 0.35 * size:
+                    out.append([x0, y0, x1, y1, ""])
+                w = out[-1]
+                w[:] = [min(w[0], x0), min(w[1], y0), max(w[2], x1), max(w[3], y1), w[4] + ch["c"]]
+                last = ch["bbox"]
+    return [tuple(w) for w in out]
+
+
 class Page:
     """Words of one PDF page as lines, with the figures and dashes on each."""
 
     def __init__(self, page) -> None:
         words = []
-        for x0, y0, x1, y1, text, *_ in page.get_text("words"):
+        for x0, y0, x1, y1, text, *_ in _page_words(page):
             if page.rotation:
                 a, b = _turn(page, x0, y0), _turn(page, x1, y1)
                 x0, x1, y0, y1 = min(a[0], b[0]), max(a[0], b[0]), min(a[1], b[1]), max(a[1], b[1])
@@ -84,14 +114,18 @@ class Page:
         for k, line in enumerate(self.lines):
             line["words"].sort()
             line["figures"] = figures = []  # (left, right, readings, printed as negative)
-            named = max((x0 for x0, _, t in line["words"] if re.search(r"[^\W\d_]{2}", t)), default=-1)
+            named, amounts = -1.0, 0
+            for x0, _, text in line["words"]:
+                amounts += re.search(r"\d[.,]\d{3}", text) is not None
+                if amounts < 2 and re.search(r"[^\W\d_]{2}", text):  # AKBNK has stray words at the right edge
+                    named = x0
             for x0, x1, text in line["words"]:
                 if x0 < named:
                     continue  # a number inside the name: "1 bankalarından alacaklar"
                 if text in DASHES:
                     figures.append((x0, x1, frozenset({0.0}), False))
                 elif _NUMBER.match(text):
-                    figures.append((x0, x1, frozenset(_readings(text)), text[0] in "(-–−"))
+                    figures.append((x0, x1, frozenset(_readings(text)), text[0] in "(-‐‑–−"))
             for _, x1, values, _ in figures:
                 for v in values:
                     self.where[v].append((k, x1))
@@ -99,6 +133,10 @@ class Page:
             first = line["words"][0]
             outline = re.fullmatch(r"\(?\d{1,2}([.)]\d{0,2}){0,4}\)?", first[2]) is not None
             line["data"] = len(figures) - (outline and bool(figures) and figures[0][0] == first[0]) > 0
+            if len(figures) == 1 and len(line["words"]) > 1 and re.fullmatch(r"\(\d{1,2}\)", line["words"][-1][2]):
+                line["data"] = line["words"][-1][0] - line["words"][-2][1] > 8  # "... ve T.C. Merkez Bnk. (1)": a note mark
+            if len(figures) == 1 and len(line["words"]) > 1 and _DAY.fullmatch(line["words"][-1][2]):
+                line["data"] = False  # "Dönem Sonu Bakiyesi 31.12.2025" over the line with the figures
 
     def at(self, k: int, x: float) -> tuple | None:
         """The figure of line k whose right edge is nearest to x."""
@@ -108,6 +146,7 @@ class Page:
 
 _SAME = (
     (r"\byurt (ici|disi)", r"yurt\1"),
+    (r"\btcmb\b|\bmerkez bnk\b", "merkez bankasi"),
     (r"mevduat\w*\s*/\s*katilim fon\w*", "mevduat"),
     (r"\b(katilim|toplanan) fon\w*", "mevduat"),
     (r"\([ivx+\s.…]+\)", " "),  # "(III+IV+…...+X+XI)"
@@ -205,12 +244,20 @@ def _rows_agree(page: Page, lines: dict[int, int], names: dict[int, str]) -> dic
             }
     sense = [sum(max(fit.values(), default=0.0) for fit in way.values()) for way in ways]
     fits = [way for way, s in zip(ways, sense) if s >= max(sense) - 0.02 * len(lines)]
+    likely = ways[sense.index(max(sense))]
     for no in lines:
         fit = {m: max(way[no][m] for way in fits) for m in fits[0][no]}
         own = fit.pop(no, 0.0)
         best = max(fit.values(), default=0.0)
         if best >= max(0.6, own + 0.15):
-            out[no] = False
+            other = max(fit, key=fit.get)
+            # "Gerçek kişi mevduat ve perakende mevduat" and "... dışında kalan teminatsız borçlar", cut short on the page
+            begun = words[other] < words[no] and other in lines and likely[other][other] >= best
+            named = likely[no][no] >= 0.5 and likely[no][no] > max(v for m, v in likely[no].items() if m != no) + 0.15
+            if own >= 0.5 and (begun or named):
+                ties.append(no)
+            else:
+                out[no] = False
         elif own >= 0.5 and own > best + 0.01:
             out[no] = True
         elif own >= 0.5:
@@ -352,7 +399,8 @@ def _over_columns(words: list[tuple], middle: list[float]) -> list[list[int]]:
         single = [min(abs(x - m) for m in middle) for x in centre]  # "1 Aya" and "5 yıl ve" over one column each
         # merged headings all start at, or all stand in the middle of, their group; "1 Aya" and "5 yıl ve Dağıtılamayan" do not
         alike = max(aside_of) - min(aside_of) < 0.4 * space
-        if max(reach) < max(0.75 * space * size, 22) and (size == 1 or sum(reach) <= 2 * sum(single) and alike):
+        wide = all(p[-1][1] - p[0][0] >= middle[g[-1]] - middle[g[0]] for p, g in zip(phrases, groups))
+        if max(reach) < max(0.75 * space * size, 22) and (size == 1 or alike and (wide or sum(reach) <= 2 * sum(single))):
             return [g for p, g in zip(phrases, groups) for _ in p]
     out = []
 
@@ -364,18 +412,21 @@ def _over_columns(words: list[tuple], middle: list[float]) -> list[list[int]]:
 
     for p in phrases:
         x0, x1 = p[0][0], p[-1][1]
+        others = {near(q[0][0], q[-1][1])[0] for q in phrases if q is not p}
         pair = next(
             (
                 [i, i + 1]
                 for i, (a, b) in enumerate(zip(middle, middle[1:]))
-                if abs((x0 + x1) / 2 - (a + b) / 2) < 0.2 * (b - a) and 0.8 <= (x1 - x0) / (b - a) <= 1.4
+                if abs((x0 + x1) / 2 - (a + b) / 2) < (0.1 if others & {i, i + 1} else 0.3) * (b - a)
+                and 0.8 <= (x1 - x0) / (b - a) <= 1.4
             ),
             None,
         )
         if pair:  # "önce alacak tutarı" stands over the two columns of its group
             out += [pair] * len(p)
             continue
-        whole = p[-1][1] - p[0][0] <= near(p[0][0], p[-1][1])[2]
+        i, _, apart = near(x0, x1)
+        whole = x1 - x0 <= (1.25 if others & {i - 1, i + 1} else 1) * apart  # the next heading keeps to its column
         for w in p:
             i, off, apart = near(p[0][0], p[-1][1]) if whole else near(w[0], w[1])
             out.append([i] if off < max(0.75 * apart, 22) else [])
@@ -385,6 +436,7 @@ def _over_columns(words: list[tuple], middle: list[float]) -> list[list[int]]:
 _SAME_HEADING = (  # SKBNK's names for collateral that is, and is not, kept apart
     (r"\bserbest olmayan\b", "ayrilmis"),
     (r"\bserbest\b", "ayrilmamis"),
+    *ONE_NAME,
 )
 _CURRENCIES = {"tp": "tp", "tl": "tp", "yp": "yp", "tp+yp": "tp+yp", "tl+yp": "tp+yp", "%": "%"}
 
@@ -403,7 +455,11 @@ def _facts(text: str, end: tuple[int, int], base: dict | None = None) -> dict:
     plain_text = low(text)
     for written, meant in _SAME_HEADING:
         plain_text = re.sub(written, meant, plain_text)
-    words = {w[:9] for w in re.findall(r"[a-z]{2,}", plain_text)} - {"cari", "onceki", "donem", "tp", "yp", "tl"}
+    said = collections.Counter(w[:9] for w in re.findall(r"[a-z]{2,}", plain_text))
+    for w in ("cari", "onceki", "donem", "tp", "yp", "tl"):
+        del said[w]
+    # "Risk ağırlıklı tutar ve yoğunluğu" over both "Risk ağırlıklı tutar" and "... yoğunluğu": twice said counts
+    words = {*said, *(f"{w} 2" for w, n in said.items() if n > 1)}
     span = "quarter" if re.search(r"\b(uc|3) ay", low(text)) else None
     for m in re.findall(r"\b0?1[./ ]+(\d\d|[a-z]+)", low(text)) if end[1] > 3 else ():
         month = MON.index(m) + 1 if m in MON else int(m) if m.isdigit() else 0
@@ -446,6 +502,7 @@ def _columns_agree(
         return {c: True for c in order if c in columns and False not in marks.get(c, {}).values()}, {}
     texts: dict[int, list[str]] = {c: [] for c in order}
     lines: list[list[str]] = []
+    headed: list[list[tuple]] = []
     for words in _above(page, top, right):
         if words[-1][1] < middle[order[0]] - 8:
             inside = [w for w in words if (w[0] + w[1]) / 2 > middle[order[0]] - 30]
@@ -459,6 +516,10 @@ def _columns_agree(
                 continue  # the long name of the first row, begun on the line above its figures
             break
         lines.append([w[2] for w in inside])
+        headed.append(inside)
+    again = _repeated(lines)  # the prior period's table prints the same headings under the current one's
+    lines, headed = lines[:again], headed[:again]
+    for inside in headed:
         for (_, _, text), over in reversed(list(zip(inside, _over_columns(inside, [middle[c] for c in order])))):
             for i in over:
                 texts[order[i]].insert(0, text)
@@ -490,10 +551,16 @@ def _columns_agree(
         said = sum(weight.get(w, rare) for w in a["words"])
         return score + (sum(weight.get(w, rare) for w in a["words"] & b["words"]) / said if said else 0)
 
+    def told(c: int, d: int) -> bool:
+        """Would the headings notice an exchange of these two? Names printed in full need a smaller difference."""
+        gain, own = fit(c, c) + fit(d, d) - fit(c, d) - fit(d, c), min(fit(c, c), fit(d, d))
+        return gain >= 0.3 or gain >= 0.15 and own >= 0.95
+
     out: dict[int, bool] = {}
     for c in form:
-        gains = [fit(c, c) + fit(d, d) - fit(c, d) - fit(d, c) for d in form if d != c and (c, d) not in alike]
-        if len(form) > 1 and min(gains, default=1.0) >= 0.3 and fit(c, c) > 0.2:
+        others = [d for d in form if d != c and (c, d) not in alike]
+        gains = [fit(c, c) + fit(d, d) - fit(c, d) - fit(d, c) for d in others]
+        if len(form) > 1 and all(told(c, d) for d in others) and fit(c, c) > 0.2:
             out[c] = True
         elif gains and min(gains) <= -0.6:
             out[c] = False
@@ -568,6 +635,17 @@ def _columns_agree(
     return out, {c: d for c, d in moved.items() if c in taken or d is not None}
 
 
+def _repeated(lines: list[list[str]]) -> int:
+    """How many of the heading lines stand before the same heading comes again further up."""
+    for j, line in enumerate(lines):
+        i = lines.index(line)
+        if i < j and len(line) >= 3 and len({*line}) > 1:
+            while i and lines[i - 1] == lines[j - 1]:
+                i, j = i - 1, j - 1
+            return j
+    return len(lines)
+
+
 def _in_one_line(line: list[str], names: list[str]) -> bool:
     """Does one heading line print the names of all columns, one after the other, in the order of the form?
 
@@ -615,8 +693,9 @@ def _period_marks(words: list[tuple], end: tuple[int, int]) -> list[str]:
     line = [low(text).strip("().,:*") for *_, text in words]
     text = " ".join(line)
     marks = [t for t, after in zip(line, [*line[1:], ""]) if t in _KNOWN and not after.startswith("hesap")]
-    if marks:  # "Özel cari hesap" is a kind of deposit
-        return marks
+    if marks and not (marks == ["cari"] and len({when[1:] for when in _DATE.findall(text) if int(when[0]) > 1}) > 1):
+        return marks  # ICBCT: "Cari Dönem" over the row names, "31 Mart 2024" and "31 Aralık 2023" over the columns
+    marks = []
     for n, t in enumerate(line):  # "Geçmiş Dönem", not "Denetimden Geçmiş" or "Geçmiş Dönem Kârı"
         if t == "gecmis" and PAST.search(" ".join(line[max(0, n - 1) : n + 4])):
             marks.append("onceki")
@@ -631,6 +710,9 @@ def _period_marks(words: list[tuple], end: tuple[int, int]) -> list[str]:
     if not dated and len(line) > 1 and all(re.fullmatch(r"20\d\d", t) or t in MON for t in line):
         dated = [(int(t), 12) for t in line if t not in MON]  # "31 Aralık 31 Aralık" stands on the line above
         newest = (end[0], 12)
+    opened = [(int(year), 1) for day, month, name, year in _DATE.findall(text) if day in ("1", "01") and month in ("1", "01")]
+    if not dated and len(set(opened)) == 2:
+        dated = opened  # "Dönem başındaki nakit": 01.01.2025, 01.01.2024
     if len(set(dated)) > 1:
         newest = min(newest, max(dated))  # opening balances carry older dates
     return ["cari" if when >= newest else "onceki" for when in dated]
@@ -718,7 +800,9 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
                     name = _name_share(P, k, labels.get(no, ""))
                     if name >= 0.5:
                         scored.append((2 * votes[k] + name, k))
-            options.append(sorted(scored, reverse=True)[:12])
+            asked = sum(1 for v in rows[page, no].values() if v)  # small figures recur: a line that prints them all goes first
+            whole = [(score, k) for score, k in scored if asked and votes[k] >= 0.9 * asked]
+            options.append(sorted(whole or scored, reverse=True)[:12])
         chosen = _in_order(options)
         firm = [n for n, no in enumerate(order) if chosen[n] is not None and any(rows[page, no].values())]
         voted |= {(page, order[n]) for n in firm}
@@ -736,6 +820,7 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
         lines |= {(page, no): k for no, k in zip(order, chosen) if k is not None}
     # 2. where each column stands: the right edge of its figures
     edges, middles = collections.defaultdict(list), collections.defaultdict(list)
+    equal: list = []  # (page, column, right edge, middle) of figures a row prints more than once: "-   9   9"
     twice: set = set()  # a figure printed once cannot stand in two columns
     for (page, no), k in lines.items():
         P = pages(page)
@@ -746,6 +831,16 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
             if len(right) == 1:
                 edges[page, c].append(right[0])
                 middles[page, c].append(sum(P.at(k, right[0])[:2]) / 2)
+            elif right:
+                same = [d for d in table["cols"] if rows[page, no].get(d) == v]
+                if len(same) == len(right):
+                    x = sorted(right)[same.index(c)]
+                    equal.append((page, c, x, sum(P.at(k, x)[:2]) / 2))
+    unseen = {(page, c) for page, c, _, _ in equal} - edges.keys()
+    for page, c, x, middle in equal:
+        if (page, c) in unseen:
+            edges[page, c].append(x)
+            middles[page, c].append(middle)
     band = {key: sorted(v)[len(v) // 2] for key, v in edges.items()}
     # a column of nothing but dashes stands between the ones found on both sides of it
     dashes, loose = collections.defaultdict(list), collections.defaultdict(list)
@@ -1117,6 +1212,22 @@ def _with_own_column(failed: list[tuple], beside: dict[int, dict[int, float]]) -
     return set()
 
 
+def _with_own_rate(failed: list[tuple], usual: float) -> set[int]:
+    """Rows of a bank that must hold more capital than the usual 8 percent: one higher rate fits all of them."""
+    big = [(no, total / (parts / usual)) for no, total, parts in failed if abs(parts) >= 1000 and total]
+    rates = collections.Counter(round(rate, 3) for _, rate in big)
+    if not rates:
+        return set()
+    rate, n = rates.most_common(1)[0]
+    if n < 4 or n < 0.8 * len(big) or not usual < rate <= 0.2:
+        return set()
+    return {no for no, total, parts in failed if near(parts / usual * rate, total)}
+
+
+# "(Ana sermayeden indirilen varlıklar)", "Özel Karşılık (-)"
+_DEDUCTION = re.compile(r"^\s*\(.{12,}\)\s*$|\(-\)\s*$")
+
+
 def identities(rules: dict, table: dict, cells: dict, beside: dict[int, dict[int, float]] | None = None):
     """Yield (kind, holds, cells that took part) for every rule of one table that has figures to test.
 
@@ -1125,6 +1236,7 @@ def identities(rules: dict, table: dict, cells: dict, beside: dict[int, dict[int
     """
     mine = rules.get(table["id"], {})
     cols, rows = table["cols"], sorted({no for no, _ in cells})
+    less = {no for no, name in table["rows"] if _DEDUCTION.search(name)}
     for rule in mine.get("down", ()):
         for c in cols:
             keys = [(no, c) for no in rule["parts"]]
@@ -1136,6 +1248,10 @@ def identities(rules: dict, table: dict, cells: dict, beside: dict[int, dict[int
                 continue
             signs = rule.get("signs") or [1] * len(keys)
             holds = near(_sum(cells, keys, signs), cells[total], len(present))
+            if not holds and any(no in less and k in cells for no, k in zip(rule["parts"], keys)):
+                # some banks print a deduction with its minus sign, others leave it to the row's name
+                parts = sum(-abs(cells[k]) if k[0] in less else s * cells[k] for k, s in zip(keys, signs) if k in cells)
+                holds = near(parts, cells[total], len(present))
             if rule.get("soft") and not holds:
                 continue
             yield "down", holds, [total, *present]
@@ -1156,6 +1272,8 @@ def identities(rules: dict, table: dict, cells: dict, beside: dict[int, dict[int
             elif not rule.get("soft"):
                 failed.append((no, cells[total], parts, len(present), [total, *present]))
         closed = _with_own_column([f[:4] for f in failed], beside or {})
+        if rule.get("times"):
+            closed |= _with_own_rate([f[:3] for f in failed], rule["times"])
         for no, *_, taken in failed:
             yield "across", no in closed, taken
 

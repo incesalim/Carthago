@@ -102,8 +102,10 @@ def read_checked(capture_db: str, pdf: str, bank: str, period: str, kind: str, T
         status[i] = table_status(T[i], r)[0]
         by_order = T[i]["id"] == "form-22" or r.get("how") == ["sıra"]
         for repair in (turn_periods if by_order else None, right_block, right_columns, right_cells):
-            better = repair and repair(pages, T[i], r, end)
-            if better:
+            for _ in range(4):  # a column put in its place shows where the next one stands
+                better = repair and repair(pages, T[i], r, end)
+                if not better or better["cells"] == r["cells"]:
+                    break
                 r.update(better)
                 status[i] = "B"
         seen: dict = {}
