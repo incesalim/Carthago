@@ -24,6 +24,10 @@ Specification, written down before the first score was seen (2027-01-01):
 * "detail_survey" is the plain average of "detail" and the market survey.
 * Information: as in cpi_forecast_trial.py (middle of month t). Also scored with
   everything up to the end of month t, which a survey respondent did not have.
+* Changed after the first scoring run, because of an impulse-response check and
+  not a score: cost drivers (exchange rate, oil, producer and farm prices) got
+  their own prior size. With one size for every cross term the 2016 model let a
+  10% weaker lira lower producer prices. Both versions' scores are in the README.
 * Assumptions after the origin: lira to the survey's 12-month USD/TRY
   expectation, flat Brent, January wage step = last annual inflation.
 """
@@ -38,7 +42,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from cpi_forecast_trial import MIN_WAGE, SURVEY, dm, fx_nowcast
-from scipy.optimize import nnls
 
 # block -> four-digit classes ("fresh" and "dry_veg" split 0116 + 0117, see blocks())
 BLOCKS = {
@@ -155,7 +158,7 @@ def load(tuik: Path, evds: Path, work: Path):
     return m, W, fx, brent, usd.dropna(), cls
 
 
-GRID = list(product((0.05, 0.1, 0.2, 0.4), (0.25, 0.5, 1.0), (0.5, 1.5, 3.0)))
+GRID = list(product((0.05, 0.1, 0.2, 0.4), (0.25, 0.5, 1.0), (0.5, 1.5, 3.0), (0.1, 0.3, 1.0)))
 
 
 class Reg:
@@ -171,10 +174,11 @@ class Reg:
             XtX, Xty, yty = Xw.T @ Xw, Xw.T @ yw, yw @ yw
             s0 = max(np.average((y - np.average(y, weights=w)) ** 2, weights=w), 1e-4)
             best = None
-            for l1, l2, l3 in GRID:
+            for l1, l2, l3, l4 in GRID:
                 sd = np.where(kind == "const", 10.0, np.where(kind == "month", l3, 0.0))
                 sd = np.where(kind == "own", l1 / np.sqrt(s0) * scale, sd)
                 sd = np.where(kind == "cross", l1 * l2 / scale, sd)
+                sd = np.where(kind == "driver", l4 / scale, sd)
                 P0 = 1 / sd ** 2
                 L = np.linalg.cholesky(XtX + np.diag(P0))
                 a = np.linalg.solve(L, Xty)
@@ -198,8 +202,8 @@ def features(c, month, target, r):
     f += [(x[r - 1], "own", 0.1), (x[r - 2], "own", 0.1), (x[r - 3], "own", 0.1), (lagmean(x, r, 1, 12), "own", 0.7)]
     pace = lagmean(cpi, r, 1, 12)
     cross = [lagmean(cpi, r, 1, 3), pace, *(pace * (month[r] == k) for k in (1, 7, 9))]
-    fx = c["fx"]
-    cross += [fx[r], fx[r - 1], fx[r - 2], lagmean(fx, r, 3, 6), lagmean(fx, r, 7, 12)]
+    fx, drive = c["fx"], []
+    drive += [fx[r], fx[r - 1], fx[r - 2], lagmean(fx, r, 3, 6), lagmean(fx, r, 7, 12)]
     cross += [c["wage"][r], c["wage"][r - 1], c["wage"][r - 2]]
     if target in BLOCKS:
         # How far the block's price has drifted from the basket over three years.
@@ -212,10 +216,10 @@ def features(c, month, target, r):
             six = lagmean(c["ppi"], r, 1, 6) * 6
             cross += [six * (month[r] == 1), six * (month[r] == 7)]
         elif e in ("oil", "fuel", "food"):
-            cross += [c[e][r], c[e][r - 1], c[e][r - 2]]
+            drive += [c[e][r], c[e][r - 1], c[e][r - 2]]
         else:
-            cross += [c[e][r - 1], c[e][r - 2], lagmean(c[e], r, 3, 6)]
-    f += [(v, "cross", 0.0) for v in cross]
+            drive += [c[e][r - 1], c[e][r - 2], lagmean(c[e], r, 3, 6)]
+    f += [(v, "cross", 0.0) for v in cross] + [(v, "driver", 0.0) for v in drive]
     return np.column_stack([v for v, *_ in f]), np.array([k for _, k, _ in f]), np.array([p for *_, p in f])
 
 
@@ -255,7 +259,7 @@ class Detail:
                 continue
             X, kind, mean = features(self.c, self.month, k, r)
             sc = np.ones(X.shape[1])
-            cr = kind == "cross"
+            cr = (kind == "cross") | (kind == "driver")
             sc[cr] = np.maximum(X[:, cr].std(axis=0), 1e-3)
             self.eq[k] = Reg(X, self.c[k][r], mean, kind, sc).b
 
@@ -273,7 +277,8 @@ class Detail:
             out[j - i] = 100 * np.log(now / before)
         return out
 
-    def run(self, fx, brent, wage, add=None):
+    def run(self, fx, brent, wage, add=None, fix=None):
+        """`add`: points added per block and month; `fix`: block paths taken as given."""
         c = {k: v.copy() for k, v in self.c.items()}
         i = self.i
         c["fx"][i:], c["brent"][i:], c["wage"][i:] = fx, brent, wage
@@ -285,6 +290,9 @@ class Detail:
                     continue
                 if k == "transport":
                     c["food"][j] = np.array([c[b][j] for b in FOOD]) @ self.wf
+                if fix and k in fix and np.isfinite(fix[k][j - i]):
+                    c[k][j] = fix[k][j - i]
+                    continue
                 X, *_ = features(c, self.month, k, r)
                 c[k][j] = float((X @ self.eq[k])[0]) + (add[k][j - i] if add and k in add else 0.0)
             c["cpi"][j] = self._head(c, j)
@@ -346,11 +354,22 @@ def assumptions(m, fx_d, brent_d, usd, t, day):
     return fx, br, wage
 
 
+ADMIN = ["electricity", "gas", "tobacco", "alcohol"]   # prices set by decision, usually announced
+
+
 def one(args):
     m, W, fx_d, brent_d, usd, t, day = args
     mod = Detail(m, W, t)
-    c = mod.run(*assumptions(m, fx_d, brent_d, usd, t, day))
-    return t, day, c["cpi"][mod.i:], mod.seasonal(), {b: c[b][mod.i] for b in BLOCKS}
+    p = assumptions(m, fx_d, brent_d, usd, t, day)
+    c = mod.run(*p)
+    # Not forecasts: what the same equations say when handed what later happened.
+    act = m.reindex(mod.idx[mod.i:])
+    real = [np.where(act[k].notna(), act[k], v) for k, v in zip(("fx", "brent", "wage"), p)]
+    fix = {b: act[b].to_numpy() for b in ADMIN}
+    this = {b: np.where(np.arange(H + 1) == 0, v, np.nan) for b, v in fix.items()}
+    what_if = {"tariffs_this_month": mod.run(*p, fix=this)["cpi"][mod.i:], "real_paths": mod.run(*real)["cpi"][mod.i:],
+               "real_paths_tariffs": mod.run(*real, fix=fix)["cpi"][mod.i:]}
+    return t, day, c["cpi"][mod.i:], mod.seasonal(), {b: c[b][mod.i] for b in BLOCKS}, what_if
 
 
 def trees(m, cls, W_cls, t_list, fx_d, brent_d, day):
@@ -447,19 +466,22 @@ def main() -> None:
     ts = list(m.index[(m.index >= "2013-01-01") & (m.index < "2026-12-01")])[::a.step]
     with ProcessPoolExecutor(4) as pool:
         got = list(pool.map(one, [(m, W, fx_d, brent_d, usd, t, a.day) for t in ts], chunksize=4))
-    P = {"equations": {t: c for t, _, c, *_ in got}, "seasonal": {t: s for t, _, _, s, _ in got}}
+    P = {"equations": {t: c for t, _, c, *_ in got}, "seasonal": {t: s for t, _, _, s, *_ in got}}
+    for k in got[0][5]:
+        P[k] = {g[0]: g[5][k] for g in got}
     P["trees"] = trees(m, cls, wc, ts, fx_d, brent_d, a.day)
     P["detail"] = {t: (P["equations"][t] + P["seasonal"][t] + P["trees"][t]) / 3 for t in ts}
     r = summarise(m, P)
     s = pd.concat([pd.DataFrame({"model": "survey", "t": ts, "h": h, "f": m[f"survey{h}"].reindex(ts).to_numpy()}) for h in (0, 1, 2, 12)])
     s = s.merge(r[r.model == "detail"][["t", "h", "a"]], on=["t", "h"])
     r = pd.concat([r, s])
-    c = r[r.model.isin(["detail", "survey"])].groupby(["t", "h"]).agg(f=("f", "mean"), a=("a", "first")).reset_index()
-    r = pd.concat([r, c.assign(model="detail_survey")])
+    for k in ("detail", "equations"):
+        c = r[r.model.isin([k, "survey"])].groupby(["t", "h"]).agg(f=("f", "mean"), a=("a", "first")).reset_index()
+        r = pd.concat([r, c.assign(model=f"{k}_survey")])
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     r.to_csv(out / f"detail_forecasts_day{a.day}.csv", index=False)
-    pd.DataFrame({t: b for t, *_, b in got}).T.to_csv(out / f"block_nowcasts_day{a.day}.csv")
+    pd.DataFrame({g[0]: g[4] for g in got}).T.to_csv(out / f"block_nowcasts_day{a.day}.csv")
     pd.DataFrame({(k, t): v for k, q in P.items() for t, v in q.items()}).T.to_csv(out / f"paths_day{a.day}.csv")
     for lo, hi in (("2013-01", "2026-11"), ("2023-06", "2026-11")):
         print(lo, hi)
