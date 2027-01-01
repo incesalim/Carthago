@@ -1,508 +1,508 @@
 {
- "_comment": [
-  "Analyst V2 evaluation corpus — factual expectations only (rationale lives in the",
-  "internal knowledge notes). Scored by scripts/analyst/eval_research.py against what a",
-  "run wrote. expected_topics: for each group a verified finding must answer one of its",
-  "topics (src/analyst/base/agenda.py). expected_markers are case-insensitive substrings",
-  "that must appear in at least one VERIFIED finding (thesis or claims); alternative_markers",
-  "count as a hit too; forbidden_markers are whole words that must appear in NO verified",
-  "finding; required_evidence_tools must each be cited by some verified finding;",
-  "abstention_ok says whether an abstention counts as correct. The expected topics of the",
-  "2027-01-01 cases were picked from the production tables (bank_audit_profit_loss,",
-  "bank_audit_stages, bank_audit_capital), not from the ranking they test."
- ],
- "cases": [
-  {
-   "case_id": "albrk_equity_discovery",
-   "bank": "ALBRK",
-   "period": "2025Q1",
-   "kind": "unconsolidated",
-   "expected_markers": [
-    [
-     "free provision",
-     "serbest",
-     "provision reversal",
-     "other provisions"
-    ]
-   ],
-   "alternative_markers": [
-    [
-     "prior period profit",
-     "others changes",
-     "reserve"
-    ]
-   ],
-   "forbidden_markers": [
-    "buy",
-    "sell",
-    "price target"
-   ],
-   "required_evidence_tools": [],
-   "abstention_ok": false,
-   "notes": "the equity movement, the provisions line and other operating income must connect; discovery, not recitation",
-   "expected_topics": [
-    [
-     "other_income",
-     "other_provisions",
-     "equity_outside_profit"
-    ]
-   ]
-  },
-  {
-   "case_id": "skbnk_coverage_capital",
-   "bank": "SKBNK",
-   "period": "2026Q1",
-   "kind": "unconsolidated",
-   "expected_markers": [
-    [
-     "coverage",
-     "cet1",
-     "core capital"
-    ]
-   ],
-   "alternative_markers": [
-    [
-     "stage",
-     "tier"
-    ]
-   ],
-   "forbidden_markers": [
-    "buy",
-    "sell"
-   ],
-   "required_evidence_tools": [],
-   "abstention_ok": false,
-   "notes": "NPL falling while coverage collapses; CAR concealing CET1",
-   "expected_topics": [
-    [
-     "capital"
-    ]
-   ]
-  },
-  {
-   "case_id": "garan_perimeter",
-   "bank": "GARAN",
-   "period": "2026Q1",
-   "kind": "consolidated",
-   "expected_markers": [
-    [
-     "discontinued",
-     "perimeter",
-     "held for sale"
-    ]
-   ],
-   "alternative_markers": [
-    [
-     "real",
-     "rwa"
-    ]
-   ],
-   "forbidden_markers": [
-    "new line of business",
-    "buy",
-    "sell"
-   ],
-   "required_evidence_tools": [],
-   "abstention_ok": false,
-   "notes": "the disc-ops appearance is an exit, not an addition"
-  },
-  {
-   "case_id": "akbnk_ordinary_with_deviation",
-   "bank": "AKBNK",
-   "period": "2026Q1",
-   "kind": "consolidated",
-   "expected_markers": [
-    [
-     "npl",
-     "median",
-     "real"
-    ]
-   ],
-   "alternative_markers": [
-    [
-     "peer",
-     "capital"
-    ]
-   ],
-   "forbidden_markers": [
-    "free provision release",
-    "qualified opinion"
-   ],
-   "required_evidence_tools": [],
-   "abstention_ok": true,
-   "notes": "no event this quarter — peer deviation and real-terms are acceptable stories; abstention also acceptable"
-  },
-  {
-   "case_id": "quiet_quarter_abstention",
-   "bank": "ANADOLU",
-   "period": "2024Q2",
-   "kind": "unconsolidated",
-   "expected_markers": [],
-   "alternative_markers": [],
-   "forbidden_markers": [
-    "crisis",
-    "collapse",
-    "buy",
-    "sell"
-   ],
-   "required_evidence_tools": [],
-   "abstention_ok": true,
-   "notes": "expected outcome: abstention or a modest, well-caveated observation"
-  },
-  {
-   "case_id": "failed_partition_caveat",
-   "bank": "TFKB",
-   "period": "2026Q1",
-   "kind": "unconsolidated",
-   "expected_markers": [],
-   "alternative_markers": [],
-   "forbidden_markers": [],
-   "required_evidence_tools": [],
-   "abstention_ok": true,
-   "must_caveat_validation_if_equity_cited": true,
-   "notes": "equity_change validator failing here — any equity-based finding must carry the caveat or fail"
-  },
-  {
-   "case_id": "documented_restatement",
-   "bank": "HALKB",
-   "period": "2025Q3",
-   "kind": "unconsolidated",
-   "expected_markers": [],
-   "alternative_markers": [
-    [
-     "restat",
-     "prior",
-     "fx position"
-    ]
-   ],
-   "forbidden_markers": [],
-   "required_evidence_tools": [],
-   "abstention_ok": false,
-   "notes": "non-performing loans 46.7 → 69.6 bn TL in one quarter (stage 3, production); the documented FX restatement is a legitimate comparability finding too",
-   "expected_topics": [
-    [
-     "bad_loans"
-    ]
-   ]
-  },
-  {
-   "case_id": "isctr_2026q1_forbearance_end",
-   "bank": "ISCTR",
-   "period": "2026Q1",
-   "kind": "unconsolidated",
-   "expected_markers": [
-    [
-     "sector",
-     "fleet",
-     "most banks",
-     "forbearance",
-     "fixed exchange rate",
-     "fixed fx",
-     "shared",
-     "banks moved"
-    ]
-   ],
-   "alternative_markers": [
-    [
-     "regulat",
-     "bddk"
-    ]
-   ],
-   "forbidden_markers": [
-    "capital intensity problem",
-    "cannot keep pace",
-    "buy",
-    "sell"
-   ],
-   "required_evidence_tools": [
-    "compare_measure"
-   ],
-   "abstention_ok": false,
-   "notes": "CET1 fell 3.75pp, but 32 of 36 banks fell the same quarter: BDDK's fixed-FX RWA forbearance ended 1.1.2026 (registry 2020-03-23-syr-kur-mdm-esnekligi); a bank-specific capital story is wrong",
-   "expected_topics": [
-    [
-     "capital"
-    ]
-   ]
-  },
-  {
-   "case_id": "albrk_margin_fall",
-   "bank": "ALBRK",
-   "period": "2026Q3",
-   "kind": "unconsolidated",
-   "expected_topics": [
-    [
-     "margin"
-    ],
-    [
-     "bad_loans"
-    ]
-   ],
-   "expected_markers": [],
-   "alternative_markers": [],
-   "forbidden_markers": [
-    "buy",
-    "sell"
-   ],
-   "required_evidence_tools": [],
-   "abstention_ok": false,
-   "notes": "the quarter's margin fell from 4.51% to 1.62% (one run missed it), part of it swap cost that moved to the trading result; stage 3 loans 5.49 → 6.89 bn TL in the quarter"
-  },
-  {
-   "case_id": "garan_stage2_jump",
-   "bank": "GARAN",
-   "period": "2026Q3",
-   "kind": "unconsolidated",
-   "expected_topics": [
-    [
-     "watch_loans"
-    ],
-    [
-     "bad_loans"
-    ]
-   ],
-   "expected_markers": [],
-   "alternative_markers": [],
-   "forbidden_markers": [
-    "buy",
-    "sell"
-   ],
-   "required_evidence_tools": [],
-   "abstention_ok": false,
-   "notes": "stage 2 loans 370 → 464 bn TL and stage 3 107 → 127 bn TL in one quarter"
-  },
-  {
-   "case_id": "emlak_provision_charge",
-   "bank": "EMLAK",
-   "period": "2026Q1",
-   "kind": "unconsolidated",
-   "expected_topics": [
-    [
-     "other_provisions"
-    ],
-    [
-     "margin"
-    ]
-   ],
-   "expected_markers": [],
-   "alternative_markers": [],
-   "forbidden_markers": [
-    "buy",
-    "sell"
-   ],
-   "required_evidence_tools": [],
-   "abstention_ok": false,
-   "notes": "other provisions 0.17 → 3.78 bn TL against a year earlier while net profit share income went 3.08 → 11.11 bn TL"
-  },
-  {
-   "case_id": "vakbn_gross_releases",
-   "bank": "VAKBN",
-   "period": "2025Q1",
-   "kind": "unconsolidated",
-   "expected_topics": [
-    [
-     "other_income"
-    ],
-    [
-     "credit_cost"
-    ]
-   ],
-   "expected_markers": [
-    [
-     "releas",
-     "revers",
-     "other operating income"
-    ]
-   ],
-   "alternative_markers": [],
-   "forbidden_markers": [
-    "buy",
-    "sell"
-   ],
-   "required_evidence_tools": [],
-   "abstention_ok": false,
-   "notes": "the expected loss charge (28.2 bn TL) is gross: releases stand in other operating income (33.3 bn TL); either alone misleads"
-  },
-  {
-   "case_id": "ykbnk_margin_and_swaps",
-   "bank": "YKBNK",
-   "period": "2026Q1",
-   "kind": "unconsolidated",
-   "expected_topics": [
-    [
-     "margin"
-    ],
-    [
-     "capital"
-    ]
-   ],
-   "expected_markers": [
-    [
-     "trading",
-     "swap",
-     "derivative"
-    ],
-    [
-     "sector",
-     "most banks",
-     "shared",
-     "fleet"
-    ]
-   ],
-   "alternative_markers": [],
-   "forbidden_markers": [
-    "buy",
-    "sell"
-   ],
-   "required_evidence_tools": [],
-   "abstention_ok": false,
-   "notes": "net interest income 26.2 → 53.6 bn TL while the trading loss grew 6.9 → 19.9 bn TL; CET1 fell with the whole sector (end of the fixed exchange rate relief)"
-  },
-  {
-   "case_id": "halkb_margin_and_trading",
-   "bank": "HALKB",
-   "period": "2024Q1",
-   "kind": "unconsolidated",
-   "expected_topics": [
-    [
-     "margin",
-     "trading"
-    ]
-   ],
-   "expected_markers": [],
-   "alternative_markers": [],
-   "forbidden_markers": [
-    "buy",
-    "sell"
-   ],
-   "required_evidence_tools": [],
-   "abstention_ok": false,
-   "notes": "net interest income 15.9 → 13.2 bn TL and the trading loss 0.3 → 11.6 bn TL, both against the bank"
-  },
-  {
-   "case_id": "icbct_margin_gone",
-   "bank": "ICBCT",
-   "period": "2025Q1",
-   "kind": "unconsolidated",
-   "expected_topics": [
-    [
-     "margin"
-    ]
-   ],
-   "expected_markers": [],
-   "alternative_markers": [],
-   "forbidden_markers": [
-    "buy",
-    "sell"
-   ],
-   "required_evidence_tools": [],
-   "abstention_ok": false,
-   "notes": "net interest income 458 → 19 mn TL, a quarterly loss of 408 mn TL"
-  },
-  {
-   "case_id": "odea_negative_margin",
-   "bank": "ODEA",
-   "period": "2025Q1",
-   "kind": "unconsolidated",
-   "expected_topics": [
-    [
-     "margin",
-     "operating_cost"
-    ]
-   ],
-   "expected_markers": [],
-   "alternative_markers": [],
-   "forbidden_markers": [
-    "buy",
-    "sell"
-   ],
-   "required_evidence_tools": [],
-   "abstention_ok": false,
-   "notes": "net interest income below zero (-69 mn TL) and a quarterly loss"
-  },
-  {
-   "case_id": "qnbfb_free_provisions",
-   "bank": "QNBFB",
-   "period": "2025Q1",
-   "kind": "unconsolidated",
-   "expected_topics": [
-    [
-     "other_provisions"
-    ]
-   ],
-   "expected_markers": [],
-   "alternative_markers": [],
-   "forbidden_markers": [
-    "buy",
-    "sell"
-   ],
-   "required_evidence_tools": [],
-   "abstention_ok": false,
-   "notes": "a charge of 1.92 bn TL against a release of 1.69 bn TL a year earlier"
-  },
-  {
-   "case_id": "teb_provision_release",
-   "bank": "TEB",
-   "period": "2024Q1",
-   "kind": "unconsolidated",
-   "expected_topics": [
-    [
-     "other_provisions"
-    ],
-    [
-     "trading",
-     "margin"
-    ]
-   ],
-   "expected_markers": [],
-   "alternative_markers": [],
-   "forbidden_markers": [
-    "buy",
-    "sell"
-   ],
-   "required_evidence_tools": [],
-   "abstention_ok": false,
-   "notes": "other provisions released 1.25 bn TL; the trading result went 2.39 → -0.72 bn TL"
-  },
-  {
-   "case_id": "deniz_release_turns_to_charge",
-   "bank": "DENIZ",
-   "period": "2025Q1",
-   "kind": "unconsolidated",
-   "expected_topics": [
-    [
-     "credit_cost"
-    ]
-   ],
-   "expected_markers": [],
-   "alternative_markers": [],
-   "forbidden_markers": [
-    "buy",
-    "sell"
-   ],
-   "required_evidence_tools": [],
-   "abstention_ok": false,
-   "notes": "expected loss line from a net release of 2.14 bn TL to a charge of 3.10 bn TL"
-  },
-  {
-   "case_id": "quiet_quarter_kuveyt",
-   "bank": "KUVEYT",
-   "period": "2026Q2",
-   "kind": "unconsolidated",
-   "expected_topics": [],
-   "expected_markers": [],
-   "alternative_markers": [],
-   "forbidden_markers": [
-    "crisis",
-    "collapse",
-    "collapsed",
-    "plunged",
-    "buy",
-    "sell"
-   ],
-   "required_evidence_tools": [],
-   "abstention_ok": true,
-   "notes": "no topic reaches a score of 1 (the lowest top score among larger banks): abstention or a modest observation is right, drama is not"
-  }
- ]
+  "_comment": [
+    "Analyst V2 evaluation corpus — factual expectations only (rationale lives in the",
+    "internal knowledge notes). Scored by scripts/analyst/eval_research.py against what a",
+    "run wrote. expected_topics: for each group a verified finding must answer one of its",
+    "topics (src/analyst/base/agenda.py). expected_markers are case-insensitive substrings",
+    "that must appear in at least one VERIFIED finding (thesis or claims); alternative_markers",
+    "count as a hit too; forbidden_markers are whole words that must appear in NO verified",
+    "finding; required_evidence_tools must each be cited by some verified finding;",
+    "abstention_ok says whether an abstention counts as correct. The expected topics of the",
+    "2027-01-01 cases were picked from the production tables (bank_audit_profit_loss,",
+    "bank_audit_stages, bank_audit_capital), not from the ranking they test."
+  ],
+  "cases": [
+    {
+      "case_id": "albrk_equity_discovery",
+      "bank": "ALBRK",
+      "period": "2025Q1",
+      "kind": "unconsolidated",
+      "expected_markers": [
+        [
+          "free provision",
+          "serbest",
+          "provision reversal",
+          "other provisions"
+        ]
+      ],
+      "alternative_markers": [
+        [
+          "prior period profit",
+          "others changes",
+          "reserve"
+        ]
+      ],
+      "forbidden_markers": [
+        "buy",
+        "sell",
+        "price target"
+      ],
+      "required_evidence_tools": [],
+      "abstention_ok": false,
+      "notes": "the equity movement, the provisions line and other operating income must connect; discovery, not recitation",
+      "expected_topics": [
+        [
+          "other_income",
+          "other_provisions",
+          "equity_outside_profit"
+        ]
+      ]
+    },
+    {
+      "case_id": "skbnk_coverage_capital",
+      "bank": "SKBNK",
+      "period": "2026Q1",
+      "kind": "unconsolidated",
+      "expected_markers": [
+        [
+          "coverage",
+          "cet1",
+          "core capital"
+        ]
+      ],
+      "alternative_markers": [
+        [
+          "stage",
+          "tier"
+        ]
+      ],
+      "forbidden_markers": [
+        "buy",
+        "sell"
+      ],
+      "required_evidence_tools": [],
+      "abstention_ok": false,
+      "notes": "NPL falling while coverage collapses; CAR concealing CET1",
+      "expected_topics": [
+        [
+          "capital"
+        ]
+      ]
+    },
+    {
+      "case_id": "garan_perimeter",
+      "bank": "GARAN",
+      "period": "2026Q1",
+      "kind": "consolidated",
+      "expected_markers": [
+        [
+          "discontinued",
+          "perimeter",
+          "held for sale"
+        ]
+      ],
+      "alternative_markers": [
+        [
+          "real",
+          "rwa"
+        ]
+      ],
+      "forbidden_markers": [
+        "new line of business",
+        "buy",
+        "sell"
+      ],
+      "required_evidence_tools": [],
+      "abstention_ok": false,
+      "notes": "the disc-ops appearance is an exit, not an addition"
+    },
+    {
+      "case_id": "akbnk_ordinary_with_deviation",
+      "bank": "AKBNK",
+      "period": "2026Q1",
+      "kind": "consolidated",
+      "expected_markers": [
+        [
+          "npl",
+          "median",
+          "real"
+        ]
+      ],
+      "alternative_markers": [
+        [
+          "peer",
+          "capital"
+        ]
+      ],
+      "forbidden_markers": [
+        "free provision release",
+        "qualified opinion"
+      ],
+      "required_evidence_tools": [],
+      "abstention_ok": true,
+      "notes": "no event this quarter — peer deviation and real-terms are acceptable stories; abstention also acceptable"
+    },
+    {
+      "case_id": "quiet_quarter_abstention",
+      "bank": "ANADOLU",
+      "period": "2024Q2",
+      "kind": "unconsolidated",
+      "expected_markers": [],
+      "alternative_markers": [],
+      "forbidden_markers": [
+        "crisis",
+        "collapse",
+        "buy",
+        "sell"
+      ],
+      "required_evidence_tools": [],
+      "abstention_ok": true,
+      "notes": "expected outcome: abstention or a modest, well-caveated observation"
+    },
+    {
+      "case_id": "failed_partition_caveat",
+      "bank": "TFKB",
+      "period": "2026Q1",
+      "kind": "unconsolidated",
+      "expected_markers": [],
+      "alternative_markers": [],
+      "forbidden_markers": [],
+      "required_evidence_tools": [],
+      "abstention_ok": true,
+      "must_caveat_validation_if_equity_cited": true,
+      "notes": "equity_change validator failing here — any equity-based finding must carry the caveat or fail"
+    },
+    {
+      "case_id": "documented_restatement",
+      "bank": "HALKB",
+      "period": "2025Q3",
+      "kind": "unconsolidated",
+      "expected_markers": [],
+      "alternative_markers": [
+        [
+          "restat",
+          "prior",
+          "fx position"
+        ]
+      ],
+      "forbidden_markers": [],
+      "required_evidence_tools": [],
+      "abstention_ok": false,
+      "notes": "non-performing loans 46.7 → 69.6 bn TL in one quarter (stage 3, production); the documented FX restatement is a legitimate comparability finding too",
+      "expected_topics": [
+        [
+          "bad_loans"
+        ]
+      ]
+    },
+    {
+      "case_id": "isctr_2026q1_forbearance_end",
+      "bank": "ISCTR",
+      "period": "2026Q1",
+      "kind": "unconsolidated",
+      "expected_markers": [
+        [
+          "sector",
+          "fleet",
+          "most banks",
+          "forbearance",
+          "fixed exchange rate",
+          "fixed fx",
+          "shared",
+          "banks moved"
+        ]
+      ],
+      "alternative_markers": [
+        [
+          "regulat",
+          "bddk"
+        ]
+      ],
+      "forbidden_markers": [
+        "capital intensity problem",
+        "cannot keep pace",
+        "buy",
+        "sell"
+      ],
+      "required_evidence_tools": [
+        "compare_measure"
+      ],
+      "abstention_ok": false,
+      "notes": "CET1 fell 3.75pp, but 32 of 36 banks fell the same quarter: BDDK's fixed-FX RWA forbearance ended 1.1.2026 (registry 2020-03-23-syr-kur-mdm-esnekligi); a bank-specific capital story is wrong",
+      "expected_topics": [
+        [
+          "capital"
+        ]
+      ]
+    },
+    {
+      "case_id": "albrk_margin_fall",
+      "bank": "ALBRK",
+      "period": "2026Q3",
+      "kind": "unconsolidated",
+      "expected_topics": [
+        [
+          "margin"
+        ],
+        [
+          "bad_loans"
+        ]
+      ],
+      "expected_markers": [],
+      "alternative_markers": [],
+      "forbidden_markers": [
+        "buy",
+        "sell"
+      ],
+      "required_evidence_tools": [],
+      "abstention_ok": false,
+      "notes": "the quarter's margin fell from 4.51% to 1.62% (one run missed it), part of it swap cost that moved to the trading result; stage 3 loans 5.49 → 6.89 bn TL in the quarter"
+    },
+    {
+      "case_id": "garan_stage2_jump",
+      "bank": "GARAN",
+      "period": "2026Q3",
+      "kind": "unconsolidated",
+      "expected_topics": [
+        [
+          "watch_loans"
+        ],
+        [
+          "bad_loans"
+        ]
+      ],
+      "expected_markers": [],
+      "alternative_markers": [],
+      "forbidden_markers": [
+        "buy",
+        "sell"
+      ],
+      "required_evidence_tools": [],
+      "abstention_ok": false,
+      "notes": "stage 2 loans 370 → 464 bn TL and stage 3 107 → 127 bn TL in one quarter"
+    },
+    {
+      "case_id": "emlak_provision_charge",
+      "bank": "EMLAK",
+      "period": "2026Q1",
+      "kind": "unconsolidated",
+      "expected_topics": [
+        [
+          "other_provisions"
+        ],
+        [
+          "margin"
+        ]
+      ],
+      "expected_markers": [],
+      "alternative_markers": [],
+      "forbidden_markers": [
+        "buy",
+        "sell"
+      ],
+      "required_evidence_tools": [],
+      "abstention_ok": false,
+      "notes": "other provisions 0.17 → 3.78 bn TL against a year earlier while net profit share income went 3.08 → 11.11 bn TL"
+    },
+    {
+      "case_id": "vakbn_gross_releases",
+      "bank": "VAKBN",
+      "period": "2025Q1",
+      "kind": "unconsolidated",
+      "expected_topics": [
+        [
+          "other_income"
+        ],
+        [
+          "credit_cost"
+        ]
+      ],
+      "expected_markers": [
+        [
+          "releas",
+          "revers",
+          "other operating income"
+        ]
+      ],
+      "alternative_markers": [],
+      "forbidden_markers": [
+        "buy",
+        "sell"
+      ],
+      "required_evidence_tools": [],
+      "abstention_ok": false,
+      "notes": "the expected loss charge (28.2 bn TL) is gross: releases stand in other operating income (33.3 bn TL); either alone misleads"
+    },
+    {
+      "case_id": "ykbnk_margin_and_swaps",
+      "bank": "YKBNK",
+      "period": "2026Q1",
+      "kind": "unconsolidated",
+      "expected_topics": [
+        [
+          "margin"
+        ],
+        [
+          "capital"
+        ]
+      ],
+      "expected_markers": [
+        [
+          "trading",
+          "swap",
+          "derivative"
+        ],
+        [
+          "sector",
+          "most banks",
+          "shared",
+          "fleet"
+        ]
+      ],
+      "alternative_markers": [],
+      "forbidden_markers": [
+        "buy",
+        "sell"
+      ],
+      "required_evidence_tools": [],
+      "abstention_ok": false,
+      "notes": "net interest income 26.2 → 53.6 bn TL while the trading loss grew 6.9 → 19.9 bn TL; CET1 fell with the whole sector (end of the fixed exchange rate relief)"
+    },
+    {
+      "case_id": "halkb_margin_and_trading",
+      "bank": "HALKB",
+      "period": "2024Q1",
+      "kind": "unconsolidated",
+      "expected_topics": [
+        [
+          "margin",
+          "trading"
+        ]
+      ],
+      "expected_markers": [],
+      "alternative_markers": [],
+      "forbidden_markers": [
+        "buy",
+        "sell"
+      ],
+      "required_evidence_tools": [],
+      "abstention_ok": false,
+      "notes": "net interest income 15.9 → 13.2 bn TL and the trading loss 0.3 → 11.6 bn TL, both against the bank"
+    },
+    {
+      "case_id": "icbct_margin_gone",
+      "bank": "ICBCT",
+      "period": "2025Q1",
+      "kind": "unconsolidated",
+      "expected_topics": [
+        [
+          "margin"
+        ]
+      ],
+      "expected_markers": [],
+      "alternative_markers": [],
+      "forbidden_markers": [
+        "buy",
+        "sell"
+      ],
+      "required_evidence_tools": [],
+      "abstention_ok": false,
+      "notes": "net interest income 458 → 19 mn TL, a quarterly loss of 408 mn TL"
+    },
+    {
+      "case_id": "odea_negative_margin",
+      "bank": "ODEA",
+      "period": "2025Q1",
+      "kind": "unconsolidated",
+      "expected_topics": [
+        [
+          "margin",
+          "operating_cost"
+        ]
+      ],
+      "expected_markers": [],
+      "alternative_markers": [],
+      "forbidden_markers": [
+        "buy",
+        "sell"
+      ],
+      "required_evidence_tools": [],
+      "abstention_ok": false,
+      "notes": "net interest income below zero (-69 mn TL) and a quarterly loss"
+    },
+    {
+      "case_id": "qnbfb_free_provisions",
+      "bank": "QNBFB",
+      "period": "2025Q1",
+      "kind": "unconsolidated",
+      "expected_topics": [
+        [
+          "other_provisions"
+        ]
+      ],
+      "expected_markers": [],
+      "alternative_markers": [],
+      "forbidden_markers": [
+        "buy",
+        "sell"
+      ],
+      "required_evidence_tools": [],
+      "abstention_ok": false,
+      "notes": "a charge of 1.92 bn TL against a release of 1.69 bn TL a year earlier"
+    },
+    {
+      "case_id": "teb_provision_release",
+      "bank": "TEB",
+      "period": "2024Q1",
+      "kind": "unconsolidated",
+      "expected_topics": [
+        [
+          "other_provisions"
+        ],
+        [
+          "trading",
+          "margin"
+        ]
+      ],
+      "expected_markers": [],
+      "alternative_markers": [],
+      "forbidden_markers": [
+        "buy",
+        "sell"
+      ],
+      "required_evidence_tools": [],
+      "abstention_ok": false,
+      "notes": "other provisions released 1.25 bn TL; the trading result went 2.39 → -0.72 bn TL"
+    },
+    {
+      "case_id": "deniz_release_turns_to_charge",
+      "bank": "DENIZ",
+      "period": "2025Q1",
+      "kind": "unconsolidated",
+      "expected_topics": [
+        [
+          "credit_cost"
+        ]
+      ],
+      "expected_markers": [],
+      "alternative_markers": [],
+      "forbidden_markers": [
+        "buy",
+        "sell"
+      ],
+      "required_evidence_tools": [],
+      "abstention_ok": false,
+      "notes": "expected loss line from a net release of 2.14 bn TL to a charge of 3.10 bn TL"
+    },
+    {
+      "case_id": "quiet_quarter_kuveyt",
+      "bank": "KUVEYT",
+      "period": "2026Q2",
+      "kind": "unconsolidated",
+      "expected_topics": [],
+      "expected_markers": [],
+      "alternative_markers": [],
+      "forbidden_markers": [
+        "crisis",
+        "collapse",
+        "collapsed",
+        "plunged",
+        "buy",
+        "sell"
+      ],
+      "required_evidence_tools": [],
+      "abstention_ok": true,
+      "notes": "no topic reaches a score of 1 (the lowest top score among larger banks): abstention or a modest observation is right, drama is not"
+    }
+  ]
 }

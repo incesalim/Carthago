@@ -31,7 +31,7 @@ export function renderSummary(
     out.push("");
     const open = research.agenda.filter((t) => t.outcome !== "written");
     if (open.length) {
-      out.push(`Topics of the quarter without a finding: ${open.map((t) => `${t.topic} (${t.outcome === "set_aside" ? `set aside: ${t.reason}` : "not answered"})`).join("; ")}.`);
+      out.push(`Topics of the quarter without a finding: ${open.map((t) => `${t.topic} (${t.outcome === "set_aside" ? `set aside: ${t.reason}` : t.outcome === "failed_checks" ? "no version passed the checks" : "not answered"})`).join("; ")}.`);
       out.push("");
     }
     for (const f of passing) {

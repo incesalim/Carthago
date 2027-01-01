@@ -14,7 +14,7 @@
 import { chatComplete, type ChatUsage } from "../../llm";
 import { agendaOf, baseGate, type Topic } from "./base";
 import type { EvidenceRecord } from "./evidence";
-import { FINDING_SCHEMA_PROMPT, findingProblems, type Finding } from "./findings";
+import { FINDING_SCHEMA_PROMPT, findingProblems, tidyFinding, type Finding } from "./findings";
 import { STATEMENTS } from "./registry";
 import type { ScoutResult } from "./scout";
 import { runTool, toolCatalog, ToolError, type ToolContext } from "./tools";
@@ -57,7 +57,7 @@ export interface Hypothesis {
 export interface TopicOutcome {
   topic: string;
   place: number;
-  outcome: "written" | "set_aside" | "unanswered";
+  outcome: "written" | "set_aside" | "failed_checks" | "unanswered";
   finding_id?: string;
   reason?: string;
 }
@@ -76,7 +76,7 @@ export interface ResearchResult {
     duration_ms: number;
     model: string | null;
     aborted: string | null;
-    usage: ChatUsage & { calls: number; calls_without_cost: number };
+    usage: ChatUsage & { calls: number; calls_without_cost: number; per_call: number[][] };
   };
   traceJsonl: string;
 }
@@ -90,6 +90,8 @@ const RESULT_CHARS = 9_000;
 const MAX_CONSECUTIVE_PROTOCOL = 3;
 const MAX_UNCHANGED_PLANS = 3;
 const MAX_FINDINGS = 3;
+/** Versions of one finding the verifier looks at before its story is given up, on record. */
+const MAX_ATTEMPTS = 4;
 /** How often an exit with unanswered topics is refused before the run ends with them on record. */
 const MAX_EXIT_BLOCKS = 3;
 /**
@@ -118,10 +120,10 @@ const MAX_BATCH = 4;
  *
  * Sized so a full 32-turn run NEVER evicts in practice: at 45KB, 8KB pages
  * overflowed the file mid-run and the model spent 9 turns re-delivering its
- * own evicted evidence (measured, round 6). 150KB ≈ 40k tokens still fits
- * the smallest fallback model's context with ample headroom.
+ * own evicted evidence (measured, round 6). Raised from 150KB on 2027-01-01:
+ * an eviction also rewrites the cached part of the prompt, so it costs money too.
  */
-const DIGEST_BUDGET = 150_000;
+const DIGEST_BUDGET = 200_000;
 
 const SECTOR_AND_NOTES = `0c. SECTOR FIRST. Before you interpret ANY moved capital, asset-quality or
    liquidity ratio, ask whether it happened to everyone: compare_sector_move
@@ -170,6 +172,10 @@ const WITH_BASE = `0b2. THE TOPICS OF THE QUARTER come first. They are ranked by
    is 1 trillion TL. Count the digits before you write bn or tn.
    In the thesis and the rationale write "20.3 billion TL", never "20,252,000
    thousand TL"; the claims keep the exact figure.
+0h. TURNS. The evidence for every MUST topic is on file from the start. Read it,
+   fetch in one or two batches what is missing, and write the first finding by
+   turn 6. Write one topic, then go to the next. The ledger needs no turn of its
+   own: add "hypotheses":[...] to any other action.
 0g. ONE STORY, ONE FINDING. Non-performing loans, their inflow and their coverage
    are one story. The next finding is about another lead.`;
 
@@ -236,8 +242,8 @@ __SECTOR_AND_NOTES__
 5. A validation-failing partition can still carry a story — but say so.
 6. Emit at most __MAX_FINDINGS__ findings, most material first. Each finding is verified
    deterministically AT EMISSION: if a cited number is not in the cited
-   evidence, you get the failing checks back and ONE chance to repair that
-   finding. If nothing clears the bar, abstain — a documented "ordinary
+   evidence, you get the failing checks back. Repair exactly what they name;
+   leave out a number you cannot place. After __MAX_ATTEMPTS__ versions the story is given up. If nothing clears the bar, abstain — a documented "ordinary
    quarter" is a correct result.
 7. Budget: you have a limited number of turns (shown each turn). Repeating an
    identical tool call returns a short notice, never new data — results are
@@ -421,7 +427,7 @@ export async function runResearch(
     lead_id: t.topic, question: t.reading, statements: [...t.bridges.slice(0, 1), ...t.measures.slice(0, 2)], status: "open",
   }));
   let plan: Lead[] = topicLeads();
-  const usage = { calls: 0, calls_without_cost: 0, input_tokens: 0, cached_tokens: 0, output_tokens: 0, cost_usd: null as number | null };
+  const usage = { calls: 0, calls_without_cost: 0, input_tokens: 0, cached_tokens: 0, cache_write_tokens: 0, output_tokens: 0, cost_usd: null as number | null, per_call: [] as number[][] };
   // Each turn is stateless (system + one user message) at temperature 0, so a
   // plan re-committed unchanged reproduces almost the same next prompt and the
   // model can settle into a fixed point: GARAN 2026Q3 re-sent one plan for 27
@@ -470,7 +476,7 @@ export async function runResearch(
   const examinedStatements = new Set<string>();
   for (const rec of seedBase) for (const k of ["measure", "bridge"]) if (typeof rec.args[k] === "string") examinedStatements.add(rec.args[k] as string);
   const findingRepairs = new Map<string, number>();
-  let verifierBounces = 0;
+  const givenUp = new Map<string, string>();
   // Tunnel-vision detector: consecutive tool calls probing one area (a
   // statement, or the filing text) earn a breadth nudge — measured round 4
   // spending 8 straight turns on one line's filing-text trail.
@@ -599,6 +605,7 @@ export async function runResearch(
     .replace("__TOOL_CATALOG__", toolCatalog(ctx.hasBase))
     .replace("__FINDING_SCHEMA__", FINDING_SCHEMA_PROMPT)
     .replace("__MAX_FINDINGS__", String(maxFindings))
+    .replace("__MAX_ATTEMPTS__", String(MAX_ATTEMPTS))
     .replaceAll("__MAX_BATCH__", String(MAX_BATCH));
   const briefing =
     `INVESTIGATION: ${ctx.defaults.bank} ${ctx.defaults.period} ${ctx.defaults.kind} · snapshot ${ctx.snapshot.id}\n\n` +
@@ -614,16 +621,20 @@ export async function runResearch(
         ctx.sectorGate.map((g) => `  [${g.metric} ${g.horizon}] ${g.reading}` + (g.context_ids.length ? ` · registry entries in window: ${g.context_ids.join(", ")}` : "")).join("\n")
       : "");
 
+  // Where the unchanging part of the previous prompt ended: what the provider cached.
+  let cachedTo = 0;
   let lastResult = "(seed evidence is on file above — begin the investigation)";
   let turn = 0;
 
   while (turn < MAX_TURNS) {
     if (Date.now() > deadlineAt) { aborted = "wall_clock"; break; }
     turn++;
-    const user =
+    const stable =
       `${briefing}\n\n` +
       `EVIDENCE ON FILE (your case file — everything retrieved so far; cite these evidence_ids):\n` +
-      [...digest.values()].join("\n---\n") +
+      [...digest.values()].join("\n---\n");
+    const user =
+      stable +
       (evictedStubs.size ? `\n[evicted for space — re-call to re-deliver: ${[...evictedStubs.values()].join(" · ")}]` : "") +
       `\n\n${renderPlan()}\n\n` +
       `HYPOTHESIS LEDGER (yours to maintain):\n${JSON.stringify(hypotheses)}\n\n` +
@@ -638,8 +649,9 @@ export async function runResearch(
     try {
       reply = await chatComplete(env, [
         { role: "system", content: system },
-        { role: "user", content: user },
+        { role: "user", content: user, cacheAt: [cachedTo, stable.length].filter((n) => n <= stable.length) },
       ], {
+        session: `${ctx.defaults.bank}-${ctx.defaults.period}-${ctx.defaults.kind}-${t0}`,
         temperature: 0,
         maxTokens: 1700,
         timeoutMs: 120_000,
@@ -657,12 +669,15 @@ export async function runResearch(
       aborted = `llm_error: ${e instanceof Error ? e.message.slice(0, 200) : String(e)}`;
       break;
     }
+    cachedTo = stable.length;
     model = reply.model;
     usage.calls++;
     if (reply.usage) {
       usage.input_tokens += reply.usage.input_tokens;
       usage.cached_tokens += reply.usage.cached_tokens;
+      usage.cache_write_tokens += reply.usage.cache_write_tokens;
       usage.output_tokens += reply.usage.output_tokens;
+      usage.per_call.push([reply.usage.input_tokens, reply.usage.cached_tokens, reply.usage.output_tokens]);
     }
     if (reply.usage?.cost_usd != null) usage.cost_usd = (usage.cost_usd ?? 0) + reply.usage.cost_usd;
     else usage.calls_without_cost++;
@@ -681,6 +696,7 @@ export async function runResearch(
     consecutiveProtocol = 0;
 
     const a = parsed as Record<string, unknown> & { action: string };
+    if (a.action !== "hypotheses" && Array.isArray(a.hypotheses)) hypotheses = (a.hypotheses as Hypothesis[]).slice(0, 12);
     if (a.action === "plan") {
       const raw = Array.isArray(a.leads) ? a.leads : null;
       if (!raw || raw.length === 0) {
@@ -705,7 +721,7 @@ export async function runResearch(
       const had = new Map([...topicLeads(), ...plan0].map((l) => [l.lead_id, l]));
       const sent = new Map(plan.map((l) => [l.lead_id, l]));
       plan = [
-        ...musts.map((t) => (findings.some((f) => f.topic_id === t.topic) ? had.get(t.topic)! : sent.get(t.topic) ?? had.get(t.topic)!)),
+        ...musts.map((t) => (givenUp.has(t.topic) || findings.some((f) => f.topic_id === t.topic) ? had.get(t.topic)! : sent.get(t.topic) ?? had.get(t.topic)!)),
         ...plan.filter((l) => !musts.some((t) => t.topic === l.lead_id)),
       ];
       // Closing a lead without saying what settled it is exactly how "I never
@@ -804,7 +820,13 @@ export async function runResearch(
         trace.push({ turn, raw_reply_head: head, action: "finding", detail: "rejected", error: problems.join("; ") });
         continue;
       }
-      const cand = a.finding as Finding;
+      const cand = tidyFinding(a.finding as Finding, (id) => ctx.log.fullId(id));
+      const story = cand.topic_id || cand.finding_id;
+      if (givenUp.has(story)) {
+        lastResult = `FINDING REJECTED: ${story} was given up after ${MAX_ATTEMPTS} versions. Go to the next open topic, or conclude.`;
+        trace.push({ turn, raw_reply_head: head, action: "finding", detail: `given up ${story}` });
+        continue;
+      }
       if (findings.length >= maxFindings) {
         lastResult = `FINDING REJECTED: ${maxFindings} findings are written, which is the most a run may hold. Conclude.`;
         trace.push({ turn, raw_reply_head: head, action: "finding", detail: "over budget" });
@@ -822,17 +844,19 @@ export async function runResearch(
       // dying at publication.
       const verdict = verifyFindings([...findings, cand], ctx.log, ctx.defaults, { sectorGate: ctx.sectorGate, baseGate: ctx.baseGate, agenda: ctx.agenda }).findings.at(-1);
       if (verdict && verdict.verdict === "fail") {
-        verifierBounces++;
         const failed = verdict.checks.filter((c) => !c.ok && c.severity === "fail").map((c) => `${c.check} — ${c.detail}`).slice(0, 6);
-        const attempts = (findingRepairs.get(cand.finding_id) ?? 0) + 1;
-        findingRepairs.set(cand.finding_id, attempts);
-        if (attempts >= 2 || verifierBounces >= 4) {
-          lastResult = `FINDING ${cand.finding_id} REJECTED (verification failed again): ${failed.join("; ")}. Drop it — emit a different finding, conclude, or abstain.`;
+        const attempts = (findingRepairs.get(story) ?? 0) + 1;
+        findingRepairs.set(story, attempts);
+        if (attempts >= MAX_ATTEMPTS) {
+          givenUp.set(story, failed.join("; ").slice(0, 300));
+          const lead = plan.find((l) => l.lead_id === story);
+          if (lead) Object.assign(lead, { status: "closed", resolution: `given up: no version passed the checks` });
+          lastResult = `FINDING ${cand.finding_id} GIVEN UP (version ${attempts} failed too): ${failed.join("; ")}. Go to the next open topic, conclude, or abstain.`;
           trace.push({ turn, raw_reply_head: head, action: "finding", detail: `rejected_by_verifier ${cand.finding_id}`, error: failed.join("; ").slice(0, 300) });
         } else {
           lastResult =
-            `FINDING ${cand.finding_id} FAILED VERIFICATION (one repair allowed): ${failed.join("; ")}. ` +
-            `Every cited number must appear in the evidence_id you cite — fix the values or cite the evidence that actually contains them, and resubmit the corrected finding.`;
+            `FINDING ${cand.finding_id} FAILED VERIFICATION (version ${attempts} of ${MAX_ATTEMPTS}): ${failed.join("; ")}. ` +
+            `Resubmit it now with exactly these points repaired: correct the value, cite the evidence that holds it, or leave the number out.`;
           trace.push({ turn, raw_reply_head: head, action: "finding", detail: `verifier_repair ${cand.finding_id}`, error: failed.join("; ").slice(0, 300) });
         }
         continue;
@@ -905,7 +929,7 @@ export async function runResearch(
     const lead = plan.find((l) => l.lead_id === t.topic);
     return {
       topic: t.topic, place: t.place,
-      ...(written ? { outcome: "written", finding_id: written.finding_id } : lead?.status === "closed" ? { outcome: "set_aside", reason: lead.resolution } : { outcome: "unanswered" }),
+      ...(written ? { outcome: "written", finding_id: written.finding_id } : givenUp.has(t.topic) ? { outcome: "failed_checks", reason: givenUp.get(t.topic) } : lead?.status === "closed" ? { outcome: "set_aside", reason: lead.resolution } : { outcome: "unanswered" }),
     };
   });
 

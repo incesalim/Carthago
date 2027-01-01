@@ -147,7 +147,7 @@ async function main(): Promise<number> {
         (u.cost_usd == null ? "cost not reported" : `$${u.cost_usd.toFixed(4)}${u.calls_without_cost ? ` and ${u.calls_without_cost} calls without a reported cost` : ""}`),
     );
     const count = (o: string) => research.agenda.filter((t) => t.outcome === o).length;
-    console.log(`topics that had to be answered: ${research.agenda.length} (written ${count("written")}, set aside ${count("set_aside")}, unanswered ${count("unanswered")})`);
+    console.log(`topics that had to be answered: ${research.agenda.length} (written ${count("written")}, set aside ${count("set_aside")}, failed the checks ${count("failed_checks")}, unanswered ${count("unanswered")})`);
     for (const t of research.agenda) keep(`  topic ${t.place} ${t.topic}: ${t.outcome}${t.finding_id ? ` ${t.finding_id}` : ""}${t.reason ? ` — ${t.reason.slice(0, 300)}` : ""}`);
     // One line per step, the findings and the abstain reason.
     for (const line of research.traceJsonl.trim().split("\n")) {

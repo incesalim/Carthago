@@ -76,6 +76,58 @@ function near(a: number, b: number): boolean {
   return Math.abs(a - b) <= Math.max(Math.abs(b) * NUM_TOL_REL, NUM_TOL_ABS);
 }
 
+/** Amounts are held in thousand TL; prose says "33.33 billion TL". */
+const SCALES: [RegExp, number][] = [[/^(trillion|tn|trn)$/i, 1e9], [/^(billion|bn)$/i, 1e6], [/^(million|mn|mln)$/i, 1e3], [/^thousand$/i, 1]];
+const PROSE_NUMBER_RE = /(-?\d+(?:\.(\d+))?)(?:[\s-]*(trillion|trn|tn|billion|bn|million|mln|mn|thousand|basis points?|bps?)\b)?/gi;
+
+/** Numbers the evidence carries inside its sentences, as they stand there. */
+function spokenNumbers(v: unknown, out: number[] = []): number[] {
+  if (typeof v === "string") collectNumbers(v, out);
+  else if (v && typeof v === "object") for (const x of Object.values(v)) spokenNumbers(x, out);
+  return out;
+}
+
+/**
+ * The numbers of a text that neither a claim nor the cited evidence holds.
+ * A number with a scale word is compared as the amount it stands for, to the
+ * precision it was written with: "33.33 billion TL" is 33,326,925 thousand TL,
+ * "35.33 billion TL" is nothing.
+ */
+export function untracedNumbers(text: string, claimed: number[], evidence: EvidenceRecord[]): string[] {
+  const held = [...claimed];
+  const spoken: number[] = [];
+  for (const e of evidence) { collectNumbers(e.data, held); spokenNumbers(e.data, spoken); }
+  const loose: string[] = [];
+  for (const m of text.replace(/,(?=\d)/g, "").matchAll(PROSE_NUMBER_RE)) {
+    const n = Math.abs(parseFloat(m[1]));
+    const word = m[3];
+    if (word && /^b(asis|p)/i.test(word)) {
+      if (!held.some((v) => near(n, Math.abs(v)) || Math.abs(n / 100 - Math.abs(v)) <= 0.0051)) loose.push(m[0]);
+      continue;
+    }
+    if (word) {
+      const scale = SCALES.find(([re]) => re.test(word))![1];
+      const rounding = 0.5 * 10 ** -(m[2]?.length ?? 0) * scale * 1.001;
+      const ok = held.some((v) => { const a = Math.abs(v); return Math.abs(n * scale - a) <= Math.max(rounding, a * NUM_TOL_REL); })
+        // A sentence or a page of the report may give the amount in its own words or in million TL.
+        || spoken.some((v) => near(n, Math.abs(v)) || Math.abs(n * scale - Math.abs(v) * 1e3) <= rounding);
+      if (!ok) loose.push(m[0]);
+      continue;
+    }
+    if (n < 3) continue; // ordinals and quarter counts
+    if (n >= 2020 && n <= 2030 && Number.isInteger(n)) continue;
+    if (!held.some((v) => near(n, Math.abs(v)) || (Math.abs(v) <= 2 && near(n, Math.abs(v) * 100)))) loose.push(m[1]);
+  }
+  return loose;
+}
+
+/** Where a number the cited evidence lacks does stand, so that a repair is one step. */
+function standsIn(value: number, log: EvidenceLog, bank: string): string {
+  if (Math.abs(value) < 1) return "";
+  const at = log.all().filter((e) => (!e.provenance.bank || e.provenance.bank === bank) && signedIn(value, collectNumbers(e.data)));
+  return at.length && at.length <= 4 ? ` — it stands in ${at.map((e) => `${e.evidence_id} (${e.tool})`).join(", ")}: cite that` : "";
+}
+
 const foldTr = (s: string) => s.replace(/İ/g, "I").replace(/ı/g, "i").toUpperCase();
 
 /** Row-objects inside evidence data whose identity matches the claim's row
@@ -219,7 +271,7 @@ export function verifyFindings(
         const m = evidenceMatch(c.value, evidence, (c.subject as ClaimSubject)?.row);
         if (m.tier === "none") {
           unsupported++;
-          push(`${tag}: value_in_evidence`, false, "fail", `${c.value} appears in NONE of the cited evidence`);
+          push(`${tag}: value_in_evidence`, false, "fail", `${c.value} appears in NONE of the cited evidence${standsIn(c.value, log, run.bank)}`);
         } else if (m.tier === "abs_only") {
           push(`${tag}: value_in_evidence`, false, "flag", `${c.value} matches only with the OPPOSITE sign — check the sign convention before publishing`);
         } else if (m.tier === "signed" && m.scopedAvailable) {
@@ -251,7 +303,7 @@ export function verifyFindings(
             (c.comparison.op === "eq" && near(c.value, rhs));
           push(`${tag}: comparison_direction`, opOk, "fail", `${c.value} ${c.comparison.op} ${rhs} is ${opOk}`);
           const rm = evidenceMatch(rhs, evidence);
-          if (rm.tier === "none") push(`${tag}: comparison_rhs_in_evidence`, false, "fail", `rhs ${rhs} not in cited evidence`);
+          if (rm.tier === "none") push(`${tag}: comparison_rhs_in_evidence`, false, "fail", `rhs ${rhs} not in cited evidence${standsIn(rhs, log, run.bank)}`);
           else if (rm.tier === "abs_only") push(`${tag}: comparison_rhs_in_evidence`, false, "flag", `rhs ${rhs} matches only with the opposite sign`);
           else push(`${tag}: comparison_rhs_in_evidence`, true, "fail", "rhs found");
           const key = `${c.subject.bank}|${c.subject.period}|${c.subject.kind}|${c.subject.metric ?? c.subject.row ?? ""}`;
@@ -266,9 +318,10 @@ export function verifyFindings(
         const { from_value, to_value, delta } = c.change;
         const foots = near(from_value + delta, to_value);
         push(`${tag}: change_arithmetic`, foots, "fail", `${from_value} + ${delta} ${foots ? "=" : "≠"} ${to_value}`);
-        const endpoints = numberInEvidence(from_value, evidence) && numberInEvidence(to_value, evidence);
+        const absent = [from_value, to_value].filter((n) => !numberInEvidence(n, evidence));
+        const endpoints = absent.length === 0;
         if (!endpoints) unsupported++;
-        push(`${tag}: change_endpoints_in_evidence`, endpoints, "fail", endpoints ? "both endpoints found" : "an endpoint is not in cited evidence");
+        push(`${tag}: change_endpoints_in_evidence`, endpoints, "fail", endpoints ? "both endpoints found" : absent.map((n) => `${n} is not in the cited evidence${standsIn(n, log, run.bank)}`).join("; "));
       }
 
       /* C6 — derivation inputs are evidenced. */
@@ -287,15 +340,7 @@ export function verifyFindings(
         ...(c.change ? [c.change.from_value, c.change.to_value, c.change.delta] : []),
         ...(c.derivation?.inputs ?? []),
       ]);
-      const loose: number[] = [];
-      for (const m of text.replace(/,/g, "").matchAll(/-?\d+(?:\.\d+)?/g)) {
-        const n = parseFloat(m[0]);
-        if (!Number.isFinite(n)) continue;
-        if (Math.abs(n) < 3) continue; // ordinals and years-of-quarters noise
-        if (/^\d{4}Q\d$/.test(m[0]) || (n >= 2020 && n <= 2030 && Number.isInteger(n))) continue;
-        const ok = claimed.some((v) => near(n, v) || near(n, -v)) || numberInEvidence(n, allEvidenceNumbers);
-        if (!ok) loose.push(n);
-      }
+      const loose = untracedNumbers(text, claimed, allEvidenceNumbers);
       if (loose.length) unsupported += loose.length;
       push("thesis_numbers_traced", loose.length === 0, "fail", loose.length ? `numbers with no claim/evidence: ${loose.join(", ")}` : "all traced");
     }

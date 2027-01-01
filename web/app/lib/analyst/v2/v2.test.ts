@@ -673,6 +673,19 @@ describe("research loop — the topics of the quarter have to be answered", () =
     ]);
   });
 
+  it("gives a topic up after four versions that fail the checks, and says so", async () => {
+    const { runResearch } = await import("./loop");
+    const c = { ...(await ctx()), agenda: [topic("margin", 1)] };
+    const eid = evidenceId("get_statement_rows", { bank: "TESTBK", period: "2026Q1", kind: "unconsolidated", statement: "equity_change", period_type: "current" }, c.snapshot.id);
+    const wrong = answer("F1", "margin", "The margin fell.", eid, -9999);
+    llmScript.calls.length = 0;
+    llmScript.replies = [JSON.stringify({ action: "tool", tool: "get_statement_rows", args: { statement: "equity_change" } }), wrong, wrong, wrong, wrong, wrong, conclude];
+    const res = await runResearch(c, scout, {});
+    expect(llmScript.calls[5].user).toContain("GIVEN UP");
+    expect(llmScript.calls[6].user).toContain("was given up after 4 versions");
+    expect(res.agenda).toMatchObject([{ topic: "margin", outcome: "failed_checks" }]);
+  });
+
   it("the largest effect comes first whatever order the findings were written in, and a topic is told once", async () => {
     const { runResearch } = await import("./loop");
     const c = await ctx();
@@ -950,6 +963,37 @@ describe("research loop — parallel tool calls", () => {
     const res = await runResearch(c, scout, {});
     expect(llmScript.calls[1].user).not.toContain("queries all probed");
     expect(res.abstained).toBe(true);
+  });
+});
+
+describe("what a finding may leave to the harness", () => {
+  const record = (id: string, data: unknown) => ({ evidence_id: id, data, tool: "get_statement_rows", args: {}, provenance: { bank: "B" } }) as never;
+
+  it("reads an amount with its scale word, to the precision it was written with", async () => {
+    const { untracedNumbers } = await import("./verifier");
+    const ev = [record("E1", { rows: [{ amount: 33326925, ratio: 44.03, share: 2.89, note: "31.3 billion TL" }] })];
+    expect(untracedNumbers("33.33 billion TL, 33.3 bn, 33 billion, 33,326.9 million TL, 44.03%, 289 basis points, 31.3 billion, in 2026", [], ev)).toEqual([]);
+    expect(untracedNumbers("35.33 billion TL", [], ev)).toEqual(["35.33 billion"]);
+    // Small amounts used to pass unread as if they were ordinals.
+    expect(untracedNumbers("a loss of 1.4 billion TL", [], ev)).toEqual(["1.4 billion"]);
+    expect(untracedNumbers("a loss of 1.4 billion TL", [1402000], ev)).toEqual([]);
+  });
+
+  it("completes an evidence id only where one record fits, and a difference only from its two ends", async () => {
+    const { tidyFinding } = await import("./findings");
+    const log = new EvidenceLog();
+    for (const id of ["E6847138f", "E11111111", "E11111112"]) log.add(record(id, {}));
+    expect([log.fullId("E6847138"), log.fullId("E1111111"), log.fullId("E684")]).toEqual(["E6847138f", "E1111111", "E684"]);
+    const f = tidyFinding({ claims: [{ evidence_ids: ["E6847138"], change: { from_value: 4.51, to_value: 1.62 } }] } as never, (id) => log.fullId(id));
+    expect(f.claims[0]).toMatchObject({ evidence_ids: ["E6847138f"], change: { delta: -2.89 } });
+  });
+
+  it("marks the unchanging part of a prompt only for a provider that caches by marks", async () => {
+    const { wireMessage } = await vi.importActual<typeof import("../../llm")>("../../llm");
+    const m = { role: "user" as const, content: "stable|new|rest", cacheAt: [0, 7, 11] };
+    expect(wireMessage(m)).toEqual({ role: "user", content: m.content });
+    const blocks = wireMessage(m, true).content as { text: string; prompt_cache_breakpoint?: unknown }[];
+    expect(blocks.map((b) => [b.text, !!b.prompt_cache_breakpoint])).toEqual([["stable|", true], ["new|", true], ["rest", false]]);
   });
 });
 

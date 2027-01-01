@@ -115,6 +115,11 @@ def score_case(case: dict, run_dir: Path) -> dict:
         else:
             problems.append(f"no finding on any of {group}")
 
+    agenda_p = run_dir / f"agenda_{tag}.json"
+    for t in json.loads(agenda_p.read_text(encoding="utf-8")) if agenda_p.exists() else []:
+        if t["outcome"] in ("unanswered", "failed_checks"):
+            problems.append(f"topic of the quarter left without an answer: {t['topic']} ({t['outcome']})")
+
     abstained = not verified
     if abstained and not case.get("abstention_ok", False) and case.get("expected_markers"):
         problems.append("abstained where a material finding was expected")

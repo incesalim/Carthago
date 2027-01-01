@@ -70,6 +70,9 @@ import type { StringEnv } from "./cf-env";
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
   content: string;
+  /** Character offsets in `content` where text ends that the next call will
+   *  send again unchanged. Only providers with `promptCache` are told. */
+  cacheAt?: number[];
 }
 
 interface Provider {
@@ -85,6 +88,21 @@ interface Provider {
    *  `providerOrder`. Lets a lane opt into a provider without changing the
    *  bot's tuned chain. */
   optIn?: boolean;
+  /** Takes `prompt_cache_breakpoint` marks (OpenAI models from GPT-5.6 on). */
+  promptCache?: boolean;
+}
+
+/** A message as the provider takes it: split at its cache marks where those are understood. */
+export function wireMessage(m: ChatMessage, promptCache?: boolean): { role: string; content: unknown } {
+  const marks = promptCache ? (m.cacheAt ?? []).filter((n) => n > 0 && n <= m.content.length) : [];
+  if (!marks.length) return { role: m.role, content: m.content };
+  const ends = [...new Set(marks)].sort((a, b) => a - b);
+  const blocks: Record<string, unknown>[] = ends.map((end, i) => ({
+    type: "text", text: m.content.slice(i ? ends[i - 1] : 0, end), prompt_cache_breakpoint: { mode: "explicit" },
+  }));
+  const rest = m.content.slice(ends[ends.length - 1]);
+  if (rest) blocks.push({ type: "text", text: rest });
+  return { role: m.role, content: blocks };
 }
 
 // Ordered fallback chain. Each is OpenAI-compatible (`/chat/completions`).
@@ -155,12 +173,13 @@ const PROVIDERS: Provider[] = [
   // OPT-IN. Was the V2 research-loop lead until 2026-08-17, when deepseek-flash
   // took every lane's primary slot; it now sits SECOND in that loop's explicit
   // providerOrder and is unreachable by default. Kept, not deleted: its 1.05M
-  // context is the only thing here that absorbs a full 150KB case file without
+  // context is the only thing here that absorbs a full case file without
   // truncation pressure, which is what the V2 acceptance run was measured on.
   // Slug VERIFIED
   // against the OpenRouter models API before wiring — the guessed-slug 404 is
-  // a once-only lesson. 1.05M context, $0.10/M in $0.60/M out; no upstream
-  // pin (OpenAI models route through one provider).
+  // a once-only lesson. 1.05M context; list price on 2027-01-01 $0.20/M in,
+  // $0.02/M read from the cache, $0.25/M written to it, $1.20/M out. Without
+  // cache marks half of a research run's input was billed in full.
   {
     name: "openrouter/gpt-5.6-luna-pro",
     base: "https://openrouter.ai/api/v1",
@@ -169,6 +188,7 @@ const PROVIDERS: Provider[] = [
     headers: { "HTTP-Referer": "https://carthago.app", "X-Title": "carthago" },
     params: { seed: 1729 },
     optIn: true,
+    promptCache: true,
   },
 ];
 
@@ -200,6 +220,7 @@ export function llmConfigured(env: StringEnv): boolean {
 export interface ChatUsage {
   input_tokens: number;
   cached_tokens: number;
+  cache_write_tokens: number;
   output_tokens: number;
   cost_usd: number | null;
 }
@@ -214,6 +235,8 @@ interface ChatOpts {
   temperature?: number;
   maxTokens?: number;
   timeoutMs?: number;
+  /** One name for all calls of a conversation, so that its cache is found again. */
+  session?: string;
   /** Absolute wall-clock cutoff (Date.now() ms) for this whole call, retries
    *  and fallbacks included. Without it the chain can walk every provider and
    *  every retry pass, which is far longer than any single `timeoutMs` — and
@@ -256,7 +279,9 @@ async function callProvider(
         model: p.model,
         temperature: opts.temperature ?? 0,
         max_tokens: opts.maxTokens ?? 1024,
-        messages,
+        messages: messages.map((m) => wireMessage(m, p.promptCache)),
+        // Keeps a conversation on the upstream that holds its cache.
+        ...(p.promptCache && opts.session ? { session_id: opts.session } : {}),
         ...p.params,
       }),
       signal: ctrl.signal,
@@ -267,7 +292,7 @@ async function callProvider(
     }
     const data = (await r.json()) as {
       choices?: { message?: { content?: string } }[];
-      usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number; prompt_tokens_details?: { cached_tokens?: number } };
+      usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number; prompt_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number } };
     };
     const u = data.usage;
     return {
@@ -275,6 +300,7 @@ async function callProvider(
       usage: u && {
         input_tokens: u.prompt_tokens ?? 0,
         cached_tokens: u.prompt_tokens_details?.cached_tokens ?? 0,
+        cache_write_tokens: u.prompt_tokens_details?.cache_write_tokens ?? 0,
         output_tokens: u.completion_tokens ?? 0,
         cost_usd: typeof u.cost === "number" ? u.cost : null,
       },
