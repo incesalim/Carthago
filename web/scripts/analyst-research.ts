@@ -144,8 +144,11 @@ async function main(): Promise<number> {
     for (const l of research.plan) {
       console.log(`  lead ${l.lead_id} [${l.status}] ${l.question.slice(0, 160)}${l.resolution ? ` → ${l.resolution.slice(0, 160)}` : ""}`);
     }
-    for (const f of research.findings as { finding_id: string; thesis: string; confidence?: string }[]) {
-      console.log(`  finding ${f.finding_id} (${f.confidence ?? "?"}): ${f.thesis.slice(0, 500)}`);
+    for (const f of research.findings) {
+      console.log(`  finding ${f.finding_id} (${f.confidence ?? "?"}): ${f.thesis.slice(0, 900)}`);
+      console.log(`    why it matters: ${f.materiality_rationale.slice(0, 500)}`);
+      for (const c of f.claims) console.log(`    ${c.claim_kind} ${c.subject.period} ${c.subject.metric ?? c.subject.row ?? "?"}: ${JSON.stringify(c.change ?? c.comparison ?? c.derivation ?? {})} value=${c.value ?? "-"}`);
+      for (const c of f.caveats ?? []) console.log(`    caveat: ${String(c).slice(0, 300)}`);
     }
     if (research.abstain_reason) console.log(`abstain reason: ${research.abstain_reason.slice(0, 600)}`);
     const failed = verification.findings.filter((f: { verdict: string }) => f.verdict === "fail").length;

@@ -140,7 +140,13 @@ const WITH_BASE = `0c. START FROM THE BASE. scan_measures is already on file: ab
    another report. read = seen once: you may use it, but say it is not
    confirmed. Withheld or missing = UNKNOWN: say so, never estimate it. The
    parts of explain_change are arithmetic, not causes: a cause needs the table
-   or the text that shows it.`;
+   or the text that shows it.
+0e. WHAT A FINDING SAYS. "Above the median" is a description, not a finding.
+   Say what changed and by how much, how much of it most banks shared, which
+   part of the bridge or which printed line carries it, and what it is worth
+   in TL or in points. One finding per lead that held, each with its own claims.
+0f. SCALE. Amounts are THOUSAND TL: 1,000,000 is 1 billion TL and 1,000,000,000
+   is 1 trillion TL. Count the digits before you write bn or tn.`;
 
 const SYSTEM = `You are a bank research analyst investigating ONE bank, ONE quarter, ONE
 consolidation basis, over audited-filing data that has already been extracted
@@ -166,8 +172,7 @@ METHOD — this is an investigation, not a report:
    section of each turn — you NEVER need to re-fetch anything. A repeated
    identical call returns only a pointer to the file. If an entry was
    evicted for space, re-calling the tool re-delivers it.
-0b. PLAN FIRST. Your FIRST action is "plan": 2–5 leads drawn from the scout
-   candidates, each naming the statements, themes or measures where its counterparts would show.
+0b. PLAN FIRST. Your FIRST action is "plan": 2–5 leads drawn from __LEAD_SOURCE__, each naming the statements, themes or measures where its counterparts would show.
    Decide what is worth checking BEFORE you start pulling data — chosen up
    front, the leads compete with each other on materiality; chosen one query
    at a time, whatever you just read always looks like the most interesting
@@ -178,7 +183,7 @@ METHOD — this is an investigation, not a report:
    An open lead you never examined is not an unresolved hypothesis, it is
    unfinished work.
 __SECTOR_AND_NOTES__
-1. Start from the scout candidates, but they are LEADS, not conclusions.
+1. Start from __LEAD_SOURCE__, but they are LEADS, not conclusions.
    Work BREADTH-FIRST: a real economic event leaves matching fingerprints in
    MORE THAN ONE statement (P&L ↔ balance sheet ↔ equity ↔ notes), so before
    going deep on any single line, rank movements on the major statements and
@@ -335,6 +340,25 @@ export function researchChain(lead: string | undefined): string[] {
   return [l, ...RESEARCH_CHAIN.filter((p) => p !== l)];
 }
 
+/**
+ * The scout's lines as the briefing carries them. With the base attached the
+ * ratios come from there, so the scout only adds single statement lines: at
+ * most three per statement, and not the year's opening equity, which "moves"
+ * every quarter because it restates the last year end.
+ */
+export function scoutLines(scout: ScoutResult, hasBase?: boolean): ScoutResult["candidates"] {
+  if (!hasBase) return scout.candidates.slice(0, 28);
+  const taken = new Map<string, number>();
+  return scout.candidates
+    .filter((c) => {
+      if (c.statement === "equity_change" && /beginning of|dönem başı/i.test(c.row ?? "")) return false;
+      const key = c.statement ?? c.source;
+      taken.set(key, (taken.get(key) ?? 0) + 1);
+      return (taken.get(key) ?? 0) <= 3;
+    })
+    .slice(0, 12);
+}
+
 export async function runResearch(
   ctx: ToolContext,
   scout: ScoutResult,
@@ -371,6 +395,9 @@ export async function runResearch(
   // bounce; holding it there forever is the harness starving the model again,
   // and an agent that cannot leave is worse than one that leaves early.
   let exitBlocked = false;
+  // Same rule for work that held but was never written down: the first GARAN run
+  // on the base closed four leads as supported and emitted one finding.
+  let unwrittenRaised = false;
   let hypotheses: Hypothesis[] = [];
   let abstained = false;
   let abstainReason: string | null = null;
@@ -520,6 +547,7 @@ export async function runResearch(
   };
 
   const system = SYSTEM
+    .replaceAll("__LEAD_SOURCE__", ctx.hasBase ? "the base scan (unusual ratios and moves) and the scout candidates" : "the scout candidates")
     .replace("__SECTOR_AND_NOTES__", ctx.hasBase ? WITH_BASE : SECTOR_AND_NOTES)
     .replace("__TOOL_CATALOG__", toolCatalog(ctx.hasBase))
     .replace("__FINDING_SCHEMA__", FINDING_SCHEMA_PROMPT)
@@ -527,7 +555,7 @@ export async function runResearch(
   const briefing =
     `INVESTIGATION: ${ctx.defaults.bank} ${ctx.defaults.period} ${ctx.defaults.kind} · snapshot ${ctx.snapshot.id}\n\n` +
     `SCOUT — ranked movements (leads, not conclusions; scores are surprise-weighted):\n` +
-    scout.candidates.slice(0, ctx.hasBase ? 14 : 28).map((c) => `  [${c.score}] ${c.source} ${c.statement ?? ""} ${c.row ?? c.metric ?? ""} — ${c.description} :: ${JSON.stringify(c.values)}`).join("\n") +
+    scoutLines(scout, ctx.hasBase).map((c) => `  [${c.score}] ${c.source} ${c.statement ?? ""} ${c.row ?? c.metric ?? ""} — ${c.description} :: ${JSON.stringify(c.values)}`).join("\n") +
     (ctx.sectorGate?.length
       ? `\n\nSECTOR-WIDE MOVES — this bank moved WITH the fleet on these; any finding about them must cite compare_sector_move (and get_context_registry where a rule change is listed) and explain the sector effect before the bank-specific residual:\n` +
         ctx.sectorGate.map((g) => `  [${g.metric} ${g.horizon}] ${g.reading}` + (g.context_ids.length ? ` · registry entries in window: ${g.context_ids.join(", ")}` : "")).join("\n")
@@ -743,6 +771,17 @@ export async function runResearch(
           `Test them, or re-issue "plan" closing each with a resolution. ` +
           `"Looked, nothing there" is a valid resolution — leaving it open is not.`;
         trace.push({ turn, raw_reply_head: head, action: a.action, detail: `blocked — ${stillOpen.length} open leads` });
+        continue;
+      }
+      const held = hypotheses.filter((h) => h.status === "supported" && h.materiality !== "low").length;
+      const room = Math.min(held, 3) - findings.length;
+      if (room > 0 && !unwrittenRaised && turn < MAX_TURNS - 3) {
+        unwrittenRaised = true;
+        lastResult =
+          `BEFORE YOU ${a.action.toUpperCase()} — your ledger holds ${held} supported hypotheses and you have emitted ${findings.length} finding(s). ` +
+          `Emit a finding for each supported one that matters to a reader, or set its materiality to "low" in the ledger. ` +
+          `If none of the rest is worth a reader's time, ${a.action} again.`;
+        trace.push({ turn, raw_reply_head: head, action: a.action, detail: `asked — ${held} supported, ${findings.length} written` });
         continue;
       }
       if (a.action === "abstain") {
