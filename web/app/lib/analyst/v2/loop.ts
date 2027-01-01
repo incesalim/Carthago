@@ -85,6 +85,8 @@ export interface ResearchResult {
 // model spent every turn productively (18 distinct queries, zero repeats)
 // and hit the budget mid-synthesis — turns, not discipline, were binding.
 const MAX_TURNS = 32;
+/** Dollars per million tokens of the lead model, 2027-01-01. */
+const LIST_USD = { input: 0.2, output: 1.2 };
 const WALL_MS = 14 * 60_000;
 const RESULT_CHARS = 9_000;
 const MAX_CONSECUTIVE_PROTOCOL = 3;
@@ -626,7 +628,13 @@ export async function runResearch(
   let lastResult = "(seed evidence is on file above — begin the investigation)";
   let turn = 0;
 
+  // ANALYST_MAX_USD: stop before the call that could cross it. A call whose cost
+  // the provider does not report counts at list price, never as free.
+  const maxUsd = Number(env.ANALYST_MAX_USD) || Infinity;
+  let spent = 0, dearest = 0;
+
   while (turn < MAX_TURNS) {
+    if (spent + dearest > maxUsd) { aborted = "spending_cap"; break; }
     if (Date.now() > deadlineAt) { aborted = "wall_clock"; break; }
     turn++;
     const stable =
@@ -679,6 +687,10 @@ export async function runResearch(
       usage.output_tokens += reply.usage.output_tokens;
       usage.per_call.push([reply.usage.input_tokens, reply.usage.cached_tokens, reply.usage.output_tokens]);
     }
+    const u = reply.usage;
+    const cost = u?.cost_usd ?? ((u?.input_tokens ?? 120_000) * LIST_USD.input + (u?.output_tokens ?? 5_000) * LIST_USD.output) / 1e6;
+    spent += cost;
+    dearest = Math.max(dearest, cost);
     if (reply.usage?.cost_usd != null) usage.cost_usd = (usage.cost_usd ?? 0) + reply.usage.cost_usd;
     else usage.calls_without_cost++;
 

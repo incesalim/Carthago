@@ -11,6 +11,7 @@ name: Analyst V2 research
 # before it reaches either (scripts/analyst/seal.py); the log shows counts only.
 #
 # ARTIFACT-ONLY, evaluation phase:
+#   - No model spending unless max_usd names an amount; the run stops at it.
 #   - No D1 writes of any kind.
 #   - No schedule — manual dispatch only; nothing publishes automatically.
 #   - V1 (analyst-daily.yml) stays intact as the regression baseline.
@@ -46,10 +47,10 @@ on:
         type: choice
         options: ["", "openrouter/deepseek-v4-flash", "cerebras/gpt-oss-120b", "groq/openai/gpt-oss-120b"]
         default: ""
-      scout_only:
-        description: "Run only the deterministic scout (no LLM)."
-        type: boolean
-        default: false
+      max_usd:
+        description: "The most this whole run may spend on the model, in dollars, shared out over its banks and repeats. 0 = no model, only the deterministic half."
+        type: string
+        default: "0"
       base_only:
         description: "Only build the analyst's base over every bank and quarter and print its checks (no LLM)."
         type: boolean
@@ -82,6 +83,8 @@ jobs:
           KIND: ${{ inputs.kind }}
           CASES: ${{ inputs.cases }}
           BASE_ONLY: ${{ inputs.base_only }}
+          REPEAT: ${{ inputs.repeat }}
+          MAX_USD: ${{ inputs.max_usd }}
         run: python scripts/analyst/eval_research.py --units >> "$GITHUB_OUTPUT"
 
   research:
@@ -187,7 +190,8 @@ jobs:
           PERIOD: ${{ matrix.unit.period }}
           KIND: ${{ matrix.unit.kind }}
           REPEAT: ${{ inputs.repeat }}
-          MODE: ${{ inputs.scout_only && '--scout' || '--research' }}
+          MODE: ${{ matrix.unit.usd > 0 && '--research' || '--scout' }}
+          ANALYST_MAX_USD: ${{ matrix.unit.usd }}
           ANALYST_RESEARCH_LEAD: ${{ inputs.lead_model }}
         run: |
           for i in $(seq 1 "$REPEAT"); do
@@ -197,7 +201,7 @@ jobs:
           done
 
       - name: Score against the evaluation case
-        if: ${{ matrix.unit.case && !inputs.scout_only && !inputs.base_only }}
+        if: ${{ matrix.unit.case && matrix.unit.usd > 0 && !inputs.base_only }}
         env:
           CASE: ${{ matrix.unit.case }}
         run: python scripts/analyst/eval_research.py --dir data/research --case "$CASE" --out data/research/score.json

@@ -19,10 +19,20 @@ def test_the_corpus_names_real_topics_and_makes_valid_jobs():
         ev.units({"BANKS": "GARAN;rm", "PERIOD": "2026Q3", "KIND": "unconsolidated"})
 
 
-def write_run(folder, findings, verdicts):
+def test_no_model_money_is_spent_unless_an_amount_is_named():
+    env = {"BANKS": "GARAN,AKBNK", "PERIOD": "2026Q3", "KIND": "unconsolidated", "REPEAT": "2"}
+    assert [u["usd"] for u in ev.units(env)] == [0, 0]
+    assert [u["usd"] for u in ev.units({**env, "MAX_USD": "1"})] == [0.25, 0.25]
+    for bad in ("200", "-1", "1e3", "$2"):
+        with pytest.raises(SystemExit):
+            ev.units({**env, "MAX_USD": bad})
+
+
+def write_run(folder, findings, verdicts, outcome=()):
     folder.mkdir()
     (folder / "findings_GARAN_2026Q3_unconsolidated.json").write_text(json.dumps(findings), encoding="utf-8")
     (folder / "verification_GARAN_2026Q3_unconsolidated.json").write_text(json.dumps({"findings": verdicts, "summary": {}}), encoding="utf-8")
+    (folder / "agenda_GARAN_2026Q3_unconsolidated.json").write_text(json.dumps({"topics": [], "outcome": outcome}), encoding="utf-8")
 
 
 def test_runs_are_scored_on_their_topics_and_on_leading_with_the_same_one(tmp_path):
@@ -35,3 +45,6 @@ def test_runs_are_scored_on_their_topics_and_on_leading_with_the_same_one(tmp_pa
     s = ev.score_runs(case, tmp_path)
     assert (s["ran"], s["passed"], s["same_lead"]) == (3, 2, False)
     assert (s["topics_in_every_run"], s["topics_in_any_run"]) == (1, 2)
+    (tmp_path / "open").mkdir()
+    write_run(tmp_path / "open" / "run1", [margin], passed[:1], [{"topic": "capital", "outcome": "unanswered"}])
+    assert "capital" in ev.score_runs(case, tmp_path / "open")["runs"][0]["problems"][0]

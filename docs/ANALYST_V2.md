@@ -59,7 +59,7 @@ flowchart TD
 
 ## The tool contract
 
-Nineteen tools with the analyst's base attached, sixteen without it
+Twenty tools with the analyst's base attached, sixteen without it
 (`web/app/lib/analyst/v2/base.ts` and `tools.ts`), all read-only, all
 parameter-bound, all allowlisted through the statement registry
 (`registry.ts` — every table, column, row identity and reading caveat; the
@@ -74,7 +74,8 @@ get_existing_signals · get_management_commentary ·
 get_regulatory_or_macro_context`
 
 **The base (2027-01-01).** `analyst-research.yml` builds [the analyst's base](ANALYST_BASE.md)
-before the loop starts, and seven tools read it and the report tables under it:
+before the loop starts, and eight tools read it and the report tables under it:
+`get_topics` (the quarter's topics, ranked, with the effect behind each) ·
 `scan_measures` (138 ratios of the bank beside all others, the unusual ones first) ·
 `compare_measure` (one ratio at every bank, sector-wide or not, the rule changes that bear on it, the inputs with pages) ·
 `get_measure_history` · `explain_change` (a change split into parts that add up) ·
@@ -121,6 +122,16 @@ The registry deliberately exposes what V1 curated away — most importantly the
 complete `equity_change` matrix (all fourteen component columns per movement
 row), plus OCI and cash flow whole.
 
+## The topics of the quarter
+
+Which story a note led with used to depend on the run: one Albaraka 2026Q3 run left out the fall of the margin from 4.51% to 1.62%. Since 2027-01-01 the base
+ranks the quarter's [topics](ANALYST_BASE.md#topics-of-the-quarter) by their effect on return on equity and on the CET1 ratio, and the loop is bound to them:
+
+- Every topic marked `must` (at most three) is a lead from the first turn, with its comparison and its bridge on file. A plan cannot drop it.
+- It ends as a finding with that `topic_id` or as a lead closed with a reason. The exit is refused three times while one is open. What stays open is on record in `agenda_<tag>.json`: `written`, `set_aside`, `failed_checks` or `unanswered`.
+- One finding per topic, and findings are printed in the order of the effect, whatever order they were written in. One more may be the analyst's own discovery.
+- The verifier checks that a finding filed under a topic speaks about it and cites its ratio or bridge.
+
 ## The findings model
 
 Everything verifiable is a **Claim**:
@@ -155,7 +166,9 @@ Deterministic, per finding (`verifier.ts`):
 | comparison rhs-in-evidence | a fabricated comparator |
 | change arithmetic | from + delta ≠ to |
 | derivation inputs | computed figures with unevidenced inputs |
-| thesis number tracing | prose numbers with no claim behind them |
+| thesis number tracing | prose numbers with no claim behind them; "33.33 billion TL" is read as the amount it stands for, to the precision it was written with |
+| direction of words | "fell from 1.62 to 4.51" |
+| answers its topic | a finding filed under a topic it does not speak about |
 | causal-language policy | "because/driven by" without a reconciliation or derivation claim (fails an observed_fact) |
 | forecast policy | forward-looking language outside a labelled scenario; scenarios need disclosed assumptions |
 | failed-partition caveat | using a validation-failing partition without saying so |
@@ -164,7 +177,7 @@ Deterministic, per finding (`verifier.ts`):
 | sector first (S2) | the same over the base's 138 ratios: a finding on a ratio that moved with most banks must cite `compare_measure` for it |
 | own row | a number that is in the cited evidence, but under another bank, quarter or ratio |
 
-All sixteen are pinned by regression tests, including the five error classes
+All eighteen are pinned by regression tests, including the five error classes
 the V1 guard provably passed. Verdicts: pass / flag / fail; the renderer
 prints survivors only; the UI's strongest permitted wording is **"automated
 checks passed"** — the verifier proves structure and association, not truth.
@@ -179,7 +192,7 @@ abstention. A plan re-committed unchanged with no tool call in between gets a "P
 naming a concrete next call; three unchanged in a row abort (`plan_stall`) —
 each turn is stateless at temperature 0, so an unchanged plan is a fixed
 point (GARAN 2026Q3, 2026-12-20: 27 identical plans, no tool call). Budgets: 32 turns, 14 minutes wall-clock, 9KB per rendered
-result, ≤3 findings, 4 tool calls per turn. **Abstention is a first-class
+result, ≤3 findings (one more than the topics that must be answered, if that is more), 4 tool calls per turn. **Abstention is a first-class
 success** — "ordinary quarter, here is what was checked."
 
 Seven mechanisms exist because a five-round measured arc on the Albaraka
@@ -191,11 +204,10 @@ way — the last two were added 2026-08-17 against the same measured record:
   re-calling after eviction re-delivers). A last-result-only loop was
   measured driving the model to re-fetch one table 16 turns straight —
   it re-asked because the data had genuinely left its context. The budget is
-  **150KB** (`DIGEST_BUDGET`), sized so a full 32-turn run never evicts in
-  practice: at the original 45KB, 8KB pages overflowed the file mid-run and
-  the model spent 9 turns re-delivering its own evicted evidence (measured,
-  round 6). 150KB ≈ 40k tokens still fits the smallest fallback model's
-  context with headroom.
+  **200KB** (`DIGEST_BUDGET`; 45KB, then 150KB before), sized so a full run never
+  evicts in practice: at 45KB the model spent 9 turns re-delivering its own
+  evicted evidence (measured, round 6), and an eviction also rewrites the cached
+  part of the prompt, which is billed in full again.
 - **Tablified results.** Row arrays render as pipe-tables (`∅` = null =
   not-disclosed, one nesting level flattened), so a 14-column equity matrix
   that overflowed the old window as verbose JSON now arrives whole. Stored
@@ -205,7 +217,7 @@ way — the last two were added 2026-08-17 against the same measured record:
   spellings of the same query no longer mint two ids.
 - **Emission-time verification.** Every finding runs through the full
   deterministic verifier the moment it is emitted; a failing finding bounces
-  back with its named checks and ONE repair chance (global cap 4 bounces).
+  back with its named checks, and where the missing number does stand. Four versions of one story, then it is given up, on record.
   Measured: a finding carrying right numbers with a wrong evidence pointer —
   dead at publication in round 1 — becomes a one-turn fix.
 - **Breadth pressure.** The method prompt teaches counterpart-fingerprint
@@ -241,7 +253,7 @@ The hypothesis ledger (id, statement, status, materiality, confidence,
 supporting/counter evidence ids, open questions) is the model's to maintain
 and is persisted whole.
 
-Model chain: `gpt-5.6-luna-pro` (paid, 1.05M context, $0.10/M in) →
+Model chain: `gpt-5.6-luna-pro` (paid, 1.05M context, $0.20/M in, $1.20/M out on 2027-01-01) →
 `deepseek-v4-flash` (paid, pinned DeepInfra→Cohere, seeded) → the free OSS
 chain; nemotron excluded (measured reasoning-leak). `lead_model` on the
 workflow moves another member to the front.
@@ -253,9 +265,20 @@ workflow moves another member to the front.
 > turns, so the lead model sets the discovery ceiling. Other lanes keep
 > deepseek-flash.
 
-## Artifacts (per run of `analyst-research.yml`)
+## What a run leaves behind, and who can read it
+
+The repository is public, so its job logs and artifacts are too. Everything a run finds is packed, encrypted for the public certificate
+`data/analyst_eval/reader.pem` and only then uploaded (`research.sealed`) and printed into the log (`scripts/analyst/seal.py`). The log itself shows counts: turns, model use and
+cost, topics answered, cases passed. The private key is not in the repository and not a secret of it; whoever holds it opens a saved log with
 
 ```
+python scripts/analyst/seal.py --open job.log --key reader.key --out folder
+```
+
+A lost key means a new pair: replace the certificate, and older packs stay closed. Inside the pack, per run (`run1/`, `run2/` …):
+
+```
+agenda_<B>_<P>_<K>.json           the topics that had to be answered and what became of each
 scout_<B>_<P>_<K>.json            ranked candidates + suppressed count
 evidence_<B>_<P>_<K>.jsonl        every evidence record, full provenance
 research_trace_<B>_<P>_<K>.jsonl  every turn: action, result id, errors
@@ -264,33 +287,52 @@ hypotheses_<B>_<P>_<K>.json       the final ledger
 findings_<B>_<P>_<K>.json         structured findings as emitted
 verification_<B>_<P>_<K>.json     per-finding checks and verdicts
 analyst_summary_<B>_<P>_<K>.md    rendered survivors (+ named failures)
-run_metrics_<B>_<P>_<K>.json      turns, tool calls, protocol errors, duration, model
+run_metrics_<B>_<P>_<K>.json      turns, tool calls, duration, tokens and cost as the provider reports them
+log_<B>_<P>_<K>.txt               the step-by-step account
+score.json                        an evaluation case's score, all runs
 ```
 
 ## Evaluation
 
-The corpus lives in `data/analyst_eval/cases.json` — real cases with expected
-findings, acceptable alternatives, forbidden claims, required evidence kinds
-and known limitations; `scripts/analyst/eval_research.py` scores a run's
-artifacts against a case. Metrics: unsupported-claim rate,
-entity/period/kind mismatch rate, evidence resolution rate, material-story
-precision/recall, correct-abstention rate, contradiction rate, cost/runtime,
-stability across repeats.
+`data/analyst_eval/cases.json` holds twenty real cases: 12 banks' quarters added on 2027-01-01 to the first eight. What each expects was read from the production tables
+(income statement, stages, capital), not from the ranking under test, otherwise the ranking would be marking its own work. A case names `expected_topics` (one of each group must be answered),
+words that must or must not appear, and whether an abstention is right; one case is a quarter without a large topic.
 
-Minimum bar before any publishing integration: zero unsupported numerical
-claims, zero association mismatches, every factual claim resolving to
-evidence, no unlabelled forecasts, no failed-partition use without a warning
-— and human approval per finding until the corpus demonstrates dependable
-performance.
+`scripts/analyst/eval_research.py` scores every run of a case and then the runs against each other. The bar for the first stage:
+
+- no number without support, no wrong bank, quarter or basis, no wrong direction among the verified findings,
+- every topic of the quarter answered or set aside with a reason, and the expected ones written,
+- the same first topic in all three runs of a case.
+
+These are bars for evaluation. Nothing is published without human approval, whatever the score.
+
+**Measured so far (2027-01-01).** The ranking alone, without a model: in 20 of 20 cases the expected topics are among those that must be answered, and the quiet quarter has none.
+With the model, one case (ALBRK 2026Q3) was run before and after the repairs below; the twenty cases three times each have **not** been run, because of their cost:
+
+| ALBRK 2026Q3 | Turns | Topics written | Tokens in | Cost |
+|---|---|---|---|---|
+| Before | 32, budget spent | 2 of 3 | 4.40 mn | $0.63 |
+| After | 11, concluded | 3 of 3 | 1.22 mn | $0.14 |
+
+Most turns had gone into findings rejected for being written the way the prompt asks: "332 million TL" was looked up as the number 332. The verifier now reads the amount,
+says where a missing number stands, completes an evidence id copied without its last character, and gives a story up after four versions.
+
+## What it costs
+
+Every run records tokens and cost as the provider reports them. Nothing calls a model unless the run names an amount (`max_usd`, or `ANALYST_MAX_USD` locally); the loop stops before the call that could
+cross it (`spending_cap`), and a call without a reported cost counts at list price. The credit is a person's money: **ask before a run with a model**. The base, the ranking of topics and the scout cost nothing.
 
 ## Operating procedure
 
 ```
-gh workflow run analyst-research.yml -f banks=ALBRK -f period=2025Q1 -f kind=unconsolidated
-gh workflow run analyst-research.yml -f banks=TEB -f period=2025Q2 -f scout_only=true
+gh workflow run analyst-research.yml -f banks=ALBRK -f period=2025Q1 -f kind=unconsolidated                 # no model
+gh workflow run analyst-research.yml -f banks=ALBRK -f period=2025Q1 -f kind=unconsolidated -f max_usd=0.3  # with the model
+gh workflow run analyst-research.yml -f cases=albrk_margin_fall -f max_usd=0.3   # one evaluation case
+gh workflow run analyst-research.yml -f cases=all -f repeat=1 -f max_usd=4       # every case once
+gh workflow run analyst-research.yml -f base_only=true                          # the base alone
 ```
 
-Locally, `npx tsx web/scripts/analyst-research.ts --bank X --period Y --scout`
+Each bank or case is a job of its own, six at a time. Locally, `npx tsx web/scripts/analyst-research.ts --bank X --period Y --scout`
 runs everything except the LLM loop and the filing-text tools (R2 creds and
 LLM keys are CI secrets).
 

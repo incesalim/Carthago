@@ -26,10 +26,13 @@ def corpus() -> list[dict]:
     return json.loads(CASES.read_text(encoding="utf-8"))["cases"]
 
 
+MOST_USD = 5  # a typing mistake must not become a bill
+
+
 def units(env) -> list[dict]:
     """One job per case, or per bank. Everything that reaches a shell later is checked here."""
     if env.get("BASE_ONLY") == "true":
-        return [{"name": "base", "bank": "", "period": "", "kind": "", "case": ""}]
+        return [{"name": "base", "bank": "", "period": "", "kind": "", "case": "", "usd": 0}]
     wanted = [c.strip() for c in env.get("CASES", "").split(",") if c.strip()]
     if wanted:
         cases = {c["case_id"]: c for c in corpus()}
@@ -44,6 +47,11 @@ def units(env) -> list[dict]:
             raise SystemExit(f"bad bank, period or kind: {u}")
     if not out:
         raise SystemExit("nothing to research")
+    amount = (env.get("MAX_USD") or "0").strip()
+    if not re.fullmatch(r"\d+(\.\d+)?", amount) or float(amount) > MOST_USD:
+        raise SystemExit(f"max_usd must be a number from 0 to {MOST_USD}")
+    for u in out:  # what one investigation may spend
+        u["usd"] = round(float(amount) / (len(out) * int(env.get("REPEAT") or 1)), 4)
     return out
 
 
@@ -116,7 +124,7 @@ def score_case(case: dict, run_dir: Path) -> dict:
             problems.append(f"no finding on any of {group}")
 
     agenda_p = run_dir / f"agenda_{tag}.json"
-    for t in json.loads(agenda_p.read_text(encoding="utf-8")) if agenda_p.exists() else []:
+    for t in json.loads(agenda_p.read_text(encoding="utf-8"))["outcome"] if agenda_p.exists() else []:
         if t["outcome"] in ("unanswered", "failed_checks"):
             problems.append(f"topic of the quarter left without an answer: {t['topic']} ({t['outcome']})")
 

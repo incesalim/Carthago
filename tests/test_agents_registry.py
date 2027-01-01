@@ -26,7 +26,7 @@ def test_shared_input_constants_are_resolved():
     resolver breaks they vanish silently and the gate stops checking them."""
     agents = registry_agents()
     research = agents["analyst-research"][1]
-    assert {"banks", "period", "kind", "scout_only"} == research
+    assert {"banks", "period", "kind", "max_usd"} == research
 
 
 def test_workflow_input_scan_reads_dispatch_inputs():
@@ -36,7 +36,7 @@ def test_workflow_input_scan_reads_dispatch_inputs():
     # lead_model (an eval knob for a model change) and base_only (the base's
     # checks without an analysis), cases and repeat (the evaluation) are not exposed in the admin registry, which
     # may be a subset of the inputs.
-    assert found == {"banks", "period", "kind", "scout_only", "lead_model", "base_only", "cases", "repeat"}
+    assert found == {"banks", "period", "kind", "max_usd", "lead_model", "base_only", "cases", "repeat"}
 
 
 def test_gate_passes_on_the_current_tree():
@@ -51,7 +51,7 @@ def test_gate_fails_when_an_input_is_not_a_real_workflow_input(monkeypatch):
     def fake_inputs(path):
         real = workflow_inputs(path)
         if real and path.name == "analyst-research.yml":
-            return (real - {"scout_only"}) | {"scout_only_renamed"}
+            return (real - {"max_usd"}) | {"max_usd_renamed"}
         return real
 
     monkeypatch.setattr(mod, "workflow_inputs", fake_inputs)

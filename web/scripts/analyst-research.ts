@@ -120,6 +120,11 @@ async function main(): Promise<number> {
     keep(`  [${c.score.toFixed(1)}] ${c.source} ${c.statement ?? ""} ${c.row ?? c.metric ?? ""} — ${c.description.slice(0, 110)}`);
   }
 
+  // Spending is a decision of the person who pays, so it is never a default.
+  if (has("research") && !(Number(process.env.ANALYST_MAX_USD) > 0)) {
+    console.error("--research needs ANALYST_MAX_USD, the most this investigation may spend on the model");
+    return 2;
+  }
   if (has("research")) {
     const { runResearch } = await import("../app/lib/analyst/v2/loop");
     const { verifyFindings } = await import("../app/lib/analyst/v2/verifier");

@@ -6,6 +6,17 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2027-01-01 — The analyst answers the quarter's largest topics, and no run spends without a cap
+
+Which story a note led with depended on the run: one left out the fall of Albaraka's margin from 4.51% to 1.62%.
+
+- **Topics are ranked by code** (`src/analyst/base/agenda.py`): fourteen possible ones, by effect on return on equity and CET1, the bank's own part against the median, on the scale of its peers. In 20 of 20 evaluation cases the expected topics are in the first three; the expectations were read from the production tables.
+- **The analyst has to answer them**: a finding or a reason, in the order of the effect. What stays open is on record.
+- **The verifier reads amounts as they are written.** "332 million TL" used to be looked up as 332, so right findings were sent back again and again. One Albaraka run went from $0.63 and two of three topics to $0.14 and three of three. It also catches a verb that contradicts its numbers and a finding filed under a topic it does not speak about.
+- **Nothing readable in public**: what a run finds is encrypted before it reaches the log or the artifact.
+- **Spending**: `max_usd` replaces `scout_only`. 0 is the default and calls no model; a run stops at its cap. Tokens and cost are recorded per run.
+- Left open: the evaluation of all twenty cases with the model, three runs each, waits for a decision on its cost. Logs and artifacts of the runs before the encryption stay public until they expire.
+
 ### 2027-01-01 — The analyst works on a base derived from the statement and footnote dataset
 
 Analyst V2 had loose statement rows and a handful of ratios to start from. `scripts/analyst/build_base.py` now derives, from the 1,208 stored reports,

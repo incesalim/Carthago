@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Queryable } from "../data";
 import { canonical, evidenceId, EvidenceLog } from "./evidence";
+import type { ChatUsage } from "../../llm";
 import type { Topic } from "./base";
 import type { ScoutResult } from "./scout";
 import { runTool, snapshotIdOf, ToolError, toolCatalog, type ToolContext } from "./tools";
@@ -16,13 +17,14 @@ import { runTool, snapshotIdOf, ToolError, toolCatalog, type ToolContext } from 
 const llmScript = vi.hoisted(() => ({
   replies: [] as string[],
   calls: [] as { user: string }[],
+  usage: undefined as ChatUsage | undefined,
 }));
 vi.mock("../../llm", () => ({
   chatComplete: async (_env: unknown, messages: { role: string; content: string }[]) => {
     llmScript.calls.push({ user: messages[1].content });
     const text = llmScript.replies.shift();
     if (text == null) throw new Error("llm script exhausted");
-    return { text, model: "mock" };
+    return { text, model: "mock", usage: llmScript.usage };
   },
 }));
 
@@ -671,6 +673,19 @@ describe("research loop — the topics of the quarter have to be answered", () =
       { topic: "margin", place: 1, outcome: "unanswered" },
       { topic: "capital", place: 2, outcome: "set_aside", reason: "every bank moved alike" },
     ]);
+  });
+
+  it("stops before the call that could cross the spending cap, an unreported cost counted at list price", async () => {
+    const { runResearch } = await import("./loop");
+    const look = (statement: string) => JSON.stringify({ action: "tool", tool: "get_statement_rows", args: { statement } });
+    for (const cost_usd of [0.03, null]) {
+      llmScript.calls.length = 0;
+      llmScript.usage = { input_tokens: 100_000, cached_tokens: 0, cache_write_tokens: 0, output_tokens: 10_000, cost_usd };
+      llmScript.replies = [look("oci"), look("capital"), look("stages"), look("liquidity")];
+      const res = await runResearch(await ctx(), scout, { ANALYST_MAX_USD: "0.08" });
+      expect([llmScript.calls.length, res.metrics.aborted]).toEqual([2, "spending_cap"]);
+    }
+    llmScript.usage = undefined;
   });
 
   it("gives a topic up after four versions that fail the checks, and says so", async () => {
