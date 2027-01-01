@@ -128,7 +128,10 @@ def con():
     for i in range(12):
         for n in range(NOW - 11, NOW + 1):
             q = period_of(n)
-            c.execute("INSERT INTO report_filings VALUES (?, ?, ?, 'mevduat', 'bin', 'f', 'v', 1, 1, 1, 1, 0, '')", (f"B{i}", q, KIND))
+            c.execute(
+                "INSERT INTO report_filings (bank_ticker, period, kind, bank_group, printed_unit, source_file, reader_version, tables_read,"
+                " figures_printed, figures_in_layout, figures_as_printed, numbers_left_out, extracted_at)"
+                " VALUES (?, ?, ?, 'mevduat', 'bin', 'f', 'v', 1, 1, 1, 1, 0, '')", (f"B{i}", q, KIND))
             wobble = 1 + ((i * 7 + n * 3) % 5) / 100
             for t, r, col, v in (("stmt-assets", 56, 4, 1e6), ("stmt-liabilities", 38, 4, 1e5), ("form-69", 1, 1, 5e4 * wobble), ("form-69", 2, 1, 2e4 * wobble), ("form-11", 1, 7, 2e4 * wobble)):
                 put(c, f"B{i}", q, t, r, col, v)
