@@ -522,8 +522,8 @@ for targeted repairs and for manual checks outside those windows.
   `reextract-statement.yml` for just that `bank` + `period` + `kind` + statement.
 - **Run buttons** (since 2026-12-19) — **Acquire audit PDFs** (`acquire-audit.yml`, no inputs)
   is under Tools on the overview; **Audit reports** (`refresh-audit.yml`, optional bank) is a
-  row of the Automatic jobs table; **Analyst memos** (`analyst-daily.yml`) run from
-  `/admin/agents` (`banks=CALIBRATE` runs the ALBRK+SKBNK feasibility pair).
+  row of the Automatic jobs table; the analyst runs from
+  `/admin/agents`.
 
 Data comes from `bank_audit_coverage` / `bank_audit_expected` / `bank_audit_statement_types`,
 rebuilt by `scripts/sync_audit_expected.py` (in both the acquire and extract workflows).
@@ -559,7 +559,7 @@ Run status is read server-side and refreshes a few seconds after dispatch.
 Needs `GITHUB_DISPATCH_TOKEN` (§2) — without it the roster still reads and the
 Run controls are disabled with a setup hint.
 
-Two deliberate omissions, both load-bearing:
+Three deliberate omissions:
 
 - **`analyst-daily.yml`'s `push` input is not exposed.** It is a publishing
   decision, not an agent parameter, and it rebuilds three D1 tables wholesale
@@ -569,6 +569,16 @@ Two deliberate omissions, both load-bearing:
   request; there is nothing to trigger. Exercise it via
   `/api/admin/bot-ask?key=<BOT_TEST_KEY>&q=…`, which returns the reply plus the
   full query trace.
+
+- **A retired agent has no Run button** and the dispatch route refuses it. The
+  first-generation **Analyst memo** is retired since 2027-01-01; its history stays
+  readable. Dispatch `analyst-daily.yml` from GitHub to run it for a comparison.
+
+**Research analyst**: as its form stands, Run is the free scan of every bank
+(`base_only` and `roots` on, no model; about 15 minutes, the result is the sealed
+artifact). To investigate one bank with a model, turn the scan off, name the bank
+and set a spending cap. The figures in its diagram (ratios, questions, kinds of
+event) are pinned to the code by `tests/test_agents_registry.py`.
 
 ### The gate
 

@@ -26,16 +26,30 @@ def test_shared_input_constants_are_resolved():
     resolver breaks they vanish silently and the gate stops checking them."""
     agents = registry_agents()
     research = agents["analyst-research"][1]
-    assert {"banks", "period", "kind", "max_usd"} == research
+    assert {"banks", "period", "kind", "max_usd", "base_only", "roots"} == research
+
+
+def test_the_research_analyst_states_the_figures_of_its_code():
+    """The page said 138 ratios while the code had 157 and two whole parts were missing (2027-01-01)."""
+    from check_agents_registry import REGISTRY
+
+    from src.analyst.base.measures import MEASURES
+    from src.analyst.roots.events import KINDS
+    from src.analyst.watch.questions import QUESTIONS
+
+    page = REGISTRY.read_text(encoding="utf-8")
+    ratios = sum(len(q.watch) for q in QUESTIONS)
+    for figure in (f"{len(MEASURES)} ratios ·", f"{len(QUESTIONS)} questions · {ratios} ratios", f"{len(KINDS)} kinds"):
+        assert figure in page, f"agents-registry.ts should say '{figure}'"
 
 
 def test_workflow_input_scan_reads_dispatch_inputs():
     from check_agents_registry import WORKFLOW_DIR
 
     found = workflow_inputs(WORKFLOW_DIR / "analyst-research.yml")
-    # lead_model (an eval knob for a model change) and base_only (the base's
-    # checks without an analysis), cases and repeat (the evaluation), and roots (no model) are not exposed in the admin registry, which
-    # may be a subset of the inputs.
+    # lead_model (an eval knob for a model change), cases and repeat (the
+    # evaluation) are not exposed in the admin registry, which may be a subset
+    # of the inputs.
     assert found == {"banks", "period", "kind", "max_usd", "lead_model", "base_only", "cases", "repeat", "roots"}
 
 

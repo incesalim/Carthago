@@ -17,8 +17,8 @@ one R2 read before the analyst starts. No D1, no KV, no R2 write, no model. The 
 
 | Layer | What | File |
 |---|---|---|
-| Items | 205 quantities, each tied to the cells it stands in, some in two tables. A row is named by number and label, and the build stops if the dataset's layout changes. | `items.py`, `read.py` |
-| Measures | 138 ratios in eight themes, written once as formulas: `400 * q(nii) / avg(...)`. `q` is one quarter, `ttm` four, `avg` the mean of two quarter ends, `avg5` of five. Each says what it does **not** tell. | `measures.py`, `evaluate.py` |
+| Items | 216 quantities, each tied to the cells it stands in, some in two tables. A row is named by number and label, and the build stops if the dataset's layout changes. | `items.py`, `read.py` |
+| Measures | 157 ratios in eight themes, written once as formulas: `400 * q(nii) / avg(...)`. `q` is one quarter, `ttm` four, `avg` the mean of two quarter ends, `avg5` of five. Each says what it does **not** tell. | `measures.py`, `evaluate.py` |
 | Positions | Each ratio against all banks, against the closest peers (large deposit, smaller deposit, participation, development) and against the bank's own past; sector-wide or not; a score for how unusual it is; a sentence written by code. Banks are also added up first and then divided, over the banks that print every input. | `position.py`, `peers.py` |
 | Bridges | The change of eight figures split into parts that add up to it: net profit by line, net interest income by volume and rate, ROE, CET1 ratio, NPL ratio and stock, assets, funding. What the parts leave open is a step of its own. | `bridges.py` |
 | Topics | What the quarter was about: fourteen possible topics, ranked by what each did to return on equity or capital. | `agenda.py` |
@@ -49,6 +49,7 @@ Capital figures the dataset withholds are taken from the production table for th
 
 - A table read from its comparative column is withheld. Its sums hold, so only the bank's earlier report shows it: at least four in five of its
   amounts (or of its ratios, judged apart) repeat that report. Found at Dünya Katılım 2025Q3, where the figures had passed as `proven`; the same rule cleared every difference in the capital ratios (SKBNK, KLNMA).
+- Every table that repeats an earlier report is kept in `base_repeated` with the quarter it repeats, for the checklist to name.
 
 Costs are positive whatever sign the bank prints; the sums of the income statement settle it, and a statement that does not add up yields no costs.
 

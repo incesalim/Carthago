@@ -24,7 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from src.analyst.base.read import ordinal, period_of  # noqa: E402
-from src.analyst.roots.report import bank_file, render  # noqa: E402
+from src.analyst.roots.report import bank_file, render, render_events  # noqa: E402
 from src.analyst.roots.scan import scan  # noqa: E402
 from src.analyst.roots.tables import Reports  # noqa: E402
 from src.analyst.roots.text import read_pdf  # noqa: E402
@@ -109,10 +109,14 @@ def main() -> None:
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / f"roots_{args.period}.md").write_text("\n".join(render(f) for f in files), encoding="utf-8")
     (args.out / f"roots_{args.period}.json").write_text(json.dumps([asdict(f) for f in files], ensure_ascii=False, indent=1), encoding="utf-8")
+    (args.out / f"events_{args.period}.md").write_text(render_events(files), encoding="utf-8")
     # counts only: this may run where the log is public
     status = Counter(t.status for f in files for t in f.topics if t.must)
     print(f"{len(files)} banks, {sum(f.text for f in files)} with text; topics to answer for: {sum(status.values())} ({', '.join(f'{k} {v}' for k, v in sorted(status.items()))}); "
           f"odd rows {sum(len(f.odd) for f in files)}; new sentences {sum(len(f.new) for f in files)}")
+    kinds = Counter(e.kind for f in files for e in f.events)
+    news = Counter(e.kind for f in files for e in f.events if e.new)
+    print(f"events: {sum(kinds.values())}, {sum(news.values())} not in an earlier report; " + ", ".join(f"{k} {news[k]} of {n}" for k, n in kinds.most_common()))
 
 
 if __name__ == "__main__":

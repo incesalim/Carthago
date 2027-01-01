@@ -34,6 +34,9 @@ export async function POST(req: Request) {
   }
   const agent = agentById(agentId);
   if (!agent) return Response.json({ error: `unknown agent: ${agentId}` }, { status: 400 });
+  if (agent.status === "retired") {
+    return Response.json({ error: `${agent.name} is retired` }, { status: 400 });
+  }
   if (!agent.workflowFile) {
     return Response.json(
       { error: `${agent.name} runs in the Worker — there is nothing to dispatch` },

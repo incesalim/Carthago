@@ -53,6 +53,11 @@ describe("agent registry shape", () => {
     expect(RUNNABLE_AGENTS.length).toBeLessThanOrEqual(AGENTS.length);
   });
 
+  it("offers no run for an agent that is no longer used", () => {
+    expect(agentById("analyst-memo")!.status).toBe("retired");
+    expect(RUNNABLE_AGENTS.map((a) => a.id)).not.toContain("analyst-memo");
+  });
+
   /**
    * Deliberate omission, pinned: analyst-daily.yml accepts `push`, which
    * rebuilds three D1 tables wholesale (~9,030 billed rows). It is a publishing
@@ -72,7 +77,7 @@ describe("validateAgentInputs", () => {
   it("fills declared defaults when a field is omitted", () => {
     const out = validateAgentInputs(agent, {});
     expect(out).toEqual({
-      inputs: { banks: "ALBRK", period: "2025Q1", kind: "unconsolidated", max_usd: "0" },
+      inputs: { base_only: "true", roots: "true", banks: "ALBRK", period: "2026Q3", kind: "unconsolidated", max_usd: "0" },
     });
   });
 

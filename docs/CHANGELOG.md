@@ -32,6 +32,46 @@ kind of error that no check saw: a row that was never read leaves nothing to dou
 - **`/admin/coverage` shows one list at a time**: "All report tables (since 2020)" or "Data used on the site (since 2022)", with a sentence on what each is (`CoverageLists.tsx`, `?list=site`).
 - Output version `note-tables-14`.
 
+### 2027-01-01 — /admin/agents shows the analyst as it is
+
+- **Research analyst** names its checklist, causes and events beside the model's investigation, with today's counts; a test compares them with the code.
+- Its form offers the free scan of every bank, and that is what Run does unless it is turned off.
+- **Analyst memo**, the first generation, is marked "Not in use" instead of "Live": no Run button, no alarm for its old failure, and the dispatch route refuses it.
+
+### 2027-01-01 — What stands only in sentences becomes rows the analyst can search
+
+Salim: the text of the reports is in the system as a heap and not fit to give to the analyst. It is sorted now ([ANALYST_ROOTS.md](ANALYST_ROOTS.md)).
+
+- **`src/analyst/roots/events.py`**: each sentence that reports an event becomes a row with its kind (15), day and page, and whether an earlier report had it. Rules only, no model, nothing stored.
+- `find_roots.py` shows them on the bank's page and, by kind across the banks, in `events_<period>.md`.
+- **Measured**: of 25 events written down by hand before the first rule 18 were found at once, 20 after the misses were seen; 58 of 60 drawn at random were events.
+- An amount a report in million TL prints in full ("1.713.897.558 TL") is no longer labelled as millions.
+- Left open: the lowest week of the liquidity ratio, departures told only by a table of names.
+
+### 2027-01-01 — The checklist looks at cash, the group and who stands worst; its success rate is corrected
+
+Of 68 findings of a human reading the analyst still missed 26. Those the dataset can show are covered now ([ANALYST_WATCH.md](ANALYST_WATCH.md)).
+
+- **36 questions, 101 ratios** (32 and 86): whether the report's own figures are this quarter's, money tied up in other companies and projects, where the money went, whether the interest booked is collected (cash flow statement).
+- **The group's capital and leverage** from the consolidated report, where it is thinner than the bank's.
+- **Tables a bank did not renew** (`base_repeated`): (nearly) every cell equal to an earlier report's. 13 since 2020, the liquidity table more often than any other; no ratio is taken from them.
+- **Standing** (`rank`, `apart`): among the worst tenth and worse than a year ago, or far outside the others. A slide spread over years is never a rare change.
+- **Correction.** The warnings' success had been measured on 2023 to 2025 only: 31 of 72. Over 2021 to 2025 it is 48 of 183 (26%), two and a half times the usual, not three.
+- **A second blind reading**, three banks of 2026Q2 drawn by lot: 22 of 42 findings seen before anything was changed for them.
+- Left open: what stands only in sentences.
+
+### 2027-01-01 — The analyst gets a checklist taken from sources, and alarms that were tested
+
+Salim asked whether the signals were right, whether they covered enough, and whether what an analyst looks at had been chosen with care. It had not: fourteen topics, all about changes, picked by eye ([ANALYST_WATCH.md](ANALYST_WATCH.md)).
+
+- **`src/analyst/watch/`**: 32 questions with their source (EBA's risk dashboard and recovery indicators, CAMELS and OCC's red flags, Basel d330, Moody's, Fitch, the failure literature, Turkish regulation, sell-side notes) and their readers (management, strategy, sales, investors, lenders, supervisor). Legal floors, published bad levels, slow slides, jumps and rules that read several ratios together. Market share and price beside it for strategy and sales.
+- **No hand-set threshold for a change**: it is placed among the same changes of the peer group in the three years before.
+- **Eight new ratios** in the base (146): room above the nearest capital floor, result from banking proper, profit made elsewhere, loans against capital, guarantees, card limits, trading loss over net interest income, foreign currency borrowed.
+- **Measured** on banks that had no part in the scale: 89 to 90% of slow slides and 72% of jumps still there two quarters later; of the warnings "more bad loans" and "a loss" 31 of 72 came true (43%) where 16% and 11% is usual. *(Corrected the same day: over all years 48 of 183, 26%, see the entry above.)* Growth and market funding, the literature's strongest signs, showed nothing dependable in our four years.
+- **Against a human reading** of seven reports: 21 of 68 findings seen before, 42 now.
+- `analyst-research.yml` goes through the list in every run (no model).
+- Left open: facts that are only in a sentence (chairman, auditor's qualification, capital put into a subsidiary), the lowest week of the liquidity ratio, large customers.
+
 ### 2027-01-01 — Statement and footnote dataset: lost rows come back, doubts about dashes go
 
 The totals that did not hold were followed to their pages. Behind most of them stood a row the reader had lost:
@@ -82,7 +122,7 @@ Salim's test for the analyst: a detail that was missed, or the root cause of a l
 
 Which story a note led with depended on the run: one left out the fall of Albaraka's margin from 4.51% to 1.62%.
 
-- **Topics are ranked by code** (`src/analyst/base/agenda.py`): fourteen possible ones, by effect on return on equity and CET1, the bank's own part against the median, on the scale of its peers. In 20 of 20 evaluation cases the expected topics are in the first three; the expectations were read from the production tables.
+- **Topics are ranked by code** (`src/analyst/base/agenda.py`): fourteen possible ones, by effect on return on equity and CET1, the bank's own part against the median, on the scale of its peers. In 20 of 20 evaluation cases the expected topics are in the first three; the expectations were read from the production tables, and the cases were chosen by the same hand (see the checklist entry above for a harder test).
 - **The analyst has to answer them**: a finding or a reason, in the order of the effect. What stays open is on record.
 - **The verifier reads amounts as they are written.** "332 million TL" used to be looked up as 332, so right findings were sent back again and again. One Albaraka run went from $0.63 and two of three topics to $0.14 and three of three. It also catches a verb that contradicts its numbers and a finding filed under a topic it does not speak about.
 - **Nothing readable in public**: what a run finds is encrypted before it reaches the log or the artifact.

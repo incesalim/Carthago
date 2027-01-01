@@ -144,12 +144,14 @@ export default function AgentFlow({
     let d: string;
 
     if (forward) {
-      // Elbow: out the right edge, across at the column midpoint, into the left.
+      // Elbow: out the right edge, across in the gap just before the target (at
+      // the midpoint a long edge would come out from under a node it has
+      // nothing to do with), into the left.
       const x1 = x(a) + W;
       const y1 = midY(from.kind);
       const x2 = x(b) - 5;
       const y2 = midY(to.kind);
-      const mx = (x1 + x2) / 2;
+      const mx = x2 - (GAP - 5) / 2;
       d = y1 === y2 ? `M ${x1} ${y1} L ${x2} ${y2}` : `M ${x1} ${y1} H ${mx} V ${y2} H ${x2}`;
     } else {
       // Return: drop out the bottom into this edge's own channel, travel back,
