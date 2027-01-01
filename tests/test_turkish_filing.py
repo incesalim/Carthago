@@ -110,3 +110,22 @@ def test_a_bank_whose_site_does_not_answer_is_read_from_the_copy_kept(stores, tm
     del stores[copy]
     with pytest.raises(F.requests.ConnectTimeout):
         F.fetch_turkish(None, url, target)
+
+
+def test_the_listing_is_asked_again_when_the_registry_is_slow(monkeypatch):
+    """2027-01-01: one read timeout ended a whole part of a published run."""
+    from src.audit_reports import bddk_registry_source as registry
+
+    answers, waited = [["ReadTimeout"], []], []
+
+    def targets(banks, since):
+        registry.BDDK_REGISTRY_FAILURES[:] = answers.pop(0)
+        return [] if registry.BDDK_REGISTRY_FAILURES else [("AKBNK", "2025Q4", "consolidated", "https://x")]
+
+    monkeypatch.setattr(registry, "bddk_registry_targets", targets)
+    monkeypatch.setattr(F.time, "sleep", waited.append)
+    assert ("AKBNK", "2025Q4", "consolidated") in F.registry_links(["AKBNK"]) and waited == [30]
+    answers[:] = [["ReadTimeout"]] * 3
+    with pytest.raises(RuntimeError, match="ReadTimeout"):
+        F.registry_links(["AKBNK"])
+    registry.BDDK_REGISTRY_FAILURES.clear()

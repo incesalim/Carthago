@@ -22,6 +22,10 @@
       "state": "active",
       "reason": "Active but DISPATCH-ONLY. Reads the statements and footnotes of every report into one checked dataset; preview by default, publish uploads it to R2 state/report-tables/. Never writes D1."
     },
+    "compare-report-dataset.yml": {
+      "state": "active",
+      "reason": "Active but DISPATCH-ONLY. Compares the site's audit tables with the report dataset from two R2 files and prints to the log. Reads no D1, writes nothing."
+    },
     "build-note-summaries.yml": {
       "state": "active",
       "reason": "Active but DISPATCH-ONLY. Reduces three locally minted audit notes (deposit maturity, deposit insurance, risk-group loans) to bank_audit_note_summary; preview by default, publish pushes only changed filings."
