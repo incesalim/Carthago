@@ -663,6 +663,15 @@ def _names_without_figures(rows: list[dict]) -> None:
             row["label"] = row["label"][: m.start()]
 
 
+def _numbers_alone(rows: list[dict]) -> None:
+    """ "6 ... toplam risk tutarı" / "(4 ve 5 inci satırların toplamı) 2,522,016": the number of the row is no figure of it."""
+    for row, below in zip(rows, rows[1:]):
+        printed = [v for v in row["cells"] or () if v is not None]
+        number = re.match(r"\d{1,2}\b", row["label"])
+        if number and printed == [float(number[0])] and below["cells"] and re.match(r"[(a-zçğıöşü]", below["label"]):
+            row["cells"] = None
+
+
 _HALF = re.compile(r"(\b(ve|veya|ile|farki|farki kar|gelire|zarara)|,|\([^)]*)\s*$")
 
 
@@ -683,7 +692,11 @@ def _name_variants(rows: list[dict]) -> None:
             text = f"{rows[k]['label']} {text}".strip()
             starts.append(text)
         starts += [f"{begun} {text}".strip() for begun in r.get("begun", ())]
+        if starts and re.match(r"\(%\)\s+[A-ZÇĞİÖŞÜ]", r["label"]):
+            r["label"], r["variants"] = "(%)", ("(%)",)  # the heading of the next part stood on the same line (TSKB)
         nxt = rows[i + 1] if i + 1 < len(rows) else None
+        if starts and re.fullmatch(r"\([^()]*\)", r["label"].strip()):
+            nxt = None  # "(%)", "(4 ve 5 inci satırların toplamı)": the end of a name, never the start of the next one (TSKB, AKTIF)
         after = nxt["label"] if nxt and nxt["cells"] is None and nxt.get("inline") else ""
         r["variants"] += tuple(f"{before} {r['label']}" for before in starts)
         r["lines"] = tuple((k, 0) for k in range(len(starts) + 1))  # lines each reading takes from above and below
@@ -878,6 +891,7 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
                 _apply_key(headers, keys, end)
             _join_halves(rows, n_cols)
             _names_without_figures(rows)
+            _numbers_alone(rows)
             _name_variants(rows)
             context = " ".join(lines[ln][0] for ln in above)
             if len(above) < 3 and done < min(lines):

@@ -1013,3 +1013,75 @@ def test_a_name_cut_short_is_not_the_other_row_it_begins_like():
 def test_opening_balances_of_two_years_are_two_periods():
     line = [(400, 440, "01.01.2025"), (470, 510, "01.01.2024")]
     assert V._period_marks(line, (2025, 12)) == ["cari", "onceki"]
+
+
+def page_of(*printed):
+    """A page whose lines hold (left, right, word)."""
+    lines = [dict(words=sorted(line), figures=[], data=False, tokens=V._words(" ".join(w[2] for w in line))) for line in printed]
+    return type("P", (), {"lines": lines})
+
+
+def test_the_list_of_risk_classes_may_count_on_from_the_current_period():
+    """ING numbers the classes under the prior table 18 to 34; its columns are headed 1 to 17."""
+    names = ["Merkezi yönetimlerden alacaklar", "Yerel yönetimlerden alacaklar", "Kurumsal alacaklar", "Perakende alacaklar", "Diğer alacaklar"]
+    listed = lambda start: page_of(*([(50, 60, f"{n}-"), *((70 + 40 * k, 105 + 40 * k, w) for k, w in enumerate(t.split()))] for n, t in enumerate(names, start)))  # noqa: E731
+    assert list(V._legend(listed(1))) == list(V._legend(listed(18))) == [1, 2, 3, 4, 5]
+    assert V._legend(listed(18))[3].startswith("Kurumsal")
+    assert list(V._legend(listed(3))) == [3, 4, 5, 6, 7]  # the first lines were not read: no renumbering
+
+
+def test_the_opening_balance_over_its_figures_dates_nothing(tmp_path):
+    """ALNTF: "Önceki Dönem Sonu Bakiyesi", its figures a hair lower and "I." below them: three lines, one row."""
+    rows = [(0, "Önceki Dönem Sonu Bakiyesi"), *list(enumerate(NAMES))[1:]]
+    r = result([row[:2] for row in FIGURES]) | {"labels": dict(rows)}
+    seen = V.print_check(headed(tmp_path, "I.", "Onceki Donem Sonu Bakiyesi"), table(period="cari", rows=rows, **TWO), r, END)
+    assert all(yes for yes, *_ in seen.values())
+
+
+def test_names_centred_over_right_aligned_figures_are_read_where_they_stand():
+    """GARAN: every name stands left of the middle of its figures, and the group names over two columns with it."""
+    middle = [220.0, 288.0, 347.0, 408.0, 470.0, 532.0]
+    group = [(192, 220, "Kredi"), (222, 260, "dönüşüm"), (262, 302, "oranı"), (316, 346, "Kredi"), (348, 384, "dönüşüm"), (386, 425, "oranı")]
+    own = [(x - 38, x + 2, t) for x, t in zip(middle, ("İçi", "Dışı", "İçi", "Dışı", "Tutar", "Yoğunluk"))]
+    stand = V._beside_figures([group, own], middle)
+    assert [round(a - b) for a, b in zip(stand, middle)] == [-18] * 6
+    assert V._over_columns(group, stand, centred=True) == [[0, 1]] * 3 + [[2, 3]] * 3
+    assert V._over_columns(group, middle) != [[0, 1]] * 3 + [[2, 3]] * 3
+    assert V._beside_figures([group], middle) == middle  # no line names the columns one by one
+
+
+def test_words_printed_over_one_another_name_no_other_column():
+    """AKBNK 2026Q3: the text layer of the equity statement runs the words of neighbouring columns into each other."""
+    columns = {n: dict(no=n, label=t, at=attrs(t, END)) for n, t in enumerate(("Kar Yedekleri", "Geçmiş Dönem Karı", "Dönem Net Karı"), 1)}
+    middle = {1: 200.0, 2: 300.0, 3: 400.0}
+
+    def asked(*heading):
+        return V._columns_agree(page_of(heading, [(150, 160, "x")]), 1, middle, [220.0, 320.0, 420.0], columns, {}, {}, END)
+
+    apart = [(180, 200, "Dönem"), (202, 215, "Net"), (217, 230, "Karı"), (270, 300, "Geçmiş"), (302, 318, "Dönem"), (320, 334, "Karı"), (380, 395, "Kar"), (397, 430, "Yedekleri")]
+    names, moved = asked(*apart)
+    assert False in names.values() and moved
+    piled = [(a - 9 * (k % 2), b + 9 * (k % 2), t) for k, (a, b, t) in enumerate(apart)]
+    names, moved = asked(*piled)
+    assert False not in names.values() and not moved
+
+
+def test_the_third_page_of_a_table_keeps_the_headings_of_the_first(tmp_path):
+    """VAKIFK: the own funds run over three pages; the second took the names of the first, the third had nobody to ask."""
+    path, doc = str(tmp_path / "long.pdf"), fitz.open()
+    names = [*NAMES, "Diger Alacaklar", "Genel Toplam"]
+    figures = [*FIGURES, [911, 722, 633, 544], [9375, 2879, 6665, 2296]]
+    for n in range(3):
+        page = doc.new_page()
+        for x, period, text in zip(AT, ("Cari", "Cari", "Onceki", "Onceki"), ("TP", "YP", "TP", "YP")) if not n else ():
+            page.insert_text((x - 45, 100), f"{period} {text}", fontname="helv", fontsize=9)
+        for k in (2 * n, 2 * n + 1):
+            page.insert_text((50, 130 + 14 * k), names[k].replace("ı", "i"), fontname="helv", fontsize=9)
+            for x, v in zip((x + 4 * c * n for c, x in enumerate(AT)), figures[k]):  # every page sets its columns a little wider
+                page.insert_text((x - fitz.get_text_length(money(v), "helv", 9), 130 + 14 * k), money(v), fontname="helv", fontsize=9)
+    doc.save(path)
+    r = result(figures) | {"labels": dict(enumerate(names))}
+    r["source"] = {(no, c): (1 + no // 2, no) for no, c in r["cells"]}
+    B = table(rows=list(enumerate(names)), row_periods=[None] * 6)
+    seen = V.print_check(V.page_reader(path), B, r, END)
+    assert all(seen[no, c][:2] == (True, True) for no, c in r["cells"])

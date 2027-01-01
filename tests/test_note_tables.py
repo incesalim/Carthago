@@ -23,7 +23,20 @@ from src.audit_reports.note_table_grid import (
     _name_variants,
     subject_of,
 )
-from src.audit_reports.note_table_headers import amounts_follow, attrs, bare, bucket, currency, group, headerlike, periodof, phrases, sim
+from src.audit_reports.note_table_headers import (
+    amounts_follow,
+    attrs,
+    bare,
+    bucket,
+    currency,
+    group,
+    headerlike,
+    headerlines,
+    periodof,
+    phrases,
+    sim,
+    toks,
+)
 
 END = (2025, 12)
 
@@ -935,3 +948,78 @@ def test_one_phrase_over_two_maturities_is_split():
     spans = {1: {k: [(300 + 60 * k, 340 + 60 * k)] for k in range(4)}}
     cols = _headers({1: [5]}, spans, lines, words, 1, END)[1]["cols"]
     assert [cols[k]["bucket"] for k in (1, 2)] == [">1800", "dagitilamayan"]
+
+
+def test_as_many_currency_names_as_columns_name_one_each():
+    """QNBFB: "TP YP Toplam" stands a little beside its figures, and two of the names fell on one column."""
+    slid = [attrs(t, END) for t in ("Cari Dönem TP YP", "Cari Dönem", "Toplam Önceki Dönem", "TP YP", "", "Toplam")]
+    for p, period in zip(slid, ["cari"] * 3 + ["onceki"] * 3):
+        p["period"] = period
+    named = N._one_name_each(slid)
+    assert [(p["currency"], p["total"]) for p in named] == [(a["currency"], a["total"]) for a in map(attrs, ("TP", "YP", "Toplam"))] * 2
+    assert [p["period"] for p in named] == ["cari"] * 3 + ["onceki"] * 3
+    short = [attrs(t) for t in ("TP YP", "", "")]  # the third name was not printed: nobody knows which column is which
+    assert N._one_name_each(short) is short
+
+
+def test_amounts_do_not_fill_a_form_of_rates():
+    """EMLAK: the balance sheet by currency has the same row names as the form of interest rates."""
+    B = table(["Cari Dönem TP", "Cari Dönem YP"], NAMES, TITLE + " (%)")
+    heads = ["Cari Dönem TP", "Cari Dönem YP"]
+    assert read_one(B, grid(heads, [(n, [48250.0, 3912.0]) for n in NAMES], TITLE))["cells"] == {}
+    assert read_one(B, grid(heads, [(n, [48.25, 3.9]) for n in NAMES], TITLE))["cells"][0, 1] == 48.25
+
+
+def lines_of(*printed):
+    return [dict(label=label, cells=cells, header=1, line=i, variants=(label,)) for i, (label, cells) in enumerate(printed)]
+
+
+def test_the_number_of_a_row_alone_on_its_line_is_no_figure():
+    """AKTIF: "6 Türev finansal araçlar toplam risk tutarı" / "(4 ve 5 inci satırların toplamı) 2,522,016 ..."."""
+    rows = lines_of(("6 Toplam risk tutarı", [None, 6.0]), ("(4 ve 5 inci satırların toplamı)", [2522016.0, 2301554.0]), ("Diğer", [1.0, 2.0]))
+    grids._numbers_alone(rows)
+    _name_variants(rows)
+    assert rows[0]["cells"] is None and any("Toplam risk tutarı" in v for v in rows[1]["variants"])
+    kept = lines_of(("6 Ay", [None, 6.0]), ("Toplam", [1.0, 2.0]))  # the next line is a row of its own
+    grids._numbers_alone(kept)
+    assert kept[0]["cells"] == [None, 6.0]
+
+
+def test_the_end_of_a_name_takes_no_line_below_it():
+    """TSKB: "(%) Uygulanacak Tamponlar" holds the end of one name and the heading of the next part."""
+    rows = lines_of(
+        ("Çekirdek Sermaye Yeterliliği Oranı", None), ("(%) Uygulanacak Tamponlar", [12.5, 13.1]),
+        ("Toplam ek sermaye gereksinimi oranı", None), ("(%)", [2.5, 2.5]), ("Başka satır", [1.0, 1.0]),
+    )
+    _name_variants(rows)
+    assert "Çekirdek Sermaye Yeterliliği Oranı (%)" in rows[1]["variants"]
+    assert not any("Uygulanacak" in v or "ek sermaye" in v for v in rows[1]["variants"])
+    assert "Toplam ek sermaye gereksinimi oranı (%)" in rows[3]["variants"]
+
+
+def heading_of(*printed, left=250):
+    """Lines above a table, given as (words of the name column, words over the figures), the lowest last."""
+    text, words = {}, {}
+    for n, (name, over) in enumerate(printed):
+        text[n] = (" ".join([name, *over]).strip(), "", None, None)
+        words[n] = [(50, 60 + 4 * len(name), name)] * bool(name)
+        for k, t in enumerate(over):
+            words[n] += [(left + 90 * k + 25 * j + 5, left + 90 * k + 25 * j + 28, w) for j, w in enumerate(t.split())]
+    return [text[n][0] for n in headerlines(list(text), text, words, END, left)[0]]
+
+
+def test_the_name_of_a_group_does_not_hide_the_heading_above_it():
+    """ANADOLU: "Finansal Varlıklar:" stands between the levels and the first row, in the column of the names."""
+    levels = ("", ["1. Seviye", "2. Seviye", "3. Seviye", "Toplam"])
+    assert heading_of(("", ["31 Aralık 2025"]), levels, ("Finansal Varlıklar:", [])) == ["31 Aralık 2025", "1. Seviye 2. Seviye 3. Seviye Toplam"]
+
+
+def test_the_weeks_of_the_lowest_ratio_date_no_column():
+    """TSKB: "İlgili Hafta 20/12/2024 ... 10/11/2023" stands right above the headings of the liquidity ratio."""
+    weeks = ("İlgili Hafta", ["20/12/2024", "13/12/2024", "24/11/2023", "10/11/2023"])
+    assert heading_of(weeks, ("", ["Cari Dönem TP+YP", "YP", "TP+YP", "YP"])) == ["Cari Dönem TP+YP YP TP+YP YP"]
+
+
+def test_a_misprinted_liquidity_gap_is_the_liquidity_gap():
+    """FIBA prints "Net Lidite Fazlası/(Açığı)"."""
+    assert toks("Net Lidite Fazlası") == toks("Net Likidite Fazlası")

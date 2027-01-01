@@ -32,6 +32,7 @@ _WRITTEN = (
     (re.compile(r"\btcmb\b|\bmerkez bnk\b"), "merkez bankasi"),
     (re.compile(r"\buls\W+ve hab\b"), "ulastirma haberlesme"),
     (re.compile(r"\begt\b"), "egitim"),
+    (re.compile(r"\blidite\b"), "likidite"),  # FIBA
     (re.compile(r"\bk/z(\W?a)?\b"), "kar zarara"),
     (re.compile(r"\bf\. ?v\b\.?|\bfv\b"), "finansal varliklar"),
     (re.compile(r"\bm\. ?d\b\.?"), "menkul degerler"),
@@ -358,16 +359,24 @@ OUT = re.compile(
 )
 
 
+def _is_group_name(text: str, words: list, left: float) -> bool:
+    """ "Finansal varlıklar:", printed in the column of the names."""
+    return text.rstrip().endswith(":") and len(text) <= 60 and not OUT.match(text) and max(w[1] for w in words) < left - 2
+
+
 def headerlines(ls, Lp, W, f, left=0, most=9):
     """walk up from the first figure; stop at the title or running text that is not part of the header"""
     out = []
-    for l in sorted(ls, reverse=True):
+    waiting = sorted(ls, reverse=True)
+    for k, l in enumerate(waiting):
         t = Lp[l][0]
         if re.search(
             "ifade edil|bin turk lirasi|konsolide|konsolide olmayan|finansal rapor|anonim (sirket|ortaklig)|a\\.s\\.$|(devami)$",
             low(t).strip(" )"),
         ):
             return out[::-1], []
+        if out and re.match(r"ilgili (hafta|tarih)", low(t)):
+            return out[::-1], []  # the weeks of the lowest and highest liquidity ratio date no column of the table below (TSKB)
         ok = l in W and headerlike(W[l])
         if (
             not ok
@@ -376,6 +385,10 @@ def headerlines(ls, Lp, W, f, left=0, most=9):
             and re.match("turk para|yabanci para|tl|yp|tp|doviz", low(t))
         ):
             continue
+        if not ok and not out and l in W and _is_group_name(t, W[l], left) and any(
+            x in W and headerlike(W[x]) and max(w[1] for w in W[x]) > left for x in waiting[k + 1 : k + 5]
+        ):
+            continue  # "Finansal varlıklar:" between the heading and the first row (ANADOLU)
         if not ok:
             if (
                 l in W
@@ -394,6 +407,7 @@ def headerlines(ls, Lp, W, f, left=0, most=9):
                     and not re.match(r"^\s*\d{1,2} (%s)" % "|".join(MON), low(t))
                     and not re.match(r"^\s*\d+\s*(ay|g|y)", low(t))
                     and not re.match(r"^\s*(III|IV|V|II|I)\.? ?[Gg]rup", t)
+                    and not re.match(r"^\s*1\. ?[Ss]eviye\b.*\b2\. ?[Ss]eviye", t)
                 )
                 or t.rstrip().endswith((":", "."))
                 or (long > 70 and nper < 2)
