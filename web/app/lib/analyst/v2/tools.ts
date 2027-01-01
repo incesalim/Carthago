@@ -748,49 +748,85 @@ export const TOOLS: ToolSpec[] = [
   },
   {
     name: "get_regulatory_or_macro_context",
-    description: "Macro backdrop at the period (CBRT funding rate, CPI y/y, USDTRY) and the latest regulation-briefing categories.",
+    description: "Macro backdrop of the quarter: policy and funding rate, deposit and loan rates, CPI, the lira — at the quarter's end, as the quarter's average, and what each was a quarter and a year before.",
     params: [P_PERIOD],
     run: async (ctx, a) => {
       const period = a.period as string;
-      const month = { "1": "03", "2": "06", "3": "09", "4": "12" }[period.slice(5)];
-      const bound = `${period.slice(0, 4)}-${month}-99`;
-      const evds = await ctx.db.all<{ code: string; period_date: string; value: number | null }>(
-        "SELECT code, period_date, value FROM evds_series WHERE code IN ('TP.APIFON4','TP.DK.USD.A','TP.TUKFIY2025.GENEL') AND period_date <= ? ORDER BY period_date",
-        [bound],
+      const codes = MACRO_SERIES.map((m) => m.code);
+      const rows = await ctx.db.all<{ code: string; period_date: string; value: number | null }>(
+        `SELECT code, period_date, value FROM evds_series WHERE code IN (${codes.map(() => "?").join(",")}) AND period_date >= ? AND period_date <= ? ORDER BY period_date`,
+        [...codes, `${Number(period.slice(0, 4)) - 3}-01-01`, `${monthsOf(period)[2]}-99`],
       ).catch(() => []);
-      const latest = (code: string) => {
-        let v: { period_date: string; value: number | null } | null = null;
-        for (const r of evds) if (r.code === code && r.value != null) v = r;
-        return v;
-      };
-      const cpiAt = (ym: string) => {
-        let v: number | null = null;
-        for (const r of evds) if (r.code === "TP.TUKFIY2025.GENEL" && r.value != null && r.period_date.slice(0, 7) <= ym) v = r.value;
-        return v;
-      };
-      const now = cpiAt(`${period.slice(0, 4)}-${month}`);
-      const base = cpiAt(`${Number(period.slice(0, 4)) - 1}-${month}`);
-      const briefing = await ctx.db.all<{ categories_json: string | null }>(
-        "SELECT categories_json FROM regulation_briefings ORDER BY generated_at DESC LIMIT 1", [],
-      ).catch(() => []);
-      let categories: string[] = [];
-      try {
-        const parsed = briefing[0]?.categories_json ? JSON.parse(briefing[0].categories_json) : null;
-        if (parsed && typeof parsed === "object") categories = Object.keys(parsed);
-      } catch { /* absent */ }
+      const data = macroBackdrop(rows, period);
+      const absent = data.series.filter((r) => r.end == null).map((r) => r.name);
       return {
-        data: {
-          funding_rate_pct: latest("TP.APIFON4"),
-          usd_try: latest("TP.DK.USD.A"),
-          cpi_yoy_pct: now != null && base != null && base > 0 ? Number(((now / base - 1) * 100).toFixed(2)) : null,
-          regulation_categories: categories,
-        },
-        warnings: evds.length ? [] : ["macro series unavailable in this snapshot"],
-        tables: ["evds_series", "regulation_briefings"], rows: evds.length,
+        data,
+        warnings: !rows.length ? ["macro series unavailable in this snapshot"] : absent.length ? [`no figure for this quarter: ${absent.join(", ")}`] : [],
+        tables: ["evds_series"], rows: rows.length,
       };
     },
   },
 ];
+
+/* --------------------------------------------------------- macro backdrop */
+
+const MACRO_SERIES: { code: string; name: string; unit: string; kind: "level" | "price_index" | "fx" }[] = [
+  { code: "TP.PY.P02.1H", name: "policy rate (one-week repo)", unit: "%", kind: "level" },
+  { code: "TP.APIFON4", name: "CBRT effective funding cost", unit: "%", kind: "level" },
+  { code: "TP.TRY.MT06", name: "TL deposit rate, new deposits", unit: "%", kind: "level" },
+  { code: "TP.KTF17", name: "TL commercial loan rate, new loans", unit: "%", kind: "level" },
+  { code: "TP.KTFTUK", name: "consumer loan rate, new loans", unit: "%", kind: "level" },
+  { code: "TP.TUKFIY2025.GENEL", name: "CPI, yearly change", unit: "%", kind: "price_index" },
+  { code: "TP.DK.USD.A", name: "USD/TRY", unit: "TL", kind: "fx" },
+];
+
+/** The quarter's three months, as YYYY-MM. */
+function monthsOf(period: string): string[] {
+  const last = Number(period.slice(5)) * 3;
+  return [last - 2, last - 1, last].map((m) => `${period.slice(0, 4)}-${String(m).padStart(2, "0")}`);
+}
+
+function quartersBack(period: string, n: number): string {
+  const i = Number(period.slice(0, 4)) * 4 + Number(period.slice(5)) - 1 - n;
+  return `${Math.floor(i / 4)}Q${(i % 4) + 1}`;
+}
+
+/**
+ * Rates, inflation and the lira around one quarter. A bank's margin follows the
+ * average of a quarter, its balance sheet the end of it, so both are given. A
+ * quarter without an observation is null, never the last figure before it.
+ */
+export function macroBackdrop(rows: { code: string; period_date: string; value: number | null }[], period: string) {
+  const r2 = (v: number | null) => (v == null ? null : Number(v.toFixed(2)));
+  const before = quartersBack(period, 1), yearBefore = quartersBack(period, 4);
+  const series = MACRO_SERIES.map((m) => {
+    const held = rows.filter((r) => r.code === m.code && r.value != null);
+    const inQuarter = (p: string) => held.filter((r) => monthsOf(p).includes(r.period_date.slice(0, 7)));
+    const endOf = (p: string): number | null => {
+      const last = inQuarter(p).at(-1);
+      if (!last) return null;
+      if (m.kind !== "price_index") return last.value;
+      // Yearly inflation of the quarter's last month; a quarter whose last month is not out yet has none.
+      const month = monthsOf(p)[2];
+      const yearAgo = held.find((r) => r.period_date.slice(0, 7) === `${Number(month.slice(0, 4)) - 1}${month.slice(4)}`);
+      return last.period_date.slice(0, 7) === month && yearAgo?.value ? (last.value! / yearAgo.value - 1) * 100 : null;
+    };
+    const averageOf = (p: string) => {
+      const v = inQuarter(p).map((r) => r.value!);
+      return m.kind === "price_index" || !v.length ? null : v.reduce((x, y) => x + y, 0) / v.length;
+    };
+    const change = (from: number | null, to: number | null) =>
+      from == null || to == null ? null : m.kind === "fx" ? (to / from - 1) * 100 : to - from;
+    const [end, endBefore, endYear] = [period, before, yearBefore].map(endOf);
+    const [avg, avgBefore, avgYear] = [period, before, yearBefore].map(averageOf);
+    return {
+      name: m.name, unit: m.unit, end: r2(end), end_quarter_before: r2(endBefore), end_year_before: r2(endYear),
+      change_in_quarter: r2(change(endBefore, end)), change_in_year: r2(change(endYear, end)), change_unit: m.kind === "fx" ? "%" : "pp",
+      average: r2(avg), average_quarter_before: r2(avgBefore), average_year_before: r2(avgYear),
+    };
+  });
+  return { how_to_read: "a margin follows the average of the quarter, a balance sheet its end; for USD/TRY a rise is a weaker lira", quarter: period, quarter_before: before, year_before: yearBefore, series };
+}
 
 /* ------------------------------------------------------- reconciliations */
 

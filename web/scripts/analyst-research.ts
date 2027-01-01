@@ -120,6 +120,16 @@ async function main(): Promise<number> {
     keep(`  [${c.score.toFixed(1)}] ${c.source} ${c.statement ?? ""} ${c.row ?? c.metric ?? ""} — ${c.description.slice(0, 110)}`);
   }
 
+  // The backdrop comes from public series: it may stand in the open log, and a gap in it must.
+  const { runTool } = await import("../app/lib/analyst/v2/tools");
+  const macro = await runTool(ctx, "get_regulatory_or_macro_context", {});
+  const around = await runTool(ctx, "get_context_registry", {});
+  for (const r of (macro.data as { series: { name: string; end: number | null; end_quarter_before: number | null; average: number | null }[] }).series) {
+    console.log(`macro: ${r.name}: ${r.end ?? "none"} at the end of ${period} (${r.end_quarter_before ?? "none"} a quarter before), average ${r.average ?? "none"}`);
+  }
+  const ctxData = around.data as { regime?: { title: string } | null; changes?: unknown[] } | null;
+  console.log(`context registry: regime "${ctxData?.regime?.title ?? "unknown"}", ${ctxData?.changes?.length ?? 0} changes in the window`);
+
   // Spending is a decision of the person who pays, so it is never a default.
   if (has("research") && !(Number(process.env.ANALYST_MAX_USD) > 0)) {
     console.error("--research needs ANALYST_MAX_USD, the most this investigation may spend on the model");

@@ -161,6 +161,15 @@ const WITH_BASE = `0b2. THE TOPICS OF THE QUARTER come first. They are ranked by
    only the bank's own part against the median belongs to this bank. Findings
    that skip compare_measure on such a move are rejected by the verifier.
    Use the measure key as the claim's subject.metric.
+0c2. THE QUARTER AROUND THE BANK is on file: rates, inflation and the lira
+   (get_regulatory_or_macro_context), the policy regime and the rule changes
+   and shocks of the quarter (get_context_registry). Before you interpret a
+   topic, ask which of them bears on it and which way it should have pushed
+   every bank; then whether this bank went with it or against it. Name the
+   backdrop in the finding where it matters, with its figure (as a claim that
+   cites the record) or its registry title. It is a reading, not a proof: write "in a quarter when the policy
+   rate fell 3 points", not "because the policy rate fell", unless a bridge
+   or a printed table shows the link.
 0d. WHAT A FIGURE IS WORTH. proven = confirmed by arithmetic, another table or
    another report. read = seen once: you may use it, but say it is not
    confirmed. Withheld or missing = UNKNOWN: say so, never estimate it. The
@@ -465,6 +474,9 @@ export async function runResearch(
         runTool(ctx, "scan_measures", {}),
         runTool(ctx, "explain_change", { bridge: "net_profit", span: "yoy" }),
         runTool(ctx, "explain_change", { bridge: "cet1_ratio", span: "qoq" }),
+        // No run on 2027-01-01 asked for the macro backdrop by itself.
+        runTool(ctx, "get_regulatory_or_macro_context", {}),
+        runTool(ctx, "get_context_registry", {}),
         // Every topic that must be answered opens with its comparison and its
         // parts on file, so each run starts from the same evidence.
         ...(ctx.agenda?.length ? [runTool(ctx, "get_topics", {})] : []),

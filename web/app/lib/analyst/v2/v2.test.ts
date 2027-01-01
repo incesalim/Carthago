@@ -9,7 +9,7 @@ import { canonical, evidenceId, EvidenceLog } from "./evidence";
 import type { ChatUsage } from "../../llm";
 import type { Topic } from "./base";
 import type { ScoutResult } from "./scout";
-import { runTool, snapshotIdOf, ToolError, toolCatalog, type ToolContext } from "./tools";
+import { macroBackdrop, runTool, snapshotIdOf, ToolError, toolCatalog, type ToolContext } from "./tools";
 
 // The loop's LLM is scripted: each chatComplete call pops the next reply and
 // records the messages it was shown, so repeat-notices and repair messages
@@ -978,6 +978,28 @@ describe("research loop — parallel tool calls", () => {
     const res = await runResearch(c, scout, {});
     expect(llmScript.calls[1].user).not.toContain("queries all probed");
     expect(res.abstained).toBe(true);
+  });
+});
+
+describe("the macro backdrop of a quarter", () => {
+  const row = (code: string, period_date: string, value: number) => ({ code, period_date, value });
+  const get = (rows: ReturnType<typeof row>[], name: string) => macroBackdrop(rows, "2026Q1").series.find((s) => s.name.startsWith(name))!;
+
+  it("gives the quarter's end and its average apart, against a quarter and a year before", () => {
+    const rate = "TP.PY.P02.1H";
+    const s = get([row(rate, "2025-03-31", 42.5), row(rate, "2025-12-31", 38), row(rate, "2026-01-02", 38), row(rate, "2026-03-31", 36)], "policy rate");
+    expect(s).toMatchObject({ end: 36, end_quarter_before: 38, change_in_quarter: -2, change_in_year: -6.5, average: 37, change_unit: "pp" });
+  });
+
+  it("the lira moves in percent, inflation is the yearly change of the quarter's last month", () => {
+    expect(get([row("TP.DK.USD.A", "2025-12-31", 40), row("TP.DK.USD.A", "2026-03-31", 44)], "USD/TRY")).toMatchObject({ change_in_quarter: 10, change_in_year: null, change_unit: "%" });
+    const cpi = "TP.TUKFIY2025.GENEL";
+    expect(get([row(cpi, "2025-03-01", 100), row(cpi, "2026-03-01", 130)], "CPI")).toMatchObject({ end: 30, average: null });
+    expect(get([row(cpi, "2025-03-01", 100), row(cpi, "2026-02-01", 130)], "CPI").end).toBeNull(); // the last month is not out yet
+  });
+
+  it("a quarter without a figure is null, not the last figure before it", () => {
+    expect(get([row("TP.TRY.MT06", "2025-12-26", 39)], "TL deposit rate")).toMatchObject({ end: null, end_quarter_before: 39, change_in_quarter: null });
   });
 });
 

@@ -15,6 +15,7 @@ Which story a note led with depended on the run: one left out the fall of Albara
 - **The verifier reads amounts as they are written.** "332 million TL" used to be looked up as 332, so right findings were sent back again and again. One Albaraka run went from $0.63 and two of three topics to $0.14 and three of three. It also catches a verb that contradicts its numbers and a finding filed under a topic it does not speak about.
 - **Nothing readable in public**: what a run finds is encrypted before it reaches the log or the artifact.
 - **Spending**: `max_usd` replaces `scout_only`. 0 is the default and calls no model; a run stops at its cap. Tokens and cost are recorded per run.
+- **The macro backdrop and the context registry are on file from the start**: seven series with their change over a quarter and a year, and the regime in force at the quarter's end. The registry used to name a regime that was already over for quarters right after a change (2025Q1). Every run prints the series it found.
 - Left open: the evaluation of all twenty cases with the model, three runs each, waits for a decision on its cost. Logs and artifacts of the runs before the encryption stay public until they expire.
 
 ### 2027-01-01 — The analyst works on a base derived from the statement and footnote dataset

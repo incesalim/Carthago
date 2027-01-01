@@ -132,6 +132,15 @@ ranks the quarter's [topics](ANALYST_BASE.md#topics-of-the-quarter) by their eff
 - One finding per topic, and findings are printed in the order of the effect, whatever order they were written in. One more may be the analyst's own discovery.
 - The verifier checks that a finding filed under a topic speaks about it and cites its ratio or bridge.
 
+## The quarter around the bank
+
+Since 2027-01-01 two records are on file from the first turn of every run, because no measured run had asked for the first one by itself:
+
+- **Macro backdrop** (`get_regulatory_or_macro_context`): policy rate, CBRT funding cost, TL deposit rate, commercial and consumer loan rates, yearly CPI and USD/TRY, each at the quarter's end and as its average, against a quarter and a year before. Before, it held three figures at the quarter's end, without their change.
+- **Context registry** (`get_context_registry`): the policy regime in force at the quarter's end, and the rule changes and shocks of the window (85 dated events). `compare_measure` also attaches the ones that bear on its ratio.
+
+The analyst names the backdrop where it bears on a topic, as a reading and not as a cause. How much a rate move should have moved each bank's margin is not computed yet; that belongs to the forward-looking stage.
+
 ## The findings model
 
 Everything verifiable is a **Claim**:
