@@ -85,3 +85,28 @@ def test_a_filing_the_registry_does_not_deliver_comes_from_the_banks_page(stores
     assert url.startswith("https://hayatfinans.com.tr/") and not any(b == "QNBFB" for b, *_ in links)
     stores[url] = pdf(TURKISH)
     assert F.fetch_turkish(None, url, tmp_path / "t.pdf") == "bank:" + url.rsplit("/", 1)[-1]
+
+
+def test_a_bank_whose_site_does_not_answer_is_read_from_the_copy_kept(stores, tmp_path, monkeypatch):
+    """HALKB 2026Q2 was lost from the second published run because halkbank.com.tr timed out."""
+    from src.audit_reports import r2_storage
+
+    url, target = F.BANK_PAGES["HALKB", "2026Q2", "unconsolidated"], tmp_path / "HALKB_2026Q2_unconsolidated.pdf"
+    copy = f"{F.SOURCES}/{target.name}"
+    monkeypatch.setenv("R2_ACCESS_KEY_ID", "test")
+    monkeypatch.setattr(r2_storage, "exists", lambda key: key in stores)
+    monkeypatch.setattr(r2_storage, "upload_file", lambda path, key: stores.__setitem__(key, path.read_bytes()))
+    monkeypatch.setattr(F.time, "sleep", lambda _: None)
+    stores[url] = pdf(TURKISH)
+    F.fetch_turkish(None, url, target)
+    assert copy in stores and F.is_turkish(target)
+
+    def down(*_, **__):
+        raise F.requests.ConnectTimeout("halkbank.com.tr")
+
+    monkeypatch.setattr(F.requests, "get", down)
+    target.unlink()
+    assert F.fetch_turkish(None, url, target).startswith("bank:") and F.is_turkish(target)
+    del stores[copy]
+    with pytest.raises(F.requests.ConnectTimeout):
+        F.fetch_turkish(None, url, target)

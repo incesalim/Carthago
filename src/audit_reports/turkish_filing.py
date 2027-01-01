@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -47,6 +48,7 @@ BANK_PAGES = {  # the registry answers with an error page, holds a Word file, or
     ("QNBFB", "2026Q2", "unconsolidated"): _QNBFB + "4665.vsf",
 }
 
+SOURCES = "state/report-tables/sources"  # in R2: the reports of BANK_PAGES, as first downloaded
 ARCHIVE = "https://www.tbb.org.tr/sites/default/files/raporlar/"
 COPIES = {  # "#docx" at the end: the zip's PDF is a scan, its Word file is the report
     (bank, period, _KINDS[kind]): ARCHIVE + path
@@ -130,6 +132,22 @@ def download_filed(url: str, target: Path) -> None:
     target.write_bytes(body)
 
 
+def _from_the_bank(url: str, target: Path) -> None:
+    """A report on a bank's own site, and the copy kept in R2 when the site does not answer (HALKB, 2027-01-01)."""
+    from src.audit_reports import r2_storage
+
+    copy, has_r2 = f"{SOURCES}/{target.name}", bool(os.environ.get("R2_ACCESS_KEY_ID"))
+    try:
+        download_filed(url, target)
+    except requests.RequestException:
+        if not (has_r2 and r2_storage.exists(copy)):
+            raise
+        r2_storage.download_to(copy, target)
+        return
+    if has_r2 and not r2_storage.exists(copy):
+        r2_storage.upload_file(target, copy)
+
+
 def fetch_turkish(r2_key: str | None, registry_url: str | None, target: Path) -> str:
     """Put the Turkish report at `target`, its characters named; returns where it came from."""
     from src.audit_reports import r2_storage
@@ -143,9 +161,9 @@ def fetch_turkish(r2_key: str | None, registry_url: str | None, target: Path) ->
         refused = "the copy in R2 is not a Turkish text"
     if not registry_url:
         raise ValueError(f"{refused}, and the registry does not list the filing")
-    download_filed(registry_url, target)
+    place = "bddk" if "bddk.org.tr" in registry_url else "archive" if registry_url.startswith(ARCHIVE) else "bank"
+    (_from_the_bank if place == "bank" else download_filed)(registry_url, target)
     name_characters(target)
     if not is_turkish(target):
         raise ValueError(f"{refused}, and the registry's copy has no Turkish text either")
-    place = "bddk" if "bddk.org.tr" in registry_url else "archive" if registry_url.startswith(ARCHIVE) else "bank"
     return f"{place}:{registry_url.removeprefix(ARCHIVE) if place == 'archive' else registry_url.rsplit('/', 1)[-1]}"

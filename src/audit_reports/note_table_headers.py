@@ -44,6 +44,11 @@ def low(t):
     return str(t).lower().replace("i̇", "i").translate(TR)
 
 
+def unglued(text: str) -> str:
+    """ "TeminatMektupları" -> "Teminat Mektupları": a file that keeps no blanks between the words (SKBNK 2023Q2)."""
+    return re.sub(r"(?<=[a-zçğıöşü]{2})(?=[A-ZÇĞİÖŞÜ][a-zçğıöşü])", " ", text)
+
+
 @functools.lru_cache(None)
 def toks(s):
     """Word stems of a row name or heading; outline numbers and filler words dropped."""
@@ -275,15 +280,21 @@ def amounts_follow(toksx) -> bool:
     """
     order = sorted(toksx)
     first = 1 + max((i for i, t in enumerate(order) if re.search(r"[^\W\d_]", t[2])), default=len(order))
-    while first < len(order) - 1 and re.fullmatch(r"20\d\d|\([*\-–]+\)|\*+", order[first][2]):
-        first += 1  # "Cari Dönem (Net): 30 Eylül 2026   1   1   1", "Karşılık (-)   40   74"
+    while first < len(order) - 1 and (
+        re.fullmatch(r"20\d\d|\([*\-–]+\)|\*+|\(\d{1,2}(\.\d{1,2})+\.?\)", order[first][2])
+        or len(order) - first > 2
+        and (re.fullmatch(r"%\d{1,3}", order[first][2]) or re.fullmatch(r"\(\d{1,2}\)", order[first][2]) and order[first][0] - order[first - 1][1] < 8)
+    ):
+        # "Cari Dönem (Net): 30 Eylül 2026   1   1   1", "Karşılık (-)   40   74", "4.2.2 Diğer (5.4.12)   7   7   2   2",
+        # "Diğer (2)   -299   -99", "ABD Doları   %10   (58)   (121)"
+        first += 1
     tail = [t for _, _, t in order[first:]]
     if not tail or not all(t in DASH or re.fullmatch(r"\(?-?\d{1,3}\)?", t) for t in tail):
         return False
     if order[first][0] - order[first - 1][1] < 8 or order[first - 1][2] == "Rapor":  # "… Finansal Rapor   25"
         return False
     n = [int(re.sub(r"\D", "", t)) for t in tail if t not in DASH]
-    rising = len(n) > 3 and all(a < b for a, b in zip(n, n[1:]))
+    rising = len(n) > 3 and all(a < b for a, b in zip(n, n[1:])) and (n[-1] - n[0] < len(n) or all(x % 5 == 0 for x in n))
     top = max(n, default=0)
     if len(n) < 3 and n[:1] == [1] and top < 3 and all(re.fullmatch(r"\(\d\)", t) for t in tail):  # note marks
         return False

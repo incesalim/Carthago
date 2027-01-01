@@ -11,6 +11,8 @@ run-name: ${{ format('Build report dataset ({0}{1})', inputs.bank, inputs.publis
 # SQLite file, one zip of workbooks per year and status.json (what
 # /admin/coverage shows about every report) to R2 under
 # state/report-tables/ (bank=all) or state/report-tables/trial/ (named banks).
+# The few reports that come from a bank's own site are kept under
+# state/report-tables/sources/, for the day the site does not answer.
 # Manual only.
 on:
   workflow_dispatch:
@@ -77,7 +79,10 @@ jobs:
 
       # A few filings are Word files in the registry; they are read as the PDF Word would print.
       - name: Install LibreOffice
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libreoffice-writer fonts-liberation > /dev/null
+        # a slow mirror held one part for twenty minutes (2027-01-01): give up on it soon and ask again
+        run: |
+          fast="-o Acquire::http::Timeout=20 -o Acquire::Retries=3"
+          sudo apt-get $fast update -qq && sudo apt-get $fast install -y -qq --no-install-recommends libreoffice-writer fonts-liberation > /dev/null
 
       - name: Resolved scope
         env:

@@ -22,6 +22,7 @@ from pathlib import Path
 
 from src.audit_reports import units
 from src.audit_reports.note_table_checks import compare_reports, is_flow, table_status
+from src.audit_reports.note_table_gaps import fill_gaps
 from src.audit_reports.note_table_grid import load_grids
 from src.audit_reports.note_table_validator import (
     beside,
@@ -39,6 +40,7 @@ from src.audit_reports.note_table_validator import (
     turn_periods,
 )
 from src.audit_reports.note_table_review import apply_review, load_review, settle
+from src.audit_reports.note_table_rules import load_rules
 from src.audit_reports.note_table_topics import layout_rows, topic
 from src.audit_reports.note_tables import PARTICIPATION_BANKS, READER_VERSION, _as_printed, _plain, read_tables
 
@@ -100,6 +102,7 @@ def read_checked(capture_db: str, pdf: str, bank: str, period: str, kind: str, T
     end = (int(period[:4]), int(period[-1]) * 3)
     G = load_grids(capture_db, pdf, bank, period, kind)
     results = read_tables(T, G, bank in PARTICIPATION_BANKS)
+    fill_gaps(T, G, results, load_rules())
     pages = page_reader(pdf)
     status, printed, taken = {}, {}, set()
     for i in [i for i, r in results.items() if r["cells"]]:

@@ -117,7 +117,8 @@ def test_each_report_has_one_state(tmp_path, monkeypatch):
     assert "figures" not in seen["2020Q2"] and "pictures" in seen["2020Q2"]["reason"]
     assert json.loads(json.dumps(got))["schema"] == S.SCHEMA and "stmt-cash" in got["tables"]
     lines = S.summary(got)
-    assert lines[0].startswith("6 reports: 1 clean, 1 hand, 1 doubts, 2 check, 1 unread") and len(lines) == 3 and "stmt-cash current" in lines[2]
+    assert lines[0].startswith("6 reports: 1 clean, 1 hand, 1 doubts, 2 check, 1 unread") and len(lines) == 4 and "stmt-cash current" in lines[2]
+    assert lines[3] == "main statement in doubt: AKBNK stmt-assets: 2025Q3 u 12 p.1; 2026Q2 u 1 p.1"
 
 
 def test_a_balance_without_its_total_column_needs_a_look(tmp_path):
