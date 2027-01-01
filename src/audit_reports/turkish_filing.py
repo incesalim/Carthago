@@ -12,10 +12,16 @@ the Banks Association keeps it in its report archive. Only the document comes fr
 there: the figures are read from the bank's report like all others, never from the
 association's own tables. Three of those reports are scans with the Word file
 beside them; the Word file is turned into a PDF and read.
+
+Every report that does not come from R2 is kept there as downloaded (`SOURCES`,
+Salim's yes of 2027-01-02), so that it can still be read on a day its source does not
+answer, or no longer holds it. The source is asked first: a bank files corrections
+under the same name, and the copy is then replaced.
 """
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -26,6 +32,7 @@ import tempfile
 import time
 import zipfile
 from pathlib import Path
+from urllib.parse import quote
 
 import requests
 
@@ -48,7 +55,7 @@ BANK_PAGES = {  # the registry answers with an error page, holds a Word file, or
     ("QNBFB", "2026Q2", "unconsolidated"): _QNBFB + "4665.vsf",
 }
 
-SOURCES = "state/report-tables/sources"  # in R2: the reports of BANK_PAGES, as first downloaded
+SOURCES = "state/report-tables/sources"  # in R2: every original that R2 did not hold, as downloaded
 ARCHIVE = "https://www.tbb.org.tr/sites/default/files/raporlar/"
 COPIES = {  # "#docx" at the end: the zip's PDF is a scan, its Word file is the report
     (bank, period, _KINDS[kind]): ARCHIVE + path
@@ -136,20 +143,50 @@ def download_filed(url: str, target: Path) -> None:
     target.write_bytes(body)
 
 
-def _from_the_bank(url: str, target: Path) -> None:
-    """A report on a bank's own site, and the copy kept in R2 when the site does not answer (HALKB, 2027-01-01)."""
+def copy_key(bank: str, period: str, kind: str) -> str:
+    """Where the original is kept. Not named like an acquired report: `list_audit_pdfs` goes by the file's name."""
+    return f"{SOURCES}/{bank}/{period}_{kind}.pdf"
+
+
+def _has_r2() -> bool:
+    return bool(os.environ.get("R2_ACCESS_KEY_ID"))
+
+
+def kept_originals() -> set[tuple[str, str, str]]:
+    """The filings whose original is kept in R2."""
     from src.audit_reports import r2_storage
 
-    copy, has_r2 = f"{SOURCES}/{target.name}", bool(os.environ.get("R2_ACCESS_KEY_ID"))
+    found = (re.fullmatch(rf"{SOURCES}/([A-Z]+)/(\d{{4}}Q\d)_(\w+)\.pdf", key) for key, _ in r2_storage.list_keys(f"{SOURCES}/"))
+    return {(m[1], m[2], m[3]) for m in found if m}
+
+
+def _keep(target: Path, copy: str, url: str) -> None:
+    """Put the report as downloaded into R2, unless the same file is there."""
+    from src.audit_reports import r2_storage
+
+    now = {"sha256": hashlib.sha256(target.read_bytes()).hexdigest(), "source": quote(url, safe=":/?=&#%~")}
+    there = r2_storage.metadata(copy)
+    same = "source" if url.endswith("#docx") else "sha256"  # a Word file gives another PDF at each printing
+    if there is None or there.get(same) != now[same]:
+        r2_storage.upload_file(target, copy, beside=now)
+
+
+def _original(url: str | None, target: Path) -> None:
+    """The report from its source, or the copy kept in R2 when the source does not answer (HALKB, 2027-01-01)."""
+    from src.audit_reports import r2_storage
+
+    copy = copy_key(*target.stem.split("_"))
     try:
+        if not url:
+            raise ValueError("the registry does not list the filing")
         download_filed(url, target)
-    except requests.RequestException:
-        if not (has_r2 and r2_storage.exists(copy)):
+    except (requests.RequestException, ValueError, zipfile.BadZipFile):
+        if not (_has_r2() and r2_storage.exists(copy)):
             raise
         r2_storage.download_to(copy, target)
         return
-    if has_r2 and not r2_storage.exists(copy):
-        r2_storage.upload_file(target, copy)
+    if _has_r2():
+        _keep(target, copy, url)
 
 
 def fetch_turkish(r2_key: str | None, registry_url: str | None, target: Path) -> str:
@@ -163,11 +200,14 @@ def fetch_turkish(r2_key: str | None, registry_url: str | None, target: Path) ->
         if is_turkish(target):
             return f"r2:{r2_key}"
         refused = "the copy in R2 is not a Turkish text"
-    if not registry_url:
-        raise ValueError(f"{refused}, and the registry does not list the filing")
-    place = "bddk" if "bddk.org.tr" in registry_url else "archive" if registry_url.startswith(ARCHIVE) else "bank"
-    (_from_the_bank if place == "bank" else download_filed)(registry_url, target)
+    try:
+        _original(registry_url, target)
+    except ValueError as e:
+        raise ValueError(f"{refused}, and {e}") from e
     name_characters(target)
     if not is_turkish(target):
         raise ValueError(f"{refused}, and the registry's copy has no Turkish text either")
+    if not registry_url:
+        return f"kept:{target.name}"
+    place = "bddk" if "bddk.org.tr" in registry_url else "archive" if registry_url.startswith(ARCHIVE) else "bank"
     return f"{place}:{registry_url.removeprefix(ARCHIVE) if place == 'archive' else registry_url.rsplit('/', 1)[-1]}"

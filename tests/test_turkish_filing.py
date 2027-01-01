@@ -11,6 +11,7 @@ import pytest
 from src.audit_reports import turkish_filing as F
 
 TURKISH = "Bu tablo ile ilgili bilgiler ve notlar, banka olarak "
+T = "TSKB_2026Q3_unconsolidated.pdf"
 ENGLISH = "The notes and tables of the bank for the period "
 
 
@@ -57,21 +58,21 @@ def stores(monkeypatch):
 
 def test_r2_serves_when_its_copy_is_turkish(stores, tmp_path):
     stores["a.pdf"] = pdf(TURKISH)
-    assert F.fetch_turkish("a.pdf", "https://www.bddk.org.tr/b.zip", tmp_path / "t.pdf") == "r2:a.pdf"
+    assert F.fetch_turkish("a.pdf", "https://www.bddk.org.tr/b.zip", tmp_path / T) == "r2:a.pdf"
 
 
 def test_the_registry_serves_when_r2_holds_a_translation_or_nothing(stores, tmp_path):
     stores["a.pdf"] = pdf(ENGLISH)
     stores["https://www.bddk.org.tr/b.zip"] = zipped("inner.zip", zipped("rapor.pdf", pdf(TURKISH)))  # a zip in a zip
     for key in ("a.pdf", None):
-        assert F.fetch_turkish(key, "https://www.bddk.org.tr/b.zip", tmp_path / "t.pdf") == "bddk:b.zip"
-        assert F.is_turkish(tmp_path / "t.pdf")
+        assert F.fetch_turkish(key, "https://www.bddk.org.tr/b.zip", tmp_path / T) == "bddk:b.zip"
+        assert F.is_turkish(tmp_path / T)
 
 
 def test_no_turkish_copy_anywhere_is_an_error_not_a_guess(stores, tmp_path):
     stores["a.pdf"] = pdf(ENGLISH)
     with pytest.raises(ValueError, match="registry does not list"):
-        F.fetch_turkish("a.pdf", None, tmp_path / "t.pdf")
+        F.fetch_turkish("a.pdf", None, tmp_path / T)
 
 
 def test_a_filing_the_registry_does_not_deliver_comes_from_the_banks_page(stores, tmp_path, monkeypatch):
@@ -84,22 +85,38 @@ def test_a_filing_the_registry_does_not_deliver_comes_from_the_banks_page(stores
     url = links["HAYATK", "2025Q3", "unconsolidated"]
     assert url.startswith("https://hayatfinans.com.tr/") and not any(b == "QNBFB" for b, *_ in links)
     stores[url] = pdf(TURKISH)
-    assert F.fetch_turkish(None, url, tmp_path / "t.pdf") == "bank:" + url.rsplit("/", 1)[-1]
+    assert F.fetch_turkish(None, url, tmp_path / T) == "bank:" + url.rsplit("/", 1)[-1]
 
 
-def test_a_bank_whose_site_does_not_answer_is_read_from_the_copy_kept(stores, tmp_path, monkeypatch):
-    """HALKB 2026Q2 was lost from the second published run because halkbank.com.tr timed out."""
+@pytest.fixture
+def archive(stores, monkeypatch):
+    """R2 with its credentials: what is uploaded stays, with what was written beside it."""
     from src.audit_reports import r2_storage
 
-    url, target = F.BANK_PAGES["HALKB", "2026Q2", "unconsolidated"], tmp_path / "HALKB_2026Q2_unconsolidated.pdf"
-    copy = f"{F.SOURCES}/{target.name}"
+    uploads: list[str] = []
+
+    def upload(path, key, beside=None, **_):
+        uploads.append(key)
+        stores[key] = path.read_bytes()
+        kept[key] = beside
+
+    kept: dict = {}
     monkeypatch.setenv("R2_ACCESS_KEY_ID", "test")
     monkeypatch.setattr(r2_storage, "exists", lambda key: key in stores)
-    monkeypatch.setattr(r2_storage, "upload_file", lambda path, key: stores.__setitem__(key, path.read_bytes()))
+    monkeypatch.setattr(r2_storage, "metadata", kept.get)
+    monkeypatch.setattr(r2_storage, "upload_file", upload)
+    monkeypatch.setattr(r2_storage, "list_keys", lambda prefix="": [(k, 1) for k in stores if k.startswith(prefix)])
     monkeypatch.setattr(F.time, "sleep", lambda _: None)
+    return uploads
+
+
+def test_a_report_whose_source_does_not_answer_is_read_from_the_copy_kept(stores, archive, tmp_path, monkeypatch):
+    """HALKB 2026Q2 was lost from the second published run because halkbank.com.tr timed out."""
+    filing = ("HALKB", "2026Q2", "unconsolidated")
+    url, target = F.BANK_PAGES[filing], tmp_path / "HALKB_2026Q2_unconsolidated.pdf"
     stores[url] = pdf(TURKISH)
     F.fetch_turkish(None, url, target)
-    assert copy in stores and F.is_turkish(target)
+    assert archive == [F.copy_key(*filing)] and F.kept_originals() == {filing}
 
     def down(*_, **__):
         raise F.requests.ConnectTimeout("halkbank.com.tr")
@@ -107,9 +124,35 @@ def test_a_bank_whose_site_does_not_answer_is_read_from_the_copy_kept(stores, tm
     monkeypatch.setattr(F.requests, "get", down)
     target.unlink()
     assert F.fetch_turkish(None, url, target).startswith("bank:") and F.is_turkish(target)
-    del stores[copy]
+    assert F.fetch_turkish(None, None, target) == f"kept:{target.name}"  # the registry's list was not read either
+    del stores[F.copy_key(*filing)]
     with pytest.raises(F.requests.ConnectTimeout):
         F.fetch_turkish(None, url, target)
+
+
+def test_the_original_is_written_once_and_again_when_the_bank_files_a_correction(stores, archive, tmp_path):
+    url, target = "https://www.bddk.org.tr/b.zip", tmp_path / T
+    stores["a.pdf"], stores[url] = pdf(ENGLISH), pdf(TURKISH)
+    for _ in range(2):
+        F.fetch_turkish("a.pdf", url, target)
+    assert len(archive) == 1
+    stores[url] = corrected = pdf(TURKISH, 31)
+    F.fetch_turkish("a.pdf", url, target)
+    assert len(archive) == 2 and stores[archive[0]] == corrected
+    stores["a.pdf"] = pdf(TURKISH)
+    F.fetch_turkish("a.pdf", url, target)  # R2's own copy serves: nothing is kept beside it
+    assert len(archive) == 2
+
+
+def test_the_originals_kept_are_no_acquired_reports(monkeypatch):
+    """The audit lanes read every report `list_audit_pdfs` names, and would write 2020 and 2021 into D1."""
+    from src.audit_reports import r2_storage
+
+    old = f"{F.SOURCES}/HAYATK_2025Q3_unconsolidated.pdf"  # kept under such a name on 2027-01-01
+    keys = ["tskb/TSKB_2025Q4_consolidated.pdf", F.copy_key("TSKB", "2025Q4", "consolidated"), old]
+    monkeypatch.setattr(r2_storage, "list_keys", lambda prefix="": [(k, 1) for k in keys])
+    assert r2_storage.list_audit_pdfs() == [("TSKB", "2025Q4", "consolidated", keys[0])]
+    assert not r2_storage.KEY_FILENAME_PAT.match(keys[1].rsplit("/", 1)[-1])
 
 
 def test_the_listing_is_asked_again_when_the_registry_is_slow(monkeypatch):

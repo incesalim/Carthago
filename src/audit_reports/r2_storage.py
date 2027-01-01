@@ -103,10 +103,12 @@ def list_audit_pdfs() -> list[tuple[str, str, str, str]]:
     """Return every audit-report PDF in R2 as [(ticker, period, kind, key), ...].
 
     Filters out any keys that don't match the canonical filename convention,
-    so callers can rely on the tuple shape."""
+    so callers can rely on the tuple shape. Nothing under `state/` is one: the
+    Turkish originals the report dataset keeps there are no acquired reports,
+    and the audit lanes must not take them for new ones."""
     out: list[tuple[str, str, str, str]] = []
     for key, _size in list_keys():
-        if not key.endswith(".pdf"):
+        if not key.endswith(".pdf") or key.startswith("state/"):
             continue
         name = key.split("/")[-1]
         m = KEY_FILENAME_PAT.match(name)
@@ -140,15 +142,27 @@ def upload_bytes(body: bytes, key: str, content_type: str = "application/pdf") -
     return len(body)
 
 
-def upload_file(path: str | Path, key: str, content_type: str = "application/pdf") -> int:
-    """Upload a local file to R2. Returns size in bytes."""
+def metadata(key: str) -> dict[str, str] | None:
+    """What was written beside an object when it was uploaded; None when there is no such object."""
+    try:
+        return get_client().head_object(Bucket=_bucket(), Key=key).get("Metadata", {})
+    except ClientError as e:
+        if e.response["Error"]["Code"] in ("404", "NoSuchKey"):
+            return None
+        raise
+
+
+def upload_file(
+    path: str | Path, key: str, content_type: str = "application/pdf", beside: dict[str, str] | None = None
+) -> int:
+    """Upload a local file to R2. Returns size in bytes. `beside`: what `metadata` gives back."""
     path = Path(path)
     client = get_client()
     client.upload_file(
         Filename=str(path),
         Bucket=_bucket(),
         Key=key,
-        ExtraArgs={"ContentType": content_type},
+        ExtraArgs={"ContentType": content_type} | ({"Metadata": beside} if beside else {}),
     )
     return path.stat().st_size
 

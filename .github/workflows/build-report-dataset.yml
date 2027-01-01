@@ -1,5 +1,5 @@
 name: Build report dataset
-run-name: ${{ format('Build report dataset ({0}{1})', inputs.bank, inputs.publish && ', publish' || ', preview') }}
+run-name: ${{ format('Build report dataset ({0}{1})', inputs.bank, inputs.originals && ', originals only' || inputs.publish && ', publish' || ', preview') }}
 
 # Statements and every footnote of the banks' BRSA reports as one checked
 # dataset (docs/AUDIT_REPORT_TABLES.md): each figure with a verdict, from the
@@ -11,8 +11,9 @@ run-name: ${{ format('Build report dataset ({0}{1})', inputs.bank, inputs.publis
 # SQLite file, one zip of workbooks per year and status.json (what
 # /admin/coverage shows about every report) to R2 under
 # state/report-tables/ (bank=all) or state/report-tables/trial/ (named banks).
-# The few reports that come from a bank's own site are kept under
-# state/report-tables/sources/, for the day the site does not answer.
+# Every report that R2 does not hold in Turkish is kept as downloaded under
+# state/report-tables/sources/ by any run (some 2 GB in 2027, 0.2 GB a quarter);
+# originals=true does only that, and the copy is read when its source does not answer.
 # Manual only.
 on:
   workflow_dispatch:
@@ -29,6 +30,10 @@ on:
         description: "Print the page and the figures read, e.g. DUNYAK_2025Q3_u:stmt-income (comma-separated)"
         type: string
         default: ""
+      originals:
+        description: "Read nothing; only keep in R2 each Turkish original it lacks"
+        type: boolean
+        default: false
       publish:
         description: "Upload the dataset to R2 state/report-tables/ (off = preview, no writes)"
         type: boolean
@@ -39,7 +44,7 @@ permissions:
 
 # Its own group: it only reads PDFs and writes nothing but
 # state/report-tables/, so it never has to exclude an audit run. A preview of
-# named banks writes nothing at all and waits for nobody.
+# named banks writes no dataset and waits for nobody.
 concurrency:
   group: report-dataset${{ !inputs.publish && inputs.bank != 'all' && format('-preview-{0}', inputs.bank) || '' }}
   cancel-in-progress: false
@@ -87,6 +92,7 @@ jobs:
       - name: Resolved scope
         env:
           PUBLISH: ${{ inputs.publish }}
+          ORIGINALS: ${{ inputs.originals }}
         run: |
           bank=$(echo "$BANK_INPUT" | tr '[:lower:]' '[:upper:]' | tr -cd 'A-Z,')
           [ -z "$bank" ] && { echo "::error::bank input is empty"; exit 1; }
@@ -100,8 +106,10 @@ jobs:
           fi
           period=$(echo "$PERIOD_INPUT" | tr -cd '0-9Q,')
           [ -n "$period" ] && [ "$PUBLISH" = "true" ] && { echo "::error::a dataset of some periods is not published"; exit 1; }
+          [ "$ORIGINALS" = "true" ] && [ "$PUBLISH" = "true" ] && { echo "::error::originals=true reads nothing to publish"; exit 1; }
+          only=""; [ "$ORIGINALS" = "true" ] && only="--originals"
           show=$(echo "$SHOW_INPUT" | tr -cd 'A-Za-z0-9_:,-')
-          echo "READ_ARGS=${period:+--period $period} ${show:+--show $show}" >> "$GITHUB_ENV"
+          echo "READ_ARGS=${period:+--period $period} ${show:+--show $show} $only" >> "$GITHUB_ENV"
           echo "scope: $bank ${period:-all periods}, publish: $PUBLISH; nothing to D1"
 
       - name: Read, check and store every report
