@@ -163,7 +163,7 @@ Grouped by purpose:
 | Status | Docs |
 |---|---|
 | **Active — start here** | `ARCHITECTURE.md`, `PROJECT_STATE.md`, `OPERATIONS.md`, this page |
-| **Active — reference** | `METRICS.md`, `BANKING_METRICS.md`, `SCHEMA_CONVENTIONS.md`, `API.md`, `API_MANUAL.md`, `ADMIN.md`, `TELEGRAM_BOT.md`, `ANALYST.md`, `ANALYST_V2.md`, `REPRODUCING_CHARTS.md` |
+| **Active — reference** | `METRICS.md`, `BANKING_METRICS.md`, `SCHEMA_CONVENTIONS.md`, `API.md`, `API_MANUAL.md`, `ADMIN.md`, `TELEGRAM_BOT.md`, `ANALYST.md`, `ANALYST_V2.md`, `ANALYST_BASE.md`, `REPRODUCING_CHARTS.md` |
 | **Active — audit lane** | `AUDIT_DOCUMENT_PLAN.md` (**the single active audit plan**), `AUDIT_PIPELINE.md`, `AUDIT_EXTRACTION_GUIDE.md`, `AUDIT_BANK_CATALOG.md` (generated), `MISSING_AUDIT_DATA.md` — indexed in [`docs/audit/README.md`](audit/README.md) |
 | **Dated history** | `CHANGELOG.md` (appended per change) |
 | **Historical — do not follow** (in `docs/archive/`) | `AUDIT_REWORK_PLAN.md` (completed rework), `RESUME_AUDIT_FIX.md` (closed 2026-06 ECL fix) |

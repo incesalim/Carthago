@@ -9,6 +9,7 @@
  * lexical + policy checks. That boundary is stated, not hidden: "automated
  * checks passed" is the strongest thing the UI may ever say.
  */
+import { falseMedians, measuresTouched, standsInAnotherRow, type BaseGateEntry } from "./base";
 import type { EvidenceLog, EvidenceRecord } from "./evidence";
 import type { ClaimSubject, Finding } from "./findings";
 import { metricsTouched, type SectorGateEntry } from "./sector";
@@ -51,6 +52,10 @@ const SINGLE_PERIOD_TOOLS = new Set([
   "get_validation_status",
   "list_available_data",
   "get_existing_signals",
+  "scan_measures",
+  "compare_measure",
+  "get_report_table",
+  "list_report_tables",
 ]);
 
 function collectNumbers(v: unknown, out: number[] = []): number[] {
@@ -131,7 +136,7 @@ export function verifyFindings(
   findings: Finding[],
   log: EvidenceLog,
   run: { bank: string; period: string; kind: string },
-  opts: { sectorGate?: SectorGateEntry[] } = {},
+  opts: { sectorGate?: SectorGateEntry[]; baseGate?: BaseGateEntry[] } = {},
 ): VerificationReport {
   const verdicts: FindingVerdict[] = [];
   let unsupported = 0;
@@ -142,7 +147,7 @@ export function verifyFindings(
   const directionByKey = new Map<string, { finding_id: string; op: string; value: number; rhs: number }[]>();
 
   // Near-duplicate ledger: claim signatures + thesis tokens of processed findings.
-  const seenSignatures: { finding_id: string; claims: Set<string>; tokens: Set<string> }[] = [];
+  const seenSignatures: { finding_id: string; claims: Set<string>; tokens: Set<string>; numbers: number[] }[] = [];
 
   for (const f of findings) {
     const checks: CheckResult[] = [];
@@ -170,7 +175,8 @@ export function verifyFindings(
       /* C2 — association: bank/kind always; period for single-period tools. */
       for (const e of evidence) {
         const s = c.subject as ClaimSubject;
-        if (e.provenance.bank && s.bank && e.provenance.bank !== s.bank) {
+        // compare_measure holds every bank; whose row a number stands in is checked at C3b.
+        if (e.provenance.bank && s.bank && e.provenance.bank !== s.bank && e.tool !== "compare_measure") {
           mismatches++;
           push(`${tag}: entity_association`, false, "fail", `evidence ${e.evidence_id} is about ${e.provenance.bank}, claim about ${s.bank}`);
         }
@@ -198,6 +204,16 @@ export function verifyFindings(
           push(`${tag}: value_in_evidence`, false, "flag", `${c.value} found in cited evidence but NOT within the named row '${(c.subject as ClaimSubject)?.row}'`);
         } else {
           push(`${tag}: value_in_evidence`, true, "fail", `${c.value} found${m.tier === "signed_scoped" ? " in the named row" : ""}`);
+        }
+      }
+
+      /* C3b — the number belongs to the claim's own bank, quarter and measure,
+         not to a neighbour in the same table. */
+      if (typeof c.value === "number") {
+        const wrong = evidence.find((e) => standsInAnotherRow(e.tool, e.data, c.subject as ClaimSubject, c.value as number, near));
+        if (wrong) {
+          mismatches++;
+          push(`${tag}: own_row`, false, "fail", `${c.value} stands in ${wrong.evidence_id} (${wrong.tool}) under another bank, quarter or measure than ${c.subject.bank}/${c.subject.period}/${c.subject.metric ?? "?"}`);
         }
       }
 
@@ -262,6 +278,14 @@ export function verifyFindings(
       push("thesis_numbers_traced", loose.length === 0, "fail", loose.length ? `numbers with no claim/evidence: ${loose.join(", ")}` : "all traced");
     }
 
+    /* T1b — "median" means the median, not the ratio of all banks added up. */
+    {
+      const wrong = falseMedians(`${f.thesis} ${f.materiality_rationale}`, allEvidenceNumbers, near);
+      if (wrong.length) {
+        push("median_is_a_median", false, "fail", `${wrong.join(", ")} is called a median, but the cited evidence gives it as the ratio of the banks added up — use the figure under "medians", or call it the ratio of all banks together`);
+      }
+    }
+
     /* T2 — causal language needs connective machinery. */
     if (CAUSAL_RE.test(f.thesis) || CAUSAL_RE.test(f.materiality_rationale)) {
       const hasConnective = (f.claims ?? []).some((c) => c.claim_kind === "reconciliation" || c.derivation);
@@ -315,6 +339,22 @@ export function verifyFindings(
       }
     }
 
+    /* S2 — the same rule over the base's measures. compare_measure carries the
+       fleet's move and the rule changes of the quarter in one record. */
+    if (opts.baseGate?.length) {
+      const touched = measuresTouched(f.claims ?? [], `${f.thesis} ${f.materiality_rationale}`);
+      const cited = [
+        ...(f.claims ?? []).flatMap((c) => c.evidence_ids ?? []),
+        ...(f.counterevidence ?? []).flatMap((c) => c.evidence_ids ?? []),
+      ].map((id) => log.get(id));
+      for (const g of opts.baseGate.filter((x) => touched.has(x.measure))) {
+        const ok = cited.some((e) => e?.tool === "compare_measure" && e.args.measure === g.measure);
+        push(`sector_move_cited: ${g.measure}`, ok, "fail", ok
+          ? "sector comparison cited"
+          : `${g.measure} moved with most banks (${g.horizons.join("/")}) — cite compare_measure for it, in a claim or as counterevidence, and separate the sector's move from the bank's own part. ${g.reading}`);
+      }
+    }
+
     /* Interpretation presented as fact: fact-classified finding with hedged
        thesis language is fine; interpretation language inside observed_fact —
        heuristic flag only. */
@@ -329,15 +369,22 @@ export function verifyFindings(
         (f.claims ?? []).map((c) => `${c.claim_kind}|${c.subject?.statement ?? ""}|${foldTr(String(c.subject?.row ?? ""))}|${c.value ?? ""}`),
       );
       const tokens = new Set(foldTr(f.thesis ?? "").split(/[^A-Z0-9]+/).filter((w) => w.length > 3));
+      // The same figures under other claim kinds and words: one ALBRK run wrote its
+      // bad-loan story three times. Distinct stories of one bank share one or two
+      // figures, not most of them.
+      const numbers = [...new Set((f.claims ?? []).flatMap((c) => [c.value, c.change?.from_value, c.change?.to_value, c.change?.delta]))]
+        .filter((n): n is number => typeof n === "number" && n !== 0);
       const dup = seenSignatures.find((s) => {
+        const sameNumbers = numbers.filter((n) => s.numbers.some((x) => near(n, x))).length;
+        if (sameNumbers >= 4 && sameNumbers >= 0.6 * Math.min(numbers.length, s.numbers.length)) return true;
         const shared = [...claimSig].filter((k) => s.claims.has(k)).length;
         const jaccard = shared / (new Set([...claimSig, ...s.claims]).size || 1);
         const tokShared = [...tokens].filter((t) => s.tokens.has(t)).length;
         const overlap = tokShared / (Math.min(tokens.size, s.tokens.size) || 1);
         return jaccard >= 0.5 || overlap >= 0.75;
       });
-      push("duplicate_finding", !dup, "fail", dup ? `near-duplicate of ${dup.finding_id} — merge or drop` : "distinct");
-      seenSignatures.push({ finding_id: f.finding_id, claims: claimSig, tokens });
+      push("duplicate_finding", !dup, "fail", dup ? `near-duplicate of ${dup.finding_id} — it says the same again. Write up another supported hypothesis, or conclude` : "distinct");
+      seenSignatures.push({ finding_id: f.finding_id, claims: claimSig, tokens, numbers });
     }
 
     const anyFail = checks.some((c) => !c.ok && c.severity === "fail");

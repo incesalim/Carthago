@@ -6,6 +6,22 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2027-01-01 — The analyst works on a base derived from the statement and footnote dataset
+
+Analyst V2 had loose statement rows and a handful of ratios to start from. `scripts/analyst/build_base.py` now derives, from the 1,208 stored reports,
+205 quantities, 138 ratios by quarter, each bank's place among all banks and its closest peers, and bridges that split eight figures into
+the parts of their change ([ANALYST_BASE.md](ANALYST_BASE.md)). `analyst-research.yml` builds it on the runner in about a minute; nothing is stored and nothing touches D1.
+
+- **Figures carry their proof.** 102,803 ratios rest on proven figures only, 19,364 on at least one figure read once (marked), 44,537 have no value and say why. Doubtful figures are never used.
+- **Checked against something else every time it is built.** Production lanes agree in 98.1 to 100% on 21 items, later reports in 97.3%, the sector's assets match BDDK's total in all 18 quarters.
+- **22 tables read from the comparative column are withheld.** Their sums hold, so only the earlier report shows it.
+- **Seven tools** replace four older ones: the bank's scan, one ratio across all banks, its history, the bridges, and every printed table.
+- **The verifier** asks for the sector comparison on any of the 138 ratios that moved with most banks, and refuses a number that belongs to another bank, quarter or ratio.
+- **The loop** opens on the scan instead of loose rows, asks for a finding when a supported hypothesis was not written up, refuses a story told twice, and refuses the ratio of all banks together called a median.
+- **Trials on 2026Q3.** GARAN went from one finding to three, each verified. ALBRK found the quarter's margin fall, 4.51% to 1.62%; the net profit share income behind it matches the production table.
+
+Left open: a wrong digit that no other figure contradicts passes (41% of planted errors are caught by this layer alone); the analyst still runs by hand and writes an artifact only.
+
 ### 2027-01-01 — The two first-generation analyst memos are off the site
 
 `/banks/GARAN` and `/banks/AKBNK`, consolidated view, had printed a 2026Q1 memo since 2026-08-04: in English, two quarters

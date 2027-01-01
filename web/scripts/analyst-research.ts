@@ -19,6 +19,7 @@ import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import type { Queryable } from "../app/lib/analyst/data";
+import { hasBase } from "../app/lib/analyst/v2/base";
 import { EvidenceLog } from "../app/lib/analyst/v2/evidence";
 import { runScout } from "../app/lib/analyst/v2/scout";
 import type { ContextRegistry } from "../app/lib/analyst/v2/sector";
@@ -43,6 +44,9 @@ function openStaging(root: string): Queryable {
   attach("data/analyst.db", "analyst");
   // the 26 footnote lanes + their per-filing verdicts (build-analyst-tables.yml)
   attach("data/bank_audit_tables.db", "notes");
+  // the analyst's base and the report tables under it (docs/ANALYST_BASE.md)
+  attach("data/analyst_base.db", "base");
+  attach("data/bank_report_tables.db", "reports");
   return {
     all: async <T>(sql: string, binds: unknown[] = []) =>
       db.prepare(sql).all(...(binds as (string | number | null)[])) as T[],
@@ -95,7 +99,9 @@ async function main(): Promise<number> {
     defaults: { bank, period, kind },
     filingText: loadFilingText(root, bank, period, kind),
     contextRegistry: loadContextRegistry(root),
+    hasBase: await hasBase(db),
   };
+  console.log(`analyst base: ${ctx.hasBase ? "attached" : "not there — the older comparison and note tools are used"}`);
 
   const scout = await runScout(ctx);
   const tag = `${bank}_${period}_${kind}`;
@@ -111,7 +117,7 @@ async function main(): Promise<number> {
     const { runResearch } = await import("../app/lib/analyst/v2/loop");
     const { verifyFindings } = await import("../app/lib/analyst/v2/verifier");
     const research = await runResearch(ctx, scout, process.env as Record<string, string | undefined>);
-    const verification = verifyFindings(research.findings, ctx.log, { bank, period, kind }, { sectorGate: ctx.sectorGate });
+    const verification = verifyFindings(research.findings, ctx.log, { bank, period, kind }, { sectorGate: ctx.sectorGate, baseGate: ctx.baseGate });
     writeFileSync(resolve(outDir, `research_trace_${tag}.jsonl`), research.traceJsonl, "utf-8");
     // The plan is the audit trail for what the run committed to and what it
     // actually closed — a lead left open is unfinished work, and that has to
@@ -138,8 +144,11 @@ async function main(): Promise<number> {
     for (const l of research.plan) {
       console.log(`  lead ${l.lead_id} [${l.status}] ${l.question.slice(0, 160)}${l.resolution ? ` → ${l.resolution.slice(0, 160)}` : ""}`);
     }
-    for (const f of research.findings as { finding_id: string; thesis: string; confidence?: string }[]) {
-      console.log(`  finding ${f.finding_id} (${f.confidence ?? "?"}): ${f.thesis.slice(0, 500)}`);
+    for (const f of research.findings) {
+      console.log(`  finding ${f.finding_id} (${f.confidence ?? "?"}): ${f.thesis.slice(0, 900)}`);
+      console.log(`    why it matters: ${f.materiality_rationale.slice(0, 500)}`);
+      for (const c of f.claims) console.log(`    ${c.claim_kind} ${c.subject.period} ${c.subject.metric ?? c.subject.row ?? "?"}: ${JSON.stringify(c.change ?? c.comparison ?? c.derivation ?? {})} value=${c.value ?? "-"}`);
+      for (const c of f.caveats ?? []) console.log(`    caveat: ${String(c).slice(0, 300)}`);
     }
     if (research.abstain_reason) console.log(`abstain reason: ${research.abstain_reason.slice(0, 600)}`);
     const failed = verification.findings.filter((f: { verdict: string }) => f.verdict === "fail").length;

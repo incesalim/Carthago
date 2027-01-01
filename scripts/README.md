@@ -193,6 +193,7 @@ locally → **one** D1 push → snapshot; it stops after discovery when nothing 
 |---|---|---|---|
 | `detect.py` | Deterministic detectors over the audit snapshot → `analyst_signals` + `analyst_basis_metadata`, staged into `data/analyst.db`. No LLM. | `analyst-daily.yml` | pipeline |
 | `score_reports.py` | Structure/lead/coverage scoring over memo run artifacts (informational — the figure guard already gates). | `analyst-daily.yml` | pipeline |
+| `build_base.py` | The statement and footnote dataset → the analyst's base: 138 ratios by quarter, each bank's place among the others, bridges of the main changes, and the checks of all three ([ANALYST_BASE.md](../docs/ANALYST_BASE.md)). Reads one SQLite file and writes another. | `analyst-research.yml` | pipeline |
 | `prepare_filing_text.py` | Filing-page text pack for the V2 research loop's read-only tools. | `analyst-research.yml` | pipeline |
 | `extract_stage_definitions.py` | Per-bank IFRS-9 stage definitions from the prose corpus → `web/app/lib/analyst/stage-definitions.ts` (generated module). | by hand | operational |
 | `check_note_tables_pdf.py` | Every figure of the graduated `bank_audit_*_full` tables looked up on its PDF page (R2, PyMuPDF; printed scale, sign ignored) → `note_table_pdf`. Proves the figure exists in the source near that page, not that it sits in the right cell. | `build-analyst-tables.yml` | pipeline |

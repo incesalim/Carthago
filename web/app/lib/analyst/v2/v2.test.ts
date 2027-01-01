@@ -594,6 +594,49 @@ describe("research loop — repeat calls and emission-time verification", () => 
   });
 });
 
+describe("research loop — what held gets written down", () => {
+  const scout = { candidates: [] } as unknown as ScoutResult;
+  const ledger = (materiality: string) => JSON.stringify({ action: "hypotheses", set: [
+    { hypothesis_id: "H1", statement: "equity moved outside profit", status: "supported", materiality, confidence: "high", supporting_evidence_ids: [], counterevidence_ids: [], open_questions: [] },
+  ] });
+  const conclude = JSON.stringify({ action: "conclude", reason: "done" });
+
+  it("asks twice for the finding of a supported hypothesis, naming it, then lets the run end", async () => {
+    const { runResearch } = await import("./loop");
+    llmScript.calls.length = 0;
+    llmScript.replies = [ledger("high"), conclude, conclude, conclude];
+    const res = await runResearch(await ctx(), scout, {});
+    expect(llmScript.calls[2].user).toContain("1 supported hypotheses and you have emitted 0 finding(s)");
+    expect(llmScript.calls[2].user).toContain("H1 (equity moved outside profit)");
+    expect(res.metrics.turns).toBe(4);
+  });
+
+  it("does not ask for what the ledger itself calls immaterial", async () => {
+    const { runResearch } = await import("./loop");
+    llmScript.calls.length = 0;
+    llmScript.replies = [ledger("low"), conclude];
+    expect((await runResearch(await ctx(), scout, {})).metrics.turns).toBe(2);
+  });
+
+  it("an operator the schema does not know is named, with the claim kind to use", async () => {
+    const { findingProblems } = await import("./findings");
+    const problems = findingProblems({
+      finding_id: "F1", bank: "X", period: "2026Q1", kind: "unconsolidated",
+      classification: "observed_fact", thesis: "t", materiality_rationale: "m", confidence: "low",
+      claims: [{ claim_id: "c", claim_kind: "comparison", value: 20, comparison: { op: "increase_from", rhs_value: 100 }, subject: { bank: "X", period: "2026Q1", kind: "unconsolidated" }, evidence_ids: ["E1"] }],
+    });
+    expect(problems.join()).toContain('claim_kind "change"');
+  });
+
+  it("with the base attached the scout keeps three lines per statement and no opening equity", async () => {
+    const { scoutLines } = await import("./loop");
+    const line = (statement: string, row: string) => ({ statement, row, source: "movement", score: 1, description: "", values: {} });
+    const s = { candidates: [line("equity_change", "Adjusted Balances at Beginning of Period (I+II)"), ...[1, 2, 3, 4, 5].map((i) => line("off_balance", `row ${i}`)), line("profit_loss", "Fees")] } as unknown as ScoutResult;
+    expect(scoutLines(s, true).map((c) => c.row)).toEqual(["row 1", "row 2", "row 3", "Fees"]);
+    expect(scoutLines(s, false)).toHaveLength(7);
+  });
+});
+
 describe("research loop — plan / execute separation", () => {
   const scout = { candidates: [] } as unknown as ScoutResult;
   const plan = (leads: Record<string, unknown>[]) => JSON.stringify({ action: "plan", leads });
