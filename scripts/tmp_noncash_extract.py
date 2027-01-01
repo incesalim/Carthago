@@ -54,7 +54,7 @@ if __name__ == "__main__":
     if sys.argv[1] == "tables":
         tables()
     else:
-        jobs = sorted(j for j in r2.list_audit_pdfs() if j[2] == "unconsolidated")[int(sys.argv[1])::6]
+        jobs = sorted(j for j in r2.list_audit_pdfs() if j[2] == "unconsolidated" and j[1] in ("2026Q3", "2026Q2", "2025Q4", "2024Q4", "2023Q4"))[int(sys.argv[1])::6]
         Path("data/pdf").mkdir(parents=True, exist_ok=True)
         with ProcessPoolExecutor(4, max_tasks_per_child=20) as pool, open(OUT / f"pages-{sys.argv[1]}.jsonl", "w") as w:
             for rows in pool.map(words, jobs):
