@@ -15,6 +15,7 @@ from src.analyst.base.measures import AFFECTS, MEASURES
 from src.analyst.base.peers import LARGE, LICENCE
 from src.analyst.base.position import Positions
 from src.analyst.base.read import PROVEN, READ, WRONG_COLUMN, Base, Figure, Report, ordinal
+from src.analyst.base.repeated import repeated_tables
 from src.analyst.base.store import write
 
 REPO = Path(__file__).resolve().parents[1]
@@ -285,3 +286,18 @@ def test_sealed_research_is_read_back_from_a_job_log(tmp_path, monkeypatch):
     log = "\n".join("2027-01-01T12:56:29.1234567Z " + line for line in ["other output", *text.splitlines(), "more"])
     assert seal.unseal(log, tmp_path / "key", tmp_path / "out") == 1
     assert (tmp_path / "out" / "run1" / "findings.json").read_text(encoding="utf-8") == "the margin fell"
+
+
+def test_a_table_left_over_from_an_earlier_quarter_is_found():
+    con = sqlite3.connect(":memory:")
+    con.execute("CREATE TABLE report_tables (table_id, prior_of)")
+    con.execute("CREATE TABLE report_filings (bank_ticker, period, kind, printed_unit)")
+    con.execute("CREATE TABLE report_figures (bank_ticker, period, kind, table_id, row_no, column_no, amount_tl_thousand, printed_value, period_type)")
+    for period, unit, factor in (("2026Q1", "bin", 1.0), ("2026Q2", "milyon", 1.0), ("2026Q3", "milyon", 1.1)):
+        con.execute("INSERT INTO report_filings VALUES ('FIBA', ?, 'unconsolidated', ?)", (period, unit))
+        for row in range(12):
+            value = (1_000_000 + 12_345 * row) * factor  # thousand TL
+            printed = value if unit == "bin" else round(value / 1000)
+            con.execute("INSERT INTO report_figures VALUES ('FIBA', ?, 'unconsolidated', 'form-15', ?, 1, NULL, ?, NULL)", (period, row, printed))
+    found = repeated_tables(con, ["form-15"])
+    assert [(r.period, r.earlier, r.same, r.compared) for r in found] == [("2026Q2", "2026Q1", 12, 12)]  # the unit changed, the figures did not

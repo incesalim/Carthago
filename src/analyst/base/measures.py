@@ -73,6 +73,9 @@ _m(t, "leverage_times", "Assets over equity", "assets / equity", "Lifts return o
 _m(t, "operating_result", "Net operating result over equity, quarter annualised", "400 * q(operating_profit) / avg(equity)", "After provisions and cost, before associates and tax: what the bank's own business earned.", flow=True)
 _m(t, "profit_from_elsewhere", "Net profit the bank's own business does not explain, over equity, quarter annualised", "400 * (q(net_profit) - 0.7 * q(operating_profit)) / avg(equity)",
    "Associates, a tax line below the legal 30%, monetary position. Large next to a weak operating_result means the profit was not earned in banking.", unit="pp", flow=True)
+_m(t, "interest_collected", "Interest collected in cash over interest booked, four quarters", "100 * ttm(cash_interest_in) / ttm(int_income)",
+   "Below 100 income is booked before the money comes: indexed bonds do that, and so do loans whose interest is added to the debt.")
+_m(t, "personnel_growth", "Personnel cost growth, year on year", "100 * (q(personnel) / q_ago(personnel) - 1)", "Nominal; compare with inflation.", needs="q_ago(personnel) > 0", flow=True)
 _m(t, "oci_to_equity", "Other comprehensive income over equity, four quarters", "100 * ttm(oci) / avg5(equity)", "Gains and losses that pass by the income statement.")
 
 t = "yields"
@@ -109,6 +112,7 @@ _m(t, "cost_of_risk_ttm", "Expected loss charge over loans, four quarters", "100
 _m(t, "ecl_stage3_share", "Stage 3 in the expected loss charge, four quarters", "100 * ttm(ecl_stage3) / ttm(ecl)", "High means the charge follows loans that already went bad.", needs="ttm(ecl) > 0.001 * loans")
 _m(t, "ecl_to_before_provisions", "Expected loss charge over profit before provisions", f"100 * q(ecl) / ({INCOME} - {OPEX})", "How much of the earning power goes to credit losses.", needs=f"({INCOME} - {OPEX}) > 0", weight=1.2, flow=True)
 _m(t, "npl_to_equity", "Non-performing loans net of provisions over equity", "100 * (npl - npl_provisions) / equity", "What equity would lose if nothing more came back.")
+_m(t, "npl_restructured_share", "Non-performing loans that had been restructured", "100 * npl_restructured / npl", "Loans given a second chance that failed again. Not every bank prints it.", needs=f"npl > 0.0005 * {LOANS}")
 for key, name in (("card_loans", "Individual cards"), ("consumer_loans", "Consumer loans"), ("export_loans", "Export loans")):
     _m(t, f"{key}_watch_ratio", f"{name}: share under close monitoring", f"100 * {key}_watch / {key}", "Of performing loans of the kind.", needs=f"{key} > 0.01 * loans")
 
@@ -118,6 +122,7 @@ _m(t, "loan_growth_quarter", "Loan growth, quarter on quarter", "100 * (loans / 
 _m(t, "loan_growth_tl_year", "TL loan growth, year on year", "100 * (loans_tl / ago(loans_tl, 4) - 1)", "No exchange rate effect.", needs="ago(loans_tl, 4) > 0.02 * ago(assets, 4)")
 _m(t, "asset_growth_year", "Asset growth, year on year", "100 * (assets / ago(assets, 4) - 1)", "Nominal.")
 _m(t, "asset_growth_quarter", "Asset growth, quarter on quarter", "100 * (assets / ago(assets, 1) - 1)", "Nominal.")
+_m(t, "cash_share", "Cash and central bank in assets", "100 * cash_cb / assets", "Required reserves and idle money together.")
 _m(t, "loans_to_assets", "Loans in assets", "100 * loans / assets", "How much of the bank is lending.")
 _m(t, "securities_to_assets", "Securities in assets", f"100 * {SECURITIES} / assets", "Mostly government bonds.")
 _m(t, "fc_loan_share", "Foreign currency in loans", "100 * loans_fc / loans", "Moves with the exchange rate too.", needs="loans > 0.02 * assets")
@@ -153,6 +158,8 @@ _m(t, "deposits_within_3m", "Deposits due within three months, demand included",
 _m(t, "insured_share", "Household deposits under insurance", "100 * deposits_insured / (deposits_insured + deposits_over_limit)", "High means small, steady savers. Deposit banks only.", needs="(deposits_insured + deposits_over_limit) > 0.005 * assets")
 _m(t, "market_funding_share", "Funding other than deposits", f"100 * ({FUNDING} - deposits) / {FUNDING}", "Loans received, repo, bonds and subordinated debt.", needs=f"{FUNDING} > 0.02 * assets")
 _m(t, "fc_borrowed_share", "Foreign currency borrowed from banks and markets in funding", f"100 * (borrowings_fc + money_market_debt_fc + issued_fc) / {FUNDING}", "What has to be rolled over abroad.", needs="assets > 0")
+_m(t, "borrowings_short_share", "Short-term part of loans received", "100 * borrowings_short / borrowings_note", "What has to be renewed within a year.", needs="borrowings_note > 0.02 * assets")
+_m(t, "wholesale_share", "Large customers and banks in unsecured funding", "100 * wholesale_funding / (retail_funding + wholesale_funding)", "From the liquidity table, the average of the quarter: money that leaves faster than household savings.", needs="(retail_funding + wholesale_funding) > 0.02 * assets")
 _m(t, "related_deposit_share", "Deposits of the bank's own risk group", "100 * related_deposits / deposits", "Funding from owners and affiliates.", needs=TERM)
 
 t = "liquidity_and_market_risk"
@@ -169,6 +176,7 @@ _m(t, "nii_per_100bp", "Effect of +100 bp on a year's net interest income, rough
 _m(t, "fx_position", "Net foreign currency position over own funds", "100 * (fx_on_balance + fx_off_balance) / own_funds", "With derivatives. The legal limit is 5 either way, measured on a weekly average.", weight=1.1)
 _m(t, "fx_hedged_gap", "On-balance foreign currency position over assets", "100 * fx_on_balance / assets", "Negative: foreign currency funding turned into lira, mostly through swaps.")
 _m(t, "hidden_loss", "Unrealised result on amortised-cost securities over equity", "100 * (held_to_maturity_fair - held_to_maturity_book) / equity", "Negative: losses that neither profit nor equity shows.")
+_m(t, "forward_deals_to_assets", "Commitments to trade assets at a later date, over assets", "100 * forward_deals / assets", "Mostly currency deals that settle within days: the quarter end decides the figure.")
 _m(t, "derivatives_to_assets", "Derivatives notional over assets", "100 * derivatives_notional / assets", "Both legs are counted.")
 
 t = "capital"
@@ -185,6 +193,10 @@ _m(t, "capital_headroom", "Room above the nearest capital floor, buffers include
    "The smallest of CET1 over 4.5, tier 1 over 6 and total capital over 8, less the buffer requirement. Below zero the bank is using its buffers and may not pay dividends freely.", unit="pp", needs="buffer_requirement < 15", weight=1.2, group="")
 _m(t, "leverage_ratio", "Leverage ratio", "leverage_ratio", "The floor is 3.", group="100 * (cet1 + at1) / leverage_exposure")
 _m(t, "capital_generation", "Four quarters' profit over CET1 of a year ago", "100 * ttm(net_profit) / ago(cet1, 4)", "How fast the bank can grow without new capital, before dividends.", weight=1.2)
+_m(t, "tier2_points", "Tier 2 in the capital ratio", "100 * tier2 / rwa", "Falls when a subordinated bond comes within five years of its end: each year a fifth of it stops counting.", unit="pp")
+_m(t, "intangibles_to_equity", "Intangible assets over equity", "100 * intangibles / equity", "Software and licences; deducted from CET1.")
+_m(t, "funds_and_projects_to_equity", "Funds, property projects and partnerships at fair value, over equity", "100 * funds_and_projects / equity", "The bank itself values most of it, and the change goes to profit.")
+_m(t, "subsidiaries_to_equity", "Equity investments over equity", "100 * subsidiaries / equity", "Capital that works in other companies; what they earn or lose comes back here.")
 _m(t, "deferred_tax_to_equity", "Deferred tax asset over equity", "100 * deferred_tax / equity", "Capital that depends on future profit.")
 _m(t, "other_provisions_to_equity", "Other provisions over equity", "100 * other_provisions / equity", "Free provisions stand here: reserves the auditor may object to.")
 

@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 from src.analyst.base.peers import GROUPS, NOT_A_PEER, group_of
 from src.analyst.base.position import ENOUGH, quantile
+from src.analyst.base.read import period_of
 from src.analyst.watch.alarms import Scale, View, alarms, loss_ahead, more_bad_loans_ahead
 from src.analyst.watch.market import Series, of
 
@@ -70,17 +71,20 @@ WARNINGS: dict[str, tuple[Callable, Callable]] = {"more bad loans ahead": (more_
 
 
 def warnings(series: Series, banks: Iterable[str], quarters: Iterable[int]) -> list[Tally]:
+    """One tally a warning, and under it one for each year: a rule that holds in one kind of year only is no rule."""
     out = []
     quarters, banks = list(quarters), sorted(banks)
     for name, (rule, came) in WARNINGS.items():
-        t = Tally(name)
+        t, years = Tally(name), {}
         for n in quarters:
+            y = years.setdefault(period_of(n)[:4], Tally(f"  {period_of(n)[:4]}"))
             for bank in banks:
                 if (trouble := came(series, bank, n)) is None:
                     continue
                 warned = rule(View(series, bank, n)) is not None
-                t.cases, t.troubles, t.warned, t.right = t.cases + 1, t.troubles + trouble, t.warned + warned, t.right + (trouble and warned)
-        out.append(t)
+                for x in (t, y):
+                    x.cases, x.troubles, x.warned, x.right = x.cases + 1, x.troubles + trouble, x.warned + warned, x.right + (trouble and warned)
+        out += [t, *(y for y in years.values() if y.cases)]
     return out
 
 

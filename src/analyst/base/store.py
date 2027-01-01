@@ -18,6 +18,8 @@ from src.analyst.base.read import Base, Figure, period_of
 SCHEMA = """
 CREATE TABLE base_items (item TEXT PRIMARY KEY, name TEXT, flow INTEGER, unit TEXT);
 CREATE TABLE base_measures (measure TEXT PRIMARY KEY, theme TEXT, name TEXT, unit TEXT, formula TEXT, needs TEXT, explanation TEXT, flow INTEGER, affects TEXT);
+CREATE TABLE base_repeated (bank_ticker TEXT, period TEXT, kind TEXT, table_id TEXT, earlier TEXT, same INTEGER, compared INTEGER,  -- tables printed with an earlier quarter's figures
+    PRIMARY KEY (bank_ticker, kind, period, table_id)) WITHOUT ROWID;
 CREATE TABLE base_figures (
     bank_ticker TEXT, period TEXT, kind TEXT, item TEXT,
     amount REAL, verdict TEXT, source TEXT, note TEXT,             -- a stock, or a flow since 1 January
@@ -123,6 +125,7 @@ def write(path: Path, base: Base, positions: Positions, checks: list[Check], bui
     counts = {
         "base_items": _put(con, "base_items", ((i.key, i.name, i.flow, i.unit) for i in ITEMS.values())),
         "base_measures": _put(con, "base_measures", ((m.key, m.theme, m.name, m.unit, m.formula, m.needs, m.reading, m.flow, ",".join(AFFECTS.get(m.key, ()))) for m in MEASURES.values())),
+        "base_repeated": _put(con, "base_repeated", ((r.bank, r.period, r.kind, r.table, r.earlier, r.same, r.compared) for r in base.repeats)),
         "base_figures": _put(con, "base_figures", _figures(base)),
         "base_standings": _put(con, "base_standings", _standings(positions)),
         "base_groups": _put(con, "base_groups", ((period_of(n), kind, key, group, v, c) for (kind, key, n, group), (v, c) in positions.groups.items())),

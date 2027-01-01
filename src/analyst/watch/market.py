@@ -17,6 +17,10 @@ SHARES = ("loans_tl", "loans_fc", "guarantees", "deposits_tl", "deposits_demand"
 PRICES = {"price_loans_tl": "loan_yield_tl", "price_deposits_tl": "deposit_cost_tl"}
 CONSERVATION = 2.5  # the buffer every bank must hold; stands in where a bank does not print its whole requirement
 SMALL = 0.25  # a share below a quarter of a point says nothing about the market
+GROUP = {"group_headroom": "capital_headroom", "group_leverage": "leverage_ratio"}  # the same ratio in the report with the subsidiaries added
+SINCE_JANUARY = ("other_income", "pre_tax", "net_profit", "capital_paid_in", "npl_added", "npl_collected")
+OF_THE_QUARTER = ("nii", "trading", "fees", "other_income", "dividends", "ecl", "other_provision_cost", "personnel", "other_opex", "operating_profit")
+AT_THE_END = ("cet1", "rwa", "other_provisions", "equity")
 Series = dict[str, dict[str, dict[int, float]]]  # measure -> bank -> quarter -> value
 
 
@@ -36,10 +40,27 @@ def load(con: sqlite3.Connection, kind: str = "unconsolidated") -> Series:
             tier1, car = out["tier1_ratio"].get(bank, {}).get(n), out["car"].get(bank, {}).get(n)
             if n not in out["capital_headroom"][bank] and tier1 is not None and car is not None:
                 out["capital_headroom"][bank][n] = min(v - 4.5, tier1 - 6, car - 8) - CONSERVATION
+    amounts(con, kind, out)
+    if kind == "unconsolidated":
+        group = con.execute("SELECT measure, bank_ticker, period, value FROM base_standings WHERE kind = 'consolidated' AND measure IN ('capital_headroom', 'leverage_ratio') AND value IS NOT NULL AND coalesce(note, '') = ''").fetchall()
+        for name, key in GROUP.items():
+            for measure, bank, period, value in group:
+                if measure == key:
+                    out[name][bank][ordinal(period)] = value
+    for bank, period, name, earlier in con.execute("SELECT bank_ticker, period, table_id, earlier FROM base_repeated WHERE kind = ?", (kind,)):
+        out[f"repeated:{name}"][bank][ordinal(period)] = ordinal(earlier)
     shares(con, kind, out)
     for name, key in PRICES.items():
         prices(out, name, key)
     return out
+
+
+def amounts(con: sqlite3.Connection, kind: str, out: Series) -> None:
+    """Amounts in billion TL, for the rules that say what ate what: `ytd:` since 1 January, `q:` of the quarter, `end:` at its end."""
+    for head, column, verdict, items in (("ytd", "amount", "verdict", SINCE_JANUARY), ("q", "quarter_amount", "quarter_verdict", OF_THE_QUARTER), ("end", "amount", "verdict", AT_THE_END)):
+        for item in items:
+            for bank, period, v in con.execute(f"SELECT bank_ticker, period, {column} FROM base_figures WHERE item = ? AND kind = ? AND {column} IS NOT NULL AND {verdict} <> 'doubtful'", (item, kind)):
+                out[f"{head}:{item}"][bank][ordinal(period)] = v / 1e6
 
 
 def shares(con: sqlite3.Connection, kind: str, out: Series) -> None:

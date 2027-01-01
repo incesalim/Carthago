@@ -17,6 +17,7 @@ from collections import defaultdict
 from dataclasses import dataclass, replace
 
 from src.analyst.base.items import ITEMS, Cell, Item, used_cells
+from src.analyst.base.repeated import GOES_WITH, Repeat, repeated_tables
 
 PROVEN, READ = "proven", "read"
 Filing = tuple[str, str, str]  # bank, period, kind
@@ -52,6 +53,7 @@ class Report:
         self.filing = filing
         self.step = 1000.0 if unit == "milyon" else 1.0
         self.cells: dict[Cell, tuple[float, str, int]] = {}
+        self.repeats: list[Repeat] = []  # tables that stand in this report with an earlier quarter's figures
 
     def add_up(self, cells: tuple[Cell, ...], unit: str) -> Figure | str:
         """The sum of the cells, or why there is none."""
@@ -86,6 +88,12 @@ def load(con: sqlite3.Connection) -> dict[Filing, Report]:
     for b, p, k, t, r, c, value, verdict, page in con.execute(query):
         if (t, r, c) in wanted:
             reports[b, p, k].cells[t, r, c] = (value, verdict, page)
+    for found in repeated_tables(con, set(rows) | set(GOES_WITH)):
+        report = reports[found.bank, found.period, found.kind]
+        report.repeats.append(found)
+        for cell, (value, _, page) in report.cells.items():
+            if cell[0] in (found.table, *GOES_WITH.get(found.table, ())):
+                report.cells[cell] = (value, "doubtful", page)
     return reports
 
 
@@ -261,6 +269,7 @@ class Base:
 
     def __init__(self, reports: dict[Filing, Report]):
         self.filings = set(reports)
+        self.repeats = [found for report in reports.values() for found in report.repeats]
         self.own: dict[tuple[str, str], dict[int, dict[str, Figure | str]]] = defaultdict(dict)
         self.repeated: dict[tuple[str, str], dict[tuple[int, str], list[Figure]]] = defaultdict(lambda: defaultdict(list))
         self.printed_quarter: dict[tuple[str, str], dict[int, dict[str, Figure | str]]] = defaultdict(dict)
