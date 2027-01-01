@@ -268,10 +268,21 @@ def _name_share(page: Page, k: int, label: str) -> float:
     want = _words(label)
     if not any(len(w) > 2 for w in want):
         return 0.5  # the reader got an outline code only
+
+    def beside(way: int) -> list[int]:
+        """The next two lines up or down. A row number alone on its line, between two lines of the name, is none (VAKIFK)."""
+        j, found = k + way, []
+        while 0 <= j < len(page.lines) and len(found) < 2:
+            if page.lines[j]["tokens"] or page.lines[j]["data"]:
+                found.append(j)
+            j += way
+        return found
+
+    up, down = beside(-1), beside(1)
     seen, best = set(), 0.0
-    for step, near_by in enumerate(((k,), (k - 1, k + 1), (k - 2, k + 2))):
+    for step, near_by in enumerate(([k], up[:1] + down[:1], up[1:] + down[1:])):
         for j in near_by:
-            if 0 <= j < len(page.lines) and (j == k or not page.lines[j]["data"]):
+            if j == k or not page.lines[j]["data"]:
                 seen |= page.lines[j]["tokens"]
         best = max(best, len(want & seen) / len(want) - 0.05 * step)
     return best

@@ -157,7 +157,7 @@ from the prior-period column and is `doubtful` (`stale`), although every total h
 | State | Meaning |
 |---|---|
 | `unread` | no table could be read; the reason is named |
-| `check` | a main statement lacks a period, fewer than 70% of the tables the bank's reports of that kind usually hold, or one figure in fifty or more is `doubtful` |
+| `check` | a main statement lacks a period (one the bank does not print is in `NOT_PRINTED`, looked up on the page), fewer than 70% of the tables the bank's reports of that kind usually hold (a new bank's first four reports aside), or one figure in fifty or more is `doubtful` |
 | `doubts` | some figures are `doubtful`; the tables are named with their page |
 | `hand` | nothing is doubtful, and a person's eye read or settled some of the figures |
 | `clean` | nothing is doubtful |

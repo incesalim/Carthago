@@ -65,10 +65,16 @@ Salim asked for the reports that could not be read, for 2020 and 2021, and to se
   a name (`TFKB` 2022Q3), signs set apart (`TSKB` 2026Q2), a note reference after a short name (`TAKAS` lost one income row every quarter), an
   income statement with one period or with nine and three months only (`DUNYAK`; the three months had stood as the prior year), an
   equity part without a figure (`EXIM` 2024Q2), a "Cari Dönem" typed over the prior year's movements (`TSKB` 2023Q2), and amounts printed with a
-  comma among others with a dot, read a thousand times too small and called doubtful (`TAKAS` 2026Q3 cash flow, `DUNYAK` 2022Q2). Twenty-five tables are
+  comma among others with a dot, read a thousand times too small and called doubtful (`TAKAS` 2026Q3 cash flow, `DUNYAK` 2022Q2). Twenty-nine tables are
   corrected or confirmed by hand.
 - **Names behind a long Roman numeral** ("XVIII. …") were lost in statements printed with the numbering of an older form: in `EMLAK` 2020Q4 the prior year's
   net profit stood in the row of another line. The name decides the row now.
+- **The second trial run** read 1,705 of the 1,706 reports; `doubtful` figures fell from 18,535 to 11,018 in the same reports. Comparing both runs table by table showed
+  one real loss: `VAKIFK`'s assets by remaining maturity had been taken for the assets by repricing date (`form-11` must now name interest or profit share). The
+  page check passes over a row number that stands alone between two lines of a name (`VAKIFK`, `ZIRAATK`, `ODEA`, stable funding), and an income
+  statement whose prior period began within the quarter is read (`HAYATK` 2023Q3).
+- **State of a new bank's reports.** A prior period the bank does not print is no fault of the reader (`NOT_PRINTED`), nor are the few tables of its first year.
+- **A look at a page that only R2 holds.** `build-report-dataset.yml` takes `period` and `show`: a preview prints the page and the figures read from it.
 - Output version `note-tables-11`.
 
 ### 2027-01-01 — Statement and footnote dataset: headings beside their figures, misprinted lists

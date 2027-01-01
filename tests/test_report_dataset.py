@@ -288,3 +288,19 @@ def test_a_table_can_be_looked_at_beside_its_page(tmp_path):
     lines = B.page_beside(pdf, x, "stmt-income")
     assert "I. KAR PAYI GELIRLERI 4.835.660 926.892" in lines and lines[-1] == "0 I. KAR PAYI GELIRLERI | 2: 4,835,660, 3: 926,892"
     assert B.page_beside(pdf, x, "stmt-cash") == ["stmt-cash: not read (None)"]
+
+
+def test_what_a_new_bank_does_not_print_is_no_fault_of_the_reader(tmp_path, monkeypatch):
+    """HAYATK's first reports of 2023: three times fewer tables than today's, and no prior period to print."""
+    few = {"results": {i: result([[a, b, None, None] for a, b, *_ in FIGURES]) for i in range(5)}}
+    old = whole("2020Q1", bank="AAA")
+    later = [whole(f"202{y}Q{q}", bank="NEWBK") for y in (4, 5) for q in (1, 2, 3)]
+    got = stored(tmp_path, old, *later, whole("2023Q3", bank="NEWBK") | few)
+    first = next(f for f in got["filings"] if f["period"] == "2023Q3")
+    assert first["state"] == "check" and ["stmt-cash", "prior"] in first["missing"] and first["usual_tables"] == first["tables"] == 5
+    monkeypatch.setattr(S, "NOT_PRINTED", {("NEWBK", "2023Q3"): {tuple(m) for m in first["missing"]}})
+    assert next(f for f in S.status(tmp_path / "d.db")["filings"] if f["period"] == "2023Q3")["state"] == "clean"
+
+
+def test_the_periods_a_bank_does_not_print_are_statements_the_status_asks_for():
+    assert all(absent <= set(S.STATEMENTS) and period >= FIRST_PERIOD for (_, period), absent in S.NOT_PRINTED.items())

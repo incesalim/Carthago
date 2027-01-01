@@ -7,8 +7,9 @@
 The state of a report, the first that fits:
 
     unread   no table could be read; `reason` says why
-    check    a main statement lacks a period, far fewer tables than the bank's other
-             reports of that kind, or one figure in fifty or more is doubtful
+    check    a main statement lacks a period the bank printed, far fewer tables than the
+             bank's other reports of that kind (a new bank's first four aside), or one
+             figure in fifty or more is doubtful
     doubts   some figures are doubtful
     hand     nothing is doubtful, and a person's eye read or settled some of the figures
     clean    nothing is doubtful
@@ -31,6 +32,15 @@ STATEMENTS = [
     *((t, p) for t in ("stmt-assets", "stmt-liabilities", "stmt-income", "stmt-cash") for p in ("current", "prior")),
     ("stmt-equity", "current"), ("stmt-equity-onceki", "prior"),
 ]
+_INCOME, _CASH, _EQUITY = ("stmt-income", "prior"), ("stmt-cash", "prior"), ("stmt-equity-onceki", "prior")
+# A bank in its first year has no prior period to print. Looked up on the page of each report.
+NOT_PRINTED = {
+    **{("DUNYAK", f"2024Q{q}"): {_INCOME, _CASH, _EQUITY} for q in (1, 2, 3, 4)},
+    ("DUNYAK", "2025Q3"): {_INCOME},  # nine months and the last three, both of 2025
+    **{("HAYATK", f"2023Q{q}"): {_INCOME, _CASH, _EQUITY} for q in (1, 2)},
+    ("TOMK", "2023Q3"): {_EQUITY},
+}
+FIRST_YEAR = 4  # reports of a new bank that hold fewer tables than its later ones
 
 
 def _state(f: dict) -> str:
@@ -71,9 +81,16 @@ def status(database: Path) -> dict:
     sizes = collections.defaultdict(list)  # a year-end report holds more tables than an interim one
     for (bank, period, kind), f in filings.items():
         sizes[bank, kind, period.endswith("Q4")].append(f["tables"])
+    periods = collections.defaultdict(set)
+    for bank, period, _ in filings:
+        periods[bank].add(period)
+    begins = min(map(min, periods.values()), default="")
     for (bank, period, kind), f in filings.items():
-        f["missing"] = [[t, p] for t, p in STATEMENTS if (t, p) not in there[bank, period, kind]]
+        absent = NOT_PRINTED.get((bank, period), ())
+        f["missing"] = [[t, p] for t, p in STATEMENTS if (t, p) not in there[bank, period, kind] and (t, p) not in absent]
         f["usual_tables"] = round(statistics.median(sizes[bank, kind, period.endswith("Q4")]))
+        if min(periods[bank]) > begins and period in sorted(periods[bank])[:FIRST_YEAR]:
+            f["usual_tables"] = min(f["usual_tables"], f["tables"])
         f["tables_in_doubt"], f["doubts"] = len(f["doubts"]), f["doubts"][:WORST]
         f["state"] = _state(f)
     unread = [

@@ -20,7 +20,7 @@ from src.audit_reports import note_table_grid as G
 from src.audit_reports import note_table_validator as V
 from src.audit_reports import statement_tables as S
 from src.audit_reports.note_table_headers import attrs
-from src.audit_reports.note_tables import _assign, load_catalogue, mapcols, trim
+from src.audit_reports.note_tables import _assign, _is_titled, load_catalogue, mapcols, trim
 
 
 def write(path, *printed):
@@ -569,6 +569,16 @@ def test_nine_months_and_the_last_three_are_one_period():
     assert S._income_columns(rows, [0, 1], two_years, set()) == {2: 0, 3: 1}
 
 
+def test_a_bank_founded_in_the_last_quarter_of_the_prior_period():
+    """HAYATK 2023Q3: its first period is "10.08.2022-30.09.2022" in both of the prior columns, all four headed "Cari Dönem"."""
+    first = ("Cari Dönem 10.08.2022-30.09.2022", "cari")
+    head = heading(("Cari Dönem 01.01.2023-30.09.2023", "cari"), ("Cari Dönem 01.07.2023-30.09.2023", "cari"), first, first)
+    rows = profit_rows(lambda k: 100.0 * k, lambda k: 30.0 * k, lambda k: 34.0 * k, lambda k: 34.0 * k)
+    assert S._income_columns(rows, [0, 1, 2, 3], head, set()) == {2: 0, 4: 1, 3: 2, 5: 3}
+    other = profit_rows(lambda k: 100.0 * k, lambda k: 30.0 * k, lambda k: 34.0 * k, lambda k: 34.0 * k + 1)
+    assert S._income_columns(other, [0, 1, 2, 3], head, set()) is None
+
+
 def test_an_equity_part_printed_without_a_figure_keeps_its_place():
     """EXIM 2024Q2 leaves the first of the six numbered parts empty, and its number stands with the second's."""
     parts = [20600.0, 0.0, 0.0, 0.0, -61.0, 585.0, 0.0, 55.0, 80.0, 9912.0, 11258.0, 0.0]
@@ -615,3 +625,30 @@ def test_a_long_roman_number_is_no_name(value):
     printed = [(62, 79, "XVIII."), (95, 144, "SÜRDÜRÜLEN"), (150, 194, "FAALİYETLER"), (500, 534, "44.979")]
     line = {5: ("XVIII. SÜRDÜRÜLEN FAALİYETLER 44.979", "XVIII.", "b", None)}
     assert G._label("b", [5], 1, line, {5: printed}, {(1, 5): [(2, 500, 534, value)]}) == "XVIII. SÜRDÜRÜLEN FAALİYETLER"
+
+
+def test_a_row_number_between_two_lines_of_the_name_is_passed_over(tmp_path):
+    """VAKIFK, ODEA and ZIRAATK centre the number beside a name of four lines: it stands on a line of its own."""
+    path, doc = tmp_path / "n.pdf", fitz.open()
+    page = doc.new_page()
+    for y, text in (
+        (100, "Kredi kuruluslari disindaki kurumsal musteriler,"), (108, "kuruluslar, gercek kisi ve perakende musteriler, merkezi"),
+        (116, "yonetimler, merkez bankalari ile kamu"), (124, "alacaklar"),
+    ):
+        page.insert_text((60, y), text, fontsize=8)
+    page.insert_text((40, 112), "20", fontsize=8)
+    page.insert_text((400, 124), "15.359.822", fontsize=8)
+    page.insert_text((460, 124), "70.441.914", fontsize=8)
+    doc.save(path)
+    P = V.page_reader(str(path))(1)
+    (k, _), = P.where[15359822.0]
+    name = "Kredi kuruluslari disindaki kurumsal musteriler, kuruluslar, gercek kisi ve perakende musteriler, merkezi yonetimler, merkez bankalari ile kamu alacaklar"
+    assert V._name_share(P, k, name) >= 0.5
+
+
+def test_remaining_maturities_are_not_the_interest_table():
+    """VAKIFK 2025Q1: the assets by remaining maturity were taken for the assets by repricing date, and their own table was lost."""
+    title = "Aktif ve Pasif Kalemlerin Kalan Vadelerine Göre Gösterimi: Vadesiz 1 Aya Kadar 1-3 Ay Dağıtılamayan Toplam"
+    assert not _is_titled("form-11", title, [], title)
+    for printed in ("Faizsiz", "Kâr payı oranına duyarlı", "Kâr oranı riski"):
+        assert _is_titled("form-11", "", [], f"1 Aya Kadar 1-3 Ay {printed} Toplam")

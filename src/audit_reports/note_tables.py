@@ -852,7 +852,10 @@ _TITLED = {
     "ek-341": re.compile(r"repo\b.*kapsaml|kapsaml.*\brepo\b"),
     "ek-751": re.compile(r"teminat|bloke"),
 }
-_SUBJECTS = {"ek-kredi-asama": re.compile(r"kurumsal|ticari|tuketici|kart")}  # TAKAS prints form-33 instead, both periods side by side
+_SUBJECTS = {
+    "ek-kredi-asama": re.compile(r"kurumsal|ticari|tuketici|kart"),  # TAKAS prints form-33 instead, both periods side by side
+    "form-11": re.compile(r"faiz|\bkar (pay|oran)"),  # the same rows by remaining maturity are form-19 (VAKIFK)
+}
 
 
 def _is_titled(table_id: str, text: str, rows: list[dict], columns: str = "") -> bool:

@@ -218,11 +218,17 @@ def _income_columns(rows: list[dict], use: list[int], header: dict, profit: set[
         return dict(zip((2, 3), use))
     if None in period:
         period = _printed_order(header, len(use)) or period
+
+    def longer(whole: int, quarter: int) -> bool:
+        """Nine months earn more interest than three, unless the bank was founded in the last three (HAYATK 2023Q3)."""
+        same = all(r["row"]["cells"][use[whole]] == r["row"]["cells"][use[quarter]] for r in rows)
+        return size[whole] > size[quarter] or same and size[whole] > 0
+
     fits = []
     for forms in ((2, 4, 3, 5), (2, 3, 4, 5)):
         at = dict(zip(forms, range(4)))
-        if size[at[2]] <= size[at[4]] or size[at[3]] <= size[at[5]]:
-            continue  # nine months cannot earn less interest than three
+        if not (longer(at[2], at[4]) and longer(at[3], at[5])):
+            continue
         said = sum(p == ("cari" if f in (2, 4) else "onceki") for f, p in zip(forms, period) if p)
         against = sum(p is not None for p in period) - said
         pair = net and [net[use[at[2]]], net[use[at[3]]]]
