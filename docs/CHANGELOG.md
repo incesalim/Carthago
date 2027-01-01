@@ -49,6 +49,43 @@ Left open: a wrong digit that no other figure contradicts passes (41% of planted
 old, and reading a fall in capital ratios that most banks shared as the bank's own. Salim chose to remove them. The section
 now shows the audit opinion alone for every bank and no longer reads `analyst_notes` or `analyst_signals`; the rows stay in D1.
 
+### 2027-01-01 — Statement and footnote dataset: 2020 and 2021, every report's state in the admin page
+
+Salim asked for the reports that could not be read, for 2020 and 2021, and to see in `/admin/coverage` which reports are read right.
+
+- **2020 and 2021.** `build-report-dataset.yml` now reads every report since 2020Q1: 1,706 instead of 1,221. The older ones come from the
+  regulator's registry for the time they are read; nothing of them is stored apart from the tables. The dashboard's own D1 tables still begin in 2022.
+- **The reports that could not be read.** All thirteen are read now. Where the registry's copy is a scan, an error page or another report, the bank's own
+  document comes from the Banks Association's archive (`bank_report_copies.json`, 45 files; the document only, no figure of the association). `FIBA`'s
+  photographed tables are typed in by eye (`typed_tables.json`). One report of 2020 stays unread: `ANADOLU` 2020Q2 consolidated, a scan of paper.
+- **`/admin/coverage`, section "Report tables".** One cell for each report: read right, doubts, check, settled by hand, unread; a click names the tables in doubt with their page.
+  It reads `status.json`, which the run writes beside the dataset.
+- **Hand corrections** have a place of their own, `note_table_review.json`, each with the page and the reason; an entry lapses when the reader finds something else.
+- **Errors that had been called `proven`.** Seen when the same reports were read again and compared table by table: `AKBNK` fixed assets (last year's movements, printed
+  under a second "Cari Dönem", stood as the current ones), `ISCTR` deposits by maturity, `EMLAK` loans by sector (columns).
+- **Rows and tables that were missing.** The last rows of a table when only one of their cells is filled; tables with a numbered list right under them
+  (`BURGAN`, `ALNTF`, `ZIRAATD`); the columns of the balance sheet map (`ISCTR`); the counterparty credit risk tables of `QNBFB`, `ODEA`, `TSKB` and `KLNMA`. In 145 reports
+  the capture gives about 1,950 more printed lines.
+- **Page check.** A total that does not hold is the bank's own slip when every figure of the sum is read in full and the page prints it so: the figures stay `read` and
+  say so. A small table under this one tells nothing about its period (`ALBRK`).
+- **Tables that had slid by one row.** `TSKB` 2022Q2 and `ICBCT` print the figures a few points above the name of their row. The page check had
+  called them doubtful (109 and 58 figures); they are read on their own rows now (7 left).
+- **The 53 reports of the trial run in state `check`** were gone through page by page. Causes that recur were fixed in the reader: Turkish letters without
+  a name (`TFKB` 2022Q3), signs set apart (`TSKB` 2026Q2), a note reference after a short name (`TAKAS` lost one income row every quarter), an
+  income statement with one period or with nine and three months only (`DUNYAK`; the three months had stood as the prior year), an
+  equity part without a figure (`EXIM` 2024Q2), a "Cari Dönem" typed over the prior year's movements (`TSKB` 2023Q2), and amounts printed with a
+  comma among others with a dot, read a thousand times too small and called doubtful (`TAKAS` 2026Q3 cash flow, `DUNYAK` 2022Q2). Twenty-nine tables are
+  corrected or confirmed by hand.
+- **Names behind a long Roman numeral** ("XVIII. …") were lost in statements printed with the numbering of an older form: in `EMLAK` 2020Q4 the prior year's
+  net profit stood in the row of another line. The name decides the row now.
+- **The second trial run** read 1,705 of the 1,706 reports; `doubtful` figures fell from 18,535 to 11,018 in the same reports. Comparing both runs table by table showed
+  one real loss: `VAKIFK`'s assets by remaining maturity had been taken for the assets by repricing date (`form-11` must now name interest or profit share). The
+  page check passes over a row number that stands alone between two lines of a name (`VAKIFK`, `ZIRAATK`, `ODEA`, stable funding), and an income
+  statement whose prior period began within the quarter is read (`HAYATK` 2023Q3).
+- **State of a new bank's reports.** A prior period the bank does not print is no fault of the reader (`NOT_PRINTED`), nor are the few tables of its first year.
+- **A look at a page that only R2 holds.** `build-report-dataset.yml` takes `period` and `show`: a preview prints the page and the figures read from it.
+- Output version `note-tables-11`.
+
 ### 2027-01-01 — Statement and footnote dataset: headings beside their figures, misprinted lists
 
 The third full run (1,208 reports, 3.43 million figures, 86.4% `proven`, 13.1% `read`, 0.5% `doubtful`) named the tables whose

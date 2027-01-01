@@ -1,0 +1,164 @@
+{
+ "FIBA_2020Q1_c": [
+  {"page": 16, "box": [99, 113, 505, 643], "left": 100, "high": 4.4, "columns": [435, 500], "rows": [
+   [121.8, "Nakit akış tablosu", "Cari Dönem", "Önceki Dönem"],
+   [130.2, "", "31/03/2020", "31/03/2019"],
+   [146.8, "A. BANKACILIK FAALİYETLERİNE İLİŞKİN NAKİT AKIMLARI"],
+   [162.8, "1.1 Bankacılık Faaliyet Konusu Varlık ve Yükümlülüklerdeki Değişim Öncesi Faaliyet Kârı", "125.514", "177.433"],
+   [179.4, "1.1.1 Alınan Faizler (+)", "496.700", "651.322"],
+   [187.7, "1.1.2 Ödenen Faizler (-)", "(169.579)", "(466.552)"],
+   [196.1, "1.1.3 Alınan Temettüler (+)", "-", "-"],
+   [204.4, "1.1.4 Alınan Ücret ve Komisyonlar (+)", "55.194", "65.540"],
+   [212.1, "1.1.5 Elde Edilen Diğer Kazançlar (+)", "(15.862)", "163.392"],
+   [220.4, "1.1.6 Zarar Olarak Muhasebeleştirilen Donuk Alacaklardan Tahsilatlar (+)", "148.769", "1.688"],
+   [228.7, "1.1.7 Personele ve Hizmet Tedarik Edenlere Yapılan Nakit Ödemeler (-)", "(263.415)", "(111.980)"],
+   [237.0, "1.1.8 Ödenen Vergiler (-)", "(5.216)", "(7.379)"],
+   [245.3, "1.1.9 Diğer (+/-)", "(121.077)", "(118.598)"],
+   [261.4, "1.2 Bankacılık Faaliyetleri Konusu Varlık ve Yükümlülüklerdeki Değişim", "(245.714)", "177.062"],
+   [278.0, "1.2.1 Gerçeğe Uygun Değer Farkı K/Z'a Yansıtılan FV'larda Net (Artış) Azalış (+/-)", "1.550.660", "1.479.799"],
+   [286.3, "1.2.2 Bankalar Hesabındaki Net (Artış) Azalış (+/-)", "(361.839)", "27.718"],
+   [294.1, "1.2.3 Kredilerdeki Net (Artış) Azalış (+/-)", "(2.909.698)", "(1.379.199)"],
+   [302.4, "1.2.4 Diğer Varlıklarda Net (Artış) Azalış (+/-)", "(38.651)", "135.658"],
+   [310.7, "1.2.5 Bankaların Mevduatlarında Net Artış (Azalış) (+/-)", "(548.248)", "(98.055)"],
+   [319.0, "1.2.6 Diğer Mevduatlarda Net Artış (Azalış) (+/-)", "1.466.642", "259.141"],
+   [327.3, "1.2.7 Gerçeğe Uygun Değer Farkı K/Z'a Yansıtılan FY'lerde Net Artış (Azalış) (+/-)", "-", "(201.839)"],
+   [335.6, "1.2.8 Alınan Kredilerdeki Net Artış (Azalış) (+/-)", "161.957", "(226.073)"],
+   [343.9, "1.2.9 Vadesi Gelmiş Borçlarda Net Artış (Azalış) (+/-)", "-", "-"],
+   [351.7, "1.2.10 Diğer Borçlarda Net Artış (Azalış) (+/-)", "433.463", "179.912"],
+   [368.3, "I. Bankacılık Faaliyetlerinden Kaynaklanan Net Nakit Akışı (+/-)", "(120.200)", "354.495"],
+   [384.4, "B. YATIRIM FAALİYETLERİNE İLİŞKİN NAKİT AKIMLARI", "-", "-"],
+   [401.0, "II. Yatırım Faaliyetlerinden Kaynaklanan Net Nakit Akımı (+/-)", "127.587", "(362.769)"],
+   [417.6, "2.1 İktisap Edilen İştirakler, Bağlı Ortaklıklar ve Birlikte Kontrol Edilen Ortaklıklar (-)", "(6.000)", "-"],
+   [425.3, "2.2 Elden Çıkarılan İştirakler, Bağlı Ortaklıklar ve Birlikte Kontrol Edilen Ortaklıklar (+)", "-", "-"],
+   [433.7, "2.3 Satın Alınan Menkuller ve Gayrimenkuller (-)", "(59.405)", "(159.078)"],
+   [442.0, "2.4 Elden Çıkarılan Menkul ve Gayrimenkuller (+)", "88.727", "152.324"],
+   [450.3, "2.5 Elde Edilen Gerçeğe Uygun Değer Farkı Diğer Kapsamlı Gelire Yansıtılan Finansal Varlıklar (-)", "-", "(172.935)"],
+   [458.6, "2.6 Elden Çıkarılan Gerçeğe Uygun Değer Farkı Diğer Kapsamlı Gelire Yansıtılan Finansal Varlıklar (+)", "96.900", "-"],
+   [466.9, "2.7 Satın Alınan İtfa Edilmiş Maliyeti ile Ölçülen Finansal Varlıklar (-)", "-", "(173.252)"],
+   [474.6, "2.8 Satılan İtfa Edilmiş Maliyeti ile Ölçülen Finansal Varlıklar (+)", "-", "-"],
+   [482.9, "2.9 Diğer (+/-)", "7.365", "(9.828)"],
+   [499.0, "C. FİNANSMAN FAALİYETLERİNE İLİŞKİN NAKİT AKIŞLARI", "-", "-"],
+   [515.6, "III. Finansman Faaliyetlerinden Sağlanan Net Nakit (+/-)", "395.655", "85.003"],
+   [532.2, "3.1 Krediler ve İhraç Edilen Menkul Değerlerden Sağlanan Nakit (+)", "479.690", "161.626"],
+   [540.5, "3.2 Krediler ve İhraç Edilen Menkul Değerlerden Kaynaklanan Nakit Çıkışı (-)", "(83.624)", "(174.029)"],
+   [548.3, "3.3 İhraç Edilen Sermaye Araçları (+)", "-", "-"],
+   [556.6, "3.4 Temettü Ödemeleri (-)", "-", "-"],
+   [564.9, "3.5 Kiralamaya İlişkin Ödemeler (-)", "(3.081)", "(2.594)"],
+   [573.2, "3.6 Diğer (+/-)", "2.670", "100.000"],
+   [589.3, "IV. Yabancı Para Çevrim Farklarının Nakit ve Nakde Eşdeğer Varlıklar Üzerindeki Etkisi (+/-)", "101.917", "81.757"],
+   [607.6, "V. Nakit ve Nakde Eşdeğer Varlıklardaki Net Artış (I+II+III+IV)", "504.959", "158.486"],
+   [623.6, "VI. Dönem Başındaki Nakit ve Nakde Eşdeğer Varlıklar (+)", "2.122.993", "2.088.158"],
+   [640.2, "VII. Dönem Sonundaki Nakit ve Nakde Eşdeğer Varlıklar (V+VI)", "2.627.952", "2.246.644"]
+  ]}
+ ],
+ "FIBA_2020Q1_u": [
+  {"page": 15, "box": [36, 288, 714, 295], "left": 47, "high": 4.6, "columns": [235, 270, 303, 339, 377, 416, 452, 489, 527, 563, 602, 638, 677, 710], "rows": [
+   [293.6, "Dönem Sonu Bakiyesi (III+IV+...+X+XI)", "941.161", "128.678", "-", "100.000", "-", "(5.743)", "-", "-", "(24.699)", "-", "284.349", "-", "61.177", "1.484.923"]
+  ]},
+  {"page": 15, "box": [36, 425.5, 714, 433], "left": 47, "high": 4.6, "columns": [235, 270, 303, 339, 377, 416, 452, 489, 527, 563, 602, 638, 677, 710], "rows": [
+   [431.2, "Dönem Sonu Bakiyesi (III+IV+...+X+XI)", "941.161", "128.678", "-", "78.055", "-", "(7.777)", "-", "-", "(15.541)", "-", "496.393", "-", "63.136", "1.684.105"]
+  ]}
+ ],
+ "FIBA_2023Q3_c": [
+  {"page": 74, "box": [560, 244, 675, 254], "left": 560, "high": 5.2, "columns": [602, 670], "rows": [
+   [252, "", "1.805.000", "1.320.000"]
+  ]},
+  {"page": 75, "box": [560, 224, 660, 234], "left": 560, "high": 5.2, "columns": [586, 652], "rows": [
+   [232, "", "978.896", "240.742"]
+  ]}
+ ],
+ "FIBA_2024Q1_c": [
+  {"page": 71, "box": [440, 231, 540, 240], "left": 440, "high": 5.2, "columns": [468, 535], "rows": [
+   [238, "", "577.623", "386.400"]
+  ]}
+ ],
+ "FIBA_2025Q3_c": [
+  {"page": 63, "box": [99, 142, 560, 269], "left": 101, "high": 5.2, "columns": [491, 548], "rows": [
+   [153.6, "", "Cari Dönem", "Önceki Dönem"],
+   [163.4, "Dönem Başı Değeri (*)", "29.700", "29.700"],
+   [171.6, "Dönem İçi Hareketler", "350.000", "--"],
+   [180.4, "Alışlar ve Sermaye Artırımları (**)", "350.000", "--"],
+   [188.8, "Bedelsiz Edinilen Hisse Sen.", "--", "--"],
+   [197.3, "Cari Yıl Payından Alınan Kar", "--", "--"],
+   [206.6, "Satışlar/Tasfiyeler", "--", "--"],
+   [215.1, "Yeniden Sınıflamadan Kaynaklanan Değişim", "--", "--"],
+   [224.0, "Piyasa Değeri ile Defter Değeri Arasındaki Fark", "--", "--"],
+   [232.1, "Yurt dışı Bağlı Ortaklıkların Net Kur Farkı", "--", "--"],
+   [240.8, "Değer Artışı/Azalışı Karşılığı", "--", "--"],
+   [249.4, "Dönem Sonu Değeri", "379.700", "29.700"],
+   [258.2, "Sermaye Taahhütleri", "379.700", "29.700"],
+   [267.1, "Dönem Sonu Sermaye Katılma Payı (%)", "99,92", "99,00"]
+  ]},
+  {"page": 69, "box": [99, 269, 545, 331], "left": 101, "high": 5.2, "columns": [477, 543], "rows": [
+   [277.3, "", "Cari Dönem", "Önceki Dönem"],
+   [287.9, "Dava Karşılığı", "102.691", "91.570"],
+   [297.6, "Tazmin Edilmemiş Ve Nakde Dönüşmemiş Krediler Özel Karşılıkları", "83.929", "71.818"],
+   [308.2, "Kredi Kartları Ve Bankacılık Hizmetlerine İlişkin Promosyon Uygulamaları Karşılığı", "3.466", "1.474"],
+   [318.5, "Diğer", "--", "1.180"],
+   [329.1, "Toplam", "190.086", "166.042"]
+  ]},
+  {"page": 72, "box": [99, 557, 541, 625], "left": 101, "high": 5.2, "columns": [478, 540], "rows": [
+   [565.7, "", "Cari Dönem", "Önceki Dönem"],
+   [575.0, "Dönem Başı Bakiye", "3.382", "1.498"],
+   [584.5, "Bağlı Ortaklıkların Net Kârlarındaki Azınlık Payları", "1.908", "1.228"],
+   [593.8, "Önceki Dönem Temettü Ödemesi", "(1.000)", "--"],
+   [603.5, "Satış Nedeniyle Azınlık Paylarında Artma/(Azalma)", "--", "--"],
+   [613.0, "Diğer", "--", "--"],
+   [622.3, "Dönem Sonu Bakiye", "4.290", "2.726"]
+  ]},
+  {"page": 76, "box": [99, 610, 549, 824], "left": 101, "high": 5.2, "columns": [213, 264, 320, 369, 411, 466, 505, 548], "rows": [
+   [619.1, "", "", "", "", "", "Vadeli Mevduat", "", "", ""],
+   [628.5, "", "Vadesiz", "", "", "", "1 Yıla", "", "Birikimli", ""],
+   [639.4, "Hesap Adı", "Mevduat", "1 Aya Kadar", "3 Aya Kadar", "6 Aya Kadar", "Kadar", "1 Yıldan Uzun", "Mevduat", "Toplam"],
+   [650.7, "Türk Parası"],
+   [661.2, "Bankalararası Mevduat", "--", "1.018.593", "--", "--", "--", "--", "--", "1.018.593"],
+   [673.7, "Tasarruf Mevduatı", "--", "8.357.019", "4.899.555", "1.083.069", "1.013.974", "9.497", "--", "15.363.114"],
+   [686.2, "Resmi Mevduat", "--", "--", "423", "591", "--", "--", "--", "1.014"],
+   [698.1, "Ticari Mevduat", "--", "318.582", "810.615", "239.773", "20.115", "989", "--", "1.390.074"],
+   [711.2, "Diğer Mevduat", "--", "3.026", "9.439", "1.617", "5.589", "--", "--", "19.671"],
+   [723.3, "7 Gün İhbarlı Mevduat", "--", "--", "--", "--", "--", "--", "--", "--"],
+   [736.0, "Toplam", "--", "9.697.220", "5.720.032", "1.325.050", "1.039.678", "10.486", "--", "17.792.466"],
+   [748.1, "Yabancı Para", "--", "--", "--", "--", "--", "--", "", "--"],
+   [759.5, "DTH", "--", "21.311", "13.966", "5.249", "419", "5.466", "--", "46.411"],
+   [772.0, "Bankalararası Mevduat", "--", "15.562", "--", "--", "--", "--", "--", "15.562"],
+   [784.5, "7 Gün İhbarlı Mevduat", "--", "--", "--", "--", "--", "--", "--", "--"],
+   [796.2, "Kıymetli Maden Depo", "--", "3.028", "--", "--", "--", "--", "--", "3.028"],
+   [809.5, "Toplam", "--", "39.901", "13.966", "5.249", "419", "5.466", "--", "65.001"],
+   [822.0, "Genel Toplam", "--", "9.737.121", "5.733.998", "1.330.299", "1.040.097", "15.952", "--", "17.857.467"]
+  ]},
+  {"page": 77, "box": [99, 358, 530, 431], "left": 101, "high": 5.2, "columns": [467, 529], "rows": [
+   [366.7, "", "Cari Dönem", "Önceki Dönem"],
+   [377.3, "Çek bordro komisyonu", "1.427.719", "736.506"],
+   [387.9, "Diğer aktiflerimizin satışından elde edilen gelir", "349.656", "343.257"],
+   [398.1, "Geçmiş yıllara ait gider iptali", "129.251", "86.550"],
+   [407.8, "Muhtemel zarar karşılığı iptali", "50.000", "256.000"],
+   [418.0, "Diğer", "724.475", "353.639"],
+   [428.4, "Toplam", "2.681.101", "1.775.952"]
+  ]}
+ ],
+ "FIBA_2025Q3_u": [
+  {"page": 59, "box": [85, 509, 571, 545], "left": 87, "high": 4.2, "columns": [339, 370, 401, 432, 469, 500, 530, 570], "rows": [
+   [514.6, "", "", "", "", "", "", "", "Önceki", ""],
+   [521.5, "", "", "", "Sabit Varlık", "", "Menkul Değer", "Cari Dönem", "Dönem", "Gerçeğe Uygun"],
+   [528.3, "Ünvanı(**)", "Aktif Toplamı", "Özkaynak", "Toplamı (*)", "Faiz Gelirleri", "Gelirleri", "Kâr/Zararı", "Kâr/Zararı", "Değeri"],
+   [535.6, "Fiba Sigorta A.Ş.", "1.658.433", "510.532", "43.059", "231.737", "--", "105.568", "148.087", "--"],
+   [543.0, "HDI Fiba Emeklilik ve Hayat A.Ş.", "33.589.755", "781.507", "121.924", "359.584", "39.541", "450.098", "240.165", "--"]
+  ]},
+  {"page": 60, "box": [85, 163, 411, 294], "left": 87, "high": 5.2, "columns": [336, 397], "rows": [
+   [174.6, "", "Cari Dönem", "Önceki Dönem"],
+   [184.5, "Dönem Başı Değeri", "856.588", "856.588"],
+   [194.6, "Dönem İçi Hareketler", "--", "--"],
+   [202.9, "Alışlar ve Sermaye Artırımları (*) (**)", "--", "--"],
+   [211.5, "Bedelsiz Edinilen Hisse Sen.", "--", "--"],
+   [220.4, "Cari Yıl Payından Alınan Kar", "--", "--"],
+   [229.4, "Satışlar/Tasfiyeler", "--", "--"],
+   [238.3, "Yeniden Sınıflamadan Kaynaklanan Değişim", "--", "--"],
+   [247.0, "Piyasa Değeri ile Defter Değeri Arasındaki Fark", "--", "--"],
+   [255.8, "Yurt dışı Bağlı Ortaklıkların Net Kur Farkı", "--", "--"],
+   [264.9, "Diğer", "--", "--"],
+   [273.7, "Dönem Sonu Değeri", "856.588", "856.588"],
+   [282.7, "Sermaye Taahhütleri", "--", "--"],
+   [292.0, "Dönem Sonu Sermaye Katılma Payı (%)", "--", "--"]
+  ]}
+ ]
+}

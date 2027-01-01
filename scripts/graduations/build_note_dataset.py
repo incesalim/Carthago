@@ -6,7 +6,7 @@
 
 Reads the capture ledger (`scripts/backfill_document_capture.py`; several files
 may be given) and the PDFs it was made from, in a directory (`<bank>_<period>_<u|c>.pdf`).
-With `--fetch` it needs neither: it takes every report since 2022 from R2, or from
+With `--fetch` it needs neither: it takes every report since 2020 from R2, or from
 the regulator's registry where R2 holds a translation or nothing, and captures it
 for the time it is read. `build-report-dataset.yml` runs it that way.
 Every figure gets a verdict: `proven`, `read` or `doubtful`
@@ -17,6 +17,9 @@ later report's prior-period columns confirm the year-end.
 `--learn` first learns the sums and links again from the solo year-end reports
 of the run, keeps those that also hold in its other reports, and rewrites
 `note_table_rules.json`.
+
+`--show DUNYAK_2025Q3_u:stmt-income` (with `--fetch`) prints the page a table was read
+from and its figures as read: the PDFs in R2 can only be opened from a run.
 """
 
 from __future__ import annotations
@@ -33,13 +36,17 @@ from concurrent.futures import ProcessPoolExecutor
 from itertools import groupby
 from pathlib import Path
 
+import fitz  # PyMuPDF
+
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 from src.audit_reports import note_table_dataset as D  # noqa: E402
 from src.audit_reports import note_table_rules as L  # noqa: E402
+from src.audit_reports.drawn_tables import DRAWN_BANKS, typed_tables, write_words  # noqa: E402
+from src.audit_reports.note_table_status import status, summary  # noqa: E402
 from src.audit_reports.note_tables import load_catalogue  # noqa: E402
-from src.audit_reports.turkish_filing import fetch_turkish, registry_links  # noqa: E402
+from src.audit_reports.turkish_filing import COPIES, FIRST_PERIOD, fetch_turkish, registry_links  # noqa: E402
 
 
 def captured(databases: list[Path]) -> list[tuple[Path, str, str, str]]:
@@ -70,15 +77,35 @@ def read_tables(x: dict) -> int:
     return sum(bool(r["cells"]) for r in x["results"].values())
 
 
-def read_fetched(r2_key: str | None, link: str | None, bank: str, period: str, kind: str) -> dict:
+def page_beside(pdf: Path, x: dict, table: str, lines: int = 70) -> list[str]:
+    """The page a table was read from, line by line, and under it the figures as they were read."""
+    i = next(n for n, B in enumerate(load_catalogue()) if B["id"] == table)
+    r = x["results"].get(i) or {"cells": {}}
+    if not r["cells"]:
+        return [f"{table}: not read ({r.get('why')})"]
+    with fitz.open(pdf) as doc:
+        printed = [" ".join(s.split())[:170] for s in doc[r["page"] - 1].get_text(sort=True).splitlines() if s.strip()]
+    rows: dict = {}
+    for (no, c), v in sorted(r["cells"].items()):
+        rows.setdefault(no, []).append(f"{c}: {v:,.10g}")
+    read = [f"{no} {r['labels'].get(no, '')[:50]} | {', '.join(cells)}" for no, cells in rows.items()]
+    return [f"{table}, page {r['page']}, as printed:", *printed[:lines], f"{table}, as read (column: figure):", *read[:lines]]
+
+
+def read_fetched(r2_key: str | None, link: str | None, bank: str, period: str, kind: str, show: tuple = ()) -> dict:
     """One filing from R2, and from the regulator's registry when R2's copy holds its tables as pictures."""
+    name = f"{bank}_{period}_{D.KIND_LETTER[kind]}"
+    if (bank, period, kind) in COPIES or typed_tables(name):
+        r2_key = None  # a copy was chosen for this filing, or tables were typed in by the pages of the registry's
     with tempfile.TemporaryDirectory(prefix="note-dataset-") as scratch:
         pdf = Path(scratch) / f"{bank}_{period}_{kind}.pdf"
         for n, key in enumerate((r2_key, None)):
             database = Path(scratch) / f"capture-{n}.db"
             origin = fetch_turkish(key, link, pdf)
+            drawn = write_words(pdf, name) if bank in DRAWN_BANKS else {}
             capture(pdf, database, bank, period, kind)
-            x = D.read_checked(str(database), str(pdf), bank, period, kind, load_catalogue()) | {"origin": origin}
+            x = D.read_checked(str(database), str(pdf), bank, period, kind, load_catalogue())
+            x |= {"origin": origin, "drawn": drawn, "shown": [line for t in show for line in page_beside(pdf, x, t)]}
             if read_tables(x) >= FEWEST_TABLES or not link or not origin.startswith("r2:"):
                 break
     return x
@@ -89,7 +116,7 @@ def read_one(job: tuple) -> dict:
 
     `source` is (ledger, PDF), or (R2 key, registry link) with no ledger yet.
     """
-    source, bank, period, kind, kept = job
+    source, bank, period, kind, kept, *show = job
     if kept and kept.exists():
         return pickle.loads(kept.read_bytes())
     try:
@@ -97,7 +124,7 @@ def read_one(job: tuple) -> dict:
             x = D.read_checked(*map(str, source), bank, period, kind, load_catalogue())
             x["origin"] = source[1].name
         else:
-            x = read_fetched(*source, bank, period, kind)
+            x = read_fetched(*source, bank, period, kind, *show)
         if read_tables(x) < FEWEST_TABLES:
             raise ValueError(f"{read_tables(x)} tables read: the PDF holds its tables as pictures or in a coded font")
     except Exception as e:  # one unreadable PDF must not sink the run; the caller counts and reports it
@@ -147,6 +174,7 @@ def finish(filings: list[dict], T: list[dict], rules: dict, out: Path, excel: bo
             f" figures in the layout (proven {seen['proven']}, read {seen['read']}, doubtful {seen['doubtful']}), unit {x['unit']}, {origin}",
             flush=True,
         )
+        print("".join(f"    {line}\n" for line in x.get("shown", ())), end="")
         if excel and read:
             D.write_excel(out / "excel" / x["period"] / f"{x['bank']}_{x['period']}_{x['kind']}.xlsx", T, x)
     return len(filings) - sum(bool(x["unit"]) for x in good)
@@ -167,7 +195,11 @@ def main() -> int:
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--shard", default="0/1", help="which part of the banks to read, e.g. 2/8 for the third of eight")
     ap.add_argument("--allow-failed", type=float, default=0.0, help="share of filings that may fail, e.g. 0.02")
+    ap.add_argument("--show", default="", help="with --fetch: comma-separated FILING:TABLE, print the page and the figures read from it")
     args = ap.parse_args()
+    show: dict[str, tuple] = {}
+    for name, _, table in (v.partition(":") for v in args.show.split(",") if v):
+        show[name] = (*show.get(name, ()), table)
 
     banks, periods = ({v for v in text.split(",") if v} for text in (args.bank, args.period))
     jobs, failed = [], 0
@@ -181,7 +213,7 @@ def main() -> int:
     if args.fetch:
         from src.audit_reports import r2_storage
 
-        stored = {(bank, period, kind): key for bank, period, kind, key in r2_storage.list_audit_pdfs()}
+        stored = {(b, p, k): key for b, p, k, key in r2_storage.list_audit_pdfs() if p >= FIRST_PERIOD}
         mine = wanted(stored)
         filed = registry_links(sorted(mine)) if mine else {}
         sources = {f: (stored.get(f), filed.get(f)) for f in stored.keys() | filed.keys()}
@@ -199,7 +231,7 @@ def main() -> int:
             print(f"{name}: no PDF")
             failed += 1
             continue
-        jobs.append((source, bank, period, kind, args.keep / f"{name}.pkl" if args.keep else None))
+        jobs.append((source, bank, period, kind, args.keep / f"{name}.pkl" if args.keep else None, show.get(name, ())))
     if not jobs:
         print("no captured filing matches")
         return 1
@@ -218,7 +250,7 @@ def main() -> int:
     rules = L.load_rules()
     for _, filings in groupby(read, key=lambda x: x["bank"]):
         failed += finish(list(filings), T, rules, args.out, args.excel)
-    print("\n".join(D.summary(args.out / "bank_report_tables.db")))
+    print("\n".join([*D.summary(args.out / "bank_report_tables.db"), *summary(status(args.out / "bank_report_tables.db"))]))
     print(f"{total - failed} of {total} filings stored with a known unit, {failed} not")
     return 1 if failed > args.allow_failed * total else 0
 

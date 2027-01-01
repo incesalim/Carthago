@@ -34,7 +34,7 @@ from src.audit_reports.note_table_grid import load_grids, subject_of
 from src.audit_reports.note_table_headers import MON, attrs, bare, low, sim, toks
 from src.audit_reports.statement_tables import read_statements
 
-READER_VERSION = "note-tables-9"
+READER_VERSION = "note-tables-11"
 CATALOGUE = Path(__file__).with_name("note_table_catalogue.json")
 _BOTH = ("cari", "onceki")
 PARTICIPATION_BANKS = frozenset("ALBRK KUVEYT TFKB ZIRAATK VAKIFK EMLAK HAYATK TOMK DUNYAK ADILK".split())
@@ -362,8 +362,8 @@ def mapcols(B, h, use, tper=None):
         return None, "başlık belirsiz"
     if _two_of_each(A, P):
         return None, "başlık belirsiz"
-    if n == m and all(ok[i][i] for i in range(n)):
-        # a different order must not fit better
+    other_order = n == m > 5 and _another_order(A, P, ok, ev)
+    if n == m and all(ok[i][i] for i in range(n)) and not other_order:
         s = sum(ev[i][i] for i in range(n))
         onlyper = (
             max(collections.Counter(a["period"] or a["bper"] for a in A).values()) > 1
@@ -423,10 +423,14 @@ def mapcols(B, h, use, tper=None):
         if sum(1 for x in range(m) if ok[i][x] and ev[i][x] >= ev[i][j] - 1e-6) == 1
         and (sum(1 for y in range(n) if ok[y][j] and ev[y][j] >= ev[i][j] - 1e-6) == 1)
         or n == m
+        and not other_order
     ]
     here = [dict(a, period=None, bper=None) for a in A]  # that all are "Cari Dönem" tells no two columns apart
     if n != m and len({a["period"] or a["bper"] for a in A}) == 1:  # "1. Seviye" is not "Kayıtlı Değeri", though both are of this period
         p = [(i, j) for i, j in p if not (A[i]["tokens"] and P[j]["tokens"]) or evid(here[i], dict(P[j], period=None)) >= 0.3]
+    if other_order and len(p) < n * 0.5 and all(ok[i][i] for i in range(n)):
+        # ISCTR names two columns alike and runs two others together: the page check puts them right from here
+        return dict(zip(B["cols"], use)), "sıra+"
     if not p:
         return None, "başlık çelişiyor" if known else f"sütun {m}≠{n}"
     if len(p) < min(n, m) * 0.5:
@@ -438,6 +442,22 @@ def mapcols(B, h, use, tper=None):
 
     p = _fill_between(p, n, m, alike)
     return {B["cols"][i]: use[j] for i, j in p}, "başlık"
+
+
+def _another_order(A: list[dict], P: list[dict], ok: list[list[bool]], ev: list[list[float]]) -> bool:
+    """As many printed columns as the form has, but some of them are other columns of the form.
+
+    DENIZ 2023Q4 prints 17 risk classes like the form, two of them for its one class of mortgages
+    and none for securitisations, and the last two the other way round.
+    """
+    n = len(A)
+    if not all(a["tokens"] and p["tokens"] or a["total"] and p["total"] for a, p in zip(A, P)):
+        return False
+    elsewhere = 0
+    for j in range(n):
+        best = max((i for i in range(n) if ok[i][j]), key=lambda i: ev[i][j], default=j)
+        elsewhere += best != j and ev[best][j] >= max(1.0, ev[j][j] + 0.5)
+    return elsewhere >= 2
 
 
 def _two_of_each(A: list[dict], P: list[dict]) -> bool:
@@ -532,7 +552,10 @@ def trim(use, M, k, h, labels=None):
             for c, l in zip(M, labels)
             if c[use[0]] is not None
         ]
-        if len(q) >= 2 and sum(bool(m) and abs(float(m[1]) - v) < 1e-6 for v, m in q) >= 0.7 * len(q):
+        same = [abs(float(m[1]) - v) < 1e-6 for v, m in q if m]
+        # TFKB centres the number beside names of two lines: only the names of one line begin with it
+        rising = len(same) >= 4 and all(same) and all(a < b <= 99 for (a, _), (b, _) in zip(q, q[1:]))
+        if len(q) >= 2 and sum(same) >= 0.7 * len(q) or rising:
             use = use[1:]
     hc = h["cols"]
     sig = lambda j: tuple(
@@ -542,7 +565,9 @@ def trim(use, M, k, h, labels=None):
     named = lambda j: any(sig(j)) and not (len(use) > k and (cnt[sig(j)] > 1 or j == use[0]))
     if len(use) > 2:  # "1  Özel Sermaye …", "2  Borsada …", "3  Diğer …": the bank's row numbers (GARAN ek-696)
         v = [c[use[0]] for c in M if c[use[0]] is not None]
-        if len(v) > 2 and v[0] in (1, 2) and all(q - p in (1, 2) for p, q in zip(v, v[1:])):
+        steps = sum(q - p in (1, 2) for p, q in zip(v, v[1:]))
+        # ICBCT numbers 18 risk classes and prints the 16th and the 17th the other way round
+        if len(v) > 2 and v[0] in (1, 2) and (steps == len(v) - 1 or len(v) >= 10 and steps >= 0.8 * len(v) and len(set(v)) == len(v)):
             use = use[1:]
     if len(use) > 1 and not named(use[0]):
         v = [c[use[0]] for c in M if c[use[0]] is not None]
@@ -827,10 +852,18 @@ _TITLED = {
     "ek-341": re.compile(r"repo\b.*kapsaml|kapsaml.*\brepo\b"),
     "ek-751": re.compile(r"teminat|bloke"),
 }
+_SUBJECTS = {
+    "ek-kredi-asama": re.compile(r"kurumsal|ticari|tuketici|kart"),  # TAKAS prints form-33 instead, both periods side by side
+    "form-11": re.compile(r"faiz|\bkar (pay|oran)"),  # the same rows by remaining maturity are form-19 (VAKIFK)
+}
 
 
-def _is_titled(table_id: str, text: str, rows: list[dict]) -> bool:
-    known = _TITLED.get(table_id.removesuffix("-onceki"))
+def _is_titled(table_id: str, text: str, rows: list[dict], columns: str = "") -> bool:
+    """Does the page name the subject of the table, in its title or, for some, over its columns?"""
+    table_id = table_id.removesuffix("-onceki")
+    if (subjects := _SUBJECTS.get(table_id)) and not subjects.search(low(columns)):
+        return False
+    known = _TITLED.get(table_id)
     # the "3." of "3. Temettü gelirlerine ilişkin açıklamalar" may stand in a column
     heads = [r["label"] for r in rows if not r["cells"] or re.match(r"\W*\d", r["label"]) and sum(v is not None for v in r["cells"]) <= 1]
     above = f"{text} {' '.join(heads)}"
@@ -893,13 +926,14 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                 above = " ".join(r["label"] for r in g["rows"][max(0, a0 - 4) : a0] if r["cells"] is None)
                 header = g["headers"].get(first["header"])
                 text = (g["context"] if a0 == 0 else header["text"] if header else "") + " " + above
+                over = " ".join(h["text"] for h in g["headers"].values())
                 heading = hscore(B, text, weights)
                 title = " ".join(r["label"] for r in itertools.takewhile(lambda r: r["cells"] is None, rows))
                 # the title may stand inside the block, over its first row of figures, among other words;
                 # between two tables of one block it is a line of its own
                 heading = max(heading, (_INSIDE if a0 == 0 else 1.0) * hscore(B, f"{text} {title}", weights))
-                if re.search(r"karsi taraf kredi riski|\bkkr\b", low(text[-260:])) and not counterparty and size > 8:
-                    heading -= 0.4
+                if re.search(r"karsi taraf kredi riski(?!ne (?!iliskin))|\bkkr\b", low(text[-260:])) and not counterparty and size > 8:
+                    heading -= 0.9
                 like = _likeness(B["rows"], rows, known, B["id"])
                 if sum(map(max, like)) / size < (0.3 if size >= 8 else 0.45):
                     continue  # no alignment can reach the coverage asked for below
@@ -921,7 +955,7 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                         continue
                     if whose and _another_subject(whose, rows, pairs[0][1], pairs[-1][1], g, a0, B["id"] in _TOLD):
                         continue
-                    if _another_balance(B, rows, pairs) or not _is_titled(B["id"], text, rows[: pairs[0][1]]):
+                    if _another_balance(B, rows, pairs) or not _is_titled(B["id"], text, rows[: pairs[0][1]], f"{text} {over}"):
                         continue
                     if "(%)" in B["name"] and _in_lira(rows, pairs):
                         continue
@@ -986,6 +1020,24 @@ def _window(G: list[dict], after: tuple | None, before: tuple | None, used: set)
     return out
 
 
+def _same_period(B: dict, G: list[dict], at: tuple[int, int], columns: dict[int, int], first: dict) -> dict[int, int]:
+    """The columns of a part after a page break, where the first part prints one period only.
+
+    The own funds table prints two amounts, now and under the rule of before 2014. Where the next page
+    repeats no heading, the second one was taken for the prior period (KLNMA 2021Q4). Such a part
+    has its figures where the first part had them.
+    """
+    header = G[at[0]]["headers"][at[1]]["cols"]
+    have = {B["at"][c]["period"] for m in first.values() for c in m}
+    if len(have) > 1 or have == {None} or any(a["period"] for a in header.values()):
+        return columns
+    for (g, h), m in first.items():
+        before = sorted(G[g]["headers"][h]["cols"])
+        if len(before) == len(header) and set(m.values()) <= set(before):
+            return {c: sorted(header)[before.index(j)] for c, j in m.items()}
+    return {c: j for c, j in columns.items() if B["at"][c]["period"] in have}
+
+
 def _go_on(B: dict, x: dict, G: list[dict], used: set) -> None:
     """Find the rest of a long table that the page breaks cut into blocks of their own."""
     form = B["rows"]
@@ -1024,6 +1076,7 @@ def _go_on(B: dict, x: dict, G: list[dict], used: set) -> None:
         part = _candidate(B, G, rows, [(a + lo, b) for a, b in pairs], score / len(form), x["heading"])
         if not part["ok"]:
             continue
+        part["maps"] = {k: _same_period(B, G, k, m, x["maps"]) for k, m in part["maps"].items()}
         x["more"].append(part)
         used |= part["used"]
         at |= {a: rows[b]["at"] for a, b in part["pairs"]}
@@ -1042,6 +1095,11 @@ def _assign(T: list[dict], G: list[dict], found: list[list[dict]], taken: set) -
             if not picks:
                 break
             _, i, x = max(picks, key=lambda z: z[:2])
+            # "Maddi duran varlıklar özeti" is three of the rows of the whole movement table (AKBNK): the longer reading first
+            longer = [z for z in picks if step == 2 and z[2]["ok"] and x["used"] < z[2]["used"] and len(z[2]["used"]) >= 2 * len(x["used"])]
+            longer = [z for z in longer if _is_strong(z[2], T[-z[1]]["size"])]
+            if longer:
+                _, i, x = max(longer, key=lambda z: z[:2])
             chosen[-i] = x
             if _is_strong(x, T[-i]["size"]) and not _is_claimed(x, [found[j] for j in phase if "twin" in T[j]]):
                 used |= x["used"]  # a lookalike keeps no other table from its rows
@@ -1226,6 +1284,7 @@ OTHER_NAMES = [
     ({"form-23"}, "Verilen Krediler", re.compile(r"^(verilen )?krediler\b")),
     ({"stmt-assets"}, "4.1.1.Özkaynak Yöntemine Göre Muhasebeleştirilenler", _EQUITY_METHOD),
     ({"stmt-assets"}, "4.3.1.Özkaynak Yöntemine Göre Muhasebeleştirilenler", _EQUITY_METHOD),
+    ({"form-00"}, "VI. KABUL EDİLEN AVALLER VE KEFALETLER", re.compile(r"^vi\W+kefaletler\b")),
     ({"form-02"}, "1.4.YASAL YEDEK AKÇELER (-)", re.compile(r"birinci tertip yasal yedek")),
     ({"form-32", "form-32-onceki"}, "Diğer", re.compile(r"^diger krediler\b")),
     ({"form-32", "form-32-onceki"}, "İhtisas Dışı Krediler", re.compile(r"^krediler$")),
@@ -1291,6 +1350,9 @@ def is_other_name(table_id: str, row: str, printed: str) -> bool:
     return any(known.search(printed) for known in _other_names(table_id, row))
 
 
+_CUT = re.compile(r"[^\W\d_]{4,} (ve|veya|ile)$")  # a name does not end so
+
+
 def _settle(B: dict, r: dict) -> None:
     """Put a bank's own row under the empty form row it is, whether its name is another one or it is printed out of order."""
     form, twice = B["rows"], collections.Counter(low(name) for _, name in B["rows"])
@@ -1317,6 +1379,10 @@ def _settle(B: dict, r: dict) -> None:
                 name = low(form[alone[0]][1])
                 if twice[name] == 1 == printed[low(e["label"])] and name.startswith("diger") == low(e["label"]).startswith("diger"):
                     at = alone[0]
+        if at is None and len(room) == 1:  # "Ulaştırma Ve", its last word lost under the figures (EMLAK 2020Q4)
+            whole = low(form[room[0]][1])
+            cut = [re.sub(r"^[\d. ]+", "", low(name)) for name in names]
+            at = room[0] if any(_CUT.search(x) and whole.startswith(x) for x in cut) else None
         if at is None:
             left.append(e)
             continue
@@ -1379,18 +1445,19 @@ def read_tables(T: list[dict], G: list[dict], participation: bool) -> dict[int, 
                 z
                 for z in found[i]
                 if z["ok"]
-                and abs(z["page"] - x["page"]) <= 1
-                and not z["used"] & x["used"]
+                and abs(z["page"] - x["page"]) <= (1 if B["size"] < 40 else 6)  # own funds: three pages for each period
+                and not z["used"] & r["used"]
                 and _free(z, used)
-                and z["coverage"] >= x["coverage"] - 0.2
+                and z["coverage"] >= (x["coverage"] - 0.2 if B["size"] < 40 else 0.3)
                 and (z["start"] > x["start"] or prior)
                 and not have & {c for m in z["maps"].values() for c in m}
             ]
             if others:
                 z = min(others, key=lambda z: z["start"])
-                parts.append(z)
-                used |= z["used"]
-                r["used"] |= z["used"]
+                _go_on(B, z, G, used)
+                parts += [z, *z["more"]]
+                r["used"] = r["used"].union(*(y["used"] for y in (z, *z["more"])))
+                used |= r["used"]
         if not strong:
             continue
         for z in parts:

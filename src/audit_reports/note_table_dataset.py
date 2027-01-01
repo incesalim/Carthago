@@ -17,13 +17,16 @@ from __future__ import annotations
 import collections
 import re
 import sqlite3
+from functools import partial
 from pathlib import Path
 
 from src.audit_reports import units
-from src.audit_reports.note_table_checks import compare_reports, table_status
+from src.audit_reports.note_table_checks import compare_reports, is_flow, table_status
 from src.audit_reports.note_table_grid import load_grids
 from src.audit_reports.note_table_validator import (
     beside,
+    in_full,
+    other_columns,
     judge,
     page_reader,
     print_check,
@@ -31,8 +34,11 @@ from src.audit_reports.note_table_validator import (
     right_cells,
     right_columns,
     right_period,
+    right_rows,
+    right_twin,
     turn_periods,
 )
+from src.audit_reports.note_table_review import apply_review, load_review, settle
 from src.audit_reports.note_table_topics import layout_rows, topic
 from src.audit_reports.note_tables import PARTICIPATION_BANKS, READER_VERSION, _as_printed, _plain, read_tables
 
@@ -45,9 +51,12 @@ CREATE TABLE IF NOT EXISTS report_filings (
   bank_ticker TEXT NOT NULL, period TEXT NOT NULL, kind TEXT NOT NULL, bank_group TEXT NOT NULL,
   printed_unit TEXT, source_file TEXT NOT NULL, reader_version TEXT NOT NULL,
   tables_read INTEGER NOT NULL, figures_printed INTEGER NOT NULL, figures_in_layout INTEGER NOT NULL,
-  figures_as_printed INTEGER NOT NULL, numbers_left_out INTEGER NOT NULL, extracted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  figures_as_printed INTEGER NOT NULL, numbers_left_out INTEGER NOT NULL,
+  drawn_pages INTEGER NOT NULL DEFAULT 0, figures_by_eye INTEGER NOT NULL DEFAULT 0, extracted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (bank_ticker, period, kind));
 -- numbers_left_out: row numbers, note references and numbers inside headings, not figures
+-- drawn_pages: pages whose tables are pictures, read by the shape of their letters (drawn_tables.py)
+-- figures_by_eye: figures a person's eye read where no program could; their evidence holds "eye"
 CREATE TABLE IF NOT EXISTS report_filings_unread (
   bank_ticker TEXT NOT NULL, period TEXT NOT NULL, kind TEXT NOT NULL, reason TEXT NOT NULL,
   PRIMARY KEY (bank_ticker, period, kind));
@@ -96,22 +105,31 @@ def read_checked(capture_db: str, pdf: str, bank: str, period: str, kind: str, T
     for i in [i for i, r in results.items() if r["cells"]]:
         right_period(pages, T, i, results, end)
     for i, r in results.items():
+        if r["cells"] and (better := right_twin(pages, T, i, results, end)):
+            r.update(better)
+    for i, r in results.items():
         if not r["cells"]:
             continue
-        taken |= r["used"]
         status[i] = table_status(T[i], r)[0]
         by_order = T[i]["id"] == "form-22" or r.get("how") == ["sıra"]
-        for repair in (turn_periods if by_order else None, right_block, right_columns, right_cells):
+        put_right = partial(right_columns, unsure=status[i] == "C")
+        for repair in (turn_periods if by_order else None, right_block, put_right, right_cells, right_rows):
             for _ in range(4):  # a column put in its place shows where the next one stands
                 better = repair and repair(pages, T[i], r, end)
                 if not better or better["cells"] == r["cells"]:
                     break
                 r.update(better)
                 status[i] = "B"
+        _amounts_in_full(pages, T[i], r)
         seen: dict = {}
-        for (no, c), answers in print_check(pages, T[i], r, end, seen).items():
-            printed[i, no, c] = answers
-        r["beside"] = beside(seen)
+        answers = print_check(pages, T[i], r, end, seen)
+        if status[i] == "C" and other_columns(r, answers, seen):  # kept under the bank's own headings below
+            r.update(cells={}, source={}, extra=[], used=set())
+            continue
+        taken |= r["used"]
+        printed |= {(i, no, c): x for (no, c), x in answers.items()}
+        r["beside"], r["full"] = beside(seen), in_full(seen)
+    _ratios_in_full(T, results)
     other = [*_added_rows(T, results), *_unnamed_columns(T, G, results), *_as_printed(G, taken)]
     layouts = layout_rows(T)
     for block in other:
@@ -121,6 +139,38 @@ def read_checked(capture_db: str, pdf: str, bank: str, period: str, kind: str, T
         unit=units.resolve_unit(period, pdf), source_file=Path(pdf).name,
         figures_printed=sum(bool(v) for g in G for row in g["rows"] for v in row["cells"] or ()),
     )
+
+
+def _amounts_in_full(pages, B: dict, r: dict) -> None:
+    """An amount printed "58,241" beside others printed "57.575" was read as 58.241 (DUNYAK 2022Q2, TAKAS).
+
+    Both marks group the thousands there. Only where every amount with decimals in the table has three of them and the page
+    prints the figure so; a sensitivity to exchange rates may print the rates themselves (41,503).
+    """
+    ratios = B["ratios"]
+    broken = {k: v for k, v in r["cells"].items() if v % 1 and k[1] not in ratios["columns"] and k[0] not in ratios["rows"]}
+
+    def grouped(k: tuple, v: float) -> bool:
+        both = {round(abs(v), 6), round(abs(v) * 1000, 6)}
+        return abs(v) >= 1 and any(both <= f[2] for line in pages(r["source"][k][0]).lines for f in line["figures"])
+
+    if broken and B["id"] != "ek-kur" and all(grouped(k, v) for k, v in broken.items()):
+        r["cells"].update({k: float(round(v * 1000)) for k, v in broken.items()})
+
+
+def _ratios_in_full(T: list[dict], results: dict[int, dict]) -> None:
+    """A percentage printed with three decimals, "2,804", was read as 2804 (ATBANK's capital buffers).
+
+    Only in the tables whose ratios cannot reach 1,000%; a small bank's liquidity ratio can.
+    """
+    for i, r in results.items():
+        if T[i]["id"] not in ("form-03", "form-13", "form-14"):
+            continue
+        ratios = T[i]["ratios"]
+        for (no, c), v in r["cells"].items():
+            most = 100 if T[i]["id"] == "form-03" and 91 <= no <= 94 else 1000  # a buffer of "0,304"
+            if (no in ratios["rows"] or c in ratios["columns"]) and abs(v) >= most and not v % 1:
+                r["cells"][no, c] = v / 1000
 
 
 def _added_rows(T: list[dict], results: dict[int, dict]) -> list[dict]:
@@ -161,7 +211,13 @@ def _unnamed_columns(T: list[dict], G: list[dict], results: dict[int, dict]) -> 
                     spare[g, m][k] = v
         by_grid: dict = collections.defaultdict(list)
         for (g, m), found in spare.items():
-            amounts_ = [v for k, v in found.items() if abs(v) >= 1000 or v % 1 and not _numbering(G[g]["rows"][k]["label"], v)]
+            values = list(found.values())
+            counted = len(values) > 3 and all(a < b for a, b in zip(values, values[1:]))  # 1, 2, 3 … are row numbers
+            weight = not counted and re.search(r"%\s*\d", _own_heading(G[g], list(found), m))  # "%35" holds 315 and its total
+            amounts_ = [
+                v for k, v in found.items()
+                if abs(v) >= 1000 or (v % 1 or weight) and not _numbering(G[g]["rows"][k]["label"], v)
+            ]
             if len(amounts_) >= max(2, 0.5 * len(found)):
                 by_grid[g].append(m)
         for g, columns in by_grid.items():
@@ -169,11 +225,18 @@ def _unnamed_columns(T: list[dict], G: list[dict], results: dict[int, dict]) -> 
             out.append(
                 dict(
                     page=G[g]["page"], context=f"{T[i]['name']}: düzende adı olmayan sütunlar", table=i,
-                    columns=[dict(label=f"Sütun {m + 1}") for m in columns],
+                    columns=[dict(label=_own_heading(G[g], lines, m) or f"Sütun {m + 1}") for m in columns],
                     rows=[dict(label=G[g]["rows"][k]["label"], values=[spare[g, m].get(k) for m in columns]) for k in lines],
                 )
             )
     return out
+
+
+def _own_heading(grid: dict, lines: list[int], m: int) -> str:
+    """What the page prints over column m of these rows, if it is a name."""
+    head = grid["headers"].get(grid["rows"][lines[0]].get("header")) or {"cols": {}}
+    text = (head["cols"].get(m) or {}).get("text", "").strip()
+    return text if (sum(x.isalpha() for x in text) >= 3 or re.search(r"%\s*\d", text)) and len(text) <= 160 else ""
 
 
 def _numbering(label: str, v: float) -> bool:
@@ -207,11 +270,51 @@ def same_in_other_reports(T: list[dict], filings: list[dict]) -> dict[int, dict]
     return out
 
 
+def read_from_the_prior_column(T: list[dict], filings: list[dict]) -> dict[int, set[int]]:
+    """Filing number -> tables whose current figures are those of the earlier report for the comparative date.
+
+    Every total holds in either column, and a page whose heading the checker cannot read says
+    nothing: DUNYAK's income statement of 2025Q3 was read from the column of 2024Q3. A table
+    that repeats the earlier report figure by figure was read from its prior-period column.
+    """
+    out: dict = collections.defaultdict(set)
+    place = {(x["bank"], x["kind"], x["period"]): n for n, x in enumerate(filings)}
+    for (bank, kind, period), n in place.items():
+        year = int(period[:4]) - 1
+        for i, B in enumerate(T):
+            now = filings[n]["results"].get(i, {}).get("cells")
+            before = place.get((bank, kind, f"{year}{period[4:] if is_flow(B) else 'Q4'}"))
+            if not now or before is None or "twin" in B:
+                continue
+            then = filings[before]["results"].get(i, {}).get("cells") or {}
+            block = dict(zip([no for no, _ in B["rows"]], B["row_periods"]))
+            pairs = [
+                (abs(v), abs(then[k]))
+                for k, v in now.items()
+                if v and then.get(k) and (B["at"][k[1]]["period"] or block.get(k[0]) or "cari") == "cari"
+            ]
+            ratios = [p for p in pairs if p[0] % 1]
+            sums = [p for p in pairs if not p[0] % 1 and p[0] >= 100]
+            for some, least in ((sums, 5), (ratios, 3)):
+                same = [v for v, w in some if abs(v - w) < 0.005 or v >= 1000 and abs(v - w / 1000) <= 0.51]
+                if len(set(same)) >= least and len(same) >= 0.8 * len(some) and len(same) >= 0.5 * len(pairs):
+                    out[n].add(i)
+    return out
+
+
 def judged(T: list[dict], filings: list[dict], rules: dict) -> None:
     """Put the verdict of every figure into each filing under `verdicts`."""
+    review = load_review()
+    for x in filings:
+        for lapsed in apply_review(T, x, review.get(f"{x['bank']}_{x['period']}_{KIND_LETTER[x['kind']]}", [])):
+            print(f"{x['bank']} {x['period']} {x['kind']}: look again, {lapsed}")
     reports = same_in_other_reports(T, filings)
+    stale = read_from_the_prior_column(T, filings)
     for n, x in enumerate(filings):
-        x["verdicts"] = judge(T, x["results"], rules, x["printed"], x["status"], reports.get(n, {}))
+        for r in x["results"].values() if x.get("drawn") else ():  # a figure read from a picture may be misread: its sums count
+            r["full"] = {k: v for k, v in r.get("full", {}).items() if k in r["source"] and r["source"][k][0] not in x["drawn"]}
+        x["verdicts"] = judge(T, x["results"], rules, x["printed"], x["status"], reports.get(n, {}), stale.get(n, ()))
+        settle(x)
 
 
 # ---------------------------------------------------------------- names
@@ -263,6 +366,15 @@ def _scaled(B: dict, c: int, v: float | None, x: dict) -> float | None:
     return v * units.scale_factor(x["unit"])
 
 
+def typed(x: dict) -> dict[int, set[float]]:
+    """Page -> the sizes of the figures that were typed in by eye there."""
+    out = {}
+    for page, texts in (x.get("drawn") or {}).items():
+        digits = [re.sub(r"[^\d,]", "", t).replace(",", ".") for t in texts]
+        out[page] = {float(d) for d in digits if d}
+    return out
+
+
 # ---------------------------------------------------------------- SQLite
 def write_sqlite(path: Path, T: list[dict], filings: list[dict], unread: list[dict] = ()) -> None:
     """Add the filings to the dataset; a filing that is already there is replaced as a whole.
@@ -297,10 +409,12 @@ def write_sqlite(path: Path, T: list[dict], filings: list[dict], unread: list[di
         key = (x["bank"], x["period"], x["kind"])
         for name in ("report_filings", "report_filings_unread", "report_figures", "report_row_labels", "report_other_figures"):
             con.execute(f"DELETE FROM {name} WHERE bank_ticker=? AND period=? AND kind=?", key)
-        rows, labels = [], {}
+        rows, labels, by_eye, seen = [], {}, typed(x), 0
         for i, no, c, v, amount in amounts(T, x):
             verdict, for_, against = x["verdicts"][i, no, c]
             r = x["results"][i]
+            if v and ("eye" in for_ or abs(v) in by_eye.get(r["source"][no, c][0], ())):
+                for_, seen = for_ | {"eye"}, seen + 1
             rows.append(
                 (*key, T[i]["id"], no, c, _period_of(T[i], no, c, blocks[i]), v, amount, verdict,
                  evidence(for_, against), r["source"][no, c][0])
@@ -320,12 +434,12 @@ def write_sqlite(path: Path, T: list[dict], filings: list[dict], unread: list[di
         con.executemany(f"INSERT INTO report_other_figures VALUES ({','.join('?' * 12)})", other)
         con.execute(
             "INSERT INTO report_filings (bank_ticker, period, kind, bank_group, printed_unit, source_file, reader_version,"
-            " tables_read, figures_printed, figures_in_layout, figures_as_printed, numbers_left_out)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            " tables_read, figures_printed, figures_in_layout, figures_as_printed, numbers_left_out, drawn_pages, figures_by_eye)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (*key, "participation" if x["bank"] in PARTICIPATION_BANKS else "deposit", x["unit"], x.get("origin", x["source_file"]),
              READER_VERSION, sum(bool(r["cells"]) for r in x["results"].values()), x["figures_printed"],
              layout := sum(bool(r[7]) for r in rows), printed := sum(bool(o[10]) for o in other),
-             max(0, x["figures_printed"] - layout - printed)),
+             max(0, x["figures_printed"] - layout - printed), len(x.get("drawn") or ()), seen),
         )
     con.commit()
     con.close()

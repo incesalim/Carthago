@@ -597,13 +597,18 @@ def _only_blank_rows(lines, block: list[int], i: int, excluded: frozenset[int]) 
     prev = block[-1]
     if not prev + 1 < i <= prev + 1 + _BLANK_ROWS_MAX or _fold(_split_label(lines[prev][1])).startswith("toplam"):
         return False
-    figures = [(x0, x1) for k in (*block, i) for x0, x1, t in lines[k][1] if _SUBSTANTIAL.search(t) or t.isdigit()]
+    figures = []
+    for k in (*block, i):  # not the "30" and "2024" of a page title that became the block's first row
+        named = max((x0 for x0, _x1, t in lines[k][1] if any(c.isalpha() for c in t)), default=-1.0)
+        figures += [(x0, x1) for x0, x1, t in lines[k][1]
+                    if _is_value(t) and (x0 > named or re.search(r"[.,]\d{3}", t)) and any(c.isdigit() for c in t)
+                    and not re.fullmatch(r"\(\d{1,2}\)", t)]  # "Tutar (1)   51.646.695": a note mark
     here = [x1 for _x0, x1, t in lines[i][1] if _is_value(t)]
     if not figures or not any(abs(x - x1) <= _COL_TOLERANCE for x in here for k in block
                               for _x0, x1, t in lines[k][1] if _is_value(t)):
         return False
     left = min(x0 for x0, _x1 in figures)
-    return all(j not in excluded and lines[j][1] and lines[j][1][-1][1] < left - _COL_TOLERANCE
+    return all(j not in excluded and lines[j][1] and lines[j][1][-1][1] < left
                for j in range(prev + 1, i))
 
 
@@ -977,7 +982,18 @@ def _prose_rows(lines, block_line_idx, block_cols, logical, line_cells, line_lab
     return drop
 
 
-def _trim_trailing_prose(lines, idxs: list[int], cols: list[float]) -> list[int]:
+def _one_figure_set_apart(toks, cols: list[float]) -> bool:
+    """Is the line a name, a wide gap, and one amount that ends exactly in a column?"""
+    if len(toks) < 2:
+        return False
+    (x0, x1, t), before = toks[-1], toks[-2]
+    return bool(
+        _SUBSTANTIAL.search(t) and _is_value(t) and not _DATE_TOKEN.match(t) and x0 - before[1] >= 2 * _COLUMN_CHANNEL_PT
+        and min(abs(x1 - x) for x in cols) <= 2.0 and any(c.isalpha() for c in toks[0][2])
+    )
+
+
+def _trim_trailing_prose(lines, idxs: list[int], cols: list[float], small: bool = False) -> list[int]:
     """Drop trailing lines that put no figure in any of the table's columns.
 
     Narrative routinely follows a table on the same page — "Mevcut istikrarlı
@@ -989,6 +1005,10 @@ def _trim_trailing_prose(lines, idxs: list[int], cols: list[float]) -> list[int]
 
     A wrapped label tail also has no aligned cell, but it carries no figures at
     all and is re-attached by the absorption pass that follows.
+
+    With `small`, a last row with one figure stays as well, when the figure ends the
+    line exactly in a column and far from the name: İş Bankası's loans by borrower
+    end in "Diğer Krediler (Brüt)", printed for the fifth group only.
     """
     # A real row lands at least two figures in columns (its marker plus a value,
     # or two values). Requiring only one let a single coincidence anchor the
@@ -1001,7 +1021,7 @@ def _trim_trailing_prose(lines, idxs: list[int], cols: list[float]) -> list[int]
         hits = sum(1 for _x0, x1, t in lines[i][1]
                    if _is_value(t)
                    and any(abs(x1 - cx) <= _COL_TOLERANCE * 2 for cx in cols))
-        return hits >= need
+        return hits >= need or small and hits == 1 and _one_figure_set_apart(lines[i][1], cols)
 
     end = len(idxs)
     while end > 0 and not _anchors(idxs[end - 1]):
@@ -1046,6 +1066,24 @@ def _has_small_figures_in_columns(lines, idxs: list[int]) -> bool:
         figure = figure or digits
         rows += len(apart) >= 3 or digits and apart[-1] is toks[-1]
     return figure and rows >= _BLOCK_MIN_SUBSTANTIAL
+
+
+def _every_row_ends_in_a_column(lines, idxs: list[int], cols: list[float]) -> bool:
+    """True when a long run ends nearly every line with a figure set apart in one of its columns.
+
+    The first page of the own funds table prints "Tutar" in every row and the amount
+    of before 2014 only in the lower half, so its last column is mostly blank
+    (KLNMA 2021Q4, VAKBN 2021Q4). Prose does not end line after line in a column.
+    """
+    ends = 0
+    for i in idxs:
+        toks = lines[i][1]
+        (x0, x1, t), before = toks[-1], toks[-2] if len(toks) > 1 else None
+        ends += bool(
+            before and _is_value(t) and min(abs(x1 - x) for x in cols) <= _COL_TOLERANCE * 2
+            and (x0 - before[1] >= _COLUMN_CHANNEL_PT or _is_value(before[2]) or len(toks) > 2)
+        )
+    return len(idxs) >= 6 and ends >= 0.8 * len(idxs)
 
 
 def _every_figure_is_inline(lines, idxs: list[int]) -> bool:
@@ -1334,6 +1372,9 @@ def _row_markers(text: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(m.group(1) for m in _MARKER.finditer(text)))
 
 
+_ONLY_FIGURES = re.compile(r"^\s*(\(\*+\)\s*)+([-–(%]*[\d.,]*[)%]*\s+){2,}[-–(%]*[\d.,]*[)%]*\s*$")
+
+
 def _note_lines(line_text: list[str], raw) -> frozenset[int]:
     """Indices of lines that genuinely open a footnote.
 
@@ -1551,6 +1592,8 @@ def capture_page(page, page_number: int, furniture: frozenset[str], small: bool 
 
     line_text = [" ".join(t for _x0, _x1, t in toks).strip() for _y, toks in raw]
     note_idx = _note_lines(line_text, raw)
+    if small:  # "(****)  -  68.129  415.299": the figures of a row whose name fills the line above (ODEA 2021Q4)
+        note_idx = frozenset(i for i in note_idx if not _ONLY_FIGURES.match(line_text[i]))
     # The running page banner ("AKBANK T.A.Ş.", "31 MART 2026 TARİHİ İTİBARIYLA
     # KONSOLİDE") is never a table row, but it carries a year — and that stray
     # cell was minting a phantom leading column in every table on the page.
@@ -1574,16 +1617,33 @@ def capture_page(page, page_number: int, furniture: frozenset[str], small: bool 
     # being promoted to a second table and stealing the notes below it.
     block_line_idx: list[list[int]] = []
     block_cols: dict[int, list[float]] = {}
-    for idxs in candidates:
+    def _columns_reached(idxs: list[int]) -> list[float] | None:
         in_columns = small and _has_small_figures_in_columns(raw, idxs)
         if not (in_columns or _has_substantial_figures(raw, idxs)):
-            continue
+            return None
         cols = _infer_columns([raw[i][1] for i in idxs])
         # the prior period may be left blank in most rows: then the column before it counts too
-        sparse = in_columns and len(cols) > 2 and _reaches_terminal(raw, idxs, cols, last=2)
-        if not (sparse or _reaches_terminal(raw, idxs, cols)):
+        sparse = in_columns and (
+            len(cols) > 2 and _reaches_terminal(raw, idxs, cols, last=2)
+            or len(cols) == 2 and _reaches_terminal(raw, idxs, cols, last=2) and _every_row_ends_in_a_column(raw, idxs, cols)
+        )
+        return cols if sparse or _reaches_terminal(raw, idxs, cols) else None
+
+    waiting = list(candidates)
+    while waiting:
+        idxs = whole = waiting.pop(0)
+        cols = _columns_reached(idxs)
+        if cols is None and small and len(idxs) > _BLOCK_MIN_ROWS:
+            # "1. Merkezi yönetimlerden ... 17. Diğer alacaklar" under the table names its columns (BURGAN)
+            figures = [sum(_is_value(t) for *_x, t in raw[i][1]) for i in idxs]
+            if max(figures) >= 4:
+                idxs = idxs[: max(n for n, many in enumerate(figures) if 2 * many >= max(figures)) + 1]
+            cols = _columns_reached(idxs)
+        if cols is None:
+            # no table once the rows over its blank ones were joined to it: the pieces are judged apart (ALNTF)
+            waiting = [b for b in (_detect_blocks(raw, excluded) if small else ()) if set(b) < set(whole)] + waiting
             continue
-        idxs = _trim_trailing_prose(raw, idxs, cols)
+        idxs = _trim_trailing_prose(raw, idxs, cols, small)
         if len(idxs) < _BLOCK_MIN_ROWS:
             continue
         # Checked on the TRIMMED run: trimming is what removes the narrative

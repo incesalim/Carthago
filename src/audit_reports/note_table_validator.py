@@ -110,6 +110,7 @@ class Page:
             if not self.lines or y - self.lines[-1]["y"] > 3.2:
                 self.lines.append(dict(y=y, words=[]))
             self.lines[-1]["words"].append((x0, x1, text))
+        self._join_line_above()
         self.where = collections.defaultdict(list)  # figure -> [(line, right edge)]
         for k, line in enumerate(self.lines):
             line["words"].sort()
@@ -126,17 +127,104 @@ class Page:
                     figures.append((x0, x1, frozenset({0.0}), False))
                 elif _NUMBER.match(text):
                     figures.append((x0, x1, frozenset(_readings(text)), text[0] in "(-‐‑–−"))
-            for _, x1, values, _ in figures:
-                for v in values:
-                    self.where[v].append((k, x1))
             line["tokens"] = _words(" ".join(t for *_, t in line["words"]))
             first = line["words"][0]
             outline = re.fullmatch(r"\(?\d{1,2}([.)]\d{0,2}){0,4}\)?", first[2]) is not None
             line["data"] = len(figures) - (outline and bool(figures) and figures[0][0] == first[0]) > 0
             if len(figures) == 1 and len(line["words"]) > 1 and re.fullmatch(r"\(\d{1,2}\)", line["words"][-1][2]):
                 line["data"] = line["words"][-1][0] - line["words"][-2][1] > 8  # "... ve T.C. Merkez Bnk. (1)": a note mark
+            if len(figures) == 1 and len(line["words"]) > 2 and re.fullmatch(r"\d{1,2}", line["words"][-1][2]) and low(line["words"][-2][2]) in ("ve", "ila"):
+                line["data"] = False  # "... toplam risk tutarı (4 ve 5", and on the next line "6 ncı satırların toplamı)" (SKBNK)
             if len(figures) == 1 and len(line["words"]) > 1 and _DAY.fullmatch(line["words"][-1][2]):
                 line["data"] = False  # "Dönem Sonu Bakiyesi 31.12.2025" over the line with the figures
+        self._apart_signs()
+        self._from_middles()
+        self._one_current_period()
+        for k, line in enumerate(self.lines):
+            for _, x1, values, _ in line["figures"]:
+                for v in values:
+                    self.where[v].append((k, x1))
+
+    def _apart_signs(self) -> None:
+        """"- 12.770" with a gap after the sign is one negative figure (TSKB 2026Q2), as the reader takes it.
+
+        A dash where other lines end their figures is an empty cell of its own, however close the next number comes.
+        """
+        close, ends = [], set()
+        for line in self.lines:
+            for k, f in enumerate(figures := line["figures"]):
+                after = figures[k + 1] if k + 1 < len(figures) else None
+                before = f[0] - max((w[1] for w in line["words"] if w[1] <= f[0]), default=-99)
+                if f[2] == {0.0} and after and after[2] != {0.0} and 0 <= after[0] - f[1] < 2.5 and before >= 8:
+                    close.append((line, f, after))
+                else:
+                    ends.add(f[1])
+        for line, sign, f in close:
+            if not any(abs(sign[1] - x) < 3 for x in ends):
+                line["figures"][line["figures"].index(f)] = (sign[0], *f[1:3], True)
+                line["figures"].remove(sign)
+
+    def _one_current_period(self) -> None:
+        """Under "Cari Dönem Sonu: 31 Aralık 2025" the same words with 2024 head the prior period's table (AKBNK).
+
+        The second line then reads "Önceki", so that nobody takes its figures for the current ones.
+        """
+        ends: dict[int, int] = {}
+        for k, line in enumerate(self.lines):
+            text = low(" ".join(w[2] for w in line["words"]))
+            years = {int(when[3]) for when in _DATE.findall(text) if int(when[0]) > 1}
+            if len(line["words"]) < 9 and re.match(r"cari donem\b", text) and len(years) == 1:
+                ends[k] = min(years)
+        for k, year in ends.items():
+            if any(j < k and other == year + 1 for j, other in ends.items()):
+                self.lines[k]["words"] = [(a, b, "Önceki" if low(t) == "cari" else t) for a, b, t in self.lines[k]["words"]]
+
+    def _from_middles(self) -> None:
+        """EMLAK prints figures in the middle of their columns: such a column gets one right edge for all its lines.
+
+        Lines with the same number of figures tell: the middles stand one under the other and the edges do not.
+        """
+        alike = collections.defaultdict(list)
+        for line in self.lines:
+            if line["data"] and len(line["figures"]) >= 3:
+                alike[len(line["figures"])].append(line)
+        for n, lines in alike.items():
+            for c in range(n if len(lines) >= 4 else 0):
+                edges = sorted(line["figures"][c][1] for line in lines)
+                middles = sorted((line["figures"][c][0] + line["figures"][c][1]) / 2 for line in lines)
+                edge, middle = edges[len(lines) // 2], middles[len(lines) // 2]
+                aside, off = (sum(min(abs(x - y), 20) for x in xs) for xs, y in ((edges, edge), (middles, middle)))
+                if aside <= 1.2 * len(lines) or off >= 0.2 * aside:
+                    continue
+                for line in self.lines:
+                    if lines[0]["y"] <= line["y"] <= lines[-1]["y"]:
+                        line["figures"] = [
+                            (a - b + edge, edge, *rest) if abs((a + b) / 2 - middle) < 4 else (a, b, *rest)
+                            for a, b, *rest in line["figures"]
+                        ]
+
+    def _join_line_above(self) -> None:
+        """A line of figures, and right under it the name of the row with the figures the line lacks.
+
+        EXIM 2025Q4 prints "2 Sanayi" with one of its twenty figures, and TSKB a name of two lines with two
+        of the six on the first. Together they are as many as the other rows print.
+        """
+
+        def edges(words: list[tuple]) -> list[float]:
+            return [x1 for _, x1, text in words if text in DASHES or re.search(r"\d[.,]\d{3}", text)]
+
+        full = collections.Counter(len(edges(line["words"])) for line in self.lines).most_common()
+        full = {n for n, lines in full if n >= 6 and lines >= 4}
+        for k in reversed(range(len(self.lines) - 1)):
+            above, here = self.lines[k]["words"], self.lines[k + 1]["words"]
+            there, mine = edges(above), edges(here)
+            if not (there and mine) or len(there) < len(above) or self.lines[k + 1]["y"] - self.lines[k]["y"] > 9:
+                continue
+            if len(there) + len(mine) not in full:
+                continue
+            if any(re.search(r"[^\W\d_]{3}", text) for *_, text in here) and min(abs(a - b) for a in there for b in mine) > 12:
+                here += above
+                del self.lines[k]
 
     def at(self, k: int, x: float) -> tuple | None:
         """The figure of line k whose right edge is nearest to x."""
@@ -180,10 +268,21 @@ def _name_share(page: Page, k: int, label: str) -> float:
     want = _words(label)
     if not any(len(w) > 2 for w in want):
         return 0.5  # the reader got an outline code only
+
+    def beside(way: int) -> list[int]:
+        """The next two lines up or down. A row number alone on its line, between two lines of the name, is none (VAKIFK)."""
+        j, found = k + way, []
+        while 0 <= j < len(page.lines) and len(found) < 2:
+            if page.lines[j]["tokens"] or page.lines[j]["data"]:
+                found.append(j)
+            j += way
+        return found
+
+    up, down = beside(-1), beside(1)
     seen, best = set(), 0.0
-    for step, near_by in enumerate(((k,), (k - 1, k + 1), (k - 2, k + 2))):
+    for step, near_by in enumerate(([k], up[:1] + down[:1], up[1:] + down[1:])):
         for j in near_by:
-            if 0 <= j < len(page.lines) and (j == k or not page.lines[j]["data"]):
+            if j == k or not page.lines[j]["data"]:
                 seen |= page.lines[j]["tokens"]
         best = max(best, len(want & seen) / len(want) - 0.05 * step)
     return best
@@ -197,6 +296,9 @@ def _is_row(words: list[tuple]) -> bool:
     tail = [low(w[2]) for w in words[-4:]]
     if any(t in MON for t in tail) and all(t in MON or t in DASHES or re.fullmatch(r"\d{1,2}|20\d\d", t) for t in tail):
         return False  # "1 Ocak - 30 1 Ocak - 30"
+    weights = [int(t.strip("%")) for *_, t in words if re.fullmatch(r"%\d{1,4}|\d{1,4}%", t)]
+    if len(weights) >= 4 and weights == sorted(set(weights)):
+        return False  # the risk weights over the columns: "%0 %2 %10 %20 %50"
     if all(t in DASHES for t in last):
         return len(_words(" ".join(w[2] for w in words))) > 0
     if any(re.search(r"\d[./]\d\d?[./]20\d\d|^\(?20\d\d\)?$", t) for t in last):
@@ -209,7 +311,34 @@ _LONE = re.compile(
     r"^\W*(\w{1,3}[.)]*\W+){0,2}(cari|onceki|\d{1,2}\s?[./a-z])|\((cari|onceki) donem|(cari|onceki) donem\W*(%|\d|$)"
 )
 _KNOWN = ("cari", "onceki")
-_OUTLINE_ROW = re.compile(r"^(\d{1,2}|[IVX]+)[.)]")  # "I. Önceki Dönem Sonu Bakiyesi" is a row, not a heading
+_OUTLINE_ROW = re.compile(r"^(\d{1,2}|[IVX]+)[.)](?!\d\d?[.]20)")  # "I. Önceki Dönem Sonu Bakiyesi" is a row, not a heading
+
+
+def _set_apart(page: Page, k: int) -> list[frozenset[str]]:
+    """The words of a row as the white space sets it apart: lines of names go with the figures they stand nearer to.
+
+    GARAN 2025Q4 centres the figures beside names of two or three lines; the widest gap
+    between two lines of figures is where one row ends and the next one begins. Beside the first
+    and the last row a heading or a text may stand as near as a name: there both readings are given.
+    """
+    words, closed = set(page.lines[k]["tokens"]), set(page.lines[k]["tokens"])
+    for step in (-1, 1):
+        ys, j = [page.lines[k]["y"]], k + step
+        while 0 <= j < len(page.lines) and len(ys) < 7:
+            ys.append(page.lines[j]["y"])
+            if page.lines[j]["data"]:
+                break
+            j += step
+        gaps = [abs(b - a) for a, b in zip(ys, ys[1:])]
+        between = 0 <= j < len(page.lines) and page.lines[j]["data"]
+        if between:
+            mine = gaps.index(max(gaps))
+        else:  # no figures on this side: the heading of the table, or the text under it, stands farther off
+            mine = next((n for n, gap in enumerate(gaps) if gap > 1.8 * gaps[0]), len(gaps))
+        for n in range(1, mine + 1):
+            words |= page.lines[k + step * n]["tokens"]
+            closed |= page.lines[k + step * n]["tokens"] if between else set()
+    return [frozenset(words), *([frozenset(closed)] if closed and closed != words else [])]
 
 
 def _rows_agree(page: Page, lines: dict[int, int], names: dict[int, str]) -> dict[int, bool]:
@@ -225,7 +354,7 @@ def _rows_agree(page: Page, lines: dict[int, int], names: dict[int, str]) -> dic
     short = {no: frozenset(re.findall(r"\b([a-z]{2,5})\.", low(name))) for no, name in names.items()}
     out: dict[int, bool] = {}
     ties = []
-    ways: list[dict[int, dict[int, float]]] = [{}, {}, {}]
+    ways: list[dict[int, dict[int, float]]] = [{}, {}, {}, {}]
     for no, k in lines.items():
         above, below = [page.lines[k]["tokens"]], [page.lines[k]["tokens"]]
         for j in range(k - 1, max(-1, k - 5), -1):  # a long name starts on the lines before its figures
@@ -236,7 +365,8 @@ def _rows_agree(page: Page, lines: dict[int, int], names: dict[int, str]) -> dic
             if page.lines[j]["data"]:
                 break
             below.append(below[-1] | page.lines[j]["tokens"])
-        for way, printed in zip(ways, (above, below, [above[0], *(a | b for a in above[1:2] for b in below[1:2])])):
+        around = [above[0], *(a | b for a in above[1:2] for b in below[1:2])]
+        for way, printed in zip(ways, (above, below, around, _set_apart(page, k))):
             way[no] = {
                 m: max((2 * _shared(w, t, short[m]) / (len(w) + len(t)) for t in printed if t), default=0.0)
                 for m, w in words.items()
@@ -318,14 +448,62 @@ def _headings_agree(page: Page, top: int, band: dict[int, float], columns: dict[
         right = list(band.values())
         if len({p for _, p in mine}) > 1:
             found = _marks_agree(_above(page, top, right), kind, mine, end)
+            if not found and kind == "period":
+                found = _beside_the_columns(_above(page, top, right), mine, min(right), end)
         else:  # a block of one period stands right under its own heading
             found = _marks_agree(_above(page, top, right, 0), kind, mine, end)
             if not found:  # or under rows the reader has no name for; what is above them may be another table's
                 found = _marks_agree(_above(page, top, right, _MISSED), kind, mine, end)
-                found = found if all(found.values()) else {}
+                found = found if all(found.values()) or kind == "period" and _without_a_break(page, top, end) else {}
+            elif kind == "period" and False in found.values():
+                near = [w for w in itertools.islice(_above(page, top, right, 0), 6) if _period_marks(w, end)]
+                over = near and near[0][-1][1] > min(right) - 60  # "Önceki Dönem" over the names of the rows heads the block
+                if over and any(mine[0][1] in _period_marks(words, end) for words in near):
+                    found = {}  # both periods stand over the block, each name on a line of its own (ING ek-38)
         for c, yes in found.items():
             said[c][kind] = yes
     return said
+
+
+def _without_a_break(page: Page, top: int, end) -> bool:
+    """Do the rows over line `top` lead up to a period without a gap or a line of another kind between them?"""
+    if _period_marks(page.lines[top]["words"], end):
+        return False  # "Önceki Dönem (Net)" with its own figures begins a block of its own (ISCTR)
+    k = top - 1
+    while k >= 0 and page.lines[k]["data"] and not _period_marks(page.lines[k]["words"], end):
+        k -= 1
+    if not 0 <= k < top - 1 or not _period_marks(page.lines[k]["words"], end):
+        return False
+    steps = [b["y"] - a["y"] for a, b in itertools.pairwise(page.lines[k : top + 1])]
+    return max(steps) < 1.3 * min(steps)
+
+
+def _beside_the_columns(lines, mine: list[tuple[int, str]], left: float, end) -> dict[int, bool]:
+    """Column -> does it agree with the one period printed over the names of the rows, where the columns name none?
+
+    "Önceki Dönem (31.12.2020)      Tutar   1/1/2014 Öncesi ...": the whole block is of the
+    prior period, and the column read as the current one is not (KLNMA and VAKBN 2021Q4).
+    """
+    lines = list(itertools.islice(lines, 6))
+    for n, words in enumerate(lines):
+        if not _period_marks(words, end):
+            continue
+        beside = [w for w in words if w[1] < left - 70]
+        alone = all(re.fullmatch(r"\W*|[\d./]+|cari|onceki|donem(i|e ait)?|" + "|".join(MON), low(w[2]).strip("().,:*-–")) for w in beside)
+        mark = set(_period_marks(beside, end)) if beside and alone else set()
+        if len(mark) != 1 or set(_period_marks(words, end)) != mark or _period_marks(words[len(beside) :], end):
+            return {}
+        heads = [part for w in lines[n + 1 :] for part in (w, [x for x in w if x[1] >= left - 70]) if part]
+        both = next((w for w in heads if len(set(_period_marks(w, end))) > 1), None)
+        if both:  # "Cari Dönem" as the first row, under a heading that names both (FIBA 2021Q4, BURGAN)
+            return _marks_agree(iter([both]), "period", mine, end)
+        return {c: p in mark for c, p in mine}
+    return {}
+
+
+def _names_a_period(words: list[tuple]) -> bool:
+    """Does the line say "Cari" or "Önceki", or does it only print a date?"""
+    return any(low(w[2]).strip("().,:*") in _KNOWN for w in words)
 
 
 def _marks_agree(lines, kind: str, mine: list[tuple[int, str]], end) -> dict[int, bool]:
@@ -334,10 +512,16 @@ def _marks_agree(lines, kind: str, mine: list[tuple[int, str]], end) -> dict[int
     Marks are compared in reading order, not by distance: a heading merged over
     three columns stands far from two of them, but its order never lies.
     """
-    for words in lines:
+    lines = list(itertools.islice(lines, 60))
+    for n, words in enumerate(lines):
         marks = _period_marks(words, end) if kind == "period" else _currency_marks(words)
         if not marks or _OUTLINE_ROW.match(words[0][2]) and len(set(marks)) < 2:
             continue
+        if kind == "period" and len(set(marks)) == 1 and not _names_a_period(words) and n + 1 < len(lines):
+            over = lines[n + 1]
+            note = over[0][2].startswith("(*")  # "(*) Cari dönem içerisinde ... sınıflama bulunmamaktadır" under the table above
+            if not note and _names_a_period(over) and len(said := set(_period_marks(over, end))) == 1 and said != set(marks):
+                return {}  # "Cari Dönem", and under it the date of the other period: one of the two is a typo (ICBCT 2020Q4)
         if len(set(marks)) > 1 and len({p for _, p in mine}) == 1:
             return {}  # only one side of the table is here: the order cannot tell which
         if len(marks) == len(mine):
@@ -360,10 +544,15 @@ def _is_prose(words: list[tuple]) -> bool:
     return len(words) >= 8 and max(gaps) < 9
 
 
+_SPAN = re.compile(r"\d+(-\d+)?$")
+
+
 def _phrases(words: list[tuple]) -> list[list[tuple]]:
     out: list[list[tuple]] = []
-    for w in words:
-        if out and w[0] - out[-1][-1][1] < 4.5:
+    for n, w in enumerate(words):
+        # "1-5 Yıl 5 Yıl ve Üzeri": two columns with hardly a gap between them
+        opens = n and _SPAN.match(w[2]) and low(words[n - 1][2]) in ("yil", "ay", "aya", "yila", "uzeri", "kadar")
+        if out and w[0] - out[-1][-1][1] < 4.5 and not (opens and len(words) > n + 1 and low(words[n + 1][2])[:2] in ("yi", "ay")):
             out[-1].append(w)
         else:
             out.append([w])
@@ -498,6 +687,7 @@ def _columns_agree(
     end,
     alike: set[tuple[int, int]] = frozenset(),
     centred: bool = False,
+    strange: dict[int, bool] | None = None,
 ) -> tuple[dict[int, bool], dict[int, int | None]]:
     """Column -> does the page name it? True when no exchange with another column fits the headings as well.
 
@@ -510,7 +700,8 @@ def _columns_agree(
     `centred` lays the headings where names centred over their columns stand.
     The second answer says which printed column fits a form column clearly better
     than the one the reader took: {form column: key in `middle`}, None when the page
-    prints no such column.
+    prints no such column. `strange` is filled with the columns the page names: does
+    the name share no word with any column of the form?
     """
     order = sorted(middle, key=middle.get)
     if len(order) < 2:  # the page prints no other column to confuse it with
@@ -568,6 +759,18 @@ def _columns_agree(
         said = sum(weight.get(w, rare) for w in a["words"])
         return score + (sum(weight.get(w, rare) for w in a["words"] & b["words"]) / said if said else 0)
 
+    if strange is not None:
+        for c in form:
+            said = {w for w in printed[c]["words"] if w.isalpha() and len(w) > 2}
+            own = {w for w in form[c]["words"] if w.isalpha()} - {"cari", "onceki", "donem"}
+            if said and own:
+                strange[c] = not said & own
+
+    def only(c: int, d: int) -> bool:
+        """Is what stands over column c a piece of its own name, and not of the name of d? "Diğer (2)" (ISCTR equity statement)"""
+        said = {w for w in printed[c]["words"] if not w.isdigit()}
+        return bool(said) and said <= form[c]["words"] and not said <= form[d]["words"]
+
     def told(c: int, d: int) -> bool:
         """Would the headings notice an exchange of these two? Names printed in full need a smaller difference."""
         gain, own = fit(c, c) + fit(d, d) - fit(c, d) - fit(d, c), min(fit(c, c), fit(d, d))
@@ -613,7 +816,9 @@ def _columns_agree(
             hi = by_form.index(c) if c is not None else len(form)
             between = named or before is not None and c is not None
             settled = between and run and out.get(before, True) and out.get(c, True) and by_form[lo + 1 : hi] == run
-            if settled and all(fit(a, a) + fit(b, b) - fit(a, b) - fit(b, a) > 0.1 for a, b in itertools.combinations(run, 2)):
+            if settled and all(
+                fit(a, a) + fit(b, b) - fit(a, b) - fit(b, a) > 0.1 or only(a, b) or only(b, a) for a, b in itertools.combinations(run, 2)
+            ):
                 out |= {a: True for a in run if fit(a, a) >= 0}
                 named = named or sum(1 for d in form if out.get(d)) >= 0.5 * len(form)
             run = []
@@ -642,6 +847,7 @@ def _columns_agree(
     absent = {c: _facts(called[c], end, x["at"]) for c, x in columns.items() if c not in middle}
     free = [d for d in printed if (d < 0 or d in moved) and d not in moved.values()]
     taken, form = form, {**form, **absent}
+    free += [d for d in taken if d not in moved and d not in moved.values() and printed[d]["words"] and fit(d, d) <= 0.2]
     for d in free:
         best = sorted(((fit(c, d), c) for c in absent), reverse=True)[:2]
         if not best or best[0][0] < 0.6 or len(best) > 1 and best[0][0] - best[1][0] < 0.3:
@@ -649,6 +855,9 @@ def _columns_agree(
         score, c = best[0]
         if form[c]["currency"] != "%" and all(score - fit(c, e) >= 0.3 for e in printed if e != d):
             moved[c] = d
+            if d in taken and d not in moved:  # "Piyasa riski", read under a name the page does not print (ANADOLU)
+                moved[d] = None
+                out[d] = False
     if any(sum(a[1] - b[0] > 3 for a, b in zip(line, line[1:])) > 2 for line in headed):
         return {c: True for c, yes in out.items() if yes}, {}  # words printed over one another name no other column (AKBNK)
     return out, {c: d for c, d in moved.items() if c in taken or d is not None}
@@ -713,7 +922,10 @@ def _period_marks(words: list[tuple], end: tuple[int, int]) -> list[str]:
     """'cari' and 'onceki' as one line names them from left to right, by word or by date."""
     line = [low(text).strip("().,:*") for *_, text in words]
     text = " ".join(line)
-    marks = [t for t, after in zip(line, [*line[1:], ""]) if t in _KNOWN and not after.startswith("hesap")]
+    marks = [t for t, after in zip(line, [*line[1:], ""]) if t in _KNOWN and not after.startswith(("hesap", "hesab"))]
+    years = {int(when[3]) for when in _DATE.findall(text) if int(when[0]) > 1}
+    if marks == ["cari"] and years == {end[0] - 1} and len(line) < 9:
+        return []  # ODEA 2025Q4 over the prior period's table: "Cari Dönem - 31 Aralık 2024". The name or the year is a slip
     if marks and not (marks == ["cari"] and len({when[1:] for when in _DATE.findall(text) if int(when[0]) > 1}) > 1):
         return marks  # ICBCT: "Cari Dönem" over the row names, "31 Mart 2024" and "31 Aralık 2023" over the columns
     marks = []
@@ -736,6 +948,8 @@ def _period_marks(words: list[tuple], end: tuple[int, int]) -> list[str]:
         dated = opened  # "Dönem başındaki nakit": 01.01.2025, 01.01.2024
     if len(set(dated)) > 1:
         newest = min(newest, max(dated))  # opening balances carry older dates
+    elif dated and dated[0] < newest and dated[0][0] == end[0]:
+        return []  # a date within the year is neither this period nor the prior one: "30/06/2020" in the third quarter
     return ["cari" if when >= newest else "onceki" for when in dated]
 
 
@@ -826,6 +1040,9 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
             options.append(sorted(whole or scored, reverse=True)[:12])
         chosen = _in_order(options)
         firm = [n for n, no in enumerate(order) if chosen[n] is not None and any(rows[page, no].values())]
+        if len(firm) > 2 and (k := chosen[firm[0]]) is not None:  # "-  3  -  3" stands in the current and in the prior table: the
+            score = max(x for x, line in options[firm[0]] if line == k)  # one next to the rows that follow is meant (KUVEYT)
+            chosen[firm[0]] = max(line for x, line in options[firm[0]] if x >= score - 0.5 and k <= line < chosen[firm[1]])
         voted |= {(page, order[n]) for n in firm}
         for n in range(firm[0] - 1, -1, -1) if firm else ():  # rows of dashes stand next to their table
             below = next(k for k in chosen[n + 1 :] if k is not None)
@@ -839,43 +1056,46 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
                 chosen[n] = next((k for score, k in options[n] if score >= whole and k not in chosen), None)
                 voted |= {(page, no)} if chosen[n] is not None else set()
         lines |= {(page, no): k for no, k in zip(order, chosen) if k is not None}
-    # 2. where each column stands: the right edge of its figures
+    # 2. where each column stands: the right edge of its figures. A page that prints the prior period under
+    # the current one may set its columns a little aside (DENIZ 2023Q4): each block `q` has its own places
+    block = dict(zip(form, table["row_periods"]))
     edges, middles = collections.defaultdict(list), collections.defaultdict(list)
-    equal: list = []  # (page, column, right edge, middle) of figures a row prints more than once: "-   9   9"
+    equal: list = []  # (block, column, right edge, middle) of figures a row prints more than once: "-   9   9"
     twice: set = set()  # a figure printed once cannot stand in two columns
     for (page, no), k in lines.items():
-        P = pages(page)
+        P, q = pages(page), (page, block[no])
         for c, v in rows[page, no].items():
             right = [x for j, x in P.where.get(round(abs(v), 6), ()) if j == k] if v else []
             if right and list(rows[page, no].values()).count(v) > len(right):
                 twice.add((no, c))
             if len(right) == 1:
-                edges[page, c].append(right[0])
-                middles[page, c].append(sum(P.at(k, right[0])[:2]) / 2)
+                edges[q, c].append(right[0])
+                middles[q, c].append(sum(P.at(k, right[0])[:2]) / 2)
             elif right:
                 same = [d for d in table["cols"] if rows[page, no].get(d) == v]
                 if len(same) == len(right):
                     x = sorted(right)[same.index(c)]
-                    equal.append((page, c, x, sum(P.at(k, x)[:2]) / 2))
-    unseen = {(page, c) for page, c, _, _ in equal} - edges.keys()
-    for page, c, x, middle in equal:
-        if (page, c) in unseen:
-            edges[page, c].append(x)
-            middles[page, c].append(middle)
+                    equal.append((q, c, x, sum(P.at(k, x)[:2]) / 2))
+    unseen = {(q, c) for q, c, _, _ in equal} - edges.keys()
+    for q, c, x, middle in equal:
+        if (q, c) in unseen:
+            edges[q, c].append(x)
+            middles[q, c].append(middle)
     band = {key: sorted(v)[len(v) // 2] for key, v in edges.items()}
     # a column of nothing but dashes stands between the ones found on both sides of it
     dashes, loose = collections.defaultdict(list), collections.defaultdict(list)
     for (page, no), k in lines.items():
+        q = page, block[no]
         cols = [c for c in table["cols"] if c in rows[page, no]]
-        found = iter(sorted((c for c in cols if (page, c) in band), key=lambda c: band[page, c]))
-        cols = [next(found) if (page, c) in band else c for c in cols]  # the page may print two columns the other way round
+        found = iter(sorted((c for c in cols if (q, c) in band), key=lambda c: band[q, c]))
+        cols = [next(found) if (q, c) in band else c for c in cols]  # the page may print two columns the other way round
         right = [f[1] for f in pages(page).lines[k]["figures"]]
         left, waiting = -1.0, []
         for c in [*cols, None]:  # as many figures between two known columns as the form has there: one each
-            if c is not None and (page, c) not in band:
+            if c is not None and (q, c) not in band:
                 waiting.append(c)
                 continue
-            x = band[page, c] if c is not None else 1e9
+            x = band[q, c] if c is not None else 1e9
             between = [y for y in right if left + 8 <= y <= x - 8]
             seats = dashes
             if left < 0 and len(between) > len(waiting):  # an outline number may stand before the first column
@@ -883,11 +1103,16 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
                 between = between[-len(waiting) :]
             if len(between) == len(waiting):
                 for w, y in zip(waiting, between):
-                    seats[page, w].append(y)
+                    seats[q, w].append(y)
             left, waiting = x, []
     band |= {key: sorted(v)[len(v) // 2] for key, v in {**loose, **dashes}.items()}
+    for (page, period), c in list(band):  # where one block leaves a column out, the other one on the page shows its place
+        for other in {block[no] for p, no in rows if p == page} - {period}:
+            band.setdefault(((page, other), c), band[(page, period), c])
+            if ((page, period), c) in middles and ((page, other), c) not in middles:
+                middles[(page, other), c] = middles[(page, period), c]
     if better is not None:
-        better.update({("stands", page, c, 0): x for (page, c), x in band.items()})
+        better.update({("stands", q[0], c, 0): x for (q, c), x in sorted(band.items(), key=lambda b: b[0][0][1] or "", reverse=True)})
     # 3. every cell against the figure printed on its line in its column
     ok: dict = {}
     called: dict = {}
@@ -895,33 +1120,39 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
     heads: dict = {}
     for (page, no), values in rows.items():
         P = pages(page)
-        here = {c: band[page, c] for c in values if (page, c) in band}
+        mine = {c: x for (q, c), x in band.items() if q == (page, block[no])}
+        here = {c: mine[c] for c in values if c in mine}
         line = lines.get((page, no))
         for c, v in values.items():
             ok[no, c] = line is not None and c in here and _cell_agrees(P, line, here, c, v)
         if better is not None and line is not None and not all(ok[no, c] for c, v in values.items() if v):
-            spare = _unread(P, [k for (p, _), k in lines.items() if p == page], {c: x for (p, c), x in band.items() if p == page}, 0)
-            place = _printed_in(P, line, values, {**{c: x for (p, c), x in band.items() if p == page}, **spare})
+            spare = _unread(P, [k for (p, _), k in lines.items() if p == page], mine, 0)
+            place = _printed_in(P, line, values, {**mine, **spare})
             if place:
                 better[page, no] = place
     ok |= dict.fromkeys(twice, False)
     if better is not None:
-        _own_columns(pages, lines, band, better)
+        _own_columns(pages, lines, band, block, better)
+        _in_full(pages, form, rows, lines, band, block, ok, better)
     # 4. a heading that names another period or currency
-    block = dict(zip(form, table["row_periods"]))  # one table may print both periods one under the other
     for page, period in {(page, block[no]) for page, no in voted}:
         P, first = pages(page), min(lines[p, no] for p, no in voted if p == page and block[no] == period)
         begun = _words(next(t for no, t in table["rows"] if lines.get((page, no)) == first and (page, no) in voted))
-        while first and (name := _words(" ".join(w[2] for w in P.lines[first - 1]["words"]))) <= begun and name - _words("Cari Önceki Dönem"):
+        plain = _words("Cari Önceki Dönem")
+        here = {c: x for (q, c), x in band.items() if q == (page, period)}
+        while first and (name := _words(" ".join(w[2] for w in P.lines[first - 1]["words"]))) - plain and (
+            name <= begun
+            or (begun <= name and begun - plain and not P.lines[first - 1]["data"])
+            and P.lines[first - 1]["words"][-1][1] < min(here.values()) - 30  # and not "A. Bilanço dışı   TP   YP   Toplam" (YKBNK)
+        ):
             first -= 1  # "Önceki Dönem Sonu", then "I. Bakiyesi" with the figures: the row's own name heads nothing
-        here = {c: x for (p, c), x in band.items() if p == page}
         one = table["period"] if "twin" in table else None  # the whole table is of one period
         columns = {
             c["no"]: {**c, "period": c.get("period") or period or table.get("period"), "at": table["at"][c["no"]], "only": one}
             for c in table["columns"]
         }
         marks = _headings_agree(P, first, here, columns, end)
-        middle = {c: sorted(v)[len(v) // 2] for (p, c), v in middles.items() if p == page}
+        middle = {c: sorted(v)[len(v) // 2] for (q, c), v in middles.items() if q == (page, period)}
         half = {c: here[c] - m for c, m in middle.items() if c in here}
         usual = sorted(half.values())[len(half) // 2] if half else 0
         middle |= {c: x - usual for c, x in here.items() if c not in middle}
@@ -933,10 +1164,16 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
         }
         known = {c: x for c, x in columns.items() if c not in elsewhere}
         asked = (P, first, middle, list(here.values()), known, legend, marks, end, alike)
-        names, moved = _columns_agree(*asked)
+        strange: dict = {}
+        names, moved = _columns_agree(*asked, strange=strange)
+        if better is not None:
+            better.update({("strange", page, period, c): v for c, v in strange.items()})
         if not moved and sum(names.values()) < sum(c in known for c in middle):
             again, gone = _columns_agree(*asked, centred=True)  # names centred over right-aligned figures stand aside (GARAN)
             names = again if not gone and False not in again.values() and sum(again.values()) > sum(names.values()) else names
+        needed = [c["no"] for c in table["columns"] if c["no"] in here or not c.get("optional")]
+        if len(needed) >= 12 and sorted(here, key=here.get) == needed and False not in names.values() and sum(names.values()) >= 3:
+            names = dict.fromkeys(needed, True)  # every column of a wide form, in its order: the rest of a broken heading (AKBNK 2026)
         if moved and better is not None:
             edge = {c: here.get(c, m + usual) for c, m in middle.items()}
             at = {no: k for (p, no), k in lines.items() if p == page and block[no] == period}
@@ -959,6 +1196,8 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
     for page, period in {(p, block[no]) for p, no in lines}:
         mine = {no: k for (p, no), k in lines.items() if p == page and block[no] == period}
         rows_named |= _rows_agree(pages(page), mine, {no: t for no, t in known.items() if block[no] == period})
+    if better is not None:
+        better.update({("named", page, no, 0): k for (page, no), k in lines.items() if rows_named.get(no) is False})
     return {(no, c): (yes, called.get((no, c)), rows_named.get(no), dated.get((no, c))) for (no, c), yes in ok.items()}
 
 
@@ -970,16 +1209,21 @@ def _carried(key: tuple, heads: dict) -> dict[int, bool]:
     the headed block are the same columns.
     """
     names, here, doubt = heads[key]
-    if doubt or len(here) < 2 or any(names.values()):
+    if doubt or not here or False in names.values() or all(names.get(c) for c in here):
         return names
+    alone = len(here) == 1  # each period in a table of its own: one column, at the same place on the page before
     for other, (called, there, doubt) in sorted(heads.items(), key=lambda h: (h[0][0] != key[0], -h[0][0])):
         both = [c for c in here if called.get(c) and c in there]
-        if other == key or doubt or other[0] > key[0] or len(both) < 2 or len(both) < 0.6 * len(here):
+        if other == key or doubt or other[0] > key[0] or len(both) < (1 if alone else 2) or len(both) < 0.6 * len(here):
             continue
         shift = sorted(here[c] - there[c] for c in both)
+        if alone and (other[0] != key[0] - 1 or abs(shift[0]) >= 8):
+            continue
         same = shift[-1] - shift[0] < 8 and (other[0] != key[0] or abs(shift[0]) < 8)
-        # the next page may set the same columns a little closer
-        whole = other[0] == key[0] - 1 and set(here) == set(there) == set(both) and shift[-1] - shift[0] < 30
+        # the next page may set the same columns a little closer, the second block of a page a little aside (AKTIF)
+        apart = min((b - a for a, b in itertools.pairwise(sorted(there.values()))), default=0)
+        near = other[0] == key[0] - 1 and shift[-1] - shift[0] < 30 or other[0] == key[0] and max(map(abs, shift)) < 0.4 * apart
+        whole = near and set(here) == set(there) == set(both)
         if same or whole and sorted(here, key=here.get) == sorted(there, key=there.get):
             return {**{c: True for c in both}, **names}
     return names
@@ -999,6 +1243,40 @@ def turn_periods(pages, table: dict, result: dict, end: tuple[int, int]) -> dict
     turned = {**result, **turned}
     before, after = (sum(yes for yes, *_ in print_check(pages, table, r, end).values()) for r in (result, turned))
     return turned if not before and after else None
+
+
+def right_rows(pages, table: dict, result: dict, end: tuple[int, int]) -> dict | None:
+    """The table with figures taken from a row that prints none to its empty neighbour, whose name stands beside them.
+
+    KUVEYT's net stable funding prints no figure after "10 Birbirlerine bağlı varlıklara eşdeğer
+    yükümlülükler"; the ones of "11 Diğer yükümlülükler", set a little higher than that name, went there.
+    """
+    moves: dict = {}
+    before = print_check(pages, table, result, end, moves)
+    form = [no for no, _ in table["rows"]]
+    names, block = dict(table["rows"]), dict(zip(form, table["row_periods"]))
+    empty = set(form) - {no for (no, _), v in result["cells"].items() if v is not None}
+    goes: dict = {}
+    for key, k in moves.items():
+        if key[0] != "named":
+            continue
+        page, no = key[1:3]
+        at = form.index(no)
+        near_by = [m for m in form[max(0, at - 2) : at + 3] if m in empty and block[m] == block[no]]
+        said = [m for m in near_by if len(_words(names[m])) > 1 and _words(names[m]) <= pages(page).lines[k]["tokens"]]
+        if len(said) == 1 and not _words(names[no]) <= pages(page).lines[k]["tokens"]:
+            goes[no] = said[0]
+    if not goes or len(set(goes.values())) < len(goes):
+        return None
+    new = {
+        **result,
+        **{part: {(goes.get(no, no), c): v for (no, c), v in result[part].items()} for part in ("cells", "source")},
+        "labels": {**{no: t for no, t in result["labels"].items() if no not in goes}, **{m: names[m] for m in goes.values()}},
+    }
+    after = print_check(pages, table, new, end)
+    fine = all(z[0] and z[1] is not False and z[2] for (no, c), z in after.items() if no in goes.values() and new["cells"][no, c])
+    kept = all(after.get(k, z)[:3] == z[:3] for k, z in before.items() if k[0] not in goes)
+    return new if fine and kept else None
 
 
 def right_cells(pages, table: dict, result: dict, end: tuple[int, int]) -> dict | None:
@@ -1109,12 +1387,55 @@ def right_block(pages, table: dict, result: dict, end: tuple[int, int]) -> dict 
     return {**result, **new} if fine else None
 
 
-def right_columns(pages, table: dict, result: dict, end: tuple[int, int]) -> dict | None:
-    """The table with its columns put under the headings the page prints, if that settles every doubt about them."""
+def right_twin(pages, T: list[dict], i: int, results: dict[int, dict], end: tuple[int, int]) -> dict | None:
+    """Table `i` with its figures under the columns where its twin, the other period's table, has them.
+
+    Both are printed with the same columns, one under the other. Over the second one the
+    headings often run together: VAKBN 2020Q4 had "Toplam risk tutarı" read as a risk weight.
+    """
+    j = next((j for j, B in enumerate(T) if B.get("twin") == i), T[i].get("twin"))
+    if j is None or not results.get(j, {}).get("cells") or len(T[i]["columns"]) != len(T[j]["columns"]):
+        return None
+    sides = []
+    for k in (i, j):
+        seen: dict = {}
+        answers = print_check(pages, T[k], results[k], end, seen)
+        figures = [a for key, a in answers.items() if results[k]["cells"][key]]
+        stands = {key[1:3]: x for key, x in seen.items() if key[0] == "stands"}
+        sides.append((stands, sum(bool(a[0] and a[1]) for a in figures) / max(1, len(figures))))
+    (here, mine), (there, sure) = sides
+    if sure < 0.9 or mine >= 0.9:
+        return None
+    same = {d["no"]: c["no"] for c, d in zip(T[i]["columns"], T[j]["columns"])}
+    places = {same[d]: x for (_, d), x in sorted(there.items()) if d in same}
+    goes, filled = {}, {c for (no, c), v in results[i]["cells"].items() if v}
+    for (_, c), x in here.items():
+        near_by = [d for d, y in places.items() if abs(x - y) < 4]
+        if len(near_by) != 1 and c in filled or goes.get(c, near_by) != near_by:
+            return None
+        goes[c] = near_by
+    if all(d == [c] for c, d in goes.items() if d):
+        return None
+    new: dict = {"cells": {}, "source": {}}
+    for (no, c), v in results[i]["cells"].items():
+        if goes.get(c):
+            new["cells"][no, goes[c][0]], new["source"][no, goes[c][0]] = v, results[i]["source"][no, c]
+    after = print_check(pages, T[i], {**results[i], **new}, end)
+    fine = all(yes and called is not False for k, (yes, called, *_) in after.items() if new["cells"][k])
+    return {**results[i], **new} if fine else None
+
+
+def right_columns(pages, table: dict, result: dict, end: tuple[int, int], unsure: bool = False) -> dict | None:
+    """The table with its columns put under the headings the page prints, if that settles every doubt about them.
+
+    `unsure`: the reader could not confirm the headings either, so silence about a column is a doubt
+    (ANADOLU prints no column for securitisations; market risk was read there).
+    """
     moves: dict = {}
     before = print_check(pages, table, result, end, moves)
     moves = {k: v for k, v in moves.items() if len(k) == 3}
-    if not any(named is False for _, named, *_ in before.values()):  # without a doubt nothing is taken out, only added
+    unsure = unsure and any(not named for k, (_, named, *_) in before.items() if result["cells"][k])
+    if not unsure and not any(named is False for _, named, *_ in before.values()):  # without a doubt nothing is taken out, only added
         moves = {k: v for k, v in moves.items() if None not in v[0].values()}
     if not moves:
         return None
@@ -1167,17 +1488,74 @@ def _unread(P: Page, lines: list[int], band: dict[int, float], half: float) -> d
     return {-n: g[0] - half for n, g in enumerate(seen, 1) if len(g) >= 0.5 * len(lines)}
 
 
-def _own_columns(pages, lines: dict, band: dict, better: dict) -> None:
+def _own_columns(pages, lines: dict, band: dict, block: dict, better: dict) -> None:
     """Collect what each row prints in columns the form does not have: {("beside", page, row, column): figure}."""
-    for page in {p for p, _ in band}:
-        P, here = pages(page), {c: x for (p, c), x in band.items() if p == page}
-        mine = {no: k for (p, no), k in lines.items() if p == page}
+    for q in {q for q, _ in band}:
+        page = q[0]
+        P, here = pages(page), {c: x for (p, c), x in band.items() if p == q}
+        mine = {no: k for (p, no), k in lines.items() if (p, block[no]) == q}
         for d, x in _unread(P, list(mine.values()), here, 0).items():
             for no, k in mine.items():
                 found = P.at(k, x)
                 if found and abs(found[1] - x) < 6 and found[2]:
                     v = max(found[2])  # "444.884" is an amount here
                     better["beside", page, no, d] = -v if found[3] else v
+
+
+def _in_full(pages, form: list[int], rows: dict, lines: dict, band: dict, block: dict, ok: dict, better: dict) -> None:
+    """Note the columns and rows that were read whole: {("full", "down" | "across", row, column): True}.
+
+    Every figure the page prints in the column, from the first row of the block to the last,
+    stands in a cell, and every cell agrees with the page. A sum that fails there fails on the
+    page itself: ICBCT 2025Q4 prints an interest-rate table that is 1,607,825 out.
+    """
+
+    def owned(q: tuple, k: int, mine: dict, c: int, found: tuple) -> bool:
+        return any(round(abs(rows[q[0], no].get(c) or 0), 6) in found[2] for no, j in mine.items() if abs(j - k) <= 1)
+
+    full: dict[int, bool] = {}
+    for q in {(p, block[no]) for p, no in lines}:
+        P, mine = pages(q[0]), {no: k for (p, no), k in lines.items() if (p, block[no]) == q}
+        of_form = [no for no in form if block[no] == q[1]]
+        first, last = min(mine.values()), max(mine.values())
+        reach = range(max(0, first - (0 if of_form[0] in mine else 3)), min(len(P.lines), last + (1 if of_form[-1] in mine else 4)))
+        for c in {c for p, c in band if p == q}:
+            whole = all(ok[no, c] for no in mine if rows[q[0], no].get(c))
+            for k in reach if whole else ():
+                found = P.at(k, band[q, c])
+                if found and P.lines[k]["data"] and abs(found[1] - band[q, c]) < 6 and found[2] - {0.0}:
+                    whole = whole and owned(q, k, mine, c, found)
+            full[c] = full.get(c, True) and whole
+    for (page, no), values in rows.items():
+        lost = (page, no) not in lines
+        read = [c for c, v in values.items() if v]
+        figures = [] if lost else [f for f in pages(page).lines[lines[page, no]]["figures"] if f[2] - {0.0}]
+        whole = not lost and len(figures) == len(read) and all(ok[no, c] for c in values)
+        for c in values:
+            better["full", "down", no, c] = full.get(c, False) and not lost
+            better["full", "across", no, c] = whole
+
+
+def in_full(seen: dict) -> dict[tuple, set[str]]:
+    """(row, column) -> the sums ("down", "across") that the page itself must answer for, from what `print_check` noted."""
+    out: dict = collections.defaultdict(set)
+    for key, yes in seen.items():
+        if key[0] == "full" and yes:
+            out[key[2:]].add(key[1])
+    return dict(out)
+
+
+def other_columns(result: dict, printed: dict, seen: dict) -> bool:
+    """Does the page call at least half of the columns something the form does not know?
+
+    The rows are those of a known table and the columns are not: ZIRAAT splits its fixed assets
+    into other classes, and ODEA prints the movements of a provision under the same row names.
+    `seen` is what `print_check` noted about the headings.
+    """
+    used = {c for (_, c), v in result["cells"].items() if v}
+    named = {c for (_, c), answers in printed.items() if answers[1]}
+    strange = {key[3] for key, v in seen.items() if key[0] == "strange" and v} & used - named
+    return len(strange) >= max(2, 0.5 * len(used))
 
 
 def beside(seen: dict) -> dict[int, dict[int, float]]:
@@ -1293,7 +1671,9 @@ def identities(rules: dict, table: dict, cells: dict, beside: dict[int, dict[int
                 continue
             signs = rule.get("signs") or [1] * len(keys)
             parts = _sum(cells, keys, signs) * rule.get("times", 1)
-            if near(parts, cells[total], len(present)):
+            # gaps that add up to nothing: seven rounded figures of millions miss "-" by seven (ICBCT liquidity gap)
+            none = not cells[total] and abs(parts) <= 10 and sum(abs(cells[k]) >= 1e5 for k in present) >= 4
+            if none or near(parts, cells[total], len(present)):
                 yield "across", True, [total, *present]
             elif not rule.get("soft"):
                 failed.append((no, cells[total], parts, len(present), [total, *present]))
@@ -1320,7 +1700,8 @@ def own_totals(result: dict):
     """Yield the cells of every printed total that equals the run of rows right above it, the bank's own rows included.
 
     The learned rules know the rows of the form only. A run of three figures or
-    more that ends in a total of four digits does not add up by chance.
+    more that ends in a total of four digits does not add up by chance, nor do two
+    with a row of the bank's own among them ("Diğer Finansal Varlıklar", TAKAS).
     """
     columns = collections.defaultdict(list)
     for key, v in result["cells"].items():
@@ -1337,7 +1718,7 @@ def own_totals(result: dict):
             for _, v, k, _ in reversed(rows[:n]):
                 acc, used = acc + v, used + bool(v)
                 keys.append(k)
-                if used >= 3 and v and near(acc, total, used):
+                if (used >= 3 or used == 2 and None in keys) and v and near(acc, total, used):
                     yield [k for k in keys if k]
                     break
 
@@ -1365,12 +1746,16 @@ def printed_twice(T: list[dict], results: dict[int, dict]):
 
 
 # ---------------------------------------------------------------- verdicts
-def judge(T: list[dict], results: dict[int, dict], rules: dict, printed: dict, status: dict, reports: dict) -> dict:
+def judge(
+    T: list[dict], results: dict[int, dict], rules: dict, printed: dict, status: dict, reports: dict, stale=()
+) -> dict:
     """(table index, row, column) -> (verdict, evidence for, evidence against).
 
     printed  (i, no, c) -> three answers         from `print_check`
     status   i -> 'A' | 'B' | 'C'                from `table_status`
     reports  (i, no, c) -> bool                  the same figure in another report of the bank
+    full     in results[i]: (no, c) -> sums      from `in_full`; a failed one is the bank's own slip
+    stale    table indexes                       its current figures are those of the earlier report
 
     'C' says that the reader could not confirm the table's headings. The words the
     page prints above the column can, and so can the same figure in another table;
@@ -1431,9 +1816,13 @@ def judge(T: list[dict], results: dict[int, dict], rules: dict, printed: dict, s
             ratios = T[i].get("ratios")
             if ratios and r["cells"][no, c] % 1 and c not in ratios["columns"] and no not in ratios["rows"]:
                 against.add("scale")  # an amount printed with decimals: a percentage, or a misread point
+            if i in stale and (T[i]["at"][c]["period"] or block[i].get(no) or "cari") == "cari":
+                against.add("stale")
             sums, denied = for_ - {"column", "row", "period"}, against - {"report"}
-            if denied & {"print", "column", "row", "scale"} or denied and len(sums) <= len(denied):
-                verdict = "doubtful"
+            if denied & {"print", "column", "row", "scale", "stale"} or denied and len(sums) <= len(denied):
+                # all that the page prints was read, each figure in its place: the bank's own sum is out
+                slip = denied <= r.get("full", {}).get((no, c), set()) and column and row and "period" in for_
+                verdict = "read" if slip else "doubtful"
             elif sums and (sure or column and row and "period" in for_) and "report" not in against:
                 verdict = "proven"
             else:

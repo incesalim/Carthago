@@ -192,6 +192,28 @@ def _apart_signs(lns: list[int], page: int, words: dict, cells: dict) -> None:
                 break
 
 
+def _names_under_figures(lines: dict, words: dict, cells: dict, page: int, y: dict[int, float]) -> None:
+    """Figures set a few points above the name of their row: "2.467.667 …" and 4 points lower "Bankalar (2)".
+
+    The line above, 8 points away, is the end of the row before (TSKB 2022Q2, ICBCT). Read by their order alone the
+    figures of a whole table slid by one row. Joined only where the name below is clearly the nearer one, twice a page.
+    """
+    order = [ln for ln in sorted(lines) if ln in words and ln in y]
+    found = []
+    for a, b, c in zip(order, order[1:], order[2:]):
+        figures = [v for *_, v in cells[page, b] if _is_number(v) or v in DASH]
+        bare = len(figures) >= 2 and not any(re.search(r"[^\W\d_]", t) for *_, t in words[b])
+        told = re.sub(r"(\(\d{1,2}\)\s*)+$", "", lines[c][0])  # less the note marks: "Bankalar (2)"
+        named = _letters(told) > 3 and not any(re.fullmatch(r"[-–—(]*\d[\d.,]*\)?|[-–—]", t) for t in told.split())
+        under = y[c] - y[b]
+        if bare and named and under <= 5.5 and y[b] - y[a] >= under + 3 and words[c][-1][1] < words[b][0][0]:
+            found.append((b, c))
+    for b, c in found if len(found) >= 2 else ():
+        lines[b] = (f"{lines[c][0]} {lines[b][0]}", lines[c][1] or lines[c][0], lines[b][2], None)
+        words[b] = sorted(words[c] + words[b])
+        del lines[c], words[c]
+
+
 def _logical_rows(lines: dict, words: dict, block: int, first: int, last: int) -> dict:
     """Group the lines of a block into printed rows; key is (kind, id), kind 'i' = line of no block."""
     rows: collections.OrderedDict = collections.OrderedDict()
@@ -246,11 +268,14 @@ def _numbered_heading_lines(rows: dict, lines: dict, words: dict) -> set[int]:
     return lead
 
 
+_OUTLINE_ONLY = re.compile(r"\W*[IVXL]+\W*")  # "XVIII.": five letters, and no name
+
+
 def _label(kind: str, lns: list[int], page: int, lines: dict, words: dict, cells: dict) -> str:
     label = " ".join(lines[ln][1] or (lines[ln][0] if kind in "iu" else "") for ln in lns).strip()
     if kind in "iu":  # a title in two columns: "e.      Riskten korunma amaçlı türev finansal borçlar"
         return label if _letters(label) > 3 else " ".join(lines[ln][0] for ln in lns).strip()
-    if _letters(label) > 3 or lns[0] not in words:
+    if _letters(label) > 3 and not _OUTLINE_ONLY.fullmatch(label) or lns[0] not in words:
         return label
     # The capture kept only the outline code: take the words left of the first figure.
     edge = min(
@@ -258,12 +283,15 @@ def _label(kind: str, lns: list[int], page: int, lines: dict, words: dict, cells
             x0
             for ln in lns
             for col, x0, _, v in cells[page, ln]
-            if col is not None and x0 is not None and _is_number(v)
+            if col is not None and x0 is not None and (_is_number(v) or v in DASH)
         ),
         default=0,
     )
     text = " ".join(t for ln in lns for _, right, t in words.get(ln, []) if right < edge)
     return text if _letters(text) > 3 else label
+
+
+_NOTE_REFERENCE = re.compile(r"\s+[IVX]{1,5}-\(\d{1,2}\)\s*$")
 
 
 def _block_rows(page, n_cols, above, logical, lead, lines, words, cells, end):
@@ -282,6 +310,8 @@ def _block_rows(page, n_cols, above, logical, lead, lines, words, cells, end):
     inside = sorted(((k[0], v) for k, v in logical.items()), key=lambda z: z[1][0])
     for kind, lns in [("u", [ln]) for ln in above] + inside:
         label = _label(kind, lns, page, lines, words, cells)
+        if (short := _NOTE_REFERENCE.sub("", label)) != label and len(short.split()) <= 3:
+            label = short  # "4.1.2 Diğer IV-(11)" (TAKAS): in a short name the reference weighs as much as the name
         printed = [None] * n_cols
         if kind not in "iu":
             for ln in lns:
@@ -371,6 +401,9 @@ def _join_split_columns(rows: list[dict], spans: dict) -> None:
     def right_edge(col_spans):
         return sorted(b for _, b in col_spans)[len(col_spans) // 2]
 
+    def middle(col_spans):
+        return sorted((a + b) / 2 for a, b in col_spans)[len(col_spans) // 2]
+
     for h, cols in spans.items():
         mine = [r["cells"] for r in rows if r["cells"] and r["header"] == h]
         while True:
@@ -380,7 +413,10 @@ def _join_split_columns(rows: list[dict], spans: dict) -> None:
                 (
                     (x, y)
                     for x, y in zip(order, order[1:])
-                    if abs(right_edge(cols[x]) - right_edge(cols[y])) <= 14
+                    if (
+                        abs(right_edge(cols[x]) - right_edge(cols[y])) <= 14
+                        or abs(middle(cols[x]) - middle(cols[y])) <= 4  # EMLAK prints its figures in the middle of a column
+                    )
                     and ext[y][0] < right_edge(cols[x])
                     and not any(c[x] is not None and c[y] is not None for c in mine)
                 ),
@@ -555,7 +591,8 @@ def _headers(heading_lines, spans, lines, words, first, end) -> dict[int, dict]:
             out[y]["period"] = out[x]["period"]
         told = any(c[a] for c in out[x]["cols"].values() for a in ("currency", "bucket", "group", "tokens", "total"))
         goes_on = not told and len(out[x]["cols"]) != len(out[y]["cols"])  # from the page before, over another table
-        if not stated(x) and stated(y) == "onceki" and not any_period(x) and not goes_on:
+        small = 2 * len(out[y]["cols"]) < len(out[x]["cols"])  # "Önceki Dönem  Oran": a table of its own under this one (ALBRK)
+        if not stated(x) and stated(y) == "onceki" and not any_period(x) and not goes_on and not small:
             out[x]["period"] = "cari"
     return out
 
@@ -651,6 +688,18 @@ def _join_halves(rows: list[dict], n_cols: int) -> None:
         a["cells"] = [v if v is not None else w for v, w in zip(a["cells"], b["cells"])]
         a["label"] = f"{a['label']} {b['label']}"
         del rows[i]
+
+
+def _join_line_above(rows: list[dict], n_cols: int) -> None:
+    """A line of figures, and under it the name of the row with the one figure the line lacks (EXIM 2025Q4, "2 Sanayi")."""
+    for i in reversed(range(len(rows) - 1)):
+        a, b = rows[i], rows[i + 1]
+        if a["label"].strip() or not (a["cells"] and b["cells"] and b["label"].strip() and a["header"] == b["header"]):
+            continue
+        A, B = ({c for c, v in enumerate(r["cells"]) if v is not None} for r in (a, b))
+        if n_cols >= 6 and len(B) <= 2 and not A & B and len(A | B) >= n_cols - 1:
+            b["cells"] = [v if v is not None else w for v, w in zip(a["cells"], b["cells"])]
+            del rows[i]
 
 
 def _names_without_figures(rows: list[dict]) -> None:
@@ -865,12 +914,13 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
     for page in sorted(pages):
         lines = pages[page]
         printed = _page_word_lines(doc[page - 1])[0]
-        words = {}
+        words, y = {}, {}
         for ln, (text, *_) in lines.items():
             for q in (ln, ln - 1, ln + 1):
                 if 0 <= q < len(printed) and " ".join(w[2] for w in printed[q][1]).split() == text.split():
-                    words[ln] = printed[q][1]
+                    words[ln], y[ln] = printed[q][1], printed[q][0]
                     break
+        _names_under_figures(lines, words, cells, page, y)
         keys = _column_key(printed)
         done = min(lines) - 1
         for block, first, last, n_cols in blocks[page]:
@@ -890,6 +940,7 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
             if keys:
                 _apply_key(headers, keys, end)
             _join_halves(rows, n_cols)
+            _join_line_above(rows, n_cols)
             _names_without_figures(rows)
             _numbers_alone(rows)
             _name_variants(rows)

@@ -78,7 +78,7 @@ def test_a_filing_the_registry_does_not_deliver_comes_from_the_banks_page(stores
     from src.audit_reports import bddk_registry_source as registry
 
     filed = [("HAYATK", "2025Q2", "unconsolidated", "https://www.bddk.org.tr/x.zip"), ("HAYATK", "2025Q3", "unconsolidated", "broken")]
-    monkeypatch.setattr(registry, "bddk_registry_targets", lambda known: filed)
+    monkeypatch.setattr(registry, "bddk_registry_targets", lambda known, since: filed)
     links = F.registry_links(["HAYATK"])
     assert links["HAYATK", "2025Q2", "unconsolidated"] == "https://www.bddk.org.tr/x.zip"
     url = links["HAYATK", "2025Q3", "unconsolidated"]

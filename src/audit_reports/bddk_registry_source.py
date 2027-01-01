@@ -63,12 +63,15 @@ def is_bddk_registry_url(url: str) -> bool:
 
 def bddk_registry_targets(banks: dict, only: set[str] | None = None,
                      skip: set[tuple[str, str, str]] | None = None,
+                     since: str = MIN_PERIOD,
                      ) -> list[tuple[str, str, str, str]]:
     """``(ticker, period, kind, download_url)`` for every filing the registry
     holds for ``banks`` that ``skip`` does not already target.
 
     ``skip`` carries ``(ticker, period, kind)`` keys in the scraper's form
-    (upper-case ticker and period, normalised kind). Never raises: on any
+    (upper-case ticker and period, normalised kind). ``since`` is the first
+    period offered: the site's own floor, unless a caller that keeps its
+    figures elsewhere names an earlier one. Never raises: on any
     failure to read the listing it records the cause and returns ``[]``.
     """
     BDDK_REGISTRY_FAILURES.clear()
@@ -103,7 +106,7 @@ def bddk_registry_targets(banks: dict, only: set[str] | None = None,
                 or texts[2] not in _QUARTER_MONTHS):
             continue
         period = f"{texts[1]}Q{int(texts[2]) // 3}"
-        if period < MIN_PERIOD or (ticker, period, basis) in skip:
+        if period < since or (ticker, period, basis) in skip:
             continue
         candidates.append(Filing(ticker, period, basis))
 
