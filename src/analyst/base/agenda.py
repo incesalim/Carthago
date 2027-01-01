@@ -10,7 +10,9 @@ A score of 1 is a topic as large as that by itself.
 The effect counts in full for the bank's own part (beyond the median bank) and
 at half weight as a whole, so a move every bank shared can still lead, but only
 when it is large. The cost of swap funding moves between the margin and the
-trading result, so what one gives back of the other is taken out of both.
+trading result: where one gives back what the other did, the larger of the two
+tells the story for both, with the net of them as its effect and the part that
+only changed place at half weight.
 Nothing here is a cause or a judgement: the order comes from the size of the
 effect, and the researcher may set a topic aside with a reason.
 """
@@ -71,7 +73,7 @@ class Entry:
     median: float | None
     own: float
     shared: bool
-    netted: bool  # margin and trading result: the part that one gave back of the other is out
+    gross: float | None  # margin or trading result before what the other gave back
     verdict: str
     score: float = 0.0
     place: int = 0
@@ -109,9 +111,9 @@ def _equity(base: Base, unit, n: int, back: int) -> tuple[float, str]:
 OTHERS = (("capital", _capital), ("bad_loans", _rise("(npl - npl_provisions)")), ("watch_loans", _rise("loans_watch")), ("equity_outside_profit", _equity))
 
 
-def _effects(base: Base, bridges: dict[tuple, Bridge]) -> tuple[dict[tuple, dict[str, tuple[float, str]]], dict[tuple, set[str]]]:
-    """(kind, quarter, span, topic) -> bank -> effect and verdict; and where margin and trading were netted."""
-    netted: dict[tuple, set[str]] = defaultdict(set)
+def _effects(base: Base, bridges: dict[tuple, Bridge]) -> tuple[dict[tuple, dict[str, tuple[float, str]]], dict[tuple, float]]:
+    """(kind, quarter, span, topic) -> bank -> effect and verdict; and the gross effect of margin or trading where the two were netted."""
+    gross: dict[tuple, float] = {}
     out: dict[tuple, dict[str, tuple[float, str]]] = defaultdict(dict)
     for (unit, n, key, back), b in bridges.items():
         bank, kind = unit
@@ -120,10 +122,9 @@ def _effects(base: Base, bridges: dict[tuple, Bridge]) -> tuple[dict[tuple, dict
             steps = dict(b.steps)
             a, c = steps["net interest margin over assets"], steps["trading, dividends"]
             if a * c < 0:
-                netted[kind, n, back].add(bank)
-                back_given = min(abs(a), abs(c))
-                steps["net interest margin over assets"] = a - back_given * (1 if a > 0 else -1)
-                steps["trading, dividends"] = c - back_given * (1 if c > 0 else -1)
+                larger = abs(a) >= abs(c)
+                steps["net interest margin over assets"], steps["trading, dividends"] = (a + c, 0.0) if larger else (0.0, a + c)
+                gross[kind, n, back, bank, "margin" if larger else "trading"] = a if larger else c
             for t in TOPICS.values():
                 if t.steps:
                     out[kind, n, back, t.key][bank] = (sum(steps[s] for s in t.steps), b.verdict)
@@ -135,7 +136,7 @@ def _effects(base: Base, bridges: dict[tuple, Bridge]) -> tuple[dict[tuple, dict
                         out[unit[1], n, back, key][unit[0]] = f(base, unit, n, back)
                     except Missing:
                         continue
-    return out, netted
+    return out, gross
 
 
 def _median(at: dict[str, tuple[float, str]]) -> float | None:
@@ -160,7 +161,7 @@ def scales(effects: dict[tuple, dict[str, tuple[float, str]]]) -> dict[tuple[str
 
 
 def build(base: Base, bridges: dict[tuple, Bridge]) -> tuple[dict[tuple[str, str, int], list[Entry]], dict[tuple[str, int, str], float]]:
-    effects, netted = _effects(base, bridges)
+    effects, gross = _effects(base, bridges)
     scale = scales(effects)
     best: dict[tuple[str, str, int], dict[str, Entry]] = defaultdict(dict)
     for (kind, n, back, key), at in effects.items():
@@ -172,8 +173,8 @@ def build(base: Base, bridges: dict[tuple, Bridge]) -> tuple[dict[tuple[str, str
             same = sum(x * v > 0 and abs(x) >= FLAT for x in others)
             own = v - (mid or 0.0)
             shared = mid is not None and abs(v) >= FLAT and same / len(others) >= TOGETHER and abs(mid) >= 0.25 * abs(v)
-            e = Entry(key, v, back, mid, own, shared, key in ("margin", "trading") and bank in netted[kind, n, back], PROVEN if verdict == PROVEN else READ)
-            e.score = max(abs(own), WHOLE * abs(v)) / scale.get((t.scale, back, group_of(bank)), 1.0)
+            e = Entry(key, v, back, mid, own, shared, gross.get((kind, n, back, bank, key)), PROVEN if verdict == PROVEN else READ)
+            e.score = max(abs(own), WHOLE * abs(v if e.gross is None else e.gross)) / scale.get((t.scale, back, group_of(bank)), 1.0)
             e.reading = _reading(t, e, n)
             had = best[bank, kind, n].get(key)
             if had is None or e.score > had.score:
@@ -190,13 +191,14 @@ def _reading(t: Topic, e: Entry, n: int) -> str:
     did = "added" if e.effect > 0 else "took"
     text = f"{t.name}: {did} {abs(e.effect):,.2f} pp {'to' if e.effect > 0 else 'off'} {NAMES[t.scale]} against {period_of(n - e.span)}"
     if t.key in ("margin", "trading") and e.effect == 0:
-        text = f"{t.name}: what it did to {NAMES[t.scale]} against {period_of(n - e.span)} was given back by the {'trading result' if t.key == 'margin' else 'margin'}"
+        text = f"{t.name}: told under {'the trading result' if t.key == 'margin' else 'the margin'}, which moved the other way by more against {period_of(n - e.span)}"
     elif t.key == "capital":
         text = f"{t.name}: CET1 {'rose' if e.effect > 0 else 'fell'} by {abs(e.effect):,.2f} pp against {period_of(n - e.span)}"
     elif t.key in ("bad_loans", "watch_loans"):
         text = f"{t.name}: {'fell' if e.effect > 0 else 'rose'} by {abs(e.effect):,.2f} pp of loans against {period_of(n - e.span)}"
-    elif e.netted:
-        text += f", after taking out what the {'trading result' if t.key == 'margin' else 'margin'} gave back"
+    elif e.gross is not None:
+        text = (f"{t.name}: {'added' if e.gross > 0 else 'took'} {abs(e.gross):,.2f} pp {'to' if e.gross > 0 else 'off'} {NAMES[t.scale]} against {period_of(n - e.span)}, "
+                f"and the {'trading result' if t.key == 'margin' else 'margin'} moved the other way by {abs(e.effect - e.gross):,.2f} pp: together {e.effect:+,.2f} pp. Swap cost moves between the two lines")
     elif t.key == "equity_outside_profit":
         text = f"{t.name}: {'rose' if e.effect > 0 else 'fell'} by {abs(e.effect):,.2f} pp of risk-weighted assets since {period_of(n - e.span)}"
     if e.median is not None:

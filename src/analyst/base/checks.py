@@ -71,12 +71,18 @@ def second_reader(base: Base, con: sqlite3.Connection) -> list[Check]:
 
     Agreement proves a figure. Disagreement takes the proof away, unless arithmetic
     against other items already holds the figure: then the other reading is the wrong
-    one. A capital ratio that only the production value squares with its own capital
+    one. A capital figure this reader withheld is taken from production as read once.
+    A capital ratio that only the production value squares with its own capital
     and risk-weighted assets is taken from production.
     """
     checks: dict[str, Check] = {}
     repaired = Check("misread ratios", "a capital ratio on which the two readings differ was settled by capital over risk-weighted assets")
+    filled = Check("capital from production", "capital figures of a held report that only the production tables have; taken as read once")
     for unit, n, item, value in _lanes(con):
+        if item in LANES["bank_audit_capital"].values() and n in base.own.get(unit, ()) and not isinstance(base.at(unit, n, item), Figure):
+            base.series[unit][n, item] = Figure(value, READ, "production table bank_audit_capital", "not read from the report's own table in the dataset", 0.01 if ITEMS[item].unit == "pct" else 1.0)
+            filled.add(True)
+            continue
         f = base.series.get(unit, {}).get((n, item))
         if not isinstance(f, Figure) or "report" in f.source:
             continue
@@ -94,7 +100,7 @@ def second_reader(base: Base, con: sqlite3.Connection) -> list[Check]:
                 base.series[unit][n, item] = replace(f, value=value, verdict=PROVEN, tied=True, note="", source=f"production table, capital over risk-weighted assets; {f.source} was misread")
             else:
                 base.series[unit][n, item] = replace(f, verdict=READ, note=f.note or f"a second reading gives {value:,.2f}")
-    return [*checks.values(), repaired]
+    return [*checks.values(), repaired, filled]
 
 
 def regulator(base: Base, con: sqlite3.Connection) -> Check:
