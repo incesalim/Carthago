@@ -27,6 +27,7 @@ from src.audit_reports.note_table_headers import (
     periodof,
     phrases,
     sim,
+    unglued,
 )
 
 _GROUPED = re.compile(r"\(?-?\d{1,3}(?:(,)\d{3}(?:,\d{3})*|(\.)\d{3}(?:\.\d{3})*)\)?")
@@ -196,11 +197,12 @@ def _names_under_figures(lines: dict, words: dict, cells: dict, page: int, y: di
     """Figures set a few points above the name of their row: "2.467.667 …" and 4 points lower "Bankalar (2)".
 
     The line above, 8 points away, is the end of the row before (TSKB 2022Q2, ICBCT). Read by their order alone the
-    figures of a whole table slid by one row. Joined only where the name below is clearly the nearer one, twice a page.
+    figures of a whole table slid by one row. Joined only where the name below is clearly the nearer one, twice a page,
+    or once where the figures are as many as in the row above and the line after stands off too (ICBCT 2025Q4, "Diğer").
     """
     order = [ln for ln in sorted(lines) if ln in words and ln in y]
-    found = []
-    for a, b, c in zip(order, order[1:], order[2:]):
+    found, clear = [], []
+    for a, b, c, d in zip(order, order[1:], order[2:], [*order[3:], None]):
         figures = [v for *_, v in cells[page, b] if _is_number(v) or v in DASH]
         bare = len(figures) >= 2 and not any(re.search(r"[^\W\d_]", t) for *_, t in words[b])
         told = re.sub(r"(\(\d{1,2}\)\s*)+$", "", lines[c][0])  # less the note marks: "Bankalar (2)"
@@ -208,7 +210,9 @@ def _names_under_figures(lines: dict, words: dict, cells: dict, page: int, y: di
         under = y[c] - y[b]
         if bare and named and under <= 5.5 and y[b] - y[a] >= under + 3 and words[c][-1][1] < words[b][0][0]:
             found.append((b, c))
-    for b, c in found if len(found) >= 2 else ():
+            if d and y[d] - y[c] >= under + 3 and len(cells[page, a]) == len(cells[page, b]) == len(cells[page, d]) > 3:
+                clear.append((b, c))
+    for b, c in found if len(found) >= 2 else clear:
         lines[b] = (f"{lines[c][0]} {lines[b][0]}", lines[c][1] or lines[c][0], lines[b][2], None)
         words[b] = sorted(words[c] + words[b])
         del lines[c], words[c]
@@ -243,6 +247,13 @@ def _logical_rows(lines: dict, words: dict, block: int, first: int, last: int) -
     return rows
 
 
+def _rising(tokens: list[str]) -> bool:
+    """ "1 2 3 4", "0 20 35 50 50 75", or the same numbers over both periods name columns; "6 146 25 106" are figures (FIBA)."""
+    values = [int(re.sub(r"\D.*", "", t.strip("(%*")) or 0) for t in tokens]
+    half = len(values) // 2
+    return values == sorted(values) or values[:half] == values[half:]
+
+
 def _numbered_heading_lines(rows: dict, lines: dict, words: dict) -> set[int]:
     """Heading lines whose only digits are bucket, grade or percentage names ("1-3 Ay", "%50")."""
     lead: set[int] = set()
@@ -260,7 +271,7 @@ def _numbered_heading_lines(rows: dict, lines: dict, words: dict) -> set[int]:
             all(re.fullmatch(r"[(%]*\d{1,3}(-\d{1,3})?[)%*]*", t) for t in tokens)
             and any(re.search(r"\d", lines[ln][0]) for ln in v)
             and not OUT.match(text)
-            and (re.search(r"%|\bay|yil|gun|tfrs|asama|grup", low(text)) or len(tokens) >= 4)
+            and (re.search(r"%|\b(ay|yil|gun|tfrs|asama|grup)", low(text)) or len(tokens) >= 4 and _rising(tokens))
         ):
             lead.update(v)
         elif re.search(r"\d[.,]\d", " ".join(tokens)) or sum(t in DASH for t in tokens) >= 2:
@@ -302,9 +313,11 @@ def _block_rows(page, n_cols, above, logical, lead, lines, words, cells, end):
     heading_lines: dict[int, list[int]] = {}
     header = 0
     begun: list[str] = []
-    for ln in reversed(above[-2:]):  # the first row's name may begin on the lines above the block
+    for ln in reversed(above[-4:]):  # the first row's name may begin on the lines above the block
         text = lines[ln][0].strip()
-        if _letters(text) <= 3 or re.search(r"\d|[:.]$", text) or len(text) >= 90 or headerlike(words.get(ln, [])):
+        if _letters(text) <= 3 or re.search(r"\d|[:.]$", text) or len(text) >= 90:
+            break
+        if headerlike(words.get(ln, [])) and not _HALF.search(low(text)):  # "Kısa Vadeli Krediler ve" goes on below (ALNTF)
             break
         begun.append(f"{text} {begun[-1]}" if begun else text)
     inside = sorted(((k[0], v) for k, v in logical.items()), key=lambda z: z[1][0])
@@ -336,7 +349,7 @@ def _block_rows(page, n_cols, above, logical, lead, lines, words, cells, end):
                         and (_is_number(v) or v in DASH)
                     ):
                         spans[header][col].append((x0, x1))
-            rows.append(dict(label=label, cells=values, header=header, line=lns[0]))
+            rows.append(dict(label=unglued(label), cells=values, header=header, line=lns[0]))
             if len(rows) == 1 and begun:
                 rows[0]["begun"] = begun
             continue
@@ -344,7 +357,7 @@ def _block_rows(page, n_cols, above, logical, lead, lines, words, cells, end):
             text = lines[ln][0]
             waiting.append((ln, is_heading or kind == "u" or bool(periodof(text, end)) and len(text) < 130))
         if kind != "u":
-            rows.append(dict(label=label, cells=None, header=header, line=lns[0], inline=kind == "i"))
+            rows.append(dict(label=unglued(label), cells=None, header=header, line=lns[0], inline=kind == "i"))
     return rows, spans, heading_lines
 
 
@@ -664,13 +677,37 @@ def _apply_key(headers: dict, keys: list[dict[int, str]], end) -> None:
             head["cols"][k] = {**attrs(key[no], end), "period": period}
 
 
+def _join_repeated_halves(rows: list[dict], n_cols: int) -> None:
+    """Two lines that share the columns between them in one and the same way, three times or more in a table, are one row."""
+    held = [frozenset(c for c, v in enumerate(r["cells"] or ()) if v is not None) for r in rows]
+    pairs, i = [], 0
+    while i + 1 < len(rows):
+        A, B = held[i], held[i + 1]
+        if len(A) > 1 and len(B) > 1 and not A & B and len(A | B) == n_cols and rows[i]["header"] == rows[i + 1]["header"]:
+            pairs.append(i)
+            i += 1
+        i += 1
+    alone = sum(1 for h in held if 0 < len(h) < n_cols) - 2 * len(pairs)
+    if len(pairs) < 3 or alone or len({(held[i], held[i + 1]) for i in pairs}) > 2:
+        return
+    for i in reversed(pairs):
+        a, b = rows[i], rows[i + 1]
+        a["cells"] = [v if v is not None else w for v, w in zip(a["cells"], b["cells"])]
+        a["label"] = f"{a['label']} {b['label']}".strip()
+        del rows[i + 1]
+
+
 def _join_halves(rows: list[dict], n_cols: int) -> None:
     """A name on two lines with some of its figures on each: "Serbest Meslek  1  1" over "Hizmetleri  421.822  177.126  0".
 
-    Only where the two lines fill each other's gaps in turn and the table leaves no other cell empty.
+    Only where the two lines fill each other's gaps in turn and the table leaves no other cell empty. Where the same
+    columns stand apart again and again (ZIRAATK 2022Q4, half the cells of a box set in its middle) the names may say anything.
     """
     held = [{c for c, v in enumerate(r["cells"]) if v is not None} for r in rows if r["cells"]]
-    if n_cols < 6 or sum(len(h) >= n_cols - 1 for h in held) < 0.7 * len(held):
+    if n_cols < 6:
+        return
+    _join_repeated_halves(rows, n_cols)
+    if sum(len(h) >= n_cols - 1 for h in held) < 0.7 * len(held):
         return
     i = 0
     while i + 1 < len(rows):
@@ -688,6 +725,21 @@ def _join_halves(rows: list[dict], n_cols: int) -> None:
         a["cells"] = [v if v is not None else w for v, w in zip(a["cells"], b["cells"])]
         a["label"] = f"{a['label']} {b['label']}"
         del rows[i]
+
+
+def _join_number_lines(rows: list[dict]) -> None:
+    """ "IV." with half of the figures, and under it "Toplam Kapsamlı Gelir" with the other half: one row, printed uneven (FIBA)."""
+    held = [{c for c, v in enumerate(r["cells"] or ()) if v is not None} for r in rows]
+    for i in reversed(range(1, len(rows) - 1)):
+        a, b, both = rows[i], rows[i + 1], held[i] | held[i + 1]
+        if (
+            re.fullmatch(r"\W*([IVX]+|\d{1,2}(\.\d{1,2})+)\W*", a["label"]) and re.match(r"[^\W\d_]{3}", b["label"])
+            and held[i] and held[i + 1] and not held[i] & held[i + 1] and len(both) >= 4 and both in (held[i - 1], *held[i + 2 : i + 3])
+            and a["header"] == b["header"]
+        ):  # fmt: skip
+            a["cells"] = [v if v is not None else w for v, w in zip(a["cells"], b["cells"])]
+            a["label"] = f"{a['label']} {b['label']}"
+            del rows[i + 1]
 
 
 def _join_line_above(rows: list[dict], n_cols: int) -> None:
@@ -756,6 +808,11 @@ def _name_variants(rows: list[dict]) -> None:
                 own = (r["label"],)
                 over = (*own, *(f"{before} {r['label']}" for before in starts))
                 r["ways"] = (over, (*own, f"{r['label']} {after}"), (*own, f"{starts[0]} {r['label']} {after}"))
+        cut = re.match(r"(\W*\d+(?:\.\d+)+\.?)\s+(\S+(?:\s\S+)?)$", r["label"])
+        if starts and cut and not re.match(r"\W*\d", starts[0]):
+            # "Kredi Kartları ve Bankacılık Hizmetlerine İlişkin Promosyon Uyg." over "2.1.10. Taah." (SKBNK)
+            r["variants"] = (f"{cut[1]} {starts[0]} {cut[2]}", *r["variants"])
+            r["lines"] = ((1, 0), *r["lines"])
         numbered = re.match(r"\W*\d", r["label"])
         if starts and not numbered and _HALF.search(low(rows[i - 1]["label"] if i and rows[i - 1]["cells"] is None else starts[0])):
             # "... diğer kapsamlı gelire" / "Yansıtılan finansal varlıklar": the second half alone names no row
@@ -939,6 +996,7 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
             headers = _headers(heading_lines, spans, lines, words, first, end)
             if keys:
                 _apply_key(headers, keys, end)
+            _join_number_lines(rows)
             _join_halves(rows, n_cols)
             _join_line_above(rows, n_cols)
             _names_without_figures(rows)

@@ -34,11 +34,12 @@ STATEMENTS = [
     ("stmt-equity", "current"), ("stmt-equity-onceki", "prior"),
 ]
 _INCOME, _CASH, _EQUITY = ("stmt-income", "prior"), ("stmt-cash", "prior"), ("stmt-equity-onceki", "prior")
+_OFF_BALANCE = ("form-00", "prior")
 # A bank in its first year has no prior period to print. Looked up on the page of each report.
 NOT_PRINTED = {
     **{("DUNYAK", f"2024Q{q}"): {_INCOME, _CASH, _EQUITY} for q in (1, 2, 3, 4)},
     ("DUNYAK", "2025Q3"): {_INCOME},  # nine months and the last three, both of 2025
-    **{("HAYATK", f"2023Q{q}"): {_INCOME, _CASH, _EQUITY} for q in (1, 2)},
+    **{("HAYATK", f"2023Q{q}"): {_INCOME, _CASH, _EQUITY, _OFF_BALANCE} for q in (1, 2)},
     ("TOMK", "2023Q3"): {_EQUITY},
 }
 FIRST_YEAR = 4  # reports of a new bank that hold fewer tables than its later ones
@@ -84,6 +85,10 @@ def status(database: Path) -> dict:
         " WHERE verdict = 'doubtful' AND printed_value <> 0 GROUP BY 1, 2, 3, 4 ORDER BY n DESC, 4"
     ):
         filings[tuple(key)]["doubts"].append([table, n, page])
+    statements = [
+        dict(bank=b, period=p, kind=k, table=t, doubtful=n, page=page)
+        for (b, p, k), f in sorted(filings.items()) for t, n, page in f["doubts"] if t in names
+    ]  # fmt: skip
     sizes = collections.defaultdict(list)  # a year-end report holds more tables than an interim one
     for (bank, period, kind), f in filings.items():
         sizes[bank, kind, period.endswith("Q4")].append(f["tables"])
@@ -110,12 +115,12 @@ def status(database: Path) -> dict:
     named = {t for f in filings.values() for t, *_ in [*f["doubts"], *f["missing"]]}
     return dict(
         schema=SCHEMA, built_at=f"{built.replace(' ', 'T')}Z" if built else None, reader_version=version,
-        tables={t: tables[t] for t in sorted(named) if t in tables}, filings=every,
+        tables={t: tables[t] for t in sorted(named) if t in tables}, filings=every, statements=statements,
     )
 
 
 def summary(x: dict) -> list[str]:
-    """For the log of the run: the states counted, and every report that needs a look with the reason."""
+    """For the log of the run: the states counted, and every report that needs a look with the reason, and the figures of main statements still in doubt."""
     n = collections.Counter(f["state"] for f in x["filings"])
     lines = [f"{len(x['filings'])} reports: " + ", ".join(f"{n[s]} {s}" for s in ("clean", "hand", "doubts", "check", "unread"))]
     for f in x["filings"]:
@@ -125,4 +130,7 @@ def summary(x: dict) -> list[str]:
                 f"check: {f['bank']} {f['period']} {f['kind']}, {f['doubtful']} of {f['figures']} figures doubtful"
                 f" (most: {' '.join(str(d) for d in f['doubts'][0]) if f['doubts'] else '-'}), {f['tables']} tables (usually {f['usual_tables']}), lacks: {lacks or '-'}"
             )
-    return lines
+    where = collections.defaultdict(list)
+    for f in x.get("statements", ()):
+        where[f["bank"], f["table"]].append(f"{f['period']} {f['kind'][0]} {f['doubtful']} p.{f['page']}")
+    return lines + [f"main statement in doubt: {bank} {table}: {'; '.join(w)}" for (bank, table), w in sorted(where.items())]

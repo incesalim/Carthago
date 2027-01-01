@@ -34,7 +34,7 @@ from src.audit_reports.note_table_grid import load_grids, subject_of
 from src.audit_reports.note_table_headers import MON, attrs, bare, low, sim, toks
 from src.audit_reports.statement_tables import read_statements
 
-READER_VERSION = "note-tables-12"
+READER_VERSION = "note-tables-13"
 CATALOGUE = Path(__file__).with_name("note_table_catalogue.json")
 _BOTH = ("cari", "onceki")
 PARTICIPATION_BANKS = frozenset("ALBRK KUVEYT TFKB ZIRAATK VAKIFK EMLAK HAYATK TOMK DUNYAK ADILK".split())
@@ -77,6 +77,7 @@ _SIDES = (  # the two sides of a name, and whether one of them alone is another 
     (re.compile(r"\balinan\b"), re.compile(r"\b(odenen|verilen)\b"), False),
     (re.compile(r"\balacaklar\b"), re.compile(r"\bborclar\b"), False),
     (re.compile(r"\b(zarar\w*|k/z\W?a?) yansitilan"), re.compile(r"\bkapsamli gelir\w* yansitilan"), False),
+    (re.compile(r"\b(yil|ay)\w* (daha )?(az|kisa)\b|\b(yila|aya) kadar\b"), re.compile(r"\b(yil|ay)\w* (daha )?(fazla|cok|uzun)\b|\b(yil|ay)\w* (ve )?uzeri"), False),
 )
 
 
@@ -505,6 +506,17 @@ def _tl_fc_total(B: dict, columns: dict, use: list[int], rows: list[dict]) -> di
     return whole if holds and sum(v[2] != 0 for v in cells) >= 5 else None
 
 
+def _without_opening(B: dict, use: list[int], rows: list[dict]) -> list[int]:
+    """TP, YP, Toplam of a third date to the right of the two: the opening balances after a restatement (KUVEYT 2020Q4)."""
+    kinds = [B["at"][c]["currency"] or ("toplam" if B["at"][c]["total"] else None) for c in B["cols"]]
+    filled = [j for j in use if any(abs(r["cells"][j] or 0) > 99 for r in rows)]  # the outline number "3.1" stands in a column
+    if kinds != ["tp", "yp", "toplam"] * 2 or len(filled) != 9:
+        return use
+    cells = [[r["cells"][j] or 0 for j in filled] for r in rows]
+    holds = all(abs(v[k] + v[k + 1] - v[k + 2]) <= 2 for v in cells for k in (0, 3, 6))
+    return filled[:6] if holds and sum(v[8] != 0 for v in cells) >= 5 else use
+
+
 def _by_currency(B: dict, header: dict, columns: dict) -> bool:
     """The page splits these columns by currency and the form does not: another table with rows of the same names.
 
@@ -746,6 +758,7 @@ def _candidate(
         header = G[g]["headers"][h]
         alike = [(a, b) for a, b in pairs if G[rows[b]["grid"]]["n_cols"] == G[g]["n_cols"]]
         use, M, labels = usable(rows, pp if len(pp) > 1 else alike, G[g]["n_cols"])
+        use = _without_opening(B, use, [rows[b] for _, b in pp])
         every, use = use, trim(use, M, len(B["cols"]), header, labels)
         if len(use) == len(B["cols"]) + 1 and (between := _between_columns(use, M, header["cols"])):
             rows = [_moved(r, *between) if (r["grid"], r["header"]) == (g, h) else r for r in rows]
@@ -1294,6 +1307,7 @@ _FUNDS = r"(ozel cari|katilim fon|katilma hesap|toplanan fon)"
 _EQUITY_METHOD = re.compile(r"ozkaynak yontemine gore deger")
 OTHER_NAMES = [
     ({"form-10", "form-19", "form-23"}, "Bankalar Mevduatı", re.compile(rf"^bankalar.*{_FUNDS}|{_FUNDS}.*\bbankalar")),
+    ({"ek-577"}, "Brüt 1 yıldan az", re.compile(r"^1 yila kadar")),
     ({"form-10"}, "Net Nazım Hesap Pozisyonu", re.compile(r"^net bilanco disi pozisyon")),
     ({"form-10"}, "Döviz Tevdiat Hesabı", re.compile(rf"^(diger )?{_FUNDS}")),
     ({"form-19", "form-23"}, "Diğer Mevduat", re.compile(rf"^(diger )?{_FUNDS}")),

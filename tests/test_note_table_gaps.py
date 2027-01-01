@@ -1,0 +1,236 @@
+"""Rows a report prints and the reader left out or cut in two (found 2027-01-01 by totals that did not hold).
+
+Each test is the lines of one report, made small: the row comes back whole, and
+where the page does not say that the lines belong together nothing is joined.
+"""
+
+from __future__ import annotations
+
+import collections
+
+import pytest
+from test_note_tables import END, grid, read_one, table
+from test_report_dataset_repairs import under, write
+
+from src.audit_reports import note_table_grid as G
+from src.audit_reports import note_table_validator as V
+from src.audit_reports import note_tables as N
+from src.audit_reports.note_table_gaps import fill_gaps
+from src.audit_reports.note_table_headers import unglued
+
+
+NAMES = ["Yurt içi", "Avrupa Birliği", "1 yıldan az", "Toplam"]
+
+
+def rows_of(*printed):
+    return [dict(label=label, cells=list(cells), header=1, line=i) for i, (label, cells) in enumerate(printed)]
+
+
+# ---------------------------------------------------------------- one row printed on two lines
+WHOLE = ("III. Yeni Bakiye (I+II)", (1357723.0, 0.0, -82815.0, 250906.0, 15206084.0))
+
+
+def test_a_row_number_with_half_of_the_figures_goes_with_the_name_below():
+    """FIBA 2025Q4, equity: "IV." with four figures, and a little lower "Toplam Kapsamlı Gelir" with the fifth."""
+    rows = rows_of(WHOLE, ("IV.", (0.0, 0.0, -25880.0, None, 5465338.0)), ("Toplam Kapsamlı Gelir", (None, None, None, -474427.0, None)))
+    G._join_number_lines(rows)
+    assert [r["label"] for r in rows] == [WHOLE[0], "IV. Toplam Kapsamlı Gelir"]
+    assert rows[1]["cells"] == [0.0, 0.0, -25880.0, -474427.0, 5465338.0]
+
+
+@pytest.mark.parametrize(
+    "upper, lower",
+    [
+        (("IV.", (0.0, 0.0, 1.0, None, None)), ("Toplam Kapsamlı Gelir", (None, None, None, 2.0, None))),  # a cell stays empty
+        (("IV.", (0.0, 0.0, 1.0, None, 3.0)), ("V. Nakden", (None, None, None, 2.0, None))),  # the next row has its own number
+        (("Diğer", (0.0, 0.0, 1.0, None, 3.0)), ("Toplam", (None, None, None, 2.0, None))),  # two names
+        (("IV.", (0.0, 0.0, 1.0, 9.0, 3.0)), ("Toplam", (None, None, None, 2.0, None))),  # both have the column
+    ],
+)
+def test_lines_that_may_be_two_rows_stay_two(upper, lower):
+    rows = rows_of(WHOLE, upper, lower)
+    G._join_number_lines(rows)
+    assert len(rows) == 3
+
+
+@pytest.mark.parametrize("small", [False, True])
+def test_the_page_check_sees_the_uneven_row_as_one(tmp_path, small):
+    """The same row on the page; in million TL (FIBA 2026Q3) a figure of the lower line is a small one."""
+    at = [300, 370, 440, 510, 580, 650]
+    printed = [(50, 100 + 14 * n, f"Satir{'abcde'[n]} adi") for n in range(5)]
+    printed += [(-x, 100 + 14 * n, f"{n + 1}.{100 + k}") for n in range(5) for k, x in enumerate(at)]
+    printed += [(50, 170, "IV."), *((-x, 170, f"7.{200 + k}") for k, x in enumerate(at) if k != 3)]
+    printed += [(70, 174, "Toplam Kapsamli Gelir"), (-at[3], 174, "(474)" if small else "(474.427)")]
+    page = write(tmp_path / "uneven.pdf", *printed)(1)
+    (line,) = [x for x in page.lines if "kapsam" in x["tokens"]]
+    assert len(line["figures"]) == 6 and len(page.lines) == 6
+
+
+@pytest.mark.parametrize("rest, lines", [("Etkisi", 5), ("2.3. Diger", 6)])
+def test_a_name_that_goes_on_below_takes_its_dashes_along(tmp_path, rest, lines):
+    """ZIRAATK 2025Q4, equity: "2.2 ... Yapilan Degisikliklerin -" and under it "Etkisi" with the other fourteen dashes."""
+    at = [300, 370, 440, 510, 580, 650]
+    printed = [(50, 100 + 14 * n, f"Satir{'abcd'[n]} adi") for n in range(4)] + [(-x, 100 + 14 * n, "1.234") for n in range(4) for x in at]
+    printed += [(50, 156, "2.2. Yapilan Degisikliklerin"), (-at[5], 156, "-"), (50, 162, rest), *((-x, 162, "-") for x in at[:5])]
+    page = write(tmp_path / "below.pdf", *printed)(1)
+    assert len(page.lines) == lines and (lines == 6 or len(page.lines[-1]["figures"]) == 6)
+
+
+def test_a_number_in_an_open_bracket_is_part_of_the_name(tmp_path):
+    """Every year-end report: "23 Özkaynaklardan indirim ... tutarlar (%250" over "risk ağırlığına tabi)  -  -  -"."""
+    printed = [(50, 100, "23 Ozkaynaklardan indirim tutarlari (%250"), (50, 110, "risk agirligina tabi)"), (-400, 110, "-"), (-470, 110, "-")]
+    printed += [(50, 140, "Borclanma araclari (net)"), (-400, 140, "250")]
+    page = write(tmp_path / "bracket.pdf", *printed)(1)
+    assert [x["data"] for x in page.lines] == [False, True, True]
+
+
+def test_dashes_in_columns_the_form_does_not_have_are_printed_zeros(tmp_path):
+    """PASHA prints %150, %200, %250 and "Diğer" where the form has three columns: which dash is whose does not matter."""
+    figures = [[4210, 0, 3127], [2718, 0, 1893], [1012, 0, 9121], [7940, 0, 14141]]
+
+    def answers(beside):
+        printed = [(50, 130 + 14 * n, t) for n, t in enumerate(NAMES)]
+        printed += [(-x, 130 + 14 * n, t) for n, row in enumerate(figures) for x, t in ((300, f"{row[0]}"), (360, "-"), (420, beside), (480, f"{row[2]}"))]
+        T = table(["Cari Dönem TP", "Cari Dönem YP", "Cari Dönem Toplam"], NAMES, "Vade") | {"columns": [dict(no=c, label="") for c in (1, 2, 3)]}
+        cells = {(no, c): float(v) for no, row in enumerate(figures) for c, v in enumerate(row, 1)}
+        r = dict(cells=cells, source={k: (1, k[0]) for k in cells}, labels=dict(enumerate(NAMES)), extra=[], used=set(), page=1, how=[], headings={})
+        return [V.print_check(write(tmp_path / f"{beside}.pdf", *printed), T, r, END)[no, 2][0] for no in range(4)]
+
+    assert answers("-") == [True] * 4
+    assert answers("555") == [False] * 4  # one of the two holds a figure: the zero may be wrong
+
+
+def test_words_the_file_hides_beside_a_row_are_not_its_name(tmp_path):
+    """AKBNK: "11.3 Diğer - - -" goes on with "Dönem Sonu Bakiyesi" past the edge of the page, and "280.664B." is a figure and a letter."""
+    at = [300, 370, 440, 510]
+    printed = [(50, 100, "Diger"), *((-x, 100, "-") for x in at), (530, 100, "Sonu Bakiyesi")]
+    printed += [(50, 120, "Swap"), *((-x, 120, "3.072") for x in at[:3]), (480, 120, "280.664B."), (530, 120, "EMANET")]
+    page = write(tmp_path / "hidden.pdf", *printed)(1)
+    assert [len(x["figures"]) for x in page.lines] == [4, 4]
+    assert [set(x["tokens"]) for x in page.lines] == [{"diger"}, {"swap"}]
+
+
+def test_columns_that_stand_apart_again_and_again_are_one_row():
+    """ZIRAATK 2022Q4: half the cells of every box are set in its middle, a line below the name."""
+    halves = [x for n in range(3) for x in ((f"Ad {n}", (1.0, None, 3.0, None, 5.0, None)), (f"{n} devam", (None, 2.0, None, 4.0, None, 6.0)))]
+    rows = rows_of(*halves)
+    G._join_repeated_halves(rows, 6)
+    assert [r["label"] for r in rows] == [f"Ad {n} {n} devam" for n in range(3)] and all(None not in r["cells"] for r in rows)
+    for other in (rows_of(*halves[:4]), rows_of(*halves, ("Yarım", (1.0, None, None, None, None, None)))):
+        n = len(other)
+        G._join_repeated_halves(other, 6)
+        assert len(other) == n  # twice is chance; a table with other half rows tells nothing
+
+
+def test_one_row_with_its_figures_raised_is_joined_when_it_stands_clear():
+    """ICBCT 2025Q4: only "Diğer" has its figures a few points above its name."""
+    step = [("Nakit", 100, 100), ("Bankalar", 116, 116), ("Diger", 128, 132), ("Krediler", 146, 146)]
+    lines, drawn, cells, y = {}, {}, collections.defaultdict(list), {}
+    n = 0
+    for name, top, low in step:
+        figures = [(k, 260 + 70 * k, 300 + 70 * k, 1000.0 + k) for k in range(4)]
+        words = [(a, b, "1.000") for _, a, b, _ in figures]
+        for at, text, w in [(top, "1.000 " * 4, words), (low, name, [(50, 90, name)])] if top != low else [(top, f"{name} 1.000", [(50, 90, name), *words])]:
+            lines[n], drawn[n], y[n] = (text.strip(), name if name in text else "", "b", None), w, at
+            if len(w) > 1:
+                cells[1, n] = figures
+            n += 1
+    G._names_under_figures(lines, drawn, cells, 1, y)
+    assert len(lines) == 4 and any(t.startswith("Diger 1.000") for t, *_ in lines.values())
+    assert len(under([("Nakit Degerler",), ("Bankalar", "2.467.667", "-")])) == 3  # two figures, nothing after it: not clear
+
+
+# ---------------------------------------------------------------- figures and names taken for headings
+@pytest.mark.parametrize("figures, heading", [("6 146 25 106", False), ("1 2 3 4", True), ("0 20 50 50 75", True), ("1 2 1 2", True)])
+def test_four_small_numbers_are_a_heading_only_when_they_count(figures, heading):
+    """FIBA form-74 in million TL: "Uygun Değer Farkı 6 146 25 106" ("uygun" holds "gun")."""
+    words = [(50, 130, "Uygun Değer Farkı"), *((200 + 50 * k, 210 + 50 * k, v) for k, v in enumerate(figures.split()))]
+    lines = {1: (f"Uygun Değer Farkı {figures}", "Uygun Değer Farkı", 1, None)}
+    assert G._rising(figures.split()) is heading
+    if not heading:
+        assert not G._numbered_heading_lines({("r", 1): [1]}, lines, {1: words})
+
+
+def test_the_first_name_may_begin_four_lines_above_its_figures():
+    """SKBNK, ATBANK: "Nakit Değerler (Kasa, …) ve" on four lines over the block; the row had no name and was lost."""
+    above = {1: "Nakit Değerler (Kasa, Efektif Deposu,", 2: "Yoldaki Paralar, Satın Alınan", 3: "Çekler) ve Türkiye", 4: "Cumhuriyeti Merkez"}
+    lines = {k: (t, t, None, None) for k, t in above.items()} | {5: ("Bankası 12.345", "Bankası", "b", None)}
+    rows, *_ = G._block_rows(1, 1, list(above), {("b", 1): [5]}, {}, lines, {}, {(1, 5): [(0, 300, 330, 12345.0)]}, END)
+    (row,) = [r for r in rows if r["cells"]]
+    assert row["begun"][-1].startswith("Nakit Değerler (Kasa") and row["begun"][-1].endswith("Cumhuriyeti Merkez")
+
+
+def test_a_short_end_of_a_numbered_name_takes_the_line_above():
+    """SKBNK: "Kredi Kartları ve … Promosyon Uyg." over "2.1.10. Taah." is row 2.1.10 of the form."""
+    rows = [
+        dict(label="Kredi Kartları ve Bankacılık Hizmetlerine İlişkin Promosyon Uyg.", cells=None, inline=True, header=1, line=0),
+        dict(label="2.1.10. Taah.", cells=[4656.0, 0.0], header=1, line=1),
+    ]
+    G._name_variants(rows)
+    assert rows[1]["variants"][0] == "2.1.10. Kredi Kartları ve Bankacılık Hizmetlerine İlişkin Promosyon Uyg. Taah."
+
+
+def test_words_without_blanks_between_them():
+    """SKBNK 2023Q2 solo, off-balance sheet: 86 rows, no name recognised, the whole statement missing."""
+    assert unglued("1.1. TeminatMektupları") == "1.1. Teminat Mektupları"
+    assert unglued("DevletİhaleKanunuKapsamınaGirenler") == "Devlet İhale Kanunu Kapsamına Girenler"
+    for text in ("Banka Kredileri", "TP YP Toplam", "GARANTİ ve KEFALETLER", "TFRS 9"):
+        assert unglued(text) == text
+
+
+# ---------------------------------------------------------------- a third date beside the two
+SPLIT = [f"{p} {c}" for p in ("Cari Dönem", "Önceki Dönem") for c in ("TP", "YP", "Toplam")]
+OFF = [f"{name} taahhütleri" for name in ("Teminat", "Akreditif", "Kabul", "Swap", "Opsiyon", "Forward")]
+
+
+@pytest.mark.parametrize("slip, expected", [(0, 36), (500, 0)])
+def test_opening_balances_after_a_restatement_are_not_the_two_periods(slip, expected):
+    """KUVEYT 2020Q4 consolidated prints 2020, 2019 and 1 January 2019; the statement was left out whole."""
+    figures = [[v for k in range(3) for v in (1000.0 * (n + 1) + k, 200.0 + k, 1000.0 * (n + 1) + 200 + 2 * k)] for n in range(6)]
+    figures[2][8] += slip  # not three balances then: nothing says what the nine columns are
+    G9 = grid([""] * 10, [(name, [None, *row]) for name, row in zip(OFF, figures)], context="Nazım hesaplar tablosu")
+    r = read_one(table(SPLIT, OFF, "Nazım hesaplar tablosu"), G9)
+    assert len(r["cells"]) == expected
+    assert not expected or [r["cells"][0, c] for c in range(1, 7)] == figures[0][:6]
+
+
+# ---------------------------------------------------------------- the row a total asks for
+AMOUNTS = {0: (5000.0, 700.0), 1: (3000.0, 200.0), 2: (1500.0, 90.0), 3: (9500.0, 990.0)}
+RULES = {"t": {"down": [dict(total=3, parts=[0, 1, 2])], "across": []}}
+
+
+def with_a_gap(printed="1 Yıldan Kısa", amounts=AMOUNTS[2]):
+    """The table as read: row 2 of the form empty, and its line on the page under another name."""
+    T = [table(["Cari Dönem", "Önceki Dönem"], NAMES, "Vade")]
+    lines = [(NAMES[0], AMOUNTS[0]), (NAMES[1], AMOUNTS[1]), (printed, amounts), (NAMES[3], AMOUNTS[3])]
+    page = grid(["Cari Dönem", "Önceki Dönem"], [(n, list(v)) for n, v in lines])
+    cells = {(no, c): v for no, row in AMOUNTS.items() if no != 2 for c, v in enumerate(row, 1)}
+    r = dict(cells=cells, source={k: (1, k[0]) for k in cells}, labels={no: NAMES[no] for no in (0, 1, 3)}, extra=[], used=frozenset({(0, 0), (0, 1), (0, 3)}))
+    return T, [page], {0: r}
+
+
+def test_the_printed_row_with_exactly_the_difference_is_the_missing_one():
+    T, printed, results = with_a_gap()
+    assert fill_gaps(T, printed, results, RULES) == [("t", 2, "1 Yıldan Kısa")]
+    assert (results[0]["cells"][2, 1], results[0]["cells"][2, 2]) == AMOUNTS[2] and results[0]["source"][2, 1] == (1, 2)
+    assert (0, 2) in results[0]["used"]
+
+
+@pytest.mark.parametrize(
+    "printed, amounts",
+    [
+        ("1 Yıldan Kısa", (1500.0, 95.0)),  # one column is not the difference
+        ("Diğer alacaklar", AMOUNTS[2]),  # the figures fit, the name is another row's: the bank's own
+        ("1 yıldan fazla", AMOUNTS[2]),  # the opposite name
+    ],
+)
+def test_figures_alone_or_a_name_alone_fill_nothing(printed, amounts):
+    T, pages, results = with_a_gap(printed, amounts)
+    assert fill_gaps(T, pages, results, RULES) == [] and (2, 1) not in results[0]["cells"]
+
+
+def test_a_table_whose_total_holds_is_left_alone():
+    T, pages, results = with_a_gap()
+    results[0]["cells"] |= {(3, 1): 8000.0, (3, 2): 900.0}
+    assert fill_gaps(T, pages, results, RULES) == []
+    assert N.READER_VERSION != "note-tables-12"

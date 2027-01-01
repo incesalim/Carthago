@@ -25,7 +25,7 @@ Where R2 holds an English translation, a file whose tables are pictures, or noth
 (all of 2020 and 2021, all of `TSKB`, some of `AKBNK` and `FIBA`, `DENIZ` 2025Q4), it takes
 the Turkish original from the regulator's public registry (`turkish_filing.py`); the reader
 knows Turkish names only. Seven filings the registry lists but does not deliver as a PDF come
-from the bank's own page (`BANK_PAGES`), and 45 whose registry copy is a scan, an error page or
+from the bank's own page (`BANK_PAGES`; a copy is kept in R2 `state/report-tables/sources/` for the day the site does not answer), and 45 whose registry copy is a scan, an error page or
 another report from the Banks Association's archive of the banks' reports
 (`bank_report_copies.json`): the bank's own document, never the association's tables. Some of
 them are Word files, which LibreOffice turns into a PDF.
@@ -57,6 +57,7 @@ processes are replaced after every 32 reports.
 | main statements, every printed period | `statement_tables.py` |
 | footnotes, paired by the printed heading | `note_tables.py`, `note_table_headers.py`, `note_table_grid.py` |
 | the 172 table layouts (names only, no figures) | `note_table_catalogue.json` |
+| the printed row a failing total asks for | `note_table_gaps.py` |
 | page check, evidence, verdict | `note_table_validator.py` |
 | sums and links between tables, learned from the reports | `note_table_rules.py` → `note_table_rules.json` |
 | planted errors, to measure the validator | `note_table_faults.py` |
@@ -120,6 +121,12 @@ How a row finds its place in a form:
   in which most rows of figures have a name is taken (`_names`, `_one_way`).
 - Figures may stand a few points above the name of their row (`TSKB` 2022Q2, `ICBCT`): they go to the name below when it is clearly the nearer
   one, at least twice on the page (`_names_under_figures`). By their order alone a whole table slides by one row, and its sums still hold.
+- One row printed uneven on two lines is one row: a number with half of the figures over the name with the others (`FIBA`, equity: `_join_number_lines`),
+  or the same columns set apart again and again (`ZIRAATK` 2022Q4: `_join_repeated_halves`). Joined only when together they fill the columns of the rows beside them.
+- A total that does not hold asks for the missing row: a printed line no form row took, between the right neighbours, with exactly the difference in every
+  column and a name like the form's or its number (`fill_gaps`). Figures alone, or a name alone, fill nothing.
+- Small numbers are figures unless they count like column names ("1 2 3 4", "0 20 50 100"): in million TL whole rows had been taken for headings.
+- Words the file keeps without blanks ("TeminatMektupları", `SKBNK` 2023Q2) are parted at the capital letter (`unglued`).
 - Figures that the page prints in the middle of their columns (`EMLAK`) are matched by their middles.
 - The last rows of a table are kept when only one of their cells is filled, and a numbered list right under a table does not cost the table.
 - Rows with the same name in the current and the prior table are told apart by the rows that follow them.
@@ -136,7 +143,7 @@ How a broken table gets its headings:
   derivatives centred between columns (`_between_columns`).
 - A heading that was lost is taken from the prior-period copy of the same table printed right below (`_heading_of_the_twin`).
 
-How the main statements are read (`statement_tables.py`): each period may stand on its own page; nine months and the last three
+How the main statements are read (`statement_tables.py`): a third date beside the two (opening balances after a restatement, `KUVEYT` 2020Q4) is left out; each period may stand on its own page; nine months and the last three
 may be the only two columns; an equity part the bank prints without a figure keeps its place. The other comprehensive income
 statement has no layout of its own and is kept as printed.
 

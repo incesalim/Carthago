@@ -6,6 +6,26 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2027-01-01 — Statement and footnote dataset: lost rows come back, doubts about dashes go
+
+The totals that did not hold were followed to their pages. Behind most of them stood a row the reader had lost:
+
+- **A row printed uneven on two lines.** `FIBA`'s equity statements (2025Q4, 2026Q3) had no "Toplam Kapsamlı Gelir" but for one figure: its number stood with half of the figures a little
+  above its name with the other half. Such lines are one row now, for the reader and for the page check.
+- **Small figures taken for column headings** in reports in million TL: `PASHA` (income statement and cash flow), `HAYATK`, `TSKB`, `KUVEYT`, `VAKIFK`, `COLENDI`, `FIBA`, `ISCTR`. 28 rows in 78 reports.
+- **First rows whose name begins up to four lines above** ("Nakit Değerler (Kasa, …) ve …": `SKBNK`, `ATBANK`, `ANADOLU`), and names cut off by the next line (`SKBNK` 2.1.10, 1 yıla kadar).
+- **The total names the missing row** (`note_table_gaps.py`): a printed line nobody took, in the right place, with exactly the difference in every column and a fitting name. `DENIZ`'s income
+  statement got its two "Diğer" rows this way.
+- **Two off-balance sheets were missing whole**: `SKBNK` 2023Q2 solo (a file without blanks between the words) and `KUVEYT` 2020Q4 consolidated (a third date beside the two). The state `check` had named both.
+- **`FIBA` 2024Q4 consolidated, risk by region**: set by hand, the dashes of three rows are printed over each other.
+- **`HALKB` 2026Q2 solo was absent from the second published run** because the bank's site timed out. Reports that come from a bank's own site are now kept in R2 `state/report-tables/sources/` and read from there when the site does not answer.
+- **Doubts about dashes.** Four in five doubtful cells were zeros: empty columns the form does not have (`PASHA` %25 and %250), a name that goes on below its figures, a number in an open
+  bracket ("(%250"), text `AKBNK` hides beyond the edge of the page. They are checked as printed now.
+- **The log of a run lists every main statement with a doubtful figure**, with its page.
+- **Measured**: in 18 reports read before and after, no figure was lost, 10 came back, and `doubtful` fell from 102 to 72 of 62,620. Of 67,485 planted errors 97.4% are caught and 0.27% stay `proven`.
+- Output version `note-tables-13`.
+- Left open: banks that set the cells of one row at different heights (`KLNMA` and `BURGAN`, the table of carrying amounts under TMS).
+
 ### 2027-01-01 — Statement and footnote dataset: a missing column is seen, wrong doubts in the notes
 
 The doubts left after the second trial run were sorted by cause. Most were figures read right; these were not:

@@ -449,7 +449,8 @@ def _read_equity(T: list[dict], printed: list[dict], G: list[dict], closing: dic
     wide = [r for r in printed if r["n_cols"] >= 13]
     starts = []
     for k, r in enumerate(wide):
-        if k and (r["code"] == "II" or _AFTER_OPENING.search(" ".join(r["names"]))):
+        new_balance = "yeni bakiye" in " ".join(r["names"])  # its "III." lost a stroke in a picture of a page (FIBA 2021Q2)
+        if k and not new_balance and (r["code"] == "II" or _AFTER_OPENING.search(" ".join(r["names"]))):
             above = [
                 j for j in (k - 1, k - 2) if j >= 0
                 # a bank in its first year opens with a row of dashes (COLENDI)

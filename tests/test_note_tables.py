@@ -140,6 +140,10 @@ def test_a_row_of_dashes_is_not_a_heading():
         ("Cari Dönem (Net): 30 Eylül 2026 | 1 | 1 | 1", True),
         ("Karşılık Tutarı (-) | 40 | 74", True),
         ("Diğer (*) | (174) | (103)", True),
+        ("4.2.2 Diğer (5.4.12) | 7 | 7 | 2 | 2", True),  # PASHA 2026Q3, income statement: the row was lost
+        ("Diğer (2) | -299 | -99", True),  # TSKB
+        ("ABD Doları | %10 | (58) | (121)", True),  # KUVEYT, VAKIFK
+        ("Ticari Mevduat | 3 | 19 | 40 | 72", True),  # COLENDI: they rise, and name no columns
         ("Dönem | 1 | 2 | 3 | 4 | 1 | 2 | 3 | 4", False),
         ("Risk Ağırlığı | 0 | 10 | 20 | 50 | 100", False),
         ("Risk Sınıfları | (1) | (2) | (1) | (2)", False),

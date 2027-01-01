@@ -35,7 +35,7 @@ import itertools
 import math
 import re
 
-from src.audit_reports.note_table_headers import MON, ONE_NAME, PAST, attrs, low, sim
+from src.audit_reports.note_table_headers import MON, ONE_NAME, PAST, attrs, low, sim, unglued
 from src.audit_reports.note_tables import is_other_name
 
 DASHES = frozenset("-‐‑–—―−") | {"--", "-,-", "-.-"}
@@ -103,7 +103,8 @@ class Page:
             if page.rotation:
                 a, b = _turn(page, x0, y0), _turn(page, x1, y1)
                 x0, x1, y0, y1 = min(a[0], b[0]), max(a[0], b[0]), min(a[1], b[1]), max(a[1], b[1])
-            words.append(((y0 + y1) / 2, x0, x1, text.strip()))
+            text = re.sub(r"^(\(?\d{1,3}(?:[.,]\d{3})+\)?)[A-ZÇĞİÖŞÜ]\w*\.?$", r"\1", text.strip())  # "280.664B. EMANET ..." (AKBNK)
+            words.append(((y0 + y1) / 2, x0, x1, text))
         words.sort()
         self.lines: list[dict] = []
         for y, x0, x1, text in words:
@@ -115,10 +116,15 @@ class Page:
         for k, line in enumerate(self.lines):
             line["words"].sort()
             line["figures"] = figures = []  # (left, right, readings, printed as negative)
-            named, amounts = -1.0, 0
+            named, amounts, empty, own = -1.0, 0, 0, []
             for x0, _, text in line["words"]:
                 amounts += re.search(r"\d[.,]\d{3}", text) is not None
-                if amounts < 2 and re.search(r"[^\W\d_]{2}", text):  # AKBNK has stray words at the right edge
+                empty += text in DASHES
+                letters = re.search(r"[^\W\d_]{2}", text)
+                if letters and named >= 0 and (amounts >= 2 or empty >= 4):  # AKBNK has stray words at the right edge
+                    continue
+                own.append(text)
+                if letters and amounts < 2:
                     named = x0
             for x0, x1, text in line["words"]:
                 if x0 < named:
@@ -127,7 +133,7 @@ class Page:
                     figures.append((x0, x1, frozenset({0.0}), False))
                 elif _NUMBER.match(text):
                     figures.append((x0, x1, frozenset(_readings(text)), text[0] in "(-‐‑–−"))
-            line["tokens"] = _words(" ".join(t for *_, t in line["words"]))
+            line["tokens"] = _words(unglued(" ".join(own)))
             first = line["words"][0]
             outline = re.fullmatch(r"\(?\d{1,2}([.)]\d{0,2}){0,4}\)?", first[2]) is not None
             line["data"] = len(figures) - (outline and bool(figures) and figures[0][0] == first[0]) > 0
@@ -135,6 +141,8 @@ class Page:
                 line["data"] = line["words"][-1][0] - line["words"][-2][1] > 8  # "... ve T.C. Merkez Bnk. (1)": a note mark
             if len(figures) == 1 and len(line["words"]) > 2 and re.fullmatch(r"\d{1,2}", line["words"][-1][2]) and low(line["words"][-2][2]) in ("ve", "ila"):
                 line["data"] = False  # "... toplam risk tutarı (4 ve 5", and on the next line "6 ncı satırların toplamı)" (SKBNK)
+            if len(figures) == 1 and len(line["words"]) > 2 and figures[0][1] == line["words"][-1][1] and re.search(r"\([^()]*\d+$", " ".join(t for *_, t in line["words"])):
+                line["data"] = False  # "... altındaki tutarlar (%250", "(Geçici Madde 4": the bracket closes on the next line
             if len(figures) == 1 and len(line["words"]) > 1 and _DAY.fullmatch(line["words"][-1][2]):
                 line["data"] = False  # "Dönem Sonu Bakiyesi 31.12.2025" over the line with the figures
         self._apart_signs()
@@ -207,22 +215,34 @@ class Page:
         """A line of figures, and right under it the name of the row with the figures the line lacks.
 
         EXIM 2025Q4 prints "2 Sanayi" with one of its twenty figures, and TSKB a name of two lines with two
-        of the six on the first. Together they are as many as the other rows print.
+        of the six on the first. Together they are as many as the other rows print. The number of the row may stand on
+        the upper line ("IV." over "Toplam Kapsamlı Gelir", FIBA 2025Q4), and in million TL a figure may be a small one.
         """
 
         def edges(words: list[tuple]) -> list[float]:
-            return [x1 for _, x1, text in words if text in DASHES or re.search(r"\d[.,]\d{3}", text)]
+            name = max((x1 for _, x1, text in words if re.search(r"[^\W\d_]{3}", text)), default=0)
+            return [x1 for _, x1, text in words if text in DASHES or re.search(r"\d[.,]\d{3}", text) or x1 > name and re.fullmatch(r"\(?\d{1,3}\)?", text)]
 
-        full = collections.Counter(len(edges(line["words"])) for line in self.lines).most_common()
-        full = {n for n, lines in full if n >= 6 and lines >= 4}
+        def goes_on(words: list[tuple]) -> bool:
+            """Is this the rest of the name above: "(İş Ortaklıkları) -" (PASHA), or "Etkisi - - -" under "2.2 ... Değişikliklerin -" (ZIRAATK)?"""
+            name = [text for *_, text in sorted(words) if re.search(r"[^\W\d_]", text)]
+            numbered = re.match(r"\W*(\d{1,2}[.)]|[IVX]+\.)", sorted(words)[0][2])
+            return bool(name) and not numbered and (re.match(r"[(a-zçğıöşü]", name[0]) is not None or len(edges(words)) >= 4 and len(name) <= 5)
+
+        count = collections.Counter(len(edges(line["words"])) for line in self.lines)
+        full = {n for n, lines in count.items() if n >= 6 and lines >= 4}
+        usual = {n for n, lines in count.items() if n >= 2 and lines >= 4}
         for k in reversed(range(len(self.lines) - 1)):
             above, here = self.lines[k]["words"], self.lines[k + 1]["words"]
             there, mine = edges(above), edges(here)
-            if not (there and mine) or len(there) < len(above) or self.lines[k + 1]["y"] - self.lines[k]["y"] > 9:
+            if not (there and mine) or self.lines[k + 1]["y"] - self.lines[k]["y"] > 9 or min(abs(a - b) for a in there for b in mine) <= 12:
                 continue
-            if len(there) + len(mine) not in full:
-                continue
-            if any(re.search(r"[^\W\d_]{3}", text) for *_, text in here) and min(abs(a - b) for a in there for b in mine) > 12:
+            numbers = sum(1 for *_, text in above if re.fullmatch(r"[IVX]+\.?|\d{1,2}(\.\d{1,2})+\.?", text))
+            if len(there) + min(numbers, 1) >= len(above):
+                joined = len(there) + len(mine) in full and any(re.search(r"[^\W\d_]{3}", text) for *_, text in here)
+            else:
+                joined = len(there) + len(mine) in usual and goes_on(here)
+            if joined:
                 here += above
                 del self.lines[k]
 
@@ -1125,12 +1145,13 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
     band = {key: sorted(v)[len(v) // 2] for key, v in edges.items()}
     # a column of nothing but dashes stands between the ones found on both sides of it
     dashes, loose = collections.defaultdict(list), collections.defaultdict(list)
+    empty: set = set()  # the bank prints more columns here than the form has, and a dash in every one of them (PASHA, %25 and %250)
     for (page, no), k in lines.items():
         q = page, block[no]
         cols = [c for c in table["cols"] if c in rows[page, no]]
         found = iter(sorted((c for c in cols if (q, c) in band), key=lambda c: band[q, c]))
         cols = [next(found) if (q, c) in band else c for c in cols]  # the page may print two columns the other way round
-        right = [f[1] for f in pages(page).lines[k]["figures"]]
+        right = {f[1]: f[2] for f in pages(page).lines[k]["figures"]}
         left, waiting = -1.0, []
         for c in [*cols, None]:  # as many figures between two known columns as the form has there: one each
             if c is not None and (q, c) not in band:
@@ -1138,6 +1159,8 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
                 continue
             x = band[q, c] if c is not None else 1e9
             between = [y for y in right if left + 8 <= y <= x - 8]
+            if left > 0 and len(between) > len(waiting) and all(right[y] == {0.0} for y in between):
+                empty |= {(page, no, w) for w in waiting}
             seats = dashes
             if left < 0 and len(between) > len(waiting):  # an outline number may stand before the first column
                 seats = dashes if len(between) == len(waiting) + 1 else loose  # more: a dash may have been left out
@@ -1165,7 +1188,7 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
         here = {c: mine[c] for c in values if c in mine}
         line = lines.get((page, no))
         for c, v in values.items():
-            ok[no, c] = line is not None and c in here and _cell_agrees(P, line, here, c, v)
+            ok[no, c] = line is not None and (c in here and _cell_agrees(P, line, here, c, v) or not v and (page, no, c) in empty)
         if better is not None and line is not None and not all(ok[no, c] for c, v in values.items() if v):
             spare = _unread(P, [k for (p, _), k in lines.items() if p == page], mine, 0)
             place = _printed_in(P, line, values, {**mine, **spare})
