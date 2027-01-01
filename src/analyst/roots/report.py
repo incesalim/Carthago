@@ -15,6 +15,7 @@ import sqlite3
 from dataclasses import dataclass, field
 
 from src.analyst.base.read import ordinal, period_of
+from src.analyst.roots.events import KINDS, Event, events
 from src.analyst.roots.roots import SPECS, Dig, dig
 from src.analyst.roots.scan import Odd
 from src.analyst.roots.tables import Part, Reports
@@ -57,6 +58,7 @@ class BankFile:
     topics: list[Topic] = field(default_factory=list)
     odd: list[Odd] = field(default_factory=list)
     new: list[Sentence] = field(default_factory=list)
+    events: list[Event] = field(default_factory=list)  # of the last year; `new` marks those no earlier report tells
     compared: list[str] = field(default_factory=list)  # the earlier reports whose text was read
     text: bool = True
     million: bool = False  # the report prints millions: "751 TL" is 751 million
@@ -124,7 +126,8 @@ def _growth(base: sqlite3.Connection, bank: str, kind: str, n: int, back: int) -
 
 def bank_file(reports: Reports, base: sqlite3.Connection, bank: str, kind: str, period: str, odd: list[Odd], now: list[list[str]] | None, before: dict[str, list[list[str]]]) -> BankFile:
     out = BankFile(bank, period, kind, text=bool(now), million=(r := reports.get((bank, kind), ordinal(period))) is not None and r.scale == 1000.0)
-    said = body(sentences(now), now) if now else []
+    every = sentences(now) if now else []
+    said = body(every, now) if now else []
     for key, place, must, score, effect, span, median in base.execute(
             "SELECT topic, place, must, score, effect, span, median FROM base_agenda WHERE bank_ticker = ? AND period = ? AND kind = ? ORDER BY place", (bank, period, kind)):
         if len(out.topics) < MOST and effect and (must or score >= ALSO or len(out.topics) < LEAST):
@@ -133,9 +136,12 @@ def bank_file(reports: Reports, base: sqlite3.Connection, bank: str, kind: str, 
             steps = _steps(base, bank, period, kind, key, span) if key in BRIDGE else []
             out.topics.append(Topic(key, SPECS[key].title, place, bool(must), effect, span, median, d, growth, steps, _status(d, steps, key)))
     out.odd = [o for o in odd if o.bank == bank]
+    earlier = {p: sentences(pages) for p, pages in before.items()}
+    out.events = events(every, period, [(text, p) for p, text in earlier.items()])
     if now and before:
         shown = {s.text for t in out.topics for s in (*t.dig.said, *(w.sentence for w in t.dig.words))}
-        fresh = new_sentences(said, [body(sentences(p), p) for p in before.values()])
+        told = [e.text for e in out.events]
+        fresh = [s for s in new_sentences(said, [body(text, before[p]) for p, text in earlier.items()]) if not any(e in s.text or s.text in e for e in told)]
         out.new = sorted((s for s in fresh if worth(s) and s.text not in shown), key=lambda s: (-worth(s), s.page))[:6]
         out.compared = sorted(before)
     return out
@@ -175,7 +181,9 @@ def _typical(key: str, v: float) -> str:
 def quote(text: str, million: bool) -> str:
     """The sentence as printed, with the unit the report leaves to its page header."""
     if million:
-        text = re.sub(r"(?<![\d.,])(\(?\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{1,2})?\)?) TL\b(?!.{0,12}\(tam)", r"\1 [milyon] TL", text)
+        # an amount printed in full ("1.713.897.558 TL") cannot be in millions: no balance sheet is that large
+        text = re.sub(r"(?<![\d.,])(\(?\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{1,2})?\)?) TL\b(?!.{0,12}\((?:tam|[Bb]ir))",
+                      lambda m: m[0] if len(re.sub(r"\D", "", m[1])) > 8 or len(re.findall(r"[.,]\d{3}", m[1])) > 1 and int(re.sub(r"\D", "", m[1])) > 2e7 else f"{m[1]} [milyon] TL", text)
     return text if len(text) <= 650 else text[:650].rsplit(" ", 1)[0] + " …"
 
 
@@ -220,6 +228,40 @@ def _grew(v: float) -> str:
     return f"%{abs(v):.0f} {'büyüdü' if v >= 0 else 'küçüldü'}"
 
 
+# the heading that ran into the sentence; in an opinion the legal name of the statements the auditor looked at
+_PREAMBLE = {False: re.compile(r"^(?:.{0,40}bilanço sonrası .{0,60}?dipnotlar(?:\s*\(\s*devamı\s*\))?|"
+                               r".{0,300}?dahil olduğu gruba ilişkin açıklama(?:lar)?)\s*", re.I),
+             True: re.compile(r"^(?:(?!\bTL\b).){0,400}?ilişikteki .{0,60}?finansal (?:tablo|bilgi)\w*,?\s+(?:yer alan ve )?")}
+
+
+def _event(e: Event, million: bool, most: int = 420) -> str:
+    text = _PREAMBLE[e.kind == "opinion"].sub("", " ".join(e.text.split()), count=1).lstrip("•▪*- ")
+    text = quote(text[:1].upper() + text[1:], million)
+    return (text if len(text) <= most else text[:most].rsplit(" ", 1)[0] + " …") + f" (s. {e.page})"
+
+
+def _events(f: BankFile) -> list[str]:
+    """What is news in this report in full; what an earlier report told already, in one line each."""
+    lines: list[str] = []
+    standing = ("opinion", "valuation")  # true again every quarter it stands
+    for head, which in (("Bu raporda yazan olaylar", [e for e in f.events if e.new or e.kind in standing]),
+                        ("Son bir yılda olup önceki raporda da yazanlar", [e for e in f.events if not e.new and e.kind not in standing and e.weight == 1])):
+        if which:
+            lines += [f"**{head}**", ""]
+            lines += [f"- {KINDS[e.kind]}{'' if e.new else ' (önceki raporda da vardı)' if e.kind in standing else ''}: {_event(e, f.million, 420 if e.new else 200)}" for e in which] + [""]
+    return lines
+
+
+def render_events(files: list[BankFile]) -> str:
+    """The quarter's events across the banks, by kind: what one reader of every report would have marked."""
+    lines = ["# Raporlarda yazan olaylar", ""]
+    for kind, name in KINDS.items():
+        told = [(f, e) for f in files for e in f.events if e.kind == kind and e.weight == 1 and (e.new or kind in ("opinion", "valuation"))]
+        if told:
+            lines += [f"## {name}", ""] + [f"- **{f.bank}**: {_event(e, f.million, 320)}" for f, e in told] + [""]
+    return "\n".join(lines)
+
+
 def render(f: BankFile) -> str:
     n = ordinal(f.period)
     lines = [f"## {f.bank}", ""]
@@ -247,6 +289,7 @@ def render(f: BankFile) -> str:
         for s in t.dig.said[:2]:
             lines.append(f"- Banka diyor ki (s. {s.page}): “{quote(s.text, f.million)}”")
         lines.append("")
+    lines += _events(f)
     if f.odd:
         lines += ["**Gözden kaçabilecek satırlar**", ""]
         for o in f.odd:

@@ -109,6 +109,6 @@ The list also named things the reader had missed (`YKBNK` housing loans from 25.
 
 ## What it cannot do
 
-- Facts that are only in a sentence: a chairman who left, an auditor's qualification, capital put into a subsidiary, property partnerships. [The roots](ANALYST_ROOTS.md) list some of these as new sentences.
+- Facts that are only in a sentence: a chairman who left, an auditor's qualification, capital put into a subsidiary. [The roots](ANALYST_ROOTS.md) list them as events.
 - It names no cause.
 - `ODEA`, `ALNTF` and `COLENDI` lack the closing balance of bad loans for 2026Q3 in the dataset; their shares of restructured and watched loans are taken over the balance sheet's gross loans, and their bad loan ratio has no alarm.
