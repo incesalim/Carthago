@@ -12,10 +12,11 @@ the banks are added up against BDDK's sector total. See docs/ANALYST_BASE.md.
 from __future__ import annotations
 
 import argparse
+import re
 import sqlite3
 import sys
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -24,7 +25,7 @@ from src.analyst.base import checks as C  # noqa: E402
 from src.analyst.base.items import layout_problems  # noqa: E402
 from src.analyst.base.measures import MEASURES  # noqa: E402
 from src.analyst.base.position import Positions  # noqa: E402
-from src.analyst.base.read import Base, Figure, load  # noqa: E402
+from src.analyst.base.read import Base, Figure, load, period_of  # noqa: E402
 from src.analyst.base.store import write  # noqa: E402
 
 
@@ -71,12 +72,18 @@ def main() -> None:
         for miss in c.misses[: args.misses]:
             print("      " + miss)
     newest = max(n for _, _, n, _ in positions.standings)
-    have = Counter(key for _, key, n, _ in positions.standings if newest - 4 < n)
-    filings = len({(u, n) for u, by in base.own.items() for n in by if newest - 4 < n})
-    print("coverage over the last four quarters, share of reports with a value")
+    have, why = Counter(key for _, key, n, _ in positions.standings if newest - 4 < n), defaultdict(Counter)
+    for (_, key, n, _), reason in positions.missing.items():
+        if newest - 4 < n:
+            why[key][re.sub(r" \d{4}Q\d", "", reason)] += 1
+    print("measures with a value in under 85% of the reports of the last four quarters, and why")
     for key in MEASURES:
-        print(f"  {key} {100 * have[key] / filings:.0f}%", end="")
-    print()
+        without = sum(why[key].values())
+        if without > 0.15 * (without + have[key]):
+            print(f"  {key} {100 * have[key] / (without + have[key]):.0f}%: " + "; ".join(f"{r} ({c})" for r, c in why[key].most_common(3)))
+    for (kind, key, n, bank), s in positions.standings.items():
+        if args.misses and "this one quarter" in s.point.note:
+            print(f"  jumped: {bank} {period_of(n)} {kind} {key} {s.point.value:,.2f}")
 
 
 if __name__ == "__main__":

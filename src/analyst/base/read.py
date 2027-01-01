@@ -29,6 +29,7 @@ class Figure:
     source: str  # table and page, or the report the figure was taken from
     note: str = ""
     tolerance: float = 1.0  # what rounding alone can move it by, in the item's unit
+    tied: bool = False  # proven by arithmetic against other items or by a second table, not by its own table alone
 
 
 def ordinal(period: str) -> int:
@@ -103,7 +104,7 @@ def item_of(report: Report, item: Item, part: str) -> Figure | str:
         return "doubtful" if "doubtful" in answers else "not printed"
     first, others = figures[0], figures[1:]
     if any(_same(first, o) and first.value for o in others):
-        return replace(first, verdict=PROVEN)
+        return replace(first, verdict=PROVEN, tied=True)
     if others:
         # Two tables disagree: a difference of scope or a misreading. Neither is proof of the other.
         return replace(first, verdict=READ, note=f"{others[0].source} prints {others[0].value:,.0f}")
@@ -130,7 +131,7 @@ def income_signs(x: dict[str, Figure | str]) -> None:
     def sums(*keys: str) -> None:
         for k in keys:
             if isinstance(x[k], Figure):
-                x[k] = replace(x[k], verdict=PROVEN)
+                x[k] = replace(x[k], verdict=PROVEN, tied=True)
 
     gross, net = value("gross_operating"), value("operating_profit")
     costs = [value(k, optional=True) for k in COSTS]
@@ -170,6 +171,16 @@ def income_signs(x: dict[str, Figure | str]) -> None:
         ("net_profit", ("net_continuing", "net_discontinued"), ()),
     ):
         parts = [value(k) for k in (*plus, *minus)]
+        open_ = [k for k in (*plus, *minus) if x[k] == "doubtful"]
+        if len(open_) == 1 and value(total) is not None and sum(p is None for p in parts) == 1:
+            # One line of the sum is not trusted as read; the total and the other lines give it.
+            gap = open_[0]
+            known = [x[k] for k in (*plus, *minus) if k != gap]
+            rest = value(total) - sum(p for p in parts[: len(plus)] if p is not None) + sum(p for p in parts[len(plus):] if p is not None)
+            x[gap] = Figure(
+                rest if gap in plus else -rest, PROVEN if all(f.verdict == PROVEN for f in (x[total], *known)) else READ,
+                f"{x[total].source}, worked out from the total and the other lines", "", x[total].tolerance + sum(f.tolerance for f in known), True)
+            continue
         if value(total) is None or None in parts:
             continue
         added = sum(parts[: len(plus)]) - sum(parts[len(plus):])
@@ -185,7 +196,7 @@ def ties(x: dict[str, Figure | str]) -> None:
 
     def proven(*keys: str) -> None:
         for k in keys:
-            x[k] = replace(x[k], verdict=PROVEN)
+            x[k] = replace(x[k], verdict=PROVEN, tied=True)
 
     for ratio, top, bottom, slack in (
         ("cet1_ratio", "cet1", "rwa", 0.02), ("car", "own_funds", "rwa", 0.02),
@@ -194,6 +205,13 @@ def ties(x: dict[str, Figure | str]) -> None:
         found = figures(ratio, top, bottom)
         if found and found[2].value and abs(found[1].value / found[2].value * 100 - found[0].value) <= slack:
             proven(ratio, top, bottom)
+    both = figures("assets", "liabilities")
+    if both and _same(*both):
+        proven("assets", "liabilities")
+    # The LCR is the mean of daily ratios, its two sides are means of their own: close, not equal.
+    found = figures("lcr", "hqla", "net_outflows")
+    if found and found[2].value and abs(found[1].value / found[2].value * 100 / found[0].value - 1) <= 0.02:
+        proven("lcr")
     # Loans by stage and the non-performing loans make up the loans of the balance sheet,
     # with or without lease and factoring receivables.
     parts = figures("loans_standard", "loans_watch", "npl")

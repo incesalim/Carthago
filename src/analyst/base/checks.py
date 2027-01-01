@@ -13,6 +13,7 @@ from dataclasses import dataclass, field, replace
 
 from src.analyst.base.bridges import BRIDGES, explain
 from src.analyst.base.items import ITEMS
+from src.analyst.base.peers import LARGE
 from src.analyst.base.read import PROVEN, READ, Base, Figure, Report, _same, item_of, ordinal, period_of
 
 
@@ -37,11 +38,12 @@ class Check:
 
 # Production lanes read by another extractor from the same PDFs: table, its column, our item.
 LANES = {
-    "bank_audit_capital": {"cet1_capital": "cet1", "total_capital": "own_funds", "total_rwa": "rwa", "cet1_ratio": "cet1_ratio",
+    "bank_audit_capital": {"cet1_capital": "cet1", "total_rwa": "rwa", "cet1_ratio": "cet1_ratio",
                            "tier1_ratio": "tier1_ratio", "capital_adequacy_ratio": "car", "total_buffer_requirement_ratio": "buffer_requirement"},
     "bank_audit_liquidity": {"lcr_total": "lcr", "lcr_fc": "lcr_fc", "nsfr": "nsfr", "leverage_ratio": "leverage_ratio"},
     "bank_audit_stages": {"stage1_amount": "loans_standard", "stage2_amount": "loans_watch", "stage3_amount": "npl", "stage3_ecl": "npl_provisions"},
 }
+RATIOS = {"cet1_ratio": "cet1", "car": "own_funds"}
 INCOME_LINES = {"III.": "nii", "IV.": "fees", "VIII.": "gross_operating", "XIII.": "operating_profit", "XXV.": "net_profit"}
 
 
@@ -65,7 +67,13 @@ def _lanes(con: sqlite3.Connection):
 
 
 def second_reader(base: Base, con: sqlite3.Connection) -> list[Check]:
-    """The production lanes as a second reading: agreement proves a figure, disagreement takes the proof away."""
+    """The production lanes as a second reading.
+
+    Agreement proves a figure. Disagreement takes the proof away, unless arithmetic
+    against other items already holds the figure: then the other reading is the wrong
+    one. A capital ratio that only the production value squares with its own capital
+    and risk-weighted assets is taken from production.
+    """
     checks: dict[str, Check] = {}
     for unit, n, item, value in _lanes(con):
         f = base.series.get(unit, {}).get((n, item))
@@ -76,23 +84,27 @@ def second_reader(base: Base, con: sqlite3.Connection) -> list[Check]:
         c.add(same, f"{unit[0]} {period_of(n)} {unit[1]}: {f.value:,.2f} here, {value:,.2f} there ({f.verdict}, {f.source})")
         if same and value:
             base.series[unit][n, item] = replace(f, verdict=PROVEN)
-        elif not same:
-            base.series[unit][n, item] = replace(f, verdict=READ, note=f.note or f"production holds {value:,.2f}")
+        elif not same and not f.tied:
+            top, bottom = (base.at(unit, n, k) for k in (RATIOS.get(item, ""), "rwa"))
+            if isinstance(top, Figure) and isinstance(bottom, Figure) and bottom.value and abs(100 * top.value / bottom.value - value) <= 0.02:
+                base.series[unit][n, item] = replace(f, value=value, verdict=PROVEN, tied=True, note="", source=f"production table, capital over risk-weighted assets; {f.source} was misread")
+            else:
+                base.series[unit][n, item] = replace(f, verdict=READ, note=f.note or f"a second reading gives {value:,.2f}")
     return list(checks.values())
 
 
 def regulator(base: Base, con: sqlite3.Connection) -> Check:
     """Our banks added up against BDDK's monthly sector total. They hold most of the sector, so the share must be high, below 100% and steady."""
-    c = Check("sector total", "our banks' solo assets are 90 to 100.5% of the BDDK total of the month and the share moves by less than 1.5 points a quarter")
+    c = Check("sector total", "our banks' solo assets are 90 to 100.5% of the BDDK total of the month and the share moves by less than 1.5 points a quarter (quarters in which a large bank is missing are left out)")
     last = None
     for n in sorted({n for (_, kind), s in base.series.items() if kind == "unconsolidated" for n, _ in s}):
-        ours = [f.value for (_, kind), s in base.series.items() if kind == "unconsolidated" and isinstance(f := s.get((n, "assets")), Figure)]
+        ours = {bank: f.value for (bank, kind), s in base.series.items() if kind == "unconsolidated" and isinstance(f := s.get((n, "assets")), Figure)}
         row = con.execute(
             """SELECT max(amount_total) FROM balance_sheet WHERE item_name = 'TOPLAM AKTİFLER' AND bank_type_code = '10001'
                AND year = ? AND month = ? AND currency = 'TL'""", (n // 4, n % 4 * 3 + 3)).fetchone()
-        if not row or not row[0] or len(ours) < 20:
+        if not row or not row[0] or not set(ours) >= LARGE:
             continue
-        share = 100 * sum(ours) / 1000 / row[0]
+        share = 100 * sum(ours.values()) / 1000 / row[0]
         ok = 90 <= share <= 100.5 and (last is None or abs(share - last) < 1.5)
         c.add(ok, f"{period_of(n)}: {len(ours)} banks hold {share:.1f}%")
         last = share
