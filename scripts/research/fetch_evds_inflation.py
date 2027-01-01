@@ -21,8 +21,8 @@ import requests
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from src.scrapers import evds_client as evds  # noqa: E402
 
-GROUP_NAME = re.compile(r"[öo]zel kapsaml|t[üu]ket[iı]c[iı] f[iı]yat endeks|katılımcıları anket|yurt içi üretici", re.I)
-SERIES_GROUPS = ("bie_pkauo", "bie_tukfiyagrlk", "bie_yuiufe", "bie_tukfiyarnd")
+GROUP_NAME = re.compile(r"altın|petrol|[öo]zel kapsaml|t[üu]ket[iı]c[iı] f[iı]yat endeks|katılımcıları anket|yurt içi üretici", re.I)
+SERIES_GROUPS = ("bie_mkaltytl", "bie_pkauo", "bie_tukfiyagrlk", "bie_yuiufe", "bie_tukfiyarnd")
 CPI_OLD = [f"TP.FG.J{i:02d}" for i in range(1, 13)]
 CPI_NEW = [f"TP.TUKFIY2025.{i:02d}" for i in range(1, 14)]
 SPECIAL = [f"TP.FE25.OKTG{i:02d}" for i in range(1, 30)]
@@ -35,6 +35,7 @@ DAILY = {
     "TP.PY.P02.1H": evds.FREQ_WORKDAY,
     "TP.PY.P01.ON": evds.FREQ_WORKDAY,
     "TP.PY.P02.ON": evds.FREQ_WORKDAY,
+    "TP.BRENTPETROL.EUBP": evds.FREQ_WORKDAY,
 }
 WEEKLY = ["TP.TRY.MT06", "TP.KTFTUK", "TP.KTF17"]
 MONTHLY = [
@@ -42,6 +43,7 @@ MONTHLY = [
     "TP.DT.IT.FIY.D01.2010", "TP.TSANAYMT2021.BCD",
     "TP.GENENDEKS.T1",
     # Domestic PPI: the TP.TUFE1YI.* family answers 400 since Dec 2026.
+    "TP.MK.KUL.YTL",  # gold bullion, TL/gr
     "TP.YURTICIUFE.BE36", "TP.YURTICIUFE.C", "TP.YURTICIUFE.C10", "TP.YURTICIUFE.D",
 ]
 
@@ -96,6 +98,7 @@ def main() -> int:
 
     def one(job):
         code, freq = job
+        name = f"{code}@D" if code in MONTHLY and freq == evds.FREQ_WORKDAY else code
         err = "empty"
         for start in (a.start, "2005-01-01", "2010-01-01"):
             try:
@@ -105,7 +108,7 @@ def main() -> int:
                     df = evds.fetch_series(code, start, end, freq, cache=False)
                 df = df.dropna(subset=["value"])
                 if not df.empty:
-                    return df.assign(code=code)
+                    return df.assign(code=name)
             except Exception as ex:
                 err = str(ex)[:60]
             time.sleep(0.3)

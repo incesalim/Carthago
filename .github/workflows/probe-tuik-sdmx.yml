@@ -78,5 +78,4 @@ jobs:
           START: ${{ inputs.start }}
           MAX_SERIES: ${{ inputs.max_series }}
         run: |
-          python scripts/probe_tuik_sdmx.py \
-            --flows "$FLOWS" --evds "$EVDS" --start "$START" --max-series "$MAX_SERIES"
+          python -u scripts/research/fetch_evds_inflation.py --out /tmp/evds_out --emit
