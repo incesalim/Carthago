@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup as draw } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { ReadReport, ReportStatus } from "@/app/lib/report-dataset";
+import { ListChoice, listOf } from "./CoverageLists";
 import ReportTables, { ReportDetail, ReportGrid } from "./ReportTables";
 
 const base: ReadReport = {
@@ -45,5 +46,18 @@ describe("report tables", () => {
     const html = renderToStaticMarkup(<ReportDetail report={reports[4]} tables={tables} />);
     expect(html).toContain("Not read: scanned paper");
     expect(html).not.toContain("figures");
+  });
+});
+
+describe("the two lists of the coverage page", () => {
+  it("opens on the report tables, and on the site's data for a link that names it or one of its lanes", () => {
+    expect(listOf(new URLSearchParams(""))).toBe("reports");
+    expect(listOf(new URLSearchParams("list=site"))).toBe("site");
+    expect(listOf(new URLSearchParams("lane=capital"))).toBe("site");
+    expect(listOf(new URLSearchParams("list=reports&lane=capital"))).toBe("reports");
+  });
+  it("says under each choice what the list stands on", () => {
+    expect(renderToStaticMarkup(<ListChoice list="reports" onChange={none} />)).toContain("the site does not show it yet");
+    expect(renderToStaticMarkup(<ListChoice list="site" onChange={none} />)).toContain("The database behind the bank pages");
   });
 });

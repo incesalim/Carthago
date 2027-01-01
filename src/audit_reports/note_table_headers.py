@@ -49,6 +49,54 @@ def unglued(text: str) -> str:
     return re.sub(r"(?<=[a-zçğıöşü]{2})(?=[A-ZÇĞİÖŞÜ][a-zçğıöşü])", " ", text)
 
 
+_THOUSANDS = r"[(-]?\d{1,3}(?:\.\d{3})*"
+BROKEN = re.compile(rf"({_THOUSANDS})(\. | \.)(\d{{3}}(?:\.\d{{3}})*\)?)")
+
+
+def figure(m: re.Match) -> float:
+    """The number whose halves BROKEN found."""
+    return (-1 if m[1][0] in "(-" else 1) * float(re.sub(r"\D", "", m[1] + m[3]))
+
+
+_MIXED = re.compile(r"\(?-?\d{1,3}(?:[.,]{1,2}\d{3})+\)?")
+
+
+def odd_marks(text: str) -> float | None:
+    """"3.872,238", "(33.,639)", "158..727": amounts whose marks the bank mixed or printed twice. None for any other number."""
+    if not _MIXED.fullmatch(text) or not ({".", ","} <= set(text) and len(re.findall(r"\d{3}(?!\d)", text)) > 1 or re.search(r"[.,]{2}", text)):
+        return None
+    return (-1 if text[0] in "(-" else 1) * float(re.sub(r"\D", "", text))
+
+
+_GLUED_PAIR = re.compile(r"(\(?\d{1,3}(?:([.,])\d{3})+\)?)(\(?\d{1,3}(?:\2\d{3})+\)?)")
+
+
+def parted(word: tuple) -> tuple[tuple, tuple] | None:
+    """The two figures of a word like "304.009.803120.914.499", each with its share of the width."""
+    left, right, text = word[:3]
+    m = _GLUED_PAIR.fullmatch(text)
+    if not m:
+        return None
+    cut = left + (right - left) * len(m[1]) / len(text)
+    return (left, cut, m[1]), (cut, right, m[3])
+
+
+def mended(words: list[tuple]) -> list[tuple]:
+    """"88. 459", "7 .322.171": a blank printed inside a number; its two halves (left, right, text) become one word.
+
+    The first word of a line stays as it is: "1. 100" may be a row's own number.
+    """
+    out: list[tuple] = []
+    for w in sorted(words):
+        a = out[-1] if len(out) > 1 else None
+        m = a and -0.5 <= w[0] - a[1] < 3.5 and BROKEN.fullmatch(f"{a[2]} {w[2]}")
+        if m:
+            out[-1] = (a[0], w[1], f"{m[1]}.{m[3]}")
+        else:
+            out.append(w)
+    return out
+
+
 @functools.lru_cache(None)
 def toks(s):
     """Word stems of a row name or heading; outline numbers and filler words dropped."""
@@ -160,6 +208,20 @@ def currency(t):
 # "Geçmiş Dönem" as a heading; not "Denetimden Geçmiş / Dönem", not "Geçmiş Dönem Kârı",
 # nor the names of two columns of the equity statement side by side, "Geçmiş Dönem | Dönem Net"
 PAST = re.compile(r"(?<!denetimden )\bgecmis donem\b(?!\W*((donem\W+)?net\b|kar|zarar))")
+
+
+DATE = re.compile(rf"(?<!\d)(\d{{1,2}})(?:[./\s]+(\d{{1,2}})[./\s]+|\W*({'|'.join(MON)})[./\s]*)(20\d\d)(?!\d)")
+
+
+def years_before(lines: dict[int, str]) -> set[int]:
+    """Lines "Cari Dönem Sonu: 31 Aralık 2024" on a page that says the same of 2025: the prior period's table (AKBNK)."""
+    ends: dict[int, int] = {}
+    for k, text in lines.items():
+        text = low(text)
+        years = {int(when[3]) for when in DATE.findall(text) if int(when[0]) > 1}
+        if len(text.split()) < 9 and re.match(r"cari donem\b", text) and len(years) == 1:
+            ends[k] = min(years)
+    return {k for k, year in ends.items() if any(j < k and other == year + 1 for j, other in ends.items())}
 
 
 def periodof(t, end):
@@ -281,7 +343,7 @@ def amounts_follow(toksx) -> bool:
     order = sorted(toksx)
     first = 1 + max((i for i, t in enumerate(order) if re.search(r"[^\W\d_]", t[2])), default=len(order))
     while first < len(order) - 1 and (
-        re.fullmatch(r"20\d\d|\([*\-–]+\)|\*+|\(\d{1,2}(\.\d{1,2})+\.?\)", order[first][2])
+        re.fullmatch(r"20\d\d|\([*+/\-–]+\)|\*+|\(\d{1,2}(\.\d{1,2})+\.?\)", order[first][2])
         or len(order) - first > 2
         and (re.fullmatch(r"%\d{1,3}", order[first][2]) or re.fullmatch(r"\(\d{1,2}\)", order[first][2]) and order[first][0] - order[first - 1][1] < 8)
     ):
@@ -306,7 +368,7 @@ def headerlike(toksx):
     w = [low(t) for _, _, t in toksx]
     if not w or sum(x in DASH for x in w) >= 2 and not re.search(r"\b20\d\d\b", " ".join(w)):
         return False
-    if amounts_follow(toksx):
+    if amounts_follow(toksx) or len(w) > 2 and w[-1] in DASH and re.fullmatch(r"\d(\.\d{1,2})+\.?", w[0]):  # "2.9 Diğer  -" (DUNYAK)
         return False
     al = [x for x in w if re.search("[a-z]", x)]
     num = [x for x in w if re.fullmatch(r"[\d.,/()\-*%]+", x)]

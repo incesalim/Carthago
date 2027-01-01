@@ -16,7 +16,7 @@ from src.audit_reports import note_table_grid as G
 from src.audit_reports import note_table_validator as V
 from src.audit_reports import note_tables as N
 from src.audit_reports.note_table_gaps import fill_gaps
-from src.audit_reports.note_table_headers import unglued
+from src.audit_reports.note_table_headers import mended, unglued, years_before
 
 
 NAMES = ["Yurt içi", "Avrupa Birliği", "1 yıldan az", "Toplam"]
@@ -234,3 +234,65 @@ def test_a_table_whose_total_holds_is_left_alone():
     results[0]["cells"] |= {(3, 1): 8000.0, (3, 2): 900.0}
     assert fill_gaps(T, pages, results, RULES) == []
     assert N.READER_VERSION != "note-tables-12"
+
+
+# ---------------------------------------------------------------- numbers and names broken on the page
+@pytest.mark.parametrize(
+    "texts, whole",
+    [
+        (["88.", "459"], 88459.0),  # KLNMA 2021Q3, deferred tax asset
+        (["(7", ".322.171)"], -7322171.0),  # AKBNK 2023Q4
+        (["17.990", "459"], None),  # two figures
+        (["88.", "45"], None),
+    ],
+)
+def test_a_blank_inside_a_number_makes_no_two_figures(texts, whole):
+    words = [(50.0, 80.0, "Vergi"), (100.0, 110.0, texts[0]), (112.0, 125.0, texts[1])]
+    cells = [(2, 100.0, 110.0, 88.0), (3, 112.0, 125.0, 459.0)]
+    G._mend(cells, list(texts))
+    assert len(mended(words)) == (3 if whole is None else 2)
+    assert cells == ([(3, 100.0, 125.0, whole)] if whole else [(2, 100.0, 110.0, 88.0), (3, 112.0, 125.0, 459.0)])
+
+
+def test_a_number_kept_as_text_counts_once():
+    """AKBNK 2023Q4: the capture took "7 .322.171" as text, and its "7" once more on its own."""
+    cells = [(0, 290.0, 327.0, 7322171.0), (None, 519.3, 523.9, 7.0), (3, 519.3, 558.6, "7 .322.171")]
+    G._mend(cells, ["7.322.171", "7", "7 .322.171"])
+    assert cells == [(0, 290.0, 327.0, 7322171.0), (3, 519.3, 558.6, 7322171.0)]
+
+
+def test_the_number_of_a_row_is_no_half_of_a_figure():
+    assert len(mended([(50.0, 56.0, "1."), (58.0, 70.0, "100"), (90.0, 99.0, "250")])) == 3
+
+
+def test_the_last_word_of_a_name_goes_to_the_row_above():
+    """ODEA 2021Q2, equity: "2.2 Etkisi" stood before "III. Yeni Bakiye", and the row was nobody's."""
+    def line(text, name, row):
+        return (text, name, 1, row)
+
+    lines = {
+        1: line("2.1 Hataların Düzeltilmesinin Etkisi - -", "2.1 Hataların Düzeltilmesinin Etkisi", 1),
+        2: line("Muhasebe Politikasında Yapılan Değişikliklerin - -", "Muhasebe Politikasında Yapılan Değişikliklerin", 2),
+        3: line("2.2 Etkisi", "2.2 Etkisi", 3),
+        4: line("III. Yeni Bakiye (I+II) 3.288 (2.198)", "III. Yeni Bakiye (I+II)", 3),
+    }
+    assert G._logical_rows(lines, {}, 1, 1, 4)["r", 3] == [4]
+    lines[2] = line("2.2 Muhasebe Politikasında Yapılan - -", "2.2 Muhasebe Politikasında Yapılan", 2)  # a whole row: nothing moves
+    assert all(3 not in v for k, v in G._logical_rows(lines, {}, 1, 1, 4).items() if k == ("r", 2))
+
+
+def test_the_same_table_of_the_year_before_is_the_prior_one():
+    """AKBNK 2023Q4, fixed assets: "Cari Dönem Sonu: 31 Aralık 2022" heads the second table of the page."""
+    lines = {1: "Cari Dönem Sonu: 31 Aralık 2023", 9: "Cari Dönem Sonu: 31 Aralık 2022"}
+    assert years_before(lines) == {9}
+    assert years_before({9: lines[9]}) == set()  # alone, the year may be the bank's slip
+
+
+def test_the_number_of_a_note_beside_half_a_name_is_no_figure(tmp_path):
+    """YKBNK 2020Q4: "III. SATIŞ AMAÇLI ... İLİŞKİN 1.15" over "DURAN VARLIKLAR (Net) 709.869 -"."""
+    printed = []
+    for n, name in enumerate(["Maddi duran varliklar", "Maddi olmayan varliklar", "Cari vergi varligi"]):
+        printed += [(50, 100 + 14 * n, name), (280, 100 + 14 * n, f"1.1{n + 3}"), (350, 100 + 14 * n, "4.474.095"), (430, 100 + 14 * n, "4.474.095")]
+    printed += [(50, 142, "Satis amacli elde tutulan"), (280, 142, "1.16"), (50, 150, "Duran varliklar (Net)"), (350, 150, "709.869"), (430, 150, "709.869")]
+    lines = write(tmp_path / "note.pdf", *printed)(1).lines
+    assert [line["data"] for line in lines] == [True, True, True, False, True]

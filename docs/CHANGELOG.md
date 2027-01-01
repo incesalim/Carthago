@@ -6,6 +6,32 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2027-01-02 — Statement and footnote dataset: main rows nobody had read, misprinted figures
+
+The third published run left 219 of about 13,000 main statements with a doubtful figure. All were compared with their pages, and the comparison showed a second
+kind of error that no check saw: a row that was never read leaves nothing to doubt.
+
+- **Main rows that were missing**: the total of the balance sheet in `AKBNK`'s 2026 reports (its name runs off the page), `ANADOLU` 2020, `EXIM`, `VAKIFK` and the consolidated `TSKB` reports
+  ("PASİF TOPLAMI"); `ING` 2025Q4 "II. İTFA EDİLMİŞ MALİYETİ …"; lease liabilities of `TFKB` 2025Q4; names over three lines whose middle one the capture leaves out (`EMLAK` 1.2, 1.3, 16.3 and 16.4,
+  `TSKB`); "1.1.9 Diğer (5.VI.3)" in `ICBCT`'s cash flow; rows called only "Diğer" with one dash.
+- **Main rows that stood elsewhere**: `TEB` 2025Q2's net profit (row 25.1 stood in its place), lease liabilities under factoring (`DUNYAK` 2025Q2, 2026Q1) and derivatives one or two rows too high (`VAKIFK`
+  2021Q4 to 2022Q4), the capital increase of `VAKBN` 2021Q2, `ODEA` 2021Q2's "III. Yeni Bakiye", and `ICBCT` 2020Q1's net profit, which the bank numbers like the row before it.
+- **Misprinted figures** are read as the amounts they are: a bracket never closed ("(23,476") is a minus, mixed or doubled marks ("3.872,238", "(33.,639)") are whole numbers, two figures printed without a
+  blank ("304.009.803120.914.499") are two, a blank inside a figure ("88. 459") is none. In a sentence, in earnings per share and in ratios nothing changes.
+- **New check in the status of every report** (`note_table_status.py`, `lost`): a row of a main statement that 95% of the reports of its group have and this one lacks puts it in the state `check`, on
+  `/admin/coverage` too. A row the bank names and leaves empty keeps its name in `report_row_labels` and has no figure. The log of a run also lists the rows a bank never has.
+- **The prior year's table of `AKBNK`'s year-end reports** (fixed assets, headed "Cari Dönem Sonu: 31 Aralık 2022") is the prior period's now.
+- **Twelve more tables corrected or confirmed by hand**, each with its reason in `note_table_review.json`.
+- **Ratios stay ratios.** The rule for a figure with the other mark ("18.771" in a report that writes "7,865") takes it for an amount only where the line or the lines beside it speak of no ratio, no
+  percentage and no earnings per share. Three decimals in a column that prints them throughout (`TEB`'s shareholders, in TL) stay decimals.
+- **Compared figure by figure** before it went out: 789 reports read with the published code and with this one, 2.9 million figures. 399 figures on the pages differ: 205 thousands marks, 56 lost minus signs,
+  62 note numbers and 1 half figure that were no amounts, 29 row codes of rows read for the first time, 20 glued pairs, 11 broken figures, 15 figures never read before. Every new figure stands on its
+  printed page. The comparison also found what the new rules had first made worse (`TEB`, `EXIM`, `AKTIF`, `ZIRAAT`, `ISCTR`, `TSKB`, `GARAN`, headings joined to the row below them); all of it was put right.
+- **Every run is compared with the one before it** (`note_table_changes.py`): reports added and gone, figures no longer read or read for the first time, changed signs and marks, and every changed figure of
+  a main statement, in the log of the merge step.
+- **`/admin/coverage` shows one list at a time**: "All report tables (since 2020)" or "Data used on the site (since 2022)", with a sentence on what each is (`CoverageLists.tsx`, `?list=site`).
+- Output version `note-tables-14`.
+
 ### 2027-01-01 — Statement and footnote dataset: lost rows come back, doubts about dashes go
 
 The totals that did not hold were followed to their pages. Behind most of them stood a row the reader had lost:
