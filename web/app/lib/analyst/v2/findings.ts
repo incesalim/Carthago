@@ -89,6 +89,9 @@ export function findingProblems(f: unknown): string[] {
         problems.push(`claim[${i}] cites no evidence`);
       }
       if (c.claim_kind === "comparison" && !c.comparison) problems.push(`claim[${i}] comparison missing`);
+      if (c.claim_kind === "comparison" && c.comparison && !["gt", "ge", "lt", "le", "eq"].includes(c.comparison.op as string)) {
+        problems.push(`claim[${i}] comparison.op '${String(c.comparison.op)}' is not one of gt | ge | lt | le | eq — for a movement over time use claim_kind "change" with from_period, from_value, to_value and delta`);
+      }
       if (c.claim_kind === "change" && !c.change) problems.push(`claim[${i}] change missing`);
       if ((c.claim_kind === "value" || c.claim_kind === "comparison") && typeof c.value !== "number") {
         problems.push(`claim[${i}] needs a numeric value`);
@@ -118,6 +121,10 @@ export const FINDING_SCHEMA_PROMPT = `A FINDING is a JSON object:
     { "claim_id": "F1.c2", "claim_kind": "comparison",
       "subject": {"bank":"...","period":"...","kind":"...","metric":"npl_ratio_pct"},
       "value": 3.49, "comparison": {"op":"gt","rhs_value":2.47},
+      "evidence_ids": ["E5d6e7f8"] },
+    { "claim_id": "F1.c3", "claim_kind": "change",
+      "subject": {"bank":"...","period":"<the later period>","kind":"...","metric":"npl_ratio"},
+      "change": {"from_period":"2026Q2","from_value":3.10,"to_value":3.49,"delta":0.39},
       "evidence_ids": ["E5d6e7f8"] }
   ],
   "counterevidence": [{"evidence_ids":["E..."],"note":"what argued against this and why it lost"}],
@@ -126,6 +133,7 @@ export const FINDING_SCHEMA_PROMPT = `A FINDING is a JSON object:
   "source_pages": [12, 13]
 }
 Rules: observed_fact = directly in evidence; interpretation = your reading (say so);
-scenario = forward-looking, ONLY with assumptions in caveats. Causal language
-("driven by", "because") requires a reconciliation or derivation claim connecting
+scenario = forward-looking, ONLY with assumptions in caveats. A comparison sets
+two levels side by side (op: gt | ge | lt | le | eq); a movement over time is a
+"change" claim. Causal language ("driven by", "because") requires a reconciliation or derivation claim connecting
 the two sides. Never present an interpretation as a fact.`;

@@ -88,7 +88,7 @@ analytical rows.
 | Workflow | What it produces |
 |---|---|
 | `analyst-daily.yml` | Deterministic detectors → signals + memos; D1 push gated on its `push` input (off by default) |
-| `analyst-research.yml` | Analyst V2 agentic discovery over typed read-only tools; artifact-only |
+| `analyst-research.yml` | Builds the analyst's base, then Analyst V2 agentic discovery over typed read-only tools; artifact-only |
 
 ## Infrastructure
 

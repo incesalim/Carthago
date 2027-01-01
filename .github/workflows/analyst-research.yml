@@ -37,6 +37,10 @@ on:
         description: "Run only the deterministic scout (no LLM)."
         type: boolean
         default: false
+      base_only:
+        description: "Only build the analyst's base over every bank and quarter and print its checks (no LLM)."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -83,7 +87,9 @@ jobs:
               ("state/bddk_data.db.gz", "data/bddk_data.db", False),
               ("state/analyst.db.gz", "data/analyst.db", False),
               # footnote tables + per-filing verdicts (build-analyst-tables.yml)
-              ("state/analyst/bank_audit_tables.db.gz", "data/bank_audit_tables.db", False)):
+              ("state/analyst/bank_audit_tables.db.gz", "data/bank_audit_tables.db", False),
+              # every statement and footnote table (build-report-dataset.yml)
+              ("state/report-tables/bank_report_tables.db.gz", "data/bank_report_tables.db", False)):
               gz = pathlib.Path(dest + ".gz")
               db = pathlib.Path(dest)
               gz.parent.mkdir(parents=True, exist_ok=True)
@@ -98,10 +104,23 @@ jobs:
               print(f"{key} → {db} ({db.stat().st_size/1e6:.1f} MB)")
           PY
 
+      - name: Build the analyst's base (ratios, positions, bridges) and check it
+        # docs/ANALYST_BASE.md. Stays on this machine: no D1, no R2 write, and
+        # not in the artifact, which is public.
+        env:
+          BASE_ONLY: ${{ inputs.base_only }}
+        run: |
+          [ -f data/bank_report_tables.db ] || { echo "no report tables: the run goes on without the base"; exit 0; }
+          full=(); [ "$BASE_ONLY" = "true" ] && full=(--planted 400 --misses 25)
+          python scripts/analyst/build_base.py --tables data/bank_report_tables.db --out data/analyst_base.db \
+            --production data/bank_audit.db --bulletin data/bddk_data.db "${full[@]}"
+
       - name: Refresh detector signals (leads for the researcher)
+        if: ${{ !inputs.base_only }}
         run: python scripts/analyst/detect.py --db data/bank_audit.db --stage
 
       - name: Prepare filing text (per-page PDF extract for the source tools)
+        if: ${{ !inputs.base_only }}
         env:
           BANKS: ${{ inputs.banks }}
           PERIOD: ${{ inputs.period }}
@@ -118,6 +137,7 @@ jobs:
           done
 
       - name: Setup Node
+        if: ${{ !inputs.base_only }}
         uses: actions/setup-node@v7
         with:
           node-version: "24"
@@ -125,10 +145,12 @@ jobs:
           cache-dependency-path: web/package-lock.json
 
       - name: Install web deps
+        if: ${{ !inputs.base_only }}
         working-directory: web
         run: npm ci
 
       - name: Research
+        if: ${{ !inputs.base_only }}
         working-directory: web
         env:
           OPEN_ROUTER_API: ${{ secrets.OPEN_ROUTER_API }}
@@ -150,7 +172,7 @@ jobs:
           done
 
       - name: Upload research artifacts
-        if: always()
+        if: ${{ always() && !inputs.base_only }}
         uses: actions/upload-artifact@v4
         with:
           name: research-${{ inputs.period }}-${{ github.run_id }}
