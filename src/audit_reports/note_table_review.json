@@ -1,11 +1,15 @@
 {
+ "ANADOLU_2020Q4_u": [
+  {"table": "stmt-liabilities", "page": 14, "seen": [123, 176256871.31], "why": "the bank mixed its marks: \"17.859,889\" and \"(88.416)\" stand for full amounts", "cells": [[55, 2, 17859889], [50, 4, -88416]]}
+ ],
  "DUNYAK_2020Q2_u": [
   {"table": "form-18", "page": 40, "seen": [6, 3549.58], "why": "read right; Adabank printed the averages with their decimals (\"163.79\")", "as_printed": true}
  ],
  "DUNYAK_2021Q4_u": [
   {"table": "form-15", "page": 49, "seen": [13, 58242.29], "why": "read right; Adabank printed the averages with their decimals (\"294,39\")", "as_printed": true},
   {"table": "form-16", "page": 49, "seen": [6, 4936.76], "why": "read right; Adabank printed the averages with their decimals (\"294,39\")", "as_printed": true},
-  {"table": "form-17", "page": 50, "seen": [13, 103257.22], "why": "read right; Adabank printed the averages with their decimals (\"294,39\")", "as_printed": true}
+  {"table": "form-17", "page": 50, "seen": [13, 103257.22], "why": "read right; Adabank printed the averages with their decimals (\"294,39\")", "as_printed": true},
+  {"table": "stmt-equity", "page": 16, "seen": [23, 492400.0], "why": "printed \"(525\" without its second bracket", "cells": [[48, 15, -525]]}
  ],
  "DUNYAK_2024Q2_u": [
   {"table": "ek-518", "page": 61, "seen": [8, 4595342.0], "why": "read right; \"30 Haziran / 2024\" is broken over two lines under a heading of two columns", "as_printed": true},
@@ -29,6 +33,9 @@
  "EXIM_2023Q2_u": [
   {"table": "ek-49", "page": 57, "seen": [43, 1967391848.32], "why": "the first row was missed, and the bank lost the last digit of a total (\"381.559.77\"; its rows add up to 381,559,777)", "cells": [[0, 1, 29167864], [0, 2, 1241381], [0, 3, 24384027], [0, 4, 0], [0, 5, 18992394], [0, 6, 77.89], [1, 1, 0], [1, 2, 0], [1, 3, 0], [1, 4, 0], [1, 5, 0], [1, 6, 0], [17, 3, 381559777]], "as_printed": true}
  ],
+ "ICBCT_2020Q2_u": [
+  {"table": "form-15", "page": 42, "seen": [60, 119479028.0], "why": "the headings of the four columns are broken over lines and were matched in the wrong order", "columns": {"2": 1, "4": 2, "3": 3, "1": 4}}
+ ],
  "ICBCT_2022Q4_c": [
   {"table": "form-10", "page": 50, "seen": [83, 627929089.0], "why": "the euro column is printed lower than the others, and the signs stand apart; every total adds up", "cells": [[249, 1, 303098], [249, 2, 11229187], [249, 3, 7027], [249, 4, 11539312], [250, 1, 493454], [250, 2, 1145904], [250, 3, 31610], [250, 4, 1670968], [251, 1, 34160], [251, 2, 0], [251, 3, 0], [251, 4, 34160], [253, 1, 6152919], [253, 2, 547964], [253, 3, 1002476], [253, 4, 7703359], [254, 1, 10922238], [254, 2, 13063691], [254, 3, 698], [254, 4, 23986627], [260, 1, 761], [260, 2, 5494], [260, 3, 128], [260, 4, 6383], [274, 1, 7081705], [274, 2, -3736134], [274, 3, -1401544], [274, 4, 1944027], [275, 1, -6743612], [275, 2, 4998781], [275, 3, 1413414], [275, 4, -331417], [276, 1, 2559643], [276, 2, 9452478], [276, 3, 1976631], [276, 4, 13988752], [277, 1, 9303255], [277, 2, 4453697], [277, 3, 563217], [277, 4, 14320169], [278, 1, 3014748], [278, 2, 9313304], [278, 3, 25793], [278, 4, 12353845]]}
  ],
@@ -44,5 +51,11 @@
  ],
  "KUVEYT_2026Q1_c": [
   {"table": "form-21", "page": 46, "seen": [64, 10292337784.09], "why": "read right; the bank typed \"Cari Dönem\" over the table of 31 December 2025: its ratio is the %135,09 listed above it", "as_printed": true}
+ ],
+ "TAKAS_2021Q3_u": [
+  {"table": "stmt-cash", "page": 19, "seen": [60, 161459461.0], "why": "the bank still prints \"Alım Satım Amaçlı\" as row 1.2.1, so the numbers of the next six rows are one higher than in the form", "rows": {"21": null, "22": 21, "23": 22, "24": 23, "25": 24, "26": 25, "27": 26}, "as_printed": true}
+ ],
+ "TSKB_2023Q2_c": [
+  {"table": "stmt-liabilities", "page": 12, "seen": [155, 747142974.0], "why": "printed \"( 110.945)\": a loss, as in the TL column", "cells": [[52, 4, -110945]]}
  ]
 }

@@ -268,11 +268,14 @@ def _numbered_heading_lines(rows: dict, lines: dict, words: dict) -> set[int]:
     return lead
 
 
+_OUTLINE_ONLY = re.compile(r"\W*[IVXL]+\W*")  # "XVIII.": five letters, and no name
+
+
 def _label(kind: str, lns: list[int], page: int, lines: dict, words: dict, cells: dict) -> str:
     label = " ".join(lines[ln][1] or (lines[ln][0] if kind in "iu" else "") for ln in lns).strip()
     if kind in "iu":  # a title in two columns: "e.      Riskten korunma amaçlı türev finansal borçlar"
         return label if _letters(label) > 3 else " ".join(lines[ln][0] for ln in lns).strip()
-    if _letters(label) > 3 or lns[0] not in words:
+    if _letters(label) > 3 and not _OUTLINE_ONLY.fullmatch(label) or lns[0] not in words:
         return label
     # The capture kept only the outline code: take the words left of the first figure.
     edge = min(
@@ -280,7 +283,7 @@ def _label(kind: str, lns: list[int], page: int, lines: dict, words: dict, cells
             x0
             for ln in lns
             for col, x0, _, v in cells[page, ln]
-            if col is not None and x0 is not None and _is_number(v)
+            if col is not None and x0 is not None and (_is_number(v) or v in DASH)
         ),
         default=0,
     )

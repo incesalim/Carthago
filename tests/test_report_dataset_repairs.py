@@ -607,3 +607,11 @@ def test_a_row_whose_last_word_was_lost_takes_the_one_empty_place():
 
     assert settled("4.3 Ulaştırma Ve") == 768121.0
     assert settled("4.3 Enerji ve") is None
+
+
+@pytest.mark.parametrize("value", [44979.0, "-"])
+def test_a_long_roman_number_is_no_name(value):
+    """EMLAK 2020Q4: of "XVIII. SÜRDÜRÜLEN FAALİYETLER …" the capture kept "XVIII.", and the prior year went to the rows of these numbers."""
+    printed = [(62, 79, "XVIII."), (95, 144, "SÜRDÜRÜLEN"), (150, 194, "FAALİYETLER"), (500, 534, "44.979")]
+    line = {5: ("XVIII. SÜRDÜRÜLEN FAALİYETLER 44.979", "XVIII.", "b", None)}
+    assert G._label("b", [5], 1, line, {5: printed}, {(1, 5): [(2, 500, 534, value)]}) == "XVIII. SÜRDÜRÜLEN FAALİYETLER"
