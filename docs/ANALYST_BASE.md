@@ -21,8 +21,23 @@ one R2 read before the analyst starts. No D1, no KV, no R2 write, no model. The 
 | Measures | 138 ratios in eight themes, written once as formulas: `400 * q(nii) / avg(...)`. `q` is one quarter, `ttm` four, `avg` the mean of two quarter ends, `avg5` of five. Each says what it does **not** tell. | `measures.py`, `evaluate.py` |
 | Positions | Each ratio against all banks, against the closest peers (large deposit, smaller deposit, participation, development) and against the bank's own past; sector-wide or not; a score for how unusual it is; a sentence written by code. Banks are also added up first and then divided, over the banks that print every input. | `position.py`, `peers.py` |
 | Bridges | The change of eight figures split into parts that add up to it: net profit by line, net interest income by volume and rate, ROE, CET1 ratio, NPL ratio and stock, assets, funding. What the parts leave open is a step of its own. | `bridges.py` |
+| Topics | What the quarter was about: fourteen possible topics, ranked by what each did to return on equity or capital. | `agenda.py` |
 
 The themes are profitability, yields, asset quality, loan book, economic sectors, funding, liquidity and market risk, capital.
+
+## Topics of the quarter
+
+The same rule ranks the topics of every report, so that the analyst starts from the same ones in every run.
+
+- **Effect.** The steps of the ROE bridge give margin, fees, trading, other income, expected loss charge, other provisions, operating cost, tax and the rest in points of annualised ROE;
+  capital is the change of the CET1 ratio; bad loans and watch-list (stage 2) loans have scales of their own, because they hurt profit only later. Each is measured over a quarter and over a year, and the larger one counts.
+- **Own part.** Of each effect, the part beyond the median bank's. A move every bank shared still counts at half its size: it is a story, but a sector one.
+- **Scale.** Divided by what is a large swing for that topic among the bank's peers (the 75th percentile over all quarters). A score of 1 is a large swing.
+- **One story, once.** When margin and trading offset each other (swap cost moving between the two lines), they are told as one topic under the larger one. Tax counts only beyond the 30% that follows from the profit itself.
+- **Must.** The first three with a score of at least 1. Of 1,208 reports (solo and consolidated counted apart) some 160 have none: an ordinary quarter.
+
+Capital figures the dataset withholds are taken from the production table for the ranking, marked `read` (832 figures).
+`build_base.py --agenda topics.csv` writes the whole ranking.
 
 ## What a figure is worth
 

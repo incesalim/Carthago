@@ -107,6 +107,10 @@ describe("context registry window", () => {
   });
 
   it("filters by affects", () => {
+    // The regime in force when the quarter ended, not one that ended inside the window.
+    expect(contextForPeriod(REAL_REGISTRY, "2025Q1").regime?.id).toBe("rejim-2024-12-kontrollu-gevseme");
+    expect(contextForPeriod(REAL_REGISTRY, "2023Q2").regime?.id).toBe("rejim-2023-06-normallesme");
+    expect(contextForPeriod(REAL_REGISTRY, "2022Q4").regime?.id).toBe("rejim-2021-03-liralasma");
     const all = contextForPeriod(REAL_REGISTRY, "2026Q1").changes.length;
     const cards = contextForPeriod(REAL_REGISTRY, "2026Q1", ["kredi_karti"]).changes;
     expect(cards.length).toBeLessThan(all);

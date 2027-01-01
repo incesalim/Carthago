@@ -12,6 +12,7 @@ the banks are added up against BDDK's sector total. See docs/ANALYST_BASE.md.
 from __future__ import annotations
 
 import argparse
+import csv
 import re
 import sqlite3
 import sys
@@ -43,6 +44,7 @@ def main() -> None:
     ap.add_argument("--bulletin", type=Path)
     ap.add_argument("--planted", type=int, default=0, help="how many errors to plant to see what the base catches")
     ap.add_argument("--misses", type=int, default=0, help="how many misses of each check to print")
+    ap.add_argument("--agenda", type=Path, help="write every bank's topics, in order of effect, to this CSV")
     args = ap.parse_args()
     started = time.time()
     con = reader(args.tables)
@@ -82,6 +84,14 @@ def main() -> None:
         without = sum(why[key].values())
         if without > 0.15 * (without + have[key]):
             print(f"  {key} {100 * have[key] / (without + have[key]):.0f}%: " + "; ".join(f"{r} ({c})" for r, c in why[key].most_common(3)))
+    topics = reader(args.out)
+    must = Counter(c for (c,) in topics.execute("SELECT sum(must) FROM base_agenda GROUP BY bank_ticker, period, kind"))
+    print("agenda: reports by number of topics that must be answered for: " + ", ".join(f"{k}: {v}" for k, v in sorted(must.items())))
+    if args.agenda:
+        args.agenda.parent.mkdir(parents=True, exist_ok=True)
+        with args.agenda.open("w", encoding="utf-8", newline="") as f:
+            rows = topics.execute("SELECT bank_ticker, period, kind, place, must, topic, round(score, 2), span, round(effect, 2), round(median, 2), shared, verdict FROM base_agenda WHERE place <= 8 ORDER BY 1, 3, 2, 4")
+            csv.writer(f).writerows([[c[0] for c in rows.description], *rows])
     for (kind, key, n, bank), s in positions.standings.items():
         if args.misses and "this one quarter" in s.point.note:
             print(f"  jumped: {bank} {period_of(n)} {kind} {key} {s.point.value:,.2f}")

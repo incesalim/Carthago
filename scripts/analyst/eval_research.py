@@ -1,20 +1,58 @@
-"""Score an Analyst V2 research run against the evaluation corpus.
+"""Score Analyst V2 research runs against the evaluation corpus.
 
-Reads a run's `findings_*.json` + `verification_*.json` (downloaded run
-artifacts or a local out-dir) and the corpus in `data/analyst_eval/cases.json`,
-and reports per case: verified-finding markers hit, forbidden markers, the
-verifier's own summary metrics, and the abstention verdict. Stdlib only.
+Reads what one or more runs of a case wrote (`run1/`, `run2/`, ... or a flat
+folder) and the corpus in `data/analyst_eval/cases.json`. Per run: markers,
+topics, the verifier's own counts. Across runs of the same case: whether each
+one led with the same topic. Stdlib only. The details go to `--out`, which the
+workflow encrypts; the console shows verdicts and counts.
 
-    python scripts/analyst/eval_research.py --dir data/research
-    python scripts/analyst/eval_research.py --dir path/to/downloaded/artifacts --case albrk_equity_discovery
+    python scripts/analyst/eval_research.py --dir data/research --case albrk_equity_discovery --out score.json
+    python scripts/analyst/eval_research.py --units      # the workflow's matrix, from BANKS/PERIOD/KIND/CASES
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
+import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+CASES = REPO / "data" / "analyst_eval" / "cases.json"
+
+
+def corpus() -> list[dict]:
+    return json.loads(CASES.read_text(encoding="utf-8"))["cases"]
+
+
+MOST_USD = 5  # a typing mistake must not become a bill
+
+
+def units(env) -> list[dict]:
+    """One job per case, or per bank. Everything that reaches a shell later is checked here."""
+    if env.get("BASE_ONLY") == "true":
+        return [{"name": "base", "bank": "", "period": "", "kind": "", "case": "", "usd": 0}]
+    wanted = [c.strip() for c in env.get("CASES", "").split(",") if c.strip()]
+    if wanted:
+        cases = {c["case_id"]: c for c in corpus()}
+        if unknown := [c for c in wanted if c != "all" and c not in cases]:
+            raise SystemExit(f"no such case: {', '.join(unknown)}")
+        out = [{"name": i, "case": i, **{k: c[k] for k in ("bank", "period", "kind")}} for i, c in cases.items() if "all" in wanted or i in wanted]
+    else:
+        period, kind = env.get("PERIOD", ""), env.get("KIND", "")
+        out = [{"name": f"{b}-{period}-{kind}", "bank": b, "period": period, "kind": kind, "case": ""} for b in (x.strip().upper() for x in env.get("BANKS", "").split(",")) if b]
+    for u in out:
+        if not re.fullmatch(r"[A-Z]{2,8}", u["bank"]) or not re.fullmatch(r"\d{4}Q[1-4]", u["period"]) or u["kind"] not in ("consolidated", "unconsolidated"):
+            raise SystemExit(f"bad bank, period or kind: {u}")
+    if not out:
+        raise SystemExit("nothing to research")
+    amount = (env.get("MAX_USD") or "0").strip()
+    if not re.fullmatch(r"\d+(\.\d+)?", amount) or float(amount) > MOST_USD:
+        raise SystemExit(f"max_usd must be a number from 0 to {MOST_USD}")
+    for u in out:  # what one investigation may spend
+        u["usd"] = round(float(amount) / (len(out) * int(env.get("REPEAT") or 1)), 4)
+    return out
 
 
 def fold(s: str) -> str:
@@ -58,7 +96,7 @@ def score_case(case: dict, run_dir: Path) -> dict:
         if matched:
             hits.append(f"alternative: {matched[0]}")
     for m in case.get("forbidden_markers", []):
-        if fold(m) in all_text:
+        if re.search(rf"\b{re.escape(fold(m))}\b", all_text):
             problems.append(f"FORBIDDEN marker present: {m}")
 
     for tool in case.get("required_evidence_tools", []):
@@ -78,6 +116,18 @@ def score_case(case: dict, run_dir: Path) -> dict:
         if tool not in cited:
             problems.append(f"required evidence tool not cited by a verified finding: {tool}")
 
+    topics = [f.get("topic_id") for f in verified]
+    for group in case.get("expected_topics", []):
+        if any(t in topics for t in group):
+            hits.append(f"topic: {next(t for t in topics if t in group)}")
+        else:
+            problems.append(f"no finding on any of {group}")
+
+    agenda_p = run_dir / f"agenda_{tag}.json"
+    for t in json.loads(agenda_p.read_text(encoding="utf-8"))["outcome"] if agenda_p.exists() else []:
+        if t["outcome"] in ("unanswered", "failed_checks"):
+            problems.append(f"topic of the quarter left without an answer: {t['topic']} ({t['outcome']})")
+
     abstained = not verified
     if abstained and not case.get("abstention_ok", False) and case.get("expected_markers"):
         problems.append("abstained where a material finding was expected")
@@ -85,40 +135,61 @@ def score_case(case: dict, run_dir: Path) -> dict:
         hits.append("abstention (acceptable)")
 
     summ = verification.get("summary", {})
-    for metric in ("unsupported_numeric_claims", "association_mismatches", "contradictions"):
+    for metric in ("unsupported_numeric_claims", "association_mismatches", "contradictions", "reversed_directions"):
         if summ.get(metric, 0) > 0:
             problems.append(f"verifier: {metric}={summ[metric]} (publication bar is zero)")
 
     status = "PASS" if not problems else "FAIL"
     return {
         "case_id": case["case_id"], "status": status,
+        "lead": topics[0] if topics else None, "topics": topics,
         "verified_findings": len(verified), "emitted_findings": len(findings),
         "hits": hits, "problems": problems, "verifier_summary": summ,
     }
 
 
+def score_runs(case: dict, folder: Path) -> dict:
+    """Every run of one case, and whether they tell the same main story."""
+    dirs = sorted(p for p in folder.glob("run*") if p.is_dir()) or [folder]
+    runs = [score_case(case, d) for d in dirs]
+    ran = [r for r in runs if r["status"] != "NO_RUN"]
+    leads = [r["lead"] for r in ran]
+    sets = [set(r["topics"]) for r in ran]
+    return {
+        "case_id": case["case_id"], "runs": runs, "ran": len(ran), "passed": sum(r["status"] == "PASS" for r in ran),
+        "same_lead": len(set(leads)) <= 1 if ran else None,
+        "topics_in_every_run": len(set.intersection(*sets)) if sets else 0, "topics_in_any_run": len(set.union(*sets)) if sets else 0,
+    }
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--dir", default=str(REPO / "data" / "research"))
-    ap.add_argument("--case", default=None)
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--dir", type=Path, default=REPO / "data" / "research")
+    ap.add_argument("--case")
+    ap.add_argument("--out", type=Path, help="write the full scores here; without it they are printed")
+    ap.add_argument("--units", action="store_true")
     a = ap.parse_args()
-    corpus = json.loads((REPO / "data" / "analyst_eval" / "cases.json").read_text(encoding="utf-8"))
-    run_dir = Path(a.dir)
-    results = []
-    for case in corpus["cases"]:
-        if a.case and case["case_id"] != a.case:
+    if a.units:
+        print("units=" + json.dumps(units(os.environ)))
+        return 0
+    cases = [c for c in corpus() if a.case in (None, c["case_id"])]
+    if not cases:
+        print(f"no such case: {a.case}", file=sys.stderr)
+        return 2
+    scores = [score_runs(c, a.dir) for c in cases]
+    if a.out:
+        a.out.write_text(json.dumps(scores, ensure_ascii=False, indent=1), encoding="utf-8")
+    for s in scores:
+        if not s["ran"]:
+            print(f"{s['case_id']}: NO_RUN")
             continue
-        results.append(score_case(case, run_dir))
-    ran = [r for r in results if r["status"] != "NO_RUN"]
-    for r in results:
-        print(f"{r['case_id']}: {r['status']}" + (f" — {r.get('detail')}" if r.get("detail") else ""))
-        for h in r.get("hits", []):
-            print(f"    + {h}")
-        for p in r.get("problems", []):
-            print(f"    ! {p}")
-    if ran:
-        ok = sum(1 for r in ran if r["status"] == "PASS")
-        print(f"\n{ok}/{len(ran)} scored cases pass ({len(results) - len(ran)} without a run)")
+        print(f"{s['case_id']}: {s['passed']}/{s['ran']} runs pass, same lead topic: {'yes' if s['same_lead'] else 'NO'}, "
+              f"topics in every run {s['topics_in_every_run']} of {s['topics_in_any_run']}")
+        if not a.out:
+            for r in s["runs"]:
+                for mark, lines in (("+", r.get("hits", [])), ("!", r.get("problems", []))):
+                    for line in lines:
+                        print(f"    {mark} {line}")
     return 0
 
 

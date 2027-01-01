@@ -45,6 +45,8 @@ export interface Finding {
   bank: string;
   period: string;
   kind: string;
+  /** The topic of the quarter this finding answers (docs/ANALYST_V2.md), or null for the analyst's own discovery. */
+  topic_id?: string | null;
   classification: Classification;
   /** One-to-three-sentence thesis. Numbers here must appear among the
    *  finding's claim values or cited evidence. */
@@ -92,22 +94,45 @@ export function findingProblems(f: unknown): string[] {
       if (c.claim_kind === "comparison" && c.comparison && !["gt", "ge", "lt", "le", "eq"].includes(c.comparison.op as string)) {
         problems.push(`claim[${i}] comparison.op '${String(c.comparison.op)}' is not one of gt | ge | lt | le | eq — for a movement over time use claim_kind "change" with from_period, from_value, to_value and delta`);
       }
-      if (c.claim_kind === "change" && !c.change) problems.push(`claim[${i}] change missing`);
+      if (c.claim_kind === "change" && (typeof c.change?.from_value !== "number" || typeof c.change?.to_value !== "number")) {
+        problems.push(`claim[${i}] is a change and needs "change" with numeric from_value and to_value`);
+      }
       if ((c.claim_kind === "value" || c.claim_kind === "comparison") && typeof c.value !== "number") {
         problems.push(`claim[${i}] needs a numeric value`);
       }
     });
   }
+  if (o.topic_id != null && typeof o.topic_id !== "string") problems.push("topic_id must be a topic key or null");
   for (const k of ["counterevidence", "caveats", "missing", "source_pages"] as const) {
     if (o[k] != null && !Array.isArray(o[k])) problems.push(`'${k}' must be an array`);
   }
   return problems;
 }
 
+/**
+ * Settles what has only one right answer before the checks run: an evidence id
+ * copied without its last character, and the difference a change claim left out.
+ * Each of these used to cost a turn of the run.
+ */
+export function tidyFinding(f: Finding, fullId: (id: string) => string): Finding {
+  const ids = (x: string[]) => (Array.isArray(x) ? x.map((i) => fullId(String(i))) : x);
+  return {
+    ...f,
+    claims: f.claims.map((c) => ({
+      ...c,
+      evidence_ids: ids(c.evidence_ids),
+      ...(c.change && typeof c.change.delta !== "number" && typeof c.change.from_value === "number" && typeof c.change.to_value === "number"
+        ? { change: { ...c.change, delta: Number((c.change.to_value - c.change.from_value).toPrecision(12)) } } : {}),
+    })),
+    counterevidence: (f.counterevidence ?? []).map((c) => ({ ...c, evidence_ids: ids(c.evidence_ids) })),
+  };
+}
+
 /** The schema as told to the model — compact, with one worked example. */
 export const FINDING_SCHEMA_PROMPT = `A FINDING is a JSON object:
 {
   "finding_id": "F1",
+  "topic_id": "the topic key this finding answers (e.g. margin), or null for something else you found",
   "bank": "...", "period": "YYYYQN", "kind": "consolidated|unconsolidated",
   "classification": "observed_fact" | "interpretation" | "scenario",
   "thesis": "1-3 sentences. Every number here must also appear in a claim or cited evidence.",
@@ -135,5 +160,6 @@ export const FINDING_SCHEMA_PROMPT = `A FINDING is a JSON object:
 Rules: observed_fact = directly in evidence; interpretation = your reading (say so);
 scenario = forward-looking, ONLY with assumptions in caveats. A comparison sets
 two levels side by side (op: gt | ge | lt | le | eq); a movement over time is a
-"change" claim. Causal language ("driven by", "because") requires a reconciliation or derivation claim connecting
+"change" claim; a step of a bridge is a value, not a change from 0. In the thesis
+write amounts as "33.3 billion TL" and ratios as "4.51%". Causal language ("driven by", "because") requires a reconciliation or derivation claim connecting
 the two sides. Never present an interpretation as a fact.`;

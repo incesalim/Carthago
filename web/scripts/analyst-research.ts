@@ -14,7 +14,7 @@
  *   npx tsx scripts/analyst-research.ts --bank ALBRK --period 2025Q1 --kind unconsolidated --scout
  *   npx tsx scripts/analyst-research.ts --bank ALBRK --period 2025Q1 --kind unconsolidated --research --out-dir ../data/research
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -91,6 +91,14 @@ async function main(): Promise<number> {
   }
   mkdirSync(outDir, { recursive: true });
 
+  const tag = `${bank}_${period}_${kind}`;
+  // The job log of a public repository is public. What the run found goes into
+  // this file, which the workflow encrypts (scripts/analyst/seal.py); the
+  // console gets counts only.
+  const logFile = resolve(outDir, `log_${tag}.txt`);
+  writeFileSync(logFile, "", "utf-8");
+  const keep = (line: string) => appendFileSync(logFile, line + "\n", "utf-8");
+
   const db = openStaging(root);
   const ctx: ToolContext = {
     db,
@@ -104,20 +112,34 @@ async function main(): Promise<number> {
   console.log(`analyst base: ${ctx.hasBase ? "attached" : "not there — the older comparison and note tools are used"}`);
 
   const scout = await runScout(ctx);
-  const tag = `${bank}_${period}_${kind}`;
   writeFileSync(resolve(outDir, `scout_${tag}.json`), JSON.stringify(scout, null, 2), "utf-8");
   console.log(
     `scout: ${scout.total_candidates} candidates (top ${scout.candidates.length} kept) → scout_${tag}.json`,
   );
   for (const c of scout.candidates.slice(0, 10)) {
-    console.log(`  [${c.score.toFixed(1)}] ${c.source} ${c.statement ?? ""} ${c.row ?? c.metric ?? ""} — ${c.description.slice(0, 110)}`);
+    keep(`  [${c.score.toFixed(1)}] ${c.source} ${c.statement ?? ""} ${c.row ?? c.metric ?? ""} — ${c.description.slice(0, 110)}`);
   }
 
+  // The backdrop comes from public series: it may stand in the open log, and a gap in it must.
+  const { runTool } = await import("../app/lib/analyst/v2/tools");
+  const macro = await runTool(ctx, "get_regulatory_or_macro_context", {});
+  const around = await runTool(ctx, "get_context_registry", {});
+  for (const r of (macro.data as { series: { name: string; end: number | null; end_quarter_before: number | null; average: number | null }[] }).series) {
+    console.log(`macro: ${r.name}: ${r.end ?? "none"} at the end of ${period} (${r.end_quarter_before ?? "none"} a quarter before), average ${r.average ?? "none"}`);
+  }
+  const ctxData = around.data as { regime?: { title: string } | null; changes?: unknown[] } | null;
+  console.log(`context registry: regime "${ctxData?.regime?.title ?? "unknown"}", ${ctxData?.changes?.length ?? 0} changes in the window`);
+
+  // Spending is a decision of the person who pays, so it is never a default.
+  if (has("research") && !(Number(process.env.ANALYST_MAX_USD) > 0)) {
+    console.error("--research needs ANALYST_MAX_USD, the most this investigation may spend on the model");
+    return 2;
+  }
   if (has("research")) {
     const { runResearch } = await import("../app/lib/analyst/v2/loop");
     const { verifyFindings } = await import("../app/lib/analyst/v2/verifier");
     const research = await runResearch(ctx, scout, process.env as Record<string, string | undefined>);
-    const verification = verifyFindings(research.findings, ctx.log, { bank, period, kind }, { sectorGate: ctx.sectorGate, baseGate: ctx.baseGate });
+    const verification = verifyFindings(research.findings, ctx.log, { bank, period, kind }, { sectorGate: ctx.sectorGate, baseGate: ctx.baseGate, agenda: ctx.agenda });
     writeFileSync(resolve(outDir, `research_trace_${tag}.jsonl`), research.traceJsonl, "utf-8");
     // The plan is the audit trail for what the run committed to and what it
     // actually closed — a lead left open is unfinished work, and that has to
@@ -125,6 +147,7 @@ async function main(): Promise<number> {
     writeFileSync(resolve(outDir, `plan_${tag}.json`), JSON.stringify(research.plan, null, 2), "utf-8");
     writeFileSync(resolve(outDir, `hypotheses_${tag}.json`), JSON.stringify(research.hypotheses, null, 2), "utf-8");
     writeFileSync(resolve(outDir, `findings_${tag}.json`), JSON.stringify(research.findings, null, 2), "utf-8");
+    writeFileSync(resolve(outDir, `agenda_${tag}.json`), JSON.stringify({ topics: ctx.agenda ?? [], outcome: research.agenda }, null, 2), "utf-8");
     writeFileSync(resolve(outDir, `verification_${tag}.json`), JSON.stringify(verification, null, 2), "utf-8");
     writeFileSync(resolve(outDir, `run_metrics_${tag}.json`), JSON.stringify(research.metrics, null, 2), "utf-8");
     const { renderSummary } = await import("../app/lib/analyst/v2/render");
@@ -133,24 +156,31 @@ async function main(): Promise<number> {
       `research: ${research.findings.length} finding(s), ${research.metrics.turns} turns, ` +
         `${research.metrics.tool_calls} tool calls, abstained=${research.abstained} → ${outDir}`,
     );
-    // Artifacts are not always retrievable by whoever reads the run, so the
-    // job log carries the trail too: one line per step, and the abstain reason.
+    const u = research.metrics.usage;
+    console.log(
+      `model use: ${u.calls} calls, ${u.input_tokens.toLocaleString("en")} tokens in (${u.cached_tokens.toLocaleString("en")} from cache), ${u.output_tokens.toLocaleString("en")} out, ` +
+        (u.cost_usd == null ? "cost not reported" : `$${u.cost_usd.toFixed(4)}${u.calls_without_cost ? ` and ${u.calls_without_cost} calls without a reported cost` : ""}`),
+    );
+    const count = (o: string) => research.agenda.filter((t) => t.outcome === o).length;
+    console.log(`topics that had to be answered: ${research.agenda.length} (written ${count("written")}, set aside ${count("set_aside")}, failed the checks ${count("failed_checks")}, unanswered ${count("unanswered")})`);
+    for (const t of research.agenda) keep(`  topic ${t.place} ${t.topic}: ${t.outcome}${t.finding_id ? ` ${t.finding_id}` : ""}${t.reason ? ` — ${t.reason.slice(0, 300)}` : ""}`);
+    // One line per step, the findings and the abstain reason.
     for (const line of research.traceJsonl.trim().split("\n")) {
       if (!line) continue;
       const t = JSON.parse(line) as { turn: number; action: string | null; detail?: string; error?: string; raw_reply_head?: string };
-      console.log(`  trace t${t.turn} ${t.action ?? "-"}: ${(t.detail ?? "").slice(0, 160)}${t.error ? ` [error: ${String(t.error).slice(0, 120)}]` : ""}`);
-      if (t.action !== "tool" && t.raw_reply_head) console.log(`      reply: ${t.raw_reply_head.slice(0, 220)}`);
+      keep(`  trace t${t.turn} ${t.action ?? "-"}: ${(t.detail ?? "").slice(0, 160)}${t.error ? ` [error: ${String(t.error).slice(0, 120)}]` : ""}`);
+      if (t.action !== "tool" && t.raw_reply_head) keep(`      reply: ${t.raw_reply_head.slice(0, 220)}`);
     }
     for (const l of research.plan) {
-      console.log(`  lead ${l.lead_id} [${l.status}] ${l.question.slice(0, 160)}${l.resolution ? ` → ${l.resolution.slice(0, 160)}` : ""}`);
+      keep(`  lead ${l.lead_id} [${l.status}] ${l.question.slice(0, 160)}${l.resolution ? ` → ${l.resolution.slice(0, 160)}` : ""}`);
     }
     for (const f of research.findings) {
-      console.log(`  finding ${f.finding_id} (${f.confidence ?? "?"}): ${f.thesis.slice(0, 900)}`);
-      console.log(`    why it matters: ${f.materiality_rationale.slice(0, 500)}`);
-      for (const c of f.claims) console.log(`    ${c.claim_kind} ${c.subject.period} ${c.subject.metric ?? c.subject.row ?? "?"}: ${JSON.stringify(c.change ?? c.comparison ?? c.derivation ?? {})} value=${c.value ?? "-"}`);
-      for (const c of f.caveats ?? []) console.log(`    caveat: ${String(c).slice(0, 300)}`);
+      keep(`  finding ${f.finding_id} [${f.topic_id ?? "own"}] (${f.confidence ?? "?"}): ${f.thesis.slice(0, 900)}`);
+      keep(`    why it matters: ${f.materiality_rationale.slice(0, 500)}`);
+      for (const c of f.claims) keep(`    ${c.claim_kind} ${c.subject.period} ${c.subject.metric ?? c.subject.row ?? "?"}: ${JSON.stringify(c.change ?? c.comparison ?? c.derivation ?? {})} value=${c.value ?? "-"}`);
+      for (const c of f.caveats ?? []) keep(`    caveat: ${String(c).slice(0, 300)}`);
     }
-    if (research.abstain_reason) console.log(`abstain reason: ${research.abstain_reason.slice(0, 600)}`);
+    if (research.abstain_reason) keep(`abstain reason: ${research.abstain_reason.slice(0, 600)}`);
     const failed = verification.findings.filter((f: { verdict: string }) => f.verdict === "fail").length;
     console.log(`verification: ${verification.findings.length - failed}/${verification.findings.length} findings pass`);
   }

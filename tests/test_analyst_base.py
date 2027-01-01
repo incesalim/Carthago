@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from src.analyst.base import checks
+from src.analyst.base import agenda, checks
 from src.analyst.base.bridges import BRIDGES, explain
 from src.analyst.base.evaluate import Missing, Scope, added_up, evaluate, run
 from src.analyst.base.items import ITEMS, layout_problems, used_cells
@@ -137,6 +137,41 @@ def test_bridges_add_up():
     assert explain(base, unit, n, 4, "net_profit").rest == pytest.approx(0, abs=1e-6)
 
 
+def topics_of(base):
+    made = {(unit, n, key, back): b for unit, by in base.own.items() for n in by for key in BRIDGES for back in (1, 4) if not isinstance(b := explain(base, unit, n, back, key), str)}
+    return agenda.build(base, made)[0]
+
+
+def test_the_largest_effect_on_profit_leads_the_agenda():
+    """Ten banks run alike; one of them loses most of its margin. That bank's first topic is the margin, the others have none."""
+    def quarters(bank):
+        for i, p in enumerate(("2025Q2", "2025Q3", "2025Q4", "2026Q1", "2026Q2", "2026Q3")):
+            lost = 30 * int(p[-1]) if (bank, p) == ("GARAN", "2026Q3") else 0
+            f = 1 + 0.05 * i
+            base = {k: INCOME[k] * f * int(p[-1]) - lost for k in ("nii", "gross_operating", "operating_profit", "pre_tax", "net_continuing", "net_profit")}
+            yield report(bank, p, f, int_expense=INCOME["int_expense"] * f * int(p[-1]) + lost, cet1_ratio=15.0, rwa=1e6, **base)
+    topics = topics_of(base_of(*(r for b in sorted(LARGE) for r in quarters(b))))
+    n = ordinal("2026Q3")
+    first = topics["GARAN", KIND, n][0]
+    assert (first.topic, first.must, first.place) == ("margin", True, 1)
+    assert first.effect < -2 and "took" in first.reading and "the median bank" in first.reading
+    assert not first.shared and not any(e.must for e in topics["AKBNK", KIND, n])
+
+
+def test_margin_and_trading_result_that_offset_each_other_are_one_topic():
+    """Swap cost moved from the trading result to the margin: no story by itself."""
+    def quarters():
+        for i, p in enumerate(("2025Q2", "2025Q3", "2025Q4", "2026Q1", "2026Q2", "2026Q3")):
+            q, f = int(p[-1]), 1 + 0.05 * i
+            moved = 20 * q if p == "2026Q3" else 0
+            yield report("GARAN", p, f, cet1_ratio=15.0, rwa=1e6, nii=INCOME["nii"] * q * f - moved, int_expense=INCOME["int_expense"] * q * f + moved,
+                         trading=INCOME["trading"] * q * f + moved, trading_derivatives=INCOME["trading_derivatives"] * q * f + moved)
+    by = {e.topic: e for e in topics_of(base_of(*quarters()))["GARAN", KIND, ordinal("2026Q3")]}
+    told = max(by["margin"], by["trading"], key=lambda e: e.score)
+    assert abs(told.effect) < 0.5 and abs(told.gross) > 2 and "together" in told.reading
+    assert min(by["margin"].score, by["trading"].score) < 0.1
+
+
 def test_a_group_is_added_up_before_the_ratio_is_taken():
     reports = [report(b, "2026Q3", assets=a, liabilities=a, equity=e) for b, a, e in (("GARAN", 1000, 100), ("AKBNK", 3000, 100), ("TEB", 6000, 200))]
     base = base_of(*reports)
@@ -157,13 +192,18 @@ def test_a_move_most_banks_share_is_sector_wide():
     assert alone.moves[1].unusual > shared.moves[1].unusual
 
 
-def test_the_second_reader_confirms_contradicts_and_settles():
+def production() -> sqlite3.Connection:
     con = sqlite3.connect(":memory:")
     con.execute("CREATE TABLE bank_audit_capital (bank_ticker, period, kind, period_type, cet1_capital, total_rwa, cet1_ratio, tier1_ratio, capital_adequacy_ratio, total_buffer_requirement_ratio)")
     con.execute("CREATE TABLE bank_audit_liquidity (bank_ticker, period, kind, period_type, lcr_total, lcr_fc, nsfr, leverage_ratio)")
     con.execute("CREATE TABLE bank_audit_stages (bank_ticker, period, kind, period_type, stage1_amount, stage2_amount, stage3_amount, stage3_ecl)")
     con.execute("CREATE TABLE bank_audit_profit_loss (bank_ticker, period, kind, hierarchy, amount)")
     con.execute("CREATE TABLE bank_audit_balance_sheet (bank_ticker, period, kind, statement, amount_total)")
+    return con
+
+
+def test_the_second_reader_confirms_contradicts_and_settles():
+    con = production()
     con.execute("INSERT INTO bank_audit_capital VALUES ('GARAN', '2026Q3', ?, 'current', 150, 1000, 15.0, 99.0, NULL, NULL)", (KIND,))
     base = base_of(report("GARAN", "2026Q3", cet1=150.0, rwa=1000.0, cet1_ratio=12.0, tier1_ratio=16.0))
     found = {c.name: c for c in checks.second_reader(base, con)}
@@ -172,6 +212,15 @@ def test_the_second_reader_confirms_contradicts_and_settles():
     assert at("cet1_ratio").value == 15.0 and "misread" in at("cet1_ratio").source  # 150 over 1000 says which reading is right
     assert at("tier1_ratio").verdict == READ and "99.00" in at("tier1_ratio").note
     assert found["second reader, cet1_ratio"].good == 0
+
+
+def test_a_capital_figure_the_dataset_withheld_comes_from_production_as_read_once():
+    con = production()
+    con.execute("INSERT INTO bank_audit_capital VALUES ('GARAN', '2026Q3', ?, 'current', 150, 1000, 15.0, 15.5, 18.0, NULL)", (KIND,))
+    base = base_of(report("GARAN", "2026Q3", cet1_ratio=None))
+    checks.second_reader(base, con)
+    f = base.at(("GARAN", KIND), ordinal("2026Q3"), "cet1_ratio")
+    assert (f.value, f.verdict) == (15.0, READ) and "production" in f.source
 
 
 def test_a_level_that_leaves_for_one_quarter_is_marked():
@@ -220,3 +269,19 @@ def test_a_statement_read_from_the_comparative_column_is_withheld():
     assert isinstance(base.at(unit, ordinal("2026Q2"), "nii"), Figure)
     assert isinstance(base.at(unit, ordinal("2026Q3"), "assets"), Figure)
     assert [c[1:3] for c in base.checks["column"] if c[-1]] == [(ordinal("2026Q3"), "stmt-income")]
+
+
+def test_sealed_research_is_read_back_from_a_job_log(tmp_path, monkeypatch):
+    """Packing and the log format; the encryption itself is openssl's (a test may not start a process)."""
+    from types import SimpleNamespace
+
+    from scripts.analyst import seal
+
+    monkeypatch.setattr(seal.subprocess, "run", lambda args, input, **kw: SimpleNamespace(stdout=bytes(b ^ 90 for b in input)))
+    (tmp_path / "in" / "run1").mkdir(parents=True)
+    (tmp_path / "in" / "run1" / "findings.json").write_text("the margin fell", encoding="utf-8")
+    text = seal.seal(tmp_path / "in")
+    assert "margin" not in text
+    log = "\n".join("2027-01-01T12:56:29.1234567Z " + line for line in ["other output", *text.splitlines(), "more"])
+    assert seal.unseal(log, tmp_path / "key", tmp_path / "out") == 1
+    assert (tmp_path / "out" / "run1" / "findings.json").read_text(encoding="utf-8") == "the margin fell"

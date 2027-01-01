@@ -11,10 +11,10 @@
  * Abstention is a first-class success outcome: "nothing material, and here is
  * what was checked" beats a manufactured story every time.
  */
-import { chatComplete } from "../../llm";
-import { baseGate } from "./base";
+import { chatComplete, type ChatUsage } from "../../llm";
+import { agendaOf, baseGate, type Topic } from "./base";
 import type { EvidenceRecord } from "./evidence";
-import { FINDING_SCHEMA_PROMPT, findingProblems, type Finding } from "./findings";
+import { FINDING_SCHEMA_PROMPT, findingProblems, tidyFinding, type Finding } from "./findings";
 import { STATEMENTS } from "./registry";
 import type { ScoutResult } from "./scout";
 import { runTool, toolCatalog, ToolError, type ToolContext } from "./tools";
@@ -53,8 +53,18 @@ export interface Hypothesis {
   open_questions: string[];
 }
 
+/** What became of a topic the run had to answer for. */
+export interface TopicOutcome {
+  topic: string;
+  place: number;
+  outcome: "written" | "set_aside" | "failed_checks" | "unanswered";
+  finding_id?: string;
+  reason?: string;
+}
+
 export interface ResearchResult {
   findings: Finding[];
+  agenda: TopicOutcome[];
   plan: Lead[];
   hypotheses: Hypothesis[];
   abstained: boolean;
@@ -66,6 +76,7 @@ export interface ResearchResult {
     duration_ms: number;
     model: string | null;
     aborted: string | null;
+    usage: ChatUsage & { calls: number; calls_without_cost: number; per_call: number[][] };
   };
   traceJsonl: string;
 }
@@ -74,10 +85,17 @@ export interface ResearchResult {
 // model spent every turn productively (18 distinct queries, zero repeats)
 // and hit the budget mid-synthesis — turns, not discipline, were binding.
 const MAX_TURNS = 32;
+/** Dollars per million tokens of the lead model, 2027-01-01. */
+const LIST_USD = { input: 0.2, output: 1.2 };
 const WALL_MS = 14 * 60_000;
 const RESULT_CHARS = 9_000;
 const MAX_CONSECUTIVE_PROTOCOL = 3;
 const MAX_UNCHANGED_PLANS = 3;
+const MAX_FINDINGS = 3;
+/** Versions of one finding the verifier looks at before its story is given up, on record. */
+const MAX_ATTEMPTS = 4;
+/** How often an exit with unanswered topics is refused before the run ends with them on record. */
+const MAX_EXIT_BLOCKS = 3;
 /**
  * Tool calls one "tools" action may carry. The loop is budgeted in TURNS, so
  * strictly-one-call-per-turn made turn economy the ceiling on breadth: measured
@@ -104,10 +122,10 @@ const MAX_BATCH = 4;
  *
  * Sized so a full 32-turn run NEVER evicts in practice: at 45KB, 8KB pages
  * overflowed the file mid-run and the model spent 9 turns re-delivering its
- * own evicted evidence (measured, round 6). 150KB ≈ 40k tokens still fits
- * the smallest fallback model's context with ample headroom.
+ * own evicted evidence (measured, round 6). Raised from 150KB on 2027-01-01:
+ * an eviction also rewrites the cached part of the prompt, so it costs money too.
  */
-const DIGEST_BUDGET = 150_000;
+const DIGEST_BUDGET = 200_000;
 
 const SECTOR_AND_NOTES = `0c. SECTOR FIRST. Before you interpret ANY moved capital, asset-quality or
    liquidity ratio, ask whether it happened to everyone: compare_sector_move
@@ -124,7 +142,14 @@ const SECTOR_AND_NOTES = `0c. SECTOR FIRST. Before you interpret ANY moved capit
    be marked as checked only by the note's own sums.`;
 
 /** The same two rules where the analyst's base is attached (docs/ANALYST_BASE.md). */
-const WITH_BASE = `0c. START FROM THE BASE. scan_measures is already on file: about 130 ratios of
+const WITH_BASE = `0b2. THE TOPICS OF THE QUARTER come first. They are ranked by their effect on
+   return on equity and on the CET1 ratio, and the ones marked MUST are already
+   in your plan under their topic key. Answer them in order: write a finding
+   with that topic_id, or close the lead with the figures that show why a reader
+   does not need it. "Other topics matter more" is not a reason; a move every
+   bank shared is still a finding if it is large, told as a sector story.
+   What you discover yourself comes after them, with topic_id null.
+0c. START FROM THE BASE. scan_measures is already on file: about 130 ratios of
    this bank beside every other bank's, with the change over a quarter and a
    year and a verdict for each figure. Choose leads from it by theme
    (profitability, yields, asset_quality, loan_book, sectors, funding,
@@ -136,6 +161,15 @@ const WITH_BASE = `0c. START FROM THE BASE. scan_measures is already on file: ab
    only the bank's own part against the median belongs to this bank. Findings
    that skip compare_measure on such a move are rejected by the verifier.
    Use the measure key as the claim's subject.metric.
+0c2. THE QUARTER AROUND THE BANK is on file: rates, inflation and the lira
+   (get_regulatory_or_macro_context), the policy regime and the rule changes
+   and shocks of the quarter (get_context_registry). Before you interpret a
+   topic, ask which of them bears on it and which way it should have pushed
+   every bank; then whether this bank went with it or against it. Name the
+   backdrop in the finding where it matters, with its figure (as a claim that
+   cites the record) or its registry title. It is a reading, not a proof: write "in a quarter when the policy
+   rate fell 3 points", not "because the policy rate fell", unless a bridge
+   or a printed table shows the link.
 0d. WHAT A FIGURE IS WORTH. proven = confirmed by arithmetic, another table or
    another report. read = seen once: you may use it, but say it is not
    confirmed. Withheld or missing = UNKNOWN: say so, never estimate it. The
@@ -149,6 +183,10 @@ const WITH_BASE = `0c. START FROM THE BASE. scan_measures is already on file: ab
    is 1 trillion TL. Count the digits before you write bn or tn.
    In the thesis and the rationale write "20.3 billion TL", never "20,252,000
    thousand TL"; the claims keep the exact figure.
+0h. TURNS. The evidence for every MUST topic is on file from the start. Read it,
+   fetch in one or two batches what is missing, and write the first finding by
+   turn 6. Write one topic, then go to the next. The ledger needs no turn of its
+   own: add "hypotheses":[...] to any other action.
 0g. ONE STORY, ONE FINDING. Non-performing loans, their inflow and their coverage
    are one story. The next finding is about another lead.`;
 
@@ -213,10 +251,10 @@ __SECTOR_AND_NOTES__
    which id held which number as you go). In tables, ∅ means null =
    not-disclosed, never zero.
 5. A validation-failing partition can still carry a story — but say so.
-6. Emit at most 3 findings, most material first. Each finding is verified
+6. Emit at most __MAX_FINDINGS__ findings, most material first. Each finding is verified
    deterministically AT EMISSION: if a cited number is not in the cited
-   evidence, you get the failing checks back and ONE chance to repair that
-   finding. If nothing clears the bar, abstain — a documented "ordinary
+   evidence, you get the failing checks back. Repair exactly what they name;
+   leave out a number you cannot place. After __MAX_ATTEMPTS__ versions the story is given up. If nothing clears the bar, abstain — a documented "ordinary
    quarter" is a correct result.
 7. Budget: you have a limited number of turns (shown each turn). Repeating an
    identical tool call returns a short notice, never new data — results are
@@ -377,6 +415,12 @@ export async function runResearch(
     ctx.baseGate = await baseGate(ctx.db, ctx.defaults.bank, ctx.defaults.period, ctx.defaults.kind);
     ctx.sectorGate = [];
   }
+  if (ctx.hasBase && ctx.agenda === undefined) {
+    ctx.agenda = await agendaOf(ctx.db, ctx.defaults.bank, ctx.defaults.period, ctx.defaults.kind);
+  }
+  const musts: Topic[] = (ctx.agenda ?? []).filter((t) => t.must);
+  // Room for one discovery beside the topics that have to be answered.
+  const maxFindings = Math.max(MAX_FINDINGS, musts.length + 1);
   if (ctx.sectorGate === undefined) {
     try {
       const moves = await allSectorMoves(ctx.db, ctx.defaults.bank, ctx.defaults.period, ctx.defaults.kind);
@@ -387,7 +431,14 @@ export async function runResearch(
   }
   const trace: TraceLine[] = [];
   const findings: Finding[] = [];
-  let plan: Lead[] = [];
+  // The model plans around the topics, it cannot plan them away: which story the
+  // note leads with used to depend on the run (ALBRK 2026Q3 once left out the
+  // fall of its margin from 4.51% to 1.62%).
+  const topicLeads = (): Lead[] => musts.map((t) => ({
+    lead_id: t.topic, question: t.reading, statements: [...t.bridges.slice(0, 1), ...t.measures.slice(0, 2)], status: "open",
+  }));
+  let plan: Lead[] = topicLeads();
+  const usage = { calls: 0, calls_without_cost: 0, input_tokens: 0, cached_tokens: 0, cache_write_tokens: 0, output_tokens: 0, cost_usd: null as number | null, per_call: [] as number[][] };
   // Each turn is stateless (system + one user message) at temperature 0, so a
   // plan re-committed unchanged reproduces almost the same next prompt and the
   // model can settle into a fixed point: GARAN 2026Q3 re-sent one plan for 27
@@ -395,10 +446,11 @@ export async function runResearch(
   // so with a concrete next step, and stop after MAX_UNCHANGED_PLANS.
   let lastPlanKey = "";
   let unchangedPlans = 0;
-  // The exit gate fires ONCE. Holding the model to its own plan is worth one
-  // bounce; holding it there forever is the harness starving the model again,
-  // and an agent that cannot leave is worse than one that leaves early.
-  let exitBlocked = false;
+  // The exit gate fires ONCE for the model's own leads, and up to
+  // MAX_EXIT_BLOCKS times while a topic of the quarter has no answer. Holding
+  // it there forever would starve the model, and an agent that cannot leave is
+  // worse than one that leaves early: what it left is on record.
+  let exitBlocks = 0;
   // Same rule for work that held but was never written down: the first GARAN run
   // on the base closed four leads as supported and emitted one finding.
   let unwrittenAsked = 0;
@@ -422,12 +474,23 @@ export async function runResearch(
         runTool(ctx, "scan_measures", {}),
         runTool(ctx, "explain_change", { bridge: "net_profit", span: "yoy" }),
         runTool(ctx, "explain_change", { bridge: "cet1_ratio", span: "qoq" }),
+        // No run on 2027-01-01 asked for the macro backdrop by itself.
+        runTool(ctx, "get_regulatory_or_macro_context", {}),
+        runTool(ctx, "get_context_registry", {}),
+        // Every topic that must be answered opens with its comparison and its
+        // parts on file, so each run starts from the same evidence.
+        ...(ctx.agenda?.length ? [runTool(ctx, "get_topics", {})] : []),
+        ...musts.flatMap((t) => [
+          ...(t.measures.length ? [runTool(ctx, "compare_measure", { measure: t.measures[0] })] : []),
+          ...(t.bridges.length ? [runTool(ctx, "explain_change", { bridge: t.bridges[0], span: t.span })] : []),
+        ]),
       ])
     : [];
   toolCalls += seedBase.length;
   const examinedStatements = new Set<string>();
+  for (const rec of seedBase) for (const k of ["measure", "bridge"]) if (typeof rec.args[k] === "string") examinedStatements.add(rec.args[k] as string);
   const findingRepairs = new Map<string, number>();
-  let verifierBounces = 0;
+  const givenUp = new Map<string, string>();
   // Tunnel-vision detector: consecutive tool calls probing one area (a
   // statement, or the filing text) earn a breadth nudge — measured round 4
   // spending 8 straight turns on one line's filing-text trail.
@@ -555,9 +618,16 @@ export async function runResearch(
     .replace("__SECTOR_AND_NOTES__", ctx.hasBase ? WITH_BASE : SECTOR_AND_NOTES)
     .replace("__TOOL_CATALOG__", toolCatalog(ctx.hasBase))
     .replace("__FINDING_SCHEMA__", FINDING_SCHEMA_PROMPT)
-    .replace("__MAX_BATCH__", String(MAX_BATCH));
+    .replace("__MAX_FINDINGS__", String(maxFindings))
+    .replace("__MAX_ATTEMPTS__", String(MAX_ATTEMPTS))
+    .replaceAll("__MAX_BATCH__", String(MAX_BATCH));
   const briefing =
     `INVESTIGATION: ${ctx.defaults.bank} ${ctx.defaults.period} ${ctx.defaults.kind} · snapshot ${ctx.snapshot.id}\n\n` +
+    (ctx.agenda?.length
+      ? `TOPICS OF THE QUARTER — by effect on return on equity and CET1 (score 1 = a large swing for a bank):\n` +
+        ctx.agenda.slice(0, 7).map((t) => `  [${t.topic}] ${t.must ? "MUST be answered" : "optional"} · score ${t.score.toFixed(1)} · ${t.reading}`).join("\n") +
+        (musts.length ? "" : `\n  No topic reaches a score of 1: this may well be an ordinary quarter.`) + `\n\n`
+      : "") +
     `SCOUT — ranked movements (leads, not conclusions; scores are surprise-weighted):\n` +
     scoutLines(scout, ctx.hasBase).map((c) => `  [${c.score}] ${c.source} ${c.statement ?? ""} ${c.row ?? c.metric ?? ""} — ${c.description} :: ${JSON.stringify(c.values)}`).join("\n") +
     (ctx.sectorGate?.length
@@ -565,16 +635,26 @@ export async function runResearch(
         ctx.sectorGate.map((g) => `  [${g.metric} ${g.horizon}] ${g.reading}` + (g.context_ids.length ? ` · registry entries in window: ${g.context_ids.join(", ")}` : "")).join("\n")
       : "");
 
+  // Where the unchanging part of the previous prompt ended: what the provider cached.
+  let cachedTo = 0;
   let lastResult = "(seed evidence is on file above — begin the investigation)";
   let turn = 0;
 
+  // ANALYST_MAX_USD: stop before the call that could cross it. A call whose cost
+  // the provider does not report counts at list price, never as free.
+  const maxUsd = Number(env.ANALYST_MAX_USD) || Infinity;
+  let spent = 0, dearest = 0;
+
   while (turn < MAX_TURNS) {
+    if (spent + dearest > maxUsd) { aborted = "spending_cap"; break; }
     if (Date.now() > deadlineAt) { aborted = "wall_clock"; break; }
     turn++;
-    const user =
+    const stable =
       `${briefing}\n\n` +
       `EVIDENCE ON FILE (your case file — everything retrieved so far; cite these evidence_ids):\n` +
-      [...digest.values()].join("\n---\n") +
+      [...digest.values()].join("\n---\n");
+    const user =
+      stable +
       (evictedStubs.size ? `\n[evicted for space — re-call to re-deliver: ${[...evictedStubs.values()].join(" · ")}]` : "") +
       `\n\n${renderPlan()}\n\n` +
       `HYPOTHESIS LEDGER (yours to maintain):\n${JSON.stringify(hypotheses)}\n\n` +
@@ -585,12 +665,13 @@ export async function runResearch(
       `LAST ACTION RESULT:\n${lastResult}\n\n` +
       `Turns remaining: ${MAX_TURNS - turn}. Output exactly one action JSON object.`;
 
-    let reply: { text: string; model: string };
+    let reply: { text: string; model: string; usage?: ChatUsage };
     try {
       reply = await chatComplete(env, [
         { role: "system", content: system },
-        { role: "user", content: user },
+        { role: "user", content: user, cacheAt: [cachedTo, stable.length].filter((n) => n <= stable.length) },
       ], {
+        session: `${ctx.defaults.bank}-${ctx.defaults.period}-${ctx.defaults.kind}-${t0}`,
         temperature: 0,
         maxTokens: 1700,
         timeoutMs: 120_000,
@@ -608,7 +689,22 @@ export async function runResearch(
       aborted = `llm_error: ${e instanceof Error ? e.message.slice(0, 200) : String(e)}`;
       break;
     }
+    cachedTo = stable.length;
     model = reply.model;
+    usage.calls++;
+    if (reply.usage) {
+      usage.input_tokens += reply.usage.input_tokens;
+      usage.cached_tokens += reply.usage.cached_tokens;
+      usage.cache_write_tokens += reply.usage.cache_write_tokens;
+      usage.output_tokens += reply.usage.output_tokens;
+      usage.per_call.push([reply.usage.input_tokens, reply.usage.cached_tokens, reply.usage.output_tokens]);
+    }
+    const u = reply.usage;
+    const cost = u?.cost_usd ?? ((u?.input_tokens ?? 120_000) * LIST_USD.input + (u?.output_tokens ?? 5_000) * LIST_USD.output) / 1e6;
+    spent += cost;
+    dearest = Math.max(dearest, cost);
+    if (reply.usage?.cost_usd != null) usage.cost_usd = (usage.cost_usd ?? 0) + reply.usage.cost_usd;
+    else usage.calls_without_cost++;
 
     const parsed = extractJson(reply.text) as { action?: string } | null;
     const head = reply.text.slice(0, 220).replace(/\s+/g, " ");
@@ -624,6 +720,7 @@ export async function runResearch(
     consecutiveProtocol = 0;
 
     const a = parsed as Record<string, unknown> & { action: string };
+    if (a.action !== "hypotheses" && Array.isArray(a.hypotheses)) hypotheses = (a.hypotheses as Hypothesis[]).slice(0, 12);
     if (a.action === "plan") {
       const raw = Array.isArray(a.leads) ? a.leads : null;
       if (!raw || raw.length === 0) {
@@ -632,6 +729,7 @@ export async function runResearch(
         trace.push({ turn, raw_reply_head: head, action: "plan", detail: "malformed", error: "no leads" });
         continue;
       }
+      const plan0 = plan;
       plan = raw.slice(0, 8).map((r) => {
         const o = (r ?? {}) as Record<string, unknown>;
         return {
@@ -642,6 +740,14 @@ export async function runResearch(
           resolution: typeof o.resolution === "string" ? o.resolution : undefined,
         } satisfies Lead;
       });
+      // A topic of the quarter stays in the plan whatever the model sends, and
+      // one that has its finding stays closed.
+      const had = new Map([...topicLeads(), ...plan0].map((l) => [l.lead_id, l]));
+      const sent = new Map(plan.map((l) => [l.lead_id, l]));
+      plan = [
+        ...musts.map((t) => (givenUp.has(t.topic) || findings.some((f) => f.topic_id === t.topic) ? had.get(t.topic)! : sent.get(t.topic) ?? had.get(t.topic)!)),
+        ...plan.filter((l) => !musts.some((t) => t.topic === l.lead_id)),
+      ];
       // Closing a lead without saying what settled it is exactly how "I never
       // looked" disappears from the record. Re-open rather than reject: the rest
       // of the plan is still good, and a rejected action costs a whole turn.
@@ -738,30 +844,51 @@ export async function runResearch(
         trace.push({ turn, raw_reply_head: head, action: "finding", detail: "rejected", error: problems.join("; ") });
         continue;
       }
-      const cand = a.finding as Finding;
+      const cand = tidyFinding(a.finding as Finding, (id) => ctx.log.fullId(id));
+      const story = cand.topic_id || cand.finding_id;
+      if (givenUp.has(story)) {
+        lastResult = `FINDING REJECTED: ${story} was given up after ${MAX_ATTEMPTS} versions. Go to the next open topic, or conclude.`;
+        trace.push({ turn, raw_reply_head: head, action: "finding", detail: `given up ${story}` });
+        continue;
+      }
+      if (findings.length >= maxFindings) {
+        lastResult = `FINDING REJECTED: ${maxFindings} findings are written, which is the most a run may hold. Conclude.`;
+        trace.push({ turn, raw_reply_head: head, action: "finding", detail: "over budget" });
+        continue;
+      }
+      const twin = cand.topic_id ? findings.find((f) => f.topic_id === cand.topic_id) : undefined;
+      if (twin) {
+        lastResult = `FINDING REJECTED: ${twin.finding_id} already answers the topic ${cand.topic_id}. Answer the next open topic, or conclude.`;
+        trace.push({ turn, raw_reply_head: head, action: "finding", detail: `topic ${cand.topic_id} twice` });
+        continue;
+      }
       // Deterministic verification AT EMISSION (same verifier that gates the
       // final report) — a wrong number or wrong evidence pointer comes back
       // as a named failing check with ONE repair chance, instead of silently
       // dying at publication.
-      const verdict = verifyFindings([...findings, cand], ctx.log, ctx.defaults, { sectorGate: ctx.sectorGate, baseGate: ctx.baseGate }).findings.at(-1);
+      const verdict = verifyFindings([...findings, cand], ctx.log, ctx.defaults, { sectorGate: ctx.sectorGate, baseGate: ctx.baseGate, agenda: ctx.agenda }).findings.at(-1);
       if (verdict && verdict.verdict === "fail") {
-        verifierBounces++;
         const failed = verdict.checks.filter((c) => !c.ok && c.severity === "fail").map((c) => `${c.check} — ${c.detail}`).slice(0, 6);
-        const attempts = (findingRepairs.get(cand.finding_id) ?? 0) + 1;
-        findingRepairs.set(cand.finding_id, attempts);
-        if (attempts >= 2 || verifierBounces >= 4) {
-          lastResult = `FINDING ${cand.finding_id} REJECTED (verification failed again): ${failed.join("; ")}. Drop it — emit a different finding, conclude, or abstain.`;
+        const attempts = (findingRepairs.get(story) ?? 0) + 1;
+        findingRepairs.set(story, attempts);
+        if (attempts >= MAX_ATTEMPTS) {
+          givenUp.set(story, failed.join("; ").slice(0, 300));
+          const lead = plan.find((l) => l.lead_id === story);
+          if (lead) Object.assign(lead, { status: "closed", resolution: `given up: no version passed the checks` });
+          lastResult = `FINDING ${cand.finding_id} GIVEN UP (version ${attempts} failed too): ${failed.join("; ")}. Go to the next open topic, conclude, or abstain.`;
           trace.push({ turn, raw_reply_head: head, action: "finding", detail: `rejected_by_verifier ${cand.finding_id}`, error: failed.join("; ").slice(0, 300) });
         } else {
           lastResult =
-            `FINDING ${cand.finding_id} FAILED VERIFICATION (one repair allowed): ${failed.join("; ")}. ` +
-            `Every cited number must appear in the evidence_id you cite — fix the values or cite the evidence that actually contains them, and resubmit the corrected finding.`;
+            `FINDING ${cand.finding_id} FAILED VERIFICATION (version ${attempts} of ${MAX_ATTEMPTS}): ${failed.join("; ")}. ` +
+            `Resubmit it now with exactly these points repaired: correct the value, cite the evidence that holds it, or leave the number out.`;
           trace.push({ turn, raw_reply_head: head, action: "finding", detail: `verifier_repair ${cand.finding_id}`, error: failed.join("; ").slice(0, 300) });
         }
         continue;
       }
       findings.push(cand);
-      lastResult = `finding ${cand.finding_id} accepted (verification ${verdict?.verdict ?? "pass"}). ${findings.length >= 3 ? "Finding budget reached — conclude or abstain." : "Continue, or conclude."}`;
+      const answered = plan.find((l) => l.lead_id === cand.topic_id);
+      if (answered) Object.assign(answered, { status: "closed", resolution: `written as ${cand.finding_id}` });
+      lastResult = `finding ${cand.finding_id} accepted (verification ${verdict?.verdict ?? "pass"}). ${findings.length >= maxFindings ? "Finding budget reached — conclude or abstain." : "Continue, or conclude."}`;
       trace.push({ turn, raw_reply_head: head, action: "finding", detail: cand.finding_id });
       continue;
     }
@@ -770,8 +897,9 @@ export async function runResearch(
       // the way out, and "abstained" on work never started is the exact record
       // this is here to prevent.
       const stillOpen = plan.filter((l) => l.status === "open");
-      if (stillOpen.length && !exitBlocked) {
-        exitBlocked = true;
+      const unanswered = stillOpen.some((l) => musts.some((t) => t.topic === l.lead_id));
+      if (stillOpen.length && exitBlocks < (unanswered ? MAX_EXIT_BLOCKS : 1) && turn < MAX_TURNS) {
+        exitBlocks++;
         lastResult =
           `CANNOT ${a.action.toUpperCase()} YET — ${stillOpen.length} lead(s) you committed to are still open: ` +
           stillOpen.map((l) => `${l.lead_id} (${l.question})`).join("; ") + `. ` +
@@ -784,7 +912,7 @@ export async function runResearch(
       // it had already told, and left with four other supported ones unwritten.
       const supported = hypotheses.filter((h) => h.status === "supported" && h.materiality !== "low");
       const held = supported.length;
-      const room = Math.min(held, 3) - findings.length;
+      const room = Math.min(held, maxFindings) - findings.length;
       if (room > 0 && unwrittenAsked < 2 && turn < MAX_TURNS - 3) {
         unwrittenAsked++;
         lastResult =
@@ -817,8 +945,21 @@ export async function runResearch(
     abstainReason = `aborted (${aborted}) before any finding — treat as abstention`;
   }
 
+  // The reader meets the largest effect first, whatever order the run wrote in.
+  const placeOf = (f: Finding) => ctx.agenda?.find((t) => t.topic === f.topic_id)?.place ?? Infinity;
+  findings.sort((x, y) => (placeOf(x) === placeOf(y) ? 0 : placeOf(x) - placeOf(y)));
+  const agenda = musts.map((t): TopicOutcome => {
+    const written = findings.find((f) => f.topic_id === t.topic);
+    const lead = plan.find((l) => l.lead_id === t.topic);
+    return {
+      topic: t.topic, place: t.place,
+      ...(written ? { outcome: "written", finding_id: written.finding_id } : givenUp.has(t.topic) ? { outcome: "failed_checks", reason: givenUp.get(t.topic) } : lead?.status === "closed" ? { outcome: "set_aside", reason: lead.resolution } : { outcome: "unanswered" }),
+    };
+  });
+
   return {
     findings,
+    agenda,
     plan,
     hypotheses,
     abstained,
@@ -830,6 +971,7 @@ export async function runResearch(
       duration_ms: Date.now() - t0,
       model,
       aborted,
+      usage,
     },
     traceJsonl: trace.map((t) => JSON.stringify(t)).join("\n") + "\n",
   };
