@@ -55,6 +55,10 @@ on:
         description: "Only build the analyst's base over every bank and quarter and print its checks (no LLM)."
         type: boolean
         default: false
+      roots:
+        description: "With base_only: also write, for every bank that filed `period`, what the notes say is behind its largest changes and which rows moved unnoticed (no LLM)."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -112,9 +116,9 @@ jobs:
           python-version: "3.12"
 
       - name: Install minimal Python deps
-        # boto3 for R2; pymupdf for the filing-text pre-extract. The research
+        # boto3 for R2; pymupdf for the filings; requests behind turkish_filing. The research
         # stack itself is TypeScript.
-        run: pip install boto3 pymupdf
+        run: pip install boto3 pymupdf requests
 
       - name: Fetch snapshots from R2 (audit + bulletin + analyst state)
         run: |
@@ -153,6 +157,19 @@ jobs:
           full=(); [ "$BASE_ONLY" = "true" ] && full=(--planted 400 --misses 25 --agenda data/research/agenda.csv)
           python scripts/analyst/build_base.py --tables data/bank_report_tables.db --out data/analyst_base.db \
             --production data/bank_audit.db --bulletin data/bddk_data.db "${full[@]}"
+
+      - name: What is behind the largest changes, and what moved unnoticed
+        # docs/ANALYST_ROOTS.md. No model: notes, rows and sentences of the reports. In a research run it is the page
+        # the model's findings are measured against.
+        if: ${{ inputs.roots || !inputs.base_only }}
+        env:
+          BANK: ${{ matrix.unit.bank }}
+          PERIOD: ${{ matrix.unit.period || inputs.period }}
+          KIND: ${{ matrix.unit.kind || inputs.kind }}
+        run: |
+          [ -f data/analyst_base.db ] || { echo "no base: nothing to look under"; exit 0; }
+          python scripts/analyst/find_roots.py --tables data/bank_report_tables.db --base data/analyst_base.db \
+            --period "$PERIOD" --kind "$KIND" --banks "$BANK" --out data/research
 
       - name: Refresh detector signals (leads for the researcher)
         if: ${{ !inputs.base_only }}

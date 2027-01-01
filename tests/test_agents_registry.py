@@ -34,9 +34,9 @@ def test_workflow_input_scan_reads_dispatch_inputs():
 
     found = workflow_inputs(WORKFLOW_DIR / "analyst-research.yml")
     # lead_model (an eval knob for a model change) and base_only (the base's
-    # checks without an analysis), cases and repeat (the evaluation) are not exposed in the admin registry, which
+    # checks without an analysis), cases and repeat (the evaluation), and roots (no model) are not exposed in the admin registry, which
     # may be a subset of the inputs.
-    assert found == {"banks", "period", "kind", "max_usd", "lead_model", "base_only", "cases", "repeat"}
+    assert found == {"banks", "period", "kind", "max_usd", "lead_model", "base_only", "cases", "repeat", "roots"}
 
 
 def test_gate_passes_on_the_current_tree():
