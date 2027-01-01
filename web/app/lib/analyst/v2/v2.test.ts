@@ -6,8 +6,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Queryable } from "../data";
 import { canonical, evidenceId, EvidenceLog } from "./evidence";
+import type { ChatUsage } from "../../llm";
+import type { Topic } from "./base";
 import type { ScoutResult } from "./scout";
-import { runTool, snapshotIdOf, ToolError, toolCatalog, type ToolContext } from "./tools";
+import { macroBackdrop, runTool, snapshotIdOf, ToolError, toolCatalog, type ToolContext } from "./tools";
 
 // The loop's LLM is scripted: each chatComplete call pops the next reply and
 // records the messages it was shown, so repeat-notices and repair messages
@@ -15,13 +17,14 @@ import { runTool, snapshotIdOf, ToolError, toolCatalog, type ToolContext } from 
 const llmScript = vi.hoisted(() => ({
   replies: [] as string[],
   calls: [] as { user: string }[],
+  usage: undefined as ChatUsage | undefined,
 }));
 vi.mock("../../llm", () => ({
   chatComplete: async (_env: unknown, messages: { role: string; content: string }[]) => {
     llmScript.calls.push({ user: messages[1].content });
     const text = llmScript.replies.shift();
     if (text == null) throw new Error("llm script exhausted");
-    return { text, model: "mock" };
+    return { text, model: "mock", usage: llmScript.usage };
   },
 }));
 
@@ -639,6 +642,91 @@ describe("research loop — what held gets written down", () => {
   });
 });
 
+describe("research loop — the topics of the quarter have to be answered", () => {
+  const scout = { candidates: [] } as unknown as ScoutResult;
+  const topic = (key: string, place: number): Topic => ({
+    topic: key, name: key, place, must: true, score: 3 - place, span: "yoy", measures: [], bridges: [], reading: `${key} moved`,
+  });
+  const conclude = JSON.stringify({ action: "conclude", reason: "done" });
+  const answer = (id: string, topic_id: string | null, thesis: string, eid: string, value: number) => JSON.stringify({
+    action: "finding",
+    finding: {
+      finding_id: id, topic_id, bank: "TESTBK", period: "2026Q1", kind: "unconsolidated", classification: "observed_fact", thesis,
+      materiality_rationale: "large", confidence: "medium", counterevidence: [], caveats: ["the equity_change validator is failing on this partition"], missing: [], source_pages: [],
+      claims: [{ claim_id: "c", claim_kind: "value", value, subject: { bank: "TESTBK", period: "2026Q1", kind: "unconsolidated", statement: "equity_change" }, evidence_ids: [eid] }],
+    },
+  });
+
+  it("a topic cannot be planned away, and the run may leave it only after three refusals, on record", async () => {
+    const { runResearch } = await import("./loop");
+    const c = { ...(await ctx()), agenda: [topic("margin", 1), topic("capital", 2)] };
+    llmScript.calls.length = 0;
+    llmScript.replies = [
+      JSON.stringify({ action: "plan", leads: [{ lead_id: "capital", question: "q", statements: [], status: "closed", resolution: "every bank moved alike" }] }),
+      conclude, conclude, conclude, conclude,
+    ];
+    const res = await runResearch(c, scout, {});
+    expect(llmScript.calls[0].user).toContain("[margin] MUST be answered");
+    expect(llmScript.calls[1].user).toContain("[margin] OPEN");
+    expect(res.metrics.turns).toBe(5);
+    expect(res.agenda).toEqual([
+      { topic: "margin", place: 1, outcome: "unanswered" },
+      { topic: "capital", place: 2, outcome: "set_aside", reason: "every bank moved alike" },
+    ]);
+  });
+
+  it("stops before the call that could cross the spending cap, an unreported cost counted at list price", async () => {
+    const { runResearch } = await import("./loop");
+    const look = (statement: string) => JSON.stringify({ action: "tool", tool: "get_statement_rows", args: { statement } });
+    for (const cost_usd of [0.03, null]) {
+      llmScript.calls.length = 0;
+      llmScript.usage = { input_tokens: 100_000, cached_tokens: 0, cache_write_tokens: 0, output_tokens: 10_000, cost_usd };
+      llmScript.replies = [look("oci"), look("capital"), look("stages"), look("liquidity")];
+      const res = await runResearch(await ctx(), scout, { ANALYST_MAX_USD: "0.08" });
+      expect([llmScript.calls.length, res.metrics.aborted]).toEqual([2, "spending_cap"]);
+    }
+    llmScript.usage = undefined;
+  });
+
+  it("gives a topic up after four versions that fail the checks, and says so", async () => {
+    const { runResearch } = await import("./loop");
+    const c = { ...(await ctx()), agenda: [topic("margin", 1)] };
+    const eid = evidenceId("get_statement_rows", { bank: "TESTBK", period: "2026Q1", kind: "unconsolidated", statement: "equity_change", period_type: "current" }, c.snapshot.id);
+    const wrong = answer("F1", "margin", "The margin fell.", eid, -9999);
+    llmScript.calls.length = 0;
+    llmScript.replies = [JSON.stringify({ action: "tool", tool: "get_statement_rows", args: { statement: "equity_change" } }), wrong, wrong, wrong, wrong, wrong, conclude];
+    const res = await runResearch(c, scout, {});
+    expect(llmScript.calls[5].user).toContain("GIVEN UP");
+    expect(llmScript.calls[6].user).toContain("was given up after 4 versions");
+    expect(res.agenda).toMatchObject([{ topic: "margin", outcome: "failed_checks" }]);
+  });
+
+  it("the largest effect comes first whatever order the findings were written in, and a topic is told once", async () => {
+    const { runResearch } = await import("./loop");
+    const c = await ctx();
+    c.agenda = [
+      { ...topic("equity_outside_profit", 1), measures: ["x"] },
+      { ...topic("other_income", 2), measures: ["x"] },
+    ];
+    const args = { bank: "TESTBK", period: "2026Q1", kind: "unconsolidated", statement: "equity_change", period_type: "current" };
+    const eid = evidenceId("get_statement_rows", args, c.snapshot.id);
+    llmScript.calls.length = 0;
+    llmScript.replies = [
+      JSON.stringify({ action: "tool", tool: "get_statement_rows", args: { statement: "equity_change" } }),
+      answer("F1", "margin", "Equity moved.", eid, -8), // not a topic of this quarter
+      answer("F1", null, "A movement of its own.", eid, -8),
+      answer("F2", "other_income", "Equity moved.", eid, 10), // the text is about something else
+      conclude, conclude, conclude, conclude,
+    ];
+    const res = await runResearch(c, scout, {});
+    expect(llmScript.calls[2].user).toContain("there is no topic 'margin'");
+    expect(llmScript.calls[4].user).toContain("the text does not speak about other_income");
+    expect(res.findings.map((f) => f.finding_id)).toEqual(["F1"]);
+    expect(res.metrics.usage.calls).toBe(res.metrics.turns);
+    expect(res.metrics.usage.cost_usd).toBeNull(); // not reported is not free
+  });
+});
+
 describe("research loop — plan / execute separation", () => {
   const scout = { candidates: [] } as unknown as ScoutResult;
   const plan = (leads: Record<string, unknown>[]) => JSON.stringify({ action: "plan", leads });
@@ -890,6 +978,59 @@ describe("research loop — parallel tool calls", () => {
     const res = await runResearch(c, scout, {});
     expect(llmScript.calls[1].user).not.toContain("queries all probed");
     expect(res.abstained).toBe(true);
+  });
+});
+
+describe("the macro backdrop of a quarter", () => {
+  const row = (code: string, period_date: string, value: number) => ({ code, period_date, value });
+  const get = (rows: ReturnType<typeof row>[], name: string) => macroBackdrop(rows, "2026Q1").series.find((s) => s.name.startsWith(name))!;
+
+  it("gives the quarter's end and its average apart, against a quarter and a year before", () => {
+    const rate = "TP.PY.P02.1H";
+    const s = get([row(rate, "2025-03-31", 42.5), row(rate, "2025-12-31", 38), row(rate, "2026-01-02", 38), row(rate, "2026-03-31", 36)], "policy rate");
+    expect(s).toMatchObject({ end: 36, end_quarter_before: 38, change_in_quarter: -2, change_in_year: -6.5, average: 37, change_unit: "pp" });
+  });
+
+  it("the lira moves in percent, inflation is the yearly change of the quarter's last month", () => {
+    expect(get([row("TP.DK.USD.A", "2025-12-31", 40), row("TP.DK.USD.A", "2026-03-31", 44)], "USD/TRY")).toMatchObject({ change_in_quarter: 10, change_in_year: null, change_unit: "%" });
+    const cpi = "TP.TUKFIY2025.GENEL";
+    expect(get([row(cpi, "2025-03-01", 100), row(cpi, "2026-03-01", 130)], "CPI")).toMatchObject({ end: 30, average: null });
+    expect(get([row(cpi, "2025-03-01", 100), row(cpi, "2026-02-01", 130)], "CPI").end).toBeNull(); // the last month is not out yet
+  });
+
+  it("a quarter without a figure is null, not the last figure before it", () => {
+    expect(get([row("TP.TRY.MT06", "2025-12-26", 39)], "TL deposit rate")).toMatchObject({ end: null, end_quarter_before: 39, change_in_quarter: null });
+  });
+});
+
+describe("what a finding may leave to the harness", () => {
+  const record = (id: string, data: unknown) => ({ evidence_id: id, data, tool: "get_statement_rows", args: {}, provenance: { bank: "B" } }) as never;
+
+  it("reads an amount with its scale word, to the precision it was written with", async () => {
+    const { untracedNumbers } = await import("./verifier");
+    const ev = [record("E1", { rows: [{ amount: 33326925, ratio: 44.03, share: 2.89, note: "31.3 billion TL" }] })];
+    expect(untracedNumbers("33.33 billion TL, 33.3 bn, 33 billion, 33,326.9 million TL, 44.03%, 289 basis points, 31.3 billion, in 2026", [], ev)).toEqual([]);
+    expect(untracedNumbers("35.33 billion TL", [], ev)).toEqual(["35.33 billion"]);
+    // Small amounts used to pass unread as if they were ordinals.
+    expect(untracedNumbers("a loss of 1.4 billion TL", [], ev)).toEqual(["1.4 billion"]);
+    expect(untracedNumbers("a loss of 1.4 billion TL", [1402000], ev)).toEqual([]);
+  });
+
+  it("completes an evidence id only where one record fits, and a difference only from its two ends", async () => {
+    const { tidyFinding } = await import("./findings");
+    const log = new EvidenceLog();
+    for (const id of ["E6847138f", "E11111111", "E11111112"]) log.add(record(id, {}));
+    expect([log.fullId("E6847138"), log.fullId("E1111111"), log.fullId("E684")]).toEqual(["E6847138f", "E1111111", "E684"]);
+    const f = tidyFinding({ claims: [{ evidence_ids: ["E6847138"], change: { from_value: 4.51, to_value: 1.62 } }] } as never, (id) => log.fullId(id));
+    expect(f.claims[0]).toMatchObject({ evidence_ids: ["E6847138f"], change: { delta: -2.89 } });
+  });
+
+  it("marks the unchanging part of a prompt only for a provider that caches by marks", async () => {
+    const { wireMessage } = await vi.importActual<typeof import("../../llm")>("../../llm");
+    const m = { role: "user" as const, content: "stable|new|rest", cacheAt: [0, 7, 11] };
+    expect(wireMessage(m)).toEqual({ role: "user", content: m.content });
+    const blocks = wireMessage(m, true).content as { text: string; prompt_cache_breakpoint?: unknown }[];
+    expect(blocks.map((b) => [b.text, !!b.prompt_cache_breakpoint])).toEqual([["stable|", true], ["new|", true], ["rest", false]]);
   });
 });
 

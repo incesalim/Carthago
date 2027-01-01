@@ -48,6 +48,71 @@ const back = (period: string, n: number): string => {
 const pagesIn = (sources: unknown[]): number[] =>
   [...new Set(sources.flatMap((s) => [...String(s ?? "").matchAll(/p\.(\d+(?:,\d+)*)/g)].flatMap((m) => m[1].split(",").map(Number))))].sort((a, b) => a - b);
 
+/* ---------------------------------------------------- what the quarter is about */
+
+/** One topic of the quarter, as src/analyst/base/agenda.py ranked it by its effect on return on equity or CET1. */
+export interface Topic {
+  topic: string;
+  name: string;
+  place: number;
+  must: boolean;
+  score: number;
+  span: "qoq" | "yoy";
+  measures: string[];
+  bridges: string[];
+  reading: string;
+}
+
+export async function agendaOf(db: Queryable, bank: string, period: string, kind: string): Promise<Topic[]> {
+  const rows = await db.all<Row>(
+    "SELECT * FROM base_agenda WHERE bank_ticker = ? AND period = ? AND kind = ? ORDER BY place", [bank, period, kind]).catch(() => [] as Row[]);
+  const list = (v: unknown) => String(v ?? "").split(",").filter(Boolean);
+  return rows.map((r) => ({
+    topic: String(r.topic), name: String(r.name), place: Number(r.place), must: r.must === 1, score: Number(r.score),
+    span: r.span === "qoq" ? "qoq" : "yoy", measures: list(r.measures), bridges: list(r.bridges), reading: String(r.reading),
+  }));
+}
+
+async function agendaTool(ctx: ToolContext, a: Row) {
+  const rows = await ctx.db.all<Row>(
+    "SELECT * FROM base_agenda WHERE bank_ticker = ? AND period = ? AND kind = ? ORDER BY place", [a.bank, a.period, a.kind]).catch(() => [] as Row[]);
+  return {
+    data: {
+      how_to_read: "parts of the return on equity and the CET1 ratio, largest effect first. score 1 = as large as the swing that three in four bank-quarters stay under. own_part = beyond the median bank",
+      topics: rows.map((r) => ({
+        topic: r.topic, place: r.place, must_answer: r.must === 1, score: r2(r.score), effect: r2(r.effect), unit: r.unit, over: r.span,
+        median: r2(r.median), own_part: r2(r.own_part), shared_by_most_banks: r.shared === 1, verdict: r.verdict, measures: r.measures, bridges: r.bridges,
+      })),
+    },
+    warnings: rows.length ? [UNPROVEN, "an order of size, not of causes"] : ["the base ranks no topics for this report"],
+    tables: ["base_agenda"], rows: rows.length,
+  };
+}
+
+/** How a text names each topic. */
+const TOPIC_WORDS: Record<string, RegExp> = {
+  margin: /margin|net interest income|net profit share|\bNII\b|\bNIM\b|spread/i,
+  fees: /\bfees?\b|commission/i,
+  trading: /trading|derivative|foreign exchange|\bFX\b|dividend|swap/i,
+  other_income: /other operating income|other income|provisions? (released?|reversals?)|reversal|release/i,
+  credit_cost: /loss charge|cost of risk|expected (credit )?loss|credit loss|\bECL\b|impairment/i,
+  other_provisions: /provision/i,
+  operating_cost: /cost|expense|personnel/i,
+  below_the_line: /monetary|associate|merger|equity-accounted/i,
+  tax: /\btax/i,
+  discontinued: /discontinu/i,
+  capital: /capital|CET ?1|risk-weighted/i,
+  bad_loans: /non-performing|\bNPLs?\b|bad loan|stage[- ]?3|coverage/i,
+  equity_outside_profit: /equity/i,
+};
+
+/** Why a finding does not speak about the topic it names, or null. */
+export function topicProblem(topic: Topic, text: string, evidence: { tool: string; args: Record<string, unknown> }[]): string | null {
+  if (!(TOPIC_WORDS[topic.topic] ?? /./).test(text)) return `the text does not speak about ${topic.name}`;
+  const read = evidence.some((e) => topic.measures.includes(String(e.args.measure)) || topic.bridges.includes(String(e.args.bridge)));
+  return read ? null : `no claim cites ${topic.name}: cite compare_measure or get_measure_history for ${topic.measures.slice(0, 3).join(", ")}, or explain_change for ${topic.bridges[0]}`;
+}
+
 /* ------------------------------------------------------------- the tools */
 
 async function scan(ctx: ToolContext, a: Row) {
@@ -297,6 +362,11 @@ const MEASURE = { name: "measure", type: "string", required: true, pattern: KEY,
 const TABLE = { name: "table", type: "string", required: true, pattern: /^[a-z0-9-]+$/, description: "a table id from list_report_tables" } as const;
 
 export const BASE_TOOLS: ToolSpec[] = [
+  {
+    name: "get_topics", ownVerdicts: true,
+    description: "What moved the bank's return on equity and CET1 ratio, largest effect first, with the median bank's move and the bank's own part. Already on file for the run's own report.",
+    params: [BANK, PERIOD, KIND], run: agendaTool,
+  },
   {
     name: "scan_measures", ownVerdicts: true,
     description: "Where the bank stands: its ratios with rank, fleet and peer medians, change over a quarter and a year beside the other banks' change, and a verdict. Without a theme the most unusual ones across all themes; with a theme every ratio of it and why a ratio has no value.",

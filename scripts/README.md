@@ -199,7 +199,8 @@ locally → **one** D1 push → snapshot; it stops after discovery when nothing 
 | `check_note_tables_pdf.py` | Every figure of the graduated `bank_audit_*_full` tables looked up on its PDF page (R2, PyMuPDF; printed scale, sign ignored) → `note_table_pdf`. Proves the figure exists in the source near that page, not that it sits in the right cell. | `build-analyst-tables.yml` | pipeline |
 | `validate_note_tables.py` | Verdict per (lane, bank, period, kind) on the graduated note tables: anchors to the validated main tables (`audit_narrow_vs_wide.audit(seen=…)` + OV1/leverage), row identities on the 90%-gated lanes, prior-column continuity, the PDF lookup, coverage → `note_table_checks` / `note_table_status` (verified / arithmetic_only / contradicts / missing). The analyst reads only `verified`. | `build-analyst-tables.yml` | pipeline |
 | `tables_digest.py` | Per-filing digest (rows, exact hash, figures-only hash) of the graduated `bank_audit_*_full` tables, and `--compare` of two digests — diffs two builds of the tables DB without moving either. Read-only, stdlib. | `build-analyst-tables.yml` | diagnostic |
-| `eval_research.py` | Analyst-V2 evaluation harness over `data/analyst_eval/cases.json`. | by hand | diagnostic |
+| `eval_research.py` | Analyst-V2 evaluation: turns `data/analyst_eval/cases.json` into jobs (`--units`) and scores every run of a case, then the runs against each other. | `analyst-research.yml` | diagnostic |
+| `seal.py` | Packs and encrypts what a research run found for `data/analyst_eval/reader.pem`, because the repository's logs and artifacts are public; `--open` reads a pack back from a saved log with the private key. | `analyst-research.yml`, by hand | operational |
 
 ## Audit lane — diagnostics (`scripts/diagnostics/`)
 | Script | Purpose | Class |

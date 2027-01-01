@@ -72,7 +72,7 @@ describe("validateAgentInputs", () => {
   it("fills declared defaults when a field is omitted", () => {
     const out = validateAgentInputs(agent, {});
     expect(out).toEqual({
-      inputs: { banks: "ALBRK", period: "2025Q1", kind: "unconsolidated", scout_only: "false" },
+      inputs: { banks: "ALBRK", period: "2025Q1", kind: "unconsolidated", max_usd: "0" },
     });
   });
 
@@ -103,9 +103,14 @@ describe("validateAgentInputs", () => {
     expect(validateAgentInputs(agent, { kind: "solo" })).toMatchObject({
       error: expect.stringContaining("kind must be one of"),
     });
-    expect(validateAgentInputs(agent, { scout_only: "yes" })).toEqual({
-      error: "scout_only must be true or false",
+    expect(validateAgentInputs(agentById("analyst-memo")!, { force_regen: "yes" })).toEqual({
+      error: "force_regen must be true or false",
     });
+  });
+
+  it("takes a spending cap under five dollars only", () => {
+    expect(validateAgentInputs(agent, { max_usd: "1.5" })).toMatchObject({ inputs: { max_usd: "1.5" } });
+    expect(validateAgentInputs(agent, { max_usd: "50" })).toMatchObject({ error: expect.stringContaining("max_usd does not match") });
   });
 
   it("lets a legitimately blank choice through so the workflow default applies", () => {

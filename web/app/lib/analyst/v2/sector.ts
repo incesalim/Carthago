@@ -437,7 +437,9 @@ export function contextForPeriod(
     });
   }
   changes.sort((a, b) => a.id.localeCompare(b.id));
-  const regime = (reg.regimes ?? []).find((r) => r.start <= w.to && (r.end == null || r.end >= w.from)) ?? null;
+  // The one in force at the quarter's end. The window opens a quarter earlier, and
+  // the first match in it used to be a regime that was already over (2025Q1).
+  const regime = (reg.regimes ?? []).filter((r) => r.start <= w.to && (r.end == null || r.end >= w.from)).at(-1) ?? null;
   return { window: w, regime, changes };
 }
 

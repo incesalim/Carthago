@@ -84,6 +84,13 @@ export class EvidenceLog {
     return this.byId.has(id);
   }
 
+  /** The full id of one a model copied without its last characters, if only one fits. */
+  fullId(id: string): string {
+    if (this.byId.has(id) || id.length < 6) return id;
+    const fits = [...this.byId.keys()].filter((k) => k.startsWith(id));
+    return fits.length === 1 ? fits[0] : id;
+  }
+
   all(): EvidenceRecord[] {
     return [...this.byId.values()];
   }

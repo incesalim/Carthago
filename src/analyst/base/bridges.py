@@ -144,8 +144,9 @@ def _roe(x):
     steps = []
     for name, f in (
         ("net interest margin over assets", "q(nii)"), ("fees", "q(fees)"), ("trading, dividends", "q(trading) + q(dividends)"), ("other operating income", "q(other_income)"),
-        ("credit loss charges", "0 - q(ecl) - q(other_provision_cost)"), ("operating cost", "0 - q(personnel) - q(other_opex)"),
-        ("associates, mergers, monetary position", "q(pre_tax) - q(operating_profit)"), ("tax and discontinued operations", "q(net_profit) - q(pre_tax)")):
+        ("expected loss charge", "0 - q(ecl)"), ("other provisions", "0 - q(other_provision_cost)"), ("operating cost", "0 - q(personnel) - q(other_opex)"),
+        ("associates, mergers, monetary position", "q(pre_tax) - q(operating_profit)"), ("tax", "0 - q(tax)"),
+        ("discontinued operations", "q(net_profit) - q(net_continuing)")):
         steps.append((name, x.maybe(f"400 * ({f}) / avg(assets)") * mean_leverage))
     _, lever = _product(x.both("400 * q(net_profit) / avg(assets)"), leverage)
     return a, b, [*steps, ("leverage (assets over equity)", lever)]

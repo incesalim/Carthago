@@ -6,7 +6,8 @@ import json
 import sqlite3
 from pathlib import Path
 
-from src.analyst.base.bridges import BRIDGES, explain
+from src.analyst.base import agenda
+from src.analyst.base.bridges import BRIDGES, Bridge, explain
 from src.analyst.base.checks import Check
 from src.analyst.base.evaluate import year
 from src.analyst.base.items import ITEMS
@@ -41,6 +42,10 @@ CREATE TABLE base_bridges (
     bank_ticker TEXT, period TEXT, kind TEXT, bridge TEXT, span TEXT, name TEXT, unit TEXT,
     start_value REAL, end_value REAL, steps TEXT, rest REAL, rest_name TEXT, verdict TEXT, reading TEXT, missing TEXT,
     PRIMARY KEY (bank_ticker, kind, period, bridge, span)) WITHOUT ROWID;
+CREATE TABLE base_agenda (                                           -- what the quarter is about, largest effect first
+    bank_ticker TEXT, period TEXT, kind TEXT, topic TEXT, name TEXT, place INTEGER, must INTEGER, score REAL,
+    unit TEXT, effect REAL, span TEXT, median REAL, own_part REAL, shared INTEGER, verdict TEXT, measures TEXT, bridges TEXT, reading TEXT,
+    PRIMARY KEY (bank_ticker, kind, period, topic)) WITHOUT ROWID;
 CREATE TABLE base_build (built_from TEXT, reports INTEGER, newest_period TEXT);
 CREATE TABLE base_checks (name TEXT, what TEXT, good INTEGER, total INTEGER, misses TEXT);
 """
@@ -85,17 +90,26 @@ def _standings(p: Positions):
         yield (bank, period_of(n), kind, key, None, None, None, why, *(None,) * 36)
 
 
-def _bridges(base: Base):
-    for unit, by in base.own.items():
-        for n in by:
-            for key, (name, kind, _, _, spans, _) in BRIDGES.items():
-                for back in spans:
-                    b = explain(base, unit, n, back, key)
-                    head = (unit[0], period_of(n), unit[1], key, SPANS[back], name, kind)
-                    if isinstance(b, str):
-                        yield (*head, *(None,) * 7, b)
-                    else:
-                        yield (*head, b.start, b.end, json.dumps(b.steps), b.rest, b.rest_name, b.verdict, b.reading, None)
+def all_bridges(base: Base) -> dict[tuple, Bridge | str]:
+    return {(unit, n, key, back): explain(base, unit, n, back, key) for unit, by in base.own.items() for n in by for key, (_, _, _, _, spans, _) in BRIDGES.items() for back in spans}
+
+
+def _bridges(made: dict[tuple, Bridge | str]):
+    for (unit, n, key, back), b in made.items():
+        name, kind = BRIDGES[key][:2]
+        head = (unit[0], period_of(n), unit[1], key, SPANS[back], name, kind)
+        if isinstance(b, str):
+            yield (*head, *(None,) * 7, b)
+        else:
+            yield (*head, b.start, b.end, json.dumps(b.steps), b.rest, b.rest_name, b.verdict, b.reading, None)
+
+
+def _agenda(made: dict[tuple[str, str, int], list[agenda.Entry]]):
+    for (bank, kind, n), entries in made.items():
+        for e in entries:
+            t = agenda.TOPICS[e.topic]
+            yield (bank, period_of(n), kind, e.topic, t.name, e.place, int(e.must), e.score, f"pp of {agenda.NAMES[t.scale]}", e.effect, SPANS[e.span], e.median, e.own,
+                   int(e.shared), e.verdict, ",".join(t.measures), ",".join(t.bridges), e.reading)
 
 
 def write(path: Path, base: Base, positions: Positions, checks: list[Check], built_from: str) -> dict[str, int]:
@@ -104,13 +118,16 @@ def write(path: Path, base: Base, positions: Positions, checks: list[Check], bui
     con.executescript(SCHEMA)
     newest = max(n for by in base.own.values() for n in by)
     con.execute("INSERT INTO base_build VALUES (?, ?, ?)", (built_from, len(base.filings), period_of(newest)))
+    made = all_bridges(base)
+    topics, _ = agenda.build(base, {k: b for k, b in made.items() if not isinstance(b, str)})
     counts = {
         "base_items": _put(con, "base_items", ((i.key, i.name, i.flow, i.unit) for i in ITEMS.values())),
         "base_measures": _put(con, "base_measures", ((m.key, m.theme, m.name, m.unit, m.formula, m.needs, m.reading, m.flow, ",".join(AFFECTS.get(m.key, ()))) for m in MEASURES.values())),
         "base_figures": _put(con, "base_figures", _figures(base)),
         "base_standings": _put(con, "base_standings", _standings(positions)),
         "base_groups": _put(con, "base_groups", ((period_of(n), kind, key, group, v, c) for (kind, key, n, group), (v, c) in positions.groups.items())),
-        "base_bridges": _put(con, "base_bridges", _bridges(base)),
+        "base_bridges": _put(con, "base_bridges", _bridges(made)),
+        "base_agenda": _put(con, "base_agenda", _agenda(topics)),
         "base_checks": _put(con, "base_checks", ((c.name, c.what, c.good, c.total, json.dumps(c.misses[:200])) for c in checks)),
     }
     con.commit()
