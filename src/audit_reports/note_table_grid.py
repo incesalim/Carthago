@@ -393,8 +393,11 @@ def _own_funds(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict
     or none, which the capture takes for text (AKBNK 2022Q4, ATBANK, ANADOLU, ISCTR). Its lines as one block, its
     figures in the columns where they end; the blocks of the page as they are when it is no such page."""
     last: dict[int, list] = {}  # the figures a line ends with
-    for ln, (text, label, *_) in lines.items():
+    for ln, (text, label, *_) in list(lines.items()):
         found = [c for c in cells.get((page, ln), ()) if c[2] is not None and (_is_number(c[3]) or c[3] in DASH)]
+        if found and len(label or "") <= 3 and (m := re.match(r"(\w\) .*?)(?: [-–]| \(?[\d.,]+\)?)+$", text)):  # "a)" / "Sermaye koruma tamponu oranı (%) 2,50 2,50" (DUNYAK)
+            label = m[1]
+            lines[ln] = (text, label, *lines[ln][2:])
         rest = text[text.find(label) + len(label) :] if label and label in text else text
         if found and _letters(rest) == 0 and not re.search(r"\b20\d\d\b", text):  # no date, no head of the page
             last[ln] = found
@@ -409,11 +412,15 @@ def _own_funds(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict
     if len(edges) not in (1, 2, 3):
         return blocks
     first, end = mine[0], mine[-1]
+    # "… alacaklardan sonra gelen ödenmiş" / "sermaye 8.405.229 8.405.229": the first name begins a line higher (HALKB)
+    while (lines[first][0][:1].islower() or _letters(lines[first][0]) == 0) and first - 1 in lines and first - 1 not in last and _letters(lines[first - 1][0]) > 10 and 0 < y.get(first, 0) - y.get(first - 1, 0) <= _ONE_NAME_GAP:
+        first -= 1
     inside = [b for b in blocks if b[1] <= end and b[2] >= first]
     if any(b[3] > 4 for b in inside):  # another table on the page
         return blocks
     for ln in [ln for ln in lines if first <= ln <= end]:
-        lines[ln] = (*lines[ln][:2], _UNFOUND, None)
+        _, _, block, logical = lines[ln]  # the rows the capture did see stay whole: "… aşan tutarlar ile bankaların 10.144 7.898" / "…" / "…" (KUVEYT)
+        lines[ln] = (*lines[ln][:2], _UNFOUND, None if block is None or logical is None else (block, logical))
         if ln in last:
             cells[page, ln] = [(at(c), *c[1:]) for c in last[ln]]
         elif cells.get((page, ln)):
