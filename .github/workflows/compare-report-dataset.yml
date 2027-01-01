@@ -1,0 +1,41 @@
+name: Compare report dataset with site data
+
+# Every figure of the audit tables the site uses beside the same figure of the
+# dataset of every table (docs/AUDIT_REPORT_TABLES.md). Takes both as SQLite
+# files from R2 and prints what differs to the log. It reads two R2 objects and
+# nothing else: no D1 row is read, nothing is written anywhere. Manual only.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compare-report-dataset
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    name: Site tables beside the report dataset
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      PYTHONIOENCODING: utf-8
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Compare
+        run: python scripts/graduations/compare_site_tables.py --out data/site_comparison

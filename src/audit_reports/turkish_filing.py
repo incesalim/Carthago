@@ -74,7 +74,11 @@ def registry_links(banks: list[str]) -> dict[tuple[str, str, str], str]:
     """(ticker, period, kind) → download link of every report in the regulator's registry since `FIRST_PERIOD`, or of the bank's own copy."""
     from src.audit_reports import bddk_registry_source as registry
 
-    links = {(b, p, k): url for b, p, k, url in registry.bddk_registry_targets({b: {} for b in banks}, since=FIRST_PERIOD)}
+    for wait in (30, 120, 0):  # one slow answer cost a whole part of a run (2027-01-01)
+        links = {(b, p, k): url for b, p, k, url in registry.bddk_registry_targets({b: {} for b in banks}, since=FIRST_PERIOD)}
+        if not registry.BDDK_REGISTRY_FAILURES:
+            break
+        time.sleep(wait)
     if registry.BDDK_REGISTRY_FAILURES:
         raise RuntimeError(f"registry listing not read: {registry.BDDK_REGISTRY_FAILURES[0]}")
     return links | {k: url for k, url in (BANK_PAGES | COPIES).items() if k[0] in banks}

@@ -6,6 +6,13 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2027-01-02 — The site's audit tables beside the report dataset
+
+- **`compare-report-dataset.yml`** (manual) puts every figure of the audit tables the site uses beside the same figure of the report dataset: the seven statements row by row, capital, liquidity,
+  currency position, repricing, non-performing loans and loans by sector cell by cell (`note_table_site.py`). Both come from R2; no D1 row is read and nothing is written. Two programs that read the same
+  pages independently are the strongest check either has: each difference is an error of one of them, or a difference of definition.
+- The regulator's list of reports is asked three times before a part of a dataset run gives up; one slow answer had ended a whole part.
+
 ### 2027-01-02 — Statement and footnote dataset: main rows nobody had read, misprinted figures
 
 The third published run left 219 of about 13,000 main statements with a doubtful figure. All were compared with their pages, and the comparison showed a second
