@@ -65,8 +65,10 @@ Salim asked for the reports that could not be read, for 2020 and 2021, and to se
   a name (`TFKB` 2022Q3), signs set apart (`TSKB` 2026Q2), a note reference after a short name (`TAKAS` lost one income row every quarter), an
   income statement with one period or with nine and three months only (`DUNYAK`; the three months had stood as the prior year), an
   equity part without a figure (`EXIM` 2024Q2), a "Cari Dönem" typed over the prior year's movements (`TSKB` 2023Q2), and amounts printed with a
-  comma among others with a dot, read a thousand times too small and called doubtful (`TAKAS` 2026Q3 cash flow, `DUNYAK` 2022Q2). Twenty tables are corrected
-  or confirmed by hand.
+  comma among others with a dot, read a thousand times too small and called doubtful (`TAKAS` 2026Q3 cash flow, `DUNYAK` 2022Q2). Twenty-five tables are
+  corrected or confirmed by hand.
+- **Names behind a long Roman numeral** ("XVIII. …") were lost in statements printed with the numbering of an older form: in `EMLAK` 2020Q4 the prior year's
+  net profit stood in the row of another line. The name decides the row now.
 - Output version `note-tables-11`.
 
 ### 2027-01-01 — Statement and footnote dataset: headings beside their figures, misprinted lists

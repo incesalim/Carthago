@@ -43,8 +43,8 @@
   {"table": "form-00", "page": 11, "seen": [202, 6803906922.0], "why": "read right; the bank typed 30/06/2022 over its current period", "as_printed": true}
  ],
  "ICBCT_2024Q4_c": [
-  {"table": "form-70", "page": 101, "seen": [104, 126290143.82], "why": "the name of the row \"Diğer\" stands apart from its figures", "cells": [[36, 1, 823157], [36, 2, 23.33], [36, 3, 16990655], [36, 4, 68.74], [36, 5, 928], [36, 6, 0.05], [36, 7, 0], [36, 8, 0]]},
-  {"table": "form-19", "page": 57, "seen": [138, 1698813290.0], "why": "printed over two lines, \"26,533,19\" and \"5\"", "cells": [[500, 5, 26533195]]}
+  {"table": "form-70", "page": 101, "seen": [104, 126290143.82], "why": "the name of the row \"Diğer\" stands apart from its figures; the bank gives the percentages of the sub-rows within their group", "cells": [[36, 1, 823157], [36, 2, 23.33], [36, 3, 16990655], [36, 4, 68.74], [36, 5, 928], [36, 6, 0.05], [36, 7, 0], [36, 8, 0]], "as_printed": true},
+  {"table": "form-19", "page": 57, "seen": [138, 1698813290.0], "why": "printed over two lines, \"26,533,19\" and \"5\"; the other figures of the row stand above its name", "cells": [[500, 5, 26533195]], "as_printed": true}
  ],
  "KUVEYT_2023Q3_c": [
   {"table": "stmt-liabilities", "page": 10, "seen": [151, 4482315842.0], "why": "names over two and three lines: six rows stood one or two places too high", "rows": {"14": 17, "17": 18, "18": 19, "19": 20, "20": 22, "21": 23}, "as_printed": true}
