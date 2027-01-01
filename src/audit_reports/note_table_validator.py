@@ -137,12 +137,32 @@ class Page:
                 line["data"] = False  # "... toplam risk tutarı (4 ve 5", and on the next line "6 ncı satırların toplamı)" (SKBNK)
             if len(figures) == 1 and len(line["words"]) > 1 and _DAY.fullmatch(line["words"][-1][2]):
                 line["data"] = False  # "Dönem Sonu Bakiyesi 31.12.2025" over the line with the figures
+        self._apart_signs()
         self._from_middles()
         self._one_current_period()
         for k, line in enumerate(self.lines):
             for _, x1, values, _ in line["figures"]:
                 for v in values:
                     self.where[v].append((k, x1))
+
+    def _apart_signs(self) -> None:
+        """"- 12.770" with a gap after the sign is one negative figure (TSKB 2026Q2), as the reader takes it.
+
+        A dash where other lines end their figures is an empty cell of its own, however close the next number comes.
+        """
+        close, ends = [], set()
+        for line in self.lines:
+            for k, f in enumerate(figures := line["figures"]):
+                after = figures[k + 1] if k + 1 < len(figures) else None
+                before = f[0] - max((w[1] for w in line["words"] if w[1] <= f[0]), default=-99)
+                if f[2] == {0.0} and after and after[2] != {0.0} and 0 <= after[0] - f[1] < 2.5 and before >= 8:
+                    close.append((line, f, after))
+                else:
+                    ends.add(f[1])
+        for line, sign, f in close:
+            if not any(abs(sign[1] - x) < 3 for x in ends):
+                line["figures"][line["figures"].index(f)] = (sign[0], *f[1:3], True)
+                line["figures"].remove(sign)
 
     def _one_current_period(self) -> None:
         """Under "Cari Dönem Sonu: 31 Aralık 2025" the same words with 2024 head the prior period's table (AKBNK).
@@ -1009,6 +1029,9 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
             options.append(sorted(whole or scored, reverse=True)[:12])
         chosen = _in_order(options)
         firm = [n for n, no in enumerate(order) if chosen[n] is not None and any(rows[page, no].values())]
+        if len(firm) > 2 and (k := chosen[firm[0]]) is not None:  # "-  3  -  3" stands in the current and in the prior table: the
+            score = max(x for x, line in options[firm[0]] if line == k)  # one next to the rows that follow is meant (KUVEYT)
+            chosen[firm[0]] = max(line for x, line in options[firm[0]] if x >= score - 0.5 and k <= line < chosen[firm[1]])
         voted |= {(page, order[n]) for n in firm}
         for n in range(firm[0] - 1, -1, -1) if firm else ():  # rows of dashes stand next to their table
             below = next(k for k in chosen[n + 1 :] if k is not None)
@@ -1137,6 +1160,9 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
         if not moved and sum(names.values()) < sum(c in known for c in middle):
             again, gone = _columns_agree(*asked, centred=True)  # names centred over right-aligned figures stand aside (GARAN)
             names = again if not gone and False not in again.values() and sum(again.values()) > sum(names.values()) else names
+        needed = [c["no"] for c in table["columns"] if c["no"] in here or not c.get("optional")]
+        if len(needed) >= 12 and sorted(here, key=here.get) == needed and False not in names.values() and sum(names.values()) >= 3:
+            names = dict.fromkeys(needed, True)  # every column of a wide form, in its order: the rest of a broken heading (AKBNK 2026)
         if moved and better is not None:
             edge = {c: here.get(c, m + usual) for c, m in middle.items()}
             at = {no: k for (p, no), k in lines.items() if p == page and block[no] == period}
@@ -1663,7 +1689,8 @@ def own_totals(result: dict):
     """Yield the cells of every printed total that equals the run of rows right above it, the bank's own rows included.
 
     The learned rules know the rows of the form only. A run of three figures or
-    more that ends in a total of four digits does not add up by chance.
+    more that ends in a total of four digits does not add up by chance, nor do two
+    with a row of the bank's own among them ("Diğer Finansal Varlıklar", TAKAS).
     """
     columns = collections.defaultdict(list)
     for key, v in result["cells"].items():
@@ -1680,7 +1707,7 @@ def own_totals(result: dict):
             for _, v, k, _ in reversed(rows[:n]):
                 acc, used = acc + v, used + bool(v)
                 keys.append(k)
-                if used >= 3 and v and near(acc, total, used):
+                if (used >= 3 or used == 2 and None in keys) and v and near(acc, total, used):
                     yield [k for k in keys if k]
                     break
 

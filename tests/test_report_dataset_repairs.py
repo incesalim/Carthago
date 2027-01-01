@@ -8,6 +8,8 @@ the page prints in that row or column was read.
 
 from __future__ import annotations
 
+import collections
+
 import fitz
 import pytest
 from test_note_table_validator import AT, COLUMNS, END, FIGURES, NAMES, RULES, draw, money, names_agree, page_of, result, table
@@ -16,6 +18,7 @@ from src.audit_reports import document_capture as C
 from src.audit_reports import note_table_dataset as D
 from src.audit_reports import note_table_grid as G
 from src.audit_reports import note_table_validator as V
+from src.audit_reports import statement_tables as S
 from src.audit_reports.note_table_headers import attrs
 from src.audit_reports.note_tables import _assign, load_catalogue, mapcols, trim
 
@@ -447,3 +450,160 @@ def test_rows_are_put_right_beside_a_figure_the_page_does_not_print(tmp_path):
     r = result()
     r["cells"][0, 1] = 1305.0
     assert V.right_rows(V.page_reader(draw(tmp_path / "x.pdf")), table(), r, END) is None
+
+
+def test_a_weight_the_form_does_not_name_keeps_its_small_figures():
+    """TFKB prints %35 with 315 and its total 315: too small for an amount, and neither a row number nor a reference."""
+    from src.audit_reports.note_table_dataset import _unnamed_columns
+
+    names = ["Merkezi yönetimler", "Bankalar", "Kurumsal", "İpotek", "Toplam"]
+    rows = [dict(label=n, header=1, cells=[k + 1.0, 5000.0 + k, 315.0 if k > 2 else 0.0]) for k, n in enumerate(names)]
+    grid = dict(page=90, rows=rows, headers={1: {"cols": {0: attrs("Risk Ağırlıkları"), 1: attrs("% 0"), 2: attrs("d % 35")}}})
+    found = dict(cells={(k, 1): r["cells"][1] for k, r in enumerate(rows)}, extra=[], used={(0, k) for k in range(5)})
+    (block,) = _unnamed_columns([dict(name="KKR")], [grid], {0: found})
+    assert [c["label"] for c in block["columns"]] == ["d % 35"]
+    assert [r["values"] for r in block["rows"]] == [[315.0], [315.0]]
+
+
+# ---------------------------------------------------------------- what the second look at the doubtful reports found
+def under(rows, gap=4.0, step=16.0):
+    """Captured lines of a page whose figures stand `gap` points above the name of their row."""
+    lines, drawn, cells, y = {}, {}, collections.defaultdict(list), {}
+    for n, (name, *figures) in enumerate(rows):
+        if figures:
+            lines[2 * n] = (" ".join(figures), "", "b", None)
+            drawn[2 * n] = [(260 + 70 * k, 300 + 70 * k, v) for k, v in enumerate(figures)]
+            cells[1, 2 * n] = [(k, 0, 0, v if v == "-" else float(v.replace(".", ""))) for k, v in enumerate(figures)]
+            y[2 * n] = 100 + step * n
+        lines[2 * n + 1] = (name, name, "b", None)
+        drawn[2 * n + 1] = [(50, 50 + 5 * len(name), name)]
+        y[2 * n + 1] = 100 + step * n + gap
+    G._names_under_figures(lines, drawn, cells, 1, y)
+    return [text for text, *_ in lines.values()]
+
+
+def test_figures_raised_above_their_own_name_are_not_the_row_before():
+    """TSKB 2022Q2, ICBCT 2024Q4: figures 4 points above "Bankalar (2)", 12 under the name before; whole tables slid by a row."""
+    rows = [("Nakit Degerler",), ("Bankalar (2)", "2.467.667", "-"), ("Krediler", "31.302", "9.464"), ("Diger Varliklar", "12", "-")]
+    assert under(rows) == ["Nakit Degerler", "Bankalar (2) 2.467.667 -", "Krediler 31.302 9.464", "Diger Varliklar 12 -"]
+    assert "2.467.667 -" in under(rows, gap=8.0)  # halfway between two names: nothing says which
+    assert "2.467.667 -" in under(rows[:2])  # once on a page is no way of printing
+
+
+@pytest.mark.parametrize("label, short", [("4.1.2 Diğer IV-(11)", "4.1.2 Diğer"), ("Diğer Karşılıklar ve Yükümlülükler Toplamı V-(3)", None)])
+def test_a_reference_after_a_short_name_is_not_the_name(label, short):
+    """TAKAS: "Diğer IV-(11)" was not taken for the form's "Diğer", and the row was lost every quarter."""
+    logical = {("b", 1): [5]}
+    rows, *_ = G._block_rows(1, 1, [], logical, {}, {5: (f"{label} 12.345", label, "b", None)}, {}, {(1, 5): [(0, 300, 330, 12345.0)]}, END)
+    assert [r["label"] for r in rows] == [short or label]
+
+
+def test_a_sign_set_apart_belongs_to_the_figure(tmp_path):
+    """TSKB 2026Q2 prints "- 12.770"; a dash in a column of its own stays an empty cell."""
+    w = fitz.get_text_length("12.770", "helv", 9)
+    lines = [("Ticari kar", "3.104"), ("Turev islemler", "12.770"), ("Kambiyo", "9.874")]
+    printed = [x for n, (t, v) in enumerate(lines) for x in ((50, 100 + 14 * n, t), (-300, 100 + 14 * n, v))]
+    at = 300 - w - 2 - fitz.get_text_length("-", "helv", 9)
+    P = write(tmp_path / "sign.pdf", *printed, (at, 114, "-"))(1)
+    assert [len(x["figures"]) for x in P.lines] == [1, 1, 1] and -12770.0 in P.lines[1]["figures"][0][2] | {-v for v in P.lines[1]["figures"][0][2]}
+    beside = write(tmp_path / "cell.pdf", *printed, *((at, 100 + 14 * n, "-") for n in range(3)))(1)
+    assert [len(x["figures"]) for x in beside.lines] == [2, 2, 2]
+
+
+def test_two_figures_make_a_total_with_a_row_of_the_banks_own():
+    """TAKAS: the form's row and "Diğer Finansal Varlıklar" under it add up; two rows of the form alone prove nothing."""
+    cells = {(0, 1): 41250.0, (3, 1): 43655.0}
+    own = dict(cells=cells, labels={0: "Bankalar", 3: "Toplam"}, source={(0, 1): (1, 1), (3, 1): (1, 3)}, extra=[dict(label="Diğer", values={1: 2405.0}, page=1, line=2)])
+    assert [(3, 1) in keys for keys in V.own_totals(own)] == [True]
+
+
+@pytest.mark.parametrize("over, fits", [("31 Aralık 2025 Ticari Tüketici Kredi Kartları Toplam", True), ("Cari Dönem Önceki Dönem Standart Yakın", False)])
+def test_loans_by_stage_need_the_kinds_of_loan_over_their_columns(over, fits):
+    """BURGAN names them over the columns; TAKAS prints the same rows for both periods instead."""
+    from src.audit_reports.note_tables import _is_titled
+
+    assert _is_titled("ek-kredi-asama", "Donuk alacaklara ilişkin bilgiler", [], over) is fits
+    assert _is_titled("ek-kredi-asama-onceki", "", [], over) is fits
+
+
+def test_a_first_row_printed_in_both_tables_is_the_one_next_to_its_rows(tmp_path):
+    """KUVEYT 2023Q3: "-  3  -  3" opens the current and the prior table, one under the other."""
+    same = [0, 31, 0, 31]
+    now, before = [[same, *FIGURES[1:]], [same, *([v + 11 for v in row] for row in FIGURES[1:])]]
+    printed = []
+    for top, period, rows in ((100, "Cari Dönem", now), (200, "Önceki Dönem", before)):
+        printed += [(50, top, period), *((-x, top + 14, t) for x, t in zip(AT, ("TP", "YP", "TP", "YP")))]
+        for n, (name, row) in enumerate(zip(NAMES, rows)):
+            printed += [(50, top + 30 + 14 * n, name), *((-x, top + 30 + 14 * n, money(v)) for x, v in zip(AT, row))]
+    B = table(columns=[dict(no=n, label=t, period=None, currency=t) for n, t in enumerate(("TP", "YP", "TP", "YP"), 1)], period="onceki", row_periods=["onceki"] * 4)
+    seen = V.print_check(write(tmp_path / "both.pdf", *printed), B, result(before), END)
+    assert {k: v[3] for k, v in seen.items() if k[0] == 0 and k[1] in (2, 4)} == {(0, 2): True, (0, 4): True}
+
+
+# ---------------------------------------------------------------- main statements
+def heading(*cols, text="", context="", period=None):
+    return dict(cols={j: dict(text=t, period=p) for j, (t, p) in enumerate(cols)}, text=text, context=context, period=period)
+
+
+def profit_rows(*columns):
+    return [dict(code=c, names=["x"], row=dict(cells=[f(k) for f in columns])) for k, c in enumerate(("I", "II", "1.1", "2.1", "XXV"), 5)]
+
+
+def test_an_income_statement_of_one_period_on_its_own_page():
+    """DUNYAK: 2026Q2 names the period over the page only, 2024Q4 prints one period and does not name it."""
+    rows = profit_rows(lambda k: 100.0 * k)
+    bare_ = ("1 Ocak - 31 Aralık", None)
+    assert S._income_columns(rows, [0], heading(bare_, context="Dipnot Cari Dönem"), set()) == {2: 0}
+    assert S._income_columns(rows, [0], heading(bare_, context="Dipnot Önceki Dönem"), set()) == {3: 0}
+    head = heading(bare_, text="Dipnot 1 Ocak - 31 Aralık")
+    assert S._income_columns(rows, [0], head, set()) == {2: 0} and head["assumed"]
+    assert S._income_columns(rows, [0], heading(bare_, context="Cari Dönem Önceki Dönem"), set()) is None
+
+
+def test_nine_months_and_the_last_three_are_one_period():
+    """DUNYAK 2024Q3: "1 Ocak - 30 Eylül" and "1 Temmuz - 30 Eylül" were taken for the current and the prior year."""
+    rows = profit_rows(lambda k: 100.0 * k, lambda k: 30.0 * k)
+    head = heading(("1 Ocak - 30 Eylül", None), ("1 Temmuz - 30 Eylül", None), text="1 Ocak - 30 Eylül 1 Temmuz - 30 Eylül")
+    assert S._income_columns(rows, [0, 1], head, set()) == {2: 0, 4: 1}
+    two_years = heading(("1 Ocak - 30 Eylül", None), ("1 Ocak - 30 Eylül", None))
+    assert S._income_columns(rows, [0, 1], two_years, set()) == {2: 0, 3: 1}
+
+
+def test_an_equity_part_printed_without_a_figure_keeps_its_place():
+    """EXIM 2024Q2 leaves the first of the six numbered parts empty, and its number stands with the second's."""
+    parts = [20600.0, 0.0, 0.0, 0.0, -61.0, 585.0, 0.0, 55.0, 80.0, 9912.0, 11258.0, 0.0]
+    rows = [dict(row=dict(cells=[*(v + n for v in parts), sum(parts) + 12 * n])) for n in range(4)]
+    names = ["Ödenmiş Sermaye", "İhraç Primleri", "İptal Karları", "Diğer Sermaye Yedekleri", "Birikmiş Diğer Kapsamlı Gelir 1 2", *"3456"]
+    at = S._without_empty_part(rows, list(range(13)), heading(*((t, None) for t in names)))
+    assert at and 6 not in at and at[7] == 4 and at[15] == 12
+    names[4] = "Birikmiş Diğer Kapsamlı Gelir 2"
+    assert S._without_empty_part(rows, list(range(13)), heading(*((t, None) for t in names))) is None
+
+
+def test_a_comma_among_dots_groups_the_thousands_too(tmp_path):
+    """DUNYAK 2022Q2 prints the current period as 57.575 and the prior one as 58,241, TAKAS 2026Q3 the reverse."""
+    row = ((50, 130, "Nakit Krediler"), (-260, 130, "57.575"), (-330, 130, "58,241"))
+    pages = write(tmp_path / "marks.pdf", *row, (50, 144, "Kur"), (-260, 144, "41,5032"))
+    r = dict(cells={(0, 1): 57575.0, (0, 2): 58.241}, source={(0, 1): (1, 1), (0, 2): (1, 1)})
+    D._amounts_in_full(pages, table(), r)
+    assert r["cells"] == {(0, 1): 57575.0, (0, 2): 58241.0}
+    rates = dict(cells={(0, 2): 58.241, (1, 1): 41.5032}, source={(0, 2): (1, 1), (1, 1): (1, 2)})
+    D._amounts_in_full(pages, table(), rates)
+    assert rates["cells"][0, 2] == 58.241  # four decimals beside it: these are no amounts
+
+
+def test_a_row_whose_last_word_was_lost_takes_the_one_empty_place():
+    """EMLAK 2020Q4: "4.3 Ulaştırma Ve" between "4.2" and "4.4"; the bank's sum over the services failed without it."""
+    from src.audit_reports.note_tables import _settle
+
+    form = ["Hizmetler", "Toptan ve Perakende Ticaret", "Ulaştırma ve Haberleşme", "Mali Kuruluşlar"]
+    B = dict(id="form-05", rows=list(enumerate(form)))
+
+    def settled(label):
+        extra = dict(label=label, values={1: 768121.0}, page=50, line=9, after=1)
+        r = dict(cells={(n, 1): 1.0 for n in (0, 1, 3)}, source={}, labels={n: form[n] for n in (0, 1, 3)}, extra=[extra])
+        _settle(B, r)
+        return r["cells"].get((2, 1))
+
+    assert settled("4.3 Ulaştırma Ve") == 768121.0
+    assert settled("4.3 Enerji ve") is None

@@ -60,8 +60,9 @@ def name_characters(pdf: Path) -> int:
             at = int(where.split()[0]) if what == "xref" else 0
             if not at or b"beginbf" not in (doc.xref_stream(at) or b""):
                 nameless.append((xref, at, places))
-        # place 3 is the space in all three families; a text that came out right never holds it
-        if not nameless or sum(page.get_text().count("\x03") for page in doc) < 100:
+        # Place 3 is the space in all three families and 213 the "ı" of Microsoft's: a Turkish text that came
+        # out right never holds either. TFKB 2022Q3 took only the Turkish letters from such a font ("AlÕnan").
+        if not nameless or sum(text.count("\x03") + text.count("Õ") for text in (page.get_text() for page in doc)) < 100:
             return 0
         for xref, at, places in nameless:
             if not at:

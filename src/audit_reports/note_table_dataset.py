@@ -120,6 +120,7 @@ def read_checked(capture_db: str, pdf: str, bank: str, period: str, kind: str, T
                     break
                 r.update(better)
                 status[i] = "B"
+        _amounts_in_full(pages, T[i], r)
         seen: dict = {}
         answers = print_check(pages, T[i], r, end, seen)
         if status[i] == "C" and other_columns(r, answers, seen):  # kept under the bank's own headings below
@@ -138,6 +139,23 @@ def read_checked(capture_db: str, pdf: str, bank: str, period: str, kind: str, T
         unit=units.resolve_unit(period, pdf), source_file=Path(pdf).name,
         figures_printed=sum(bool(v) for g in G for row in g["rows"] for v in row["cells"] or ()),
     )
+
+
+def _amounts_in_full(pages, B: dict, r: dict) -> None:
+    """An amount printed "58,241" beside others printed "57.575" was read as 58.241 (DUNYAK 2022Q2, TAKAS).
+
+    Both marks group the thousands there. Only where every amount with decimals in the table has three of them and the page
+    prints the figure so; a sensitivity to exchange rates may print the rates themselves (41,503).
+    """
+    ratios = B["ratios"]
+    broken = {k: v for k, v in r["cells"].items() if v % 1 and k[1] not in ratios["columns"] and k[0] not in ratios["rows"]}
+
+    def grouped(k: tuple, v: float) -> bool:
+        both = {round(abs(v), 6), round(abs(v) * 1000, 6)}
+        return abs(v) >= 1 and any(both <= f[2] for line in pages(r["source"][k][0]).lines for f in line["figures"])
+
+    if broken and B["id"] != "ek-kur" and all(grouped(k, v) for k, v in broken.items()):
+        r["cells"].update({k: float(round(v * 1000)) for k, v in broken.items()})
 
 
 def _ratios_in_full(T: list[dict], results: dict[int, dict]) -> None:
@@ -193,7 +211,13 @@ def _unnamed_columns(T: list[dict], G: list[dict], results: dict[int, dict]) -> 
                     spare[g, m][k] = v
         by_grid: dict = collections.defaultdict(list)
         for (g, m), found in spare.items():
-            amounts_ = [v for k, v in found.items() if abs(v) >= 1000 or v % 1 and not _numbering(G[g]["rows"][k]["label"], v)]
+            values = list(found.values())
+            counted = len(values) > 3 and all(a < b for a, b in zip(values, values[1:]))  # 1, 2, 3 … are row numbers
+            weight = not counted and re.search(r"%\s*\d", _own_heading(G[g], list(found), m))  # "%35" holds 315 and its total
+            amounts_ = [
+                v for k, v in found.items()
+                if abs(v) >= 1000 or (v % 1 or weight) and not _numbering(G[g]["rows"][k]["label"], v)
+            ]
             if len(amounts_) >= max(2, 0.5 * len(found)):
                 by_grid[g].append(m)
         for g, columns in by_grid.items():
@@ -212,7 +236,7 @@ def _own_heading(grid: dict, lines: list[int], m: int) -> str:
     """What the page prints over column m of these rows, if it is a name."""
     head = grid["headers"].get(grid["rows"][lines[0]].get("header")) or {"cols": {}}
     text = (head["cols"].get(m) or {}).get("text", "").strip()
-    return text if sum(x.isalpha() for x in text) >= 3 and len(text) <= 160 else ""
+    return text if (sum(x.isalpha() for x in text) >= 3 or re.search(r"%\s*\d", text)) and len(text) <= 160 else ""
 
 
 def _numbering(label: str, v: float) -> bool:

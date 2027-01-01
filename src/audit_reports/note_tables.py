@@ -34,7 +34,7 @@ from src.audit_reports.note_table_grid import load_grids, subject_of
 from src.audit_reports.note_table_headers import MON, attrs, bare, low, sim, toks
 from src.audit_reports.statement_tables import read_statements
 
-READER_VERSION = "note-tables-10"
+READER_VERSION = "note-tables-11"
 CATALOGUE = Path(__file__).with_name("note_table_catalogue.json")
 _BOTH = ("cari", "onceki")
 PARTICIPATION_BANKS = frozenset("ALBRK KUVEYT TFKB ZIRAATK VAKIFK EMLAK HAYATK TOMK DUNYAK ADILK".split())
@@ -852,10 +852,15 @@ _TITLED = {
     "ek-341": re.compile(r"repo\b.*kapsaml|kapsaml.*\brepo\b"),
     "ek-751": re.compile(r"teminat|bloke"),
 }
+_SUBJECTS = {"ek-kredi-asama": re.compile(r"kurumsal|ticari|tuketici|kart")}  # TAKAS prints form-33 instead, both periods side by side
 
 
-def _is_titled(table_id: str, text: str, rows: list[dict]) -> bool:
-    known = _TITLED.get(table_id.removesuffix("-onceki"))
+def _is_titled(table_id: str, text: str, rows: list[dict], columns: str = "") -> bool:
+    """Does the page name the subject of the table, in its title or, for some, over its columns?"""
+    table_id = table_id.removesuffix("-onceki")
+    if (subjects := _SUBJECTS.get(table_id)) and not subjects.search(low(columns)):
+        return False
+    known = _TITLED.get(table_id)
     # the "3." of "3. Temettü gelirlerine ilişkin açıklamalar" may stand in a column
     heads = [r["label"] for r in rows if not r["cells"] or re.match(r"\W*\d", r["label"]) and sum(v is not None for v in r["cells"]) <= 1]
     above = f"{text} {' '.join(heads)}"
@@ -918,6 +923,7 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                 above = " ".join(r["label"] for r in g["rows"][max(0, a0 - 4) : a0] if r["cells"] is None)
                 header = g["headers"].get(first["header"])
                 text = (g["context"] if a0 == 0 else header["text"] if header else "") + " " + above
+                over = " ".join(h["text"] for h in g["headers"].values())
                 heading = hscore(B, text, weights)
                 title = " ".join(r["label"] for r in itertools.takewhile(lambda r: r["cells"] is None, rows))
                 # the title may stand inside the block, over its first row of figures, among other words;
@@ -946,7 +952,7 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                         continue
                     if whose and _another_subject(whose, rows, pairs[0][1], pairs[-1][1], g, a0, B["id"] in _TOLD):
                         continue
-                    if _another_balance(B, rows, pairs) or not _is_titled(B["id"], text, rows[: pairs[0][1]]):
+                    if _another_balance(B, rows, pairs) or not _is_titled(B["id"], text, rows[: pairs[0][1]], f"{text} {over}"):
                         continue
                     if "(%)" in B["name"] and _in_lira(rows, pairs):
                         continue
@@ -1341,6 +1347,9 @@ def is_other_name(table_id: str, row: str, printed: str) -> bool:
     return any(known.search(printed) for known in _other_names(table_id, row))
 
 
+_CUT = re.compile(r"[^\W\d_]{4,} (ve|veya|ile)$")  # a name does not end so
+
+
 def _settle(B: dict, r: dict) -> None:
     """Put a bank's own row under the empty form row it is, whether its name is another one or it is printed out of order."""
     form, twice = B["rows"], collections.Counter(low(name) for _, name in B["rows"])
@@ -1367,6 +1376,10 @@ def _settle(B: dict, r: dict) -> None:
                 name = low(form[alone[0]][1])
                 if twice[name] == 1 == printed[low(e["label"])] and name.startswith("diger") == low(e["label"]).startswith("diger"):
                     at = alone[0]
+        if at is None and len(room) == 1:  # "Ulaştırma Ve", its last word lost under the figures (EMLAK 2020Q4)
+            whole = low(form[room[0]][1])
+            cut = [re.sub(r"^[\d. ]+", "", low(name)) for name in names]
+            at = room[0] if any(_CUT.search(x) and whole.startswith(x) for x in cut) else None
         if at is None:
             left.append(e)
             continue

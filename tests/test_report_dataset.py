@@ -12,7 +12,7 @@ import json
 
 import fitz
 import pytest
-from test_note_table_validator import END, FIGURES, draw, filing, result, table
+from test_note_table_validator import END, FIGURES, NAMES, draw, filing, result, table
 
 from src.audit_reports import coded_fonts
 from src.audit_reports import drawn_tables as W
@@ -50,6 +50,15 @@ def test_columns_moved_by_hand_take_their_figures_with_them():
     assert all(answer[1] for answer in x["printed"].values())
 
 
+def test_rows_moved_by_hand_take_their_names_and_a_named_row_is_no_longer_the_banks_own():
+    r = result()
+    r["extra"] = [dict(label="Diger", values={1: 7.0, 2: 8.0}, page=1, line=9), dict(label="Baska", values={3: 7.0}, page=1, line=10)]
+    x, _ = reviewed({"rows": {"1": 2, "2": None}, "cells": [[1, 1, 7.0], [1, 2, 8.0]]}, r)
+    got = x["results"][0]
+    assert [got["cells"][2, c] for c in range(1, 5)] == FIGURES[1] and got["labels"][2] == NAMES[1] and got["labels"][1] == NAMES[1]
+    assert (1, 3) not in got["cells"] and [e["label"] for e in got["extra"]] == ["Baska"]
+
+
 def test_a_correction_lapses_when_the_reader_finds_something_else():
     other = result([[1, *FIGURES[0][1:]], *FIGURES[1:]])
     x, lapsed = reviewed({"as_printed": True}, other)
@@ -63,8 +72,9 @@ def test_every_stored_correction_names_a_table_a_page_and_a_reason():
         assert bank.isupper() and period >= FIRST_PERIOD and kind in "uc"
         for e in entries:
             assert e["table"] in known and e["page"] > 0 and len(e["why"]) > 15 and len(e["seen"]) == 2
-            assert sum(k in e for k in ("cells", "columns", "as_printed")) >= 1
+            assert sum(k in e for k in ("cells", "columns", "rows", "as_printed")) >= 1
             assert {c for _, c, _ in e.get("cells", ())} <= set(known[e["table"]]["cols"])
+            assert {no for no, *_ in e.get("cells", ())} | set(e.get("rows", {}).values()) - {None} <= {no for no, _ in known[e["table"]]["rows"]}
 
 
 # ---------------------------------------------------------------- the status of every report

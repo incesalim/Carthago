@@ -25,14 +25,15 @@ Where R2 holds an English translation, a file whose tables are pictures, or noth
 (all of 2020 and 2021, all of `TSKB`, some of `AKBNK` and `FIBA`, `DENIZ` 2025Q4), it takes
 the Turkish original from the regulator's public registry (`turkish_filing.py`); the reader
 knows Turkish names only. Seven filings the registry lists but does not deliver as a PDF come
-from the bank's own page (`BANK_PAGES`), and 43 whose registry copy is a scan, an error page or
+from the bank's own page (`BANK_PAGES`), and 45 whose registry copy is a scan, an error page or
 another report from the Banks Association's archive of the banks' reports
 (`bank_report_copies.json`): the bank's own document, never the association's tables. Some of
 them are Word files, which LibreOffice turns into a PDF.
 
 Three kinds of files hide their text and are read in their own way:
 
-- Fonts that do not say which sign is which letter (`TAKAS` 2022Q1, `AKBNK` 2020Q1): the list is put back (`coded_fonts.py`).
+- Fonts that do not say which sign is which letter (`TAKAS` 2022Q1, `AKBNK` 2020Q1; `TFKB` 2022Q3 for the Turkish letters only, "AlÕnan"):
+  the list is put back (`coded_fonts.py`).
 - Tables drawn as outlines or cut into pictures (`FIBA`): each shape is compared with labelled letters, and the words
   are written into the file unseen, so every later check works as on any report (`drawn_tables.py`). A shape that resembles no letter is left out.
 - Blurred photographs of tables (`FIBA`): typed in by eye (`typed_tables.json`).
@@ -83,7 +84,8 @@ same name (`other`) or the same subject and period (`twice`), the bank's next or
 previous report (`report`).
 
 One report may group thousands with a dot on some pages and with a comma on others (`TFKB`
-prints statements as 35.425 and footnotes as 35,425): the mark is decided page by page.
+prints statements as 35.425 and footnotes as 35,425): the mark is decided page by page. Where one table mixes them
+(57.575 beside 58,241, `DUNYAK` 2022Q2), an amount with three decimals is a full amount (`_amounts_in_full`).
 
 The figures follow the page, not the reader's first guess. If the printed headings
 name other columns, a row stands in other columns than the rest, or a whole table is
@@ -116,6 +118,11 @@ How a row finds its place in a form:
 
 - A name may run over up to three printed lines, above or below its figures. A line belongs to the row whose name it completes; the reading
   in which most rows of figures have a name is taken (`_names`, `_one_way`).
+- Figures may stand a few points above the name of their row (`TSKB` 2022Q2, `ICBCT`): they go to the name below when it is clearly the nearer
+  one, at least twice on the page (`_names_under_figures`). By their order alone a whole table slides by one row, and its sums still hold.
+- Figures that the page prints in the middle of their columns (`EMLAK`) are matched by their middles.
+- The last rows of a table are kept when only one of their cells is filled, and a numbered list right under a table does not cost the table.
+- Rows with the same name in the current and the prior table are told apart by the rows that follow them.
 - Remarks and numbers in a name do not count: "Toplam risk tutarı (3, 6, 9 ve 12'nci satırların toplamı)" is "Toplam risk tutarı" (`bare`).
 - A row the bank prints in another order than the form, or under a second name, fills the empty row of the form if no other row could (`_settle`).
 - A row that holds two rows of the form, or only half of one, stays the bank's own: "T.C. Merkez Bankası ve Diğer Bankalar", or "İkamet amaçlı" and
@@ -128,6 +135,13 @@ How a broken table gets its headings:
 - The second half of a long table is looked for near the first, in the same period. It may print one column fewer, or its
   derivatives centred between columns (`_between_columns`).
 - A heading that was lost is taken from the prior-period copy of the same table printed right below (`_heading_of_the_twin`).
+
+How the main statements are read (`statement_tables.py`): each period may stand on its own page; nine months and the last three
+may be the only two columns; an equity part the bank prints without a figure keeps its place. The other comprehensive income
+statement has no layout of its own and is kept as printed.
+
+Errors of the bank itself. When a sum fails but every figure of it is read in full and the page prints them so, the slip is the
+bank's: the figures stay `read` and the evidence names the failed sum (`in_full`). A figure read from a picture never gets this benefit.
 
 The page check reads the PDF again and does not use the reader's notes. Rules
 are learned from the solo year-end reports of at least four banks and kept only

@@ -5,6 +5,7 @@
     cells       [[row no, column no, figure], …]: the figure as the page prints it, where the reader
                 took another one, or where the bank's own print is broken ("17.859,889")
     columns     {"2": 1, "1": 4}: the figures read under column 2 belong to column 1, and so on
+    rows        {"17": 18, "18": 19}: the same for rows; a row read by mistake goes to null
     as_printed  true: the table was compared with its page; it is read right although the checks
                 contradict it (a wrong year in the bank's heading, a total the bank cut off)
 
@@ -50,11 +51,13 @@ def apply_review(T: list[dict], x: dict, entries: list[dict]) -> list[str]:
         if fingerprint(r["cells"]) != e["seen"]:
             stale.append(f"{e['table']}: reviewed with {e['seen']}, now {fingerprint(r['cells'])}")
             continue
-        if moves := {int(c): d for c, d in e.get("columns", {}).items()}:
+        columns, rows = ({int(a): b for a, b in e.get(what, {}).items()} for what in ("columns", "rows"))
+        if columns or rows:
             for part in (r["cells"], r["source"]):
-                moved = {(no, moves.get(c, c)): v for (no, c), v in part.items()}
+                moved = {(rows.get(no, no), columns.get(c, c)): v for (no, c), v in part.items()}
                 part.clear()
-                part.update(moved)
+                part.update({k: v for k, v in moved.items() if k[0] is not None})
+            r["labels"] = {rows.get(no, no): label for no, label in r["labels"].items() if rows.get(no, no) is not None}
             for i_, no, c in [k for k in x["printed"] if k[0] == i]:
                 del x["printed"][i_, no, c]
             x["printed"].update({(i, *k): _SEEN_BY_EYE for k in r["cells"]})
@@ -65,6 +68,12 @@ def apply_review(T: list[dict], x: dict, entries: list[dict]) -> list[str]:
             r["source"].setdefault((no, c), (e["page"], 0))
             x["printed"][i, no, c] = _SEEN_BY_EYE
             eye.add((i, no, c))
+        by_row: dict = {}
+        for no, c, v in e.get("cells", ()):
+            by_row.setdefault(no, {})[c] = v
+            r["labels"].setdefault(no, dict(T[i]["rows"])[no])
+        if by_row:  # a row of the form that was kept as the bank's own
+            r["extra"] = [x_ for x_ in r["extra"] if not any(x_["values"].items() <= mine.items() for mine in by_row.values())]
         if e.get("as_printed"):
             eye |= {(i, *k) for k in r["cells"]}
     x["eye"] = eye

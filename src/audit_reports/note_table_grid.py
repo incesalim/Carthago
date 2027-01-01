@@ -192,6 +192,28 @@ def _apart_signs(lns: list[int], page: int, words: dict, cells: dict) -> None:
                 break
 
 
+def _names_under_figures(lines: dict, words: dict, cells: dict, page: int, y: dict[int, float]) -> None:
+    """Figures set a few points above the name of their row: "2.467.667 …" and 4 points lower "Bankalar (2)".
+
+    The line above, 8 points away, is the end of the row before (TSKB 2022Q2, ICBCT). Read by their order alone the
+    figures of a whole table slid by one row. Joined only where the name below is clearly the nearer one, twice a page.
+    """
+    order = [ln for ln in sorted(lines) if ln in words and ln in y]
+    found = []
+    for a, b, c in zip(order, order[1:], order[2:]):
+        figures = [v for *_, v in cells[page, b] if _is_number(v) or v in DASH]
+        bare = len(figures) >= 2 and not any(re.search(r"[^\W\d_]", t) for *_, t in words[b])
+        told = re.sub(r"(\(\d{1,2}\)\s*)+$", "", lines[c][0])  # less the note marks: "Bankalar (2)"
+        named = _letters(told) > 3 and not any(re.fullmatch(r"[-–—(]*\d[\d.,]*\)?|[-–—]", t) for t in told.split())
+        under = y[c] - y[b]
+        if bare and named and under <= 5.5 and y[b] - y[a] >= under + 3 and words[c][-1][1] < words[b][0][0]:
+            found.append((b, c))
+    for b, c in found if len(found) >= 2 else ():
+        lines[b] = (f"{lines[c][0]} {lines[b][0]}", lines[c][1] or lines[c][0], lines[b][2], None)
+        words[b] = sorted(words[c] + words[b])
+        del lines[c], words[c]
+
+
 def _logical_rows(lines: dict, words: dict, block: int, first: int, last: int) -> dict:
     """Group the lines of a block into printed rows; key is (kind, id), kind 'i' = line of no block."""
     rows: collections.OrderedDict = collections.OrderedDict()
@@ -266,6 +288,9 @@ def _label(kind: str, lns: list[int], page: int, lines: dict, words: dict, cells
     return text if _letters(text) > 3 else label
 
 
+_NOTE_REFERENCE = re.compile(r"\s+[IVX]{1,5}-\(\d{1,2}\)\s*$")
+
+
 def _block_rows(page, n_cols, above, logical, lead, lines, words, cells, end):
     """Rows of a block, the lines waiting above each group of rows, and where each column is printed."""
     rows: list[dict] = []
@@ -282,6 +307,8 @@ def _block_rows(page, n_cols, above, logical, lead, lines, words, cells, end):
     inside = sorted(((k[0], v) for k, v in logical.items()), key=lambda z: z[1][0])
     for kind, lns in [("u", [ln]) for ln in above] + inside:
         label = _label(kind, lns, page, lines, words, cells)
+        if (short := _NOTE_REFERENCE.sub("", label)) != label and len(short.split()) <= 3:
+            label = short  # "4.1.2 Diğer IV-(11)" (TAKAS): in a short name the reference weighs as much as the name
         printed = [None] * n_cols
         if kind not in "iu":
             for ln in lns:
@@ -884,12 +911,13 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
     for page in sorted(pages):
         lines = pages[page]
         printed = _page_word_lines(doc[page - 1])[0]
-        words = {}
+        words, y = {}, {}
         for ln, (text, *_) in lines.items():
             for q in (ln, ln - 1, ln + 1):
                 if 0 <= q < len(printed) and " ".join(w[2] for w in printed[q][1]).split() == text.split():
-                    words[ln] = printed[q][1]
+                    words[ln], y[ln] = printed[q][1], printed[q][0]
                     break
+        _names_under_figures(lines, words, cells, page, y)
         keys = _column_key(printed)
         done = min(lines) - 1
         for block, first, last, n_cols in blocks[page]:

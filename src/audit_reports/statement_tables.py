@@ -135,6 +135,27 @@ def _printed_order(header: dict, n: int) -> list[str] | None:
     return None
 
 
+_FROM = re.compile(r"\b0?1[ ./-]{1,2}(ocak|nisan|temmuz|ekim|0[147]|10)\b")
+
+
+def _only_period(header: dict, use: list[int]) -> str | None:
+    """The period of a statement with one column: each period on its own page."""
+    period = _periods(header, use)[0] or header.get("period")
+    if period in ("cari", "onceki"):
+        return period
+    said = {p for p in ("cari", "onceki") if f"{p} donem" in low(f"{header.get('context', '')} {header['text']}")}
+    if not said and _FROM.search(low(header["text"])):  # "1 Ocak - 31 Aralık" and no more (DUNYAK 2024Q4)
+        header["assumed"] = True  # the current period, kept as unconfirmed
+        return "cari"
+    return said.pop() if len(said) == 1 else None
+
+
+def _quarter_beside(header: dict, use: list[int]) -> bool:
+    """Two columns, "1 Ocak - 30 Eylül" and "1 Temmuz - 30 Eylül": one period and its last three months (DUNYAK 2024)."""
+    since = [_FROM.search(low((header["cols"].get(j) or {}).get("text", ""))) for j in use]
+    return all(since) and since[0][1] in ("ocak", "01") and since[1][1] not in ("ocak", "01")
+
+
 def _triples_hold(rows: list[dict], use: list[int]) -> bool:
     ok = n = 0
     for r in rows:
@@ -174,12 +195,17 @@ def _income_columns(rows: list[dict], use: list[int], header: dict, profit: set[
     columns those are.
     """
     period = _periods(header, use)
-    if len(use) == 1 and period[0]:  # each period on its own page
-        return {2 if period[0] == "cari" else 3: use[0]}
+    if len(use) == 1:
+        period = _only_period(header, use)
+        return {2 if period == "cari" else 3: use[0]} if period else None
     if len(use) not in (2, 4):
         return None
     interest = [r for r in rows if r["code"] in ("I", "II")] or [r for r in rows if r["code"] in ("1.1", "2.1")]
     size = [sum(abs(r["row"]["cells"][j] or 0) for r in interest) for j in use]
+    if len(use) == 2 and period == [None, None] and _quarter_beside(header, use):
+        if not (one := _only_period(header, use)):
+            return None
+        period = [one, one]
     if len(use) == 2 and period[0] and period[0] == period[1]:  # the same, with its last three months beside it (EMLAK)
         whole, quarter = (2, 4) if period[0] == "cari" else (3, 5)
         if size[0] == size[1]:
@@ -210,8 +236,9 @@ def _income_columns(rows: list[dict], use: list[int], header: dict, profit: set[
 
 def _cash_columns(rows: list[dict], use: list[int], header: dict, _) -> dict[int, int] | None:
     period = _periods(header, use)
-    if len(use) == 1 and period[0]:  # each period on its own page
-        return {2 if period[0] == "cari" else 3: use[0]}
+    if len(use) == 1:
+        period = _only_period(header, use)
+        return {2 if period == "cari" else 3: use[0]} if period else None
     if len(use) != 2:
         return None
     if None in period:
@@ -376,17 +403,24 @@ def _joined_pages(G: list[dict]) -> tuple[list[dict], list[dict]]:
 
 
 def _without_empty_part(rows: list[dict], use: list[int], header: dict) -> dict[int, int] | None:
-    """12 parts and the total, in some with minorities: no figure in "Hisse Senedi İptal Kârları", so no column seen there."""
+    """12 parts and the total, in some with minorities: a part printed without a figure, so no column seen there.
+
+    The heading of the next column then holds the names of both.
+    """
     if len(use) not in (13, 15):
         return None
-    text = low((header["cols"].get(use[2]) or {}).get("text", ""))
-    if "iptal" not in text or "sermaye" not in text:
+    heads = [low((header["cols"].get(j) or {}).get("text", "")) for j in use[:5]]
+    if "iptal" in heads[2] and "sermaye" in heads[2]:
+        empty = 4  # "Hisse Senedi İptal Kârları"
+    elif re.search(r"\b1 2$", heads[4]):
+        empty = 6  # the first of the six numbered parts (EXIM 2024Q2)
+    else:
         return None
     totals = [([r["row"]["cells"][j] or 0.0 for j in use]) for r in rows]
     totals = [c for c in totals if c[12]]
     if len(totals) < 3 or sum(_near(sum(c[:12]), c[12]) for c in totals) < 0.75 * len(totals):
         return None
-    return dict(zip([2, 3, *range(5, 18)], use))
+    return dict(zip([c for c in range(2, 18) if c != empty], use))
 
 
 def _equity_columns(rows: list[dict], use: list[int]) -> dict[int, int] | None:
@@ -455,7 +489,7 @@ def _read_equity(T: list[dict], printed: list[dict], G: list[dict], closing: dic
         m["period"] = same[0] if len(same) == 1 else None
     for m in moves:  # an interim report's older movement ends at a date the balance sheet does not print
         others = [x["period"] for x in moves if x is not m]
-        twice = m["said"] == "cari" and [x["said"] for x in moves] == ["cari", "cari"] and m is moves[1]  # HAYATK 2026Q3: a typo
+        twice = [x["said"] for x in moves] == ["cari", "cari"]  # a typo, over the second (HAYATK 2026Q3) or the first (TSKB 2023Q2)
         if not m["period"] and len(moves) == 2 and "cari" in others and (m["said"] != "cari" or twice):
             m["period"] = "onceki"
     out = {}
