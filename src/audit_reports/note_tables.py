@@ -34,7 +34,7 @@ from src.audit_reports.note_table_grid import load_grids, subject_of
 from src.audit_reports.note_table_headers import MON, attrs, bare, low, sim, toks
 from src.audit_reports.statement_tables import read_statements
 
-READER_VERSION = "note-tables-11"
+READER_VERSION = "note-tables-12"
 CATALOGUE = Path(__file__).with_name("note_table_catalogue.json")
 _BOTH = ("cari", "onceki")
 PARTICIPATION_BANKS = frozenset("ALBRK KUVEYT TFKB ZIRAATK VAKIFK EMLAK HAYATK TOMK DUNYAK ADILK".split())
@@ -488,6 +488,23 @@ def _fill_between(pairs: list[tuple[int, int]], n: int, m: int, alike) -> list[t
     return out
 
 
+def _tl_fc_total(B: dict, columns: dict, use: list[int], rows: list[dict]) -> dict | None:
+    """The six columns TP, YP, Toplam of two periods, where the headings named only some of them.
+
+    DUNYAK 2024Q2 heads the prior period "TP TP TP"; HAYATK 2023Q3 calls it "Cari Dönem" too, and its
+    total was taken for the current one. The first two columns and the sum in every row name the others.
+    """
+    order = [(B["at"][c]["period"], B["at"][c]["currency"] or ("toplam" if B["at"][c]["total"] else None)) for c in B["cols"]]
+    if order != [(p, k) for p in ("cari", "onceki") for k in ("tp", "yp", "toplam")] or len(use) != 6 or not 3 <= len(columns) < 6:
+        return None
+    whole = dict(zip(B["cols"], use))
+    if any(columns.get(c) != whole[c] for c in B["cols"][:2]):
+        return None
+    cells = [[r["cells"][j] or 0 for j in use] for r in rows]
+    holds = all(abs(v[k] + v[k + 1] - v[k + 2]) <= 2 for v in cells for k in (0, 3))
+    return whole if holds and sum(v[2] != 0 for v in cells) >= 5 else None
+
+
 def _by_currency(B: dict, header: dict, columns: dict) -> bool:
     """The page splits these columns by currency and the form does not: another table with rows of the same names.
 
@@ -740,6 +757,8 @@ def _candidate(
             whole, said = mapcols(B, header, every, period)
             if whole and said == "başlık" and len(whole) >= max(3, len(columns)):
                 columns, why = whole, said
+        if columns and (six := _tl_fc_total(B, columns, use, [rows[b] for _, b in pp])):
+            columns = six
         if columns and _by_currency(B, header, columns):
             columns, why = None, "para birimi sütunları"
         if columns and _by_period(B, header, columns):
@@ -855,6 +874,7 @@ _TITLED = {
 _SUBJECTS = {
     "ek-kredi-asama": re.compile(r"kurumsal|ticari|tuketici|kart"),  # TAKAS prints form-33 instead, both periods side by side
     "form-11": re.compile(r"faiz|\bkar (pay|oran)"),  # the same rows by remaining maturity are form-19 (VAKIFK)
+    "ek-kur": re.compile(r"degis|etki|artis|azalis|ozkaynak|\bkar\b"),  # ICBCT prints the rates of the last five days
 }
 
 

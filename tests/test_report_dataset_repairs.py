@@ -652,3 +652,78 @@ def test_remaining_maturities_are_not_the_interest_table():
     assert not _is_titled("form-11", title, [], title)
     for printed in ("Faizsiz", "Kâr payı oranına duyarlı", "Kâr oranı riski"):
         assert _is_titled("form-11", "", [], f"1 Aya Kadar 1-3 Ay {printed} Toplam")
+
+
+def lined(*lines):
+    """A page given as (text, height on the page, are there figures on the line)."""
+    return type("P", (), {"lines": [dict(tokens=V._words(t), y=float(y), data=d) for t, y, d in lines]})
+
+
+def test_rates_of_the_last_days_are_not_the_currency_sensitivity():
+    """ICBCT prints the dollar and the euro rate of five days; the rows are those of the sensitivity table."""
+    assert not _is_titled("ek-kur", "", [], "24.06.2026 25.06.2026 26.06.2026 29.06.2026 30.06.2026")
+    assert _is_titled("ek-kur", "", [], "Döviz kurundaki % değişim Kâr/zarar üzerindeki etki Özkaynak üzerindeki etki")
+
+
+def test_a_row_set_apart_by_white_space_keeps_its_own_name():
+    """GARAN 2025Q4: most names of the table go on under their figures, the first two stand around them."""
+    page = lined(
+        ("Gerçeğe uygun değer farkı diğer kapsamlı gelire", 604, False), ("", 609, True), ("yansıtılan finansal varlıklar", 614, False),
+        ("Gerçeğe uygun değer farkı kâr zarara yansıtılan", 628, False), ("", 633, True), ("finansal varlıklar", 638, False),
+        ("Alım satım amaçlı türev finansal varlıklar", 653, True), ("Gerçeğe uygun değer ile değerlenen", 675, False), ("", 680, True),
+        ("varlıklar toplamı", 686, False), ("Alım satım amaçlı türev finansal borçlar", 696, True),
+        ("Gerçeğe uygun değer ile değerlenen", 729, False), ("", 734, True), ("yükümlülükler toplamı", 739, False),
+    )
+    names = {
+        0: "Gerçeğe uygun değer farkı kâr/zarara yansıtılan finansal varlıklar", 6: "Gerçeğe uygun değer farkı diğer kapsamlı gelire yansıtılan finansal varlıklar",
+        3: "Alım satım amaçlı türev finansal varlıklar", 12: "Toplam varlıklar", 14: "Alım satım amaçlı türev finansal borçlar", 16: "Toplam yükümlülükler",
+    }
+    assert set(V._rows_agree(page, {6: 1, 0: 4, 3: 6, 12: 8, 14: 10, 16: 12}, names).values()) == {True}
+    slipped = V._rows_agree(page, {6: 4, 0: 1, 3: 6, 12: 8, 14: 10, 16: 12}, names)
+    assert True not in (slipped.get(0), slipped.get(6)) and False in (slipped.get(0), slipped.get(6))
+
+
+def test_a_heading_over_a_row_is_not_its_name():
+    """KUVEYT: "Önceki Dönem" stands over "Toplam Aktfiler", the bank's own slip for "Toplam Aktifler"."""
+    page = lined(("Önceki Dönem", 366, False), ("Toplam Aktfiler", 378, True), ("Toplam yükümlülükler", 390, True), ("Likidite açığı", 402, True))
+    names = {491: "Önceki Dönem", 492: "Toplam Aktifler", 493: "Toplam Yükümlülükler", 495: "Likidite Açığı"}
+    assert V._rows_agree(page, {492: 1, 493: 2, 495: 3}, names) == {492: True, 493: True, 495: True}
+
+
+def test_a_name_broken_into_five_lines_is_found_over_its_figures():
+    """ZIRAATK sets the names of the risk classes in a column one or two words wide."""
+    page = lined(
+        ("Bölgesel yönetimlerden alacaklar", 330, True), ("İdari birimlerden", 338, False), ("ve ticari", 344, False), ("olmayan", 350, False),
+        ("girişimlerden", 356, False), ("alacaklar", 363, True), ("Çok taraflı", 370, False), ("kalkınma", 376, False),
+    )
+    name = "İdari birimlerden ve ticari olmayan girişimlerden alacaklar"
+    assert V._name_share(page, 5, name) >= 0.75 > V._name_share(page, 0, name)
+
+
+def test_names_all_half_a_column_to_the_left_are_one_each():
+    """BURGAN centres "Nakdi" and "G.Nakdi" over columns whose figures end at the right edge."""
+    middle = [265.0, 327.0, 379.0, 436.0, 493.0, 545.0]
+    words = [(x - 12, x + 12, t) for x, t in zip((232, 292, 343, 402, 453, 512), ("Nakdi", "G.Nakdi") * 3)]
+    assert V._over_columns(words, middle) == [[0], [1], [2], [3], [4], [5]]
+
+
+def test_the_closing_balance_is_looked_up_in_its_own_table(tmp_path):
+    """TEB prints the prior closing balance again as the opening one below, last year's profit one column to the left."""
+    closing = "(III+IV+V+VI+VII+VIII+IX+X+XI)"
+    rows = [
+        ("Opening", (710, 41, 17, 768)), ("Dividend", (0, 11, 23, 34)), ("Net profit", (0, 0, 348, 348)), (closing, (710, 52, 388, 1150)),
+        ("III. Yeni Bakiye (I+II)", (710, 388, 52, 1150)),
+    ]
+    printed = [(50, 130 + 14 * n, t) for n, (t, _) in enumerate(rows)]
+    printed += [(-x, 130 + 14 * n, f"{v:,}".replace(",", ".") if v else "-") for n, (_, row) in enumerate(rows) for x, v in zip((260, 330, 400, 470), row)]
+    printed += [(-x, 110, t) for x, t in zip((260, 330, 400, 470), ("Sermaye", "Yedekler", "Kar", "Toplam"))]
+    P = write(tmp_path / "teb.pdf", *printed)
+    at = {n: attrs(t, END) for n, t in enumerate(("Sermaye", "Yedekler", "Kâr", "Toplam"), 1)}
+    form = dict(
+        id="t", name="Özkaynak değişim tablosu", section="", period="onceki", source="form", at=at, cols=[1, 2, 3, 4], core=[1, 2, 3, 4], row_periods=["onceki"] * 4,
+        rows=[*((n, t) for n, (t, _) in enumerate(rows[:3])), (3, "Dönem Sonu Bakiyesi")], columns=[dict(no=n, label=t) for n, t in enumerate(("Sermaye", "Yedekler", "Kâr", "Toplam"), 1)],
+    )
+    cells = {(no, c): float(v) for no, (_, row) in enumerate(rows[:4]) for c, v in enumerate(row, 1)}
+    read = dict(cells=cells, source={k: (1, k[0]) for k in cells}, labels={n: t for n, (t, _) in enumerate(rows[:4])}, extra=[], used=set(), page=1, how=[], headings={})
+    answers = V.print_check(P, form, read, END)
+    assert all(answers[3, c][0] for c in (1, 2, 3, 4))

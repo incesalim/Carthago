@@ -292,6 +292,7 @@ def words(text):
         ("31 Aralık 2025 31Aralık 2024", ["cari", "onceki"]),
         ("2025 2024", ["cari", "onceki"]),  # the days stand on the line above
         ("31 Aralık 2025 tarihinde sona eren hesap dönemine ait", []),  # the title over every page
+        ("30 Haziran 2024 hesap dönemine ait konsolide finansal rapor", []),  # the same title (SKBNK)
         ("1 Merkezi yönetimlerden 20.258 1.024", []),
     ],
 )
@@ -1028,6 +1029,14 @@ def test_the_list_of_risk_classes_may_count_on_from_the_current_period():
     assert list(V._legend(listed(1))) == list(V._legend(listed(18))) == [1, 2, 3, 4, 5]
     assert V._legend(listed(18))[3].startswith("Kurumsal")
     assert list(V._legend(listed(3))) == [3, 4, 5, 6, 7]  # the first lines were not read: no renumbering
+
+
+def test_a_line_of_period_names_is_a_heading_not_a_sentence():
+    """HSBC and ISCTR print "Cari Dönem Önceki Dönem" two or three times over, close together."""
+    close = lambda text: [(30.0 * n, 30.0 * n + 27, w) for n, w in enumerate(text.split())]  # noqa: E731
+    assert not V._is_prose(close("31 Aralık 2025 31 Aralık 2024 31 Aralık 2025 31 Aralık 2024"))
+    assert not V._is_prose(close("Cari Dönem Önceki Dönem Cari Dönem Önceki Dönem"))
+    assert V._is_prose(close("Cari dönem ve önceki dönem içinde böyle bir işlem yoktur"))
 
 
 def test_the_opening_balance_over_its_figures_dates_nothing(tmp_path):

@@ -145,8 +145,8 @@ CUR = [
 
 
 def currency(t):
-    """Currency named by a heading."""
-    t = low(t)
+    """Currency named by a heading; "Milyon Türk Lirası" over all columns is their unit (COLENDI)."""
+    t = re.sub(r"\b(bin|milyon)\s+(turk lirasi|tl)\b", " ", low(t))
     for k, p in CUR:
         if re.search(p, t):
             return k

@@ -6,6 +6,23 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2027-01-01 — Statement and footnote dataset: a missing column is seen, wrong doubts in the notes
+
+The doubts left after the second trial run were sorted by cause. Most were figures read right; these were not:
+
+- **The closing row of an equity statement** was compared with the opening balance of the next table when both print the same amounts: in `TEB`'s prior-year
+  statement the last two columns had slid by one and nothing had noticed. It is looked up beside its own table now.
+- **Off-balance sheet columns.** `HAYATK` 2023Q3 and `DUNYAK` 2024Q2 and 2024Q3 had taken the prior year's figures for the current total, and `COLENDI` 2026Q2 and 2026Q3 had no current
+  total ("Milyon TL" over a column is the unit, not the currency). TL, FC and total are now completed by their order and by their sums.
+- **`ICBCT`'s list of five days' exchange rates** no longer stands as the sensitivity to exchange rates.
+- **Five more tables corrected by hand** (`ANADOLU` 2021Q3 and `EMLAK` 2021Q3: misprinted marks, a name column typed one line too low): 34 in all.
+- **State `check` also means a missing column**: a balance sheet or off-balance sheet without its TL, FC or total column in one period.
+- **Page check.** It no longer doubts a period named in a page title (`SKBNK`), a heading made of dates only (`HSBC`, `ISCTR`), names broken over many lines (`ZIRAATK`), one word per column
+  set aside (`BURGAN`), and names told apart by white space (`GARAN`, `KUVEYT`).
+- **Measured**: in 18 reports read before and after, no figure was lost and `doubtful` fell from 136 to 102 of 62,585.
+- Output version `note-tables-12`.
+- Left open: many of the doubts that remain are the banks' own misprints, or two tables of one report that contradict each other. They stay flagged.
+
 ### 2027-01-01 — What is behind a large change is found in the notes, without a model
 
 Salim's test for the analyst: a detail that was missed, or the root cause of a large change. Most of that is arithmetic and text search, so code does it first ([ANALYST_ROOTS.md](ANALYST_ROOTS.md)).
