@@ -316,6 +316,7 @@ words that must or must not appear, and whether an abstention is right; one case
 These are bars for evaluation. Nothing is published without human approval, whatever the score.
 
 **Measured so far (2027-01-01).** The ranking alone, without a model: in 20 of 20 cases the expected topics are among those that must be answered, and the quiet quarter has none.
+This says less than it sounds: the hand that wrote the ranking chose the cases, all of them large known events, and it says nothing about what the ranking does not look for. Read side by side with seven reports the same day, the analyst had seen 21 of 68 findings ([ANALYST_WATCH.md](ANALYST_WATCH.md)).
 With the model, one case (ALBRK 2026Q3) was run before and after the repairs below; the twenty cases three times each have **not** been run, because of their cost:
 
 | ALBRK 2026Q3 | Turns | Topics written | Tokens in | Cost |

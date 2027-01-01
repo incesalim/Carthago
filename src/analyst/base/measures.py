@@ -58,6 +58,7 @@ _m(t, "nim_with_swaps", "Margin with derivative and FX result, quarter annualise
    "Adds the derivative and FX lines, where the cost of swap funding stands. It also takes in trading gains, so it is an estimate of the swap-adjusted margin, not the bank's own figure.", flow=True)
 _m(t, "fees_to_assets", "Net fees over assets, quarter annualised", "400 * q(fees) / avg(assets)", "Income that needs no balance sheet.", flow=True)
 _m(t, "fee_share", "Net fees in total income", f"100 * q(fees) / {INCOME}", "High when margins are thin too: read with the margin.", needs=f"{INCOME} > 0", flow=True)
+_m(t, "trading_loss_to_nii", "Trading loss over net interest income", "-100 * q(trading) / q(nii)", "Mostly the price of swapping foreign currency into TL. Below zero trading earned.", needs="q(nii) > 0.0025 * avg(assets)", flow=True)
 _m(t, "trading_to_assets", "Trading result over assets, quarter annualised", "400 * q(trading) / avg(assets)", "A loss is often the cost of swap funding, not a failed bet.", flow=True)
 _m(t, "other_income_share", "Other operating income in total income", f"100 * q(other_income) / {INCOME}", "Mostly provisions released and asset sales: income that may not repeat.", needs=f"{INCOME} > 0", flow=True)
 _m(t, "cost_income", "Cost to income", f"100 * {OPEX} / {INCOME}", "Lower is leaner; income moves it more often than cost does.", needs=f"{INCOME} > 0", weight=1.2, flow=True)
@@ -69,6 +70,9 @@ _m(t, "income_growth", "Total income growth, year on year", f"100 * ({INCOME} / 
 _m(t, "before_provisions", "Profit before provisions over assets, quarter annualised", f"400 * ({INCOME} - {OPEX}) / avg(assets)", "What the bank earns before any loan goes bad.", weight=1.2, flow=True)
 _m(t, "tax_rate", "Tax over profit before tax, four quarters", "100 * ttm(tax) / ttm(pre_tax)", "Far from the legal rate means deferred tax or exempt income is shaping net profit.", needs="ttm(pre_tax) > 0.001 * assets")
 _m(t, "leverage_times", "Assets over equity", "assets / equity", "Lifts return on equity without lifting earnings.", unit="times")
+_m(t, "operating_result", "Net operating result over equity, quarter annualised", "400 * q(operating_profit) / avg(equity)", "After provisions and cost, before associates and tax: what the bank's own business earned.", flow=True)
+_m(t, "profit_from_elsewhere", "Net profit the bank's own business does not explain, over equity, quarter annualised", "400 * (q(net_profit) - 0.7 * q(operating_profit)) / avg(equity)",
+   "Associates, a tax line below the legal 30%, monetary position. Large next to a weak operating_result means the profit was not earned in banking.", unit="pp", flow=True)
 _m(t, "oci_to_equity", "Other comprehensive income over equity, four quarters", "100 * ttm(oci) / avg5(equity)", "Gains and losses that pass by the income statement.")
 
 t = "yields"
@@ -122,6 +126,9 @@ for key, name in (("card_loans", "Individual cards"), ("consumer_loans", "Consum
                   ("housing_loans", "TL housing loans"), ("general_purpose_loans", "TL general purpose loans"), ("overdrafts", "TL individual overdrafts"), ("instalment_commercial", "Instalment commercial loans and corporate cards")):
     _m(t, f"{key}_share", f"{name} in loans", f"100 * {key} / loans", "Mix of the loan book.", needs="loans > 0.02 * assets", weight=0.8)
 _m(t, "related_loans_to_own_funds", "Loans to the bank's own risk group over own funds", "100 * related_loans / own_funds", "Lending to owners and affiliates.", weight=1.2)
+_m(t, "growth_over_capital", "Loan growth less CET1 growth, year on year", "100 * (loans / ago(loans, 4) - cet1 / ago(cet1, 4))", "Above zero the loan book outgrows the capital under it.", unit="pp", needs="ago(loans, 4) > 0.02 * assets")
+_m(t, "guarantee_growth_year", "Guarantee growth, year on year", "100 * (guarantees / ago(guarantees, 4) - 1)", "Nominal; credit given without funding it.", needs="ago(guarantees, 4) > 0.02 * ago(assets, 4)")
+_m(t, "card_limit_growth_year", "Undrawn card limits, growth year on year", "100 * (card_limits / ago(card_limits, 4) - 1)", "Falls when the bank cuts limits, or when customers use them.", needs="ago(card_limits, 4) > 0.02 * ago(assets, 4)")
 _m(t, "guarantees_to_loans", "Guarantees over loans", "100 * guarantees / loans", "Credit risk that is not on the balance sheet.", needs="loans > 0.02 * assets")
 
 t = "sectors"
@@ -145,6 +152,7 @@ _m(t, "short_term_share", "Deposits due within a month, demand included", "100 *
 _m(t, "deposits_within_3m", "Deposits due within three months, demand included", "100 * (deposits_demand + deposits_to_1m + deposits_1_3m) / deposits", "How soon the funding is repriced.", needs=TERM)
 _m(t, "insured_share", "Household deposits under insurance", "100 * deposits_insured / (deposits_insured + deposits_over_limit)", "High means small, steady savers. Deposit banks only.", needs="(deposits_insured + deposits_over_limit) > 0.005 * assets")
 _m(t, "market_funding_share", "Funding other than deposits", f"100 * ({FUNDING} - deposits) / {FUNDING}", "Loans received, repo, bonds and subordinated debt.", needs=f"{FUNDING} > 0.02 * assets")
+_m(t, "fc_borrowed_share", "Foreign currency borrowed from banks and markets in funding", f"100 * (borrowings_fc + money_market_debt_fc + issued_fc) / {FUNDING}", "What has to be rolled over abroad.", needs="assets > 0")
 _m(t, "related_deposit_share", "Deposits of the bank's own risk group", "100 * related_deposits / deposits", "Funding from owners and affiliates.", needs=TERM)
 
 t = "liquidity_and_market_risk"
@@ -173,6 +181,8 @@ _m(t, "rwa_density", "Risk-weighted assets over assets", "100 * rwa / assets", "
 _m(t, "rwa_growth_year", "Growth of risk-weighted assets, year on year", "100 * (rwa / ago(rwa, 4) - 1)", "Against asset_growth_year it shows whether risk grows faster than the bank.")
 _m(t, "market_rwa_share", "Market risk in risk-weighted assets", "100 * rwa_market / rwa", "Trading book and foreign currency.")
 _m(t, "operational_rwa_share", "Operational risk in risk-weighted assets", "100 * rwa_operational / rwa", "Steps up every year, when last year's income enters the formula.")
+_m(t, "capital_headroom", "Room above the nearest capital floor, buffers included", "min(min(cet1_ratio - 4.5, tier1_ratio - 6), car - 8) - buffer_requirement",
+   "The smallest of CET1 over 4.5, tier 1 over 6 and total capital over 8, less the buffer requirement. Below zero the bank is using its buffers and may not pay dividends freely.", unit="pp", needs="buffer_requirement < 15", weight=1.2, group="")
 _m(t, "leverage_ratio", "Leverage ratio", "leverage_ratio", "The floor is 3.", group="100 * (cet1 + at1) / leverage_exposure")
 _m(t, "capital_generation", "Four quarters' profit over CET1 of a year ago", "100 * ttm(net_profit) / ago(cet1, 4)", "How fast the bank can grow without new capital, before dividends.", weight=1.2)
 _m(t, "deferred_tax_to_equity", "Deferred tax asset over equity", "100 * deferred_tax / equity", "Capital that depends on future profit.")

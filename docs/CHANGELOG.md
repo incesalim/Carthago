@@ -6,6 +6,18 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2027-01-01 — The analyst gets a checklist taken from sources, and alarms that were tested
+
+Salim asked whether the signals were right, whether they covered enough, and whether what an analyst looks at had been chosen with care. It had not: fourteen topics, all about changes, picked by eye ([ANALYST_WATCH.md](ANALYST_WATCH.md)).
+
+- **`src/analyst/watch/`**: 32 questions with their source (EBA's risk dashboard and recovery indicators, CAMELS and OCC's red flags, Basel d330, Moody's, Fitch, the failure literature, Turkish regulation, sell-side notes) and their readers (management, strategy, sales, investors, lenders, supervisor). Legal floors, published bad levels, slow slides, jumps and rules that read several ratios together. Market share and price beside it for strategy and sales.
+- **No hand-set threshold for a change**: it is placed among the same changes of the peer group in the three years before.
+- **Eight new ratios** in the base (146): room above the nearest capital floor, result from banking proper, profit made elsewhere, loans against capital, guarantees, card limits, trading loss over net interest income, foreign currency borrowed.
+- **Measured** on banks that had no part in the scale: 89 to 90% of slow slides and 72% of jumps still there two quarters later; of the warnings "more bad loans" and "a loss" 31 of 72 came true (43%) where 16% and 11% is usual. Growth and market funding, the literature's strongest signs, showed nothing dependable in our four years.
+- **Against a human reading** of seven reports: 21 of 68 findings seen before, 42 now.
+- `analyst-research.yml` goes through the list in every run (no model).
+- Left open: facts that are only in a sentence (chairman, auditor's qualification, capital put into a subsidiary), the lowest week of the liquidity ratio, large customers.
+
 ### 2027-01-01 — Statement and footnote dataset: lost rows come back, doubts about dashes go
 
 The totals that did not hold were followed to their pages. Behind most of them stood a row the reader had lost:
@@ -56,7 +68,7 @@ Salim's test for the analyst: a detail that was missed, or the root cause of a l
 
 Which story a note led with depended on the run: one left out the fall of Albaraka's margin from 4.51% to 1.62%.
 
-- **Topics are ranked by code** (`src/analyst/base/agenda.py`): fourteen possible ones, by effect on return on equity and CET1, the bank's own part against the median, on the scale of its peers. In 20 of 20 evaluation cases the expected topics are in the first three; the expectations were read from the production tables.
+- **Topics are ranked by code** (`src/analyst/base/agenda.py`): fourteen possible ones, by effect on return on equity and CET1, the bank's own part against the median, on the scale of its peers. In 20 of 20 evaluation cases the expected topics are in the first three; the expectations were read from the production tables, and the cases were chosen by the same hand (see the checklist entry above for a harder test).
 - **The analyst has to answer them**: a finding or a reason, in the order of the effect. What stays open is on record.
 - **The verifier reads amounts as they are written.** "332 million TL" used to be looked up as 332, so right findings were sent back again and again. One Albaraka run went from $0.63 and two of three topics to $0.14 and three of three. It also catches a verb that contradicts its numbers and a finding filed under a topic it does not speak about.
 - **Nothing readable in public**: what a run finds is encrypted before it reaches the log or the artifact.

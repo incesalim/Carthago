@@ -18,7 +18,7 @@ one R2 read before the analyst starts. No D1, no KV, no R2 write, no model. The 
 | Layer | What | File |
 |---|---|---|
 | Items | 205 quantities, each tied to the cells it stands in, some in two tables. A row is named by number and label, and the build stops if the dataset's layout changes. | `items.py`, `read.py` |
-| Measures | 138 ratios in eight themes, written once as formulas: `400 * q(nii) / avg(...)`. `q` is one quarter, `ttm` four, `avg` the mean of two quarter ends, `avg5` of five. Each says what it does **not** tell. | `measures.py`, `evaluate.py` |
+| Measures | 146 ratios in eight themes, written once as formulas: `400 * q(nii) / avg(...)`. `q` is one quarter, `ttm` four, `avg` the mean of two quarter ends, `avg5` of five. Each says what it does **not** tell. | `measures.py`, `evaluate.py` |
 | Positions | Each ratio against all banks, against the closest peers (large deposit, smaller deposit, participation, development) and against the bank's own past; sector-wide or not; a score for how unusual it is; a sentence written by code. Banks are also added up first and then divided, over the banks that print every input. | `position.py`, `peers.py` |
 | Bridges | The change of eight figures split into parts that add up to it: net profit by line, net interest income by volume and rate, ROE, CET1 ratio, NPL ratio and stock, assets, funding. What the parts leave open is a step of its own. | `bridges.py` |
 | Topics | What the quarter was about: fourteen possible topics, ranked by what each did to return on equity or capital. | `agenda.py` |
