@@ -307,9 +307,10 @@ class Base:
                 before = as_read.get(other, {}).get(key)
                 if isinstance(f, Figure) and isinstance(before, Figure) and f.value and abs(f.value) > 20 * f.tolerance:
                     tables[table_of(key, f)].append(_same(f, before))
-            tables = {t: same for t, same in tables.items() if len(same) >= 3}
+            # Three ratios cannot all stand still; three amounts can, as the bad loans of a bank that has hardly any.
+            tables = {t: same for t, same in tables.items() if len(same) >= (5 if t[1] else 3)}
             seen |= set(tables)
-            wrong |= {t for t, same in tables.items() if sum(same) >= 3 and sum(same) >= 0.8 * len(same)}
+            wrong |= {t for t, same in tables.items() if sum(same) >= 0.8 * len(same)}
         for table in sorted(seen):
             self.checks["column"].append((unit, n, *table, table in wrong))
         wrong = {key for key, f in mine.items() if isinstance(f, Figure) and table_of(key, f) in wrong}
