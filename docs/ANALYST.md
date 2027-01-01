@@ -132,7 +132,7 @@ detail). A scoreboard step prints structure/lead/coverage per report.
 | Detectors, assembly, gates, guard, reports | **Live** — dispatch any bank |
 | Report artifacts + R2-persisted staging (`data/analyst.db`) | **Live** |
 | Comparability badge on `/banks/[ticker]` | **Live** (built from already-pushed tables) |
-| Memos on the bank page, `analyst_signals`/`analyst_notes` in D1 | **Live.** Migration `0037` is **applied** and the tables hold data — `analyst_signals` 455 rows, `analyst_basis_metadata` 1,050, `analyst_notes` 2 (verified against production D1, 2026-08-07). The push is opt-in per dispatch (`push` input, default false), so a memo reaches the page only when a run is dispatched with it on |
+| Memos on the bank page | **Removed 2027-01-01.** Two memos (GARAN and AKBNK, 2026Q1 consolidated) had been on the site since 2026-08-04. Salim had them taken off: two quarters old, in English, and they read a sector-wide CET1 fall as the bank's own. The page no longer reads `analyst_notes`, so a run with `push` on shows nothing. The rows stay in D1 (`analyst_signals` 455, `analyst_basis_metadata` 1,050, `analyst_notes` 2; migration `0037`) |
 | Daily schedule | **Still absent** — `analyst-daily.yml` is `workflow_dispatch` only, with the 07:00 UTC cron left commented out. The write freeze that was the original reason has lifted; the schedule is now simply a decision nobody has taken. Turning it on is uncommenting the `schedule:` block |
 | 2026Q2 filings | Held in R2, unextracted — the unit-switch detectors built here are what makes re-extracting them safe |
 
@@ -147,6 +147,6 @@ detail). A scoreboard step prints structure/lead/coverage per report.
 | `web/app/lib/analyst/` | Assembly (`sections`, `series`, `peers`, `comparator`), the prompt + story gates, the guard, the runner |
 | `web/app/lib/analyst/stage-definitions.ts` | **Generated** — 24/38 banks' disclosed thresholds, verbatim snippets |
 | `web/scripts/analyst-run.ts` | The CI/local entry point (`--sections` / `--prompt` / `--memo`) |
-| `web/app/banks/[ticker]/AnalystSection.tsx` | The bank-page badge + memo slot |
+| `web/app/banks/[ticker]/AnalystSection.tsx` | The bank-page audit-opinion badge (no memo since 2027-01-01) |
 | `.github/workflows/analyst-daily.yml` | The workflow everything above runs in |
 | `web/migrations/0037_analyst_signals.sql` | The D1 tables, authored and waiting |

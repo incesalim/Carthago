@@ -6,6 +6,12 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2027-01-01 — The two first-generation analyst memos are off the site
+
+`/banks/GARAN` and `/banks/AKBNK`, consolidated view, had printed a 2026Q1 memo since 2026-08-04: in English, two quarters
+old, and reading a fall in capital ratios that most banks shared as the bank's own. Salim chose to remove them. The section
+now shows the audit opinion alone for every bank and no longer reads `analyst_notes` or `analyst_signals`; the rows stay in D1.
+
 ### 2027-01-01 — Statement and footnote dataset: headings beside their figures, misprinted lists
 
 The third full run (1,208 reports, 3.43 million figures, 86.4% `proven`, 13.1% `read`, 0.5% `doubtful`) named the tables whose

@@ -1140,10 +1140,8 @@ export default async function BankDetailPage({ params, searchParams }: Props) {
         />
       )}
 
-      {/* ── The analyst's read ────────────────────────────────────────────
-          Comparability badge (live: opinion + assurance + unit) and the
-          latest machine-checked memo (pending until the analyst tables reach
-          D1 — the component degrades silently, read-headlines style). */}
+      {/* ── The auditor's opinion: assurance, basis, unit, and the basis of a
+          qualified one. */}
       <div className="mt-12"><AnalystSection ticker={ticker} kind={kind} /></div>
       </>
       )}
