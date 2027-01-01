@@ -234,6 +234,8 @@ def new_sentences(now: list[Sentence], before: list[list[Sentence]], alike: floa
             index.setdefault(w, set()).add(i)
     out, seen = [], set()
     for s in now:
+        if "(*)" in s.text[1:]:  # a remark that ran on from the cells above it
+            s = Sentence(s.page, s.heading, s.text[s.text.rindex("(*)"):])
         words = _words(s.text)
         if len(words) < 6 or words in seen:
             continue
@@ -259,7 +261,7 @@ _MATTERS = (
     (1, r"(?:kurul|bddk|bankacılık düzenleme).{0,40}kararı.{0,200}(?:uygulan|istina|itibar|yürürlü)"),
 )
 _VERB = re.compile(r"(?:[dt][iıuü]r|m[iıuü]ş|maktad|ecek|acak|[dt][iıuü])(?:lar|ler)?\W*(?:\([^()]*\)\W*)?$")
-_DULL = re.compile(r"^[a-zçğış]\) |para politikası|politika faizi|jeopolitik|küresel ekonomi|görev(?:ine|inden|e|den) (?:ata|ayr|başla)|atanm[ıi]ş|genel müdür yardımcı|bulunmamaktad[ıi]r\.?$|açıklamalar$|tabloda (?:yer|sunul|göster)")
+_DULL = re.compile(r"^[a-zçğış]\) |para politikası|politika faizi|jeopolitik|küresel ekonomi|enflasyon raporu|orta vadeli program|uluslararası para fonu|tasfiye halinde|görev(?:ine|inden|e|den) (?:ata|ayr|başla)|atanm[ıi]ş|genel müdür yardımcı|bulunmamaktad[ıi]r\.?$|açıklamalar$|tabloda (?:yer|sunul|göster)")
 
 
 def worth(s: Sentence) -> int:

@@ -56,7 +56,7 @@ class Odd:
     page: int
     banks: int
     since: int = 0  # the quarter it is compared with
-    against: tuple[str, float, float] | None = None  # the row of the same table that moved the other way by as much
+    against: tuple[str, float | None, float] | None = None  # the row of the same table that moved the other way by as much
     restated: bool = False
 
     @property
@@ -95,12 +95,10 @@ def scan(con: sqlite3.Connection, kind: str, newest: int, skip: dict[str, set[st
         pair = {c: cur for t, c, cur in currency if t == table and cur in ("tp", "yp")}
         whole = {c for (t, c), label in columns.items() if t == table and c not in pair and re.search(r"\btoplam$", label.lower()) or table == "ek-14" and c == 1}
         cells: dict[tuple[int, int], Series] = defaultdict(dict)
-        present: set[tuple[str, int]] = set()
         for b, p, r, c, v, verdict, page in con.execute(
                 "SELECT bank_ticker, period, row_no, column_no, amount_tl_thousand, verdict, source_page FROM report_figures"
                 " WHERE kind = ? AND table_id = ? AND amount_tl_thousand IS NOT NULL AND coalesce(period_type, 'current') = 'current'", (kind, table)):
             key = (b, ordinal(p))
-            present.add(key)
             if whole and c not in whole or not whole and table == "form-70" and c not in pair:
                 continue
             if c in pair and not whole:  # lira and foreign currency apart move with every swap: look at the two together
@@ -113,9 +111,8 @@ def scan(con: sqlite3.Connection, kind: str, newest: int, skip: dict[str, set[st
         for (r, c), at in cells.items():
             if re.search(r"%|oran[ıi]?\b|adet", rows[table, r].lower()) or LEGS.search(rows[table, r]):
                 continue
-            # a row left out of a table that was read stood empty: nothing to report
-            full: Series = {k: at.get(k, (0.0, "read", 0)) for k in present if k in read}
-            full = {k: v for k, v in full.items() if v[1] != "doubtful"}
+            # a dash is stored as zero; a row that is not stored was not printed, which is not zero
+            full: Series = {k: v for k, v in at.items() if k in read and v[1] != "doubtful"}
             series = _quarters(full) if flow else full
             for back in ((4, 1) if flow else (1, 4)):
                 moved = {(b, n): (v - before[0]) / assets[b, n] * 100 for (b, n), (v, _, _) in series.items() if (before := series.get((b, n - back))) and assets.get((b, n))}
@@ -144,17 +141,16 @@ def scan(con: sqlite3.Connection, kind: str, newest: int, skip: dict[str, set[st
     return _tidy(found, skip or {})
 
 
-def _against(cells: dict[tuple[int, int], Series], rows: dict[tuple[str, int], str], table: str, r: int, c: int, bank: str, n: int, before: int) -> tuple[str, float, float] | None:
-    """Where the money went: a row of the same column that moved the other way by about as much."""
-    def at(row: int, q: int) -> float:
-        return cells[row, c].get((bank, q), (0.0, "", 0))[0]
-
-    change, best = at(r, n) - at(r, before), None
+def _against(cells: dict[tuple[int, int], Series], rows: dict[tuple[str, int], str], table: str, r: int, c: int, bank: str, n: int, before: int) -> tuple[str, float | None, float] | None:
+    """Where the money went: a row of the same column that moved the other way by about as much. Its earlier value is None if it was not printed."""
+    change, best, gap = cells[r, c][bank, n][0] - cells[r, c][bank, before][0], None, 0.0
     for row, col in list(cells):
-        if col == c and row != r and not re.match(r"toplam|[a-z]\)", rows[table, row].lower()):
-            other = at(row, n) - at(row, before)
-            if other * change < 0 and 0.7 * abs(change) <= abs(other) <= 1.4 * abs(change) and (best is None or abs(other + change) < abs(best[2] - best[1] + change)):
-                best = (rows[table, row], at(row, before), at(row, n))
+        if col != c or row == r or re.match(r"toplam|[a-z]\)", rows[table, row].lower()) or LEGS.search(rows[table, row]) or not (now := cells[row, c].get((bank, n))):
+            continue
+        then = cells[row, c].get((bank, before))
+        other = now[0] - (then[0] if then else 0.0)
+        if other * change < 0 and 0.7 * abs(change) <= abs(other) <= 1.4 * abs(change) and (best is None or abs(other + change) < gap):
+            best, gap = (rows[table, row], then[0] if then else None, now[0]), abs(other + change)
     return best
 
 

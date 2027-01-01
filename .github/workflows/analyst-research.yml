@@ -116,9 +116,9 @@ jobs:
           python-version: "3.12"
 
       - name: Install minimal Python deps
-        # boto3 for R2; pymupdf for the filing-text pre-extract. The research
+        # boto3 for R2; pymupdf for the filings; requests behind turkish_filing. The research
         # stack itself is TypeScript.
-        run: pip install boto3 pymupdf
+        run: pip install boto3 pymupdf requests
 
       - name: Fetch snapshots from R2 (audit + bulletin + analyst state)
         run: |

@@ -95,7 +95,13 @@ def _weights(reports: Reports, report: Report) -> list[Node] | None:
         if not (a or b):
             return None
         return Node(re.sub(r"^\d+ ", "", reports.labels["ek-14", r]), a[0] if a else 0.0, b[0] if b else 0.0, [k for x in kids if (k := node(x))], (a or b)[1])
-    return [t for r, kids in ((0, (1, 2)), (3, ()), (7, ()), (15, ()), (18, ()), (22, ())) if (t := node(r, kids))] or None
+    def whole(t: Node | None) -> Node | None:  # an approach that was not read must not look like one that fell to nothing
+        if t and t.children and abs(sum(k.now for k in t.children) - t.now) > 0.02 * abs(t.now):
+            t.children = []
+        return t
+    if ("ek-14", 0, 1) not in report.cells:  # without credit risk the rest of the table says nothing
+        return None
+    return [t for r, kids in ((0, (1, 2)), (3, ()), (7, ()), (15, ()), (18, ()), (22, ())) if (t := whole(node(r, kids)))] or None
 
 
 def _watch(reports: Reports, report: Report) -> list[Node] | None:
@@ -149,11 +155,12 @@ class Spec:
     parts: tuple[tuple[str, Callable, bool], ...] = ()  # (what is taken apart, how, whether it is a flow)
     note: str = ""  # headings of the notes that speak about it
     word: str = ""  # words that make a sentence elsewhere in the report about it
+    stem: str = ""  # what a sentence under those headings has to mention too: a heading may reach further than its note
 
 
 _FREE = r"(?:serbest karşılı|muhtemel risk).{0,300}\d tl|\d tl.{0,200}(?:serbest karşılı|muhtemel risk)"
 SPECS: dict[str, Spec] = {
-    "margin": Spec("Net faiz / kâr payı marjı", (), r"menkul değerlerden alınan|faiz gelir|kâr payı gelir|kar payı gelir", r"(?:tüfe|enflasyon) (?:tahmin|beklenti|oran).{0,200}(?:%|yüzde)|%.{0,40}enflasyon (?:tahmin|beklenti)"),
+    "margin": Spec("Net faiz / kâr payı marjı", (), r"menkul değerlerden alınan|faiz gelir|kâr payı gelir|kar payı gelir", r"(?:tüfe|enflasyon)\w* (?:tahmin|beklenti).{0,200}(?:%|yüzde)|%.{0,40}enflasyon (?:tahmin|beklenti)", "menkul|tüfe|enflasyon"),
     "fees": Spec("Ücret ve komisyonlar", (("Ücret ve komisyonlar", _under({28: "", 31: ""}, _statement(27, 28, 30, 31)), True),), r"gelir tablosunda yer alan diğer|diğer kalemlerin|ücret ve komisyon gelirleri?$"),
     "trading": Spec("Ticari kâr/zarar", (("Ticari kâr/zarar", _statement(34, 35, 36), True),), r"ticari k[aâ]r"),
     "other_income": Spec("Diğer faaliyet gelirleri", (("Diğer faaliyet gelirleri", _found(37), True),), r"diğer faaliyet gelir", _FREE),
@@ -166,9 +173,9 @@ SPECS: dict[str, Spec] = {
     "tax": Spec("Vergi", (("Vergi", _statement(50, 51, 52), True),), r"faaliyetler vergi karşılı|vergi öncesi"),
     "discontinued": Spec("Durdurulan faaliyetler", (("Durdurulan faaliyetler", _statement(55, 56, 57, 59, 60, 61), True),), r"^(?!.*(?:sürdürülen|satış amaçlı)).*durdurulan"),
     "capital": Spec("Çekirdek sermaye oranı", (("Çekirdek sermaye", _own_funds, False), ("Risk ağırlıklı varlıklar", _weights, False)), r"özkaynak kalemleri|sermaye yeterlili",
-                    r"(?:içsel derecelendirme|yaklaşım).{0,80}(?:geçiş yap|geçil)|kurulu?[’'n]?(?:un|nca)? .{0,160}(?:kur|risk ağırlığı).{0,120}(?:dikkate alın|uygulan)"),
-    "bad_loans": Spec("Takipteki krediler", (("Takipteki kredilerin hareketi", _bad, True), ("Sektöre göre temerrütteki krediler (bir yılda)", _sectors, False)), r"donuk alacak|kayıttan düşme", r"(?:donuk|takip|tahsili gecik).{0,220}(?:sat[ıi]l|satış|devred|devir).{0,200}tl"),
-    "watch_loans": Spec("Yakın izlemedeki krediler", (("Yakın izlemedeki krediler", _watch, False),), r"yakın izleme", r"yakın izleme.{0,200}(?:aktar|sınıflan).{0,120}tl"),
+                    r"^(?!.*enflasyon).*(?:(?:içsel derecelendirme|yaklaşım).{0,80}(?:geçiş yap|geçil)|(?:kurul|bddk).{0,60}karar.{0,600}(?:son veril|yürürlükten kald))"),
+    "bad_loans": Spec("Takipteki krediler", (("Takipteki kredilerin hareketi", _bad, True), ("Sektöre göre temerrütteki krediler (bir yılda)", _sectors, False)), r"donuk alacak|kayıttan düşme", r"(?:donuk|takip|tahsili gecik).{0,220}(?:sat[ıi]l|satış|devred|devir).{0,200}tl", r"^(?!.*duran varlık).*(?:donuk|takip|kayıttan|silin|varlık yönetim|zarar niteli)"),
+    "watch_loans": Spec("Yakın izlemedeki krediler", (("Yakın izlemedeki krediler", _watch, False),), r"yakın izleme", r"yakın izleme.{0,200}(?:aktar|sınıflan).{0,120}tl", "yakın izleme|yapılandır|ikinci"),
     "equity_outside_profit": Spec("Kâr dışında değişen özkaynak", (("Kâr dışında değişen özkaynak", _equity, True),), r"özkaynak(?:lar)? (?:değişim|kalem)|kâr dağıtım|kar dağıtım|hisse senedi ihra",
                                   r"(?:nakit temettü|sermaye(?:sinin|si|yi)? .{0,60}art[ıi]r).{0,200}\d tl|ilave ana sermaye.{0,120}ihra[cç].{0,60}(?:gerçekleş|edilmiş|yapılmış)"),
 }
@@ -212,8 +219,8 @@ _RELEASE = re.compile(r"karşılı.{0,40}(?:iptal|gelir|geri çevr|serbest)|(?:i
 
 def about(spec: Spec, sentences: list[Sentence]) -> list[Sentence]:
     """Sentences of the note itself, and those elsewhere that speak of the same thing with a figure."""
-    return [s for s in sentences if spec.note and re.search(spec.note, fold(s.heading))
-            or spec.word and re.search(r"\d\s*(?:milyon |milyar |bin )?tl|%|yaklaşım", fold(s.text)) and re.search(spec.word, fold(s.text))]
+    return [s for s in sentences if spec.note and re.search(spec.note, fold(s.heading)) and re.search(spec.stem, fold(s.text))
+            or spec.word and re.search(r"\d\s*(?:milyon |milyar |bin )?tl|%|yaklaşım|sayılı", fold(s.text)) and re.search(spec.word, fold(s.text))]
 
 
 def dig(reports: Reports, unit: Unit, n: int, topic: str, back: int, sentences: list[Sentence]) -> Dig:
