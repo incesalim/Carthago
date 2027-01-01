@@ -33,7 +33,7 @@ sys.path.insert(0, str(REPO))
 from src.audit_reports import note_table_changes as C  # noqa: E402
 from src.audit_reports import note_table_dataset as D  # noqa: E402
 from src.audit_reports import r2_storage  # noqa: E402
-from src.audit_reports.note_table_status import status, summary  # noqa: E402
+from src.audit_reports.note_table_status import status, summary, table_lists  # noqa: E402
 from src.pipeline.snapshots import digest, package  # noqa: E402
 
 DATABASE = "bank_report_tables.db"
@@ -108,6 +108,11 @@ def merge(out: Path, prefix: str, parts: int) -> None:
     print("\n".join(summary(state)))
     (out / "status.json").write_text(json.dumps(state, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     upload(out / "status.json", f"{prefix}/status.json")
+    (out / "tables").mkdir(exist_ok=True)
+    for bank, lists in table_lists(whole, state).items():  # every table of every report, asked for when a report is opened
+        path = out / "tables" / f"{bank}.json"
+        path.write_text(json.dumps(lists, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        upload(path, f"{prefix}/tables/{path.name}")
     for key in keys:  # only now: until here a failed merge can be started again
         r2_storage.delete(key)
 

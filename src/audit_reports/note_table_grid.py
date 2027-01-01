@@ -437,19 +437,36 @@ _FIGURE_OR_DASH = re.compile(r"\(?-?\d[\d.,]*\)?%?|[-–—]{1,2}")
 
 def _unseen(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict[int, float]) -> list[tuple]:
     """Tables the capture takes for text: two rows only ("Hisse senedi karşılığı", GARAN, EMLAK), or nothing but dashes (the
-    credits of the risk group, EMLAK, KLNMA). Lines of no block that end with as many figures or dashes, one under the other."""
+    credits of the risk group, EMLAK, KLNMA), or one column under its period (DUNYAK, which has no prior year in 2024). Lines of
+    no block that end with as many figures or dashes, one under the other."""
     tails: dict[int, list] = {}
     for ln, (text, _, block, _) in lines.items():
         words = text.split()
         k = next((n for n, w in enumerate(reversed(words)) if not _FIGURE_OR_DASH.fullmatch(w)), len(words))
         found = [c for c in cells.get((page, ln), ()) if c[1] is not None and c[2] is not None and (_is_number(c[3]) or c[3] in DASH)]
         ends = words[len(words) - k :]
-        if block is None and ln in y and k >= 2 and len(found) >= k and _letters(" ".join(words[:-k])) >= 3 and not any(re.fullmatch(r"20\d\d|\d\d?[./]\d\d?[./]\d+", w) for w in ends):
+        if block is None and ln in y and k and len(found) >= k and _letters(" ".join(words[:-k])) >= 3 and not any(re.fullmatch(r"20\d\d|\d\d?[./]\d\d?[./]\d+", w) for w in ends):
             tails[ln] = found[-k:]
     out, group = list(blocks), []
 
+    def one_column() -> bool:
+        """Four rows under their period, or the end of a block of one column (its rows of dashes)."""
+        before = [ln for ln in sorted(lines) if ln < group[0]][-2:]
+        over = next((n for n, b in enumerate(out) if before and b[2] in before), None)
+        if over is not None and not any(_TITLE.match(lines[ln][0]) for ln in before if ln > out[over][2]):
+            number, first, last, n_cols = out[over]
+            held = [cells[page, ln] for ln in range(last, first - 1, -1) if cells.get((page, ln))][:3]
+            one = {c[0] for row in held for c in row}
+            if all(len(row) == 1 and row[0][2] and abs(row[0][2] - tails[group[0]][0][2]) <= 4 for row in held) and len(one) == 1:
+                out[over] = (number, first, group[-1], n_cols)
+                for ln in [ln for ln in lines if last < ln <= group[-1]]:
+                    lines[ln] = (*lines[ln][:2], number, None)
+                    cells[page, ln] = [(min(one) if c in tails.get(ln, ()) else None, *c[1:]) for c in cells.get((page, ln), ())]
+                return False
+        return len(group) >= 4 and any(re.search(r"\b20\d\d\b|cari donem|onceki donem", low(lines[ln][0])) for ln in before)
+
     def close():
-        if len(group) >= 2:
+        if len(group) >= 2 and (len(tails[group[0]]) >= 2 or one_column()):
             wide = max(len(tails[ln]) for ln in group)
             spans = [(min(c[1] for c in col), max(c[2] for c in col)) for col in zip(*(tails[ln] for ln in group if len(tails[ln]) == wide))]
             if all(b[0] > a[1] for a, b in zip(spans, spans[1:])):
@@ -477,6 +494,27 @@ def _unseen(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict[in
         group.append(ln)
     close()
     return sorted(out, key=lambda b: b[1])
+
+
+def _two_in_one(lines: dict, page: int, cells: dict, blocks: list[tuple]) -> list[tuple]:
+    """A block that holds two tables with the same row names and columns of their own: bad loans by sector over
+    write-offs by sector (BURGAN). The names alone would match the figures of either."""
+    out = []
+    for number, first, last, n_cols in blocks:
+        rows = [(ln, {c[0] for c in cells.get((page, ln), ()) if c[0] is not None and (_is_number(c[3]) or c[3] in DASH)}) for ln in range(first, last + 1) if ln in lines]
+        rows = [(ln, held) for ln, held in rows if held and _letters(lines[ln][1]) >= 3 and not re.search(r"\b20\d\d\b", lines[ln][0])]
+        names = [low(re.sub(r"[\d.]+", " ", lines[ln][1])).strip() for ln, _ in rows]
+        k = next((k for k in range(4, len(rows) - 3) if not set().union(*(c for _, c in rows[:k])) & set().union(*(c for _, c in rows[k:]))), None)
+        if k is None or len({*names[:k]} & {*names[k:]}) < 3:
+            out.append((number, first, last, n_cols))
+            continue
+        for ln in lines:
+            if rows[k - 1][0] < ln < rows[k][0]:
+                lines[ln] = (*lines[ln][:2], None, None)
+            elif rows[k][0] <= ln <= last:
+                lines[ln] = (*lines[ln][:2], _UNFOUND + 50 + number, lines[ln][3])
+        out += [(number, first, rows[k - 1][0], n_cols), (_UNFOUND + 50 + number, rows[k][0], last, n_cols)]
+    return out
 
 
 def _in_the_name(lines: dict, words: dict, first: int, ln: int) -> bool:
@@ -1424,7 +1462,7 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
         keys = _column_key(printed)
         if page in own_funds:
             blocks[page] = _own_funds(lines, page, cells, blocks[page], y)
-        blocks[page] = _unseen(lines, page, cells, blocks[page], y)
+        blocks[page] = _two_in_one(lines, page, cells, _unseen(lines, page, cells, blocks[page], y))
         done = min(lines) - 1
         for block, first, last, n_cols in blocks[page]:
             _set_lower(lines, block, first, last, page, cells, y)

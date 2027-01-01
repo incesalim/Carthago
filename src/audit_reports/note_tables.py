@@ -1133,7 +1133,9 @@ def _assign(T: list[dict], G: list[dict], found: list[list[dict]], taken: set) -
                 break
             _, i, x = max(picks, key=lambda z: z[:2])
             # "Maddi duran varlıklar özeti" is three of the rows of the whole movement table (AKBNK): the longer reading first
-            longer = [z for z in picks if step == 2 and z[2]["ok"] and x["used"] < z[2]["used"] and len(z[2]["used"]) >= 2 * len(x["used"])]
+            # (and the four rows of "Temettü gelirleri", whose note says only that it is not given, out of the provisions below: ALNTF)
+            longer = [z for z in picks if z[2]["ok"] and x["used"] < z[2]["used"] and len(z[2]["used"]) >= 2 * len(x["used"])]
+            longer = [z for z in longer if step == 2 or z[0] >= x["score"] - 0.3]
             longer = [z for z in longer if _is_strong(z[2], T[-z[1]]["size"])]
             if longer:
                 _, i, x = max(longer, key=lambda z: z[:2])
@@ -1473,6 +1475,7 @@ def read_tables(T: list[dict], G: list[dict], participation: bool) -> dict[int, 
         )
         out[i] = r
         if not x["ok"]:
+            r["named"] = {x["rows"][b]["at"]: (B["rows"][a][1], x["rows"][b]["variants"]) for a, b in x["pairs"]} if strong else {}
             continue
         parts = [x, *x["more"]]
         r["used"] = x["used"].union(*(z["used"] for z in x["more"]))
