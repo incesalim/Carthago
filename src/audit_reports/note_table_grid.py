@@ -371,6 +371,9 @@ def _join_split_columns(rows: list[dict], spans: dict) -> None:
     def right_edge(col_spans):
         return sorted(b for _, b in col_spans)[len(col_spans) // 2]
 
+    def middle(col_spans):
+        return sorted((a + b) / 2 for a, b in col_spans)[len(col_spans) // 2]
+
     for h, cols in spans.items():
         mine = [r["cells"] for r in rows if r["cells"] and r["header"] == h]
         while True:
@@ -380,7 +383,10 @@ def _join_split_columns(rows: list[dict], spans: dict) -> None:
                 (
                     (x, y)
                     for x, y in zip(order, order[1:])
-                    if abs(right_edge(cols[x]) - right_edge(cols[y])) <= 14
+                    if (
+                        abs(right_edge(cols[x]) - right_edge(cols[y])) <= 14
+                        or abs(middle(cols[x]) - middle(cols[y])) <= 4  # EMLAK prints its figures in the middle of a column
+                    )
                     and ext[y][0] < right_edge(cols[x])
                     and not any(c[x] is not None and c[y] is not None for c in mine)
                 ),
@@ -555,7 +561,8 @@ def _headers(heading_lines, spans, lines, words, first, end) -> dict[int, dict]:
             out[y]["period"] = out[x]["period"]
         told = any(c[a] for c in out[x]["cols"].values() for a in ("currency", "bucket", "group", "tokens", "total"))
         goes_on = not told and len(out[x]["cols"]) != len(out[y]["cols"])  # from the page before, over another table
-        if not stated(x) and stated(y) == "onceki" and not any_period(x) and not goes_on:
+        small = 2 * len(out[y]["cols"]) < len(out[x]["cols"])  # "Önceki Dönem  Oran": a table of its own under this one (ALBRK)
+        if not stated(x) and stated(y) == "onceki" and not any_period(x) and not goes_on and not small:
             out[x]["period"] = "cari"
     return out
 
@@ -651,6 +658,18 @@ def _join_halves(rows: list[dict], n_cols: int) -> None:
         a["cells"] = [v if v is not None else w for v, w in zip(a["cells"], b["cells"])]
         a["label"] = f"{a['label']} {b['label']}"
         del rows[i]
+
+
+def _join_line_above(rows: list[dict], n_cols: int) -> None:
+    """A line of figures, and under it the name of the row with the one figure the line lacks (EXIM 2025Q4, "2 Sanayi")."""
+    for i in reversed(range(len(rows) - 1)):
+        a, b = rows[i], rows[i + 1]
+        if a["label"].strip() or not (a["cells"] and b["cells"] and b["label"].strip() and a["header"] == b["header"]):
+            continue
+        A, B = ({c for c, v in enumerate(r["cells"]) if v is not None} for r in (a, b))
+        if n_cols >= 6 and len(B) <= 2 and not A & B and len(A | B) >= n_cols - 1:
+            b["cells"] = [v if v is not None else w for v, w in zip(a["cells"], b["cells"])]
+            del rows[i]
 
 
 def _names_without_figures(rows: list[dict]) -> None:
@@ -890,6 +909,7 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
             if keys:
                 _apply_key(headers, keys, end)
             _join_halves(rows, n_cols)
+            _join_line_above(rows, n_cols)
             _names_without_figures(rows)
             _numbers_alone(rows)
             _name_variants(rows)

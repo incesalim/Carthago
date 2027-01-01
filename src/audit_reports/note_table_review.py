@@ -59,6 +59,7 @@ def apply_review(T: list[dict], x: dict, entries: list[dict]) -> list[str]:
                 del x["printed"][i_, no, c]
             x["printed"].update({(i, *k): _SEEN_BY_EYE for k in r["cells"]})
             eye |= {(i, *k) for k in r["cells"]}
+            r.pop("full", None)  # it speaks of the old places
         for no, c, v in e.get("cells", ()):
             r["cells"][no, c] = v
             r["source"].setdefault((no, c), (e["page"], 0))

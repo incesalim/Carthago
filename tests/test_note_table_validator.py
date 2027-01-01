@@ -997,7 +997,7 @@ def test_a_date_after_a_name_is_no_figure(tmp_path):
 
 def names_agree(printed, names, lines):
     """`printed` lines (name, has figures); `lines`: row -> the line it was read from."""
-    page = type("P", (), {"lines": [dict(tokens=V._words(t), data=d) for t, d in printed]})
+    page = type("P", (), {"lines": [dict(tokens=V._words(t), data=d, y=12.0 * n) for n, (t, d) in enumerate(printed)]})
     return V._rows_agree(page, lines, names)
 
 

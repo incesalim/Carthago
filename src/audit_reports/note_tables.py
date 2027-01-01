@@ -428,6 +428,9 @@ def mapcols(B, h, use, tper=None):
     here = [dict(a, period=None, bper=None) for a in A]  # that all are "Cari Dönem" tells no two columns apart
     if n != m and len({a["period"] or a["bper"] for a in A}) == 1:  # "1. Seviye" is not "Kayıtlı Değeri", though both are of this period
         p = [(i, j) for i, j in p if not (A[i]["tokens"] and P[j]["tokens"]) or evid(here[i], dict(P[j], period=None)) >= 0.3]
+    if other_order and len(p) < n * 0.5 and all(ok[i][i] for i in range(n)):
+        # ISCTR names two columns alike and runs two others together: the page check puts them right from here
+        return dict(zip(B["cols"], use)), "sıra+"
     if not p:
         return None, "başlık çelişiyor" if known else f"sütun {m}≠{n}"
     if len(p) < min(n, m) * 0.5:
@@ -549,7 +552,10 @@ def trim(use, M, k, h, labels=None):
             for c, l in zip(M, labels)
             if c[use[0]] is not None
         ]
-        if len(q) >= 2 and sum(bool(m) and abs(float(m[1]) - v) < 1e-6 for v, m in q) >= 0.7 * len(q):
+        same = [abs(float(m[1]) - v) < 1e-6 for v, m in q if m]
+        # TFKB centres the number beside names of two lines: only the names of one line begin with it
+        rising = len(same) >= 4 and all(same) and all(a < b <= 99 for (a, _), (b, _) in zip(q, q[1:]))
+        if len(q) >= 2 and sum(same) >= 0.7 * len(q) or rising:
             use = use[1:]
     hc = h["cols"]
     sig = lambda j: tuple(
@@ -559,7 +565,9 @@ def trim(use, M, k, h, labels=None):
     named = lambda j: any(sig(j)) and not (len(use) > k and (cnt[sig(j)] > 1 or j == use[0]))
     if len(use) > 2:  # "1  Özel Sermaye …", "2  Borsada …", "3  Diğer …": the bank's row numbers (GARAN ek-696)
         v = [c[use[0]] for c in M if c[use[0]] is not None]
-        if len(v) > 2 and v[0] in (1, 2) and all(q - p in (1, 2) for p, q in zip(v, v[1:])):
+        steps = sum(q - p in (1, 2) for p, q in zip(v, v[1:]))
+        # ICBCT numbers 18 risk classes and prints the 16th and the 17th the other way round
+        if len(v) > 2 and v[0] in (1, 2) and (steps == len(v) - 1 or len(v) >= 10 and steps >= 0.8 * len(v) and len(set(v)) == len(v)):
             use = use[1:]
     if len(use) > 1 and not named(use[0]):
         v = [c[use[0]] for c in M if c[use[0]] is not None]
@@ -915,7 +923,7 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                 # the title may stand inside the block, over its first row of figures, among other words;
                 # between two tables of one block it is a line of its own
                 heading = max(heading, (_INSIDE if a0 == 0 else 1.0) * hscore(B, f"{text} {title}", weights))
-                if re.search(r"karsi taraf kredi riski|\bkkr\b", low(text[-260:])) and not counterparty and size > 8:
+                if re.search(r"karsi taraf kredi riski(?!ne (?!iliskin))|\bkkr\b", low(text[-260:])) and not counterparty and size > 8:
                     heading -= 0.9
                 like = _likeness(B["rows"], rows, known, B["id"])
                 if sum(map(max, like)) / size < (0.3 if size >= 8 else 0.45):
@@ -1078,6 +1086,11 @@ def _assign(T: list[dict], G: list[dict], found: list[list[dict]], taken: set) -
             if not picks:
                 break
             _, i, x = max(picks, key=lambda z: z[:2])
+            # "Maddi duran varlıklar özeti" is three of the rows of the whole movement table (AKBNK): the longer reading first
+            longer = [z for z in picks if step == 2 and z[2]["ok"] and x["used"] < z[2]["used"] and len(z[2]["used"]) >= 2 * len(x["used"])]
+            longer = [z for z in longer if _is_strong(z[2], T[-z[1]]["size"])]
+            if longer:
+                _, i, x = max(longer, key=lambda z: z[:2])
             chosen[-i] = x
             if _is_strong(x, T[-i]["size"]) and not _is_claimed(x, [found[j] for j in phase if "twin" in T[j]]):
                 used |= x["used"]  # a lookalike keeps no other table from its rows
@@ -1262,6 +1275,7 @@ OTHER_NAMES = [
     ({"form-23"}, "Verilen Krediler", re.compile(r"^(verilen )?krediler\b")),
     ({"stmt-assets"}, "4.1.1.Özkaynak Yöntemine Göre Muhasebeleştirilenler", _EQUITY_METHOD),
     ({"stmt-assets"}, "4.3.1.Özkaynak Yöntemine Göre Muhasebeleştirilenler", _EQUITY_METHOD),
+    ({"form-00"}, "VI. KABUL EDİLEN AVALLER VE KEFALETLER", re.compile(r"^vi\W+kefaletler\b")),
     ({"form-02"}, "1.4.YASAL YEDEK AKÇELER (-)", re.compile(r"birinci tertip yasal yedek")),
     ({"form-32", "form-32-onceki"}, "Diğer", re.compile(r"^diger krediler\b")),
     ({"form-32", "form-32-onceki"}, "İhtisas Dışı Krediler", re.compile(r"^krediler$")),

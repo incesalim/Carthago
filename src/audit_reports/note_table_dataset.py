@@ -17,6 +17,7 @@ from __future__ import annotations
 import collections
 import re
 import sqlite3
+from functools import partial
 from pathlib import Path
 
 from src.audit_reports import units
@@ -24,6 +25,8 @@ from src.audit_reports.note_table_checks import compare_reports, is_flow, table_
 from src.audit_reports.note_table_grid import load_grids
 from src.audit_reports.note_table_validator import (
     beside,
+    in_full,
+    other_columns,
     judge,
     page_reader,
     print_check,
@@ -31,6 +34,7 @@ from src.audit_reports.note_table_validator import (
     right_cells,
     right_columns,
     right_period,
+    right_rows,
     right_twin,
     turn_periods,
 )
@@ -106,10 +110,10 @@ def read_checked(capture_db: str, pdf: str, bank: str, period: str, kind: str, T
     for i, r in results.items():
         if not r["cells"]:
             continue
-        taken |= r["used"]
         status[i] = table_status(T[i], r)[0]
         by_order = T[i]["id"] == "form-22" or r.get("how") == ["sıra"]
-        for repair in (turn_periods if by_order else None, right_block, right_columns, right_cells):
+        put_right = partial(right_columns, unsure=status[i] == "C")
+        for repair in (turn_periods if by_order else None, right_block, put_right, right_cells, right_rows):
             for _ in range(4):  # a column put in its place shows where the next one stands
                 better = repair and repair(pages, T[i], r, end)
                 if not better or better["cells"] == r["cells"]:
@@ -117,9 +121,13 @@ def read_checked(capture_db: str, pdf: str, bank: str, period: str, kind: str, T
                 r.update(better)
                 status[i] = "B"
         seen: dict = {}
-        for (no, c), answers in print_check(pages, T[i], r, end, seen).items():
-            printed[i, no, c] = answers
-        r["beside"] = beside(seen)
+        answers = print_check(pages, T[i], r, end, seen)
+        if status[i] == "C" and other_columns(r, answers, seen):  # kept under the bank's own headings below
+            r.update(cells={}, source={}, extra=[], used=set())
+            continue
+        taken |= r["used"]
+        printed |= {(i, no, c): x for (no, c), x in answers.items()}
+        r["beside"], r["full"] = beside(seen), in_full(seen)
     _ratios_in_full(T, results)
     other = [*_added_rows(T, results), *_unnamed_columns(T, G, results), *_as_printed(G, taken)]
     layouts = layout_rows(T)
@@ -279,6 +287,8 @@ def judged(T: list[dict], filings: list[dict], rules: dict) -> None:
     reports = same_in_other_reports(T, filings)
     stale = read_from_the_prior_column(T, filings)
     for n, x in enumerate(filings):
+        for r in x["results"].values() if x.get("drawn") else ():  # a figure read from a picture may be misread: its sums count
+            r["full"] = {k: v for k, v in r.get("full", {}).items() if k in r["source"] and r["source"][k][0] not in x["drawn"]}
         x["verdicts"] = judge(T, x["results"], rules, x["printed"], x["status"], reports.get(n, {}), stale.get(n, ()))
         settle(x)
 

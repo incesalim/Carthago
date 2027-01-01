@@ -8,8 +8,8 @@
  *
  * ReportGrid and ReportDetail are pure, so they can be tested without a page.
  */
-import { useMemo, useState } from "react";
-import { Segmented } from "@/app/components/ui";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Button, Segmented } from "@/app/components/ui";
 import { ScrollX } from "@/app/components/ui/scroll-x";
 import { nf } from "@/app/lib/chart-format";
 import {
@@ -55,7 +55,7 @@ export function ReportGrid({ reports, chosen, onOpen }: { reports: ReportStatus[
       <table className="w-full border-collapse text-[12px]">
         <thead>
           <tr className="border-b border-foreground">
-            <th className="sticky left-0 bg-background pb-1 pr-3 text-left text-[12px] font-normal text-faint">Bank</th>
+            <th className="sticky left-0 z-10 bg-card pb-1 pr-3 text-left text-[12px] font-normal text-faint">Bank</th>
             {periods.map((p) => (
               <th key={p} className="px-0.5 pb-1 text-center text-[11px] font-normal tabular-nums text-faint">
                 {p.endsWith("Q1") || p === periods[0] ? <span className="block text-foreground">{p.slice(0, 4)}</span> : <span className="block">&nbsp;</span>}
@@ -67,7 +67,7 @@ export function ReportGrid({ reports, chosen, onOpen }: { reports: ReportStatus[
         <tbody>
           {banks.map((bank) => (
             <tr key={bank} className="border-t border-hair">
-              <th scope="row" className="sticky left-0 whitespace-nowrap bg-background py-1 pr-3 text-left font-medium text-foreground">{bank}</th>
+              <th scope="row" className="sticky left-0 z-10 whitespace-nowrap bg-card py-1 pr-3 text-left font-medium text-foreground">{bank}</th>
               {periods.map((p) => {
                 const r = byKey.get(`${bank}|${p}`);
                 if (!r) return <td key={p} className="text-center text-faint"><span aria-hidden>·</span></td>;
@@ -95,19 +95,12 @@ export function ReportGrid({ reports, chosen, onOpen }: { reports: ReportStatus[
   );
 }
 
+const title = (r: ReportStatus) => `${r.bank} ${r.period} ${r.kind === "consolidated" ? "consolidated" : "solo"}`;
 const count = (v: number) => nf(v, 0);
 const share = (part: number, whole: number) => (whole ? `${nf((100 * part) / whole, 1)}%` : "–");
 
 export function ReportDetail({ report: r, tables }: { report: ReportStatus; tables: Record<string, string> }) {
-  const head = `${r.bank} ${r.period}, ${r.kind === "consolidated" ? "consolidated" : "solo"}`;
-  if (r.state === "unread") {
-    return (
-      <div>
-        <h3 className="text-[15px] font-semibold text-foreground">{head}: not read</h3>
-        <p className="mt-1 text-[13px] text-muted-foreground">{r.reason}</p>
-      </div>
-    );
-  }
+  if (r.state === "unread") return <p className="text-[13px] text-muted-foreground">Not read: {r.reason}</p>;
   const notes = [
     ...reportReasons({ ...r, doubtful: 0 }, tables),
     ...(r.by_eye ? [`${count(r.by_eye)} figures read or settled by eye`] : []),
@@ -116,16 +109,20 @@ export function ReportDetail({ report: r, tables }: { report: ReportStatus; tabl
   ];
   return (
     <div>
-      <h3 className="text-[15px] font-semibold text-foreground">{head}: {CELL[r.state].word}</h3>
-      <p className="mt-1 text-[13px] tabular-nums text-muted-foreground">
-        {r.tables} tables with {count(r.figures)} figures. Confirmed by a second check: {count(r.proven)} ({share(r.proven, r.figures)}).
-        Read, no second check possible: {count(r.read)} ({share(r.read, r.figures)}). Doubtful: {count(r.doubtful)} ({share(r.doubtful, r.figures)}).
-      </p>
-      <ul className="mt-2 list-disc space-y-0.5 pl-5 text-[13px] text-muted-foreground">
+      <p className="text-[13px] text-muted-foreground">{count(r.figures)} figures in {r.tables} tables</p>
+      <dl className="mt-2 text-[13px] tabular-nums">
+        {([["Confirmed by a second check", r.proven], ["Read, no second check possible", r.read], ["Doubtful", r.doubtful]] as const).map(([label, n]) => (
+          <div key={label} className="flex justify-between gap-4 border-b border-hair py-1">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="text-foreground">{count(n)} <span className="inline-block w-12 text-right text-muted-foreground">{share(n, r.figures)}</span></dd>
+          </div>
+        ))}
+      </dl>
+      <ul className="mt-3 list-disc space-y-0.5 pl-5 text-[13px] text-muted-foreground">
         {notes.map((n) => <li key={n}>{n}</li>)}
       </ul>
       {r.doubts.length > 0 && (
-        <table className="mt-3 text-[13px]">
+        <table className="mt-4 w-full text-[13px]">
           <thead>
             <tr className="border-b border-border text-left text-[12px] text-faint">
               <th className="pb-1 pr-6 font-normal">Tables with doubtful figures</th>
@@ -151,9 +148,34 @@ export function ReportDetail({ report: r, tables }: { report: ReportStatus; tabl
   );
 }
 
+/** Opens over the page like the lane matrix's drawer, so that nothing below the grid moves. */
+function ReportDrawer({ report, tables, onClose }: { report: ReportStatus; tables: Record<string, string>; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={title(report)}>
+      <button type="button" aria-label="Close" className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="relative flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-border bg-background shadow-xl">
+        <div className="flex items-start justify-between gap-3 border-b border-border p-4">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-foreground">{title(report)}</p>
+            <p className="text-[13px] text-muted-foreground">{CELL[report.state].word}</p>
+          </div>
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close drawer">✕</Button>
+        </div>
+        <div className="p-4"><ReportDetail report={report} tables={tables} /></div>
+      </div>
+    </div>
+  );
+}
+
 export default function ReportTables({ dataset }: { dataset: ReportDatasetStatus }) {
   const [kind, setKind] = useState<ReportKind>("unconsolidated");
   const [chosen, setChosen] = useState<ReportStatus | null>(null);
+  const close = useCallback(() => setChosen(null), []);
   const shown = useMemo(() => dataset.reports.filter((r) => r.kind === kind), [dataset.reports, kind]);
   const t = useMemo(() => reportTotals(dataset.reports), [dataset.reports]);
   const look = useMemo(() => dataset.reports.filter((r) => r.state === "check" || r.state === "unread"), [dataset.reports]);
@@ -166,35 +188,26 @@ export default function ReportTables({ dataset }: { dataset: ReportDatasetStatus
         read without one and {share(t.doubtful, t.figures)} are doubtful.
       </p>
       <div className="mb-3 mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
-        <Segmented options={KINDS} value={kind} onChange={(k) => { setKind(k); setChosen(null); }} aria-label="Report basis" />
+        <Segmented options={KINDS} value={kind} onChange={setKind} aria-label="Report basis" />
         <p className="text-[12px] text-muted-foreground">
           ✓ nothing doubtful · ✎ completed by hand · a number: tables with doubtful figures · ! needs a look · × not read · dot: no report
         </p>
       </div>
       <ReportGrid reports={shown} chosen={chosen} onOpen={setChosen} />
-      <div className="mt-4 min-h-[8rem] border-t border-border pt-3">
-        {chosen ? (
-          <ReportDetail report={chosen} tables={dataset.tables} />
-        ) : (
-          <>
-            <h3 className="text-[15px] font-semibold text-foreground">Need a look</h3>
-            {look.length === 0 ? (
-              <p className="mt-1 text-[13px] text-muted-foreground">None. Open a cell for its tables and figures.</p>
-            ) : (
-              <ul className="mt-1 max-h-[22rem] overflow-y-auto text-[13px]">
-                {look.map((r) => (
-                  <li key={`${r.bank}${r.period}${r.kind}`} className="flex gap-4 border-b border-hair py-1">
-                    <button type="button" onClick={() => { setKind(r.kind); setChosen(r); }} className="w-[15rem] shrink-0 text-left font-medium text-primary hover:underline">
-                      {r.bank} {r.period} {r.kind === "consolidated" ? "consolidated" : "solo"}
-                    </button>
-                    <span className="text-muted-foreground">{reportReasons(r, dataset.tables).join("; ")}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-      </div>
+      <h3 className="mt-6 text-[15px] font-semibold text-foreground">Need a look</h3>
+      {look.length === 0 ? (
+        <p className="mt-1 text-[13px] text-muted-foreground">None.</p>
+      ) : (
+        <ul className="mt-1 text-[13px]">
+          {look.map((r) => (
+            <li key={title(r)} className="flex flex-wrap gap-x-4 border-b border-hair py-1">
+              <button type="button" onClick={() => setChosen(r)} className="w-[15rem] shrink-0 text-left font-medium text-primary hover:underline">{title(r)}</button>
+              <span className="text-muted-foreground">{reportReasons(r, dataset.tables).join("; ")}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {chosen && <ReportDrawer report={chosen} tables={dataset.tables} onClose={close} />}
     </div>
   );
 }

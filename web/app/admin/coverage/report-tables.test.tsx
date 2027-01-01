@@ -43,7 +43,7 @@ describe("report tables", () => {
   });
   it("keeps an unread report apart from a report with no figure", () => {
     const html = renderToStaticMarkup(<ReportDetail report={reports[4]} tables={tables} />);
-    expect(html).toContain("not read");
-    expect(html).not.toContain("0 figures");
+    expect(html).toContain("Not read: scanned paper");
+    expect(html).not.toContain("figures");
   });
 });
