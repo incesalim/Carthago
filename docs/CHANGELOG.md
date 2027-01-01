@@ -12,11 +12,13 @@ Analyst V2 had loose statement rows and a handful of ratios to start from. `scri
 205 quantities, 138 ratios by quarter, each bank's place among all banks and its closest peers, and bridges that split eight figures into
 the parts of their change ([ANALYST_BASE.md](ANALYST_BASE.md)). `analyst-research.yml` builds it on the runner in about a minute; nothing is stored and nothing touches D1.
 
-- **Figures carry their proof.** 98,785 ratios rest on proven figures only, 22,807 on at least one figure read once (marked), 45,112 have no value and say why. Doubtful figures are never used.
-- **Checked against something else every time it is built.** Production lanes agree in 97.8 to 100% of 18 items, later reports in 97.2%, the sector's assets match BDDK's total in all 18 quarters.
+- **Figures carry their proof.** 102,803 ratios rest on proven figures only, 19,364 on at least one figure read once (marked), 44,537 have no value and say why. Doubtful figures are never used.
+- **Checked against something else every time it is built.** Production lanes agree in 98.1 to 100% on 21 items, later reports in 97.3%, the sector's assets match BDDK's total in all 18 quarters.
+- **22 tables read from the comparative column are withheld.** Their sums hold, so only the earlier report shows it.
 - **Seven tools** replace four older ones: the bank's scan, one ratio across all banks, its history, the bridges, and every printed table.
 - **The verifier** asks for the sector comparison on any of the 138 ratios that moved with most banks, and refuses a number that belongs to another bank, quarter or ratio.
-- **The loop** opens on the scan instead of loose rows, asks once for a finding when a supported hypothesis was not written up, and names a wrong comparison operator.
+- **The loop** opens on the scan instead of loose rows, asks for a finding when a supported hypothesis was not written up, refuses a story told twice, and refuses the ratio of all banks together called a median.
+- **Trials on 2026Q3.** GARAN went from one finding to three, each verified. ALBRK found the quarter's margin fall, 4.51% to 1.62%; the net profit share income behind it matches the production table.
 
 Left open: a wrong digit that no other figure contradicts passes (41% of planted errors are caught by this layer alone); the analyst still runs by hand and writes an artifact only.
 

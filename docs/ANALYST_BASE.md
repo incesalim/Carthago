@@ -33,7 +33,7 @@ The themes are profitability, yields, asset quality, loan book, economic sectors
 - A ratio on a base too small to mean anything (foreign currency loan yield of a bank without such loans) has no value either.
 
 - A table read from its comparative column is withheld. Its sums hold, so only the bank's earlier report shows it: at least four in five of its
-  amounts (or of its ratios, judged apart) repeat that report. Found at Dünya Katılım 2025Q3, where the figures had passed as `proven`.
+  amounts (or of its ratios, judged apart) repeat that report. Found at Dünya Katılım 2025Q3, where the figures had passed as `proven`; the same rule cleared every difference in the capital ratios (SKBNK, KLNMA).
 
 Costs are positive whatever sign the bank prints; the sums of the income statement settle it, and a statement that does not add up yields no costs.
 
@@ -41,22 +41,23 @@ Costs are positive whatever sign the bank prints; the sums of the income stateme
 
 The checks run with every build and stand in the run's log and in `base_checks`. `base_only=true` on `analyst-research.yml` runs them alone, lists the misses and plants errors.
 
-Measured on 1,208 reports, 2027-01-01 (run 53134407040, 57 seconds):
+Measured on 1,208 reports, 2027-01-01 (run 53137922840, about a minute):
 
 | Check | Result | What a miss means |
 |---|---|---|
 | Same item in two tables of one report | 99.11% of 12,054 | one table misread, or two definitions |
-| Figure against the same date in a later report | 97.23% of 69,414 | a restatement or a misreading |
+| Figure against the same date in a later report | 97.31% of 69,718 | a restatement or a misreading |
 | Printed three-month figure against the difference of two cumulative ones | 98.96% of 27,590 | the same |
-| Production lanes, 18 items | net profit, leverage and standard loans 100%; the others 97.8 to 99.9% | either side may be wrong: seen both ways |
+| Tables that do not repeat the earlier report | 99.76% of 9,214 | 22 tables read from the comparative column; withheld |
+| Production lanes, 21 items | net profit, leverage, standard loans and the capital ratios 100%; the others 98.1 to 99.9% | either side may be wrong: seen both ways |
 | Solo assets of our banks against the BDDK sector total | 18 of 18 quarters, last share 97.5% | a missing or misread bank |
-| The parts of a change add up to it | 97.53% of 4,367 | the bank's own statement does not add up |
-| Planted wrong digits found by this layer alone | 41.25% of 400 | the dataset's own checks run before and are not counted here |
+| The parts of a change add up to it | 97.57% of 4,367 | the bank's own statement does not add up |
+| Planted wrong digits found by this layer alone | 41% of 400 | the dataset's own checks run before and are not counted here |
 
 The last row is the honest limit: a wrong digit in a figure nothing else prints can pass this layer. That is why `proven` needs a second source or arithmetic, and why `read` is marked.
 
-Of the values, 98,785 ratios are `proven`, 22,807 `read` and 45,112 have none (the item is not printed, mostly interim reports and bank types).
-In 76 places a ratio jumps for one quarter and returns; those carry a warning.
+Of the values, 102,803 ratios are `proven`, 19,364 `read` and 44,537 have none (the item is not printed, mostly interim reports and bank types).
+In 73 places a ratio jumps for one quarter and returns; those carry a warning.
 
 ## Known limits
 
