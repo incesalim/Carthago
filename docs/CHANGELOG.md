@@ -10,8 +10,9 @@ Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-
 
 The third full run (1,208 reports, 3.43 million figures, 86.4% `proven`, 13.1% `read`, 0.5% `doubtful`) named the tables whose
 doubts come back in many reports. About twenty reports with the most doubts were compared with the page; what was a fault of the reader or of the page
-check is fixed, what the bank's own page contradicts stays `doubtful`. On the 133 measured reports 478 figures that stood in no table
-found their place, 7 partial ones left it, and `doubtful` went from 0.5% to 0.4%. Of 263,886 planted errors 97.2% were caught and 0.24% stayed `proven`, as before.
+check is fixed, what the bank's own page contradicts stays `doubtful`. On the 133 measured reports 371 figures that stood in no table
+found their place, 7 partial ones left it, and `doubtful` went from 0.5% to 0.4%. The fourth full run (53074346010) stored the same
+1,208 reports with this reader: 3,429,960 figures, 86.5% `proven`, 13.1% `read`, 0.4% `doubtful`; a later report of the bank repeats 96.7% of the 1.41 million figures it prints again. Of 263,886 planted errors 97.2% were caught and 0.24% stayed `proven`, as before.
 
 - **Wrong figures corrected.** `QNBFB` 2022Q2 and Q3 consolidated off-balance sheet ("TP", "YP" and "Toplam" printed beside their figures: the columns had
   slid by one); `ANADOLU` fair value levels (the prior table held current figures); `EMLAK` interest rate form (filled with amounts from the currency risk table).
