@@ -32,6 +32,9 @@ The themes are profitability, yields, asset quality, loan book, economic sectors
 - Missing: the ratio has no value and says which input is missing. A missing line is zero in one case only: the printed total leaves nothing for it.
 - A ratio on a base too small to mean anything (foreign currency loan yield of a bank without such loans) has no value either.
 
+- A table read from its comparative column is withheld. Its sums hold, so only the bank's earlier report shows it: at least four in five of its
+  amounts (or of its ratios, judged apart) repeat that report. Found at Dünya Katılım 2025Q3, where the figures had passed as `proven`.
+
 Costs are positive whatever sign the bank prints; the sums of the income statement settle it, and a statement that does not add up yields no costs.
 
 ## How we know it is right

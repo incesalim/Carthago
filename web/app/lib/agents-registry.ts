@@ -141,7 +141,7 @@ export const AGENTS: AgentDef[] = [
       "evidence.jsonl + research_trace.jsonl — every turn, every id",
     ],
     stages: [
-      { id: "base", label: "The analyst's base", kind: "deterministic", detail: "138 ratios · rank among all banks · changes split into parts · checked on every build" },
+      { id: "base", label: "The analyst's base", kind: "deterministic", detail: "138 ratios · rank among banks · split changes" },
       { id: "scout", label: "Anomaly scout", kind: "deterministic", detail: "QoQ/YoY z-scores · sign flips · reconciliation breaks" },
       { id: "plan", label: "Committed plan", kind: "model", detail: "2–5 leads named up front · closing one needs a reason" },
       { id: "loop", label: "Research loop", kind: "model", detail: "one action per turn · ≤4 concurrent tool calls · 32 turns · 14 min" },
