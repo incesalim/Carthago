@@ -6,6 +6,18 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2027-01-01 — The checklist looks at cash, the group and who stands worst; its success rate is corrected
+
+Of 68 findings of a human reading the analyst still missed 26. Those the dataset can show are covered now ([ANALYST_WATCH.md](ANALYST_WATCH.md)).
+
+- **36 questions, 101 ratios** (32 and 86): whether the report's own figures are this quarter's, money tied up in other companies and projects, where the money went, whether the interest booked is collected (cash flow statement).
+- **The group's capital and leverage** from the consolidated report, where it is thinner than the bank's.
+- **Tables a bank did not renew** (`base_repeated`): (nearly) every cell equal to an earlier report's. 13 since 2020, the liquidity table more often than any other; no ratio is taken from them.
+- **Standing** (`rank`, `apart`): among the worst tenth and worse than a year ago, or far outside the others. A slide spread over years is never a rare change.
+- **Correction.** The warnings' success had been measured on 2023 to 2025 only: 31 of 72. Over 2021 to 2025 it is 48 of 183 (26%), two and a half times the usual, not three.
+- **A second blind reading**, three banks of 2026Q2 drawn by lot: 22 of 42 findings seen before anything was changed for them.
+- Left open: what stands only in sentences.
+
 ### 2027-01-01 — The analyst gets a checklist taken from sources, and alarms that were tested
 
 Salim asked whether the signals were right, whether they covered enough, and whether what an analyst looks at had been chosen with care. It had not: fourteen topics, all about changes, picked by eye ([ANALYST_WATCH.md](ANALYST_WATCH.md)).
@@ -13,7 +25,7 @@ Salim asked whether the signals were right, whether they covered enough, and whe
 - **`src/analyst/watch/`**: 32 questions with their source (EBA's risk dashboard and recovery indicators, CAMELS and OCC's red flags, Basel d330, Moody's, Fitch, the failure literature, Turkish regulation, sell-side notes) and their readers (management, strategy, sales, investors, lenders, supervisor). Legal floors, published bad levels, slow slides, jumps and rules that read several ratios together. Market share and price beside it for strategy and sales.
 - **No hand-set threshold for a change**: it is placed among the same changes of the peer group in the three years before.
 - **Eight new ratios** in the base (146): room above the nearest capital floor, result from banking proper, profit made elsewhere, loans against capital, guarantees, card limits, trading loss over net interest income, foreign currency borrowed.
-- **Measured** on banks that had no part in the scale: 89 to 90% of slow slides and 72% of jumps still there two quarters later; of the warnings "more bad loans" and "a loss" 31 of 72 came true (43%) where 16% and 11% is usual. Growth and market funding, the literature's strongest signs, showed nothing dependable in our four years.
+- **Measured** on banks that had no part in the scale: 89 to 90% of slow slides and 72% of jumps still there two quarters later; of the warnings "more bad loans" and "a loss" 31 of 72 came true (43%) where 16% and 11% is usual. *(Corrected the same day: over all years 48 of 183, 26%, see the entry above.)* Growth and market funding, the literature's strongest signs, showed nothing dependable in our four years.
 - **Against a human reading** of seven reports: 21 of 68 findings seen before, 42 now.
 - `analyst-research.yml` goes through the list in every run (no model).
 - Left open: facts that are only in a sentence (chairman, auditor's qualification, capital put into a subsidiary), the lowest week of the liquidity ratio, large customers.
