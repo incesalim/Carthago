@@ -59,7 +59,8 @@ flowchart TD
 
 ## The tool contract
 
-Sixteen tools (`web/app/lib/analyst/v2/tools.ts`), all read-only, all
+Nineteen tools with the analyst's base attached, sixteen without it
+(`web/app/lib/analyst/v2/base.ts` and `tools.ts`), all read-only, all
 parameter-bound, all allowlisted through the statement registry
 (`registry.ts` — every table, column, row identity and reading caveat; the
 corpus rules live with the data, not in prompt prose):
@@ -71,6 +72,16 @@ reconcile_statements · search_filing_text · get_source_page ·
 list_note_tables · get_note_table ·
 get_existing_signals · get_management_commentary ·
 get_regulatory_or_macro_context`
+
+**The base (2027-01-01).** `analyst-research.yml` builds [the analyst's base](ANALYST_BASE.md)
+before the loop starts, and seven tools read it and the report tables under it:
+`scan_measures` (138 ratios of the bank beside all others, the unusual ones first) ·
+`compare_measure` (one ratio at every bank, sector-wide or not, the rule changes that bear on it, the inputs with pages) ·
+`get_measure_history` · `explain_change` (a change split into parts that add up) ·
+`list_report_tables` · `get_report_table` (any of the 172 tables) · `get_report_row_history`.
+They replace `compare_with_peers`, `compare_sector_move`, `list_note_tables` and `get_note_table`, which
+are offered only when the base is not there. The run opens with the scan, the year's profit bridge and the quarter's CET1 bridge
+on file. Each figure carries its own verdict: doubtful ones are withheld, unconfirmed ones are marked.
 
 **Footnote tables behind a verdict (2026-12-20).** `list_note_tables` /
 `get_note_table` read the 26 graduated note lanes (deposit maturity, sector
@@ -150,8 +161,10 @@ Deterministic, per finding (`verifier.ts`):
 | failed-partition caveat | using a validation-failing partition without saying so |
 | cross-finding contradiction | two findings asserting opposite directions on the same subject |
 | sector first (S1) | a finding on a metric the bank moved *with* the fleet that cites no `compare_sector_move` for it, or no `get_context_registry` when the registry holds a rule change bearing on it in the window |
+| sector first (S2) | the same over the base's 138 ratios: a finding on a ratio that moved with most banks must cite `compare_measure` for it |
+| own row | a number that is in the cited evidence, but under another bank, quarter or ratio |
 
-All fourteen are pinned by regression tests, including the five error classes
+All sixteen are pinned by regression tests, including the five error classes
 the V1 guard provably passed. Verdicts: pass / flag / fail; the renderer
 prints survivors only; the UI's strongest permitted wording is **"automated
 checks passed"** — the verifier proves structure and association, not truth.

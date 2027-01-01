@@ -339,7 +339,9 @@ Without `push`, signals + memos leave as run artifacts only. (The 2026-08-01
 write freeze that originally forced artifacts-only has lifted.)
 
 **`analyst-research.yml`** (dispatch-only, artifact-only, evaluation phase) —
-Analyst V2: agentic discovery over deterministic evidence. A story-agnostic
+Analyst V2: agentic discovery over deterministic evidence. The job first builds
+[the analyst's base](ANALYST_BASE.md) (ratios, positions, bridges) from the statement
+and footnote dataset on the runner. A story-agnostic
 scout surfaces what moved (per-row deltas, own-history z-scores, reconciliation
 breaks); a bounded research loop lets the model investigate through typed
 read-only tools (full statement matrices, row histories, cross-statement

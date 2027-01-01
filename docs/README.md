@@ -20,6 +20,7 @@ Metric definitions live in [METRICS.md](METRICS.md).
 | [ADMIN.md](ADMIN.md) | Setup & use of the `/admin` control center (overview, coverage, documents, signals and agents tabs, auth, manual triggers). |
 | [TELEGRAM_BOT.md](TELEGRAM_BOT.md) | The public Q&A bot: the agent loop, the read-only SQL gate, the grounding guard, setup, and the `bot-ask` test harness. |
 | [ANALYST.md](ANALYST.md) | The analyst lane in plain language: detectors → assembly → story gates → LLM → guard, with diagrams, how to run it, and what is still switched off (cron + push are decisions, not blockers). |
+| [ANALYST_BASE.md](ANALYST_BASE.md) | The ratios, positions and change bridges the analyst works on, and how they are checked. |
 | [ANALYST_V2.md](ANALYST_V2.md) | Analyst V2 (evaluation phase): agentic discovery over deterministic evidence — scout, typed read-only tools, structured claims, deterministic verifier. |
 | [API.md](API.md) | The public `/api/v1` — technical reference for the EVDS-shaped series API (catalog, endpoints, licensing). |
 | [API_MANUAL.md](API_MANUAL.md) | The public API's user manual: dataset/bank-type reference tables, worked examples, reading gotchas. |
