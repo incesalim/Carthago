@@ -89,7 +89,7 @@ def main() -> None:
     p["macro_survey_equations"] = (p.macro + p.survey + p.equations) / 3
     p["no_change"] = 100 * (np.exp(F["pi"] / 100) - 1)
     a = f[f.model == "survey"].set_index("t")["a"]
-    r = p.stack().rename("f").reset_index(names=["t", "model"])
+    r = p.stack().rename("f").rename_axis(["t", "model"]).reset_index()
     r["h"], r["a"] = 12, r.t.map(a)
     r.to_csv(out, index=False)
     for lo, hi in (("2013-01", "2026-11"), ("2013-01", "2019-12"), ("2020-01", "2022-12"), ("2023-06", "2026-11")):
