@@ -586,6 +586,8 @@ describe("research loop — repeat calls and emission-time verification", () => 
     const res = await runResearch(c, scout, {});
     expect(llmScript.calls[2].user).toContain("FAILED VERIFICATION");
     expect(llmScript.calls[2].user).toContain("value_in_evidence");
+    // The next turn sees what was written, not only how much.
+    expect(llmScript.calls[3].user).toContain("[F1] Others Changes shows a negative equity movement.");
     expect(res.findings).toHaveLength(1);
     expect((res.findings[0].claims[0] as { value: number }).value).toBe(-8);
     expect(res.metrics.protocol_errors).toBe(0); // a verifier bounce is not a protocol error

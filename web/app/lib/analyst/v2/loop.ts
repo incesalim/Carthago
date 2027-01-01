@@ -578,7 +578,10 @@ export async function runResearch(
       (evictedStubs.size ? `\n[evicted for space — re-call to re-deliver: ${[...evictedStubs.values()].join(" · ")}]` : "") +
       `\n\n${renderPlan()}\n\n` +
       `HYPOTHESIS LEDGER (yours to maintain):\n${JSON.stringify(hypotheses)}\n\n` +
-      `FINDINGS EMITTED SO FAR: ${findings.length}\n` +
+      // The theses, not a count: each turn starts without memory, and a model told
+      // only "1 finding" wrote the same story again three times.
+      `FINDINGS ALREADY WRITTEN (${findings.length}; do not write these again):` +
+      (findings.length ? `\n${findings.map((f) => `  [${f.finding_id}] ${f.thesis}`).join("\n")}` : " none") + `\n\n` +
       `LAST ACTION RESULT:\n${lastResult}\n\n` +
       `Turns remaining: ${MAX_TURNS - turn}. Output exactly one action JSON object.`;
 
