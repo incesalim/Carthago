@@ -100,6 +100,8 @@ def test_bucket(text, expected):
 def test_currency_and_period():
     assert currency("Cari Dönem YP") == "yp"
     assert currency("Diğer YP") == "dyp"
+    assert currency("Türk Lirası") == "tp" and currency("MİLYON TÜRK LİRASI 30 Eylül 2026 Toplam") is None  # a unit, not a currency
+    assert currency("Bin TL Cari Dönem YP") == "yp"
     assert periodof("31 Aralık 2024", END) == "onceki"
     assert periodof("31 Aralık 2025", END) == "cari"
     assert periodof("Cari Dönem Önceki Dönem", END) == "iki"
@@ -1023,3 +1025,16 @@ def test_the_weeks_of_the_lowest_ratio_date_no_column():
 def test_a_misprinted_liquidity_gap_is_the_liquidity_gap():
     """FIBA prints "Net Lidite Fazlası/(Açığı)"."""
     assert toks("Net Lidite Fazlası") == toks("Net Likidite Fazlası")
+
+
+def test_six_columns_headed_loosely_are_named_by_their_order_and_their_sums():
+    """DUNYAK 2024Q2 heads the prior off-balance items "TP TP TP"; HAYATK 2023Q3 heads both periods "Cari Dönem"."""
+    names = [f"{p} Dönem {k}" for p in ("Cari", "Önceki") for k in ("TP", "YP", "Toplam")]
+    B = table(names, NAMES, TITLE)
+    rows = [dict(cells=[None, 10.0 * n, n, 11.0 * n, 3.0 * n, 0.0, 3.0 * n]) for n in range(1, 7)]
+    whole = {c: n for n, c in enumerate(B["cols"], 1)}
+    first, second, total, *_ = B["cols"]
+    assert N._tl_fc_total(B, {first: 1, second: 2, total: 6}, [1, 2, 3, 4, 5, 6], rows) == whole
+    assert N._tl_fc_total(B, {first: 4, second: 5, total: 6}, [1, 2, 3, 4, 5, 6], rows) is None  # the prior period stands first
+    rows[2] = dict(cells=[None, 30.0, 3.0, 99.0, 9.0, 0.0, 9.0])
+    assert N._tl_fc_total(B, {first: 1, second: 2, total: 6}, [1, 2, 3, 4, 5, 6], rows) is None  # no sum, no names

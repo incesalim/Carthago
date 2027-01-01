@@ -7,9 +7,9 @@
 The state of a report, the first that fits:
 
     unread   no table could be read; `reason` says why
-    check    a main statement lacks a period the bank printed, far fewer tables than the
-             bank's other reports of that kind (a new bank's first four aside), or one
-             figure in fifty or more is doubtful
+    check    a main statement lacks a period the bank printed, or its TL, currency or total
+             column; far fewer tables than the bank's other reports of that kind (a new
+             bank's first four aside); or one figure in fifty or more is doubtful
     doubts   some figures are doubtful
     hand     nothing is doubtful, and a person's eye read or settled some of the figures
     clean    nothing is doubtful
@@ -28,8 +28,9 @@ FEW_TABLES = 0.7  # of the median of the bank's reports for the same kind of qua
 WORST = 6  # tables with doubtful figures named for each report
 
 # what a report must hold: (table, period) with any figure or dash in it
+SPLIT = ("stmt-assets", "stmt-liabilities", "form-00")  # printed as TP, YP and Toplam, all three of them
 STATEMENTS = [
-    *((t, p) for t in ("stmt-assets", "stmt-liabilities", "stmt-income", "stmt-cash") for p in ("current", "prior")),
+    *((t, p) for t in (*SPLIT, "stmt-income", "stmt-cash") for p in ("current", "prior")),
     ("stmt-equity", "current"), ("stmt-equity-onceki", "prior"),
 ]
 _INCOME, _CASH, _EQUITY = ("stmt-income", "prior"), ("stmt-cash", "prior"), ("stmt-equity-onceki", "prior")
@@ -68,11 +69,16 @@ def status(database: Path) -> dict:
         f["figures"] += n
     there = collections.defaultdict(set)
     names = sorted({t for t, _ in STATEMENTS})
-    for *key, table, when in con.execute(
-        f"SELECT DISTINCT bank_ticker, period, kind, table_id, period_type FROM report_figures WHERE table_id IN ({','.join('?' * len(names))})",
+    wide = {
+        (t, when): n for t, when, n in con.execute("SELECT table_id, period_type, count(*) FROM report_columns GROUP BY 1, 2") if t in SPLIT
+    }
+    for *key, table, when, n in con.execute(
+        "SELECT bank_ticker, period, kind, table_id, period_type, count(DISTINCT column_no) FROM report_figures"
+        f" WHERE table_id IN ({','.join('?' * len(names))}) GROUP BY 1, 2, 3, 4, 5",
         names,
     ):
-        there[tuple(key)].add((table, when))
+        if n >= wide.get((table, when), 1):
+            there[tuple(key)].add((table, when))
     for *key, table, n, page in con.execute(
         "SELECT bank_ticker, period, kind, table_id, count(*) AS n, min(source_page) FROM report_figures"
         " WHERE verdict = 'doubtful' AND printed_value <> 0 GROUP BY 1, 2, 3, 4 ORDER BY n DESC, 4"

@@ -285,6 +285,13 @@ def _name_share(page: Page, k: int, label: str) -> float:
             if j == k or not page.lines[j]["data"]:
                 seen |= page.lines[j]["tokens"]
         best = max(best, len(want & seen) / len(want) - 0.05 * step)
+    # a narrow column of names breaks one into five or six lines, the figures beside the last of them (ZIRAATK)
+    above = list(itertools.takewhile(lambda j: not page.lines[j]["data"], range(k - 1, max(-1, k - 8), -1)))
+    if len(above) > 2:
+        seen = set(page.lines[k]["tokens"])
+        for step, j in enumerate(above, 1):
+            seen |= page.lines[j]["tokens"]
+            best = max(best, len(want & seen) / len(want) - 0.05 * step)
     return best
 
 
@@ -312,6 +319,21 @@ _LONE = re.compile(
 )
 _KNOWN = ("cari", "onceki")
 _OUTLINE_ROW = re.compile(r"^(\d{1,2}|[IVX]+)[.)](?!\d\d?[.]20)")  # "I. Önceki Dönem Sonu Bakiyesi" is a row, not a heading
+
+
+def _stands_clear(page: Page, k: int) -> bool:
+    """Does white space part the row on line k, with its name, from the rows above and below by far more than its own lines?"""
+    for step in (-1, 1):
+        ys, j = [page.lines[k]["y"]], k + step
+        while 0 <= j < len(page.lines) and len(ys) < 7:
+            ys.append(page.lines[j]["y"])
+            if page.lines[j]["data"]:
+                break
+            j += step
+        gaps = sorted((abs(b - a) for a, b in zip(ys, ys[1:])), reverse=True)
+        if len(gaps) > 1 and gaps[0] < 1.5 * gaps[1]:
+            return False
+    return True
 
 
 def _set_apart(page: Page, k: int) -> list[frozenset[str]]:
@@ -375,11 +397,20 @@ def _rows_agree(page: Page, lines: dict[int, int], names: dict[int, str]) -> dic
     sense = [sum(max(fit.values(), default=0.0) for fit in way.values()) for way in ways]
     fits = [way for way, s in zip(ways, sense) if s >= max(sense) - 0.02 * len(lines)]
     likely = ways[sense.index(max(sense))]
-    for no in lines:
+    for no, k in lines.items():
         fit = {m: max(way[no][m] for way in fits) for m in fits[0][no]}
         own = fit.pop(no, 0.0)
+        # "Önceki Dönem" alone on the line above is a row of the form without figures, not the name of this one (KUVEYT)
+        heads = {page.lines[j]["tokens"] for j in range(max(0, k - 4), k) if not page.lines[j]["data"]}
+        fit = {m: v for m, v in fit.items() if m in lines or words[m] not in heads}
         best = max(fit.values(), default=0.0)
-        if best >= max(0.6, own + 0.15):
+        apart = ways[3][no]  # what white space sets apart is the surest reading where it gives a name in full (GARAN's level table)
+        whole = max(apart, key=apart.get, default=None)
+        next_best = max((v for m, v in apart.items() if m != whole), default=0.0)
+        sure = whole is not None and apart[whole] >= 0.95 and apart[whole] > next_best + 0.15 and _stands_clear(page, k)
+        if sure and (whole == no or whole in lines and best >= 0.6 and not words[whole] < words[no]):
+            out[no] = whole == no
+        elif best >= max(0.6, own + 0.15):
             other = max(fit, key=fit.get)
             # "Gerçek kişi mevduat ve perakende mevduat" and "... dışında kalan teminatsız borçlar", cut short on the page
             begun = words[other] < words[no] and other in lines and likely[other][other] >= best
@@ -539,9 +570,15 @@ def _marks_agree(lines, kind: str, mine: list[tuple[int, str]], end) -> dict[int
     return {}
 
 
+_ONLY_PERIODS = re.compile(r"\W*|[\d./]+|cari|onceki|donem|" + "|".join(MON))
+
+
 def _is_prose(words: list[tuple]) -> bool:
     gaps = [b[0] - a[1] for a, b in zip(words, words[1:])]
-    return len(words) >= 8 and max(gaps) < 9
+    if len(words) < 8 or max(gaps) >= 9:
+        return False
+    # "Cari Dönem Önceki Dönem Cari Dönem Önceki Dönem" set close together heads the columns (HSBC, ISCTR)
+    return not all(_ONLY_PERIODS.fullmatch(low(w[2]).strip("().,:*-–")) for w in words)
 
 
 _SPAN = re.compile(r"\d+(-\d+)?$")
@@ -583,7 +620,7 @@ def _over_columns(words: list[tuple], middle: list[float], centred: bool = False
     space = min((b - a for a, b in zip(middle, middle[1:])), default=60)
     if len(words) == n > 1:  # "(01/01-30/06/2026)(01/04-30/06/2026)": one word a column, all as far beside its middle
         off = [(w[0] + w[1]) / 2 - m for w, m in zip(words, middle)]
-        if max(off) - min(off) < 0.2 * space and max(map(abs, off)) < 0.75 * space:
+        if max(off) - min(off) < 0.2 * space and max(map(abs, off)) < 0.9 * space:  # BURGAN: all half a column to the left
             return [[i] for i in range(n)]
     phrases = _phrases(words)
     aside = 0  # "31 Aralık 2025" before the first column
@@ -915,7 +952,8 @@ def _currency_marks(words: list[tuple]) -> list[str]:
 
 
 _DATE = re.compile(rf"(?<!\d)(\d{{1,2}})(?:[./\s]+(\d{{1,2}})[./\s]+|\W*({'|'.join(MON)})[./\s]*)(20\d\d)(?!\d)")
-_WHOLE_REPORT = re.compile(r"sona eren|tarihi(nde|yle| itib)|itibariyla|itibariyle")  # the title over every page
+# the title over every page; "30 Haziran 2024 hesap dönemine ait konsolide finansal rapor" (SKBNK)
+_WHOLE_REPORT = re.compile(r"sona eren|tarihi(nde|yle| itib)|itibariyla|itibariyle|hesap donemine ait (konsolide|finansal)")
 
 
 def _period_marks(words: list[tuple], end: tuple[int, int]) -> list[str]:
@@ -1043,6 +1081,9 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
         if len(firm) > 2 and (k := chosen[firm[0]]) is not None:  # "-  3  -  3" stands in the current and in the prior table: the
             score = max(x for x, line in options[firm[0]] if line == k)  # one next to the rows that follow is meant (KUVEYT)
             chosen[firm[0]] = max(line for x, line in options[firm[0]] if x >= score - 0.5 and k <= line < chosen[firm[1]])
+            before, k = chosen[firm[-2]], chosen[firm[-1]]  # and the closing balance, printed again as the opening one below (TEB)
+            score = max(x for x, line in options[firm[-1]] if line == k)
+            chosen[firm[-1]] = min(line for x, line in options[firm[-1]] if x >= score and before < line <= k)
         voted |= {(page, order[n]) for n in firm}
         for n in range(firm[0] - 1, -1, -1) if firm else ():  # rows of dashes stand next to their table
             below = next(k for k in chosen[n + 1 :] if k is not None)

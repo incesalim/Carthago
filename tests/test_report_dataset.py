@@ -80,7 +80,7 @@ def test_every_stored_correction_names_a_table_a_page_and_a_reason():
 # ---------------------------------------------------------------- the status of every report
 MAIN = [
     *(table(id=t, statement=s) for t, s in (("stmt-assets", "balance"), ("stmt-liabilities", "balance"), ("stmt-income", "income"), ("stmt-cash", "cash"))),
-    table(id="stmt-equity", period="cari"), table(id="stmt-equity-onceki", period="onceki"),
+    table(id="stmt-equity", period="cari"), table(id="stmt-equity-onceki", period="onceki"), table(id="form-00"),
 ]
 
 
@@ -118,6 +118,15 @@ def test_each_report_has_one_state(tmp_path, monkeypatch):
     assert json.loads(json.dumps(got))["schema"] == S.SCHEMA and "stmt-cash" in got["tables"]
     lines = S.summary(got)
     assert lines[0].startswith("6 reports: 1 clean, 1 hand, 1 doubts, 2 check, 1 unread") and len(lines) == 3 and "stmt-cash current" in lines[2]
+
+
+def test_a_balance_without_its_total_column_needs_a_look(tmp_path):
+    """COLENDI 2026Q2: the total of the off-balance items was not read, and every other figure was right."""
+    x = whole("2026Q2")
+    x["results"][6] = result([row[:3] for row in FIGURES])
+    x["verdicts"] = {k: v for k, v in x["verdicts"].items() if k[0] != 6 or k[2] < 4}
+    lame = next(f for f in stored(tmp_path, whole(), x)["filings"] if f["period"] == "2026Q2")
+    assert lame["state"] == "check" and lame["missing"] == [["form-00", "prior"]]
 
 
 def test_a_report_with_far_fewer_tables_than_usual_needs_a_look(tmp_path):

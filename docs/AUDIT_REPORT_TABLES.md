@@ -157,7 +157,7 @@ from the prior-period column and is `doubtful` (`stale`), although every total h
 | State | Meaning |
 |---|---|
 | `unread` | no table could be read; the reason is named |
-| `check` | a main statement lacks a period (one the bank does not print is in `NOT_PRINTED`, looked up on the page), fewer than 70% of the tables the bank's reports of that kind usually hold (a new bank's first four reports aside), or one figure in fifty or more is `doubtful` |
+| `check` | a main statement lacks a period (one the bank does not print is in `NOT_PRINTED`, looked up on the page) or its TL, FC or total column, fewer than 70% of the tables the bank's reports of that kind usually hold (a new bank's first four reports aside), or one figure in fifty or more is `doubtful` |
 | `doubts` | some figures are `doubtful`; the tables are named with their page |
 | `hand` | nothing is doubtful, and a person's eye read or settled some of the figures |
 | `clean` | nothing is doubtful |
@@ -183,8 +183,8 @@ A cell the bank left empty has no row; a printed dash is 0.
 | deposit, development and investment banks | 83.4% | 16.2% | 0.4% |
 | participation banks | 83.2% | 16.4% | 0.4% |
 
-- **Planted errors** (263,886 in 24 reports, solo and consolidated, both groups):
-  97.2% of the spoiled figures turn `doubtful`; 0.24% stay `proven`. A wrong
+- **Planted errors** (188,906 in 18 reports, solo and consolidated, both groups):
+  97.1% of the spoiled figures turn `doubtful`; 0.27% stay `proven`. A wrong
   digit, a wrong sign and a lost figure are caught every time. What
   slips through is mostly two swapped columns or periods under a heading the page
   prints badly, and it lands in `read`.

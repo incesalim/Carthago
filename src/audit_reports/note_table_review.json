@@ -2,6 +2,14 @@
  "ANADOLU_2020Q4_u": [
   {"table": "stmt-liabilities", "page": 14, "seen": [123, 176256871.31], "why": "the bank mixed its marks: \"17.859,889\" and \"(88.416)\" stand for full amounts", "cells": [[55, 2, 17859889], [50, 4, -88416]]}
  ],
+ "ANADOLU_2021Q3_c": [
+  {"table": "stmt-equity", "page": 14, "seen": [52, 35386101.84], "why": "printed \"(21,844\" without its second bracket", "cells": [[51, 7, -21844]]},
+  {"table": "stmt-equity-onceki", "page": 14, "seen": [40, 21746108.0], "why": "the bank typed \"Önceki Dönem\" beside the opening balance and so set every name one line too low; the figures add up in the order of the form", "rows": {"12": 13, "13": 14, "14": 15, "15": 16, "16": 17, "17": 18, "18": 19, "19": 20, "20": 21, "21": 22, "22": 23, "23": 24, "24": 25, "25": 26, "26": 27, "27": null}, "cells": [[12, 2, 600000], [12, 3, 0], [12, 4, 0], [12, 5, 0], [12, 6, 79821], [12, 7, -16499], [12, 8, 5372], [12, 9, 386795], [12, 10, -24356], [12, 11, -124077], [12, 12, 1505890], [12, 13, 363644], [12, 14, 0], [12, 15, 2776590], [12, 16, 4265], [12, 17, 2780855], [17, 7, -2272]], "as_printed": true}
+ ],
+ "ANADOLU_2021Q3_u": [
+  {"table": "stmt-liabilities", "page": 10, "seen": [116, 219071412.89], "why": "the bank mixed its marks: \"17,859.889\" stands for the full amount", "cells": [[55, 5, 17859889]]},
+  {"table": "form-00", "page": 11, "seen": [236, 3345823920.24], "why": "the bank mixed its marks: \"3,872.238\" stands for the full amount", "cells": [[52, 6, 3872238]]}
+ ],
  "COLENDI_2025Q4_u": [
   {"table": "ek-seviye", "page": 60, "seen": [10, 6303462.0], "why": "the first \"Türev finansal varlıklar\" belongs to the first group; the bank gives its figure in the total only", "rows": {"10": 3}, "as_printed": true}
  ],
@@ -32,6 +40,9 @@
  ],
  "EMLAK_2020Q4_c": [
   {"table": "form-03", "page": 44, "seen": [57, 42635148.16], "why": "read right; the second and third page of the table carry no heading, the order is that of the first", "as_printed": true}
+ ],
+ "EMLAK_2021Q3_u": [
+  {"table": "stmt-equity", "page": 15, "seen": [48, 14712969.0], "why": "printed \"80. 597\" with a space within the figure", "cells": [[38, 14, 80597]]}
  ],
  "EMLAK_2022Q4_u": [
   {"table": "form-05", "page": 41, "seen": [142, 639165324.0], "why": "read right; the numbers of the risk classes stand beside their columns, not over them", "as_printed": true}
