@@ -44,4 +44,12 @@ Compared with the previous quarter, the last year end and the same quarter of la
 
 - It says what the change consists of and what the bank says about it. It does not say why customers stopped paying.
 - Interim reports print bad loans by kind of movement and customer, not by sector. Sectors are in the year-end reports only.
-- Sentences are only as good as the PDF's text layer; a bank without a Turkish copy in R2 keeps its tables and loses its sentences.
+- Sentences are only as good as the PDF's text layer; where R2 holds the English translation (TSKB) the Turkish original comes from BDDK's registry, and a bank without either keeps its tables and loses its sentences.
+
+## Measured, 2026Q3, unconsolidated (2027-01-01)
+
+- 37 banks in about three minutes on the runner. 56 topics to answer for: in 10 the report itself speaks about the cause, in 23 the notes name the part, 23 stay open.
+- The open ones are mostly new bad loans (the notes give the amount, not the borrower) and a growing loan book under the capital ratio.
+- 238 printed figures of the page (parts, pairs, odd rows) looked up on their PDF page: every one there, the 40 sums over columns apart, which no page prints. The 48 odd rows of an earlier version were read on the page one by one; what that showed is now a rule (rewritten comparatives, rows not printed).
+- Known case: VAKBN 2025Q1, the release of 11 billion TL of free provisions. Found in the first topic, with the bank's sentence and page. The model had needed about $0.14 to $0.63 for a bank.
+- A cause most banks shared: BDDK's decision 11286 of 13 November 2025 ended the fixed exchange rate for risk weights and the relief on securities losses from 1 January 2026. Seven banks' pages quote it under the fall of their capital ratio.

@@ -165,9 +165,9 @@ SPECS: dict[str, Spec] = {
     "trading": Spec("Ticari kâr/zarar", (("Ticari kâr/zarar", _statement(34, 35, 36), True),), r"ticari k[aâ]r"),
     "other_income": Spec("Diğer faaliyet gelirleri", (("Diğer faaliyet gelirleri", _found(37), True),), r"diğer faaliyet gelir", _FREE),
     "credit_cost": Spec("Beklenen zarar karşılığı gideri", (("Beklenen zarar karşılığı gideri", _loss, True),), r"beklenen (?:kredi )?zarar.{0,40}gider|değer düşüş karşılık|diğer karşılık gider",
-                        r"senaryo.{0,200}%|%.{0,120}senaryo|(?:uzman görüş|ihtiyat|ilave karşılı|ek karşılı|yönetim değerlendirme).{0,200}\d tl"),
+                        r"senaryo.{0,200}%|%.{0,120}senaryo|(?:uzman görüş|ihtiyat|ilave karşılı|ek karşılı|yönetim değerlendirme).{0,200}\d tl", "karşılı|zarar|senaryo|aşama"),
     "other_provisions": Spec("Diğer karşılıklar", (("Diğer karşılık gideri", _found(40), True), ("Bilançodaki diğer karşılıklar", lambda s, r: found_breakdown(
-        r, *(r.cells.get(("stmt-liabilities", 28, c), (0.0, 0))[0] for c in (4, 7))), False)), r"diğer karşılık", _FREE),
+        r, *(r.cells.get(("stmt-liabilities", 28, c), (0.0, 0))[0] for c in (4, 7))), False)), r"diğer karşılık", _FREE, "karşılı"),
     "operating_cost": Spec("Faaliyet giderleri", (("Faaliyet giderleri", _opex, True),), r"diğer faaliyet gider|personel gider"),
     "below_the_line": Spec("İştirakler ve parasal pozisyon", (("İştirakler ve parasal pozisyon", _statement(45, 46, 47), True),), r"özkaynak yöntemi|parasal pozisyon"),
     "tax": Spec("Vergi", (("Vergi", _statement(50, 51, 52), True),), r"faaliyetler vergi karşılı|vergi öncesi"),

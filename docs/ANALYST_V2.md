@@ -339,6 +339,7 @@ gh workflow run analyst-research.yml -f banks=ALBRK -f period=2025Q1 -f kind=unc
 gh workflow run analyst-research.yml -f cases=albrk_margin_fall -f max_usd=0.3   # one evaluation case
 gh workflow run analyst-research.yml -f cases=all -f repeat=1 -f max_usd=4       # every case once
 gh workflow run analyst-research.yml -f base_only=true                          # the base alone
+gh workflow run analyst-research.yml -f base_only=true -f roots=true -f period=2026Q3   # causes and odd rows, every bank, no model
 ```
 
 Each bank or case is a job of its own, six at a time. Locally, `npx tsx web/scripts/analyst-research.ts --bank X --period Y --scout`

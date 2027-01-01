@@ -5,7 +5,8 @@
     python scripts/analyst/find_roots.py ... --banks GARAN,VAKBN --pdfs /tmp/pdfs
 
 Writes one Markdown page and one JSON file per run to --out. PDFs come from
---pdfs if they are there, else from R2; a bank without one keeps its tables.
+--pdfs if they are there, else from R2, else from BDDK's registry (Turkish
+originals); a bank without one keeps its tables.
 Reads only; touches no model, no D1. See docs/ANALYST_ROOTS.md.
 """
 
@@ -28,6 +29,24 @@ from src.analyst.roots.tables import Reports  # noqa: E402
 from src.analyst.roots.text import read_pdf  # noqa: E402
 
 
+LINKS: dict[str, dict] = {}  # bank -> its filings in BDDK's registry
+
+
+def filed(bank: str, period: str, kind: str, at: Path) -> bool:
+    """The Turkish original from BDDK's registry, for the banks whose copy in R2 is the English translation."""
+    from src.audit_reports.turkish_filing import download_filed, registry_links
+
+    try:
+        if bank not in LINKS:
+            LINKS[bank] = registry_links([bank])
+        if link := LINKS[bank].get((bank, period, kind)):
+            download_filed(link, at)
+            return True
+    except Exception as e:  # noqa: BLE001 - the registry is a second chance, not a condition
+        print(f"  {at.name}: registry {type(e).__name__}")
+    return False
+
+
 def text_of(bank: str, period: str, kind: str, pdfs: Path) -> list[list[str]] | None:
     """The report's text blocks per page, or None if there is no Turkish copy at hand."""
     from src.audit_reports.turkish_filing import is_turkish
@@ -36,14 +55,14 @@ def text_of(bank: str, period: str, kind: str, pdfs: Path) -> list[list[str]] | 
     if not at.exists():
         from src.audit_reports import r2_storage
 
-        key = f"{bank.lower()}/{at.name}"
+        at.parent.mkdir(parents=True, exist_ok=True)
         try:
-            if not r2_storage.exists(key):
-                return None
-            at.parent.mkdir(parents=True, exist_ok=True)
-            r2_storage.download_to(key, at)
+            if r2_storage.exists(key := f"{bank.lower()}/{at.name}"):
+                r2_storage.download_to(key, at)
         except Exception as e:  # noqa: BLE001 - no credentials, no network: the tables are still worth reading
             print(f"  {at.name}: {type(e).__name__}")
+            return None
+        if (not at.exists() or not is_turkish(at)) and not filed(bank, period, kind, at):
             return None
     return read_pdf(at) if is_turkish(at) else None
 

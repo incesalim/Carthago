@@ -160,7 +160,7 @@ def quote(text: str, million: bool) -> str:
     """The sentence as printed, with the unit the report leaves to its page header."""
     if million:
         text = re.sub(r"(?<![\d.,])(\(?\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{1,2})?\)?) TL\b(?!.{0,12}\(tam)", r"\1 [milyon] TL", text)
-    return text if len(text) <= 420 else text[:420].rsplit(" ", 1)[0] + " …"
+    return text if len(text) <= 650 else text[:650].rsplit(" ", 1)[0] + " …"
 
 
 SHORT = (
