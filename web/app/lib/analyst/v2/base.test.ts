@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import type { Queryable } from "../data";
-import { baseGate, hasBase, standsInAnotherRow, SUPERSEDED } from "./base";
+import { baseGate, falseMedians, hasBase, standsInAnotherRow, SUPERSEDED } from "./base";
 import { EvidenceLog } from "./evidence";
 import type { Finding } from "./findings";
 import { runTool, toolCatalog, type ToolContext } from "./tools";
@@ -112,5 +112,25 @@ describe("the verifier over the base", () => {
     const data = { fleet: [{ bank: "GARAN", value: 4.46 }, { bank: "AKBNK", value: 3.9 }] };
     expect(standsInAnotherRow("compare_measure", data, { bank: "GARAN", period: "2026Q3", metric: "npl_ratio fleet median" }, 3.9, near)).toBe(false);
     expect(standsInAnotherRow("compare_measure", data, { bank: "GARAN", period: "2026Q3", metric: "npl_ratio" }, 3.9, near)).toBe(true);
+  });
+
+  it("refuses the ratio of all banks added up as a median", () => {
+    const evidence = [{ tool: "compare_measure", data: { medians: { all_banks: 2.79, peers: 2.61 }, banks_added_up_not_a_median: [{ group: "all banks", value: 3.58, banks: 34 }] } }];
+    expect(falseMedians("It stayed below the all-bank median of 3.58%.", evidence, near)).toEqual([3.58]);
+    expect(falseMedians("2.53% against a 3.58% fleet median", evidence, near)).toEqual([3.58]);
+    expect(falseMedians("2.53% against the 2.61% participation-bank median and 3.58% for all banks together", evidence, near)).toEqual([]);
+    expect(falseMedians("8.10 percentage points above the 34-bank median", evidence, near)).toEqual([]);
+  });
+
+  it("refuses the same figures told a second time", async () => {
+    const c = context();
+    const cmp = await runTool(c, "compare_measure", { measure: "npl_ratio" });
+    const told = (id: string, thesis: string): Finding => {
+      const f = finding({}, cmp.evidence_id);
+      return { ...f, finding_id: id, thesis, claims: [5.49, 6.89, 1.4, 1.73, 2.18].map((value, i) => ({ ...f.claims[0], claim_id: `${id}.c${i}`, claim_kind: i % 2 ? "value" : "comparison", value, subject: { ...f.claims[0].subject, row: id } })) };
+    };
+    const r = verifyFindings([told("F1", "Bad loans rose in the quarter."), told("F2", "Asset quality weakened as fresh inflow exceeded collection.")], c.log, c.defaults);
+    const check = (i: number) => r.findings[i].checks.find((x) => x.check === "duplicate_finding")?.ok;
+    expect([check(0), check(1)]).toEqual([true, false]);
   });
 });

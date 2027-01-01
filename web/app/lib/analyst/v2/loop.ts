@@ -146,7 +146,11 @@ const WITH_BASE = `0c. START FROM THE BASE. scan_measures is already on file: ab
    part of the bridge or which printed line carries it, and what it is worth
    in TL or in points. One finding per lead that held, each with its own claims.
 0f. SCALE. Amounts are THOUSAND TL: 1,000,000 is 1 billion TL and 1,000,000,000
-   is 1 trillion TL. Count the digits before you write bn or tn.`;
+   is 1 trillion TL. Count the digits before you write bn or tn.
+   In the thesis and the rationale write "20.3 billion TL", never "20,252,000
+   thousand TL"; the claims keep the exact figure.
+0g. ONE STORY, ONE FINDING. Non-performing loans, their inflow and their coverage
+   are one story. The next finding is about another lead.`;
 
 const SYSTEM = `You are a bank research analyst investigating ONE bank, ONE quarter, ONE
 consolidation basis, over audited-filing data that has already been extracted

@@ -118,7 +118,8 @@ async function compare(ctx: ToolContext, a: Row) {
       measure: key, name: m.name, unit: m.unit, formula: m.formula, what_it_says: m.explanation,
       reading: mine?.reading ?? null,
       context: tags.length ? contextOf(ctx.contextRegistry, a.period as string, tags) : [],
-      banks_added_up: groups.map((g) => ({ group: g.bank_group, value: r2(g.value), banks: g.banks })),
+      medians: mine ? { all_banks: r2(mine.median), peers: r2(mine.peer_median), change_over_a_quarter: r2(mine.qoq_median), change_over_a_year: r2(mine.yoy_median) } : null,
+      banks_added_up_not_a_median: groups.map((g) => ({ group: g.bank_group, value: r2(g.value), banks: g.banks })),
       inputs,
       fleet: fleet.map((r) => ({ bank: r.bank_ticker, value: r2(r.value), qoq: r2(r.qoq_change), yoy: r2(r.yoy_change), peers: r.peers, verdict: r.verdict })),
     },
@@ -131,6 +132,33 @@ function contextOf(reg: ContextRegistry | null | undefined, period: string, tags
   return contextForPeriod(reg, period, tags).changes.slice(0, 6).map((c) => ({
     id: c.id, title: c.title, when: c.why_in_window.join(", "), summary: c.summary.slice(0, 320), analyst_note: c.analyst_note, verification: c.verification,
   }));
+}
+
+const MEDIAN_RE = /(-?\d+(?:[.,]\d+)?)\s*(?:%|percentage points?|points?|pp|times)?\s+(?:(?!above|below|over|under|than|from|versus)[\w-]+\s+){0,3}median|median(?:\s+(?:of|at|is|was))?[\s:(]+(-?\d+(?:[.,]\d+)?)/gi;
+
+/**
+ * Numbers a text calls a median although the cited comparison gives them as the
+ * ratio of all banks added up: 3.58 for non-performing loans was written up as
+ * "the all-bank median", which was 2.79.
+ */
+export function falseMedians(text: string, evidence: { tool: string; data: unknown }[], near: (a: number, b: number) => boolean): number[] {
+  const medians: number[] = [], added: number[] = [];
+  for (const e of evidence) {
+    if (e.tool === "compare_measure") {
+      const d = e.data as { medians?: Record<string, number | null> | null; banks_added_up_not_a_median?: { value: number | null }[] } | null;
+      for (const v of Object.values(d?.medians ?? {})) if (v != null) medians.push(v);
+      for (const g of d?.banks_added_up_not_a_median ?? []) if (g.value != null) added.push(g.value);
+    }
+    if (e.tool === "get_measure_history") {
+      const rows = Object.values((e.data ?? {}) as Record<string, unknown>).find(Array.isArray) as Row[] | undefined;
+      for (const r of rows ?? []) {
+        for (const k of ["median", "peer_median"]) if (num(r[k]) != null) medians.push(num(r[k])!);
+        if (num(r.all_banks) != null) added.push(num(r.all_banks)!);
+      }
+    }
+  }
+  const named = [...text.matchAll(MEDIAN_RE)].map((m) => parseFloat((m[1] ?? m[2]).replace(",", ".")));
+  return named.filter((n) => added.some((v) => near(n, v)) && !medians.some((v) => near(n, v)));
 }
 
 async function unknownMeasure(ctx: ToolContext, key: string) {
