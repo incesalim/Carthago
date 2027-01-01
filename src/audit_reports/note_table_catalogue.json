@@ -3147,6 +3147,7 @@
   {"no": 51, "label": "16.6.Kâr veya Zarar"},
   {"no": 52, "label": "16.6.1.Geçmiş Yıllar Kâr veya Zararı"},
   {"no": 53, "label": "16.6.2.Dönem Net Kâr veya Zararı"},
+  {"no": 54, "label": "16.7.Azınlık Payları", "added": true},
   {"no": 55, "label": "YÜKÜMLÜLÜKLER TOPLAMI"}]},
 {"id": "stmt-income", "name": "Kâr veya zarar tablosu", "section": "Mali tablolar", "source": "form", "statement": "income", "period": null, "heading": ["Kâr veya zarar tablosu"], "sums": {"rows": false, "columns": false},
  "columns": [
@@ -3218,6 +3219,8 @@
   {"no": 66, "label": "23.3.Ertelenmiş Vergi Gelir Etkisi (-)"},
   {"no": 67, "label": "XXIV. DURDURULAN FAALİYETLER DÖNEM NET K/Z (XXII±XXIII)"},
   {"no": 68, "label": "XXV. DÖNEM NET KARI/ZARARI (XIX+XXIV)"},
+  {"no": 70, "label": "25.1.Grubun Kârı / Zararı", "added": true},
+  {"no": 71, "label": "25.2.Azınlık Payları Kârı / Zararı (-)", "added": true},
   {"no": 69, "measure": "ratio", "label": "Hisse Başına Kâr / Zarar"}]},
 {"id": "stmt-cash", "name": "Nakit akış tablosu", "section": "Mali tablolar", "source": "form", "statement": "cash", "period": null, "heading": ["Nakit akış tablosu"], "sums": {"rows": false, "columns": false},
  "columns": [

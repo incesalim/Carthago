@@ -13,6 +13,7 @@ from __future__ import annotations
 import collections
 import re
 import sqlite3
+import statistics
 
 from src.audit_reports.note_table_headers import (
     BROKEN,
@@ -337,6 +338,38 @@ _MAIN_ROW = re.compile(r"[IVXL]+\. [^\W\d_]{2}")
 
 
 _ONE_NAME_GAP = 14  # points between two lines of one name; 20 and more between a sentence, a heading and a row
+
+
+def _set_lower(lines: dict, block: int, first: int, last: int, page: int, cells: dict, y: dict[int, float]) -> None:
+    """ "3.1 Krediler ve … Sağlanan Nakit  131.970" and "188.235" alone three points lower: the current period of the
+    same row, which the capture left out of the table (AKBNK 2026 cash flow)."""
+    mine = [ln for ln in range(first, last + 1) if ln in lines and lines[ln][2] == block]
+    ends = collections.defaultdict(list)
+    for ln in mine:
+        for col, x0, x1, _ in cells.get((page, ln), ()):
+            if col is not None and x1 is not None:
+                ends[col].append(x1)
+    right = {col: statistics.median(v) for col, v in ends.items() if len(v) >= 3}
+    steps = [y[b] - y[a] for a, b in zip(mine, mine[1:]) if a in y and b in y and y[b] - y[a] > 2]
+    if len(right) < 2 or len(steps) < 3:
+        return
+    half = 0.5 * statistics.median(steps)
+    for ln in [ln for ln in range(first + 1, last + 1) if ln in lines and lines[ln][2] is None and ln - 1 in mine]:
+        alone, row = cells.get((page, ln), []), cells.get((page, ln - 1), [])
+        if not alone or not row or re.search(r"[^\W\d_]", lines[ln][0]) or not 0 < y.get(ln, 0) - y.get(ln - 1, 0) <= half:
+            continue
+        if lines[ln - 1][3] is not None and any(k > ln and lines[k][3] == lines[ln - 1][3] for k in mine):
+            continue  # the name goes on below it: a row of three lines, put together further on (AKTIF)
+        have, moved = {c[0] for c in row}, []
+        for _, x0, x1, v in alone:
+            col = next((c for c, x in right.items() if x1 is not None and abs(x - x1) <= 6 and c not in have), None)
+            if col is None:
+                break
+            have.add(col)
+            moved.append((col, x0, x1, v))
+        else:
+            cells[page, ln - 1] = sorted([*row, *moved], key=lambda c: (c[1] is None, c[1] or 0))
+            del lines[ln], cells[page, ln]
 
 
 def _in_the_name(lines: dict, words: dict, first: int, ln: int) -> bool:
@@ -1200,6 +1233,7 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
         keys = _column_key(printed)
         done = min(lines) - 1
         for block, first, last, n_cols in blocks[page]:
+            _set_lower(lines, block, first, last, page, cells, y)
             above = [ln for ln in sorted(lines) if done < ln < first][-24 if n_cols >= 10 else -14 :]
             inside = [ln for ln in lines if first <= ln <= last]
             about = _subject_so_far(about, [lines[ln][0] for ln in sorted(lines) if done < ln < first])

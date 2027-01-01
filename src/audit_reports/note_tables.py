@@ -63,6 +63,7 @@ def load_catalogue(path: Path = CATALOGUE) -> list[dict]:
             "rows": {r["no"] for r in t["rows"] if r.get("measure") == "ratio"},
         }
         t["size"] = sum(not r.get("added") for r in t["rows"])  # rows only some banks print count for no bank
+        t["added"] = {r["no"] for r in t["rows"] if r.get("added")}
         at = {r["no"]: a for a, r in enumerate(t["rows"])}
         t["under"] = {at[r["no"]]: at[r["under"]] for r in t["rows"] if "under" in r}
         t["parts"] = {at[r["no"]]: at[r["part_of"]] for r in t["rows"] if "part_of" in r}
