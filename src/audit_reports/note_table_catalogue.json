@@ -1136,10 +1136,10 @@
   {"no": 239, "label": "Dönem İçinde Tahsilat (-)", "period": "cari"},
   {"no": 240, "label": "Kayıttan düşülen (-)", "period": "cari"},
   {"no": 241, "label": "Satılan (-)", "period": "cari"},
-  {"no": 242, "label": "Kurumsal ve Ticari Krediler", "period": "cari"},
-  {"no": 243, "label": "Bireysel Krediler", "period": "cari"},
-  {"no": 244, "label": "Kredi Kartları", "period": "cari"},
-  {"no": 245, "label": "Diğer", "period": "cari"},
+  {"no": 242, "part_of": 241, "label": "Kurumsal ve Ticari Krediler", "period": "cari"},
+  {"no": 243, "part_of": 241, "label": "Bireysel Krediler", "period": "cari"},
+  {"no": 244, "part_of": 241, "label": "Kredi Kartları", "period": "cari"},
+  {"no": 245, "part_of": 241, "label": "Diğer", "period": "cari"},
   {"no": 246, "label": "Dönem Sonu Bakiyesi", "period": "cari"},
   {"no": 247, "label": "Karşılık (-)", "period": "cari"},
   {"no": 248, "label": "Bilançodaki Net Bakiyesi", "period": "cari"}]},
@@ -2019,10 +2019,10 @@
   {"no": 239, "label": "Dönem İçinde Tahsilat (-)", "period": "onceki"},
   {"no": 240, "label": "Kayıttan düşülen (-)", "period": "onceki"},
   {"no": 241, "label": "Satılan (-)", "period": "onceki"},
-  {"no": 242, "label": "Kurumsal ve Ticari Krediler", "period": "onceki"},
-  {"no": 243, "label": "Bireysel Krediler", "period": "onceki"},
-  {"no": 244, "label": "Kredi Kartları", "period": "onceki"},
-  {"no": 245, "label": "Diğer", "period": "onceki"},
+  {"no": 242, "part_of": 241, "label": "Kurumsal ve Ticari Krediler", "period": "onceki"},
+  {"no": 243, "part_of": 241, "label": "Bireysel Krediler", "period": "onceki"},
+  {"no": 244, "part_of": 241, "label": "Kredi Kartları", "period": "onceki"},
+  {"no": 245, "part_of": 241, "label": "Diğer", "period": "onceki"},
   {"no": 246, "label": "Dönem Sonu Bakiyesi", "period": "onceki"},
   {"no": 247, "label": "Karşılık (-)", "period": "onceki"},
   {"no": 248, "label": "Bilançodaki Net Bakiyesi", "period": "onceki"}]},
@@ -2238,6 +2238,9 @@
   {"no": 40, "label": "XI. Katılma Hesapları Özel Fon Havuzları-YP", "period": "cari"},
   {"no": 41, "label": "Yurtiçinde Yer. K.", "period": "cari"},
   {"no": 42, "label": "Yurtdışında Yer. K.", "period": "cari"},
+  {"no": 1645, "label": "XIII. Katılma Hesapları Yatırım Vekâleti Havuzları-TP", "added": true, "period": "cari"},
+  {"no": 1646, "label": "XIV. Katılma Hesapları Yatırım Vekâleti Havuzları-YP", "added": true, "period": "cari"},
+  {"no": 1647, "label": "XV. Katılma Hesapları Yatırım Vekâleti Havuzları-Kıymetli Maden-YP", "added": true, "period": "cari"},
   {"no": 43, "label": "Toplam (I+II+…..+IX+X+XI)", "period": "cari"}]},
 {"id": "ek-10-onceki", "name": "Toplanan fonların vade yapısı (özel cari ve katılma hesapları)", "section": "Raporlardan öğrenilen", "source": "filings", "period": "onceki", "heading": ["ifade iliskin hesaplarina yapisina aciklama vade dipnotlar fonlara bin finansal toplanan olmayan bilgiler lirasi fonlarin turk konsolide pasif edilmistir bilanconun olarak devami birikimli"], "sums": {"rows": true, "columns": false}, "prior_of": "ek-10", "only": "K", "extra": true,
  "columns": [
@@ -2294,6 +2297,9 @@
   {"no": 40, "label": "XI. Katılma Hesapları Özel Fon Havuzları-YP", "period": "onceki"},
   {"no": 41, "label": "Yurtiçinde Yer. K.", "period": "onceki"},
   {"no": 42, "label": "Yurtdışında Yer. K.", "period": "onceki"},
+  {"no": 1645, "label": "XIII. Katılma Hesapları Yatırım Vekâleti Havuzları-TP", "added": true, "period": "onceki"},
+  {"no": 1646, "label": "XIV. Katılma Hesapları Yatırım Vekâleti Havuzları-YP", "added": true, "period": "onceki"},
+  {"no": 1647, "label": "XV. Katılma Hesapları Yatırım Vekâleti Havuzları-Kıymetli Maden-YP", "added": true, "period": "onceki"},
   {"no": 43, "label": "Toplam (I+II+…..+IX+X+XI)", "period": "onceki"}]},
 {"id": "ek-14", "name": "Risk ağırlıklı tutarlara genel bakış", "section": "Raporlardan öğrenilen", "source": "filings", "period": null, "heading": ["yukumlulugu sermaye bakis tutarlar asgari tutarlara genel agirlikli risk cari donem onceki"], "sums": {"rows": false, "columns": true}, "extra": true,
  "columns": [
@@ -2670,7 +2676,6 @@
   {"no": 3, "label": "Ticari kuruluş katılma hs.", "period": "cari"},
   {"no": 4, "label": "Diğer kuruluş katılma hs.", "period": "cari"},
   {"no": 1013, "label": "Toplam (Türk parası)", "added": true, "period": "cari"},
-  {"no": 5, "label": "Toplam Yabancı para", "period": "cari"},
   {"no": 6, "label": "Yabancı para Bankalar", "period": "cari"},
   {"no": 7, "label": "Gerçek kişilerin ticari olmayan katılma hs.", "period": "cari"},
   {"no": 8, "label": "Resmi kuruluş katılma hs.", "period": "cari"},
@@ -2696,7 +2701,6 @@
   {"no": 3, "label": "Ticari kuruluş katılma hs.", "period": "onceki"},
   {"no": 4, "label": "Diğer kuruluş katılma hs.", "period": "onceki"},
   {"no": 1013, "label": "Toplam (Türk parası)", "added": true, "period": "onceki"},
-  {"no": 5, "label": "Toplam Yabancı para", "period": "onceki"},
   {"no": 6, "label": "Yabancı para Bankalar", "period": "onceki"},
   {"no": 7, "label": "Gerçek kişilerin ticari olmayan katılma hs.", "period": "onceki"},
   {"no": 8, "label": "Resmi kuruluş katılma hs.", "period": "onceki"},
@@ -2752,7 +2756,7 @@
   {"no": 3, "label": "Tasarruf mevduatı sigorta fonu"},
   {"no": 4, "label": "Diğer"},
   {"no": 5, "label": "Toplam"}]},
-{"id": "ek-341", "name": "Kapsamlı gelire yansıtılan menkul kıymetlerin türü", "section": "Raporlardan öğrenilen", "source": "filings", "period": null, "heading": ["konu iliskin diger gercege onceki olan finansal bilgiler islemlerine gelire yansitilan donem cari varliklara kapsamli uygun farki repo deger olarak varliklar"], "sums": {"rows": false, "columns": true}, "extra": true,
+{"id": "ek-341", "name": "Repo işlemlerine konu, kapsamlı gelire yansıtılan menkul kıymetler", "section": "Raporlardan öğrenilen", "source": "filings", "period": null, "heading": ["konu iliskin diger gercege onceki olan finansal bilgiler islemlerine gelire yansitilan donem cari varliklara kapsamli uygun farki repo deger olarak varliklar"], "sums": {"rows": false, "columns": true}, "extra": true,
  "columns": [
   {"no": 1, "label": "Cari Dönem TP", "period": "cari", "currency": "tp"},
   {"no": 2, "label": "Cari Dönem YP", "period": "cari", "currency": "yp"},
@@ -2893,7 +2897,7 @@
   {"no": 4, "label": "Toplam"}]},
 {"id": "ek-648", "name": "Bölgelere göre takipteki alacak ve özel karşılık", "section": "Raporlardan öğrenilen", "source": "filings", "period": "cari", "heading": ["ayrilan cari bolge bazinda tutari nakdi takipteki iliskin bilgileri ozel icermektedir cografi tutarlari karsilik onceki kredilere donem alacak"], "sums": {"rows": false, "columns": false}, "extra": true,
  "columns": [
-  {"no": 1, "label": "Alacak Tutarı(*)", "tokens": ["alacak", "tutari"]},
+  {"no": 1, "label": "Takipteki Alacak Tutarı(*)", "tokens": ["kredil", "takipt", "tutari"]},
   {"no": 2, "label": "Özel Karşılık(*)", "tokens": ["karsil", "ozel"]}],
  "rows": [
   {"no": 0, "label": "Yurtiçi", "period": "cari"},
@@ -2905,7 +2909,7 @@
   {"no": 3, "label": "Genel Toplam", "period": "cari"}]},
 {"id": "ek-648-onceki", "name": "Bölgelere göre takipteki alacak ve özel karşılık", "section": "Raporlardan öğrenilen", "source": "filings", "period": "onceki", "heading": ["ayrilan cari bolge bazinda tutari nakdi takipteki iliskin bilgileri ozel icermektedir cografi tutarlari karsilik onceki kredilere donem alacak"], "sums": {"rows": false, "columns": false}, "prior_of": "ek-648", "extra": true,
  "columns": [
-  {"no": 1, "label": "Alacak Tutarı(*)", "tokens": ["alacak", "tutari"]},
+  {"no": 1, "label": "Takipteki Alacak Tutarı(*)", "tokens": ["kredil", "takipt", "tutari"]},
   {"no": 2, "label": "Özel Karşılık(*)", "tokens": ["karsil", "ozel"]}],
  "rows": [
   {"no": 0, "label": "Yurtiçi", "period": "onceki"},
@@ -3597,5 +3601,47 @@
   {"no": 21, "label": "Nakit akış riskinden korunma amaçlı işlemler", "period": "onceki"},
   {"no": 22, "label": "Yurt dışındaki net yatırım riskinden korunma amaçlı işlemler", "period": "onceki"},
   {"no": 23, "label": "Toplam riskten korunma amaçlı türev işlemler", "period": "onceki"},
-  {"no": 24, "label": "Türev işlemler toplamı", "period": "onceki"}]}
+  {"no": 24, "label": "Türev işlemler toplamı", "period": "onceki"}]},
+{"id": "ek-kiralama-alacak", "name": "Finansal kiralama alacakları", "section": "Raporlardan öğrenilen", "source": "filings", "period": null, "heading": ["kiralama islemlerinden alacaklara iliskin bilgiler finansal kiralamaya yapilan yatirimlarin kalan vadelerine gore gosterimi"], "sums": {"rows": false, "columns": true}, "extra": true,
+ "columns": [
+  {"no": 1, "label": "Cari Dönem Brüt", "period": "cari", "tokens": ["brut"]},
+  {"no": 2, "label": "Cari Dönem Net", "period": "cari", "tokens": ["net"]},
+  {"no": 3, "label": "Önceki Dönem Brüt", "period": "onceki", "tokens": ["brut"]},
+  {"no": 4, "label": "Önceki Dönem Net", "period": "onceki", "tokens": ["net"]}],
+ "rows": [
+  {"no": 0, "label": "1 yıldan az"},
+  {"no": 1, "label": "1-4 yıl arası"},
+  {"no": 2, "label": "4 yıldan fazla"},
+  {"no": 3, "label": "Toplam"}]},
+{"id": "ek-kiralama-net", "name": "Finansal kiralamaya yapılan net yatırımlar", "section": "Raporlardan öğrenilen", "source": "filings", "period": null, "heading": ["finansal kiralamaya yapilan net yatirimlara iliskin bilgiler"], "sums": {"rows": false, "columns": false}, "extra": true,
+ "columns": [
+  {"no": 1, "label": "Cari Dönem", "period": "cari"},
+  {"no": 2, "label": "Önceki Dönem", "period": "onceki"}],
+ "rows": [
+  {"no": 0, "label": "Brüt finansal kiralama yatırımı"},
+  {"no": 1, "label": "Finansal kiralamadan kazanılmamış finansal gelirler (-)"},
+  {"no": 2, "label": "İptal edilen kiralama tutarları (-)"},
+  {"no": 3, "label": "Net finansal kiralama yatırımı"}]},
+{"id": "ek-satis-amacli", "name": "Satış amaçlı elde tutulan duran varlıkların hareketi", "section": "Raporlardan öğrenilen", "source": "filings", "period": null, "heading": ["satis amacli elde tutulan ve durdurulan faaliyetlere iliskin duran varliklar hakkinda aciklamalar"], "sums": {"rows": false, "columns": false}, "extra": true,
+ "columns": [
+  {"no": 1, "label": "Cari Dönem", "period": "cari"},
+  {"no": 2, "label": "Önceki Dönem", "period": "onceki"}],
+ "rows": [
+  {"no": 0, "label": "Dönem başı net defter değeri"},
+  {"no": 1, "label": "İktisap edilenler"},
+  {"no": 2, "label": "Elden çıkarılanlar (-), net"},
+  {"no": 3, "label": "Değer düşüşü (-)"},
+  {"no": 4, "label": "Amortisman bedeli (-)"},
+  {"no": 5, "label": "Kapanış net defter değeri"}]},
+{"id": "ek-yatirim-gayrimenkul", "name": "Yatırım amaçlı gayrimenkullerin hareketi", "section": "Raporlardan öğrenilen", "source": "filings", "period": null, "heading": ["yatirim amacli gayrimenkullere iliskin aciklamalar"], "sums": {"rows": false, "columns": false}, "extra": true,
+ "columns": [
+  {"no": 1, "label": "Cari Dönem", "period": "cari"},
+  {"no": 2, "label": "Önceki Dönem", "period": "onceki"}],
+ "rows": [
+  {"no": 0, "label": "Dönem başı net defter değeri"},
+  {"no": 1, "label": "İktisap edilenler"},
+  {"no": 2, "label": "Elden çıkarılanlar (-), net"},
+  {"no": 3, "label": "Değer düşüşü (-)"},
+  {"no": 4, "label": "Amortisman bedeli (-)"},
+  {"no": 5, "label": "Kapanış net defter değeri"}]}
 ]}

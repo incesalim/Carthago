@@ -123,6 +123,38 @@ def test_columns_go_under_the_headings_the_page_prints(tmp_path):
     assert better and better["cells"][0, 1] == 1305 and better["cells"][0, 2] == 4210
 
 
+def test_small_figures_of_the_next_row_do_not_move_a_row(tmp_path):
+    """HSBC lists employer before employee; "3" stands in both rows, and both were called misread."""
+    names = ["Nakit Krediler", "Gayrinakdi Krediler Personel", "Gayrinakdi Krediler Diger", "Toplam"]
+    printed = [[44, 32, 21, 17], [4, 3, 6, 5], [3, 2, 5, 9], [51, 37, 32, 31]]  # the page prints rows 2 and 1 of the form
+    doc = fitz.open()
+    page = doc.new_page()
+    write = lambda x, y, t: page.insert_text((x - fitz.get_text_length(t, "helv", 9), y), t, fontname="helv", fontsize=9)
+    page.insert_text((50, 80), "Kredilere iliskin bilgiler", fontname="helv", fontsize=9)
+    write(320, 100, "Cari Donem"), write(460, 100, "Onceki Donem")
+    for x, t in zip(AT, ("TP", "YP", "TP", "YP")):
+        write(x, 114, t)
+    for n, (name, row) in enumerate(zip([names[i] for i in (0, 2, 1, 3)], printed)):
+        page.insert_text((50, 130 + 14 * n), name, fontname="helv", fontsize=9)
+        for x, v in zip(AT, row):
+            write(x, 130 + 14 * n, str(v))
+    doc.save(tmp_path / "s.pdf")
+    B = table(rows=list(enumerate(names)))
+    r = {**result([printed[i] for i in (0, 2, 1, 3)]), "labels": dict(enumerate(names))}
+    seen = V.print_check(V.page_reader(str(tmp_path / "s.pdf")), B, r, END)
+    assert all(z[0] and z[2] is not False for z in seen.values())
+
+
+def test_a_column_is_found_by_figures_printed_twice_in_their_rows(tmp_path):
+    """PASHA's consumer loans: "9   9   12   12" in every row, so no figure stood alone to place its column."""
+    figures = [[9, 9, 12, 12], [4, 4, 5, 5], [0, 0, 0, 0], [13, 13, 17, 17]]
+    pdf = draw(tmp_path / "e.pdf", figures)
+    both = table()
+    B = table(columns=both["columns"][:2], cols=[1, 2], core=[1, 2], at={c: both["at"][c] for c in (1, 2)})
+    seen = V.print_check(V.page_reader(pdf), B, result([row[:2] for row in figures]), END)
+    assert all(z[0] for z in seen.values())
+
+
 def test_an_amount_with_decimals_is_doubtful(pdf):
     r = result()
     B = table()
@@ -839,3 +871,145 @@ def test_a_long_row_name_begun_above_its_figures_does_not_hide_the_headings(tmp_
     r = result([row[:2] for row in FIGURES])
     seen = V.print_check(headed(tmp_path, "kullandirdigi", name, at=40), table(period="cari", **TWO), r, END)
     assert all(called for _, called, *_ in seen.values())
+
+
+def test_a_deduction_printed_without_its_minus_still_closes():
+    """QNBFB prints "(Krediye dönüştürme oranları ile çarpımdan kaynaklanan düzeltme tutarı) 93.918.141"; others print a minus."""
+    names = ["Brüt nominal tutar", "(Krediye dönüştürme oranları ile çarpımdan kaynaklanan düzeltme tutarı)", "Toplam risk"]
+    B = dict(id="t", cols=[1], rows=list(enumerate(names)))
+    rules = {"t": {"down": [dict(total=2, parts=[0, 1], seen=9)]}}
+    for v, holds in ((-93918141.0, True), (93918141.0, True), (93981141.0, False)):
+        cells = {(0, 1): 1780665615.0, (1, 1): v, (2, 1): 1686747474.0}
+        assert [h for _, h, _ in V.identities(rules, B, cells)] == [holds]
+
+
+def test_a_bank_with_a_higher_capital_rate_is_not_wrong():
+    """TOMK must hold 12.5 percent, not 8: one rate has to fit (nearly) every row."""
+    B = dict(id="t", cols=[1, 2], rows=[(n, str(n)) for n in range(5)])
+    rules = {"t": {"across": [dict(total=2, parts=[1], times=0.08, seen=9)]}}
+    weights = [7849241.0, 30672.0, 558289.0, 108746.0, 16000.0]
+    cells = {(n, 1): w for n, w in enumerate(weights)} | {(n, 2): float(round(w * 0.125)) for n, w in enumerate(weights)}
+    assert all(h for _, h, _ in V.identities(rules, B, cells))
+    cells[0, 2] += 5000
+    assert sorted(h for _, h, _ in V.identities(rules, B, cells)) == [False, True, True, True, True]
+
+
+def test_a_note_mark_after_a_name_is_no_figure(tmp_path):
+    """ISCTR: "Nakit Değerler (...," / figures / "... ve T.C. Merkez Bnk. (1)": the third line belongs to the name."""
+    path, doc = tmp_path / "m.pdf", fitz.open()
+    page = doc.new_page()
+    page.insert_text((60, 200), "Merkez Bnk. (1)", fontsize=9)
+    page.insert_text((60, 220), "Krediler", fontsize=9)
+    page.insert_text((300, 220), "(1)", fontsize=9)
+    doc.save(path)
+    assert [line["data"] for line in V.page_reader(str(path))(1).lines] == [False, True]
+
+
+def test_another_minus_sign_is_a_minus(tmp_path):
+    """ISCTR writes its minus as U+2010; the row counted as not printed. The word check of one line is enough here."""
+    assert V._NUMBER.match("‐275.181.912") and V._readings("‐275.181.912") == {275181912.0}
+    assert "‐" in V.DASHES
+
+
+def test_words_glued_over_two_columns_are_cut(tmp_path):
+    """AKBNK's equity headings come as one word, "KârlarıDiğer": the letters stand far apart with no blank between."""
+    path, doc = tmp_path / "g.pdf", fitz.open()
+    page = doc.new_page()
+    for n, (left, right) in enumerate([("Primleri", "Toplam"), ("Yedekleri", "Duran"), ("Sermaye", "Payları")]):
+        writer = fitz.TextWriter(page.rect)
+        writer.append((60, 100 + 20 * n), left, fontsize=9)
+        writer.write_text(page)
+        page.insert_text((180, 100 + 20 * n), right, fontsize=9)
+    doc.save(path)
+    page = fitz.open(path)[0]
+    got = {w[4] for w in V._page_words(page)}
+    assert {"Primleri", "Toplam", "Yedekleri", "Duran", "Sermaye"} <= got
+
+    class Glued:  # the way the file gives them: the same letters, and words that run together
+        def get_text(self, kind):
+            if kind != "words":
+                return page.get_text(kind)
+            return [(60, 90, 200, 102, "PrimleriToplam"), (60, 110, 200, 122, "YedekleriDuran"), (60, 130, 200, 142, "SermayePayları")]
+
+    assert {"Primleri", "Toplam", "Yedekleri", "Duran", "Sermaye"} <= {w[4] for w in V._page_words(Glued())}
+
+
+def test_a_heading_a_little_beside_its_two_columns_names_both():
+    """FIBA: "azaltımından önce alacak tutarı" ends at the second column's edge, 0.28 of the gap off the middle."""
+    words = [(275, 300, "azaltımından"), (302, 338, "alacak"), (371, 400, "azaltımından"), (402, 436, "tutarı")]
+    assert V._over_columns(words, [296, 343, 388, 443, 494, 552]) == [[0, 1], [0, 1], [2, 3], [2, 3]]
+
+
+def test_a_word_said_twice_tells_a_column_from_its_group():
+    """ "Risk ağırlıklı tutar ve yoğunluğu" stands over two columns; only the second is "... yoğunluğu" itself."""
+    group = "Risk ağırlıklı tutar ve risk ağırlıklı tutar yoğunluğu "
+    first, second = (V._facts(group + own, (2025, 12))["words"] for own in ("Risk ağırlıklı tutar", "Risk ağırlıklı tutar yoğunluğu"))
+    assert first < second
+
+
+def test_stray_words_at_the_right_edge_hide_no_figures(tmp_path):
+    """AKBNK has "BİLANÇO DIŞI HESAP" behind the last column: every figure before it counted as part of the name."""
+    path, doc = tmp_path / "e.pdf", fitz.open()
+    page = doc.new_page()
+    for x, t in ((60, "Avaller"), (200, "1.096.781.714"), (300, "680.414.540"), (420, "HESAP")):
+        page.insert_text((x, 200), t, fontsize=9)
+    doc.save(path)
+    assert len(V.page_reader(str(path))(1).lines[0]["figures"]) == 2
+
+
+def test_dates_over_the_columns_beat_a_period_over_the_row_names():
+    """ICBCT prints "Cari Dönem" over the names and the two dates over the columns: one mark for two columns."""
+    line = [(60, 100, "Cari"), (102, 130, "Dönem"), *((400 + 12 * n, 410 + 12 * n, t) for n, t in enumerate("31 Mart 2024 31 Aralık 2023".split()))]
+    assert V._period_marks(line, (2024, 3)) == ["cari", "onceki"]
+    both = [(60, 100, t) for t in "Cari Dönem 31 Mart 2024 Önceki Dönem 31 Aralık 2023".split()]
+    assert V._period_marks(both, (2024, 3)) == ["cari", "onceki"]
+
+
+def test_a_heading_that_comes_again_is_read_once():
+    """YKBNK's prior table: the current one's heading stands above it, and "Yoğunluğu" was said twice of every column."""
+    head = [["Yoğunluğu"], ["Tutar"] * 5, ["Bilanço", "İçi", "Bilanço", "Dışı", "Ağırlıklı"], ["Risk"]]
+    assert V._repeated([*head, ["Önceki", "Dönem"], *head, ["Cari", "Dönem"]]) == 5
+    assert V._repeated([*head, ["Cari", "Dönem"]]) == 5
+
+
+def test_a_neighbours_heading_keeps_a_wide_one_to_its_own_column():
+    """KUVEYT: "Geçmiş Dönem | Dönem Net Kar" stand over one column each; the second was read as the name of both."""
+    middle = [560.0, 608.0, 648.0, 691.0]
+    line = [(570, 596, "Geçmiş"), (598, 612, "Dönem"), (619, 633, "Dönem"), (635, 645, "Net"), (647, 656, "Kar")]
+    assert V._over_columns(line, middle)[2:] == [[2], [2], [2]]
+
+
+def test_wide_headings_that_all_stand_left_of_their_pairs_name_them():
+    """ALNTF: three headings over six columns, each wider than its two columns."""
+    line = [(201, 305, "azaltımından"), (321, 404, "sonra"), (425, 514, "yoğunluğu")]
+    assert V._over_columns(line, [240.0, 300.0, 349.0, 406.0, 466.0, 532.0]) == [[0, 1], [2, 3], [4, 5]]
+
+
+def test_a_date_after_a_name_is_no_figure(tmp_path):
+    """TEB: "Dönem Sonu Bakiyesi 31.12.2025" stands over "(III+IV+...+XI)" and the figures: it is the row's name."""
+    path, doc = tmp_path / "d.pdf", fitz.open()
+    page = doc.new_page()
+    page.insert_text((60, 200), "Dönem Sonu Bakiyesi 31.12.2025", fontsize=9)
+    page.insert_text((60, 215), "31.12.2025", fontsize=9)
+    doc.save(path)
+    assert [line["data"] for line in V.page_reader(str(path))(1).lines] == [False, True]
+
+
+def names_agree(printed, names, lines):
+    """`printed` lines (name, has figures); `lines`: row -> the line it was read from."""
+    page = type("P", (), {"lines": [dict(tokens=V._words(t), data=d) for t, d in printed]})
+    return V._rows_agree(page, lines, names)
+
+
+def test_a_name_cut_short_is_not_the_other_row_it_begins_like():
+    """ANADOLU prints "Gerçek kişi mevduat ve perakende mevduat" twice, the second time for "... dışında kalan ..."."""
+    base = "Gerçek kişi mevduat ve perakende mevduat"
+    names = {0: base, 1: "İstikrarlı mevduat", 2: f"{base} dışında kalan teminatsız borçlar", 3: "Operasyonel mevduat"}
+    printed = [(base, True), ("İstikrarlı mevduat", True), (base, True), ("Operasyonel mevduat", True)]
+    assert names_agree(printed, names, {0: 0, 1: 1, 2: 2, 3: 3})[2] is True
+    assert names_agree(printed, names, {0: 0, 1: 1, 2: 3, 3: 2})[2] is not True
+
+
+def test_opening_balances_of_two_years_are_two_periods():
+    line = [(400, 440, "01.01.2025"), (470, 510, "01.01.2024")]
+    assert V._period_marks(line, (2025, 12)) == ["cari", "onceki"]

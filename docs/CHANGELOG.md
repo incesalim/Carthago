@@ -6,6 +6,55 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2027-01-01 — Statement and footnote dataset: small figures, blank cells, second names
+
+The second full run listed the doubts that come back in many reports; each cause was looked up on the page and fixed
+in the reader, the capture or the page check. ZZNUMBERS
+
+- **Million TL.** Since 2026Q2 the reports print millions, and tables of small figures ("3", "41") were not captured, or
+  their first rows were taken for headings. Twelve small banks' reports: 591 tables became 748.
+- **Blank cells.** `ISCTR` prints no dash in an empty cell; a few blank rows cut a table in two and the first half was lost.
+  Rows of names alone, left of the columns, now belong to the table (`capture_document(small=True)`, this dataset only).
+- **Names.** "Yurt içi" is "Yurtiçi", "TCMB" is "T.C. Merkez Bankası", and a name printed over two lines finds its row even where the bank
+  prints it in another place (`ALBRK` "İşletme Kredileri", "Sağlık ve Sosyal Hizmetler" in many sector tables).
+  `ODEA`, `VAKBN` and `VAKIFK` had their loans by region in the table of non-performing loans by region.
+- **Blocks.** A table that has reached its total takes nothing from the next one (`YKBNK` consumer loans had the commercial cards'
+  "Taksitli", "Taksitsiz" and "Toplam"); a total below many risk classes of the bank's own is found (`ALNTF`); a title between two tables of one block belongs to the second.
+- **Columns.** The consolidated `ek-4` prints one column more than the form: the headings say which. A column between two known
+  ones is no longer left out without a word (`HSBC`, `ZIRAATK`), and one whose words disagree is no longer filled (`KLNMA`: "Toplam (net)" had
+  become "Aktiften silinen tutar", "Krediler" the non-performing loans). The last quarter beside the year to date, row numbers
+  under a heading and one of two currencies are not read as the form's column. `SKBNK`'s "Önceki  Dönem" fell apart over two columns
+  and prior figures stood in the current period.
+- **Another table with the same rows.** Loans by region in two periods filled the provisions by region (`AKBNK`, `BURGAN`, `FIBA`); the
+  borrowings, derivatives or deposits of a participation bank's risk group filled the loans given to it (`KUVEYT`, `VAKIFK`, `HAYATK`).
+- **Prior period beside the current one.** Where both stand in the same rows, the form's prior copy was never filled (`AKBNK`, `HALKB`, `KLNMA`, `SKBNK`).
+- **Profit share by maturity** (`ek-227`): the layout had joined "Toplam" with the next heading, "Yabancı para", and no
+  participation bank's Turkish-lira total was read.
+- **Rows of dashes.** A small table counts by its rows of figures or dashes in columns, not by rows that end in a figure: 436 more tables
+  are seen in 145 reports, 318 of them in 2026Q3.
+- **Page check.** It reads headings glued together (`AKBNK` equity statement), the minus sign U+2010 (`ISCTR`), a heading a little beside its two
+  columns (`FIBA` `ek-49`), a deduction printed without its minus (`QNBFB` leverage), a bank's own capital rate (`TOMK` 12.5%), a row name cut short (`ANADOLU` liquidity ratio) and a date after a name (`TEB`).
+- **Rows that stood outside their table.** Some rows of a read table were kept as the bank's own, without a verdict, because the bank adds a remark or a number
+  to the name or prints it in another place: "Toplam risk tutarı" of the leverage ratio (62 of 133 reports), the total of commitments (13),
+  "Krediler" and the investment agency pools of participation banks, fair value levels (`ICBCT`, `TEB`, `TFKB`), receivables sold (`ISCTR`).
+  They now fill the form's row, if no other row of the form could be meant.
+- **Rows that hold two rows** ("T.C. Merkez Bankası ve Diğer Bankalar") or half of one (`DENIZ` "İkamet amaçlı", `ZIRAAT` "Ticari amaçlı" mortgages) stay the bank's own.
+- **Names on several lines.** A name that begins above the block or ends below its figures (`ZIRAATK`, `ZIRAAT`, `ANADOLU` maturity tables) finds its row.
+- **Funding ratio (`form-20`, `form-21`).** A long table broken over blocks took its second half from the prior period in `GARAN` 2025Q4 and 2026Q3 consolidated, `KUVEYT` 2025Q4
+  and `VAKIFK` 2025Q4; the rows were right, the period was not. The nearest blocks come first now. 17 of 133 prior tables had been read only half.
+- **Look-alikes with the same rows.** Lease liabilities stood under lease receivables in about 25 banks; assets held for sale and investment property stood
+  under intangible or tangible assets. They have tables of their own (four new, 172 in all), and a form that has a double needs its title on the page.
+- **Second halves.** The lower part of a broken table counts its columns from another place, or prints the derivatives once for all maturities, a little
+  beside each: the funding ratio was read only half in the 2026Q3 reports of `GARAN`, `VAKBN`, `HALKB` and `ISCTR`, and one column short in `SKBNK`.
+- **Headings handed down.** A block without a heading takes the one above it by where its columns stand on the page, not by their number, and a piece of a row's name
+  over a block is no heading (`EMLAK` risk weights). "31 Aralık 2025" between the rows of one table dates the rows below it (`BURGAN`, `ZIRAAT` maturities: eight
+  prior-period rows were left out). `EXIM` 2026Q3 funding ratios, `FIBA` risk by region and the summary of tangible assets of `ISCTR` were not read at all.
+- **One table for each period** fills both halves of the form whichever of them has the better title (`TAKAS`, `TSKB` fair values), and "31 Aralık 2024" printed over "TP" and "YP"
+  dates both (`DUNYAK` derivatives).
+- **Not read on purpose:** two printed columns for each of the form's two (`TEB` derivatives for trading and for hedging), and book values under the levels of fair value (`ANADOLU`).
+- **Columns of single banks.** `KUVEYT` prints more maturities than the form; `ALBRK`'s counterparty risk table puts two tables beside each other.
+- Repairs of a table are repeated until nothing moves. Output version `note-tables-8`.
+
 ### 2026-12-31 — Statement and footnote dataset: look-alike tables and rows
 
 The first full run (1,207 reports, 3.28 million figures, 85.7% `proven`, 0.7% `doubtful`) showed

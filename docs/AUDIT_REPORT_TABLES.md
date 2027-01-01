@@ -38,7 +38,7 @@ processes are replaced after every 32 reports.
 |---|---|
 | main statements, every printed period | `statement_tables.py` |
 | footnotes, paired by the printed heading | `note_tables.py`, `note_table_headers.py`, `note_table_grid.py` |
-| the 168 table layouts (names only, no figures) | `note_table_catalogue.json` |
+| the 172 table layouts (names only, no figures) | `note_table_catalogue.json` |
 | page check, evidence, verdict | `note_table_validator.py` |
 | sums and links between tables, learned from the reports | `note_table_rules.py` → `note_table_rules.json` |
 | planted errors, to measure the validator | `note_table_faults.py` |
@@ -77,8 +77,30 @@ How a heading confirms a column, when its words do not stand over the figures:
   next page keeps the names it was given on the first one.
 - Columns between two named ones are named by position, if there are as many as the form has.
 - A heading line that prints all the names one after the other, in the form's order, names them all.
+- Two names of one thing count as one: "Donuk alacaklar" and "Takipteki krediler", "RAT" and "Risk ağırlıklı tutar",
+  "3. aşama karşılık" and "Özel karşılık", "TCMB" and "T.C. Merkez Bankası" (`ONE_NAME`, `_WRITTEN` in `note_table_headers.py`).
+- Two periods over the columns are never two subjects of a form, nor two currencies: such a table is another one with
+  the same row names, and is left to the form it fits (`_by_period`, `_by_currency`).
+- The prior period may stand beside the current one in the same rows; its copy of the form is filled from there (`_beside`).
 - A column only this bank prints may close a sum across the row (`ISCTR` accruals), if it
   closes at least four rows in five of those that failed.
+
+How two tables with the same rows are told apart:
+
+- A form that has a double must be announced by its title: lease receivables and lease liabilities, assets held for sale,
+  investment property and intangible assets print the same movement rows (`_TITLED`). Words that only one of two doubles
+  prints decide between them (`_TOLD`, `_SIDES`).
+- Where a page prints a period over the figures, that period decides. A table that only continues over a
+  "prior period" table takes no period from its place on the page.
+
+How a row finds its place in a form:
+
+- A name may run over up to three printed lines, above or below its figures. A line belongs to the row whose name it completes; the reading
+  in which most rows of figures have a name is taken (`_names`, `_one_way`).
+- Remarks and numbers in a name do not count: "Toplam risk tutarı (3, 6, 9 ve 12'nci satırların toplamı)" is "Toplam risk tutarı" (`bare`).
+- A row the bank prints in another order than the form, or under a second name, fills the empty row of the form if no other row could (`_settle`).
+- A row that holds two rows of the form, or only half of one, stays the bank's own: "T.C. Merkez Bankası ve Diğer Bankalar", or "İkamet amaçlı" and
+  "Ticari amaçlı" where the form has one row for mortgages (`more_or_less`). Its figure would be wrong under either name.
 
 The page check reads the PDF again and does not use the reader's notes. Rules
 are learned from the solo year-end reports of at least four banks and kept only
@@ -143,6 +165,7 @@ them the planted errors, the page check and the bank's next report are the test.
 - `doubtful` is cautious: many of these figures are read right, but the heading over
   them is broken over lines in a way the page check cannot settle (`form-19`,
   `form-21`, the equity statement of AKBNK 2026Q3 consolidated).
+- A bank may print a figure the form has no place for, such as risk weight %2 in `form-07` (`KLNMA`): it is kept as printed.
 - When a page breaks a table so that its last rows stand in a block of their own, those rows
   may be kept as printed instead of in the layout (`VAKBN` `form-04`, `ALNTF` `ek-46`; about ten tables in the 133 reports).
 - Interim reports print fewer tables than year-end ones, about 58 against 101.

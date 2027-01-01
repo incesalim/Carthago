@@ -18,11 +18,24 @@ TR = str.maketrans("şğüöçâîûı", "sguocaiui")
 
 STOP = {"ve", "veya", "ile", "icin", "iliskin", "olan", "diger", "bu", "de", "da", "the", "bilgiler"}
 
+_MONTHS = "ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık".split()
+
 MON = "ocak subat mart nisan mayis haziran temmuz agustos eylul ekim kasim aralik".split()
 
 UNIT = {"gun": 1, "ay": 30, "yil": 360}
 
 DASH = {"-", "–", "—", "--"}
+
+# one name written two ways: "Yurt içi" and "Yurtiçi", "T.C. Merkez Bankası" and "TCMB"
+_WRITTEN = (
+    (re.compile(r"\byurt (ici|disi)"), r"yurt\1"),
+    (re.compile(r"\btcmb\b|\bmerkez bnk\b"), "merkez bankasi"),
+    (re.compile(r"\buls\W+ve hab\b"), "ulastirma haberlesme"),
+    (re.compile(r"\begt\b"), "egitim"),
+    (re.compile(r"\bk/z(\W?a)?\b"), "kar zarara"),
+    (re.compile(r"\bf\. ?v\b\.?|\bfv\b"), "finansal varliklar"),
+    (re.compile(r"\bm\. ?d\b\.?"), "menkul degerler"),
+)
 
 
 def low(t):
@@ -35,9 +48,27 @@ def toks(s):
     """Word stems of a row name or heading; outline numbers and filler words dropped."""
     s = str(s).lower().replace("i̇", "i").translate(TR)
     s = re.sub(r"^\s*[\divx]+[\.\)]\s*(\d+[\.\)])*", "", s)
+    for written, meant in _WRITTEN:
+        s = written.sub(meant, s)
     return frozenset(w[:6] for w in re.findall(r"[a-z]{2,}|\d+", s) if w not in STOP) or frozenset(
         re.findall(r"[a-z]{2,}", s)
     )
+
+
+# what a row name says besides naming the row: "(3, 6, 9 ve 12 nci satırların toplamı)", "(Tahsil edilen tutarlar ve kur
+# farkı)", "TAAHHÜTLER (5.3.1)", "14 Toplam risk tutarı"; one word in brackets ("Net", "Brüt") does name it
+_REMARK = re.compile(
+    r"\((?=[^)]*(?:\bsat[ıi]r|[IVX]\s*\+|\d\s*\+|[^\W\d_]{3,}[\W\d]+[^\W\d_]{3,}))[^)]*(?:\)|$)"
+    r"|(?<=\s)\(?(?:[IVX]+|\d+)(?:[.,/-](?:[IVX]+|\d+))+\.?\)?[\s-]*$"
+    r"|^\s*\d{1,2}\s+(?=[^\W\d_])(?!(?:ay|gün|yıl|hafta|" + "|".join(_MONTHS) + r")\w*\b)",
+    re.I,
+)
+
+
+@functools.lru_cache(None)
+def bare(name: str) -> str:
+    """A row name without its remarks."""
+    return re.sub(r"\s+", " ", _REMARK.sub(" ", name)).strip() or name
 
 
 @functools.lru_cache(None)
@@ -153,7 +184,7 @@ def periodof(t, end):
 
 
 GRP = [
-    ("nakdi", r"(?<!gayri)(?<!g\.)(?<!g )(?<!gayri )\bnakdi"),
+    ("nakdi", r"(?<!gayri)(?<!g\.)(?<!g )(?<!g\. )(?<!gayri )\bnakdi"),
     ("gnakdi", r"gayrinakdi|gayri nakdi|g\.? ?nakdi"),
     ("g3", r"\biii\. ?grup|imkani sinirli"),
     ("g4", r"\biv\. ?grup|supheli"),
@@ -183,9 +214,18 @@ _FILLER = re.compile(  # stands in the heading of every risk class and tells non
 )
 
 
+ONE_NAME = (  # one thing, two names over a column
+    (re.compile(r"\b(donuk|takipteki) alacak\w*"), "takipteki krediler"),
+    (re.compile(r"\brat\b"), "risk agirlikli tutar"),
+    (re.compile(r"\b(3|iii|ucuncu)\W* ?asama\W+(bkzk\b|((beklenen )?(kredi )?zarar )?karsilik\w*)"), "ozel karsilik"),
+)
+
+
 def coltoks(t):
     """The remaining words of a heading, for headings that are plain names."""
     t = _FILLER.sub(" ", low(t))
+    for written, meant in ONE_NAME:
+        t = written.sub(meant, t)
     return frozenset(
         {"digerleri": "diger"}.get(w, w)
         for w in toks(t)
@@ -221,10 +261,36 @@ HW = re.compile(
 )
 
 
+def amounts_follow(toksx) -> bool:
+    """Whether a line is a row name followed only by small figures in columns of their own.
+
+    In a report in million TL the first rows of a table may print nothing above 999
+    ("Doğrudan Krediler 974 93 795 54"): few digits alone do not make a line a heading.
+    Column numbers ("1 2 3 4"), weights in rising order, percentages, years and note marks do.
+    """
+    order = sorted(toksx)
+    first = 1 + max((i for i, t in enumerate(order) if re.search(r"[^\W\d_]", t[2])), default=len(order))
+    while first < len(order) - 1 and re.fullmatch(r"20\d\d|\([*\-–]+\)|\*+", order[first][2]):
+        first += 1  # "Cari Dönem (Net): 30 Eylül 2026   1   1   1", "Karşılık (-)   40   74"
+    tail = [t for _, _, t in order[first:]]
+    if not tail or not all(t in DASH or re.fullmatch(r"\(?-?\d{1,3}\)?", t) for t in tail):
+        return False
+    if order[first][0] - order[first - 1][1] < 8 or order[first - 1][2] == "Rapor":  # "… Finansal Rapor   25"
+        return False
+    n = [int(re.sub(r"\D", "", t)) for t in tail if t not in DASH]
+    rising = len(n) > 3 and all(a < b for a, b in zip(n, n[1:]))
+    top = max(n, default=0)
+    if len(n) < 3 and n[:1] == [1] and top < 3 and all(re.fullmatch(r"\(\d\)", t) for t in tail):  # note marks
+        return False
+    return bool(n) and not rising and not (len(n) > 2 and top > 1 and n == [*range(1, top + 1)] * (len(n) // top))
+
+
 def headerlike(toksx):
     """a printed line that only names columns or a period: header words plus date digits"""
     w = [low(t) for _, _, t in toksx]
     if not w or sum(x in DASH for x in w) >= 2 and not re.search(r"\b20\d\d\b", " ".join(w)):
+        return False
+    if amounts_follow(toksx):
         return False
     al = [x for x in w if re.search("[a-z]", x)]
     num = [x for x in w if re.fullmatch(r"[\d.,/()\-*%]+", x)]
@@ -270,6 +336,8 @@ def phrases(toksx, gap=5.5):
     P = []
     for a, b, t in sorted(toksx):
         g = min(gap, max(2.6, 0.8 * (b - a) / max(1, len(t))))
+        if P and low(t).startswith("donem") and low(P[-1][2]).endswith(("cari", "onceki")):
+            g = 8  # SKBNK sets the two words of "Önceki  Dönem" wide apart
         if (
             P
             and a - P[-1][1] <= g
