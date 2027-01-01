@@ -6,6 +6,12 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2027-01-01 — /admin/agents shows the analyst as it is
+
+- **Research analyst** names its checklist, causes and events beside the model's investigation, with today's counts; a test compares them with the code.
+- Its form offers the free scan of every bank, and that is what Run does unless it is turned off.
+- **Analyst memo**, the first generation, is marked "Not in use" instead of "Live": no Run button, no alarm for its old failure, and the dispatch route refuses it.
+
 ### 2027-01-01 — What stands only in sentences becomes rows the analyst can search
 
 Salim: the text of the reports is in the system as a heap and not fit to give to the analyst. It is sorted now ([ANALYST_ROOTS.md](ANALYST_ROOTS.md)).
