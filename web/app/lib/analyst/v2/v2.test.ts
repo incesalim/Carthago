@@ -601,13 +601,14 @@ describe("research loop — what held gets written down", () => {
   ] });
   const conclude = JSON.stringify({ action: "conclude", reason: "done" });
 
-  it("asks once for the finding of a supported hypothesis, then lets the run end", async () => {
+  it("asks twice for the finding of a supported hypothesis, naming it, then lets the run end", async () => {
     const { runResearch } = await import("./loop");
     llmScript.calls.length = 0;
-    llmScript.replies = [ledger("high"), conclude, conclude];
+    llmScript.replies = [ledger("high"), conclude, conclude, conclude];
     const res = await runResearch(await ctx(), scout, {});
     expect(llmScript.calls[2].user).toContain("1 supported hypotheses and you have emitted 0 finding(s)");
-    expect(res.metrics.turns).toBe(3);
+    expect(llmScript.calls[2].user).toContain("H1 (equity moved outside profit)");
+    expect(res.metrics.turns).toBe(4);
   });
 
   it("does not ask for what the ledger itself calls immaterial", async () => {

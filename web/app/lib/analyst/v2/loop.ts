@@ -401,7 +401,7 @@ export async function runResearch(
   let exitBlocked = false;
   // Same rule for work that held but was never written down: the first GARAN run
   // on the base closed four leads as supported and emitted one finding.
-  let unwrittenRaised = false;
+  let unwrittenAsked = 0;
   let hypotheses: Hypothesis[] = [];
   let abstained = false;
   let abstainReason: string | null = null;
@@ -777,13 +777,17 @@ export async function runResearch(
         trace.push({ turn, raw_reply_head: head, action: a.action, detail: `blocked — ${stillOpen.length} open leads` });
         continue;
       }
-      const held = hypotheses.filter((h) => h.status === "supported" && h.materiality !== "low").length;
+      // Asked twice at most: one ALBRK run answered the first time with the story
+      // it had already told, and left with four other supported ones unwritten.
+      const supported = hypotheses.filter((h) => h.status === "supported" && h.materiality !== "low");
+      const held = supported.length;
       const room = Math.min(held, 3) - findings.length;
-      if (room > 0 && !unwrittenRaised && turn < MAX_TURNS - 3) {
-        unwrittenRaised = true;
+      if (room > 0 && unwrittenAsked < 2 && turn < MAX_TURNS - 3) {
+        unwrittenAsked++;
         lastResult =
           `BEFORE YOU ${a.action.toUpperCase()} — your ledger holds ${held} supported hypotheses and you have emitted ${findings.length} finding(s). ` +
-          `Emit a finding for each supported one that matters to a reader, or set its materiality to "low" in the ledger. ` +
+          `They are: ${supported.map((h) => `${h.hypothesis_id} (${String(h.statement).slice(0, 140)})`).join("; ")}. ` +
+          `Emit a finding for the next one that matters to a reader and is not written yet, or set its materiality to "low" in the ledger. ` +
           `If none of the rest is worth a reader's time, ${a.action} again.`;
         trace.push({ turn, raw_reply_head: head, action: a.action, detail: `asked — ${held} supported, ${findings.length} written` });
         continue;
