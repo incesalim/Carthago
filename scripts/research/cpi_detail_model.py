@@ -72,6 +72,9 @@ EXTRA = {  # block-specific drivers
     "clothing": ["ppi_c"], "medicine": ["ppi_c"],
 }
 H = 12
+# Agriculture, all products, 2010 on. Until 2 Jan 2027 this read "01", which TÜİK's
+# service starts in 2020, so 2010-2019 went into the equations as zero change.
+FARM = "A"
 
 
 def blocks(tuik: Path, work: Path):
@@ -140,8 +143,7 @@ def load(tuik: Path, evds: Path, work: Path):
         m[b] = dl(ts(lev[b]))
     for k, c in PPI.items():
         m[k] = dl(s[c])
-    code = "01" if "01" in farm else farm.columns[0]
-    m["farm"] = dl(ts(farm[code])).reindex(ix)
+    m["farm"] = dl(ts(farm[FARM])).reindex(ix)
     for h, c in SURVEY.items():
         m[f"survey{h}"] = s[c]
     m["usd12"] = s["TP.PKAUO.S05.C.U"]
