@@ -19,6 +19,7 @@ import statistics
 from src.audit_reports.note_table_headers import (
     BROKEN,
     DASH,
+    DATE,
     MON,
     OUT,
     amounts_follow,
@@ -1176,6 +1177,12 @@ def _headers(heading_lines, spans, lines, words, first, end) -> dict[int, dict]:
         small = 2 * len(out[y]["cols"]) < len(out[x]["cols"])  # "Önceki Dönem  Oran": a table of its own under this one (ALBRK)
         if not stated(x) and stated(y) == "onceki" and not any_period(x) and not goes_on and not small:
             out[x]["period"] = "cari"
+        one, other = low(out[x]["text"]), low(out[y]["text"])
+        if (
+            out[x]["period"] == out[y]["period"] == "onceki" and "cari donem" in one and "onceki donem" not in one
+            and "onceki donem" in other and "cari donem" not in other and DATE.findall(one) == DATE.findall(other)
+        ):  # fmt: skip
+            out[x]["period"] = "cari"  # "31 Aralık 2019" printed over both: the words tell them apart (HSBC 2020Q4)
     return out
 
 

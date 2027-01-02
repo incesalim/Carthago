@@ -481,3 +481,17 @@ def test_the_number_of_a_row_beside_the_last_line_of_its_name():
     G._name_variants(rows)
     assert "Merkezi yönetimlerden veya merkez bankalarından alacaklar" in rows[1]["variants"]
     assert rows[2]["label"] == "Basel 3 kapsamında tutar"
+
+
+def test_the_words_tell_two_periods_apart_when_the_bank_prints_one_date_twice():
+    """HSBC 2020Q4: "31 Aralık 2019" under "Cari Dönem" and under "Önceki Dönem": both tables were the prior one."""
+    def periods(first, second):
+        texts = {1: first[0], 2: first[1], 4: second[0], 5: second[1]}
+        lines = {ln: (t, t, 1, None) for ln, t in texts.items()}
+        words = {ln: [(20.0 + 40 * k, 55.0 + 40 * k, w) for k, w in enumerate(t.split())] for ln, t in texts.items()}
+        spans = {1: {0: [(200.0, 240.0)], 1: [(300.0, 340.0)]}, 2: {0: [(200.0, 240.0)], 1: [(300.0, 340.0)]}}
+        waiting = {1: [1, 2], 2: [4, 5]}
+        return [h["period"] for h in G._headers(waiting, spans, lines, words, 1, (2020, 12)).values()]
+
+    assert periods(("Cari Dönem", "31 Aralık 2019"), ("Önceki Dönem", "31 Aralık 2019")) == ["cari", "onceki"]
+    assert periods(("Cari Dönem", "31 Aralık 2020"), ("Önceki Dönem", "31 Aralık 2019")) == ["cari", "onceki"]

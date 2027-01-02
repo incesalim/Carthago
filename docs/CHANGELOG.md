@@ -25,6 +25,8 @@ The comparison with the site's audit tables showed 173 of 1,211 reports without 
 - **Found by asking what is missing**: the guarantees and acceptances of `AKBNK`, irrevocable commitments of `BURGAN` and `FIBA`, derivative liabilities of `ICBCT`, tables of a single row (`ALNTF`, `BURGAN`,
   `VAKBN`, `ISCTR`), prior tables headed "Cari Dönem" of the year before (`ODEA`, `FIBA`, `DENIZ`), the risk weights of `VAKIFK`, figures with the minus sign U+2010 (`ISCTR`, with the cash flow of 2023).
 - **Wrong tables found the same way**: `HSBC` and `PASHA` had counterparty risk by weight in the form for remaining maturities; `ODEA` 2021Q4 had the loans by sector of 2020 as the current ones.
+  Credit risk and counterparty risk by weight stood for one another in `KLNMA`, `EXIM`, `ATBANK` and `ICBCT` 2020Q2: the title above now says which it is (`weights_so_far`).
+- **Names and figures at different heights**: rows slid by one or were lost where the figures stand a few points under, over or beside the last line of their name (`KLNMA`, `ALNTF`, `YKBNK`).
 - **Typed from the page**: 29 tables on associates that `FIBA` prints as pictures, and 56 other tables corrected, confirmed or typed by hand, all in `note_table_review.json`.
 - **Figures printed in sentences** (`note_table_sentences.py` → `report_sentence_figures`): branches in Türkiye, abroad and in total, staff, and the free provision, each with its page, its sentence and the
   year-end figure the bank sets beside it. They are checked against the bank's next report, its other report of the quarter and their own sum. No form of the Banks Association has them.

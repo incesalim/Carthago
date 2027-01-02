@@ -114,6 +114,7 @@ How a heading confirms a column, when its words do not stand over the figures:
   So is a day alone, "31 Aralık 2020", over a table whose heading names no period (`dated_alone`). Without the other table the year may be the bank's slip, and nothing is moved.
 - A line "Cari Dönem (31.12.2023)" right over the first row wins over the dates of another table above it (`_period_of_its_own`, `KLNMA`).
 - A risk weight is never a remaining maturity, though both tables print the same risk classes (`conflict`, `HSBC`).
+- Credit risk (`form-24`) and counterparty risk (`ek-46`) by risk weight name their rows alike: the last title above says which of the two a table is (`weights_so_far`).
 - A column only this bank prints may close a sum across the row (`ISCTR` accruals), if it
   closes at least four rows in five of those that failed.
 
@@ -133,6 +134,8 @@ How a row finds its place in a form:
   one, at least twice on the page (`_names_under_figures`). By their order alone a whole table slides by one row, and its sums still hold.
 - One row printed uneven on two lines is one row: a number with half of the figures over the name with the others (`FIBA`, equity: `_join_number_lines`); so are dashes
   on the line of the name over figures beside its number (`ALNTF`), and a number on the first line of a name over the figures on its second (`YKBNK`: `_join_dashes`),
+  and dashes a few points over the figures of the same row (`ALNTF`: `_one_row_of_figures`). Figures a few points above or below the last line of their name
+  are of that name (`_names_under_figures`, `_figures_under_names`, `KLNMA`). Rows the capture left outside the table come back where each figure stands in a column (`_rows_beside`),
   or the same columns set apart again and again (`ZIRAATK` 2022Q4: `_join_repeated_halves`). Joined only when together they fill the columns of the rows beside them.
 - A total that does not hold asks for the missing row: a printed line no form row took, between the right neighbours, with exactly the difference in every
   column and a name like the form's or its number (`fill_gaps`). Figures alone, or a name alone, fill nothing.
