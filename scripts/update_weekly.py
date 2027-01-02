@@ -30,9 +30,9 @@ sys.path.insert(0, str(ROOT))
 
 from src.scrapers.weekly_api_scraper import (          # noqa: E402
     BDDKWeeklyAPIScraper, MONTHLY_TO_WEEKLY_CODE, PRIMARY_WEEKLY_CODES,
-    CATEGORY_NAMES, HEADERS, SUTUN_TO_CURRENCY, URL, columns_for, to_api_date,
+    CATEGORY_NAMES, SUTUN_TO_CURRENCY, columns_for, to_api_date,
 )
-from src.scrapers._http import bddk_verify             # noqa: E402
+from src.scrapers._http import PAUSE, in_parallel       # noqa: E402
 
 DB_PATH = ROOT / "data" / "bddk_data.db"
 CATALOGUE_FILE = ROOT / "scripts" / "_weekly_catalogue.json"
@@ -62,38 +62,31 @@ def _chart_is_live(d: dict) -> bool:
     return bool(d.get("XEkseni"))
 
 
+def _probe_table(cat: int) -> list[tuple[str, str]]:
+    """The charts one table prints today, as (id, name)."""
+    anchor = datetime.today().strftime("%d.%m.%Y")
+    charts: list[tuple[str, str]] = []
+    misses = 0
+    for item in range(1, PROBE_ITEM_LIMIT + 1):
+        cid = f"{cat}.0.{item}"
+        # A request that fails raises: read as "no such chart", it would leave
+        # the chart out of the week without a word.
+        d = BDDKWeeklyAPIScraper.fetch(cid, anchor, 3, "10001")
+        if _chart_is_live(d):
+            misses = 0
+            charts.append((cid, d.get("Baslik", "").split(" (TRY)")[0].strip()))
+        else:
+            misses += 1
+            if misses >= PROBE_MISS_STOP:
+                break
+        time.sleep(PAUSE)
+    return charts
+
+
 def _probe_catalogue() -> dict:
     """Ask BDDK which charts each table prints, today."""
-    import requests
-    catalogue: dict = {}
-    session = requests.Session()
-    session.headers.update(HEADERS)
-    session.verify = bddk_verify()
-    anchor = datetime.today().strftime("%d.%m.%Y")
-    for cat in CATEGORY_NAMES:
-        catalogue[cat] = []
-        misses = 0
-        for item in range(1, PROBE_ITEM_LIMIT + 1):
-            cid = f"{cat}.0.{item}"
-            payload = {"dil": "tr", "tarih": anchor, "id": cid,
-                       "parabirimi": "TRY", "sutun": "3",
-                       "tarafKodu": "10001", "gun": "90"}
-            try:
-                r = session.post(URL, data=payload, timeout=10)
-                live = _chart_is_live(r.json())
-            except Exception:
-                live = False
-            if live:
-                misses = 0
-                d = r.json()
-                name = d.get("Baslik", "").split(" (TRY)")[0].strip()
-                catalogue[cat].append((cid, name))
-            else:
-                misses += 1
-                if misses >= PROBE_MISS_STOP:
-                    break
-            time.sleep(0.2)
-    return catalogue
+    cats = list(CATEGORY_NAMES)
+    return dict(zip(cats, in_parallel(_probe_table, [(c,) for c in cats])))
 
 
 def _ensure_catalogue() -> dict:
@@ -133,17 +126,7 @@ def _latest_week_in_db(scraper) -> str | None:
 
 def _latest_week_on_api(anchor_tarih: str) -> str | None:
     """One probe call to see the newest available Friday on BDDK."""
-    import requests
-    session = requests.Session()
-    session.headers.update(HEADERS)
-    payload = {"dil": "tr", "tarih": anchor_tarih, "id": "1.0.1",
-               "parabirimi": "TRY", "sutun": "3",
-               "tarafKodu": "10001", "gun": "90"}
-    r = session.post(
-        URL,
-        data=payload, timeout=20, verify=bddk_verify(),
-    )
-    xs = r.json().get("XEkseni", [])
+    xs = BDDKWeeklyAPIScraper.fetch("1.0.1", anchor_tarih, 3, "10001").get("XEkseni", [])
     if not xs:
         return None
     d, m, y = xs[-1].split(".")
@@ -197,13 +180,8 @@ def fill(start: date, end: date) -> int:
     try:
         calls = plan_fill(scraper.conn, start, end)
         print(f"Filling {start} to {end}: {len(calls):,} calls", flush=True)
-        t0 = time.time()
-        for n, (tarih, slug, item, taraf, sutun) in enumerate(calls, 1):
-            scraper.fetch_and_store(item, slug, tarih, sutun, taraf)
-            time.sleep(0.5)
-            if n % 250 == 0:
-                print(f"[{n:>5}/{len(calls)}] {(time.time() - t0) / 60:.1f}m  "
-                      f"rows={scraper.stats['rows_inserted']:,}", flush=True)
+        scraper.fetch_all([(item, slug, tarih, sutun, taraf)
+                           for tarih, slug, item, taraf, sutun in calls], report_every=250)
         left = len(plan_fill(scraper.conn, start, end))
         print(f"Fill done. {scraper.stats}  series still incomplete: {left}", flush=True)
         return scraper.stats["errors"]
@@ -221,8 +199,6 @@ def main():
     if args.fill_from:
         fill(args.fill_from, args.fill_to)
         return
-
-    catalogue = _ensure_catalogue()
 
     scraper = BDDKWeeklyAPIScraper(DB_PATH)
     scraper.open()
@@ -245,30 +221,12 @@ def main():
             print("No new week published by BDDK — nothing to scrape.", flush=True)
             return
 
-        all_items = [(cat, cid, name) for cat, items in catalogue.items()
-                     for (cid, name) in items]
-
-        total = (sum(len(columns_for(int(cat))) for cat, _c, _n in all_items)
-                 * len(PRIMARY_WEEKLY_CODES))
-        print(f"Refreshing latest 13 weeks — {total:,} calls "
-              f"({len(all_items)} items × {len(PRIMARY_WEEKLY_CODES)} banks × "
-              f"1-3 sutun)", flush=True)
-
-        done = 0
         t0 = time.time()
-        for (cat, cid, _) in all_items:
-            slug = CATEGORY_NAMES.get(int(cat), f"cat{cat}")
-            for taraf in PRIMARY_WEEKLY_CODES:
-                for sutun in columns_for(int(cat)):
-                    scraper.fetch_and_store(cid, slug, tarih, sutun, taraf)
-                    done += 1
-                    time.sleep(0.5)
-                    if done % 500 == 0:
-                        elapsed = time.time() - t0
-                        eta = elapsed * (total - done) / done
-                        print(f"[{done:>5}/{total}] elapsed={elapsed/60:.1f}m "
-                              f"eta={eta/60:.1f}m  rows={scraper.stats['rows_inserted']:,}",
-                              flush=True)
+        units = [(cid, CATEGORY_NAMES[cat], tarih, sutun, taraf)
+                 for cat, items in _ensure_catalogue().items() for cid, _name in items
+                 for taraf in PRIMARY_WEEKLY_CODES for sutun in columns_for(cat)]
+        print(f"Refreshing latest 13 weeks — {len(units):,} calls", flush=True)
+        scraper.fetch_all(units)
 
         healed = scraper.heal_missing_totals()
         if healed:

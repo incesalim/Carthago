@@ -11,6 +11,7 @@ import pytest
 
 import update_weekly  # on sys.path via pyproject pythonpath
 from scripts import build_api_catalog as catalog
+from src.scrapers import _http
 from src.scrapers import weekly_api_scraper as w
 
 
@@ -106,36 +107,20 @@ def test_zero_charts_of_live_tables_are_not_retired():
     assert update_weekly._chart_is_live(_response("KKM", [0.0] * 12)) is True
 
 
-class _Resp:
-    def __init__(self, body):
-        self._body = body
-
-    def json(self):
-        return self._body
-
-
 def test_the_probe_reads_each_table_and_stops_after_consecutive_misses(monkeypatch):
     calls = []
 
-    def answer(payload):
-        cid = payload["id"]
+    def answer(cid, _anchor, _sutun, _taraf):
         calls.append(cid)
         cat, _, item = cid.split(".")
         if cat == "9":
             # 1-10 are the retired numbering, 11-20 the live one.
-            return _Resp(LIVE if 11 <= int(item) <= 20 else RETIRED)
+            return LIVE if 11 <= int(item) <= 20 else RETIRED
         if cat == "8" and int(item) <= 3:
-            return _Resp(LIVE)
-        return _Resp(UNDEFINED)
+            return LIVE
+        return UNDEFINED
 
-    class _Session:
-        headers = {}
-
-        def post(self, url, data=None, timeout=None):
-            return answer(data)
-
-    import requests
-    monkeypatch.setattr(requests, "Session", _Session)
+    monkeypatch.setattr(w.BDDKWeeklyAPIScraper, "fetch", staticmethod(answer))
     monkeypatch.setattr(update_weekly.time, "sleep", lambda s: None)
     monkeypatch.setattr(update_weekly, "PROBE_ITEM_LIMIT", 400)
     monkeypatch.setattr(update_weekly, "CATEGORY_NAMES", {8: "eight", 9: "nine"})
@@ -183,7 +168,7 @@ def test_a_complete_cache_is_not_reprobed(monkeypatch, tmp_path):
 def _scraper_with(db_path, responses):
     s = w.BDDKWeeklyAPIScraper(db_path)
     s.open()
-    s._fetch = lambda chart_id, tarih, sutun, taraf_weekly: responses[(chart_id, sutun, taraf_weekly)]
+    s.fetch = lambda chart_id, tarih, sutun, taraf_weekly: responses[(chart_id, sutun, taraf_weekly)]
     return s
 
 
@@ -210,4 +195,44 @@ def test_backfill_counts_the_columns_each_table_prints(tmp_path):
                dt.date(2026, 11, 20), dt.date(2026, 11, 20), bank_codes_weekly=["10001"])
     assert seen == [("8.0.1", 1, "10001"), ("8.0.1", 2, "10001"), ("8.0.1", 3, "10001"),
                     ("9.0.17", 3, "10001")]
+    s.close()
+
+
+# --- four at a time ------------------------------------------------------------
+
+
+def _units(n):
+    return [(f"1.0.{i}", "krediler", "27.11.2026", 3, "10001") for i in range(1, n + 1)]
+
+
+def test_fetch_all_stores_every_series_and_asks_a_failed_one_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(_http, "PAUSE", 0)
+    asked = []
+
+    def fetch(chart_id, _tarih, _sutun, _taraf):
+        asked.append(chart_id)
+        if chart_id == "1.0.3" and asked.count(chart_id) == 1:
+            raise TimeoutError("slow")
+        return {"Baslik": f"{chart_id} (TRY)", "XEkseni": ["20.11.2026"], "YEkseni": [float(chart_id[4:])]}
+
+    s = w.BDDKWeeklyAPIScraper(tmp_path / "w.db")
+    s.open()
+    s.fetch = fetch
+    s.fetch_all(_units(9))
+    rows = dict(s.conn.execute("SELECT item_id, value FROM weekly_series"))
+    assert rows == {f"1.0.{i}": float(i) for i in range(1, 10)}
+    assert asked.count("1.0.3") == 2 and len(asked) == 10
+    s.close()
+
+
+def test_fetch_all_raises_when_a_series_stays_out(tmp_path, monkeypatch):
+    monkeypatch.setattr(_http, "PAUSE", 0)
+    s = w.BDDKWeeklyAPIScraper(tmp_path / "w.db")
+    s.open()
+
+    def fetch(*_):
+        raise TimeoutError("down")
+    s.fetch = fetch
+    with pytest.raises(RuntimeError, match="2 series"):
+        s.fetch_all(_units(2))
     s.close()

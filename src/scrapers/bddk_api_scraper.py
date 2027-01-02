@@ -14,7 +14,7 @@ import time
 # Add parent directory to path
 sys.path.append(str(Path(__file__).parent.parent))
 
-from src.scrapers._http import bddk_verify  # noqa: E402
+from src.scrapers._http import bddk_verify, in_parallel, worker_session  # noqa: E402
 
 # Constants
 BDDK_API_URL = "https://www.bddk.org.tr/BultenAylik/tr/Home/BasitRaporGetir"
@@ -62,7 +62,8 @@ class BDDKAPIScraper:
         """
         Fetch data from BDDK API
 
-        Returns: dict with JSON response or None if failed
+        Returns: dict with JSON response, or None when BDDK answers without rows.
+        Raises when BDDK does not answer.
         """
         payload = {
             "tabloNo": str(table_no),
@@ -76,8 +77,8 @@ class BDDKAPIScraper:
         # exponential backoff. A single blip used to abort the whole monthly run.
         for attempt in range(3):
             try:
-                resp = requests.post(BDDK_API_URL, headers=HEADERS, data=payload,
-                                     timeout=30, verify=bddk_verify())
+                resp = worker_session().post(BDDK_API_URL, headers=HEADERS, data=payload,
+                                             timeout=30, verify=bddk_verify())
                 resp.raise_for_status()
                 data = resp.json()
                 if "Json" in data and data["Json"].get("data", {}).get("rows"):
@@ -97,11 +98,9 @@ class BDDKAPIScraper:
                           f"retrying in {wait}s")
                     time.sleep(wait)
                     continue
-                print(f"Error fetching T{table_no} {year}-{month:02d} {bank_type_code}: {e}")
-                return None
-            except Exception as e:  # JSON/parse errors — not retryable
-                print(f"Error fetching T{table_no} {year}-{month:02d} {bank_type_code}: {e}")
-                return None
+                # Raised, not read as "no rows": a month stored without one table
+                # counts as loaded, and no later run would ask for it again.
+                raise
         return None
 
     def save_raw_response(self, table_no, year, month, currency, bank_type_code,
@@ -439,54 +438,35 @@ class BDDKAPIScraper:
             bank_types = BANK_TYPES
 
         total_downloaded = 0
+        units = [(table_no, year, month, currency, bank_type["code"])
+                 for table_no in tables for currency in currencies for bank_type in bank_types]
+        names = {b["code"]: b["name"] for b in bank_types}
+        started_at = datetime.now().isoformat()
 
-        for table_no in tables:
-            for currency in currencies:
-                for bank_type in bank_types:
-                    started_at = datetime.now().isoformat()
+        # All of it first: a fetch that fails must leave nothing of the month stored.
+        responses = list(in_parallel(self.fetch_table_data, units))
+        for unit, response_data in zip(units, responses):
+            table_no, _year, _month, currency, code = unit
+            # Handle Turkish characters in console output
+            bank_name = names[code].encode('ascii', 'replace').decode('ascii')
+            print(f"T{table_no:2d} {year}-{month:02d} {currency} {bank_name:25s}...", end=" ")
 
-                    # Handle Turkish characters in console output
-                    bank_name = bank_type['name'].encode('ascii', 'replace').decode('ascii')
-                    print(f"Downloading T{table_no:2d} {year}-{month:02d} {currency} {bank_name:25s}...", end=" ")
+            if response_data:
+                self.save_raw_response(table_no, year, month, currency, code, names[code], response_data)
+                rows_saved = self.parse_and_save_table(
+                    table_no, year, month, currency, code, response_data
+                )
+                self.log_download(table_no, year, month, currency, code,
+                                  "success", rows_saved, None, started_at)
+                print(f"OK {rows_saved} rows")
+                total_downloaded += rows_saved
+            else:
+                self.log_download(table_no, year, month, currency, code,
+                                  "failed", 0, "No data returned", started_at)
+                print("ERR No data")
 
-                    # Fetch data
-                    response_data = self.fetch_table_data(
-                        table_no, year, month, currency, bank_type["code"]
-                    )
-
-                    if response_data:
-                        # Save raw response
-                        self.save_raw_response(
-                            table_no, year, month, currency,
-                            bank_type["code"], bank_type["name"], response_data
-                        )
-
-                        # Parse and save to appropriate table
-                        rows_saved = self.parse_and_save_table(
-                            table_no, year, month, currency, bank_type["code"], response_data
-                        )
-
-                        # Log success
-                        self.log_download(
-                            table_no, year, month, currency, bank_type["code"],
-                            "success", rows_saved, None, started_at
-                        )
-
-                        print(f"OK {rows_saved} rows")
-                        total_downloaded += rows_saved
-                    else:
-                        # Log failure
-                        self.log_download(
-                            table_no, year, month, currency, bank_type["code"],
-                            "failed", 0, "No data returned", started_at
-                        )
-                        print("ERR No data")
-
-                    # Commit after each table/bank type to avoid losing data
-                    self.conn.commit()
-
-                    # Small delay to be nice to the server
-                    time.sleep(0.5)
+            # Commit after each table/bank type to avoid losing data
+            self.conn.commit()
 
         return total_downloaded
 

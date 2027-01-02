@@ -59,7 +59,7 @@ def _payload(dates: list[str], values: list[float]) -> dict:
 def _weekly(tmp_path, monkeypatch, payload):
     s = BDDKWeeklyAPIScraper(tmp_path / "w.db")
     s.open()
-    monkeypatch.setattr(s, "_fetch", lambda *a, **k: payload)
+    monkeypatch.setattr(s, "fetch", lambda *a, **k: payload)
     return s
 
 
@@ -101,7 +101,7 @@ def test_weekly_revision_still_writes_only_the_revised_row(tmp_path, monkeypatch
     _backdate_weekly(s.conn)
 
     monkeypatch.setattr(
-        s, "_fetch",
+        s, "fetch",
         lambda *a, **k: _payload(["09.01.2026", "16.01.2026"], [100.5, 999.0]))
     assert s.fetch_and_store("1.0.1", "krediler", "16.01.2026", 1, "10001") == 1
 
@@ -121,7 +121,7 @@ def test_weekly_new_week_writes(tmp_path, monkeypatch):
     _backdate_weekly(s.conn)
 
     monkeypatch.setattr(
-        s, "_fetch",
+        s, "fetch",
         lambda *a, **k: _payload(
             ["09.01.2026", "16.01.2026", "23.01.2026"], [100.5, 200.5, 300.5]))
     assert s.fetch_and_store("1.0.1", "krediler", "16.01.2026", 1, "10001") == 1

@@ -61,9 +61,8 @@ jobs:
   refresh:
     name: BDDK bulletins → SQLite → D1
     runs-on: ubuntu-latest
-    # 90, not the 60 it carried until 2026-11-27. A Friday run that actually
-    # scrapes measured 35–39 minutes at 2,232 calls; tables 8 and 9 of the
-    # weekly bulletin add ~870 (weekly_api_scraper.CATEGORY_NAMES), so ~50.
+    # Room to spare since 2027-01: the weekly scrape (some 3,080 calls) took about
+    # 45 minutes one call at a time and now runs four at a time (_http.WORKERS).
     # A job killed at the timeout pushes nothing and uploads no snapshot.
     timeout-minutes: 90
     env:
