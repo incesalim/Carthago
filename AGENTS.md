@@ -9,7 +9,6 @@ because GitHub's own schedule runs hours late; the work itself is still an Actio
 
 **Orientation:** [docs/SYSTEM_MAP.md](docs/SYSTEM_MAP.md) for the one-page mental
 model (data flow, domain catalog, script lifecycle) →
-[README.md](README.md) for the layout →
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the stack →
 [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md) for what is actually in the
 database right now → [docs/OPERATIONS.md](docs/OPERATIONS.md) for how to run it.

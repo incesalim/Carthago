@@ -2,7 +2,7 @@
 
 Canonical documentation for the BDDK banking-data pipeline + dashboard.
 
-**Reading order:** [README.md](../README.md) → [ARCHITECTURE.md](ARCHITECTURE.md)
+**Reading order:** [SYSTEM_MAP.md](SYSTEM_MAP.md) → [ARCHITECTURE.md](ARCHITECTURE.md)
 → [PROJECT_STATE.md](PROJECT_STATE.md) → [OPERATIONS.md](OPERATIONS.md).
 Metric definitions live in [METRICS.md](METRICS.md).
 
