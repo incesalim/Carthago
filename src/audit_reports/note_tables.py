@@ -34,7 +34,7 @@ from src.audit_reports.note_table_grid import load_grids, subject_of, weights_so
 from src.audit_reports.note_table_headers import MON, attrs, bare, low, sim, toks
 from src.audit_reports.statement_tables import read_statements
 
-READER_VERSION = "note-tables-16"
+READER_VERSION = "note-tables-17"
 CATALOGUE = Path(__file__).with_name("note_table_catalogue.json")
 _BOTH = ("cari", "onceki")
 PARTICIPATION_BANKS = frozenset("ALBRK KUVEYT TFKB ZIRAATK VAKIFK EMLAK HAYATK TOMK DUNYAK ADILK".split())
@@ -934,12 +934,19 @@ def _parts(B: dict, rows: list[dict], pairs: list[tuple[int, int]]) -> list[tupl
     return sorted(at.items())
 
 
-def _by_number(form: list, rows: list[dict], pairs: list[tuple[int, int]], anchors: tuple = ()) -> list[tuple[int, int]]:
+def _by_number(form: list, rows: list[dict], pairs: list[tuple[int, int]], anchors: tuple = (), added: set[int] | tuple = ()) -> list[tuple[int, int]]:
     """Rows whose names stand around their figures, by the number the bank prints beside them (the funding ratio of GARAN).
 
     Five rows whose names are beyond doubt must carry rising numbers; between two of them that are as many numbers
-    apart as form rows, each number is that form row's.
+    apart as form rows, each number is that form row's. Rows only some banks print (`added`) count
+    where they are found, or where the numbers only then fit.
     """
+    if added:
+        found = {a for a, _ in pairs} | {a for _, a in anchors}
+        kept = [a for a, (no, _) in enumerate(form) if a in found or no not in added]
+        place = {a: k for k, a in enumerate(kept)}
+        short = _by_number([form[a] for a in kept], rows, [(place[a], b) for a, b in pairs], tuple((n, place[a]) for n, a in anchors))
+        return max(_by_number(form, rows, pairs, anchors), [(kept[k], b) for k, b in short], key=len)
     sure = {(rows[b]["number"], a) for a, b in pairs if rows[b].get("number") and rows[b]["cells"] and max(_alike(form[a][1], re.sub(r"^\W*\d+\s+", "", v)) for v in rows[b]["variants"]) >= 0.9}
     sure = sorted(sure | set(anchors))
     if len(sure) < 5 or any(n == m or a >= c for (n, a), (m, c) in zip(sure, sure[1:])):
@@ -1115,7 +1122,7 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                     start = pairs[-1][1] + 1
                     aligned = pairs
                     pairs = _down_to_total(B["rows"], rows, rescue(B["rows"], rows, pairs))
-                    pairs = _by_number(B["rows"], rows, _parts(B, rows, _under_heading(B, pairs)))
+                    pairs = _by_number(B["rows"], rows, _parts(B, rows, _under_heading(B, pairs)), (), B.get("added", ()))
                     apart = _elsewhere(B, rows, pairs, like)
                     s += 0.9 * (apart + (sum(like[a][b] >= 0.9 and a not in dict(aligned) for a, b in pairs) if size <= 20 else 0))
                     if s / size < least or not any(rows[b]["cells"] for _, b in pairs):
@@ -1241,7 +1248,7 @@ def _go_on(B: dict, x: dict, G: list[dict], used: set) -> None:
         rows = [r for r in rows if r["grid"] in near[:n]]
         score, pairs = reach[n - 1]
         numbered = {(number, a) for a, (k, q) in at.items() if (number := G[k]["rows"][q].get("number")) and _alike(form[a][1], re.sub(r"^\W*\d+\s+", "", G[k]["rows"][q]["label"])) >= 0.9}
-        pairs = [(a - lo, b) for a, b in _by_number(form, rows, [(a + lo, b) for a, b in pairs], tuple(numbered)) if lo <= a < hi]
+        pairs = [(a - lo, b) for a, b in _by_number(form, rows, [(a + lo, b) for a, b in pairs], tuple(numbered), B.get("added", ())) if lo <= a < hi]
         filled = [b for _, b in pairs if rows[b]["cells"]]
         if score < 2.4 or len(filled) < 3:
             continue
@@ -1481,6 +1488,7 @@ OTHER_NAMES = [
     ({"ek-taahhut"}, "Kullandırma garantili kredi tahsis taahhütleri", re.compile(r"garantili kredi tahsis")),
     ({"ek-taahhut"}, "Kredi kartları harcama limiti taahhütleri", re.compile(r"^kredi kart\w* harcama")),
     ({"ek-577"}, "Brüt 1 yıldan az", re.compile(r"^1 yila kadar")),
+    ({"form-06"}, "Perakende Alacaklar", re.compile(r"^sarta bagli olan ve olmayan perakende$")),
     ({"form-10"}, "Net Nazım Hesap Pozisyonu", re.compile(r"^net bilanco disi pozisyon")),
     ({"form-10"}, "Döviz Tevdiat Hesabı", re.compile(rf"^(diger )?{_FUNDS}")),
     ({"form-19", "form-23"}, "Diğer Mevduat", re.compile(rf"^(diger )?{_FUNDS}")),

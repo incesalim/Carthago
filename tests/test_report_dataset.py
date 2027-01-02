@@ -483,3 +483,15 @@ def test_a_new_run_says_what_it_reads_otherwise(tmp_path):
 
 def test_another_name_of_a_statement_row():
     assert M._name("5.1 Kredi Müşterilerinin Fonu") == M._name("5.1.Müstakrizlerin Fonları")  # ICBCT 2026Q3
+
+
+def test_the_ratio_does_not_stay_in_the_row_of_its_heading():
+    """ "Kaldıraç oranı" over "15 Kaldıraç oranı (%)": one report in ten had the leverage ratio in the heading's row."""
+    from src.audit_reports.note_table_dataset import _heading_of_the_same_name
+
+    T = [{"rows": [(1, "Toplam risk tutarı"), (2, "Kaldıraç oranı"), (3, "Kaldıraç oranı")]}]
+    alone = {"cells": {(1, 1): 9.0, (2, 1): 14.89}, "source": {(1, 1): (5, 1), (2, 1): (5, 2)}, "labels": {2: "15 Kaldıraç oranı (%)"}}
+    both = {"cells": {(2, 1): 0.0, (3, 1): 5.32}, "source": {(2, 1): (5, 1), (3, 1): (5, 2)}, "labels": {2: "Kaldıraç oranı", 3: "15 Kaldıraç"}}
+    for r, cells, label in ((alone, {(1, 1): 9.0, (3, 1): 14.89}, "15 Kaldıraç oranı (%)"), (both, {(3, 1): 5.32}, "15 Kaldıraç")):
+        _heading_of_the_same_name(T, {0: r})
+        assert r["cells"] == cells and r["source"].keys() == cells.keys() and r["labels"] == {3: label}

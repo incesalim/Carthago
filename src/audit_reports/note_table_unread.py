@@ -86,7 +86,7 @@ def _in_brackets(text: str) -> tuple[str, list[str]]:
 
 
 def _sections(lines: list[tuple[int, str]]) -> list[tuple[int, list[str]]]:
-    """(page, lines) from each title to the next. A line with "Bulunmamaktadır." alone under it is a title without a number too, and nothing follows that word."""
+    """(page, lines) from each title to the next. A line with "Bulunmamaktadır." alone under it, or at its own end, is a title without a number too, and nothing follows that word."""
     bare = [len(_NONE.sub("", x := low(re.sub(r"\([^()]*\)?", " ", text or "")))) < 12 and bool(_NONE.search(x)) for _, text in lines]
     out: list[tuple[int, list[str]]] = []
     for k, (page, text) in enumerate(lines):
@@ -95,7 +95,8 @@ def _sections(lines: list[tuple[int, str]]) -> list[tuple[int, list[str]]]:
         if not new and not bare[k]:
             goes_on = len(out[-1][1]) == 1 and NUMBERED_TITLE.match(out[-1][1][0])  # the second line of a long title
             closed = k > 0 and bare[k - 1] and not re.match(r"\s*\(|[^()]*\)", text)
-            new = bool(NUMBERED_TITLE.match(text)) or closed or (k + 1 < len(lines) and bare[k + 1] and not goes_on)
+            whole = re.search(r"[^\W\d_]{4,}[^:]*:\s*(?:bulunmamaktadir|yoktur)\W*$", low(text)) is not None  # "İştirak … bilgiler: Bulunmamaktadır." (AKBNK)
+            new = bool(NUMBERED_TITLE.match(text)) or closed or whole or (k + 1 < len(lines) and bare[k + 1] and not goes_on)
         if new:
             out.append((page, []))
         out[-1][1].append(text)

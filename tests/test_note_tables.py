@@ -901,6 +901,16 @@ def test_a_piece_of_a_name_over_a_block_is_no_heading(edges, kept):
     assert (below["headers"][1]["cols"][1]["weight"] == "0") is kept
 
 
+@pytest.mark.parametrize("over, edges, kept", [("işlemleri", [475, 548], True), ("Nakdi", [420, 548], False), ("Türk Parası", [475, 548], False)])
+def test_a_heading_among_the_rows_does_not_end_the_periods(over, edges, kept):
+    """FIBA 2020Q2, leverage: "Menkul kıymet veya emtia teminatlı finansman işlemleri" ends over the first column, and the two periods of
+    the rows below it were exchanged: the form has the prior one first."""
+    top, below = grid(["Cari Dönem", "Önceki Dönem"], [("Varlıklar", [1.0, 2.0])], TITLE), grid([over, ""], [("Risk tutarı", [3.0, 4.0])], TITLE)
+    top["edges"], below["edges"], below["titled"] = [475, 548], edges, False
+    grids._carry_headers([top, below])
+    assert ([c["period"] for _, c in sorted(below["headers"][1]["cols"].items())] == ["cari", "onceki"]) is kept
+
+
 def test_a_lost_heading_is_taken_from_the_copy_of_the_prior_period():
     """EMLAK: five lines of a row's name stand between the risk weights and the figures of the current period."""
     rows = [(f"{k}. sınıf alacaklar", [1.0] * 4) for k in range(1, 7)]

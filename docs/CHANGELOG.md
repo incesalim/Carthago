@@ -56,7 +56,30 @@ The check for missing notes asks a bank's other reports, so a note that was read
 - Also read: loans by class of `TSKB` whose column of dashes is printed higher than its rows (`_lifted_dashes`), securities and derivatives of `ICBCT`, dividends of `VAKBN`, premiums of `TAKAS`, non-cash loans of `ANADOLU`.
 - "Bulunmamaktadır" is understood under three more titles (`form-63`, `form-66`, `ek-121`).
 - Typed from the page: earnings per share of `AKBNK` 2020Q4 and 2026Q3 (printed on the line of another row), two interest notes of `ICBCT` ("2.293" for 2,293), and rows of dashes with garbled names.
-- Output version `note-tables-16`.
+- **The tables `FIBA` prints as photographs** (`pictured_tables.py`, `read_pictured_tables.py`, `pictured_tables.json`): 292 pictures in 31 reports whose other pages have text, unread until now.
+  Tesseract reads every figure seven times at different widths and sharpness; a figure counts when six readings agree, every other one was looked at on the page, and in a blurred picture all of them
+  were, because there the readings can agree on a wrong digit. The kept file holds the result for the reports so far. A new quarter's pictures are read in the run itself, where a figure in doubt stays
+  empty and a blurred picture is left out. The sums and the other checks of each note apply as everywhere.
+- **Each bank's prior-period columns were set against its earlier reports**, which no check had done for `FIBA`, and every kind of difference was looked up on the page. Four faults of reading came out, all in
+  tables whose sums had been in doubt: commas printed as words of their own were lost (interest rates, liquidity and leverage ratios a hundred times too high in about twelve reports), columns of "--" were set
+  aside as sideways text, pieces of ruled or blurred lines were read as dashes, and the own funds of the year-end reports stood one row too low.
+- **The rules of a page tell which lines are one row** (`_between_rules`): where a table has a rule under each row, the name's lines and the figures between two rules are one row, wherever the figures stand in the cell.
+  It settled rows of `GARAN` that held the figures of the row above (remaining maturities, sources of the differences with the capital calculation, 2025Q4), and brought back rows and whole tables that the
+  page capture had left out (`KUVEYT` 2023Q2 credit risk by weight, 50 figures before, 180 now) and the figures printed across merged columns in the funding table. In `TFKB` 2021Q4 the
+  rows' own numbers had been stored as a risk weight, and a row was missing. Tried on 79 reports of 25 other banks: over 700 more figures, and every figure that went away was
+  looked up on its page; on 66 further reports of 37 banks over 200 more, and nothing lost.
+- From a second look at `FIBA`, quarter against quarter: seven rows of the risk weight tables that had lost their figures or held one dash (`_join_first_lines`), the leverage table's two periods exchanged
+  in four consolidated reports of 2020 and 2021 (`_only_a_row_over_it`), pieces of dotted rules that the text of three reports gives as dashes (`_less_rule_pieces`), and the row of securitisation
+  positions, which only `FIBA` prints in the two risk weight tables (added as row 1648, so their columns add up now). Three photographed tables with unreadable names typed from the page.
+- From a list of the tables nearly every `FIBA` report has and a few lack: the two columns of 50% (plain and secured by property) in 22 risk weight tables (`_two_weights_of_fifty`), the counterparty and
+  collateral tables of nine reports whose empty cells are ".." in the text of the page (`_dashes_read_as_dots`), the 2021Q2 capital table one row off (`_less_rule_pieces`), and some fifteen tables typed from
+  the page. Guarantee letters in TL and in foreign currency (`FIBA`, `GARAN`) and the undivided legal reserve (`FIBA`, `SKBNK`) have rows of their own (1649 to 1651).
+- A figure printed against its name ("toplamı)59.813.332") stands in its column again (`_figures_off_names`, one word in every thirty reports or so), and the same column names printed under two periods split
+  in the middle when a period's name stands nearer to the other period's first column (`_complete_periods`; `FIBA` valuation adjustments, `ING` deferred tax).
+- A table that goes on over the page with other columns takes its headings by where the columns stand, no longer by their number (`_carry_headers`, `GARAN` 2026Q3 funding table).
+- **The leverage ratio is in one row in every report** (`form-22` row 623): one report in ten had it in the row of the heading above, where the analyst base does not look.
+- Also: the equity table of `VAKBN` 2021Q2, which the second publish had lost; notes that end in "Bulunmamaktadır" on the line of their title (23); 17 one-row notes and 6 liquidity and funding tables typed from the page.
+- Output version `note-tables-17` (`note-tables-16` without this and the photographs).
 
 ### 2027-01-02 — /ownership rebuilt
 

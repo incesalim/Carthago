@@ -393,6 +393,18 @@ def test_a_row_number_printed_again_in_the_prior_table_moves_nothing():
     assert N._by_number(form, rows[:6], [p for p in pairs if p[0] != 2]) == pairs
 
 
+def test_a_row_only_some_banks_print_does_not_count_where_it_is_missing():
+    """SKBNK 2021Q4, row 13 "Teminatlımenkulkıymetler": FIBA alone prints "Menkul kıymetleştirme pozisyonları" after it."""
+    names = ["Merkezi yönetimler", "Bölgesel yönetimler", "İdari birimler", "Kurumsal alacaklar", "İpotek teminatlı menkul", "Menkul kıymetleştirme", "Kısa vadeli alacaklar", "Diğer alacaklar"]
+    form = [(k, name) for k, name in enumerate(names)]
+    printed = [n for n in names if n != "Menkul kıymetleştirme"]
+    rows = [dict(label=f"{k + 1} {n}", cells=[1.0, 2.0], number=k + 1, variants=(n,)) for k, n in enumerate(printed)]
+    rows[4]["variants"] = ("Teminatlımenkul",)
+    pairs = [(0, 0), (1, 1), (2, 2), (3, 3), (6, 5), (7, 6)]
+    assert N._by_number(form, rows, pairs) == pairs
+    assert N._by_number(form, rows, pairs, (), {5}) == sorted([*pairs, (4, 4)])
+
+
 def test_a_row_number_on_the_first_line_of_a_name_joins_the_figures_under_it():
     """YKBNK 2025Q2, net stable funding: "18" stands between the two lines of its name and was read as a figure of the first."""
     first = dict(label="Teminatı birinci kalite likit varlık olan, kredi", cells=[18.0, None, None, None, None, None], header=1, number=None)
@@ -495,6 +507,78 @@ def test_the_words_tell_two_periods_apart_when_the_bank_prints_one_date_twice():
 
     assert periods(("Cari Dönem", "31 Aralık 2019"), ("Önceki Dönem", "31 Aralık 2019")) == ["cari", "onceki"]
     assert periods(("Cari Dönem", "31 Aralık 2020"), ("Önceki Dönem", "31 Aralık 2019")) == ["cari", "onceki"]
+
+
+def test_the_rules_of_a_page_tell_which_lines_are_one_row():
+    """FIBA 2023Q4: the figures stand at the foot of their cell, as near to the next name as to their own, and the own
+    funds slid by a row. GARAN 2025Q4: in the middle of a name of two lines, whose second line went to the next row."""
+    rows, rules = [(0.0, "Cari Dönem", {}, None)], [7.0]
+    for k in range(1, 7):
+        rows += [(20.0 * k, f"{k}. satır", {}, 1), (20.0 * k + 9.5, "", {0: 7.0 * k, 1: "-"}, 1)]
+        rules.append(20.0 * k + 18)
+    rows += [(140.0, "Uzun bir adın ilk satırı", {}, 1), (145.0, "", {0: 5.0, 1: 6.0}, 1), (150.0, "ve ikincisi", {}, 1), (170.0, "Dipnot", {}, 1)]
+    rules.append(165.0)
+    lines, words, cells, y = _page(rows)
+    lines[3] = (*lines[3][:2], None, None)  # the capture left the first row out of its table
+    cells[1, 3] = [(None, *c[1:]) for c in cells[1, 3]]
+    blocks = G._between_rules(lines, words, cells, 1, y, [(1, 4, 16, 2)], lambda: rules)
+    assert blocks == [(1, 3, 16, 2)] and lines[3][2] == 1 and [c[0] for c in cells[1, 3]] == [0, 1]
+    assert [lines[ln][0] for ln in sorted(lines)] == [
+        "Cari Dönem", *(f"{k}. satır {7 * k} -" for k in range(1, 7)), "Uzun bir adın ilk satırı ve ikincisi 5 6", "Dipnot",
+    ]
+    assert all(len(cells[1, ln]) == 2 for ln in sorted(lines)[1:-1])
+    for other in ([7.0, 165.0], [7.0, *(20.0 * k + 18 for k in (2, 4, 6)), 165.0]):  # rules round the table, or under every second row
+        lines, words, cells, y = _page(rows)
+        G._between_rules(lines, words, cells, 1, y, [(1, 2, 16, 2)], lambda other=other: other)
+        assert len(lines) == len(rows)
+    # FIBA 2023Q3: a dash in the last column beside the name, the figure of the first one at the foot of the cell
+    beside = [(h, name, {**cells, 1: "-"} if name and h % 20 == 0 and h < 140 else {0: 7.0} if not name and h < 140 else cells, block) for h, name, cells, block in rows]
+    lines, words, cells, y = _page(beside)
+    G._between_rules(lines, words, cells, 1, y, [(1, 2, 16, 2)], lambda: rules)
+    assert [lines[ln][0] for ln in sorted(lines)][1:3] == ["1. satır 7 -", "2. satır 7 -"]
+    # TFKB 2021Q4: "% 99" is two words, and stands in the list of figures twice; the density went into the name
+    lines, words, cells, y = _page(rows)
+    for ln in [ln for ln in lines if len(cells.get((1, ln), ())) == 2]:
+        x1 = words[ln][-1][1] + 30
+        words[ln] += [(x1 - 20, x1 - 16, "%"), (x1 - 8, x1, "99")]
+        cells[1, ln] += [(2, x1 - 20, x1, "% 99"), (2, x1 - 8, x1, 99.0)]
+        lines[ln] = (*lines[ln][:3], 7)
+    for ln in (4, 6):  # the number of the row in a column of its own, in some rows only
+        cells[1, ln] = [(5, words[ln][0][0], words[ln][0][1], float(ln // 2)), *cells.get((1, ln), ())]
+    G._between_rules(lines, words, cells, 1, y, [(1, 2, 16, 3)], lambda: rules)
+    assert lines[3][1] == "1. satır" and [c[3] for c in cells[1, 3] if G._is_number(c[3])] == [7.0, 99.0]
+    assert all(c[0] != 5 for c in cells[1, 5]) and sum(c[0] is None for c in cells[1, 5]) == 1
+    assert lines[3][3] is None  # the capture's number of the row held the heading above it too (TSKB)
+
+
+def test_a_dash_on_the_first_line_of_a_name_goes_with_the_figures_on_its_second():
+    """FIBA 2025Q2, risk weights: the 75% column stands a few points higher, and seven rows were lost or held their dash alone."""
+    def row(label, *cells):
+        return dict(label=label, cells=[None if c is None else float(c) for c in cells] if cells else None, header=1)
+
+    one, rest = [None] * 6, [0, 0, 0, 0]
+    rows = [
+        row("4 Kurumsal alacaklar", 5, *rest, 5, 0),
+        row("5 Uluslararası teşkilatlardan alacaklar", *one[:5], 0, None),
+        row("6 Bankalardan ve aracı kurumlardan", *[0] * 7),  # the dashes of row 5 stand on this line
+        row("alacaklar", 0, 7, 0, 0, 0, None, 7),
+        row("9 İkamet amaçlı gayrimenkul ipoteği ile", *one[:5], 0, None),
+        row("teminatlandırılan alacaklar", 0, 0, 3, 0, 0, None, 3),
+        row("11 Tahsili gecikmiş alacaklar", *[0] * 7),
+        row("Toplam", 5, 7, 3, 0, 0, 5, 20),
+        row("13 Hisse senedi yatırımları", *[1] * 7),
+    ]
+    G._join_first_lines(rows)
+    assert [(r["label"][:12], r["cells"]) for r in rows] == [
+        ("4 Kurumsal a", [5, 0, 0, 0, 0, 5, 0]), ("5 Uluslarara", [0] * 7), ("6 Bankalarda", [0, 7, 0, 0, 0, 0, 7]),
+        ("9 İkamet ama", [0, 0, 3, 0, 0, 0, 3]), ("11 Tahsili g", [0] * 7), ("Toplam", [5, 7, 3, 0, 0, 5, 20]), ("13 Hisse sen", [1] * 7),
+    ]  # fmt: skip
+    assert rows[2]["label"].endswith("kurumlardan alacaklar")
+    few = [row("Birinci satır burada", None, 0), row("ikinci satır", 4, None)]
+    G._join_first_lines(few)
+    assert len(few) == 2  # a small table
+    assert G._NUMBERS_BESIDE.sub("", "10 11 12 13 14 Tahsili gecikmiş alacaklar") == "Tahsili gecikmiş alacaklar"
+    assert G._NUMBERS_BESIDE.sub("", "31 12 2025 Bakiyesi") == "31 12 2025 Bakiyesi"
 
 
 def test_a_note_under_the_table_does_not_end_its_subject():
@@ -616,6 +700,18 @@ def test_a_column_of_dashes_printed_higher_than_its_rows():
     assert G._lifted_dashes(lines, words, cells, 1, y) == []  # four rows are no way of printing
 
 
+def test_dashes_of_a_column_the_table_has_stay_in_their_rows():
+    """VAKBN 2021Q2 consolidated: the equity table lost its rows to the dashes of a column other rows fill with figures."""
+    rows = []
+    for k in range(6):
+        rows += [(15.0 * k, "", {1: "-"}, 1), (15.0 * k + 4, f"Satır {k}", {0: 10.0 + k, 2: 3.0, 3: "-"}, 1)]
+    full = [(100.0 + 10 * k, f"Bakiye {k}", {0: 1.0, 1: 2.0, 2: 3.0, 3: 4.0}, 1) for k in range(3)]
+    lines, words, cells, y = _page([*rows, *full])
+    assert G._lifted_dashes(lines, words, cells, 1, y) == [] and lines[2][0] == "Satır 0 10 3 -"
+    lines, words, cells, y = _page([*rows, *full[:2]])  # two rows against six are no column of its own
+    assert G._lifted_dashes(lines, words, cells, 1, y) == [2, 4, 6, 8, 10, 12]
+
+
 def test_rates_of_interest_are_no_amounts():
     """ALNTF 2023Q1: the prior rates of interest were stored as the fair values of the same balance sheet names."""
     pairs = [(0, 0), (1, 1), (2, 2)]
@@ -694,3 +790,28 @@ def test_the_period_of_two_columns_is_the_last_one_named_above():
     heads = {1: dict(cols={}, period=None, text="Önceki Dönem")}
     G._stage_columns(heads, 2, "onceki")
     assert N._is_titled("form-33-onceki", "", [], heads[1]["text"])
+
+
+def test_the_marked_one_of_two_weights_of_fifty_is_the_secured_one():
+    """FIBA 2020-2023: "50%  %50(*)", and under the table "(*) Gayrimenkul İpoteğiyle Teminatlandırılanlar"."""
+    def weights(*names):
+        cols = {k: G.attrs(n) for k, n in enumerate(names)}
+        G._two_weights_of_fifty(cols)
+        return [cols[k]["weight"] for k in cols]
+
+    assert weights("%35(*)", "50%", "%50(*)", "75%") == ["35", "50", "50i", "75"]
+    assert weights("50%", "%50", "75%") == ["50", "50", "75"]  # nothing tells them apart
+
+
+def test_the_same_names_under_two_periods_split_in_the_middle():
+    """FIBA 2020Q4: "Cari Dönem" and "Önceki Dönem" over four columns, the second name nearer to the second column than the first."""
+    def periods(*names):
+        cols = {k: G.attrs(n) for k, n in enumerate(names)}
+        G._complete_periods(cols, list(cols))
+        return [c["period"] for c in cols.values()]
+
+    asked, weighted = "Risk tutarı (Kredi riski azaltımı teknikleri kullanımı sonrası)", "Risk ağırlıklı tutarlar"
+    printed = (f"Cari Dönem {asked}", f"Önceki Dönem {weighted}", f"Önceki Dönem {asked}", f"Önceki Dönem {weighted}")
+    assert periods(*printed) == ["cari", "cari", "onceki", "onceki"]
+    assert periods("Cari Dönem Kredi değerleme ayarlamaları", *printed) == ["cari", "cari", "cari", "onceki", "onceki"]  # the numbers of the rows
+    assert periods("Cari Dönem Alış", "Önceki Dönem Satış", "Önceki Dönem Vade", "Önceki Dönem Satış") == ["cari", "onceki", "onceki", "onceki"]
