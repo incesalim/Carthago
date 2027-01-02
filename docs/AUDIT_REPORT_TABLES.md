@@ -60,7 +60,7 @@ processes are replaced after every 32 reports.
 |---|---|
 | main statements, every printed period | `statement_tables.py` |
 | footnotes, paired by the printed heading | `note_tables.py`, `note_table_headers.py`, `note_table_grid.py` |
-| the 172 table layouts (names only, no figures) | `note_table_catalogue.json` |
+| the 173 table layouts (names only, no figures) | `note_table_catalogue.json` |
 | the printed row a failing total asks for | `note_table_gaps.py` |
 | page check, evidence, verdict | `note_table_validator.py` |
 | sums and links between tables, learned from the reports | `note_table_rules.py` → `note_table_rules.json` |
@@ -115,6 +115,11 @@ How a heading confirms a column, when its words do not stand over the figures:
 - A line "Cari Dönem (31.12.2023)" right over the first row wins over the dates of another table above it (`_period_of_its_own`, `KLNMA`).
 - A risk weight is never a remaining maturity, though both tables print the same risk classes (`conflict`, `HSBC`).
 - Credit risk (`form-24`) and counterparty risk (`ek-46`) by risk weight name their rows alike: the last title above says which of the two a table is (`weights_so_far`).
+- A table whose figures are nearly all below 100 and have decimals is none of a form of amounts (`_in_percent`: average interest rates of `ALNTF` under the row names of fair values).
+- A table of one row is taken only under its title and both periods: inside another block, over the next note or as text (`_row_before_title`, `one_row`). "T.C." begins no title.
+- The provisions of stage 1 and 2 (`form-33`) stand among the loans by class and, with the same two row names, among the expenses of the year: the words over the columns tell them apart (`_SUBJECTS`).
+  They are read by their pattern, each stage in the column of its own class and a dash or nothing in the other (`_by_stage`): banks print them as the last rows of the loans, over two
+  lines, with "Genel Karşılıklar" or a row of their own between, and with no period over two columns, which then are of this one.
 - A column only this bank prints may close a sum across the row (`ISCTR` accruals), if it
   closes at least four rows in five of those that failed.
 
@@ -193,7 +198,7 @@ from the prior-period column and is `doubtful` (`stale`), although every total h
 | State | Meaning |
 |---|---|
 | `unread` | no table could be read; the reason is named |
-| `check` | a main statement lacks a period (one the bank does not print is in `NOT_PRINTED`, looked up on the page) or its TL, FC or total column, lacks a row that 95% of the reports of its group (deposit or participation banks) have and most of the bank's own do (one the bank leaves out is in `ROW_NOT_PRINTED`; one it names and leaves empty keeps its name without a figure), has fewer than 70% of the tables the bank's reports of that kind usually hold (a new bank's first four reports aside), or one figure in fifty or more is `doubtful` |
+| `check` | a main statement lacks a period (one the bank does not print is in `NOT_PRINTED`, looked up on the page) or its TL, FC or total column, lacks a row that 95% of the reports of its group (deposit or participation banks) have and most of the bank's own do (one it names and leaves empty keeps its name without a figure; one whose name is nowhere in the statement, while every row of figures there has its place, is in `report_rows_not_printed`: both by `empty_rows`; `ROW_NOT_PRINTED` holds what was looked up on the page), has fewer than 70% of the tables the bank's reports of that kind usually hold (a new bank's first four reports aside), or one figure in fifty or more is `doubtful` |
 | `doubts` | some figures are `doubtful`; the tables are named with their page |
 | `hand` | nothing is doubtful, and a person's eye read or settled some of the figures |
 | `clean` | nothing is doubtful |
@@ -213,7 +218,7 @@ adequacy table until 2027-01-02 and no check said so). `tables/<BANK>.json` list
 | (not listed) | nothing speaks for it being in the report |
 
 `PRINTED` (60% of the row names, weighted by how rare they are, on two pages in a row) was set on 290 reports. Rows that many notes
-share must stand near the note's title. `none` needs the title in both directions (every word of it printed, no other subject in it), a sentence of
+share must stand near the note's title; so must a note of one row. A note read in none of a bank's reports is found by this check alone, as `expected` has nothing to compare it with. `none` needs the title in both directions (every word of it printed, no other subject in it), a sentence of
 refusal before the next title and no amount between; 115 cases were looked up on their pages. A note a report leaves out is recorded in `_LEFT_OUT` after a look at it.
 
 The capital, leverage, liquidity and funding tables have rows set by law: one that this report lacks and the others of its group have is
@@ -231,6 +236,7 @@ listed too (`partial`, `lost_rows`), unless the bank names it and leaves it empt
 | `report_other_figures` | tables, rows and columns the layout has no name for, as printed, without a verdict; `subject` says what they are about |
 | `report_sentence_figures` | a figure the report states in its text and in no table: branches (in Türkiye, abroad, total), staff, free provision; with the sentence, the page, the year-end before and a verdict |
 | `report_tables_unread` | a table of the layout that was not read although its rows are printed: `printed`, `own columns` or `similar`, with the page; or that the report says it has nothing to give: `none` |
+| `report_rows_not_printed` | a row of a main statement that the report does not print (`DUNYAK` has no "Beklenen zarar karşılıkları giderleri"): no figure is missing there |
 | `report_figures_named` (view) | figures with their names, for reading |
 
 A cell the bank left empty has no row; a printed dash is 0.

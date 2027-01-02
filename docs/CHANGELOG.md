@@ -38,6 +38,26 @@ The comparison with the site's audit tables showed 173 of 1,211 reports without 
   2026Q3 still hold the 1.
 - Output version `note-tables-15`.
 
+### 2027-01-02 — Statement and footnote dataset: notes no report had ever been read for
+
+The check for missing notes asks a bank's other reports, so a note that was read in none of them stayed silent, and it skipped notes of a single row. A count of the notes read in no report of a sample showed the rest.
+
+- **Provisions of the first two stages** (`form-33`, and its prior period as a table of its own, `form-33-onceki`): nearly every bank prints them under its loans by class and no report had them. The layout's row names
+  carried an instruction of the reporting form ("Sadece karşılık ayıran bankalar …"). Read also where each stage has its figure in a column of its own and nothing in the other's (`ISCTR`, `BURGAN`: `_by_stage`).
+  The same two rows among the expenses of the year are another note. Every line was compared with the page in the 859 reports at hand.
+- **Empty rows of the main statements**: 82 reports were in `check` for a row that most others print. Nearly all of them name the row and leave it empty, or do not print it at all (`report_rows_not_printed`, `empty_rows`);
+  the rest were read now ("PASİFTOPLAMI" as one word at `TSKB`, a row of `ZIRAATK` hidden by the empty one over it) or stay in `check`.
+- **Profit shares from associates**: participation banks title `form-75` "alınan kâr payları", and no report of theirs had it (`TFKB`, `HAYATK` in the layout; `EMLAK`, `VAKIFK`, `ALBRK` by currency, with the bank's columns).
+- **Notes of one row**: interest paid on securities issued (`form-78`), received from and paid to subsidiaries (`form-75`, `form-77`), where the page capture takes them for text (`one_row`), for the first row of the
+  next note (`_row_before_title`: `ING`, `QNBFB`) or puts two of them in one block (`AKTIF`). By currency where the form has none, or the other way round, they are kept with the bank's columns (`ALBRK`, `ALNTF`).
+- **The check covers both**: notes of one row, notes printed under no title of their own (`_OVER_ITS_COLUMNS`), and the words of participation banks ("kâr payı" for "faiz").
+- **Prior counterparty risk by weight** stood in the credit risk form of `ISCTR` (2022Q4 and three more), `QNBFB` and `TAKAS`; a note under a table no longer ends its subject, and the forms for credit risk refuse a table titled
+  counterparty risk. **Average interest rates** stood as the prior fair values of `ALNTF` 2023Q1 and Q2: a table of rates is refused where the form has amounts (`_in_percent`).
+- Also read: loans by class of `TSKB` whose column of dashes is printed higher than its rows (`_lifted_dashes`), securities and derivatives of `ICBCT`, dividends of `VAKBN`, premiums of `TAKAS`, non-cash loans of `ANADOLU`.
+- "Bulunmamaktadır" is understood under three more titles (`form-63`, `form-66`, `ek-121`).
+- Typed from the page: earnings per share of `AKBNK` 2020Q4 and 2026Q3 (printed on the line of another row), two interest notes of `ICBCT` ("2.293" for 2,293), and rows of dashes with garbled names.
+- Output version `note-tables-16`.
+
 ### 2027-01-02 — /ownership rebuilt
 
 - The force-directed network is replaced by an area chart of who owns the banks (width = share of assets, height = stake), the largest owners and their countries, a register that opens to all shareholders and

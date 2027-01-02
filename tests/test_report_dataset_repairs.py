@@ -727,3 +727,14 @@ def test_the_closing_balance_is_looked_up_in_its_own_table(tmp_path):
     read = dict(cells=cells, source={k: (1, k[0]) for k in cells}, labels={n: t for n, (t, _) in enumerate(rows[:4])}, extra=[], used=set(), page=1, how=[], headings={})
     answers = V.print_check(P, form, read, END)
     assert all(answers[3, c][0] for c in (1, 2, 3, 4))
+
+
+def test_the_other_period_beside_a_table_is_no_unnamed_column():
+    """Stage provisions: both periods stand in one row, and each of the two tables took two of its four columns."""
+    from src.audit_reports.note_table_dataset import _unnamed_columns
+
+    grid = dict(page=96, rows=[dict(label=n, cells=v, header=1) for n, v in (("12 aylık", [5000.0, 0.0, 4000.0, 0.0]), ("Artış", [0.0, 7000.0, 0.0, 6000.0]), ("Toplam", [5000.0, 7000.0, 4000.0, 6000.0]))], headers={})
+    both = [dict(cells=c, extra=[], used={(0, 0), (0, 1), (0, 2)}) for c in ({(1, 1): a, (2, 2): b, (3, 1): a, (3, 2): b} for a, b in ((5000.0, 7000.0), (4000.0, 6000.0)))]
+    T = [dict(id="a", name="Aşama"), dict(id="a-onceki", name="Aşama", prior_of="a")]
+    assert _unnamed_columns(T, [grid], dict(enumerate(both))) == []
+    assert [b["table"] for b in _unnamed_columns(T, [grid], {0: both[0]})] == [0]

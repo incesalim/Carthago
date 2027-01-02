@@ -60,7 +60,10 @@ NOT_PRINTED = {
     **{("HAYATK", f"2023Q{q}"): {_INCOME, _CASH, _EQUITY, _OFF_BALANCE} for q in (1, 2)},
     ("TOMK", "2023Q3"): {_EQUITY},
 }
-ROW_NOT_PRINTED: set[tuple] = set()  # (bank, period, kind, table, row no): looked up on the page, the bank left the row out
+ROW_NOT_PRINTED: set[tuple] = {  # (bank, period, kind, table, row no): looked up on the page, the bank left the row out
+    ("ICBCT", "2020Q1", "consolidated", "stmt-income", 67),  # "XXIV." is the net profit of the period there
+    ("TAKAS", "2023Q1", "unconsolidated", "stmt-cash", 27),  # "1.2.7" is the other deposits there
+}
 USUAL_TABLE = 0.9  # the share of the group's reports in one quarter that hold a note, for its absence to mean something
 FEW_PEERS = 5  # reports of a group in one quarter, for a share of them to mean something
 _LEFT_OUT = {  # bank, tables: reports that were looked through and do not print them
@@ -96,6 +99,7 @@ def _rows_lost(con: sqlite3.Connection, groups: dict[tuple, str], names: list[st
         names * 2,
     ):
         have[*key, table].add(no)
+    absent = set(con.execute(f"SELECT bank_ticker, period, kind, table_id, row_no FROM report_rows_not_printed WHERE table_id IN ({','.join('?' * len(names))})", names))
     printed, by_bank = collections.Counter(), collections.Counter()
     for (bank, period, kind, table), rows in have.items():
         group = groups[bank, period, kind]
@@ -112,7 +116,7 @@ def _rows_lost(con: sqlite3.Connection, groups: dict[tuple, str], names: list[st
         for no in sorted(usual[groups[bank, period, kind], table] - rows):
             if by_bank[bank, kind, table, no] < OWN_HABIT * of_bank[bank, kind, table]:
                 never[bank, table, no] += 1
-            else:
+            elif (bank, period, kind, table, no) not in absent:
                 lost[bank, period, kind].append([table, no])
     return lost, never
 

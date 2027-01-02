@@ -11,6 +11,7 @@ bank's own wording) is left to `note_table_status`, which asks the bank's other 
 from __future__ import annotations
 
 import collections
+import difflib
 import functools
 import math
 import re
@@ -21,7 +22,15 @@ from src.audit_reports.note_table_headers import low
 
 PRINTED = 0.6  # share of a table's row names, weighted by how rare they are; looked up in 290 reports on 2027-01-02
 _HAS_ITS_OWN = {"form-85-onceki"}  # the prior period of form-85 is form-86
+_OVER_ITS_COLUMNS = {"form-33": "Standart nitelikli ve yakın izlemedeki krediler"}  # printed without a title, under the loans by class
 _FIGURE_LAST = re.compile(r"(?:\(?\d[\d.,]*\)?%?|[-–—]+)\s*$")
+
+_PROFIT_SHARE = re.compile(r"k[aâ]r\s+pay(lar)?[ıiIİ]", re.I)
+
+
+def _in_words_of(side: str, text: str | None) -> str:
+    """A participation bank pays a share of profit where the layout says interest."""
+    return _PROFIT_SHARE.sub(lambda m: "faizler" if m.group(1) else "faiz", text or "") if side == "K" else text or ""
 
 
 def _name(text: str | None) -> str:
@@ -49,8 +58,14 @@ _BY_RULE = re.compile(r"bankalarca kamuya.*?uyarinca")  # "… Tebliğ'in 25'inc
 _ANY_SENTENCE = re.compile(r"bilanco|tarih|itibar|katilim|ortakl|donem|herhangi|aralik|eylul|haziran|ocak")
 
 _PRINTED_AS = {  # where the banks' title is not the layout's: the words it must have, and others it may have
-    "form-88": ("grubu vadeli işlemler opsiyon", "ana ortaklık katılım dahil olduğu risk yaptığı sözleşmeleri benzeri diğer sözleşmelere"),
-    "ek-satis-amacli": ("satış amaçlı tutulan duran varlıklar", "elde ve durdurulan faaliyetlere ilişkin borçlar hakkında"),
+    "form-63": [
+        ("riskten korunma türev finansal negatif", "amaçlı araçlara borçlara yükümlülüklere ilişkin farklar tablosu"),
+        ("riskten korunma türev finansal borçlar", "amaçlı araçlara ilişkin negatif farklar tablosu"),
+    ],
+    "form-66": [("sermaye benzeri", "kredilere borçlanma araçlarına ilişkin")],
+    "form-88": [("grubu vadeli işlemler opsiyon", "ana ortaklık katılım dahil olduğu risk yaptığı sözleşmeleri benzeri diğer sözleşmelere")],
+    "ek-121": [("merkezi karşı", "taraf tarafa olan riskler mkt kkr")],
+    "ek-satis-amacli": [("satış amaçlı tutulan duran varlıklar", "elde ve durdurulan faaliyetlere ilişkin borçlar hakkında")],
 }
 
 
@@ -96,12 +111,13 @@ def said_none(T: list[dict], results: dict[int, dict], capture_db: str, filing: 
     con = sqlite3.connect(f"file:{capture_db}?mode=ro", uri=True)
     lines = con.execute("select page, text from bank_audit_document_lines where bank_ticker=? and period=? and kind=? order by page, line_order", filing).fetchall()
     con.close()
+    lines = [(page, _in_words_of(side, text)) for page, text in lines]
     words = lambda text: {w[:8] for w in map(_name, text.split()) if len(w) >= 5 and not _ANY_TITLE.search(w)}  # noqa: E731
-    names = {
-        i: _PRINTED_AS.get(B.get("prior_of") or B["id"], (B["name"], "")) for i, B in enumerate(T)
+    names = [
+        (i, words(must), _name(must + may)) for i, B in enumerate(T)
         if not B["id"].startswith("stmt-") and not results.get(i, {}).get("cells") and B.get("only", side) == side
-    }  # fmt: skip
-    names = {i: (words(must), _name(must + may)) for i, (must, may) in names.items()}
+        for must, may in _PRINTED_AS.get(B.get("prior_of") or B["id"], [(B["name"], "")])
+    ]  # fmt: skip
     out = {}
     for page, text in _sections(lines):
         whole = " ".join(text[:8])
@@ -114,7 +130,7 @@ def said_none(T: list[dict], results: dict[int, dict], capture_db: str, filing: 
         for title in (said[: none.start()].split(":")[0], first, f"{first} {second}", second):
             there, letters = words(title), _name(title)
             sentence = {w for w in words(_BY_RULE.sub(" ", low(said[said.find(title) + len(title) : none.start()]))) if not _ANY_SENTENCE.search(w)}
-            for i, (mine, name) in names.items():
+            for i, mine, name in names:
                 if i in out or not mine or not there or (T[i].get("prior_of") and not also_before):
                     continue
                 if any(w not in letters for w in mine) or sum(w[:6] in name for w in there) < 0.75 * len(there):
@@ -122,6 +138,59 @@ def said_none(T: list[dict], results: dict[int, dict], capture_db: str, filing: 
                 if sum(w[:6] not in name for w in sentence) <= 3:  # the sentence speaks of the note, not of one thing in it
                     out[i] = ("none", page, 1.0)
     return out
+
+
+_OUTLINE = re.compile(r"^\W*(?:[IVXL]+\b[. ]*|\d{1,2}(?:\.\d{1,2})*(?!\d)[. ]*)?")
+
+
+def empty_rows(T: list[dict], G: list[dict], results: dict[int, dict], capture_db: str, filing: tuple[str, str, str]) -> set[tuple[int, int]]:
+    """What a row of a main statement without a figure is: its name with nothing beside it, or not in the report at all.
+
+    The first ("V. Nakden Gerçekleştirilen Sermaye Artırımı", ISCTR 2020) goes to `blank` of its table: its name stands alone on
+    a line between the rows before and after it. The second is returned as (table, row): nothing like the name is on the pages of
+    the statement (a bank without expected losses prints no "BEKLENEN ZARAR KARŞILIKLARI GİDERLERİ", DUNYAK), and between the rows
+    before and after it no row of figures is left without a place, which could be the one sought.
+    """
+    con = sqlite3.connect(f"file:{capture_db}?mode=ro", uri=True)
+    lines = collections.defaultdict(list)
+    for page, n, text in con.execute("select page, line_order, text from bank_audit_document_lines where bank_ticker=? and period=? and kind=? order by page, line_order", filing):
+        lines[page].append((page, n, text or ""))
+    con.close()
+    bare = lambda text: _name(re.sub(r"\([^()]*\)?", " ", _OUTLINE.sub("", text)))  # noqa: E731
+    alike = lambda a, b: difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()  # noqa: E731
+    taken = {at for r in results.values() for at in (*(r.get("used") or ()), *(e["at"] for e in r.get("extra", ()) if "at" in e))}
+    absent = set()
+    for i, r in results.items():
+        if not T[i]["id"].startswith("stmt-") or not r["cells"]:
+            continue
+        place: dict[int, tuple[int, int]] = {}
+        for (no, _), at in r["source"].items():
+            place[no] = min(place.get(no, at), at)
+        pages = sorted({page for page, _ in place.values()})
+        text = [line for page in pages for line in lines[page]]
+        names = [bare(line[2]) for line in text]
+        left = [
+            (G[g]["page"], row["line"]) for g in {at[0] for at in r["used"]} for k, row in enumerate(G[g]["rows"])
+            if (g, k) not in taken and sum(v is not None for v in row["cells"] or ()) >= 2
+        ]  # fmt: skip
+        rows = [no for no, _ in T[i]["rows"]]
+        have = {no for no, _ in r["cells"]} | set(r["labels"]) | set(r.get("blank") or ())
+        for k, (no, form) in enumerate(T[i]["rows"]):
+            name = bare(form)
+            if no in have or len(name) < 5:
+                continue
+            first = max((place[x] for x in rows[:k] if x in place), default=(0, 0))
+            last = min((place[x] for x in rows[k + 1 :] if x in place), default=(10**6, 0))
+            for n, (page, line, printed) in enumerate(text):
+                alone = not _FIGURE_LAST.search(printed) and all(names[x] for x in (n - 1, n + 1) if 0 <= x < len(text))
+                if first < (page, line) <= last and alone and alike(name, names[n]) >= 0.94:
+                    r.setdefault("blank", {})[no] = printed.strip()
+                    break
+            else:
+                on_page = any(name in a + b or alike(name, a) >= 0.88 or alike(name, a + b) >= 0.88 for a, b in zip(names, [*names[1:], ""]))
+                if not any(first < at < last for at in left) and not on_page and "toplam" not in name:
+                    absent.add((i, no))
+    return absent
 
 
 def printed_unread(
@@ -139,7 +208,7 @@ def printed_unread(
     for page, ln, text in con.execute(
         "select page, line_order, text from bank_audit_document_lines where bank_ticker=? and period=? and kind=? order by 1, 2", filing
     ):
-        pages[page].append((_name(text), bool(_FIGURE_LAST.search((text or "").strip())), (page, ln) in taken))
+        pages[page].append((_name(_in_words_of(side, text)), bool(_FIGURE_LAST.search((text or "").strip())), (page, ln) in taken))
         numbers[page].append(ln)
     con.close()
     around = {page: [lns[max(0, k - 1) : k + 2] for k in range(len(lns))] for page, lns in numbers.items()}
@@ -153,7 +222,7 @@ def printed_unread(
     whole_page = {page: "|".join(name for name, _ in names) for page, names in beside.items()}
     out = {}
     for i, B in enumerate(T):
-        if results.get(i, {}).get("cells") or B.get("only", side) != side or len(rows[i]) < 2 or B.get("id") in _HAS_ITS_OWN:
+        if results.get(i, {}).get("cells") or B.get("only", side) != side or not rows[i] or B.get("id") in _HAS_ITS_OWN:
             continue
         whole = sum(weight[x] for x in rows[i])
         found = {page: sum(weight[x] for x in rows[i] if x in text) for page, text in whole_page.items()}
@@ -166,7 +235,8 @@ def printed_unread(
         runs = [({x for k, x in hits if first <= k < first + reach}, first) for first, _ in hits]
         names, first = max(runs, key=lambda r: (sum(weight[x] for x in r[0]), -r[1]), default=(set(), 0))
         share = sum(weight[x] for x in names) / whole
-        if share >= PRINTED and len(rows[i]) < 5 and not _titled(B["name"], [name for p in (near[first][0] - 1, near[first][0]) for name, *_ in pages.get(p, ())]):
+        title = _OVER_ITS_COLUMNS.get(B.get("prior_of") or B.get("id"), B["name"])
+        if share >= PRINTED and len(rows[i]) < 5 and not _titled(title, [name for p in (near[first][0] - 1, near[first][0]) for name, *_ in pages.get(p, ())]):
             continue  # "Kamu", "Özel", "ABD Doları", "Avro": words of any page, until its title stands there too (KUVEYT, AKTIF)
         if share >= PRINTED:
             there = [near[k][2] for k, _ in hits if first <= k < first + reach]

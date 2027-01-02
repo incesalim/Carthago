@@ -148,6 +148,14 @@ def test_a_row_that_nearly_every_report_has_is_missed(tmp_path, monkeypatch):
     name = MAIN[0]["rows"][1][1]
     assert state["2026Q2"] == ("check", [["stmt-assets", name]]) and state["2026Q1"] == ("clean", []) == state["2026Q3"]
     assert any(line.startswith("row not read: AKBNK 2026Q2") and name in line for line in S.summary(got))
+    told = stored(tmp_path, lame | {"absent": {(0, 1)}})  # the report does not print it (DUNYAK)
+    assert {f["period"]: f["state"] for f in told["filings"]} == dict.fromkeys(state, "clean")
+    both = tmp_path / "both.db"
+    D.merge(both, [tmp_path / "d.db"])
+    con = sqlite3.connect(both)
+    assert con.execute("select period, table_id, row_no from report_rows_not_printed").fetchall() == [("2026Q2", "stmt-assets", 1)]
+    got = stored(tmp_path, lame)  # read again, and the row is missed again
+    assert {f["period"] for f in got["filings"] if f["state"] == "check"} == {"2026Q2"}
     monkeypatch.setattr(S, "ROW_NOT_PRINTED", {("AKBNK", "2026Q2", "unconsolidated", "stmt-assets", 1)})
     assert all(f["state"] == "clean" for f in S.status(tmp_path / "d.db")["filings"])
 
@@ -471,3 +479,7 @@ def test_a_new_run_says_what_it_reads_otherwise(tmp_path):
     assert sum("stmt-assets row" in line for line in lines) == 5
     same = C.compare(old, old)
     assert same["filings"] == same["pages"] == 0 and len(C.report(same)) == 3
+
+
+def test_another_name_of_a_statement_row():
+    assert M._name("5.1 Kredi Müşterilerinin Fonu") == M._name("5.1.Müstakrizlerin Fonları")  # ICBCT 2026Q3

@@ -1,4 +1,11 @@
 {
+ "AKBNK_2020Q4_c": [
+  {"table": "stmt-income", "page": 14, "seen": [94, 475707590.02], "why": "earnings per share are printed on the line of the minorities' share, their figures on the line below", "cells": [[69, 2, 0.01204], [69, 3, 0.01069]]}
+ ],
+ "AKBNK_2026Q3_c": [
+  {"table": "stmt-income", "page": 10, "seen": [189, 8615382.0], "why": "earnings per share are printed on the line of the minorities' share; each period's figure is its profit by the same number of shares", "cells": [[69, 2, 0.08837], [69, 3, 0.07485], [69, 4, 0.02231], [69, 5, 0.02705]]},
+  {"table": "stmt-liabilities", "page": 8, "seen": [169, 35251907.0], "why": "\"10.1 Yeniden Yapılanma Karşılığı\" stands on the line of \"X. (II-h)\" with a dash in every column", "cells": [[25, 2, 0], [25, 3, 0], [25, 4, 0], [25, 5, 0], [25, 6, 0], [25, 7, 0]]}
+ ],
  "ALNTF_2024Q1_u": [
   {"table": "stmt-cash", "page": 17, "seen": [64, 78141374.0], "why": "the figures of two rows stand between the two lines of their names", "cells": [[42, 2, -7652], [42, 3, -2152], [43, 2, 6449], [43, 3, 0]]}
  ],
@@ -16,11 +23,17 @@
   {"table": "stmt-equity", "page": 14, "seen": [52, 35386101.84], "why": "printed \"(21,844\" without its second bracket", "cells": [[51, 7, -21844]]},
   {"table": "stmt-equity-onceki", "page": 14, "seen": [40, 21746108.0], "why": "the bank typed \"Önceki Dönem\" beside the opening balance and so set every name one line too low; the figures add up in the order of the form", "rows": {"12": 13, "13": 14, "14": 15, "15": 16, "16": 17, "17": 18, "18": 19, "19": 20, "20": 21, "21": 22, "22": 23, "23": 24, "24": 25, "25": 26, "26": 27, "27": null}, "cells": [[12, 2, 600000], [12, 3, 0], [12, 4, 0], [12, 5, 0], [12, 6, 79821], [12, 7, -16499], [12, 8, 5372], [12, 9, 386795], [12, 10, -24356], [12, 11, -124077], [12, 12, 1505890], [12, 13, 363644], [12, 14, 0], [12, 15, 2776590], [12, 16, 4265], [12, 17, 2780855], [17, 7, -2272]], "as_printed": true}
  ],
+ "ATBANK_2020Q3_c": [
+  {"table": "form-33", "page": 63, "seen": [2, 12.23], "why": "printed \"9.551\" and \"2.682\" in a report whose thousands mark is a comma", "cells": [[102, 1, 9551], [103, 2, 2682]]}
+ ],
  "ATBANK_2022Q2_c": [
-  {"table": "stmt-equity", "page": 15, "seen": [34, 13147383.0], "why": "read right; every name stands a little above its figures", "as_printed": true}
+  {"table": "stmt-equity", "page": 15, "seen": [34, 13147383.0], "why": "read right; every name stands a little above its figures, and row VII, a dash in every column, was left out", "cells": [[42, 2, 0], [42, 3, 0], [42, 4, 0], [42, 5, 0], [42, 6, 0], [42, 7, 0], [42, 8, 0], [42, 9, 0], [42, 10, 0], [42, 11, 0], [42, 12, 0], [42, 13, 0], [42, 14, 0], [42, 15, 0], [42, 16, 0], [42, 17, 0]], "as_printed": true}
  ],
  "ATBANK_2023Q1_u": [
   {"table": "form-00", "page": 11, "seen": [113, 182607905.41], "why": "the bank typed \"570,41\"; the rest of the row and its total say 570,441", "cells": [[23, 6, 570441]]}
+ ],
+ "BURGAN_2021Q2_u": [
+  {"table": "form-77", "page": 91, "seen": [1, 221], "why": "both columns are headed 30 Haziran 2021; the second is the year before", "cells": [[52, 2, 354]]}
  ],
  "COLENDI_2025Q4_u": [
   {"table": "ek-seviye", "page": 60, "seen": [10, 6303462.0], "why": "the first \"Türev finansal varlıklar\" belongs to the first group; the bank gives its figure in the total only", "rows": {"10": 3}, "as_printed": true}
@@ -75,7 +88,11 @@
   {"table": "stmt-income", "page": 13, "seen": [89, 7743393.0], "why": "\"X. DİĞER KARŞILIK GİDERLERİ\" has its letters apart and was taken for the row of the participation banks; \"4.401\" is not in the text of the page", "rows": {"41": 40}, "cells": [[27, 2, 4401]], "as_printed": true}
  ],
  "FIBA_2020Q1_u": [
+  {"table": "stmt-equity", "page": 15, "seen": [33, 11050658.0], "why": "\"V. Nakden Gerçekleştirilen Sermaye Artırımı\" is garbled in the text layer; a dash in every column", "cells": [[40, 2, 0], [40, 3, 0], [40, 4, 0], [40, 5, 0], [40, 6, 0], [40, 7, 0], [40, 8, 0], [40, 9, 0], [40, 10, 0], [40, 11, 0], [40, 12, 0], [40, 13, 0], [40, 14, 0], [40, 15, 0]]},
   {"table": "stmt-income", "page": 13, "seen": [85, 7593038.0], "why": "\"X. DİĞER KARŞILIK GİDERLERİ\" has its letters apart and was taken for the row of the participation banks", "rows": {"41": 40}, "as_printed": true}
+ ],
+ "FIBA_2021Q2_u": [
+  {"table": "stmt-income", "page": 13, "seen": [174, 22964932.0], "why": "\"XXIV. DURDURULAN FAALİYETLER DÖNEM NET K/Z\" is garbled in the text layer; a dash in every column", "cells": [[67, 2, 0], [67, 3, 0], [67, 4, 0], [67, 5, 0]]}
  ],
  "FIBA_2023Q2_c": [
   {"table": "form-49", "page": 73, "seen": [0, 0], "why": "the page shows this table as a picture, without text", "cells": [[331, 1, 844496], [331, 2, 0], [332, 1, 87899], [332, 2, 0], [333, 1, 15000], [333, 2, 841588], [334, 1, 0], [334, 2, 0], [335, 1, 73859], [335, 2, 3296], [336, 1, 0], [336, 2, 0], [339, 1, 932395], [339, 2, 844496], [340, 1, 0], [340, 2, 0], [341, 1, 0], [341, 2, 0]], "own": [[338, "Diğer", {"1": -960, "2": -388}]]}
@@ -92,6 +109,7 @@
   {"table": "form-49", "page": 90, "seen": [0, 0], "why": "the page shows this table as a picture, without text", "cells": [[331, 1, 841588], [331, 2, 0], [332, 1, 15000], [332, 2, 841588], [333, 1, 15000], [333, 2, 841588], [334, 1, 0], [334, 2, 0], [335, 1, 0], [335, 2, 0], [336, 1, 0], [336, 2, 0], [339, 1, 856588], [339, 2, 841588], [340, 1, 0], [340, 2, 0], [341, 1, 0], [341, 2, 0]]}
  ],
  "FIBA_2024Q1_c": [
+  {"table": "stmt-equity", "page": 15, "seen": [57, 126608459.0], "why": "\"2.2 Muhasebe Politikasında Yapılan Değişikliklerin Etkisi\" is garbled in the text layer; a dash in every column", "cells": [[37, 2, 0], [37, 3, 0], [37, 4, 0], [37, 5, 0], [37, 6, 0], [37, 7, 0], [37, 8, 0], [37, 9, 0], [37, 10, 0], [37, 11, 0], [37, 12, 0], [37, 13, 0], [37, 14, 0], [37, 15, 0], [37, 16, 0], [37, 17, 0]]},
   {"table": "form-49", "page": 62, "seen": [0, 0], "why": "the page shows this table as a picture, without text", "cells": [[331, 1, 1001736], [331, 2, 844496], [332, 1, 43432], [332, 2, 157240], [333, 1, 0], [333, 2, 15000], [334, 1, 0], [334, 2, 0], [335, 1, 44226], [335, 2, 143497], [336, 1, 0], [336, 2, 0], [339, 1, 1045168], [339, 2, 1001736], [340, 1, 0], [340, 2, 0], [341, 1, 0], [341, 2, 0]], "own": [[338, "Diğer", {"1": -794, "2": -1257}]]},
   {"table": "form-50", "page": 62, "seen": [0, 0], "why": "the page shows this table as a picture, without text", "cells": [[346, 1, 0], [346, 2, 0], [347, 1, 1045168], [347, 2, 1001736], [348, 1, 0], [348, 2, 0], [349, 1, 0], [349, 2, 0], [350, 1, 0], [350, 2, 0], [351, 1, 0], [351, 2, 0]]}
  ],
@@ -154,6 +172,12 @@
  "ICBCT_2020Q2_u": [
   {"table": "form-15", "page": 42, "seen": [60, 119479028.0], "why": "the headings of the four columns are broken over lines and were matched in the wrong order", "columns": {"2": 1, "4": 2, "3": 3, "1": 4}}
  ],
+ "ICBCT_2022Q4_u": [
+  {"table": "form-75", "page": 94, "seen": [2, 392.29], "why": "printed \"2.293\" in a report whose thousands mark is a comma", "cells": [[35, 1, 2293]]}
+ ],
+ "ICBCT_2023Q4_u": [
+  {"table": "form-75", "page": 94, "seen": [2, 1417.29], "why": "printed \"2.293\" in a report whose thousands mark is a comma", "cells": [[35, 2, 2293]]}
+ ],
  "ICBCT_2022Q4_c": [
   {"table": "form-10", "page": 50, "seen": [92, 673742130.0], "why": "the euro column is printed lower than the others, and the signs stand apart; every total adds up", "cells": [[249, 1, 303098], [249, 2, 11229187], [249, 3, 7027], [249, 4, 11539312], [250, 1, 493454], [250, 2, 1145904], [250, 3, 31610], [250, 4, 1670968], [251, 1, 34160], [251, 2, 0], [251, 3, 0], [251, 4, 34160], [253, 1, 6152919], [253, 2, 547964], [253, 3, 1002476], [253, 4, 7703359], [254, 1, 10922238], [254, 2, 13063691], [254, 3, 698], [254, 4, 23986627], [260, 1, 761], [260, 2, 5494], [260, 3, 128], [260, 4, 6383], [274, 1, 7081705], [274, 2, -3736134], [274, 3, -1401544], [274, 4, 1944027], [275, 1, -6743612], [275, 2, 4998781], [275, 3, 1413414], [275, 4, -331417], [276, 1, 2559643], [276, 2, 9452478], [276, 3, 1976631], [276, 4, 13988752], [277, 1, 9303255], [277, 2, 4453697], [277, 3, 563217], [277, 4, 14320169], [278, 1, 3014748], [278, 2, 9313304], [278, 3, 25793], [278, 4, 12353845]]}
  ],
@@ -202,6 +226,10 @@
  "ISCTR_2026Q1_c": [
   {"table": "form-88", "page": 102, "seen": [0, 0], "why": "a table of blanks with one or two figures, which the reader does not see; each stands under its heading on the page", "cells": [[41, 1, 3043255], [42, 1, 14966500], [42, 2, 3043255], [43, 1, 188567], [43, 6, 513]]}
  ],
+ "KLNMA_2021Q1_c": [
+  {"table": "form-33", "page": 70, "seen": [2, 102781.95], "why": "\"138.950\" is broken over two lines", "cells": [[102, 1, 138950], [102, 2, 0]]},
+  {"table": "form-33-onceki", "page": 70, "seen": [2, 61640.13], "why": "\"132.139\" is broken over two lines", "cells": [[102, 1, 132139], [102, 2, 0]]}
+ ],
  "KUVEYT_2023Q3_c": [
   {"table": "stmt-liabilities", "page": 10, "seen": [151, 4482315842.0], "why": "names over two and three lines: six rows stood one or two places too high", "rows": {"14": 17, "17": 18, "18": 19, "19": 20, "20": 22, "21": 23}, "as_printed": true}
  ],
@@ -209,6 +237,7 @@
   {"table": "form-21", "page": 46, "seen": [66, 10473751861.09], "why": "read right; the bank typed \"Cari Dönem\" over the table of 31 December 2025: its ratio is the %135,09 listed above it", "as_printed": true}
  ],
  "TAKAS_2021Q3_u": [
+  {"table": "stmt-equity", "page": 17, "seen": [32, 19725938.0], "why": "these rows have a dash under the total and nothing in the other columns", "cells": [[36, 17, 0], [37, 17, 0], [40, 17, 0], [41, 17, 0], [42, 17, 0], [43, 17, 0], [44, 17, 0]]},
   {"table": "stmt-cash", "page": 19, "seen": [60, 161459461.0], "why": "the bank still prints \"Alım Satım Amaçlı\" as row 1.2.1, so the numbers of the next six rows are one higher than in the form", "rows": {"21": null, "22": 21, "23": 22, "24": 23, "25": 24, "26": 25, "27": 26}, "as_printed": true}
  ],
  "TSKB_2023Q2_c": [

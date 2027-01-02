@@ -389,7 +389,7 @@ export const BASE_TOOLS: ToolSpec[] = [
   },
   {
     name: "list_report_tables", ownVerdicts: true,
-    description: "The statement and footnote tables of the report (up to 172), with how many figures are unconfirmed or withheld. query searches table names and row labels, in Turkish (e.g. 'konut', 'risk grubu', 'swap').",
+    description: "The statement and footnote tables of the report (up to 173), with how many figures are unconfirmed or withheld. query searches table names and row labels, in Turkish (e.g. 'konut', 'risk grubu', 'swap').",
     params: [BANK, PERIOD, KIND, { name: "query", type: "string", description: "optional Turkish word" }], run: listTables,
   },
   {

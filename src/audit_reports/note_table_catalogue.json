@@ -982,13 +982,13 @@
   {"no": 96, "label": "İhtisas Kredileri", "period": "cari"},
   {"no": 97, "label": "Diğer Alacaklar", "period": "cari"},
   {"no": 98, "label": "Toplam", "period": "cari"}]},
-{"id": "form-33", "name": "Birinci ve ikinci aşama beklenen zarar karşılıkları", "section": "Aktif dipnotları", "source": "form", "period": "cari", "heading": ["2.f.2.i) Standart nitelikli ve yakın izlemedeki krediler ile yeniden yapılandırılan yakın izlemedeki kredilere ilişkin bilgiler: (3 Aylık)", "Genel Karşılıklar (Sadece karşılık ayırmayan bankalarca doldurulacaktır.)"], "sums": {"rows": false, "columns": false},
+{"id": "form-33", "name": "Birinci ve ikinci aşama beklenen zarar karşılıkları", "section": "Aktif dipnotları", "source": "form", "period": "cari", "heading": ["Standart Nitelikli Krediler", "Yakın İzlemedeki Krediler"], "sums": {"rows": false, "columns": false},
  "columns": [
   {"no": 1, "label": "Standart Nitelikli Krediler", "tokens": ["kredil", "niteli", "standa"]},
   {"no": 2, "label": "Yakın İzlemedeki Krediler", "tokens": ["izleme", "kredil", "yakin"]}],
  "rows": [
-  {"no": 102, "label": "12 Aylık Beklenen Zarar karşılığı (Sadece karşılık ayıran bankalar tarafından doldurulacaktır.)", "period": "cari"},
-  {"no": 103, "label": "Kredi Riskinde Önemli Artış (Sadece karşılık ayıran bankalar tarafından doldurulacaktır.)", "period": "cari"}]},
+  {"no": 102, "label": "12 Aylık Beklenen Zarar Karşılığı", "period": "cari"},
+  {"no": 103, "label": "Kredi Riskinde Önemli Artış", "period": "cari"}]},
 {"id": "form-34", "name": "Vade yapısına göre nakdi kredilerin dağılımı", "section": "Aktif dipnotları", "source": "form", "period": "cari", "heading": ["2.f.3.i) Vade yapısına göre nakdi kredilerin dağılımı: (Yıllık)"], "sums": {"rows": false, "columns": false},
  "columns": [
   {"no": 1, "label": "Standart Nitelikli Krediler", "tokens": ["kredil", "niteli", "standa"]},
@@ -3646,5 +3646,12 @@
   {"no": 2, "label": "Elden çıkarılanlar (-), net"},
   {"no": 3, "label": "Değer düşüşü (-)"},
   {"no": 4, "label": "Amortisman bedeli (-)"},
-  {"no": 5, "label": "Kapanış net defter değeri"}]}
+  {"no": 5, "label": "Kapanış net defter değeri"}]},
+{"id": "form-33-onceki", "name": "Birinci ve ikinci aşama beklenen zarar karşılıkları", "section": "Aktif dipnotları", "source": "form", "period": "onceki", "heading": ["Standart Nitelikli Krediler", "Yakın İzlemedeki Krediler"], "sums": {"rows": false, "columns": false}, "prior_of": "form-33", "extra": true,
+ "columns": [
+  {"no": 1, "label": "Standart Nitelikli Krediler", "tokens": ["kredil", "niteli", "standa"]},
+  {"no": 2, "label": "Yakın İzlemedeki Krediler", "tokens": ["izleme", "kredil", "yakin"]}],
+ "rows": [
+  {"no": 102, "label": "12 Aylık Beklenen Zarar Karşılığı", "period": "onceki"},
+  {"no": 103, "label": "Kredi Riskinde Önemli Artış", "period": "onceki"}]}
 ]}

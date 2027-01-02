@@ -36,6 +36,7 @@ def _name(label: str) -> str:
     s = re.sub(r"kar pay(lari|i)\b", "faiz", s)
     s = re.sub(r"^\W*(toplam (aktif|varlik)\w*|aktif(ler)? toplami)\W*$", "varliklar toplami", s)  # TSKB
     s = re.sub(r"^\W*(toplam (pasif|yukumluluk)\w*|pasif(ler)? toplami)\W*$", "yukumlulukler toplami", s)
+    s = re.sub(r"^\W*kredi musterilerinin fon\w*", "mustakrizlerin fonlari", s)  # ICBCT 2026Q3
     return re.sub(r"\s+", " ", re.sub(r"(ozel cari|katilim fon\w*|toplanan fon\w*)", "mevduat", s)).strip()
 
 

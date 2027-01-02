@@ -43,7 +43,7 @@ from src.audit_reports.note_table_review import apply_review, load_review, settl
 from src.audit_reports.note_table_rules import load_rules
 from src.audit_reports.note_table_topics import layout_rows, topic
 from src.audit_reports.note_table_sentences import ITEMS, judge_sentences, read_sentences
-from src.audit_reports.note_table_unread import printed_unread, said_none
+from src.audit_reports.note_table_unread import empty_rows, printed_unread, said_none
 from src.audit_reports.note_tables import PARTICIPATION_BANKS, READER_VERSION, _as_printed, _plain, read_tables, sim
 
 KIND_LETTER = {"unconsolidated": "u", "consolidated": "c"}
@@ -97,6 +97,9 @@ CREATE TABLE IF NOT EXISTS report_row_labels (
   bank_ticker TEXT NOT NULL, period TEXT NOT NULL, kind TEXT NOT NULL, table_id TEXT NOT NULL,
   row_no INTEGER NOT NULL, printed_label TEXT NOT NULL,
   PRIMARY KEY (bank_ticker, period, kind, table_id, row_no)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS report_rows_not_printed (
+  bank_ticker TEXT NOT NULL, period TEXT NOT NULL, kind TEXT NOT NULL, table_id TEXT NOT NULL, row_no INTEGER NOT NULL,
+  PRIMARY KEY (bank_ticker, period, kind, table_id, row_no)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS report_other_figures (
   bank_ticker TEXT NOT NULL, period TEXT NOT NULL, kind TEXT NOT NULL, block_no INTEGER NOT NULL,
   row_no INTEGER NOT NULL, column_no INTEGER NOT NULL, subject TEXT, heading TEXT, row_label TEXT, column_label TEXT,
@@ -111,6 +114,12 @@ CREATE VIEW report_figures_named AS
   FROM report_figures f JOIN report_tables t USING (table_id)
   JOIN report_rows r USING (table_id, row_no) JOIN report_columns c USING (table_id, column_no);
 """
+
+
+OF_A_FILING = (
+    "report_filings", "report_filings_unread", "report_tables_unread", "report_rows_not_printed", "report_sentence_figures",
+    "report_figures", "report_row_labels", "report_other_figures",
+)  # fmt: skip
 
 
 # ---------------------------------------------------------------- one filing
@@ -157,11 +166,12 @@ def read_checked(capture_db: str, pdf: str, bank: str, period: str, kind: str, T
     unread = printed_unread(T, G, results, taken, capture_db, filing, side)
     unread = unread | {i: x for i, x in none.items() if i not in unread or unread[i][0] == "similar"}
     unread |= {block["table"]: ("own columns", block["page"], 1.0) for block in own}
+    absent = empty_rows(T, G, results, capture_db, filing)
     layouts, unit = layout_rows(T), units.resolve_unit(period, pdf)
     for block in other:
         block["subject"] = T[block["table"]]["name"] if "table" in block else topic(block, layouts)
     return dict(
-        bank=bank, period=period, kind=kind, results=results, status=status, printed=printed, other=other, unread=unread,
+        bank=bank, period=period, kind=kind, results=results, status=status, printed=printed, other=other, unread=unread, absent=absent,
         unit=unit, said=read_sentences(capture_db, (bank, period, kind), units.scale_factor(unit) if unit else None), source_file=Path(pdf).name,
         figures_printed=sum(bool(v) for g in G for row in g["rows"] for v in row["cells"] or ()),
     )
@@ -215,6 +225,11 @@ def _added_rows(T: list[dict], results: dict[int, dict]) -> list[dict]:
     return out
 
 
+def _form(B: dict) -> str | None:
+    """The form of a table, the same for its prior-period copy."""
+    return B.get("prior_of") or B.get("id")
+
+
 def _unnamed_columns(T: list[dict], G: list[dict], results: dict[int, dict]) -> list[dict]:
     """Columns the bank printed beside a known table and the layout does not name, as blocks of their own.
 
@@ -224,8 +239,9 @@ def _unnamed_columns(T: list[dict], G: list[dict], results: dict[int, dict]) -> 
     for i, r in results.items():
         if not r["cells"]:
             continue
-        kept = collections.Counter(abs(v) for v in r["cells"].values())
-        kept.update(abs(v) for e in r["extra"] for v in e["values"].values() if v is not None)
+        known = [r, *(x for j, x in results.items() if j != i and x["cells"] and _form(T[j]) == _form(T[i]) and x["used"] & r["used"])]  # both periods in one row
+        kept = collections.Counter(abs(v) for x in known for v in x["cells"].values())
+        kept.update(abs(v) for x in known for e in x["extra"] for v in e["values"].values() if v is not None)
         spare: dict = collections.defaultdict(dict)
         for g, k in sorted(r["used"]):
             for m, v in enumerate(G[g]["rows"][k]["cells"] or ()):
@@ -274,7 +290,7 @@ def _own_columns(T: list[dict], G: list[dict], results: dict[int, dict], taken: 
             mine = [k for at, k in rows if at == g and G[g]["rows"][k]["cells"]]
             use = [m for m in range(G[g]["n_cols"]) if any(G[g]["rows"][k]["cells"][m] is not None for k in mine)]
             heads = G[g]["headers"].get(G[g]["rows"][mine[0]]["header"], {}).get("cols", {}) if mine else {}
-            if len(mine) < 2:
+            if len(mine) < min(2, len(T[i]["rows"])):
                 continue
             out.append(
                 dict(
@@ -465,7 +481,7 @@ def write_sqlite(path: Path, T: list[dict], filings: list[dict], unread: list[di
     blocks = [dict(zip((no for no, _ in B["rows"]), B["row_periods"])) for B in T]
     for x in filings:
         key = (x["bank"], x["period"], x["kind"])
-        for name in ("report_filings", "report_filings_unread", "report_tables_unread", "report_sentence_figures", "report_figures", "report_row_labels", "report_other_figures"):
+        for name in OF_A_FILING:
             con.execute(f"DELETE FROM {name} WHERE bank_ticker=? AND period=? AND kind=?", key)
         rows, labels, by_eye, seen = [], {}, typed(x), 0
         for i, no, c, v, amount in amounts(T, x):
@@ -497,6 +513,7 @@ def write_sqlite(path: Path, T: list[dict], filings: list[dict], unread: list[di
             "INSERT INTO report_tables_unread VALUES (?,?,?,?,?,?,?)",
             [(*key, T[i]["id"], *found) for i, found in sorted(x.get("unread", {}).items())],
         )
+        con.executemany("INSERT INTO report_rows_not_printed VALUES (?,?,?,?,?)", [(*key, T[i]["id"], no) for i, no in sorted(x.get("absent", ()))])
         con.executemany(
             "INSERT INTO report_sentence_figures VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             [(*key, f["item"], ITEMS[f["item"]], f["value"], f["before"], f["verdict"], f["evidence"], f["page"], f["sentence"]) for f in x.get("said", ())],
@@ -525,7 +542,7 @@ def merge(path: Path, parts: list[Path]) -> None:
                 con.execute(f"INSERT INTO {name} SELECT * FROM part.{name}")
             elif con.execute(f"SELECT * FROM part.{name} EXCEPT SELECT * FROM main.{name}").fetchone():
                 raise ValueError(f"{part.name}: another layout than the first part ({name})")
-        for name in ("report_filings", "report_filings_unread", "report_tables_unread", "report_sentence_figures", "report_figures", "report_row_labels", "report_other_figures"):
+        for name in OF_A_FILING:
             con.execute(f"INSERT INTO {name} SELECT * FROM part.{name}")
         con.commit()
         con.execute("DETACH part")
