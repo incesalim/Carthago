@@ -356,7 +356,7 @@ def test_a_note_that_is_not_read_is_printed_expected_or_not_given(tmp_path):
     D.write_sqlite(db, WITH_NOTE, [noted("2024Q1", NOTE), between, seen, *year])
     got = S.status(db)
     of = {f["period"]: f for f in got["filings"]}
-    assert (of["2024Q3"]["lost_tables"], of["2024Q3"]["unread_tables"]) == (["form-64"], []) and of["2024Q3"]["state"] == "clean"
+    assert (of["2024Q3"]["lost_tables"], of["2024Q3"]["unread_tables"]) == ([["form-64", None]], []) and of["2024Q3"]["state"] == "clean"
     assert (of["2024Q4"]["lost_tables"], of["2024Q4"]["unread_tables"]) == ([], [["form-64", 42]]) and of["2024Q4"]["state"] == "doubts"
     assert not of["2025Q4"]["lost_tables"] and not of["2025Q4"]["unread_tables"] and got["tables"]["form-64"] == "Özkaynaklar"
     lines = S.summary(got)
@@ -394,7 +394,7 @@ def test_every_table_of_a_report_is_listed_with_its_state(tmp_path):
     x["verdicts"] |= {(0, 0, 1): ("doubtful", set(), {"down"}), (1, 0, 1): ("read", {"eye"}, set()), (2, 0, 1): ("read", set(), set())}
     y = noted("2025Q2", unread={NOTE: ("printed", 42, 0.7)})
     db = tmp_path / "d.db"
-    D.write_sqlite(db, WITH_NOTE, [noted("2025Q1", NOTE), noted("2025Q3"), y, x, noted("2026Q1", NOTE)])
+    D.write_sqlite(db, WITH_NOTE, [noted("2025Q1", NOTE), noted("2025Q3", unread={NOTE: ("similar", 55, 0.9)}), y, x, noted("2026Q1", NOTE)])
     lists = S.table_lists(db, S.status(db))
     assert list(lists) == ["AKBNK"] and json.loads(json.dumps(lists["AKBNK"]))["schema"] == "report-tables-1"
     reports = lists["AKBNK"]["reports"]
@@ -402,7 +402,7 @@ def test_every_table_of_a_report_is_listed_with_its_state(tmp_path):
     assert [state[t] for t in ("stmt-assets", "stmt-liabilities", "stmt-income", "stmt-cash", "form-64")] == ["doubtful", "hand", "read", "verified", "verified"]
     assert reports["2025Q4 unconsolidated"][0][3:] == [16, 15, 1, 0]
     assert ["form-64", "unread", 42, 0, 0, 0, 0] in reports["2025Q2 unconsolidated"]
-    assert ["form-64", "expected", None, 0, 0, 0, 0] in reports["2025Q3 unconsolidated"]
+    assert ["form-64", "expected", 55, 0, 0, 0, 0] in reports["2025Q3 unconsolidated"]
     at = [t[0] for t in reports["2025Q4 unconsolidated"]]
     assert at.index("form-64-onceki") == at.index("form-64") + 1
     assert lists["AKBNK"]["tables"]["form-64-onceki"][0] == "Özkaynaklar (önceki dönem)"

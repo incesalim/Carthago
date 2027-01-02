@@ -746,6 +746,21 @@ def _moved(row: dict, x: int, y: int) -> dict:
     return dict(row, cells=cells)
 
 
+def _one_period(B: dict, header: dict, use: list[int], period: str | None) -> tuple[dict[int, int], str] | None:
+    """A note of two columns, this period and the one before, of which the bank prints one (ATBANK, BURGAN, ALNTF).
+
+    Its heading may name the period; where none is printed the report's own is meant.
+    """
+    at = {a["period"]: c for c, a in B["at"].items()}
+    if len(use) != 1 or len(B["at"]) != 2 or at.keys() != {*_BOTH}:
+        return None
+    over = header["cols"].get(use[0]) or attrs("")
+    said = over["period"] or header["period"] or period
+    if over["currency"] or said not in (None, *_BOTH):
+        return None
+    return {at[said or "cari"]: use[0]}, "başlık" if said else "sıra"
+
+
 def _candidate(
     B: dict, G: list[dict], rows: list[dict], pairs: list, coverage: float, heading: float
 ) -> dict:
@@ -768,7 +783,7 @@ def _candidate(
         period = collections.Counter(B["row_periods"][a] for a, _ in pp).most_common(1)[0][0]
         if len({p for p in B["row_periods"] if p}) > 1:  # its rows name both periods: the "Cari Dönem" over them is the first row's (BURGAN)
             period, header = None, dict(header, period=None, cols={j: dict(c, period=None) for j, c in header["cols"].items()})
-        columns, why = mapcols(B, header, use, period)
+        columns, why = _one_period(B, header, use, period) or mapcols(B, header, use, period)
         if columns and len(every) > len(B["cols"]) and not any(a["period"] or a["currency"] for a in B["at"].values()):
             # a column too many: which one the form lacks, the headings say better than an empty column does
             whole, said = mapcols(B, header, every, period)
@@ -895,6 +910,12 @@ _SUBJECTS = {
 }
 
 
+# What else the title of a note is, in the last words above it: its usual title shares too little with these.
+_ALSO_TITLED = {
+    "form-28": re.compile(r"\bbankalar(a| ve diger mali kurulus\w*| ve yurt ?disi bankalar)\W+(hesab\w+\W+)?iliskin (bilgi|acikla)[^.]{0,60}$"),
+}
+
+
 def _is_titled(table_id: str, text: str, rows: list[dict], columns: str = "") -> bool:
     """Does the page name the subject of the table, in its title or, for some, over its columns?"""
     table_id = table_id.removesuffix("-onceki")
@@ -971,6 +992,8 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                 heading = max(heading, (_INSIDE if a0 == 0 else 1.0) * hscore(B, f"{text} {title}", weights))
                 if re.search(r"karsi taraf kredi riski(?!ne (?!iliskin))|\bkkr\b", low(text[-260:])) and not counterparty and size > 8:
                     heading -= 0.9
+                if (also := _ALSO_TITLED.get(B["id"])) and also.search(low(f"{text} {title}").strip()):
+                    heading = max(heading, 0.6)
                 like = _likeness(B["rows"], rows, known, B["id"])
                 if sum(map(max, like)) / size < (0.3 if size >= 8 else 0.45):
                     continue  # no alignment can reach the coverage asked for below
@@ -997,6 +1020,9 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                     if "(%)" in B["name"] and _in_lira(rows, pairs):
                         continue
                     x = _candidate(B, G, rows, pairs, s / size, heading)
+                    # "3. Temerrüde düşmüş alacaklar ... stoğundaki değişimler" stands in one block with the table before it (ALNTF)
+                    near = " ".join(r["label"] for r in rows[max(0, pairs[0][1] - 3) : pairs[0][1]] if r["cells"] is None)
+                    x["heading"] = max(heading, hscore(B, near, weights))
                     x["score"] -= 0.02 * join
                     x["apart"] = apart
                     found.append(x)
@@ -1149,6 +1175,13 @@ def _assign(T: list[dict], G: list[dict], found: list[list[dict]], taken: set) -
             if same_rows:
                 chosen[i] = same_rows
                 continue
+            alone = None if not current or current["ok"] else next((x for x in found[i] if x["ok"] and x["used"] & current["used"] and _free(x, used)), None)
+            if alone and alone["score"] > current["score"] and _is_strong(alone, T[i]["size"]):
+                # AKTIF 2020Q3: this period's ratio was not asked for, the one printed is the prior one
+                del chosen[T[i]["twin"]]
+                chosen[i] = alone
+                used |= alone["used"]
+                continue
             below = [
                 x
                 for x in found[i]
@@ -1243,6 +1276,8 @@ def _is_strong(x: dict, size: int) -> bool:
         and (
             size >= 6
             and coverage >= 0.8
+            or len(x["pairs"]) >= 6  # AKTIF names two of the eleven rows of its subsidiaries otherwise, and another note's title is nearer
+            and coverage >= 0.7
             or size >= 3
             and (coverage >= 0.8 or coverage >= 0.73 and heading >= 0.18)
             or size < 3

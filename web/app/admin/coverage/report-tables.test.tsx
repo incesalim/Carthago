@@ -61,6 +61,7 @@ describe("the tables of one report", () => {
         ["ek-1", "own", 61, 12, 0, 0, 0], ["form-70", "expected", null, 0, 0, 0, 0],
       ],
     },
+    said: { "2020Q4 unconsolidated": [["personnel", 3046, 2960, "proven", 8], ["free_provision", 0, null, "read", 131]] },
   };
   const rows = () => renderToStaticMarkup(<Rows lists={lists} reportKey="2020Q4 unconsolidated" />);
   it("lists every table once with its state and page, a section it does not know included", () => {
@@ -70,6 +71,10 @@ describe("the tables of one report", () => {
     expect(html).toContain("printed, not read");
     expect(html).toContain("expected, not found in the report");
     expect(html).toContain("Other notes the banks print");
+  });
+  it("shows the figures the text states, and a provision of none as 0, not as unknown", () => {
+    expect(rows()).toMatch(/Staff<.*?>3,046<.*?>2,960<.*?>8</);
+    expect(rows()).toMatch(/Free provision, TL thousand<.*?>0<.*?>–<.*?>131</);
   });
   it("keeps the tables the report does not hold apart from those that were missed", () => {
     expect(rows()).toMatch(/1 tables? of the usual layout (is|are) not in this report.*Temettü/);

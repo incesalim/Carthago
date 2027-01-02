@@ -43,7 +43,7 @@ describe("report dataset status", () => {
       reports: { "2021Q4 unconsolidated": [["form-15", "doubtful", 42, 80, 70, 3, 0]] } };
     const get = vi.fn(async () => ({ size: 100, json: async () => lists }));
     mocks.context.mockReturnValue({ env: { AUDIT_DOCUMENTS: { get } } });
-    expect(await getTableLists("TEST")).toMatchObject({ bank: "TEST", tables: lists.tables, reports: lists.reports });
+    expect(await getTableLists("TEST")).toMatchObject({ bank: "TEST", tables: lists.tables, reports: lists.reports, said: {} });
     expect(get).toHaveBeenCalledWith(expect.stringMatching(/tables\/TEST\.json$/));
     expect(() => parseTableLists({ ...lists, reports: { x: [["form-15", "fine", 42, 80, 70, 3, 0]] } })).toThrow();
   });

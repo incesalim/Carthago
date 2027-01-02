@@ -139,7 +139,7 @@ def unread(db, results=None, G=(), used=(), layout=LAYOUT):
 
 def test_a_note_whose_rows_stand_beside_figures_is_printed(tmp_path):
     db = capture(tmp_path / "a.db", ["1 Ocak 2025"], ["a) Özel tablo", *(f"{n} 1.250 -" for n in ROWS[:3]), ROWS[3]])
-    assert unread(db) == {0: (2, 1.0)}
+    assert unread(db) == {0: ("printed", 2, 1.0)}
     assert unread(db, {0: {"cells": {(0, 1): 1.0}}}) == {}  # it was read
 
 
@@ -153,8 +153,9 @@ def test_names_without_figures_or_far_apart_are_no_table(tmp_path):
 
 def test_a_line_another_table_was_read_from_is_no_sign_of_this_one(tmp_path):
     db = capture(tmp_path / "a.db", [f"{n} 1.250 -" for n in ROWS])
-    G = [dict(page=1, rows=[dict(line=ln) for ln in (1, 2, 3, 4)])]
-    assert unread(db, G=G, used={(0, 0), (0, 1), (0, 2), (0, 3)}) == {} and unread(db, G=G) == {0: (1, 1.0)}
+    G = [dict(page=1, rows=[dict(line=ln, cells=[1.0]) for ln in (1, 2, 3, 4)])]
+    assert unread(db, G=G, used={(0, 0), (0, 1), (0, 2), (0, 3)}) == {}
+    assert unread(db, G=G) == {0: ("similar", 1, 1.0)}  # kept as the bank printed it
 
 
 def test_a_note_for_consolidated_reports_is_not_sought_in_the_others(tmp_path):

@@ -73,6 +73,8 @@ NOTES = {
         name: (no, c) for name, no in {"opening_balance": 235, "additions": 236, "transfers_in": 237, "transfers_out": 238, "collections": 239, "write_offs": 240,
                                        "sold": 241, "closing_balance": 246, "provision": 247, "net_balance": 248}.items()
     }) for group, c in _GROUPS.items()}),
+    "bank_audit_profile": ("", {"": {c: (("text", c, "value"),) * 2 for c in ("branches_domestic", "branches_foreign", "branches_total", "personnel")}}),
+    "bank_audit_free_provision": ("", {"": {"free_provision": (("text", "free_provision", "value"),) * 2, "free_provision_prior": (("text", "free_provision", "before"),) * 2}}),
 }
 # rows found by their name: site table, its columns -> the form's, the form and its prior twin
 SECTORS = {
@@ -87,8 +89,6 @@ _SECTOR_ROWS = ["agri_total", "agri_farming", "agri_forestry", "agri_fishery", "
 ELSEWHERE = {
     "bank_audit_credit_quality": ["stage1_amount", "stage2_amount", "stage3_amount", "total_amount"],
     "bank_audit_loans_currency": ["tl_amount", "fc_amount"],
-    "bank_audit_profile": ["branches_domestic", "branches_foreign", "personnel"],
-    "bank_audit_free_provision": ["free_provision", "free_provision_prior"],
 }
 # the site's table: why the dataset cannot take its place
 NO_TABLE = {"bank_audit_opinion": "the auditor's opinion, words", "bank_audit_prose": "the text of the notes"}
@@ -171,6 +171,11 @@ def _figures(con: sqlite3.Connection, key: tuple, layout: dict) -> dict:
         for t, no, c, v, amount, verdict, evidence, page in con.execute(
             f"SELECT table_id, row_no, column_no, printed_value, amount_tl_thousand, verdict, evidence, source_page FROM report_figures WHERE {KEY}", key)
     }
+    if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'report_sentence_figures'").fetchone():
+        for item, *values, verdict, evidence, page in con.execute(
+            f"SELECT item, value, year_end_before, verdict, evidence, source_page FROM report_sentence_figures WHERE {KEY}", key
+        ):
+            F |= {("text", item, name): (v, verdict, evidence, page) for name, v in zip(("value", "before"), values) if v is not None}
     # the form prints "Kaldıraç oranı" twice, as the heading of its part and as its row: a bank's figure stands in one of them
     return {("form-22", 622, c): x for (t, no, c), x in F.items() if (t, no) == ("form-22", 623)} | F
 

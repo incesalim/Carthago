@@ -36,23 +36,31 @@ def _layout(names: tuple[tuple[str, ...], ...]) -> tuple[list[frozenset[str]], d
 
 def printed_unread(
     T: list[dict], G: list[dict], results: dict[int, dict], used: set, capture_db: str, filing: tuple[str, str, str], side: str
-) -> dict[int, tuple[int, float]]:
-    """Catalogue index → (page, share of its names found) for the tables printed and not read. `used`: rows of G given to a table."""
+) -> dict[int, tuple[str, int, float]]:
+    """Catalogue index → (state, page, share of its names found) for the tables that were not read and whose rows are printed.
+
+    `used` are the rows of G given to a table. "printed": the dataset does not have these lines. "similar": it has them, as a
+    table of the bank's own under the bank's own headings: this note under another name, or another note with the same row names.
+    """
+    kept = {(grid["page"], row["line"]) for grid in G for row in grid["rows"] if row["cells"]}
     taken = {(G[g]["page"], G[g]["rows"][row]["line"]) for g, row in used}
     con = sqlite3.connect(f"file:{capture_db}?mode=ro", uri=True)
-    pages = collections.defaultdict(list)
+    pages, numbers = collections.defaultdict(list), collections.defaultdict(list)
     for page, ln, text in con.execute(
         "select page, line_order, text from bank_audit_document_lines where bank_ticker=? and period=? and kind=? order by 1, 2", filing
     ):
         pages[page].append((_name(text), bool(_FIGURE_LAST.search((text or "").strip())), (page, ln) in taken))
+        numbers[page].append(ln)
     con.close()
+    around = {page: [lns[max(0, k - 1) : k + 2] for k in range(len(lns))] for page, lns in numbers.items()}
     beside = {}
     for page, lines in pages.items():
         # a name of two lines has its figures on either; the line of another table gives it none
         figures = [any(f and not t for _, f, t in lines[max(0, k - 1) : k + 2]) for k in range(len(lines))]
-        beside[page] = [name for (name, _, t), f in zip(lines, figures) if f and not t]
+        held = [any((page, ln) in kept for ln in near) for near in around[page]]
+        beside[page] = [(name, h) for (name, _, t), f, h in zip(lines, figures, held) if f and not t]
     rows, weight = _layout(tuple(tuple(row[1] for row in B["rows"]) for B in T))
-    whole_page = {page: "|".join(names) for page, names in beside.items()}
+    whole_page = {page: "|".join(name for name, _ in names) for page, names in beside.items()}
     out = {}
     for i, B in enumerate(T):
         if results.get(i, {}).get("cells") or B.get("only", side) != side or len(rows[i]) < 2:
@@ -62,12 +70,13 @@ def printed_unread(
         best = max(found, key=lambda p: (found[p], -p), default=None)
         if best is None or found[best] + max(found.get(best - 1, 0), found.get(best + 1, 0)) < PRINTED * whole:
             continue
-        near = [(page, name) for page in (best - 1, best, best + 1) for name in beside.get(page, ())]
-        hits = [(k, x) for k, (_, name) in enumerate(near) for x in rows[i] if -1 < name.find(x) <= 3]  # after "a)", "iii."
+        near = [(page, *line) for page in (best - 1, best, best + 1) for line in beside.get(page, ())]
+        hits = [(k, x) for k, (_, name, _) in enumerate(near) for x in rows[i] if -1 < name.find(x) <= 3]  # after "a)", "iii."
         reach = 2 * len(B["rows"]) + 8  # lines: names of two, and the headings of a second part
         runs = [({x for k, x in hits if first <= k < first + reach}, first) for first, _ in hits]
         names, first = max(runs, key=lambda r: (sum(weight[x] for x in r[0]), -r[1]), default=(set(), 0))
         share = sum(weight[x] for x in names) / whole
         if share >= PRINTED:
-            out[i] = (near[first][0], round(share, 2))
+            there = [near[k][2] for k, _ in hits if first <= k < first + reach]
+            out[i] = ("similar" if 2 * sum(there) >= len(there) else "printed", near[first][0], round(share, 2))
     return out

@@ -187,10 +187,12 @@ def status(database: Path) -> dict:
     for key, rows in lost.items():
         filings[key]["lost"] = [[t, row_names[t, no]] for t, no in rows if (*key, t, no) not in ROW_NOT_PRINTED]
     own_layout = [dict(bank=b, table=t, row=row_names[t, no], reports=n) for (b, t, no), n in sorted(never.items())]
+    # a table of the bank's own with the same row names: the note under another name, or another note
+    similar = {tuple(key): page for *key, page in con.execute("SELECT bank_ticker, period, kind, table_id, source_page FROM report_tables_unread WHERE state = 'similar'")}
     notes_lost, notes_never = _tables_lost(con, {key: f["group"] for key, f in filings.items()})
     for key, f in filings.items():
         printed = {t for t, _ in f["unread_tables"]}
-        f["lost_tables"] = [t for t in notes_lost.get(key, ()) if t not in printed and (*key, t) not in TABLE_NOT_PRINTED]
+        f["lost_tables"] = [[t, similar.get((*key, t))] for t in notes_lost.get(key, ()) if t not in printed and (*key, t) not in TABLE_NOT_PRINTED]
     never_read = [
         dict(bank=b, table=t, reports=len(keys), first=min(p for _, p, _ in keys), last=max(p for _, p, _ in keys))
         for (b, t), keys in sorted(notes_never.items()) if (b, t) not in NOTE_NOT_PRINTED
@@ -218,7 +220,7 @@ def status(database: Path) -> dict:
     built, version = con.execute("SELECT max(extracted_at), max(reader_version) FROM report_filings").fetchone()
     con.close()
     every = sorted([*filings.values(), *unread], key=lambda f: (f["bank"], f["period"], f["kind"]))
-    named = {t for f in filings.values() for t, *_ in [*f["doubts"], *f["missing"], *f["lost"], *((t,) for t in f["lost_tables"]), *f["unread_tables"]]} | {x["table"] for x in never_read}
+    named = {t for f in filings.values() for t, *_ in [*f["doubts"], *f["missing"], *f["lost"], *f["lost_tables"], *f["unread_tables"]]} | {x["table"] for x in never_read}
     return dict(
         schema=SCHEMA, built_at=f"{built.replace(' ', 'T')}Z" if built else None, reader_version=version,
         tables={t: tables[t] for t in sorted(named) if t in tables}, filings=every, statements=statements,
@@ -230,7 +232,7 @@ def table_lists(database: Path, x: dict) -> dict[str, dict]:
     """Bank → its reports with every table read, printed or expected. `x` is what `status` returned.
 
     A report is a list of [table, state, first page, figures, figures proven, doubtful, by eye]; a table that is not
-    in the list is not in the report. `tables` names the layout of the bank's group and whatever else it holds.
+    in the list is not in the report. `said`: the figures its text states, [item, value, year-end before, verdict, page]. `tables` names the layout of the bank's group and whatever else it holds.
     """
     con = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
     reports = collections.defaultdict(list)
@@ -245,11 +247,16 @@ def table_lists(database: Path, x: dict) -> dict[str, dict]:
         "SELECT bank_ticker, period, kind, table_id, sum(printed_value <> 0) FROM report_other_figures WHERE table_id IS NOT NULL GROUP BY 1, 2, 3, 4"
     ):
         own[*key, table] = n
-    for *key, table, state, page in con.execute("SELECT bank_ticker, period, kind, table_id, state, source_page FROM report_tables_unread"):
+    for *key, table, state, page in con.execute("SELECT bank_ticker, period, kind, table_id, state, source_page FROM report_tables_unread WHERE state <> 'similar'"):
         mine = state == "own columns"
         reports[tuple(key)].append([table, "own" if mine else "unread", page, own[*key, table] if mine else 0, 0, 0, 0])
     for f in x["filings"]:
-        reports[f["bank"], f["period"], f["kind"]] += [[t, "expected", None, 0, 0, 0, 0] for t in f.get("lost_tables", ())]
+        reports[f["bank"], f["period"], f["kind"]] += [[t, "expected", page, 0, 0, 0, 0] for t, page in f.get("lost_tables", ())]
+    said = collections.defaultdict(list)
+    for *key, item, value, before, verdict, page in con.execute(
+        "SELECT bank_ticker, period, kind, item, value, year_end_before, verdict, source_page FROM report_sentence_figures"
+    ):
+        said[tuple(key)].append([item, value, before, verdict, page])
     place = dict(con.execute("SELECT table_id, position FROM report_tables"))
     layout = {  # the copy for the prior period right after its table, and named so
         t: [f"{name} (önceki dönem)" if of else name, section, place[of] + 0.5 if of else no]
@@ -264,11 +271,13 @@ def table_lists(database: Path, x: dict) -> dict[str, dict]:
         of_group[groups.get(key)].update(t[0] for t in tables)
     out: dict[str, dict] = {}
     for (bank, period, kind), tables in sorted(reports.items()):
-        mine = out.setdefault(bank, dict(schema="report-tables-1", bank=bank, built_at=x["built_at"], tables={}, reports={}))
+        mine = out.setdefault(bank, dict(schema="report-tables-1", bank=bank, built_at=x["built_at"], tables={}, reports={}, said={}))
         group = groups.get((bank, period, kind))
         usual = {t for t, n in of_group[group].items() if n >= 0.5 * sizes[group]}
         mine["tables"] |= {t: layout[t] for t in {*usual, *(t[0] for t in tables)} if t in layout}
         mine["reports"][f"{period} {kind}"] = sorted(tables, key=lambda t: layout[t[0]][2])
+        if (bank, period, kind) in said:
+            mine["said"][f"{period} {kind}"] = said[bank, period, kind]
     return out
 
 
@@ -289,8 +298,7 @@ def summary(x: dict) -> list[str]:
     for field, says in (("unread_tables", "printed and not read"), ("lost_tables", "expected and not found")):
         gone = collections.defaultdict(list)
         for f in x["filings"]:
-            for t in f.get(field, ()):
-                t, page = t if isinstance(t, list) else (t, None)
+            for t, page in f.get(field, ()):
                 gone[t, f["bank"]].append(f"{f['period']} {f['kind'][0]}{f' p.{page}' if page else ''}")
         total = collections.Counter()
         for (t, _), w in gone.items():

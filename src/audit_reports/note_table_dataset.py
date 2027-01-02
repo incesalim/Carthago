@@ -42,6 +42,7 @@ from src.audit_reports.note_table_validator import (
 from src.audit_reports.note_table_review import apply_review, load_review, settle
 from src.audit_reports.note_table_rules import load_rules
 from src.audit_reports.note_table_topics import layout_rows, topic
+from src.audit_reports.note_table_sentences import ITEMS, judge_sentences, read_sentences
 from src.audit_reports.note_table_unread import printed_unread
 from src.audit_reports.note_tables import PARTICIPATION_BANKS, READER_VERSION, _as_printed, _plain, read_tables, sim
 
@@ -69,6 +70,13 @@ CREATE TABLE IF NOT EXISTS report_tables_unread (
   PRIMARY KEY (bank_ticker, period, kind, table_id));
 -- state "own columns": the bank prints the table in columns the layout does not have, kept whole in report_other_figures
 -- state "printed": that share of the table's row names stands beside figures on the page, and the reader did not take them
+-- state "similar": they stand in a table that report_other_figures keeps as the bank printed it, under no known name
+CREATE TABLE IF NOT EXISTS report_sentence_figures (
+  bank_ticker TEXT NOT NULL, period TEXT NOT NULL, kind TEXT NOT NULL, item TEXT NOT NULL, item_name TEXT NOT NULL,
+  value REAL, year_end_before REAL, verdict TEXT NOT NULL, evidence TEXT NOT NULL, source_page INTEGER, sentence TEXT NOT NULL,
+  PRIMARY KEY (bank_ticker, period, kind, item));
+-- figures printed in the text and in no table: branches and staff as counts, the free provision in TL thousand.
+-- value NULL: the bank names it without a figure; 0: it says that there is none; year_end_before: the sentence's own comparative
 CREATE TABLE IF NOT EXISTS report_tables (
   table_id TEXT PRIMARY KEY, position INTEGER NOT NULL, table_name TEXT NOT NULL, section TEXT NOT NULL,
   layout TEXT NOT NULL, prior_of TEXT);
@@ -143,15 +151,14 @@ def read_checked(capture_db: str, pdf: str, bank: str, period: str, kind: str, T
     _ratios_in_full(T, results)
     own = _own_columns(T, G, results, taken)
     other = [*_added_rows(T, results), *_unnamed_columns(T, G, results), *own, *_as_printed(G, taken)]
-    unread = {i: ("printed", *x) for i, x in printed_unread(
-        T, G, results, taken, capture_db, (bank, period, kind), "K" if bank in PARTICIPATION_BANKS else "M").items()}
+    unread = printed_unread(T, G, results, taken, capture_db, (bank, period, kind), "K" if bank in PARTICIPATION_BANKS else "M")
     unread |= {block["table"]: ("own columns", block["page"], 1.0) for block in own}
-    layouts = layout_rows(T)
+    layouts, unit = layout_rows(T), units.resolve_unit(period, pdf)
     for block in other:
         block["subject"] = T[block["table"]]["name"] if "table" in block else topic(block, layouts)
     return dict(
         bank=bank, period=period, kind=kind, results=results, status=status, printed=printed, other=other, unread=unread,
-        unit=units.resolve_unit(period, pdf), source_file=Path(pdf).name,
+        unit=unit, said=read_sentences(capture_db, (bank, period, kind), units.scale_factor(unit) if unit else None), source_file=Path(pdf).name,
         figures_printed=sum(bool(v) for g in G for row in g["rows"] for v in row["cells"] or ()),
     )
 
@@ -354,6 +361,7 @@ def judged(T: list[dict], filings: list[dict], rules: dict) -> None:
     for x in filings:
         for lapsed in apply_review(T, x, review.get(f"{x['bank']}_{x['period']}_{KIND_LETTER[x['kind']]}", [])):
             print(f"{x['bank']} {x['period']} {x['kind']}: look again, {lapsed}")
+    judge_sentences(filings)
     reports = same_in_other_reports(T, filings)
     stale = read_from_the_prior_column(T, filings)
     for n, x in enumerate(filings):
@@ -453,7 +461,7 @@ def write_sqlite(path: Path, T: list[dict], filings: list[dict], unread: list[di
     blocks = [dict(zip((no for no, _ in B["rows"]), B["row_periods"])) for B in T]
     for x in filings:
         key = (x["bank"], x["period"], x["kind"])
-        for name in ("report_filings", "report_filings_unread", "report_tables_unread", "report_figures", "report_row_labels", "report_other_figures"):
+        for name in ("report_filings", "report_filings_unread", "report_tables_unread", "report_sentence_figures", "report_figures", "report_row_labels", "report_other_figures"):
             con.execute(f"DELETE FROM {name} WHERE bank_ticker=? AND period=? AND kind=?", key)
         rows, labels, by_eye, seen = [], {}, typed(x), 0
         for i, no, c, v, amount in amounts(T, x):
@@ -485,6 +493,10 @@ def write_sqlite(path: Path, T: list[dict], filings: list[dict], unread: list[di
             "INSERT INTO report_tables_unread VALUES (?,?,?,?,?,?,?)",
             [(*key, T[i]["id"], *found) for i, found in sorted(x.get("unread", {}).items())],
         )
+        con.executemany(
+            "INSERT INTO report_sentence_figures VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            [(*key, f["item"], ITEMS[f["item"]], f["value"], f["before"], f["verdict"], f["evidence"], f["page"], f["sentence"]) for f in x.get("said", ())],
+        )
         con.execute(
             "INSERT INTO report_filings (bank_ticker, period, kind, bank_group, printed_unit, source_file, reader_version,"
             " tables_read, figures_printed, figures_in_layout, figures_as_printed, numbers_left_out, drawn_pages, figures_by_eye)"
@@ -509,7 +521,7 @@ def merge(path: Path, parts: list[Path]) -> None:
                 con.execute(f"INSERT INTO {name} SELECT * FROM part.{name}")
             elif con.execute(f"SELECT * FROM part.{name} EXCEPT SELECT * FROM main.{name}").fetchone():
                 raise ValueError(f"{part.name}: another layout than the first part ({name})")
-        for name in ("report_filings", "report_filings_unread", "report_tables_unread", "report_figures", "report_row_labels", "report_other_figures"):
+        for name in ("report_filings", "report_filings_unread", "report_tables_unread", "report_sentence_figures", "report_figures", "report_row_labels", "report_other_figures"):
             con.execute(f"INSERT INTO {name} SELECT * FROM part.{name}")
         con.commit()
         con.execute("DETACH part")
@@ -550,6 +562,14 @@ def summary(path: Path) -> list[str]:
         " WHERE verdict = 'doubtful' AND printed_value <> 0 GROUP BY 1, 2 ORDER BY 4 DESC, 1, 2 LIMIT 40"
     ):
         out.append(f"most doubtful: {bank} {table}: {n} figures in {filings} filings, {first} to {last}")
+    for item, n, proven, doubtful in con.execute(
+        "SELECT item_name, count(*), sum(verdict = 'proven'), sum(verdict = 'doubtful') FROM report_sentence_figures GROUP BY item ORDER BY 1"
+    ):
+        out.append(f"in the text: {item}: {n} reports, {proven} proven, {doubtful} doubtful")
+    out += [
+        "in the text, doubtful: %s %s %s %s: %s (%s) p.%s" % x
+        for x in con.execute("SELECT bank_ticker, period, kind, item, value, evidence, source_page FROM report_sentence_figures WHERE verdict = 'doubtful' ORDER BY 1, 4, 2")
+    ]
     out += ["not read: %s %s %s, %s" % x for x in con.execute("SELECT * FROM report_filings_unread ORDER BY 1, 2, 3")]
     con.close()
     return out

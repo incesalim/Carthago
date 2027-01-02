@@ -37,7 +37,7 @@ export type ReadReport = {
   /** Notes the report prints and the reader did not take: [table id, PDF page]. Not in files before 2027-01-02, like the next. */
   unread_tables?: [string, number][];
   /** Notes the bank's other reports or its peers print and nothing of which is found in this one. */
-  lost_tables?: string[];
+  lost_tables?: [string, number | null][];
   tables_in_doubt: number;
   /** The tables with the most doubtful figures: [table id, figures, first PDF page]. */
   doubts: [string, number, number][];
@@ -115,7 +115,7 @@ export function reportReasons(r: ReportStatus, tables: Record<string, string>): 
   const out = r.missing.map(([t, p]) => `${tables[t] ?? t}: ${p} period not read`);
   for (const [t, name] of r.lost ?? []) out.push(`${tables[t] ?? t}: row "${name}" not read`);
   for (const [t, page] of r.unread_tables ?? []) out.push(`${tables[t] ?? t}: printed on PDF page ${page}, not read`);
-  for (const t of r.lost_tables ?? []) out.push(`${tables[t] ?? t}: expected, not found in the report`);
+  for (const [t] of r.lost_tables ?? []) out.push(`${tables[t] ?? t}: expected, not found in the report`);
   if (r.tables < 0.7 * r.usual_tables) out.push(`${r.tables} tables read, usually ${r.usual_tables}`);
   if (r.doubtful) out.push(`${r.doubtful} doubtful figures in ${r.tables_in_doubt} ${r.tables_in_doubt === 1 ? "table" : "tables"}`);
   return out;
@@ -132,7 +132,10 @@ export type TableLists = {
   tables: Record<string, [string, string, number]>;
   /** "2026Q3 unconsolidated" to the tables of that report; a table that is not listed is not in the report. */
   reports: Record<string, TableEntry[]>;
+  /** Figures the report states in its text and in no table: [item, value, the year-end before, verdict, page]. */
+  said: Record<string, SaidEntry[]>;
 };
+export type SaidEntry = [string, number | null, number | null, "proven" | "read" | "doubtful", number | null];
 
 export function parseTableLists(value: unknown): TableLists {
   if (!isRecord(value) || value.schema !== "report-tables-1" || typeof value.bank !== "string" || !isRecord(value.tables) || !isRecord(value.reports)
@@ -140,7 +143,8 @@ export function parseTableLists(value: unknown): TableLists {
       || Object.values(value.reports).some((r) => !Array.isArray(r) || r.some((t) => !Array.isArray(t) || !TABLE_STATES.includes(t[1])))) {
     throw new Error("Invalid table lists");
   }
-  return { bank: value.bank, tables: value.tables as TableLists["tables"], reports: value.reports as TableLists["reports"] };
+  return { bank: value.bank, tables: value.tables as TableLists["tables"], reports: value.reports as TableLists["reports"],
+    said: (isRecord(value.said) ? value.said : {}) as TableLists["said"] };
 }
 
 export async function getTableLists(bank: string): Promise<TableLists | null> {

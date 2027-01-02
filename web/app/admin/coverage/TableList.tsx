@@ -9,7 +9,7 @@
  */
 import { useEffect, useState } from "react";
 import { nf } from "@/app/lib/chart-format";
-import type { ReportStatus, TableEntry, TableLists, TableState } from "@/app/lib/report-dataset";
+import type { ReportStatus, SaidEntry, TableEntry, TableLists, TableState } from "@/app/lib/report-dataset";
 
 const STATE: Record<TableState, { mark: string; cls: string; word: string }> = {
   verified: { mark: "✓", cls: "text-positive", word: "verified" },
@@ -34,7 +34,45 @@ const SECTIONS: [string, string[]][] = [
 const REST = "Other notes the banks print";
 const sectionOf = (name: string) => SECTIONS.find(([, names]) => names.includes(name))?.[0] ?? REST;
 
-function detail([, state, , figures, proven, doubtful]: TableEntry): string {
+/** What the text of a report states and no table prints. */
+const SAID: Record<string, string> = {
+  branches_domestic: "Branches in Türkiye", branches_foreign: "Branches abroad", branches_total: "Branches", personnel: "Staff",
+  free_provision: "Free provision, TL thousand",
+};
+const SAID_STATE: Record<SaidEntry[3], TableState> = { proven: "verified", read: "read", doubtful: "doubtful" };
+
+function Said({ entries }: { entries: SaidEntry[] }) {
+  return (
+    <table className="mt-5 w-full text-[13px]">
+      <thead>
+        <tr className="border-b border-border text-left text-[12px] text-faint">
+          <th className="pb-1 pr-4 font-normal" colSpan={2}>Figures in the text</th>
+          <th className="pb-1 pr-4 text-right font-normal">Figure</th>
+          <th className="pb-1 pr-4 text-right font-normal">Year-end before</th>
+          <th className="w-12 pb-1 text-right font-normal">Page</th>
+        </tr>
+      </thead>
+      <tbody>
+        {entries.map(([item, value, before, verdict, page]) => {
+          const s = STATE[SAID_STATE[verdict]];
+          const word = verdict === "read" ? "read, without a second check" : verdict === "doubtful" ? "doubtful" : s.word;
+          return (
+            <tr key={item} className="border-b border-hair align-baseline">
+              <td className={`w-5 py-1 text-center font-semibold ${s.cls}`} title={word}><span aria-hidden>{s.mark}</span><span className="sr-only">{word}</span></td>
+              <td className="py-1 pr-4 text-foreground">{SAID[item] ?? item}</td>
+              <td className="py-1 pr-4 text-right tabular-nums text-foreground">{value === null ? "–" : nf(value, 0)}</td>
+              <td className="py-1 pr-4 text-right tabular-nums text-muted-foreground">{before === null ? "–" : nf(before, 0)}</td>
+              <td className="py-1 text-right tabular-nums">{page ?? "–"}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+function detail([, state, page, figures, proven, doubtful]: TableEntry): string {
+  if (state === "expected" && page !== null) return "expected; a table like it is kept as printed";
   if (state === "doubtful") return `${doubtful} of ${nf(figures, 0)} figures doubtful`;
   if (state === "read") return `${nf(figures - proven, 0)} of ${nf(figures, 0)} without a second check`;
   if (state === "unread" || state === "expected") return STATE[state].word;
@@ -94,6 +132,7 @@ export function Rows({ lists, reportKey }: { lists: TableLists; reportKey: strin
           </table>
         );
       })}
+      {!only && (lists.said[reportKey] ?? []).length > 0 && <Said entries={lists.said[reportKey]} />}
       {absent.length > 0 && !only && (
         <details className="mt-5 text-[13px]">
           <summary className="cursor-pointer text-muted-foreground">{absent.length === 1 ? "1 table of the usual layout is" : `${absent.length} tables of the usual layout are`} not in this report</summary>
