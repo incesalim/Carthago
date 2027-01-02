@@ -28,7 +28,7 @@ export const WORKFLOWS: WorkflowDef[] = [
   {
     file: "refresh-bddk-bulletins.yml",
     label: "BDDK bulletins",
-    description: "BDDK monthly at month edges + weekly on Fridays → D1 · no-op when unchanged",
+    description: "BDDK monthly and weekly → D1 · started when BDDK publishes (watch-bddk), with a fallback schedule · no-op when unchanged",
   },
   {
     file: "refresh-data.yml",

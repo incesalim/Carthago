@@ -58,11 +58,13 @@
     "CF_ACCOUNT_TAG": "fc990982b0035bafc9f08b1a98ae0664",
     "GA_MEASUREMENT_ID": "G-3BLDJPYVPE"
   },
-  // Starts refresh-news-feed.yml hourly on weekdays, 08:35-20:35 Turkey time
-  // (13 requests a day). Days are written as names: Cloudflare counts 1 as
-  // Sunday, unlike GitHub. The figures it is timed for: TCMB weekly data 14:30.
+  // Each cron starts one GitHub workflow; app/lib/cron-dispatch.ts says which.
+  // News: hourly on weekdays, 08:35-20:35 Turkey time (TCMB weekly data: 14:30).
+  // BDDK releases: every 15 minutes on weekdays, 09:00-19:45 Turkey time.
+  // 57 requests a day together. Days are written as names: Cloudflare counts 1
+  // as Sunday, unlike GitHub.
   "triggers": {
-    "crons": ["35 5-17 * * MON-FRI"]
+    "crons": ["35 5-17 * * MON-FRI", "*/15 6-16 * * MON-FRI"]
   },
   "observability": {
     "enabled": true

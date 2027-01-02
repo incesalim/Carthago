@@ -182,6 +182,10 @@
     "capture-document-edition.yml": {
       "state": "active",
       "reason": "Manual capture of one exact retained different-PDF origin observation. Separate edition indexes, native structure and selected recovery; no acquired filing replacement or analytical writes."
+    },
+    "watch-bddk.yml": {
+      "state": "active",
+      "reason": "Every 15 minutes on weekdays, dispatched by the web Worker's cron trigger (approved 2027-01-02). Asks BDDK for a newer release and starts refresh-bddk-bulletins.yml; writes nothing itself."
     }
   }
 }

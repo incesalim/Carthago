@@ -19,7 +19,8 @@ dispatching operations.
 | Workflow | When (UTC) | What it writes |
 |---|---|---|
 | `refresh-data.yml` | Sat 03:00 | Full bulletin lane: BDDK monthly+weekly, EVDS, TBB/TKBB, KAP, TEFAS, TÜİK, Faaliyet → one D1 batch + snapshot promote |
-| `refresh-bddk-bulletins.yml` | first/last 5 days 13:00; Fri 13:30 + 15:30 | BDDK bulletins only (`--skip-evds`, no audit). Probes monthly at month edges, weekly on Friday |
+| `refresh-bddk-bulletins.yml` | first/last 5 days 13:00; Fri 13:30 + 15:30 | BDDK bulletins only (`--skip-evds`, no audit). Started by `watch-bddk.yml` when a release is out; the crons are the fallback |
+| `watch-bddk.yml` | weekdays every 15 min 06:00–16:45, dispatched by the web Worker's cron trigger | `watch_bddk.py`: is a new BDDK week or month out? If so, starts `refresh-bddk-bulletins.yml`. Writes nothing |
 | `refresh-evds-daily.yml` | Sun–Fri 05:00 | EVDS **daily/workday** series (FX, policy/funding, sterilization) and all of TÜİK |
 | `refresh-news-daily.yml` | Daily 04:00 | `sync_news.py` → `news_items` (KAP, TCMB, BDDK, Resmî Gazete) |
 | `refresh-news-feed.yml` | weekdays hourly 05:35–17:35, dispatched by the web Worker's cron trigger; daily 09:00 fallback | `sync_news_feed.py` → `news_feed`, `news_feed_sources` (the /news headlines) |

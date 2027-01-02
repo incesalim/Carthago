@@ -91,7 +91,8 @@ Four more gates live in the lane tables (`check_pipeline_graph_sync`,
 | `update_regulation.py` | Regulation primary record → `regulation_events` (TCMB/BDDK documents in the Resmî Gazete, dated, with the document link) and `tcmb_card_rate_caps` (TCMB's effective-dated card-rate caps); compares before writing. | `refresh.py` | pipeline |
 | `update_presentations.py` | IR investor-presentation decks (static URLs + auto-discovery) → `bank_earnings`. | `refresh-presentations-weekly.yml` | pipeline |
 | `update_transcripts.py` | Earnings-call transcripts (8 listed banks with English calls) → `bank_call_transcripts`; `--json-dir` writes inspection dumps. | `refresh-transcripts-weekly.yml` (manual; source closed) | pipeline |
-| `notify_new_bddk.py` | Positive Telegram ping when a weekly/monthly BDDK period newly lands; quiet otherwise. | `refresh-bddk-bulletins.yml` | pipeline |
+| `watch_bddk.py` | Is a BDDK week or month newer than D1's out, and complete? If so, starts the bulletin load for it. `--dry-run` starts nothing. | `watch-bddk.yml` | pipeline |
+| `notify_new_bddk.py` | Positive Telegram ping when a weekly/monthly BDDK period newly lands; quiet otherwise. `--fallback` adds that the schedule, not the watcher, found it. | `refresh-bddk-bulletins.yml` | pipeline |
 
 ## News / regulation lane
 | Script | Purpose | Run by | Class |

@@ -146,7 +146,7 @@ Grouped by purpose:
 
 | Family | Trigger | Examples |
 |---|---|---|
-| **Scheduled refresh** | cron | `refresh-data` (Sat full), `refresh-bddk-bulletins`, `refresh-evds-daily`, `refresh-news-daily`, `refresh-news-feed` (hourly runs dispatched by the web Worker), `refresh-audit`, `refresh-advertised-rates`, `refresh-calendar`, `refresh-presentations-weekly`, `summarize-regulations`, `generate-reads` |
+| **Scheduled refresh** | cron | `refresh-data` (Sat full), `refresh-bddk-bulletins`, `refresh-evds-daily`, `refresh-news-daily`, `refresh-news-feed` (hourly runs dispatched by the web Worker), `watch-bddk` (every 15 min, dispatched by the web Worker; starts `refresh-bddk-bulletins`), `refresh-audit`, `refresh-advertised-rates`, `refresh-calendar`, `refresh-presentations-weekly`, `summarize-regulations`, `generate-reads` |
 | **Acquire / corpus capture** | dispatch | `acquire-audit`, `build-document-corpus`, `recover-document-corpus`, `review-document-origins`, `capture-related-documents`, `capture-document-edition` |
 | **Backfill** | dispatch | `backfill-audit`, `backfill-audit-source-capture`, `backfill-document-capture`, `backfill-faaliyet`, `backfill-nonbank`, `backfill-tefas`, `build-products`, `measure-free-provision`, `probe-tuik-sdmx` |
 | **Repair** | dispatch | `reextract-statement`, `repair-audit-roles`, `repair-missing-audit-rows`, `repair-loans-zeros`, `purge-partition` |

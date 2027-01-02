@@ -6,6 +6,12 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2027-01-02 — The BDDK bulletins load when BDDK publishes, not on a fixed evening
+
+BDDK gives no release hour. The weekly load ran on Friday evening (23:00 to 00:30 Turkey time in practice, GitHub's schedule being late), while the new week was already out on each of the three Thursdays a
+run looked. `watch-bddk.yml` now asks every 15 minutes on weekdays and starts the load once the new period stands in several tables, twice, five minutes apart. Started by the web Worker's cron trigger; the
+old schedule stays as the fallback and says on Telegram when it found a release first.
+
 ### 2027-01-02 — The page cache moves from Workers KV to R2, and old builds' entries expire
 
 Cache keys carry the build id and nothing removed the entries of earlier deploys: KV held 11.4 GB in 204k keys, $0.50 per GB a month, and grew with every release. The cache is now in the R2 bucket

@@ -22,6 +22,11 @@ from notify import notify  # noqa: E402
 
 DB = ROOT / "data" / "bddk_data.db"
 
+# The watcher should have started this load. Once in a while the schedule gets
+# there first by chance; every week means the watcher is broken.
+FALLBACK_NOTE = ("⚠️ Bunu 15 dakikalık kontrol değil, yedek çalışma buldu. "
+                 "Tekrarlanırsa kontrol (watch-bddk.yml) çalışmıyor demektir.")
+
 
 def latest_periods(db_path: Path = DB) -> tuple[str, int]:
     """(latest weekly period_date 'YYYY-MM-DD', latest monthly as year*100+month)."""
@@ -51,12 +56,17 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--before-weekly", default="")
     ap.add_argument("--before-monthly", type=int, default=0)
+    ap.add_argument("--fallback", action="store_true",
+                    help="this run came from GitHub's schedule, not from the watcher")
     args = ap.parse_args()
 
     now_weekly, now_monthly = latest_periods()
     msgs = new_messages(args.before_weekly, args.before_monthly, now_weekly, now_monthly)
     if msgs:
-        notify("📊 BDDK published & fetched:\n- " + "\n- ".join(msgs))
+        text = "📊 BDDK published & fetched:\n- " + "\n- ".join(msgs)
+        if args.fallback:
+            text += "\n" + FALLBACK_NOTE
+        notify(text)
         print("notified:", msgs)
     else:
         print("no new BDDK periods this run")
