@@ -923,6 +923,30 @@ def _parts(B: dict, rows: list[dict], pairs: list[tuple[int, int]]) -> list[tupl
     return sorted(at.items())
 
 
+def _by_number(form: list, rows: list[dict], pairs: list[tuple[int, int]], anchors: tuple = ()) -> list[tuple[int, int]]:
+    """Rows whose names stand around their figures, by the number the bank prints beside them (the funding ratio of GARAN).
+
+    Five rows whose names are beyond doubt must carry rising numbers; between two of them that are as many numbers
+    apart as form rows, each number is that form row's.
+    """
+    sure = {(rows[b]["number"], a) for a, b in pairs if rows[b].get("number") and rows[b]["cells"] and max(_alike(form[a][1], re.sub(r"^\W*\d+\s+", "", v)) for v in rows[b]["variants"]) >= 0.9}
+    sure = sorted(sure | set(anchors))
+    if len(sure) < 5 or any(n == m or a >= c for (n, a), (m, c) in zip(sure, sure[1:])):
+        return pairs
+    at = dict(pairs)
+    for b, r in enumerate(rows):
+        n = r.get("number")
+        if not n or not r["cells"]:
+            continue
+        below = max((x for x in sure if x[0] < n), default=None)
+        above = min((x for x in sure if x[0] > n), default=None)
+        if below and above and n not in {m for m, _ in sure} and above[1] - below[1] == above[0] - below[0]:
+            a = below[1] + n - below[0]
+            if at.get(a) != b:
+                at = {c: d for c, d in at.items() if d != b} | {a: b}
+    return sorted(at.items())
+
+
 _OWNED = re.compile(r"^(diger )?mali (olmayan )?(istirak|bagli ortakl)")
 
 
@@ -1062,7 +1086,7 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                     start = pairs[-1][1] + 1
                     aligned = pairs
                     pairs = _down_to_total(B["rows"], rows, rescue(B["rows"], rows, pairs))
-                    pairs = _parts(B, rows, _under_heading(B, pairs))
+                    pairs = _by_number(B["rows"], rows, _parts(B, rows, _under_heading(B, pairs)))
                     apart = _elsewhere(B, rows, pairs, like)
                     s += 0.9 * (apart + (sum(like[a][b] >= 0.9 for a, b in {*pairs} - {*aligned}) if size <= 20 else 0))
                     if s / size < (0.3 if size >= 8 else 0.45) or not any(rows[b]["cells"] for _, b in pairs):
@@ -1184,6 +1208,8 @@ def _go_on(B: dict, x: dict, G: list[dict], used: set) -> None:
         n = next(n for n, (s, _) in enumerate(reach, 1) if s >= 0.9 * max(s for s, _ in reach))
         rows = [r for r in rows if r["grid"] in near[:n]]
         score, pairs = reach[n - 1]
+        numbered = {(number, a) for a, (k, q) in at.items() if (number := G[k]["rows"][q].get("number")) and _alike(form[a][1], re.sub(r"^\W*\d+\s+", "", G[k]["rows"][q]["label"])) >= 0.9}
+        pairs = [(a - lo, b) for a, b in _by_number(form, rows, [(a + lo, b) for a, b in pairs], tuple(numbered)) if lo <= a < hi]
         filled = [b for _, b in pairs if rows[b]["cells"]]
         if score < 2.4 or len(filled) < 3:
             continue
@@ -1486,6 +1512,42 @@ def is_other_name(table_id: str, row: str, printed: str) -> bool:
 _CUT = re.compile(r"[^\W\d_]{4,} (ve|veya|ile)$")  # a name does not end so
 
 
+BY_LAW = ("form-03", "form-15", "form-17", "form-20", "form-21", "form-22")  # notes with the same rows in every bank's report
+
+
+def _left_blank(B: dict, r: dict, G: list[dict]) -> dict[int, str]:
+    """Form rows whose name the bank prints with no figure beside it ("Teminatlı alacaklar", ISCTR): not read is another thing."""
+    have = {no for no, _ in r["cells"]}
+    missing = [(no, name) for no, name in B["rows"] if no not in have]
+    pages = {page for page, _ in r["source"].values()}
+    out: dict[int, str] = {}
+    for g in G if missing else ():
+        rows = g["rows"] if g["page"] in pages else []
+        for q, row in enumerate(rows):
+            name = ""
+            for k in range(q, min(q + 5, len(rows))):  # a name on up to five lines
+                if rows[k]["cells"] and any(v is not None for v in rows[k]["cells"]) and not (rows[k]["label"] and _only_the_number(rows[k])):
+                    break
+                name = f"{name} {re.sub(r'^[^\w(]*(\d{1,2}(?![.,]?\d)[.)]?\s*)?', '', rows[k]['label'])}".strip()
+                below = rows[k + 1] if k + 1 < len(rows) else None
+                if below and below["cells"] and (_letters_of(below["label"]) <= 3 or re.match(r"[a-zçğıöşü]", below["label"])):
+                    continue  # the figures stand under it
+                for no, form in missing:
+                    if no not in out and len(name) > 7 and _alike(form, name) >= 0.94:
+                        out[no] = name
+    return out
+
+
+def _letters_of(text: str) -> int:
+    return sum(ch.isalpha() for ch in text)
+
+
+def _only_the_number(row: dict) -> bool:
+    """Is the one figure of a row the number the bank counts it by?"""
+    held = [v for v in row["cells"] if v is not None]
+    return len(held) == 1 and held[0] == row.get("number")
+
+
 def _settle(B: dict, r: dict) -> None:
     """Put a bank's own row under the empty form row it is, whether its name is another one or it is printed out of order."""
     form, twice = B["rows"], collections.Counter(low(name) for _, name in B["rows"])
@@ -1627,6 +1689,8 @@ def read_tables(T: list[dict], G: list[dict], participation: bool) -> dict[int, 
                 own.append(e)
         r["extra"] = own
         _settle(B, r)
+        if B["id"] in BY_LAW:
+            r["blank"] = _left_blank(B, r, G)
     return out
 
 

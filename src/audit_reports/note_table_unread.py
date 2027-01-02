@@ -35,6 +35,12 @@ def _layout(names: tuple[tuple[str, ...], ...]) -> tuple[list[frozenset[str]], d
     return rows, {x: math.log(1 + len(names) / n) for x, n in spread.items()}
 
 
+def _titled(title: str, lines: list[str]) -> bool:
+    """Do two lines in a row hold most of the words of a note's title?"""
+    words = [w[:8] for w in map(_name, title.split()) if len(w) >= 5]
+    return any(sum(w in a + b for w in words) >= 0.6 * len(words) for a, b in zip(lines, [*lines[1:], ""]))
+
+
 def printed_unread(
     T: list[dict], G: list[dict], results: dict[int, dict], used: set, capture_db: str, filing: tuple[str, str, str], side: str
 ) -> dict[int, tuple[str, int, float]]:
@@ -77,6 +83,8 @@ def printed_unread(
         runs = [({x for k, x in hits if first <= k < first + reach}, first) for first, _ in hits]
         names, first = max(runs, key=lambda r: (sum(weight[x] for x in r[0]), -r[1]), default=(set(), 0))
         share = sum(weight[x] for x in names) / whole
+        if share >= PRINTED and len(rows[i]) < 5 and not _titled(B["name"], [name for p in (near[first][0] - 1, near[first][0]) for name, *_ in pages.get(p, ())]):
+            continue  # "Kamu", "Özel", "ABD Doları", "Avro": words of any page, until its title stands there too (KUVEYT, AKTIF)
         if share >= PRINTED:
             there = [near[k][2] for k, _ in hits if first <= k < first + reach]
             out[i] = ("similar" if 2 * sum(there) >= len(there) else "printed", near[first][0], round(share, 2))

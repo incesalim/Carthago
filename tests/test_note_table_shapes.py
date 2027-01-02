@@ -167,3 +167,114 @@ def test_the_net_profit_below_the_shares_of_the_group_and_the_minorities():
     printed = [names[0], names[2], names[3], f"{names[1]} IV-(10)", names[4]]
     rows = [dict(code=S._code(n), names=[S._name(n)], grid=0, row=dict(cells=[1.0])) for n in printed]
     assert [(a, b) for a, b, _ in S._pair_rows(form, rows)] == [(0, 0), (1, 3), (2, 1), (3, 2), (4, 4)]
+
+
+def page_of(*printed, gap=12.0):
+    """Lines of text, each with the right edges of the figures it ends with: what the capture hands to the page rules."""
+    lines, cells, y = {}, {}, {}
+    for n, (text, edges) in enumerate(printed):
+        tail = text.split()[-len(edges) :] if edges else []
+        lines[n] = (text, text, None, None)
+        y[n] = gap * n
+        cells[1, n] = [(None, x - 30.0, float(x), t if t in G.DASH else float(t.replace(".", "").replace("(", "-").rstrip(")"))) for t, x in zip(tail, edges)]
+    return lines, cells, y
+
+
+def test_a_title_both_periods_and_one_row_are_a_table():
+    """ISCTR prints only its listed subsidiaries; VAKBN and BURGAN the interest from associates, under dates."""
+    for title, periods in (
+        ("ğ.6. Borsaya kote konsolide edilen bağlı ortaklıklar (1):", "Cari Dönem Önceki Dönem"),
+        ("İştirak ve bağlı ortaklıklardan alınan faiz gelirlerine ilişkin bilgiler", "Cari Dönem – 31 Mart 2025 Önceki Dönem - 31 Mart 2024"),
+        ("4. İştirak ve bağlı ortaklıklardan alınan faiz gelirlerine ilişkin bilgiler:", "31 Mart 2021 31 Mart 2020"),
+    ):
+        lines, cells, y = page_of((title, ()), (periods, ()), ("Alınan Faizler 6.333 6.065", (300, 400)), ("Bir cümle burada başlar.", ()))
+        assert [b[1:] for b in G._unseen(lines, 1, cells, [], y)] == [(2, 2, 2)]
+        assert [c[0] for c in cells[1, 2]] == [0, 1]
+    lines, cells, y = page_of(("Riskin tutarı aşağıdadır.", ()), ("Cari Dönem Önceki Dönem", ()), ("Alınan Faizler 6.333 6.065", (300, 400)))
+    assert G._unseen(lines, 1, cells, [], y) == []  # no title over it
+
+
+def test_the_mark_of_a_note_before_the_figures_is_no_figure():
+    """HALKB: "Yurtiçi Borsalara Kote Edilenler (1) 1.710.255 2.240.689" over a row of two dashes."""
+    lines, cells, y = page_of(("e) Borsaya kote edilen bağlı ortaklıklar:", ()), ("Cari Dönem Önceki Dönem", ()), ("Yurtiçi Borsalara Kote Edilenler (1) 1.710.255 2.240.689", (300, 400)), ("Yurtdışı Borsalara Kote Edilenler - -", (300, 400)))
+    assert [b[1:] for b in G._unseen(lines, 1, cells, [], y)] == [(2, 3, 2)]
+
+
+def test_one_column_under_its_risk_weighted_amount():
+    """HALKB and ING print the market risk as one column, with a heading of its own."""
+    rows = [("Faiz oranı riski 2.747.538", (300,)), ("Hisse senedi riski 1.039.825", (300,)), ("Kur riski 4.811.413", (300,)), ("Emtia riski -", (300,))]
+    for head in ("RAT", "Risk ağırlıklı tutarlar"):
+        lines, cells, y = page_of((head, ()), *rows)
+        assert [b[1:] for b in G._unseen(lines, 1, cells, [], y)] == [(1, 4, 1)]
+
+
+def test_a_hyphen_of_its_own_is_a_minus_sign():
+    """ISCTR prints some minus signs as U+2010; the capture took such a figure for text and its row out of the table."""
+    assert G._MINUS.sub("-", "Net Nakit Akışı \u2010171.340.162 (\u201077.786)") == "Net Nakit Akışı -171.340.162 (-77.786)"
+    assert G._MINUS.sub("-", "1\u20103 Ay, COVID\u201019") == "1\u20103 Ay, COVID\u201019"
+    lines, cells, _ = page_of(("I. Bankacılık 441.713.423 88.433.300", (461, 542)), ("B. YATIRIM FAALİYETLERİ", ()), ("II. Yatırım -171.340.162 -77.786.425", (461, 542)), ("2.1 İktisap 5.000 6.000", (461, 542)), ("2.2 Satış 5.000 6.000", (461, 542)))
+    for n in (0, 3, 4):
+        lines[n] = (*lines[n][:2], 1, n)
+        cells[1, n] = [(k, *c[1:]) for k, c in enumerate(cells[1, n])]
+    assert G._odd_signs(lines, 1, cells, [(1, 0, 4, 2)], [2]) == [(1, 0, 4, 2)]
+    assert lines[2][2] == 1 and [c[0] for c in cells[1, 2]] == [0, 1]
+
+
+def test_the_first_name_of_the_own_funds_stands_over_its_figures():
+    """FIBA 2026Q3: without "sermaye" the figures went to the row below it, and every row after it slid."""
+    printed = [("Hisse senedi", None), ("", "129"), ("Yedek akçeler", None), ("", "17653"), ("Kâr", None), ("", "5734"), ("Net Dönem Kârı", None), ("", "5873"), ("Geçmiş Yıllar Kârı", None), ("", "139")]
+    lines, cells, y = {0: ("sermaye", "sermaye", None, None), 1: ("1358", "", None, None)}, {(1, 1): [(None, 480.0, 500.0, 1358.0)]}, {0: 0.0, 1: 4.6}
+    for n, (name, figure) in enumerate(printed, 2):
+        lines[n] = (name or figure, name, None, None)
+        y[n] = 15.3 * (n // 2) + (4.6 if figure else 0)
+        if figure:
+            cells[1, n] = [(None, 480.0, 500.0, float(figure))]
+    G._own_funds(lines, 1, cells, [], y)
+    assert cells[1, 0][0][3] == 1358 and cells[1, 2][0][3] == 129 and cells[1, 10][0][3] == 139
+
+
+def test_figures_alone_between_two_numbered_rows():
+    """KUVEYT: the figures of row 32 stand over its name; GARAN: "5 dışında kalan teminatsız borçlar" goes on from the row above."""
+    rows = made(("31 Yukarıda yer almayan diğer varlıklar", [1.0, 2.0]), ("", [3.0, 4.0]), ("32 Bilanço dışı borçlar", None))
+    G._figures_above_their_name(rows)
+    assert rows[1]["cells"] is None and rows[2]["cells"] == [3.0, 4.0]
+    rows = made(("Gerçek kişi mevduat ve perakende mevduat", [100.0, 90.0]), ("5 dışında kalan teminatsız borçlar", [5.0, None]))
+    G._numbers_alone(rows)
+    assert rows[1]["cells"] is None and rows[1]["label"] == "dışında kalan teminatsız borçlar"
+
+
+def test_rows_left_outside_their_block():
+    """ISCTR: "17 Canlı alacaklar" between two rows of blanks, which the capture left out of the table."""
+    row = ("Alacaklar 1.000 2.000 3.000 4.000", (200, 300, 400, 500))
+    lines, cells, y = page_of(("17 Canlı alacaklar 494.245 1.117.250 429.231 848.722", (200, 300, 400, 500)), row, row, row)
+    for n in (1, 2, 3):
+        lines[n] = (*lines[n][:2], 1, n)
+        cells[1, n] = [(k, *c[1:]) for k, c in enumerate(cells[1, n])]
+    assert G._rows_beside(lines, 1, cells, [(1, 1, 3, 4)], y) == [(1, 0, 3, 4)] and lines[0][2] == 1
+    lines[0], cells[1, 0] = ("Toplam 5 6 7 8", "Toplam", None, None), [(None, x - 9.0, x, 5.0) for x in (230.0, 330.0, 430.0, 530.0)]
+    assert G._rows_beside(lines, 1, cells, [(1, 1, 3, 4)], y) == [(1, 1, 3, 4)]  # under none of its columns
+
+
+FUNDING = ["Yüksek kaliteli likit varlıklar", "Operasyonel mevduat", "Canlı alacaklar", "Teminatı birinci kalite likit varlık olan alacaklar", "Teminatsız alacaklar", "Perakende müşterilerden alacaklar", "İkamet amaçlı gayrimenkul ipoteği", "Diğer varlıklar"]
+
+
+def test_the_printed_number_names_a_row_whose_name_stands_around_it():
+    """GARAN 2025Q4: the name of row 18 stands over and under its figures, and row 19 has its number alone beside them."""
+    form = [(520 + i, name) for i, name in enumerate(FUNDING)]
+    rows = [dict(label=f"{15 + i} {name}", cells=[float(i)], number=15 + i, variants=(name,)) for i, name in enumerate(FUNDING)]
+    rows[3] |= dict(label="kredi kuruluşları", variants=("kredi kuruluşları",))
+    rows[4] |= dict(label="", variants=("",))
+    pairs = [(a, a) for a in range(8) if a not in (3, 4)] + [(3, 4)]
+    assert N._by_number(form, rows, pairs) == [(a, a) for a in range(8)]
+    rows[6]["number"] = 16  # numbers that do not rise prove nothing
+    assert N._by_number(form, rows, pairs) == pairs
+
+
+def test_a_name_left_without_figures_is_told_from_a_row_not_read():
+    """ISCTR prints "9 Teminatlı borçlar" with nothing beside it."""
+    form = dict(rows=[(1, "Operasyonel mevduat"), (2, "Teminatlı borçlar"), (3, "Diğer nakit çıkışları")])
+    r = dict(cells={(1, 1): 5.0, (3, 1): 7.0}, source={(1, 1): (4, 0), (3, 1): (4, 2)})
+    page = dict(page=4, rows=[dict(label="7 Operasyonel mevduat", cells=[5.0]), dict(label="9 Teminatlı borçlar", cells=None), dict(label="10 Diğer nakit çıkışları", cells=[7.0])])
+    assert N._left_blank(form, r, [page]) == {2: "Teminatlı borçlar"}
+    page["rows"][1]["cells"] = [3.0]
+    assert N._left_blank(form, r, [page]) == {}

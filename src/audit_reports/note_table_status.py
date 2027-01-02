@@ -36,6 +36,8 @@ import sqlite3
 import statistics
 from pathlib import Path
 
+from src.audit_reports.note_tables import BY_LAW
+
 SCHEMA = "report-dataset-status-1"
 MOST_DOUBTFUL = 0.02
 USUAL_ROW = 0.95  # the share of the group's reports that print a row, for its absence to mean something
@@ -58,7 +60,6 @@ NOT_PRINTED = {
     **{("HAYATK", f"2023Q{q}"): {_INCOME, _CASH, _EQUITY, _OFF_BALANCE} for q in (1, 2)},
     ("TOMK", "2023Q3"): {_EQUITY},
 }
-BY_LAW = ("form-03", "form-15", "form-17", "form-20", "form-21", "form-22")  # notes with the same rows in every bank's report
 ROW_NOT_PRINTED: set[tuple] = set()  # (bank, period, kind, table, row no): looked up on the page, the bank left the row out
 USUAL_TABLE = 0.9  # the share of the group's reports in one quarter that hold a note, for its absence to mean something
 FEW_PEERS = 5  # reports of a group in one quarter, for a share of them to mean something
