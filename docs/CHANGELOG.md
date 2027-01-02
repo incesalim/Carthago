@@ -99,6 +99,16 @@ Some 130 more reports of all banks were read before and after the changes, and e
   are, in minutes. It refuses when a report held before was not read this time, or when the layout lost a row. The `trial/` copies are gone. All banks are read in sixteen parts instead of eight.
 - Also: rows lost beside a name of several lines (`ALNTF` 2020Q2), a total printed under "1 2 3 … 16" (`DUNYAK` 2021Q4), a row number beside the middle of its name (`_number_in_front`, `DUNYAK` 2023Q2), guarantee letters of one
   currency taken for all of them (`ALNTF`), half of the derivatives in the row of all (`ISCTR`, `ING`), "KKR" spelled out in a title (`TFKB` 2025Q4), and rows added later that took figures of another (`ICBCT` 2023Q4).
+- **Two cash flow statements came back** (`EMLAK` 2022Q1 consolidated, `VAKIFK` 2020Q4): the third publish had lost them, because their two columns took the headings of the equity statement on the page before (`_carry_headers`).
+- **Doubts that were the check's own mistake**: the running title "31 Aralık 2020 tarihli ... finansal rapor" taken for the current period (`ISCTR`, 1,192 figures of the own funds tables), the mark of a note taken for a figure
+  (`TFKB`), and in `FIBA` the commas that stand as words of their own and the ratios printed half a line below their name (some 1,400 figures of the own funds and interest rate tables). The figures themselves had been read right.
+- The same search, table by table through the longest lists of doubts, found **wrong figures** too: the last page of `TEB`'s own funds with its periods exchanged (seven reports of 2020 and early 2021: the column of the rule of 2014 had been
+  given a period, `_own_funds_columns`), the non-cash loans by sector of `HAYATK` a second time as the prior risk profile (15 reports), and the prior effect on equity of `BURGAN`'s currency sensitivity taken from the current one
+  (12 reports: the repair step moved a column that had been right; it may no longer put one printed column in two places, `_same_columns`).
+- And more needless doubts: balances named by a date ("31 Aralık 2025 249 27 397", `ALNTF`, `ODEA`), a table printed for both signs (`ATBANK`), a ratio alone on its line (`AKTIF`), the prior table headed "Cari Dönem: 31 Aralık 2023" (`DENIZ`
+  2024Q4, `ODEA` 2021Q1).
+- **The log of a publish names more losses** (`note_table_changes.py`): notes that lost four or more figures no longer read on their page, until now only main statements, and rows with a figure in the quarters before and
+  after and nothing in the one between (`gaps`).
 - Output version `note-tables-18`.
 
 ### 2027-01-02 — /ownership rebuilt

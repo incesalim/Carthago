@@ -130,6 +130,7 @@ def merge(out: Path, prefix: str, parts: int, update: bool = False) -> None:
         print("\n".join(C.report(C.compare(before, whole))), flush=True)
     except Exception as e:  # noqa: BLE001 (a comparison must not stop a good dataset)
         print(f"::warning::no comparison with the dataset before: {e}", flush=True)
+    print("\n".join(C.gaps(whole)), flush=True)
     package(whole, out / f"{DATABASE}.gz")
     upload(out / f"{DATABASE}.gz", f"{prefix}/{DATABASE}.gz")
     for year, books in sorted(years.items()):

@@ -56,7 +56,7 @@ In Actions the banks are read in sixteen parts on as many machines (`--shard 2/1
 is never split). Each part goes to R2 `parts/`, then `publish_note_dataset.py merge`
 makes one dataset of them, compares it with the one it replaces
 (`note_table_changes.py`: figures no longer read, read for the first time or
-changed, in the log) and removes the parts. If a part fails, "Re-run failed
+changed, in the log; also rows that the quarters before and after have and this one lacks) and removes the parts. If a part fails, "Re-run failed
 jobs" repeats that part only. PyMuPDF keeps some 70 MB a report, so the four reading
 processes are replaced after every 32 reports.
 

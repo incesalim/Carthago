@@ -20,7 +20,7 @@ from src.audit_reports import note_table_grid as G
 from src.audit_reports import note_table_validator as V
 from src.audit_reports import statement_tables as S
 from src.audit_reports.note_table_headers import attrs
-from src.audit_reports.note_tables import _assign, _is_titled, load_catalogue, mapcols, trim
+from src.audit_reports.note_tables import _assign, _is_titled, load_catalogue, mapcols, read_tables, trim
 
 
 def write(path, *printed):
@@ -738,3 +738,86 @@ def test_the_other_period_beside_a_table_is_no_unnamed_column():
     T = [dict(id="a", name="Aşama"), dict(id="a-onceki", name="Aşama", prior_of="a")]
     assert _unnamed_columns(T, [grid], dict(enumerate(both))) == []
     assert [b["table"] for b in _unnamed_columns(T, [grid], {0: both[0]})] == [0]
+
+
+# ---------------------------------------------------------------- what the check of the page could not see
+def test_the_comma_under_a_rate_and_a_figure_half_a_line_low(tmp_path):
+    """FIBA's pages are photographs with a text under them: "9,06" is the word "906" and, lower, the word ","."""
+    boxes = [(50, 10, 90, 20, "Bankalar"), (100, 10, 118, 20, "906"), (105, 18, 107, 21, ",")]
+    assert C._with_commas(boxes, by_column=False)[1][4] == "9,06"
+    rows = [(f"{name} risk tutarı", y) for name, y in zip(("Kredi", "Piyasa", "Operasyonel", "Karşı taraf", "Diğer"), range(100, 200, 15))]
+    printed = [t for name, y in rows for t in ((50, y, name), (-500, y, "--"), (-560, y, "--"))]
+    printed += [(50, 200, "Toplam Özkaynak"), (-560, 200, "--"), (-500, 205, "3.812.162"), (50, 216, "Sermaye Yeterliliği Oranı (%)"), (-560, 216, "--"), (-500, 221, "19,34")]
+    page = write(tmp_path / "low.pdf", *printed)(1)
+    assert [sorted(round(f[1]) for f in line["figures"]) for line in page.lines[-2:]] == [[500, 560], [500, 560]]
+
+
+def test_the_mark_of_a_note_beside_a_name_is_no_figure(tmp_path):
+    """"VII. Kiralama İşlemlerinden Yükümlülükler (5)", with the figures beside "(Net)" on the next line (TFKB)."""
+    rows = [(y, n) for n, y in enumerate(range(100, 160, 15), 1)]
+    printed = [t for y, n in rows for t in ((50, y, f"{n}. Borçlar"), (-300, y, f"({n})"), (-400, y, "1.250.300"), (-500, y, "2.250.300"))]
+    page = write(tmp_path / "mark.pdf", *printed, (50, 170, "VII. Kiralama İşlemlerinden Yükümlülükler"), (-300, 170, "(5)"))(1)
+    assert [line["data"] for line in page.lines] == [True] * 4 + [False]
+
+
+def test_the_running_title_of_a_report_names_no_period():
+    title = words("31 Aralık 2020 tarihli konsolide olmayan finansal rapor")
+    assert V._period_marks(title, (2020, 12)) == [] == V._period_marks(title, (2021, 3))
+
+
+def test_the_cash_flow_does_not_take_the_headings_of_the_equity_statement():
+    cols = {c: dict(period="cari" if c < 9 else "onceki", weight=None, currency=None, bucket=None, tokens=[], total=False, text="") for c in range(1, 17)}
+    bare = {c: {**cols[1], "period": None} for c in (1, 2)}
+    equity = dict(page=16, n_cols=16, edges=[100 + 40 * c for c in range(16)], headers={0: dict(period=None, cols=cols)}, titled=True, rows=[])
+    cash = dict(page=17, n_cols=2, edges=[420, 540], headers={0: dict(period=None, cols=bare)}, titled=True, rows=[])
+    G._carry_headers([equity, cash])
+    assert "inherited" not in cash["headers"][0]
+
+
+def test_the_opening_balance_may_be_a_date_and_the_rise_has_its_sign(tmp_path):
+    """"31 Aralık 2025  249  27  397" (ALNTF) and "(198.905)  198.905", a rise and a fall side by side (BURGAN)."""
+    page = write(tmp_path / "date.pdf", (50, 100, "31 Mart 2025"), (-300, 100, "249"), (-400, 100, "27"), (50, 115, "Dönem İçinde İntikal"), (-300, 115, "147"), (-400, 115, "11"))(1)
+    assert V._name_share(page, 0, "Önceki Dönem Sonu Bakiyesi") == 0.8 and V._name_share(page, 1, "Dönem Sonu Bakiyesi") < 0.5
+    column = {1: -198905.0, 2: 5992.0}
+    assert V._same_columns({"cols": [4, 5]}, {(no, c): v for no, v in column.items() for c in (4, 5)}) == {(4, 5)}
+    assert not V._same_columns({"cols": [4, 5]}, {(0, 4): 5.0, (0, 5): 5.0})  # one figure twice is no copied column
+
+
+def test_a_lone_ratio_under_the_figures_is_no_row_number(tmp_path):
+    """AKTIF prints 7.82 between two lines of a long name."""
+    page = write(tmp_path / "alone.pdf", (50, 100, "Sermaye Koruma Tamponlarına İlişkin Yönetmeliğin"), (-480, 107, "7.82"), (50, 114, "uyarınca hesaplanacak tutar (%)"), (50, 130, "7.82"))(1)
+    assert [line["data"] for line in page.lines] == [False, True, False, False]
+
+
+@pytest.mark.parametrize(("line", "marks"), [
+    ("Cari Dönem- 31 Aralık 2020 TP+YP YP TP+YP YP", []),  # ODEA 2021Q1, over the prior period's table
+    ("Cari Dönem- 31 Mart 2021 TP+YP YP TP+YP YP", ["cari"]),
+])  # fmt: skip
+def test_a_year_that_denies_the_word_before_it(line, marks):
+    assert V._period_marks(words(line), (2021, 3)) == marks
+
+
+def test_the_rule_of_2014_is_no_second_period():
+    """TEB 2021Q1: the wordless column of the own funds page had been given "cari" and the figures went to the other one."""
+    def page(number, cols, *rows):
+        return {"page": number, "block": G._UNFOUND, "n_cols": len(rows[0]), "context": "", "edges": [440.0, 536.0][: len(rows[0])],
+                "headers": {1: {"cols": cols, "period": None}}, "rows": [{"label": f"Satır {k}", "cells": list(r)} for k, r in enumerate(rows)]}
+
+    col = lambda period, text: {**attrs(text), "period": period, "text": text}  # noqa: E731
+    now = page(35, {0: col("cari", ""), 1: col("cari", "Cari Dönem 31.03.2021")}, (None, 16602890.0), (None, 92314341.0))
+    then = page(38, {0: col("cari", ""), 1: col("onceki", "Önceki Dönem 31.12.2020")}, (None, 16429056.0), (None, 88762236.0))
+    G._own_funds_columns([now, then])
+    assert [g["headers"][1]["cols"][0]["period"] for g in (now, then)] == ["cari", "onceki"]
+    assert [g["rows"][0]["cells"][0] for g in (now, then)] == [16602890.0, 16429056.0]
+
+
+def test_non_cash_loans_by_sector_are_not_the_risk_profile():
+    """HAYATK: the same sectors with TP, %, YP, % stood in the prior risk profile as well."""
+    from test_note_tables import grid
+    T = load_catalogue()
+    form = next(B for B in T if B["id"] == "form-70")
+    rows = [(name, [159.0, 11.55, 3039.0, 75.15]) for _, name in form["rows"]]
+    title = "Gayrinakdi krediler hesabı içinde sektör bazında risk yoğunlaşması hakkında bilgi"
+    pages = [grid(("TP", "%", "YP", "%"), rows, title, page=n, period=p) for n, p in ((68, "cari"), (69, "onceki"))]
+    read = {T[i]["id"] for i, r in read_tables(T, pages, True).items() if r["cells"]}
+    assert not read & {"form-05", "form-05-onceki"}

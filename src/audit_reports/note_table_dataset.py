@@ -161,6 +161,8 @@ def read_checked(capture_db: str, pdf: str, bank: str, period: str, kind: str, T
         status[i] = table_status(T[i], r)[0]
         by_order = T[i]["id"] == "form-22" or r.get("how") == ["sıra"]
         put_right = partial(right_columns, unsure=status[i] == "C")
+        if sure := T[i]["id"] == "ek-kur" and r.get("how") == ["başlık"]:
+            put_right, status[i] = None, "B"  # its headings of three lines were read word by word (`_currency_effect`)
         for repair in (turn_periods if by_order else None, right_block, put_right, right_cells, right_rows):
             for _ in range(4):  # a column put in its place shows where the next one stands
                 better = repair and repair(pages, T[i], r, end)
@@ -171,6 +173,8 @@ def read_checked(capture_db: str, pdf: str, bank: str, period: str, kind: str, T
         _amounts_in_full(pages, T[i], r)
         seen: dict = {}
         answers = print_check(pages, T[i], r, end, seen)
+        if sure:  # the page check takes such a heading for one line: it has no say on the columns; the other reports do
+            answers = {k: (yes, named or None, *rest) for k, (yes, named, *rest) in answers.items()}
         if status[i] == "C" and other_columns(r, answers, seen):  # kept under the bank's own headings below
             r.update(cells={}, source={}, extra=[], used=set(), named={at: ("", G[at[0]]["rows"][at[1]]["variants"]) for at in r["used"]})
             continue
@@ -363,13 +367,14 @@ def same_in_other_reports(T: list[dict], filings: list[dict]) -> dict[int, dict]
     return out
 
 
-def _repeats(pairs: list[tuple[float, float]]) -> bool:
-    """Are these figures of one report, pair by pair, those of the other?"""
+def _repeats(pairs: list[tuple[float, float]], of_all: float = 0.5) -> bool:
+    """Are these figures of one report, pair by pair, those of the other? A page with few rows needs nearly `of_all` of
+    them: the ratios set by law stand in every report (FIBA)."""
     ratios = [p for p in pairs if p[0] % 1]
     sums = [p for p in pairs if not p[0] % 1 and p[0] >= 100]
     for some, least in ((sums, 5), (ratios, 3)):
         same = [v for v, w in some if abs(v - w) < 0.005 or v >= 1000 and abs(v - w / 1000) <= 0.51]
-        if len(set(same)) >= least and len(same) >= 0.8 * len(some) and len(same) >= 0.5 * len(pairs):
+        if len(set(same)) >= least and len(same) >= 0.8 * len(some) and len(same) >= of_all * len(pairs):
             return True
     return False
 
@@ -402,7 +407,7 @@ def read_from_the_prior_column(T: list[dict], filings: list[dict], pages: dict |
             if _repeats([p for some in of_page.values() for p in some]):
                 out[n].add(i)
             if pages is not None:
-                pages.setdefault(n, set()).update((i, page) for page, some in of_page.items() if _repeats(some))
+                pages.setdefault(n, set()).update((i, page) for page, some in of_page.items() if _repeats(some, 0.8))
         for quarter in ("Q1", "Q2", "Q3", "Q4") if pages is not None else ():  # the other reports of the year print the same year-end
             other = place.get((bank, kind, f"{period[:4]}{quarter}"))
             of_page = collections.defaultdict(list)
@@ -411,7 +416,7 @@ def read_from_the_prior_column(T: list[dict], filings: list[dict], pages: dict |
                 v = filings[n]["results"][i]["cells"][tuple(k)]
                 if v:
                     of_page[i, filings[n]["results"][i]["source"][tuple(k)][0]].append((abs(v), abs(v) if z["same"] else -1))
-            pages.setdefault(n, set()).update(at for at, some in of_page.items() if _repeats(some))
+            pages.setdefault(n, set()).update(at for at, some in of_page.items() if _repeats(some, 0.8))
     return out
 
 

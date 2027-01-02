@@ -1111,6 +1111,8 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                 heading = max(heading, (_INSIDE if a0 == 0 else 1.0) * hscore(B, f"{text} {title}", weights))
                 if re.search(r"karsi taraf kredi riski(?!ne (?!iliskin))|\bkkr\b", low(text[-260:])) and not counterparty and size > 8:
                     heading -= 0.9
+                if B["id"].startswith("form-05") and "gayrinakdi" in low(f"{text[-260:]} {g['context'][-260:]}"):
+                    continue  # the same sectors, of the non-cash loans (HAYATK: they stood as the prior risk profile)
                 least = 0.3 if size >= 8 else 0.45
                 if (also := _ALSO_TITLED.get(B["id"])) and also.search(low(f"{text} {title}").strip()):
                     heading, least = max(heading, 0.6), min(least, 0.4)  # ICBCT prints two of the five kinds of derivatives
