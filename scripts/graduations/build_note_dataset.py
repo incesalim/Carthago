@@ -46,7 +46,7 @@ from src.audit_reports import note_table_rules as L  # noqa: E402
 from src.audit_reports.drawn_tables import DRAWN_BANKS, typed_tables, write_words  # noqa: E402
 from src.audit_reports.note_table_status import status, summary  # noqa: E402
 from src.audit_reports.note_tables import load_catalogue  # noqa: E402
-from src.audit_reports.turkish_filing import COPIES, FIRST_PERIOD, fetch_turkish, registry_links  # noqa: E402
+from src.audit_reports.turkish_filing import COPIES, FIRST_PERIOD, fetch_turkish, kept_originals, registry_links  # noqa: E402
 
 
 def captured(databases: list[Path]) -> list[tuple[Path, str, str, str]]:
@@ -134,7 +134,17 @@ def read_one(job: tuple) -> dict:
     return x
 
 
-def read_all(jobs: list[tuple], workers: int, each: int = 8):
+def keep_one(job: tuple) -> str:
+    """Where one filing's Turkish original is; `fetch_turkish` puts it into R2 when it is not there."""
+    (key, link), bank, period, kind, *_ = job
+    with tempfile.TemporaryDirectory(prefix="original-") as scratch:
+        try:
+            return fetch_turkish(None if (bank, period, kind) in COPIES else key, link, Path(scratch) / f"{bank}_{period}_{kind}.pdf")
+        except Exception as e:  # counted and reported, like an unread filing
+            return f"FAILED:{bank} {period} {kind}: {type(e).__name__}: {e}"
+
+
+def read_all(jobs: list[tuple], workers: int, each: int = 8, read=None):
     """Every filing in the order of the jobs, by new processes after some `each` reports a process.
 
     PyMuPDF keeps what it has read: a process grows by some 70 MB a report, and one that
@@ -144,7 +154,7 @@ def read_all(jobs: list[tuple], workers: int, each: int = 8):
     fresh = multiprocessing.get_context("spawn")
     for n in range(0, len(jobs), each * workers):
         with ProcessPoolExecutor(workers, mp_context=fresh) as pool:
-            yield from pool.map(read_one, jobs[n : n + each * workers])
+            yield from pool.map(read or read_one, jobs[n : n + each * workers])
 
 
 def shard(filings: Counter, part: int, parts: int) -> set[str]:
@@ -189,6 +199,7 @@ def main() -> int:
     ap.add_argument("--bank", default="", help="comma-separated tickers; default all captured")
     ap.add_argument("--period", default="", help="comma-separated, e.g. 2025Q4,2026Q3; default all captured")
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--originals", action="store_true", help="with --fetch: read nothing, only keep in R2 each Turkish original it lacks")
     ap.add_argument("--excel", action="store_true", help="also write one workbook for each filing")
     ap.add_argument("--learn", action="store_true", help="learn the rules again and rewrite note_table_rules.json")
     ap.add_argument("--keep", type=Path, help="directory for the filings as read, to continue a stopped run")
@@ -214,9 +225,15 @@ def main() -> int:
         from src.audit_reports import r2_storage
 
         stored = {(b, p, k): key for b, p, k, key in r2_storage.list_audit_pdfs() if p >= FIRST_PERIOD}
-        mine = wanted(stored)
-        filed = registry_links(sorted(mine)) if mine else {}
-        sources = {f: (stored.get(f), filed.get(f)) for f in stored.keys() | filed.keys()}
+        mine, held = wanted(stored), kept_originals()
+        try:
+            filed = registry_links(sorted(mine)) if mine else {}
+        except RuntimeError as e:
+            if args.originals or not any(bank in mine for bank, *_ in held):
+                raise
+            print(f"::warning::{e}; the {len(held)} originals kept in R2 are read instead, a new filing would be missing")
+            filed = {}
+        sources = {f: (stored.get(f), filed.get(f)) for f in stored.keys() | filed.keys() | held}
     else:
         sources = {
             (bank, period, kind): (database, args.pdf_dir / f"{bank}_{period}_{D.KIND_LETTER[kind]}.pdf")
@@ -235,9 +252,18 @@ def main() -> int:
     if not jobs:
         print("no captured filing matches")
         return 1
+    total = len(jobs) + failed
+    if args.originals:
+        places = Counter()
+        for where in read_all(jobs, args.jobs, read=keep_one):
+            place, _, what = where.partition(":")
+            places[place] += 1
+            print(what if place == "FAILED" else "", end="\n" if place == "FAILED" else "", flush=True)
+        print(f"originals: {total} filings, {places['r2']} acquired ones are Turkish, {places.total() - places['r2'] - places['FAILED']} kept beside them {dict(places)}")
+        print(f"originals: {len(kept_originals())} in R2 now, before {len(held)}")
+        return 1 if places["FAILED"] > args.allow_failed * total else 0
     T = load_catalogue()
     args.out.mkdir(parents=True, exist_ok=True)
-    total = len(jobs) + failed
     read = read_all(jobs, args.jobs)
     if args.learn:
         read = list(read)

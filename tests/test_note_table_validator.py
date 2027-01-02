@@ -448,7 +448,7 @@ def test_the_parts_of_a_run_become_one_dataset_and_leave_r2(tmp_path, monkeypatc
         P.put_part(out, "x", n)
     assert len(store) == 4
     P.merge(tmp_path / "whole", "x", 2)
-    assert sorted(store) == ["x/bank_report_tables.db.gz", "x/excel-2026.zip", "x/status.json"]
+    assert sorted(store) == ["x/bank_report_tables.db.gz", "x/excel-2026.zip", "x/status.json", "x/tables/AKBNK.json", "x/tables/TEB.json"]
     con = sqlite3.connect(tmp_path / "whole" / P.DATABASE)
     assert con.execute("select bank_ticker, count(*) from report_figures_named group by 1").fetchall() == [("AKBNK", 16), ("TEB", 16)]
 

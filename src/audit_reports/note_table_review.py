@@ -9,8 +9,11 @@
     as_printed  true: the table was compared with its page; it is read right although the checks
                 contradict it (a wrong year in the bank's heading, a total the bank cut off)
 
-with the page looked at and the reason. `seen` is what the reader had found at that
-time: how many figures other than zero, and the sum of their sizes. If the reader
+    own         [[row no, "Diğer", {"1": -1322}], …]: a row the form does not have, printed after that one
+
+with the page looked at and the reason. A note the reader did not find at all is typed
+whole as `cells`, with `seen` [0, 0] (two figures in a table of blanks, ISCTR). `seen` is
+what the reader had found at that time: how many figures other than zero, and the sum of their sizes. If the reader
 finds something else one day, the entry no longer speaks about what is there: it is
 left out and named in the log, and the table is doubtful again.
 
@@ -48,6 +51,10 @@ def apply_review(T: list[dict], x: dict, entries: list[dict]) -> list[str]:
     for e in entries:
         i = index[e["table"]]
         r = x["results"].get(i) or {"cells": {}}
+        if not r["cells"] and e["seen"] == [0, 0]:  # a note the reader did not find, typed from its page
+            r = x["results"][i] = dict(why="okundu", page=e["page"], coverage=1.0, heading=1.0, how=["el"], cells={}, labels={}, source={}, headings={}, extra=[], used=set())
+            x.setdefault("status", {})[i] = "B"
+            x.get("unread", {}).pop(i, None)
         if fingerprint(r["cells"]) != e["seen"]:
             stale.append(f"{e['table']}: reviewed with {e['seen']}, now {fingerprint(r['cells'])}")
             continue
@@ -74,6 +81,10 @@ def apply_review(T: list[dict], x: dict, entries: list[dict]) -> list[str]:
             r["labels"].setdefault(no, dict(T[i]["rows"])[no])
         if by_row:  # a row of the form that was kept as the bank's own
             r["extra"] = [x_ for x_ in r["extra"] if not any(x_["values"].items() <= mine.items() for mine in by_row.values())]
+        place = {no: a for a, (no, _) in enumerate(T[i]["rows"])}
+        for no, label, values in e.get("own", ()):  # a table printed as a picture (FIBA)
+            values = {int(c): v for c, v in values.items()}
+            r["extra"].append(dict(label=label, names=(label,), values=values, page=e["page"], line=0, after=place[no], at=None))
         if e.get("as_printed"):
             eye |= {(i, *k) for k in r["cells"]}
     x["eye"] = eye

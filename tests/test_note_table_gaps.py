@@ -16,7 +16,7 @@ from src.audit_reports import note_table_grid as G
 from src.audit_reports import note_table_validator as V
 from src.audit_reports import note_tables as N
 from src.audit_reports.note_table_gaps import fill_gaps
-from src.audit_reports.note_table_headers import mended, unglued, years_before
+from src.audit_reports.note_table_headers import dated_alone, mended, periodof, unglued, years_before
 
 
 NAMES = ["Yurt içi", "Avrupa Birliği", "1 yıldan az", "Toplam"]
@@ -288,6 +288,71 @@ def test_the_same_table_of_the_year_before_is_the_prior_one():
     assert years_before({9: lines[9]}) == set()  # alone, the year may be the bank's slip
 
 
+def test_the_current_table_may_stand_on_the_page_above():
+    """ODEA 2021Q1: both sheets of the liquidity ratio are headed "Cari Dönem"; DENIZ 2024Q4 prints the numbers of its columns behind it."""
+    above, prior = {5: "Cari Dönem- 31 Mart 2021"}, {5: "Cari Dönem- 31 Aralık 2020"}
+    assert years_before(prior, above) == {5} and years_before(prior, {}) == set() and years_before(above, prior) == set()
+    numbers = " ".join(map(str, range(1, 18)))
+    assert years_before({6: f"Cari Dönem: 31 Aralık 2023 {numbers} TL YP Toplam"}, {6: f"Cari Dönem: 31 Aralık 2024 {numbers} TL YP Toplam"}) == {6}
+    assert years_before({6: "Cari dönemde 31 Aralık 2023 tarihli genel kurul kararı ile sermaye artırılmıştır"}, {6: "Cari Dönem: 31 Aralık 2024"}) == set()
+
+
+def test_a_day_alone_over_a_table_is_its_period():
+    """ODEA 2021Q4, credit risk by sector: "31 Aralık 2021" over one page and "31 Aralık 2020" over the next."""
+    now, before = {5: "31 Aralık 2021", 6: "Risk Profili"}, {5: "31 Aralık 2020", 6: "Risk Profili"}
+    assert dated_alone(before, now, END_2021) == {5: "onceki"} and dated_alone(now, {}, END_2021) == {5: "cari"}
+    assert dated_alone(before, {}, END_2021) == {}  # a page header with the wrong year is the bank's slip
+    assert dated_alone({1: "31 Aralık 2020 tarihinde sona eren yıl"}, now, END_2021) == {}
+
+
+END_2021 = (2021, 12)
+
+
+def test_the_line_over_the_first_row_says_the_period_not_the_dates_of_the_table_above():
+    """KLNMA 2023Q4: the days of the highest and lowest ratio of 2022 stand right over "Cari Dönem (31.12.2023)"."""
+    def heads(period=None):
+        return {1: dict(period=period, text="", cols={j: dict(period="onceki", text="18.11.2022") for j in range(4)})}
+
+    def rows(name):
+        return [dict(label=name, cells=None), dict(label="Nakit çıkışları", cells=None), dict(label="Mevduat", cells=[1.0, 2.0, 3.0, 4.0])]
+
+    H = heads()
+    G._period_of_its_own(rows("Cari Dönem (31.12.2023)"), H)
+    assert H[1]["period"] == "cari" and {c["period"] for c in H[1]["cols"].values()} == {None}
+    for name, headers in (("Cari Dönem ve Önceki Dönem", heads()), ("Cari Dönem (31.12.2023)", heads("onceki"))):
+        before = {**headers[1]}
+        G._period_of_its_own(rows(name), headers)
+        assert headers[1] == before
+
+
+def test_a_date_with_the_month_in_three_letters():
+    assert periodof("31.Ara.24", (2025, 3)) == "onceki" and periodof("31.Mar.25", (2025, 3)) == "cari"
+
+
+def test_a_risk_weight_is_no_remaining_maturity():
+    """HSBC 2021Q2: five of the nine risk weights of one table were taken for the five maturities of another."""
+    names = ["Merkezi yönetimler", "Bankalar", "Kurumsal", "Perakende", "Toplam"]
+    maturities = table(["1 ay", "1-3 ay", "3-6 ay", "6-12 ay", "1 yıl üzeri"], names, "Kalan vadelerine göre dağılım")
+    rows = [(n, [0.0, 0.0, 25766.0 + k, 91766.0, 72098.0]) for k, n in enumerate(names)]
+    assert not read_one(maturities, grid(["%0", "%10", "%20", "%50", "%100"], rows, "Cari Dönem", period="cari")).get("cells")
+    assert read_one(maturities, grid(["1 ay", "1-3 ay", "3-6 ay", "6-12 ay", "1 yıl üzeri"], rows, "Cari Dönem", period="cari"))["cells"]
+
+
+@pytest.mark.parametrize(
+    "table_id, title, yes",
+    [
+        ("form-60", "2. Türev finansal yükümlülüklere ilişkin negatif farklar tablosu: 30 Eylül 2023 TP YP", True),
+        ("form-60", "Riskten korunma amaçlı türev finansal yükümlülüklere ilişkin negatif farklar tablosu: TP YP", False),
+        ("form-65", "Primlere ilişkin bilgiler: Cari Dönem Önceki Dönem", True),
+        ("form-82", "5. Beklenen zarar karşılık giderleri: Cari Dönem Önceki Dönem", True),
+        ("ek-taahhut", "Gayri kabili rücu nitelikteki taahhütlerin türü ve miktarı: Cari Dönem", True),
+        ("ek-taahhut", "Gayri kabili rücu taahhütlerin türü değişmiştir. Bakiyesi aşağıdadır", False),
+    ],
+)
+def test_titles_that_name_a_note_in_other_words(table_id, title, yes):
+    assert bool(N._ALSO_TITLED[table_id].search(G.low(title))) is yes
+
+
 def test_the_number_of_a_note_beside_half_a_name_is_no_figure(tmp_path):
     """YKBNK 2020Q4: "III. SATIŞ AMAÇLI ... İLİŞKİN 1.15" over "DURAN VARLIKLAR (Net) 709.869 -"."""
     printed = []
@@ -296,3 +361,137 @@ def test_the_number_of_a_note_beside_half_a_name_is_no_figure(tmp_path):
     printed += [(50, 142, "Satis amacli elde tutulan"), (280, 142, "1.16"), (50, 150, "Duran varliklar (Net)"), (350, 150, "709.869"), (430, 150, "709.869")]
     lines = write(tmp_path / "note.pdf", *printed)(1).lines
     assert [line["data"] for line in lines] == [True, True, True, False, True]
+
+
+def test_the_dashes_of_a_row_join_its_figures_a_little_lower():
+    """ALNTF 2025Q4, risk weights: ten dashes on the line of the name, the two figures beside the row's number."""
+    def rows(dashes=0.0, number=2):
+        return [
+            dict(label="Bölgesel yönetimlerden veya yerel", cells=[None, dashes, 0.0, 0.0, 0.0, None, None], header=1, variants=()),
+            dict(label="yönetimlerden alacaklar", cells=[2.0, None, None, None, None, 3172639.0, 3172639.0], header=1, number=number, variants=()),
+        ]
+
+    R = rows()
+    G._join_dashes(R, 7)
+    assert [(r["label"], r["cells"]) for r in R] == [("Bölgesel yönetimlerden veya yerel yönetimlerden alacaklar", [2.0, 0.0, 0.0, 0.0, 0.0, 3172639.0, 3172639.0])]
+    for R in (rows(dashes=5.0), rows(number=None)):  # a figure of its own, or no number that says the two are one
+        G._join_dashes(R, 7)
+        assert len(R) == 2
+
+
+def test_a_row_number_printed_again_in_the_prior_table_moves_nothing():
+    """BURGAN 2025Q4: both tables number their rows; the third row of the current one went to the third row of the prior one."""
+    names = ["Nitelikli karşı taraf", "Başlangıç teminatı", "Tezgahüstü türevler", "Diğer türevler", "Repo işlemleri", "Netleştirme grupları"]
+    form = [(k, name) for k, name in enumerate(names)]
+    rows = [dict(label=f"{k % 6 + 1} {names[k % 6]}", cells=[1.0, 2.0], number=k % 6 + 1, variants=(names[k % 6],)) for k in range(12)]
+    rows[2]["variants"] = rows[8]["variants"] = ("(i)",)
+    pairs = [(k, k) for k in range(6)]
+    assert N._by_number(form, rows, pairs) == pairs
+    alone = [dict(r) for r in rows[:6]]
+    alone[2]["cells"] = [3.0, None]  # the number of the row and nothing else
+    assert N._by_number(form, alone, [p for p in pairs if p[0] != 2]) == [p for p in pairs if p[0] != 2]
+    assert N._by_number(form, rows[:6], [p for p in pairs if p[0] != 2]) == pairs
+
+
+def test_a_row_number_on_the_first_line_of_a_name_joins_the_figures_under_it():
+    """YKBNK 2025Q2, net stable funding: "18" stands between the two lines of its name and was read as a figure of the first."""
+    first = dict(label="Teminatı birinci kalite likit varlık olan, kredi", cells=[18.0, None, None, None, None, None], header=1, number=None)
+    second = dict(label="kuruluşları veya finansal kuruluşlardan alacaklar", cells=[None, 0.0, 0.0, 5.0, 0.0, 2.0], header=1, number=None)
+    rows = [dict(first, cells=list(first["cells"])), dict(second, cells=list(second["cells"]))]
+    G._join_dashes(rows, 6)
+    assert [(r["label"], r["cells"]) for r in rows] == [(f"{first['label']} {second['label']}", [18.0, 0.0, 0.0, 5.0, 0.0, 2.0])]
+    other = dict(second, label="Canlı alacaklar", cells=list(second["cells"]))  # a row of its own begins with a capital
+    rows = [dict(first, cells=list(first["cells"])), other]
+    G._join_dashes(rows, 6)
+    assert len(rows) == 2
+
+
+def test_the_title_tells_the_two_risk_weight_tables_apart():
+    """KLNMA, EXIM, ATBANK and ICBCT 2020Q2: one was stored as the other, the names of their rows being nearly the same."""
+    credit, counterparty = "Risk sınıflarına ve risk ağırlıklarına göre alacaklar", "Risk sınıfları ve risk ağırlıklarına göre karşı taraf kredi riski"
+    assert G.weights_so_far({}, [f"6. Standart Yaklaşım: {credit} :"]) == {"weights": 0}
+    assert G.weights_so_far({"weights": 0}, [f"8. {counterparty}", "Cari Dönem"]) == {"weights": 1}
+    assert G.weights_so_far({}, ["KKR3 – Risk sınıfları ve risk ağırlıklarına göre KKR:"]) == {"weights": 1}
+    assert G.weights_so_far({}, ["Risk sınıfları ve risk ağırlıklarına göre", "karşı taraf kredi riski"]) == {"weights": 1}  # on two lines
+    assert G.weights_so_far({"weights": 0}, ["Karşı taraf kredi riski için kullanılan teminatlar"]) == {}  # neither: nothing is ruled out
+    assert G.weights_so_far({"weights": 0}, ["(*) Karşı taraf kredi riski hariç"]) == {"weights": 0}
+    rows = [dict(label="Toplam", cells=[1.0, 2.0])]
+    for about, mine, other in ((1, 0, True), (0, 0, False), (None, 0, False), (0, 1, True)):
+        g = dict(about={} if about is None else {"weights": about}, rows=rows)
+        assert N._another_subject({"weights": mine}, rows, 0, 0, g, 0, False) is other
+
+
+def _page(rows, step=10.0):
+    """Lines of a page: (height, text, figures by column, block)."""
+    lines, words, cells, y = {}, {}, {}, {}
+    for ln, (at, text, figures, block) in enumerate(rows, 1):
+        lines[ln], y[ln] = (f"{text} {' '.join('-' if v == '-' else f'{v:g}' for v in figures.values())}".strip(), text, block, ln), at
+        words[ln] = [(20.0 + 10 * k, 28.0 + 10 * k, w) for k, w in enumerate(text.split())]
+        cells[1, ln] = [(k if block is not None else None, 200.0 + 40 * k, 220.0 + 40 * k, v) for k, v in figures.items()]
+        words[ln] += [(200.0 + 40 * k, 220.0 + 40 * k, "-" if v == "-" else f"{v:g}") for k, v in figures.items()]
+    return lines, words, cells, y
+
+
+def test_figures_a_little_under_their_name_are_of_that_name():
+    """KLNMA 2020Q2: "2 alacaklar", its dashes 4 points lower, the next name 9 points below them: every row slid by one."""
+    rows = [(0.0, "Risk sınıfları", {}, 1)]
+    for k in range(1, 7):
+        rows += [(12.5 * k, f"{k} alacaklar", {}, 1), (12.5 * k + 3.7, "", dict.fromkeys(range(8), float(k) * 7), 1)]
+    lines, words, cells, y = _page(rows)
+    G._figures_under_names(lines, words, cells, 1, y)
+    assert [lines[ln][1] for ln in sorted(lines)] == ["Risk sınıfları", *(f"{k} alacaklar" for k in range(1, 7))]
+    assert all(lines[ln][0].startswith(f"{k} alacaklar {7 * k} ") for k, ln in enumerate(sorted(lines)[1:], 1))
+    lines, words, cells, y = _page(rows[:7])  # three times on a page is no habit
+    G._figures_under_names(lines, words, cells, 1, y)
+    assert len(lines) == 7
+
+
+def test_the_dashes_over_the_figures_of_one_row_are_of_that_row():
+    """ALNTF 2025Q4: "- - - - - - -" and 4 points lower "34  34", then the name "Perakende alacaklar"."""
+    full = dict.fromkeys(range(9), "-")
+    rows = [(20.0 * k, f"Satır {k}", full, 1) for k in range(1, 6)]
+    rows += [(122.0, "", {k: "-" for k in range(9) if k not in (4, 8)}, 1), (126.0, "", {4: 34.0, 8: 34.0}, 1), (130.0, "Perakende alacaklar", {}, 1)]
+    lines, words, cells, y = _page(rows)
+    G._one_row_of_figures(lines, words, cells, 1, y)
+    assert 6 not in lines and [c[3] for c in cells[1, 7]] == ["-", "-", "-", "-", 34.0, "-", "-", "-", 34.0]
+    G._names_under_figures(lines, words, cells, 1, y)  # a single such row may lie otherwise: asked for twice, or clear of its neighbours
+    lines, words, cells, y = _page([*rows[:5], (122.0, "", {0: "-", 1: "-"}, 1), (126.0, "", {4: 34.0, 8: 34.0}, 1)])
+    G._one_row_of_figures(lines, words, cells, 1, y)
+    assert 6 in lines  # the two do not fill the columns
+
+
+def test_rows_with_every_column_filled_go_back_to_their_block():
+    """KLNMA 2021Q4: the first rows stood outside the capture's block, all dashes but three; the names of three lines between them."""
+    full = {k: "-" for k in range(1, 11)}
+    rows = [(10.0, "1 alacaklar", full | {1: 1779770.0, 10: 6348981.0}, None), (20.0, "Bölgesel", {}, None), (30.0, "yönetimlerden", {}, None)]
+    rows += [(40.0, "2 alacaklar", full, None), (50.0, "girişimlerden", {}, 1), *((60.0 + 10 * k, f"{k} alacaklar", full, 1) for k in range(3, 6))]
+    lines, words, cells, y = _page(rows)
+    assert G._rows_beside(lines, 1, cells, [(1, 5, 8, 11)], y) == [(1, 1, 8, 11)]
+    assert lines[1][2] == lines[4][2] == 1 and lines[2][2] is None and [c[0] for c in cells[1, 4]] == list(range(1, 11))
+    lines, words, cells, y = _page([(10.0, "%0 %10 %20", {k: "-" for k in range(1, 5)}, None), *rows[4:]])
+    assert G._rows_beside(lines, 1, cells, [(1, 2, 5, 11)], y) == [(1, 2, 5, 11)]  # fewer columns: another table
+
+
+def test_the_number_of_a_row_beside_the_last_line_of_its_name():
+    rows = [
+        dict(label="Merkezi yönetimlerden", cells=None, header=1),
+        dict(label="veya merkez 1 bankalarından alacaklar", cells=[1.0, 5.0], header=1, number=1),
+        dict(label="Basel 3 kapsamında tutar", cells=[1.0, 5.0], header=1, number=7),
+    ]
+    G._name_variants(rows)
+    assert "Merkezi yönetimlerden veya merkez bankalarından alacaklar" in rows[1]["variants"]
+    assert rows[2]["label"] == "Basel 3 kapsamında tutar"
+
+
+def test_the_words_tell_two_periods_apart_when_the_bank_prints_one_date_twice():
+    """HSBC 2020Q4: "31 Aralık 2019" under "Cari Dönem" and under "Önceki Dönem": both tables were the prior one."""
+    def periods(first, second):
+        texts = {1: first[0], 2: first[1], 4: second[0], 5: second[1]}
+        lines = {ln: (t, t, 1, None) for ln, t in texts.items()}
+        words = {ln: [(20.0 + 40 * k, 55.0 + 40 * k, w) for k, w in enumerate(t.split())] for ln, t in texts.items()}
+        spans = {1: {0: [(200.0, 240.0)], 1: [(300.0, 340.0)]}, 2: {0: [(200.0, 240.0)], 1: [(300.0, 340.0)]}}
+        waiting = {1: [1, 2], 2: [4, 5]}
+        return [h["period"] for h in G._headers(waiting, spans, lines, words, 1, (2020, 12)).values()]
+
+    assert periods(("Cari Dönem", "31 Aralık 2019"), ("Önceki Dönem", "31 Aralık 2019")) == ["cari", "onceki"]
+    assert periods(("Cari Dönem", "31 Aralık 2020"), ("Önceki Dönem", "31 Aralık 2019")) == ["cari", "onceki"]

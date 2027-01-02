@@ -11,17 +11,21 @@ label-only line. A printed dash is 0.0; a cell the bank left empty is None.
 from __future__ import annotations
 
 import collections
+import itertools
 import re
 import sqlite3
+import statistics
 
 from src.audit_reports.note_table_headers import (
     BROKEN,
     DASH,
+    DATE,
     MON,
     OUT,
     amounts_follow,
     attrs,
     bucket,
+    dated_alone,
     figure,
     headerlike,
     headerlines,
@@ -81,6 +85,9 @@ def _group_marks(printed: dict[int, list[str]]) -> dict[int, str]:
     return out | dict.fromkeys(between, other)
 
 
+_MINUS = re.compile(r"(?<![^\s(])[\u2010-\u2012\u2212](?=\d)")
+
+
 def _holds_amounts(at: tuple, found_on: dict, lines: dict, amounts: set, mark: str) -> bool:
     """Is a line with "18.771" among figures like 7,865 a line of amounts? Ratios and earnings per share stand in such columns too."""
     page, line = at
@@ -126,6 +133,8 @@ def _cells_by_line(con: sqlite3.Connection) -> dict:
     out = collections.defaultdict(list)
     said = collections.defaultdict(list)
     for page, line, col, x0, x1, t, numeric, value in found:
+        odd = not numeric and bool(_MINUS.search(t or ""))  # a hyphen of its own for the minus sign: "\u2010171.340.162" (ISCTR 2023Q4)
+        t = _MINUS.sub("-", t or "") if odd else t
         v, t = t, (t or "").strip()
         text, block = lines.get((page, line), ("", None))
         if numeric and value is not None:
@@ -135,6 +144,8 @@ def _cells_by_line(con: sqlite3.Connection) -> dict:
                 v = value  # "(18.771)" among figures like 7,865 (ANADOLU)
         if (whole := odd_marks(t)) is not None and (page, block, col) not in fine:
             v = whole
+        if odd and t[0] == "-" and ((m := _LONE[marks[page]].fullmatch(t[1:])) or _GROUPED.fullmatch(t[1:])):
+            v = -(float(m[1].replace(",", ".")) if m else float(re.sub(r"\D", "", t)))
         if _is_number(v) and v > 0 and t.startswith("(") and ")" not in t and re.search(r"[.,]\d{3}$", t):
             rest = text[text.rfind(t) + len(t) :]
             if not re.search(r"[^\W\d_]", rest):  # "(23,476": the bank forgot to close the bracket; in a sentence words follow
@@ -305,6 +316,27 @@ def _apart_signs(lns: list[int], page: int, words: dict, cells: dict) -> None:
                 break
 
 
+def _one_row_of_figures(lines: dict, words: dict, cells: dict, page: int, y: dict[int, float]) -> None:
+    """The dashes of a row a few points above its figures: "- - - - - - -" over "34  34" (ALNTF 2025Q4). Together they fill
+    every column of their table."""
+    def columns(ln: int) -> list:
+        return [c[0] for c in cells.get((page, ln), ()) if c[0] is not None and (_is_number(c[3]) or c[3] in DASH)]
+
+    order = [ln for ln in sorted(lines) if ln in words and ln in y]
+    most = collections.Counter(len({*columns(ln)}) for ln in order)
+    full = max((n for n, times in most.items() if n >= 7 and times >= 5), default=0)
+    for a, b in zip(order, order[1:]) if full else ():
+        above, below = columns(a), columns(b)
+        if (
+            len(above) >= 2 and below and not {*above} & {*below} and len(above) + len(below) == full
+            and y[b] - y[a] <= 6.5 and lines[a][2] == lines[b][2] and not re.search(r"[^\W\d_]", lines[a][0])
+        ):  # fmt: skip
+            words[b] = sorted(words[a] + words[b])
+            cells[page, b] = sorted([*cells[page, a], *cells[page, b]], key=lambda c: (c[1] is None, c[1] or 0))
+            lines[b] = (" ".join(t for *_, t in words[b]) if not re.search(r"[^\W\d_]", lines[b][0]) else f"{lines[b][0]} {lines[a][0]}", *lines[b][1:])
+            del lines[a], words[a], cells[page, a]
+
+
 def _names_under_figures(lines: dict, words: dict, cells: dict, page: int, y: dict[int, float]) -> None:
     """Figures set a few points above the name of their row: "2.467.667 …" and 4 points lower "Bankalar (2)".
 
@@ -320,7 +352,7 @@ def _names_under_figures(lines: dict, words: dict, cells: dict, page: int, y: di
         told = re.sub(r"(\(\d{1,2}\)\s*)+$", "", lines[c][0])  # less the note marks: "Bankalar (2)"
         named = _letters(told) > 3 and not any(re.fullmatch(r"[-–—(]*\d[\d.,]*\)?|[-–—]", t) for t in told.split())
         under = y[c] - y[b]
-        if bare and named and under <= 5.5 and y[b] - y[a] >= under + 3 and words[c][-1][1] < words[b][0][0]:
+        if bare and named and under <= 6.5 and y[b] - y[a] >= under + 3 and words[c][-1][1] < words[b][0][0]:
             found.append((b, c))
             if d and y[d] - y[c] >= under + 3 and len(cells[page, a]) == len(cells[page, b]) == len(cells[page, d]) > 3:
                 clear.append((b, c))
@@ -330,6 +362,26 @@ def _names_under_figures(lines: dict, words: dict, cells: dict, page: int, y: di
         del lines[c], words[c]
 
 
+def _figures_under_names(lines: dict, words: dict, cells: dict, page: int, y: dict[int, float]) -> None:
+    """The same the other way round: "1 alacaklar" and 4 points lower its figures, the next name 9 points below them (KLNMA 2020).
+
+    Read by their order the figures went to the row after. Asked for five times on a page.
+    """
+    order = [ln for ln in sorted(lines) if ln in words and ln in y]
+    found = []
+    for a, b, c in zip(order, order[1:], [*order[2:], None]):
+        bare = sum(_is_number(v) or v in DASH for *_, v in cells[page, b]) >= 2 and not any(re.search(r"[^\W\d_]", t) for *_, t in words[b])
+        told = re.sub(r"^\W*\d{1,2}\W*\s", "", lines[a][0])  # less the number of the row
+        named = _letters(told) > 3 and not any(re.fullmatch(r"[-–—(]*\d[\d.,]*\)?|[-–—]", t) for t in told.split())
+        under = y[b] - y[a]
+        if bare and named and 1 <= under <= 5.5 and (c is None or y[c] - y[b] >= under + 3) and words[a][-1][1] < words[b][0][0]:
+            found.append((a, b))
+    for a, b in found if len(found) >= 5 else ():
+        lines[b] = (f"{lines[a][0]} {lines[b][0]}", lines[a][1] or lines[a][0], lines[b][2], None)
+        words[b] = sorted(words[a] + words[b])
+        del lines[a], words[a]
+
+
 _ONE_NOTE = re.compile(r"\((\d{1,2}|[IVX]+-[a-z0-9]{1,2})\)")  # "(2)", "(II-f)": halfway between the two lines of a name (TSKB)
 _SUB_ROW = re.compile(r"\d{1,2}(?:\.\d{1,2}){1,2}\.? [^\W\d_]{3,}$")
 _PART = re.compile(r"[A-C]\. ?[A-ZÇĞİÖŞÜ]{4,} [A-ZÇĞİÖŞÜ]{4,}")
@@ -337,6 +389,332 @@ _MAIN_ROW = re.compile(r"[IVXL]+\. [^\W\d_]{2}")
 
 
 _ONE_NAME_GAP = 14  # points between two lines of one name; 20 and more between a sentence, a heading and a row
+
+
+def _set_lower(lines: dict, block: int, first: int, last: int, page: int, cells: dict, y: dict[int, float]) -> None:
+    """ "3.1 Krediler ve … Sağlanan Nakit  131.970" and "188.235" alone three points lower: the current period of the
+    same row, which the capture left out of the table (AKBNK 2026 cash flow)."""
+    mine = [ln for ln in range(first, last + 1) if ln in lines and lines[ln][2] == block]
+    ends = collections.defaultdict(list)
+    for ln in mine:
+        for col, x0, x1, _ in cells.get((page, ln), ()):
+            if col is not None and x1 is not None:
+                ends[col].append(x1)
+    right = {col: statistics.median(v) for col, v in ends.items() if len(v) >= 3}
+    steps = [y[b] - y[a] for a, b in zip(mine, mine[1:]) if a in y and b in y and y[b] - y[a] > 2]
+    if len(right) < 2 or len(steps) < 3:
+        return
+    half = 0.5 * statistics.median(steps)
+    for ln in [ln for ln in range(first + 1, last + 1) if ln in lines and lines[ln][2] is None and ln - 1 in mine]:
+        alone, row = cells.get((page, ln), []), cells.get((page, ln - 1), [])
+        if not alone or not row or re.search(r"[^\W\d_]", lines[ln][0]) or re.fullmatch(r"\d{1,2}(\.\d{1,2})?", lines[ln][0].strip()):
+            continue  # no figures, or the number of the row
+        if not 0 < y.get(ln, 0) - y.get(ln - 1, 0) <= half:
+            continue
+        if lines[ln - 1][3] is not None and any(k > ln and lines[k][3] == lines[ln - 1][3] for k in mine):
+            continue  # the name goes on below it: a row of three lines, put together further on (AKTIF)
+        have, moved = {c[0] for c in row}, []
+        for _, x0, x1, v in alone:
+            col = next((c for c, x in right.items() if x1 is not None and abs(x - x1) <= 6 and c not in have), None)
+            if col is None:
+                break
+            have.add(col)
+            moved.append((col, x0, x1, v))
+        else:
+            cells[page, ln - 1] = sorted([*row, *moved], key=lambda c: (c[1] is None, c[1] or 0))
+            del lines[ln], cells[page, ln]
+
+
+_OWN_FUNDS = re.compile(
+    r"cekirdek sermaye|ilave ana sermaye|katki sermaye|net uzun pozisyon|ertelenmis vergi varlik|sermayeden indiril|ozkaynaklarina iliskin yonetmelig|sermaye koruma tamponu"
+)
+_PAID_IN = "tasfiyesi halinde alacak hakki"  # the first row: 92 letters and a word on the next line
+_UNFOUND = 900  # the block ids of tables the capture took for text
+
+
+def _own_funds_pages(pages: dict[int, dict]) -> set[int]:
+    """Pages with six rows of the own funds table among their text, and those beside them with two (the first page of
+    five, KLNMA)."""
+    rows = {p: sum(block is None and bool(_OWN_FUNDS.search(low(text))) for text, _, block, _ in lines.values()) for p, lines in pages.items()}
+    sure = {p for p, n in rows.items() if n >= 6}
+    return sure | {p for p, n in rows.items() if n >= 2 and sure & {p - 1, p + 1}}
+
+
+def _own_funds(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict[int, float]) -> list[tuple]:
+    """The own funds table where each period stands on pages of its own: names of two lines and one figure at their end,
+    or none, which the capture takes for text (AKBNK 2022Q4, ATBANK, ANADOLU, ISCTR). Its lines as one block, its
+    figures in the columns where they end; the blocks of the page as they are when it is no such page."""
+    last: dict[int, list] = {}  # the figures a line ends with
+    for ln, (text, label, *_) in lines.items():
+        found = [c for c in cells.get((page, ln), ()) if c[2] is not None and (_is_number(c[3]) or c[3] in DASH)]
+        if found and _letters(label or "") <= 3:  # the capture kept "a)" of "a) Sermaye koruma tamponu oranı (%) 2,50 2,50" (DUNYAK)
+            label = _TRAILING_FIGURES.sub("", text)
+        rest = text[text.find(label) + len(label) :] if label and label in text else text
+        dated = re.search(r"\b20\d\d\b", re.sub(r"1 Ocak 20(18|22)\b", "", text))  # "(1 Ocak 2018 ve 1 Ocak 2022 arasında uygulanmak üzere) - -"
+        if found and _letters(rest) == 0 and not dated:  # no date, no head of the page
+            last[ln] = found
+    ends = collections.Counter(round(c[2]) for found in last.values() for c in found)
+    edges: list[float] = []
+    for x, _ in ends.most_common():
+        if all(abs(x - e) > 12 for e in edges) and sum(n for e, n in ends.items() if abs(e - x) <= 3) >= (5 if not edges else 3):
+            edges.append(x)
+    edges.sort()
+    if len(edges) not in (1, 2, 3):
+        return blocks
+
+    def at(c: tuple) -> int | None:
+        """The nearest column: they stand twelve points apart or more, and a figure may end a little beside (EMLAK 2020Q4)."""
+        away, k = min((abs(c[2] - e), k) for k, e in enumerate(edges))
+        return k if away <= 6 else None
+
+    mine = sorted(ln for ln, found in last.items() if any(at(c) is not None for c in found))
+    first, end = mine[0], mine[-1]
+    if _letters(lines[first][0]) == 0 and first - 1 in lines and 0 < y.get(first, 0) - y.get(first - 1, 0) <= 7 and _letters(lines[first - 1][0]) > 3:
+        first -= 1  # "sermaye" over "1.358 1.358": without its name the figures went to the row below, and all rows slid (FIBA 2026Q3)
+    inside = [b for b in blocks if b[1] <= end and b[2] >= first]
+    if any(b[3] > 4 for b in inside):  # another table on the page
+        return blocks
+    for ln in [ln for ln in lines if first <= ln <= end]:
+        lines[ln] = (*lines[ln][:2], _UNFOUND, None)
+        if ln in last:
+            cells[page, ln] = [(at(c), *c[1:]) for c in last[ln]]
+        elif cells.get((page, ln)):
+            cells[page, ln] = [(None, *c[1:]) for c in cells[page, ln]]
+    for ln in [ln for ln in mine if _letters(lines[ln][0]) == 0 and ln in y]:  # figures a little above or below their name (FIBA)
+        held = {c[0] for c in cells[page, ln]}
+        near = [
+            (abs(y[k] - y[ln]), k) for k in range(max(first, ln - 2), min(end, ln + 2) + 1)
+            if k in lines and k in y and abs(y[k] - y[ln]) <= 11 and _letters(lines[k][0]) >= 3 and not held & {c[0] for c in cells.get((page, k), ())}
+        ]
+        if near:
+            k = min(near)[1]
+            cells[page, k] = sorted([*cells.get((page, k), ()), *cells.pop((page, ln))], key=lambda c: (c[1] is None, c[1] or 0))
+            del lines[ln]
+            above, below = (next((z for z in near if (z[1] > ln) == side), None) for side in (False, True))
+            if above and below and abs(above[0] - below[0]) <= 2 and not (cells.get((page, below[1])) if k == above[1] else cells.get((page, above[1]))):
+                # halfway between two lines: a name of two lines, its figures in the middle (KUVEYT 2026Q1)
+                (text, label, *rest), (more, name, *_) = lines[above[1]], lines.pop(below[1])
+                lines[above[1]] = (f"{text} {more}", f"{label} {name}", *rest)
+                cells[page, above[1]] = cells.pop((page, k))
+    return sorted([*(b for b in blocks if b not in inside), (_UNFOUND, first, end, len(edges))], key=lambda b: b[1])
+
+
+def _own_funds_names(rows: list[dict]) -> None:
+    """One dash on the first line of a long name, both figures or the other dash on its last: one row (COLENDI, ODEA)."""
+    for i, r in enumerate(rows):
+        held = [v for v in r["cells"] or () if v is not None]
+        if len(held) != 1 or held != [0.0] or len(r["label"]) < 60:
+            continue
+        below = list(itertools.takewhile(lambda x: x["cells"] is None, rows[i + 1 : i + 3]))
+        last = rows[i + 1 + len(below)] if i + 1 + len(below) < len(rows) else None
+        if not last or not last["cells"]:
+            continue
+        name = [r["label"], *(x["label"] for x in (*below, last))]  # a line in capitals goes on only from "… Bankaların"
+        if not all(re.match(r"[a-zçğıöşü]", b) or re.search(r"[ıiuü]n$", a) for a, b in zip(name, name[1:])):
+            continue
+        if all(a is None or b is None for a, b in zip(r["cells"], last["cells"])):
+            last["cells"] = [b if a is None else a for a, b in zip(r["cells"], last["cells"])]
+        elif sum(v is not None for v in last["cells"]) < 2:
+            continue
+        r["cells"] = None
+
+
+NUMBERED_TITLE = re.compile(r"\s*(?:\(?[a-zçğıöşü0-9]{1,3}(?:[.\-][a-z0-9]{1,3})*\s?[.)]|\d+(?:\.\d+)+\.?)\s*\D*\w{3}", re.I)
+_FIGURE_OR_DASH = re.compile(r"\(?-?\d[\d.,]*\)?%?|[-–—]{1,2}")
+_BOTH_PERIODS = re.compile(  # "Cari Dönem Önceki Dönem", "31 Mart 2021 31 Mart 2020", "Cari Dönem – 31 Mart 2025 Önceki Dönem - 31 Mart 2024"
+    r"\W*(?:cari donem(?: sonu)?\W*(?:{0})?|{0})\W+(?:onceki donem(?: sonu)?\W*(?:{0})?|{0})\W*".format(r"\d\d?(?: [a-z]+ |[./]\d\d?[./])20\d\d")
+)
+_ONLY_A_PERIOD = re.compile(r"\W*(?:(?:cari|onceki) donem(?: sonu)?|\d\d? [a-z]+ 20\d\d)\W*")
+
+
+def _unseen(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict[int, float]) -> list[tuple]:
+    """Tables the capture takes for text: two rows only ("Hisse senedi karşılığı", GARAN, EMLAK), or nothing but dashes (the
+    credits of the risk group, EMLAK, KLNMA), or one column under its period (DUNYAK, which has no prior year in 2024). Lines of
+    no block that end with as many figures or dashes, one under the other."""
+    tails: dict[int, list] = {}
+    for ln, (text, _, block, _) in lines.items():
+        words = text.split()
+        k = next((n for n, w in enumerate(reversed(words)) if not _FIGURE_OR_DASH.fullmatch(w)), len(words))
+        found = [c for c in cells.get((page, ln), ()) if c[1] is not None and c[2] is not None and (_is_number(c[3]) or c[3] in DASH)]
+        ends = words[len(words) - k :]
+        if k >= 2 and re.fullmatch(r"\(\d{1,2}\)", words[len(words) - k]) and not re.fullmatch(r"\(.*", ends[1]):
+            k, ends = k - 1, ends[1:]  # "Kote Edilenler (1) 1.710.255 2.240.689": the mark of a note (HALKB)
+        if block is None and ln in y and k and len(found) >= k and _letters(" ".join(words[:-k])) >= 3 and not any(re.fullmatch(r"20\d\d|\d\d?[./]\d\d?[./]\d+", w) for w in ends):
+            tails[ln] = found[-k:]
+    out, group = list(blocks), []
+
+    def one_column() -> bool:
+        """Four rows under their period (two are enough where nothing else stands on its line), or the end of a block of one
+        column (its rows of dashes)."""
+        before = [ln for ln in sorted(lines) if ln < group[0]][-2:]
+        over = next((n for n, b in enumerate(out) if before and b[2] in before), None)
+        if over is not None and not any(NUMBERED_TITLE.match(lines[ln][0]) for ln in before if ln > out[over][2]):
+            number, first, last, n_cols = out[over]
+            held = [cells[page, ln] for ln in range(last, first - 1, -1) if cells.get((page, ln))][:3]
+            one = {c[0] for row in held for c in row}
+            if all(len(row) == 1 and row[0][2] and abs(row[0][2] - tails[group[0]][0][2]) <= 4 for row in held) and len(one) == 1:
+                out[over] = (number, first, group[-1], n_cols)
+                for ln in [ln for ln in lines if last < ln <= group[-1]]:
+                    lines[ln] = (*lines[ln][:2], number, None)
+                    cells[page, ln] = [(min(one) if c in tails.get(ln, ()) else None, *c[1:]) for c in cells.get((page, ln), ())]
+                return False
+        if before and any(_ONLY_A_PERIOD.fullmatch(low(" ".join(lines[ln][0] for ln in before[-n:]))) for n in (1, 2)):  # "Cari" over "Dönem" (HAYATK)
+            return True
+        return len(group) >= 4 and any(re.search(r"\b20\d\d\b|cari donem|onceki donem|^\W*rat\W*$|risk agirlikli tutar", low(lines[ln][0])) for ln in before)
+
+    def one_row() -> bool:
+        """A title, both periods and a single row with figures: "Yurt İçi Borsalara Kote Edilenler 6.333.184 6.065.370" (ISCTR)."""
+        title, periods = ([None, None, *(ln for ln in sorted(lines) if ln < group[0])])[-2:]
+        if title is None or not _BOTH_PERIODS.fullmatch(low(lines[periods][0])):
+            return False
+        said, above = lines[title][0], lines[title][2]
+        ended = NUMBERED_TITLE.match(said) and not any(k > periods and lines[k][2] == above for k in lines)
+        if len(tails[group[0]]) != 2 or above is not None and not ended or not (ended or NUMBERED_TITLE.match(said) or re.search(r"iliskin (bilgi|aciklama)\w*\W*$", low(said))):
+            return False
+        for ln in (title, periods):  # the block above took this title for its own last lines (ALNTF)
+            lines[ln] = (*lines[ln][:2], None, None)
+        for n, (number, first, last, n_cols) in enumerate(out):
+            if number == above and first < title <= last:
+                out[n] = (number, first, max(k for k in lines if k < title), n_cols)
+        return True
+
+    def close():
+        if len(group) >= 2 and (len(tails[group[0]]) >= 2 or one_column()) or len(group) == 1 and one_row():
+            wide = max(len(tails[ln]) for ln in group)
+            spans = [(min(c[1] for c in col), max(c[2] for c in col)) for col in zip(*(tails[ln] for ln in group if len(tails[ln]) == wide))]
+            if all(b[0] > a[1] for a, b in zip(spans, spans[1:])):
+                number = _UNFOUND + 1 + sum(b[0] > _UNFOUND for b in out)
+                out.append((number, group[0], group[-1], wide))
+                for ln in range(group[0], group[-1] + 1):
+                    if ln in lines:
+                        lines[ln] = (*lines[ln][:2], number, None)
+                        at = lambda c: next((k for k, (a, b) in enumerate(spans) if c[2] >= a - 2 and c[1] <= b + 2), None)  # noqa: E731
+                        cells[page, ln] = [(at(c) if ln in tails else None, *c[1:]) for c in (tails.get(ln) or cells.get((page, ln), ()))]
+        group.clear()
+
+    def under(ln: int, above: int) -> bool:
+        a, b = tails[above], tails[ln]
+        if len(a) != len(b) or y[ln] - y[above] > 45 or any(k not in lines or lines[k][2] is not None or NUMBERED_TITLE.match(lines[k][0]) for k in range(above + 1, ln)):
+            return False
+        return all(
+            abs(p[2] - q[2]) <= 4 or abs(p[1] + p[2] - q[1] - q[2]) <= 8 or (p[3] in DASH or q[3] in DASH) and p[2] >= q[1] - 3 and p[1] <= q[2] + 3
+            for p, q in zip(a, b)
+        )
+
+    for ln in sorted(tails):
+        if group and not under(ln, group[-1]):
+            close()
+        group.append(ln)
+    close()
+    return sorted(out, key=lambda b: b[1])
+
+
+def _odd_signs(lines: dict, page: int, cells: dict, blocks: list[tuple], odd: list[int]) -> list[tuple]:
+    """Rows the capture took for text because of the hyphen their figures begin with: back into the block they stand in, or
+    right above or below it, where each of their figures ends under a column of it (ISCTR 2023Q4, 2025Q3)."""
+    out = list(blocks)
+    for ln in sorted(odd):
+        found = [c for c in cells.get((page, ln), ()) if c[2] is not None and (_is_number(c[3]) or c[3] in DASH)]
+        if lines[ln][2] is not None or not found:
+            continue
+        near = sorted((max(b[1] - ln, ln - b[2], 0), n) for n, b in enumerate(out))
+        for away, n in near[:2]:
+            number, first, last, n_cols = out[n]
+            between = range(min(last, ln) + 1, max(first, ln)) if away else ()
+            if away > 5 or any(k in lines and NUMBERED_TITLE.match(lines[k][0]) for k in between):
+                continue
+            edges = collections.defaultdict(list)
+            for k in range(first, last + 1):
+                for c in cells.get((page, k), ()) if k in lines and lines[k][2] == number else ():
+                    if c[0] is not None and c[2] is not None and _is_number(c[3]):
+                        edges[c[0]].append(c[2])
+            at = [min(((abs(c[2] - statistics.median(e)), col) for col, e in edges.items()), default=(99, None)) for c in found]
+            if all(far <= (16 if c[3] in DASH else 5) for (far, _), c in zip(at, found)) and len({col for _, col in at}) == len(at):
+                col_of = {id(c): col for (_, col), c in zip(at, found)}
+                cells[page, ln] = [(col_of.get(id(c)), *c[1:]) for c in cells[page, ln]]
+                lines[ln] = (*lines[ln][:2], number, None)
+                out[n] = (number, min(first, ln), max(last, ln), n_cols)
+                break
+    return out
+
+
+def _rows_beside(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict[int, float]) -> list[tuple]:
+    """Rows of a block that the capture left outside it: lines of no block right above or below, three figures or more on
+    them, each under a column of the block ("17 Canlı alacaklar" between two blanks of ISCTR, the rows 18 and 19 over the
+    page's first block of GARAN), or as many figures and dashes as the rows of the block have, each in its column ("2 alacaklar
+    - - - -" over the risk weights of KLNMA 2021)."""
+    out = []
+
+    def figures(ln: int) -> list[tuple]:
+        found = [c for c in cells.get((page, ln), ()) if c[2] is not None and (_is_number(c[3]) or c[3] in DASH)]
+        return [c for c in found if c[3] in DASH or not (re.match(rf"{c[3]:g}\b", lines[ln][0]) and c is found[0])]  # its number
+
+    for n, (number, first, last, n_cols) in enumerate(blocks):
+        held = [c for ln in range(first, last + 1) if ln in lines for c in cells.get((page, ln), ()) if c[0] is not None and c[2] is not None and c[3] is not None]
+        edges = {k: sorted(c[2] for c in held if c[0] == k and c[3] not in DASH) for k in range(n_cols)}
+        edges = {k: e[len(e) // 2] for k, e in edges.items() if len(e) >= 2}
+        sets = collections.Counter(tuple(c[0] for c in figures(ln)) for ln in range(first, last + 1) if ln in lines)
+        whole, often = max(((k, n) for k, n in sets.items() if len(k) >= 7), key=lambda s: (s[1], len(s[0])), default=((), 0))
+        if often < 2 or None in whole or [*whole] != sorted({*whole}):
+            whole = ()
+        spans = {k: (min(c[1] for c in held if c[0] == k), max(c[2] for c in held if c[0] == k)) for k in whole}
+
+        def columns(ln: int) -> dict[int, tuple] | None:
+            """The column of each figure the line ends with, or None when one of them stands under no column of the block."""
+            found = figures(ln)
+            if whole and len(found) == len(whole) and _letters(lines[ln][0]) >= 3:
+                if all(c[1] <= spans[k][1] + 3 and c[2] >= spans[k][0] - 3 for k, c in zip(whole, found)):
+                    return dict(zip(whole, found))
+            at: dict[int, tuple] = {}
+            for c in found:
+                away, k = min(((abs(c[2] - e), k) for k, e in edges.items()), default=(99, None))
+                if away > (16 if c[3] in DASH else 5) or k in at:
+                    return None
+                at[k] = c
+            return at if sum(_is_number(c[3]) for c in at.values()) >= 3 and [*at] == sorted(at) else None
+
+        for step in (-1, 1) if len(edges) >= 4 or whole else ():
+            stop = blocks[n + step][1 if step > 0 else 2] if 0 <= n + step < len(blocks) else None
+            empty = 0
+            for ln in sorted((k for k in lines if (k < first if step < 0 else k > last)), reverse=step < 0):
+                if lines[ln][2] is not None or ln == stop or empty > 4 or ln not in y:
+                    break
+                text = lines[ln][0]
+                if re.search(r"\b20\d\d\b|cari donem|onceki donem|^\W*\(\*", low(text)) or re.match(r"\s*\d+\.\d+[\d.]*\s+\D", text):
+                    break
+                at = columns(ln)
+                if at:
+                    reach = range(ln, first) if step < 0 else range(last + 1, ln + 1)
+                    for k in reach:
+                        if mine := columns(k):  # the lines of a name stay lines of no block: they go with the row above or below
+                            cells[page, k] = [(next((col for col, m in mine.items() if m is c), None), *c[1:]) for c in cells[page, k]]
+                            lines[k] = (*lines[k][:2], number, None)
+                    first, last, empty = min(first, ln), max(last, ln), 0
+                else:
+                    empty += 1
+        out.append((number, first, last, n_cols))
+    return out
+
+
+def _two_in_one(lines: dict, page: int, cells: dict, blocks: list[tuple]) -> list[tuple]:
+    """A block that holds two tables with the same row names and columns of their own: bad loans by sector over
+    write-offs by sector (BURGAN). The names alone would match the figures of either."""
+    out = []
+    for number, first, last, n_cols in blocks:
+        rows = [(ln, {c[0] for c in cells.get((page, ln), ()) if c[0] is not None and (_is_number(c[3]) or c[3] in DASH)}) for ln in range(first, last + 1) if ln in lines]
+        rows = [(ln, held) for ln, held in rows if held and _letters(lines[ln][1]) >= 3 and not re.search(r"\b20\d\d\b", lines[ln][0])]
+        names = [low(re.sub(r"[\d.]+", " ", lines[ln][1])).strip() for ln, _ in rows]
+        k = next((k for k in range(4, len(rows) - 3) if not set().union(*(c for _, c in rows[:k])) & set().union(*(c for _, c in rows[k:]))), None)
+        if k is None or len({*names[:k]} & {*names[k:]}) < 3:
+            out.append((number, first, last, n_cols))
+            continue
+        for ln in lines:
+            if rows[k - 1][0] < ln < rows[k][0]:
+                lines[ln] = (*lines[ln][:2], None, None)
+            elif rows[k][0] <= ln <= last:
+                lines[ln] = (*lines[ln][:2], _UNFOUND + 50 + number, lines[ln][3])
+        out += [(number, first, rows[k - 1][0], n_cols), (_UNFOUND + 50 + number, rows[k][0], last, n_cols)]
+    return out
 
 
 def _in_the_name(lines: dict, words: dict, first: int, ln: int) -> bool:
@@ -390,6 +768,22 @@ def _logical_rows(lines: dict, words: dict, block: int, first: int, last: int, y
     for k in [k for k, v in rows.items() if k[0] == "r" and len(v) > 2]:
         if _PART.match(lines[rows[k][-1]][0]) and lines[rows[k][-1]][1] == lines[rows[k][-1]][0]:
             rows["l", rows[k][-1]] = [rows[k].pop()]
+    # "Geçmiş Yıllar Kârı" / "305.445 --" / "İştirakler, bağlı ortaklıklar …": where the figures stand under their names,
+    # what follows them begins the next name (FIBA)
+    bare_lines = {ln for v in rows.values() for ln in v if _letters(lines[ln][0]) == 0 and re.search(r"\d|[-–—]", lines[ln][0])}
+    if sum(k[0] == "r" and len(v) > 1 and v[-1] in bare_lines for k, v in rows.items()) >= 5:
+        for k in [k for k, v in rows.items() if k[0] == "r" and len(v) > 2 and v[0] not in bare_lines and v[-1] not in bare_lines]:
+            under = next((n for n, ln in enumerate(rows[k]) if ln in bare_lines), None)
+            for ln in rows[k][under + 1 :] if under else ():
+                rows["l", ln] = [ln]
+            if under:
+                del rows[k][under + 1 :]
+    elif y:  # one such name alone: its figures stand nearer to it than to the name below ("Canlı Alacaklar", ZIRAATD 2026Q3)
+        for k in [k for k, v in rows.items() if k[0] == "r" and len(v) == 3 and v[1] in bare_lines and v[0] not in bare_lines and v[2] not in bare_lines]:
+            a, b, c = (y.get(ln, 0) for ln in rows[k])
+            if 0 < b - a < 0.7 * (c - b) and _letters(lines[rows[k][2]][0]) >= 20 and any(v[0] == rows[k][2] + 1 for v in rows.values()):
+                below = rows[k].pop()
+                rows["l", below] = [below]
     # A "row" whose lines are interleaved with another row, or that swallows a
     # numbered row, is a capture mistake: read its lines one by one.
     broken = [
@@ -472,6 +866,9 @@ def _label(kind: str, lns: list[int], page: int, lines: dict, words: dict, cells
 _NOTE_REFERENCE = re.compile(r"\s+[IVX]{1,5}-\(\d{1,2}\)\s*$")
 
 
+_ROW_NUMBER = re.compile(r"\s*(\d{1,2})\s+(?![Aa]y|[Yy]ıl|[Gg]ün|\d{1,2}[./]\d)")  # "19 80,157,464 …": the row of the form, by its printed number
+
+
 def _block_rows(page, n_cols, above, logical, lead, lines, words, cells, end):
     """Rows of a block, the lines waiting above each group of rows, and where each column is printed."""
     rows: list[dict] = []
@@ -484,7 +881,8 @@ def _block_rows(page, n_cols, above, logical, lead, lines, words, cells, end):
         text = lines[ln][0].strip()
         if re.fullmatch(r"\d{1,2}(\.\d{1,2})+\.?", text):
             continue  # the code of the row, halfway between the two lines of its name (EMLAK 2022Q1)
-        if _letters(text) <= 3 or re.search(r"\d|[:.]$", text) or len(text) >= 90:
+        named = (_PAID_IN in low(text) or _OWN_FUNDS.search(low(text))) and not re.search(r"[:.]$", text)  # "… sermaye ile bunlara ilişkin" over "ihraç primleri - -"
+        if _letters(text) <= 3 or not named and (re.search(r"\d|[:.]$", text) or len(text) >= 90):
             break
         if headerlike(words.get(ln, [])) and not _HALF.search(low(text)):  # "Kısa Vadeli Krediler ve" goes on below (ALNTF)
             break
@@ -519,6 +917,9 @@ def _block_rows(page, n_cols, above, logical, lead, lines, words, cells, end):
                     ):
                         spans[header][col].append((x0, x1))
             rows.append(dict(label=unglued(label), cells=values, header=header, line=lns[0]))
+            numbered = (_ROW_NUMBER.match(lines[ln][0]) for ln in lns)
+            if number := next((int(m[1]) for m in numbered if m), None):
+                rows[-1]["number"] = number
             if len(rows) == 1 and begun:
                 rows[0]["begun"] = begun
             continue
@@ -776,6 +1177,12 @@ def _headers(heading_lines, spans, lines, words, first, end) -> dict[int, dict]:
         small = 2 * len(out[y]["cols"]) < len(out[x]["cols"])  # "Önceki Dönem  Oran": a table of its own under this one (ALBRK)
         if not stated(x) and stated(y) == "onceki" and not any_period(x) and not goes_on and not small:
             out[x]["period"] = "cari"
+        one, other = low(out[x]["text"]), low(out[y]["text"])
+        if (
+            out[x]["period"] == out[y]["period"] == "onceki" and "cari donem" in one and "onceki donem" not in one
+            and "onceki donem" in other and "cari donem" not in other and DATE.findall(one) == DATE.findall(other)
+        ):  # fmt: skip
+            out[x]["period"] = "cari"  # "31 Aralık 2019" printed over both: the words tell them apart (HSBC 2020Q4)
     return out
 
 
@@ -876,6 +1283,7 @@ def _join_halves(rows: list[dict], n_cols: int) -> None:
     if n_cols < 6:
         return
     _join_repeated_halves(rows, n_cols)
+    _join_dashes(rows, n_cols)
     if sum(len(h) >= n_cols - 1 for h in held) < 0.7 * len(held):
         return
     i = 0
@@ -894,6 +1302,29 @@ def _join_halves(rows: list[dict], n_cols: int) -> None:
         a["cells"] = [v if v is not None else w for v, w in zip(a["cells"], b["cells"])]
         a["label"] = f"{a['label']} {b['label']}"
         del rows[i]
+
+
+def _join_dashes(rows: list[dict], n_cols: int) -> None:
+    """The dashes of a row on the line of its name, its figures a little lower beside its number (ALNTF 2025Q4, risk weights):
+    "Merkezi yönetimlerden veya merkez  - - - -" over "1  43,198,475  43,198,475". Together they fill every column."""
+    for i in reversed(range(len(rows) - 1)):
+        a, b = rows[i], rows[i + 1]
+        if not a["cells"] or not b["cells"] or a["header"] != b["header"] or a.get("number"):
+            continue
+        A, B = ({c for c, v in enumerate(r["cells"]) if v is not None and (r is a or c or v != float(r.get("number") or -1))} for r in (a, b))
+        if b.get("number") and not A & B and A | B >= set(range(1, n_cols)) and len(A) >= 3 and not any(a["cells"][c] for c in A) and any(b["cells"][c] for c in B):
+            b["cells"] = [w if w is not None else v for v, w in zip(a["cells"], b["cells"])]
+            b["label"] = f"{a['label']} {b['label']}"
+            b["variants"] = (b["label"], *b.get("variants", ()), *a.get("variants", ()))
+            del rows[i]
+        # its number read as a figure, and its figures under the second line of its name (YKBNK 2025Q2, net stable funding)
+        elif (
+            A == {0} and not a.get("number") and a["cells"][0] in range(1, 100) and B == set(range(1, n_cols))
+            and b["label"][:1].islower() and not b.get("number")
+        ):  # fmt: skip
+            b["cells"][0] = a["cells"][0]
+            b["label"] = f"{a['label']} {b['label']}"
+            del rows[i]
 
 
 def _join_number_lines(rows: list[dict]) -> None:
@@ -953,6 +1384,14 @@ def _join_line_above(rows: list[dict], n_cols: int) -> None:
             del rows[i]
 
 
+def _figures_above_their_name(rows: list[dict]) -> None:
+    """"31 Yukarıda yer almayan diğer varlıklar …", a line of figures alone, "32 Bilanço dışı borçlar": they are of row 32 (KUVEYT)."""
+    for before, alone, name in zip(rows, rows[1:], rows[2:]):
+        a, b = (re.match(r"\s*(\d{1,2})\s+\D", x["label"]) for x in (before, name))
+        if a and b and int(b[1]) == int(a[1]) + 1 and before["cells"] and alone["cells"] and not alone["label"].strip() and not name["cells"]:
+            name["cells"], name["header"], alone["cells"], alone["inline"] = alone["cells"], alone["header"], None, True
+
+
 def _names_without_figures(rows: list[dict]) -> None:
     """ "Yurtiçinde yerleşik kişiler 27.396.911": the row's first figures belong to its cells, not to its name."""
     for row in rows:
@@ -970,9 +1409,43 @@ def _numbers_alone(rows: list[dict]) -> None:
         number = re.match(r"\d{1,2}\b", row["label"])
         if number and printed == [float(number[0])] and below["cells"] and re.match(r"[(a-zçğıöşü]", below["label"]):
             row["cells"] = None
+    for row, above in zip(rows[1:], rows):  # "Gerçek kişi mevduat ve perakende mevduat 1,006,467,096 …" / "5 dışında kalan teminatsız borçlar" (GARAN)
+        number = re.match(r"(\d{1,2})\s+(?=[a-zçğıöşü])", row["label"])
+        if number and above["cells"] and [v for v in row["cells"] or () if v is not None] == [float(number[1])]:
+            row["cells"], row["inline"], row["label"] = None, True, row["label"][number.end() :]
 
 
 _HALF = re.compile(r"(\b(ve|veya|ile|farki|farki kar|gelire|zarara)|,|\([^)]*)\s*$")
+
+
+def _only_its_number(rows: list[dict]) -> None:
+    """"4. İtfa edilmiş maliyeti üzerinden değerlenen …" with the figure 4: a title inside the block (ALNTF)."""
+    for r in rows:
+        figures = [v for v in r["cells"] or () if v is not None]
+        if len(figures) == 1 and (m := re.match(r"(\d{1,2})(?:\.\d{1,2})*[.)] *\w{3}", r["label"])) and figures[0] == int(m[1]):
+            r["cells"] = None
+
+
+_BARE_DATE = re.compile(r"\W*(\d{1,2}) ([a-zçğıöşü]+) (20\d\d)(?: tarihi)?(?: itibar\w+)?(?: bakiye\w*)?\W*")
+
+
+def _dated_balances(rows: list[dict], headers: dict[int, dict], end: tuple[int, int]) -> None:
+    """A movement whose first and last balances are named by their dates alone: "31 Aralık 2019", …, "31 Mart 2020" (ALNTF)."""
+    dated = []
+    for r in rows:
+        m = _BARE_DATE.fullmatch(r["label"].lower()) if r["cells"] else None
+        if m and low(m[2]) in MON:
+            dated.append((r, (int(m[3]), MON.index(low(m[2])) + 1, int(m[1]))))
+    if len(dated) != 2 or dated[0][1] >= dated[1][1] or rows.index(dated[1][0]) - rows.index(dated[0][0]) < 3:
+        return
+    for (r, _), names in zip(dated, (("Önceki Dönem Sonu Bakiyesi", "Dönem Başı Değeri"), ("Dönem Sonu Bakiyesi", "Dönem Sonu Değeri"))):
+        r["variants"] = (r["label"], *names)
+        r["lines"] = tuple((0, 0) for _ in r["variants"])
+    about = "cari" if dated[1][1][:2] == end else "onceki"
+    for h in headers.values():  # the opening date above the columns is the first row's, not theirs
+        h["period"] = about
+        for c in h["cols"].values():
+            c["period"] = about
 
 
 def _only_a_note(rows: list[dict]) -> None:
@@ -997,6 +1470,10 @@ def _name_variants(rows: list[dict]) -> None:
     Between two rows of figures the same words may then end one name or start the
     next: `ways` keeps the readings apart, for a table names its rows in one way.
     """
+    for r in rows:  # "veya merkez 1 bankalarından alacaklar": the number of the row, printed beside the last line of its name (KLNMA)
+        inside = re.fullmatch(r"([^\W\d_]\D*[^\W\d_]) (\d{1,2}) ([a-zçğıöşü]\D*)", r["label"])
+        if r["cells"] and inside and r.get("number") == int(inside[2]):
+            r["label"] = f"{inside[1]} {inside[3]}"
     for i, r in enumerate(rows):
         r["variants"] = (r["label"],)
         if r["cells"] is None:
@@ -1023,6 +1500,11 @@ def _name_variants(rows: list[dict]) -> None:
                 own = (r["label"],)
                 over = (*own, *(f"{before} {r['label']}" for before in starts))
                 r["ways"] = (over, (*own, f"{r['label']} {after}"), (*own, f"{starts[0]} {r['label']} {after}"))
+        elif nxt and len(r["label"]) >= 60:  # a long name with its figures on the first of its lines (KUVEYT's own funds)
+            below = [x["label"] for x in itertools.takewhile(lambda x: x["cells"] is None and re.match(r"[a-zçğıöşü]", x["label"]), rows[i + 1 : i + 5])]
+            if below:
+                r["variants"] += (" ".join([r["label"], *below]),)
+                r["lines"] += ((0, len(below)),)
         cut = re.match(r"(\W*\d+(?:\.\d+)+\.?)\s+(\S+(?:\s\S+)?)$", r["label"])
         if starts and cut and not re.match(r"\W*\d", starts[0]):
             # "Kredi Kartları ve Bankacılık Hizmetlerine İlişkin Promosyon Uyg." over "2.1.10. Taah." (SKBNK)
@@ -1046,8 +1528,8 @@ def _carry_headers(grids: list[dict]) -> None:
             mine, above = g["headers"][h], prev["headers"][max(prev["headers"])]
             same_page = g["page"] == prev["page"]
             silent = not mine["period"] and not any(c[a] for c in mine["cols"].values() for a in named)
-            if same_page and g["titled"]:
-                silent = _goes_on_below(g, prev, mine)
+            if same_page:
+                silent = silent and not g["titled"] or _goes_on_below(g, prev, mine)
             if silent:
                 placed = _by_edges(g, prev, above) if same_page else {}
                 if placed:
@@ -1057,13 +1539,85 @@ def _carry_headers(grids: list[dict]) -> None:
         prev = g
 
 
+def _own_funds_columns(grids: list[dict]) -> None:
+    """The pages of the own funds table that `_own_funds` put together, on one set of columns: the figures of each
+    period first. A page without a heading goes on with the period of the page before; where the first rows are
+    printed once more the other period begins."""
+    runs: list[list[dict]] = []
+    for g in grids:
+        if g["block"] == _UNFOUND or g["n_cols"] <= 4 and sum(bool(_OWN_FUNDS.search(low(r["label"]))) for r in g["rows"]) >= 5:
+            if runs and g["page"] - runs[-1][-1]["page"] in (0, 1):
+                runs[-1].append(g)
+            else:
+                runs.append([g])
+    for run in runs:
+        if not any(g["block"] == _UNFOUND for g in run):
+            continue
+        said = []  # the periods each page names, in the order of its columns
+        for g in run:
+            h = g["headers"][min(g["headers"])]
+            named = [c["period"] for _, c in sorted(h["cols"].items()) if c["period"] in ("cari", "onceki")]
+            about = h["period"] if h["period"] in ("cari", "onceki") else next(
+                (p for p, other in (("cari", "onceki"), ("onceki", "cari")) if f"{p} donem" in low(g["context"]) and f"{other} donem" not in low(g["context"])), None)
+            said.append(list(dict.fromkeys(named)) or [about] * (about is not None))
+        both = next((x for x in said if len(x) == 2), None)
+        width, now = len(both or [0]), None
+        placed = []
+        for g, mine in zip(run, said):
+            count = collections.Counter(j for r in g["rows"] if r["cells"] for j, v in enumerate(r["cells"]) if v is not None)
+            filled = collections.Counter(j for r in g["rows"] if r["cells"] for j, v in enumerate(r["cells"]) if v)  # the other one is all dashes
+            first = sorted(sorted(count, key=lambda j: (-filled[j], -count[j], j))[:width])
+            placed.append([*first, *(j for j in sorted(count) if j not in first)])
+            again = any("bankanin tasfiyesi halinde" in low(r["label"]) for r in g["rows"][:6])
+            if both:
+                now = both
+            elif mine:
+                now = mine
+            elif now and again:
+                now = ["onceki" if now == ["cari"] else "cari"]
+            elif again:
+                now = ["cari"]  # the current period is printed first
+            for h in g["headers"].values():
+                h["cols"] = {k: {**attrs({"cari": "Cari Dönem", "onceki": "Önceki Dönem"}[p]), "period": p} for k, p in enumerate(now or ())}
+                if len(now or ()) == 1:  # beside it stands the amount under the rule of before 2014, no other period
+                    h["cols"] |= {k: {**attrs("1/1/2014 Öncesi Uygulamaya İlişkin Tutar"), "period": "2014"} for k in range(1, len(placed[-1]))}
+                h["period"] = None
+        n_cols = max(map(len, placed))
+        for g, order in zip(run, placed):
+            pad = [None] * (n_cols - len(order))
+            for r in g["rows"]:
+                if r["cells"]:
+                    r["cells"] = [r["cells"][j] for j in order] + pad
+            edges = g.get("edges") or ()
+            g["edges"] = [edges[j] if j < len(edges) else None for j in order] + pad
+            g["n_cols"] = n_cols
+
+
+_ONE_PERIOD = re.compile(r"(cari|onceki) donem( sonu)?\W*(\d{1,2}[ ./]+\w+[ ./]+20\d\d)?\W*")
+
+
+def _period_of_its_own(rows: list[dict], headers: dict[int, dict]) -> None:
+    """ "Cari Dönem (31.12.2023)" heads the first row: dates in the lines above it belong to another table.
+
+    KLNMA prints the days of its highest and lowest liquidity ratio right over the table of that ratio.
+    """
+    h = min(headers, default=None)
+    first = next((k for k, r in enumerate(rows) if r["cells"]), 0)
+    named = [m[1] for r in rows[:first] if (m := _ONE_PERIOD.fullmatch(low(r["label"]).strip()))]
+    if h is None or len(named) != 1 or headers[h]["period"]:
+        return
+    said = {c["period"] for c in headers[h]["cols"].values()}
+    if len(said) == 1 and said <= {"cari", "onceki"} - {named[0]}:
+        cols = {j: dict(c, period=None) for j, c in headers[h]["cols"].items()}
+        headers[h] = {**headers[h], "cols": cols, "period": named[0]}
+
+
 def _heading_of_the_twin(grids: list[dict]) -> None:
     """A table whose heading was lost takes that of its prior-period copy, printed right after it with the same columns
     and rows.
 
     EMLAK prints five lines of the first row's name between the risk weights and the first figure.
     """
-    kinds = ("weight", "bucket", "currency")
     for g, below in ((g, x) for k, g in enumerate(grids) for x in grids[k + 1 : k + 3]):
         h, h2 = min(g["headers"], default=None), min(below["headers"], default=None)
         if h is None or h2 is None or below["page"] - g["page"] not in (0, 1) or g["n_cols"] != below["n_cols"]:
@@ -1071,6 +1625,7 @@ def _heading_of_the_twin(grids: list[dict]) -> None:
         mine, theirs = g["headers"][h], below["headers"][h2]
         if mine["period"] or any(c["text"] for c in mine["cols"].values()):
             continue
+        kinds = ("weight", "bucket", "currency", *(("tokens",) if g["n_cols"] >= 10 else ()))  # ODEA's risk classes
         named = [c for c in theirs["cols"].values() if any(c[a] for a in kinds)]
         dated = {theirs["period"], *(c["period"] for c in theirs["cols"].values())} - {None}
         rows = {low(r["label"]) for r in g["rows"] if r["cells"]} & {low(r["label"]) for r in below["rows"] if r["cells"]}
@@ -1131,6 +1686,7 @@ _EITHER = {
     ),
 }
 _TITLE = re.compile(r"iliskin|hareket|kote|sektor|bilgi|tablo|islemlerine konu|teminata verilen")
+_NONE_PLEDGED = re.compile(r"(repo|teminat|bloke|yapisal pozisyon).*bulunmamaktadir")  # the note then goes on to the securities themselves
 
 
 def subject_of(text: str) -> dict[str, int]:
@@ -1143,12 +1699,31 @@ def subject_of(text: str) -> dict[str, int]:
         a, b = bool(one.search(t)), bool(other.search(t))
         if a != b:
             out[pair] = int(b)
-    return out
+    return out | ({"pledged": 0} if _NONE_PLEDGED.search(t) else {})
+
+
+# Alacaklar by risk class and weight (0), and the same table of counterparty risk (1).
+_BY_WEIGHT = re.compile(r"risk (sinif|agirli)\w*.{0,60}\bgore\W+(?:(?P<one>alacak)|(?P<other>(?:karsi taraf|kkr)\b))")
+_COUNTERPARTY = re.compile(r"karsi taraf(a|in)? (olan |kredi )?risk|\bkkr\b")
+
+
+def weights_so_far(about: dict[str, int], texts: list[str], longest: int = 130) -> dict[str, int]:
+    """Which of the two risk weight tables was named last. Any other title of counterparty risk leaves it open."""
+    texts = [low(t) if len(t) <= longest else "" for t in texts]
+    before = ""
+    for text in texts:
+        if m := _BY_WEIGHT.search(f"{before} {text}"):  # a title may go on on the next line
+            about, text = about | {"weights": int(bool(m["other"]))}, ""
+        elif "weights" in about and _COUNTERPARTY.search(text) and "haric" not in text:
+            about = {k: v for k, v in about.items() if k != "weights"}
+        before = text
+    return about
 
 
 def _subject_so_far(about: dict[str, int], texts: list[str]) -> dict[str, int]:
+    about = weights_so_far(about, texts)
     for text in texts:
-        if len(text) <= 130 and _TITLE.search(low(text)):
+        if len(text) <= 130 and (_TITLE.search(t := low(text)) or _NONE_PLEDGED.search(t)):
             about = about | subject_of(text)
     return about
 
@@ -1180,8 +1755,9 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
         "select page,block_id,first_line,last_line,n_cols from bank_audit_document_blocks order by page,block_id"
     ):
         blocks[page].append((block, first, last, n_cols))
+    own_funds = _own_funds_pages(pages)
     grids: list[dict] = []
-    tail = ""  # the text after the last table of the previous page
+    tail, said = "", {}  # the text after the last table of the previous page, and all its lines
     about: dict[str, int] = {}  # what the last titles were about, where two tables look the same
     for page in sorted(pages):
         lines = pages[page]
@@ -1192,17 +1768,34 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
                 if 0 <= q < len(printed) and " ".join(w[2] for w in printed[q][1]).split() == text.split():
                     words[ln], y[ln] = printed[q][1], printed[q][0]
                     break
-        for ln in years_before({ln: text for ln, (text, *_) in lines.items()}):
+        said, page_above = {ln: text for ln, (text, *_) in lines.items()}, said
+        for ln in years_before(said, page_above):
             text, label, *rest = lines[ln]
             lines[ln] = (_PRIOR.sub("Önceki", text), _PRIOR.sub("Önceki", label), *rest)
             words[ln] = [(*w[:2], _PRIOR.sub("Önceki", w[2]), *w[3:]) for w in words.get(ln, [])]
+        days = dated_alone(said, page_above, end)
+        odd = [ln for ln, (text, *_) in lines.items() if _MINUS.search(text)]
+        for ln in odd:
+            lines[ln] = (_MINUS.sub("-", lines[ln][0]), _MINUS.sub("-", lines[ln][1]), *lines[ln][2:])
+            words[ln] = [(*w[:2], _MINUS.sub("-", w[2]), *w[3:]) for w in words.get(ln, [])]
+        _one_row_of_figures(lines, words, cells, page, y)
         _names_under_figures(lines, words, cells, page, y)
+        _figures_under_names(lines, words, cells, page, y)
         keys = _column_key(printed)
+        if page in own_funds:
+            blocks[page] = _own_funds(lines, page, cells, blocks[page], y)
+        blocks[page] = _odd_signs(lines, page, cells, blocks[page], odd)
+        blocks[page] = _rows_beside(lines, page, cells, blocks[page], y)
+        blocks[page] = _two_in_one(lines, page, cells, _unseen(lines, page, cells, blocks[page], y))
         done = min(lines) - 1
         for block, first, last, n_cols in blocks[page]:
+            _set_lower(lines, block, first, last, page, cells, y)
             above = [ln for ln in sorted(lines) if done < ln < first][-24 if n_cols >= 10 else -14 :]
             inside = [ln for ln in lines if first <= ln <= last]
             about = _subject_so_far(about, [lines[ln][0] for ln in sorted(lines) if done < ln < first])
+            # a title that stands in the block itself, over the first line of figures (ICBCT)
+            over = itertools.takewhile(lambda ln: sum(c[0] is not None for c in cells.get((page, ln), ())) < 2, sorted(inside))
+            here = weights_so_far(about, [lines[ln][0] for ln in over])
             _part_glued(inside, page, words, cells)
             _split_run_ons(inside, page, words, cells)
             _apart_signs(inside, page, words, cells)
@@ -1213,6 +1806,8 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
                 page, n_cols, above, logical, lead, lines, words, cells, end
             )
             _join_split_columns(rows, spans)
+            if block == _UNFOUND and page in own_funds:
+                _own_funds_names(rows)
             headers = _headers(heading_lines, spans, lines, words, first, end)
             if keys:
                 _apply_key(headers, keys, end)
@@ -1220,10 +1815,18 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
             _join_coded(rows, n_cols)
             _join_halves(rows, n_cols)
             _join_line_above(rows, n_cols)
+            _figures_above_their_name(rows)
             _names_without_figures(rows)
             _numbers_alone(rows)
+            _only_its_number(rows)
             _only_a_note(rows)
             _name_variants(rows)
+            _dated_balances(rows, headers, end)
+            if headers and {days[ln] for ln in above if ln in days} == {"onceki"} and not any(
+                x["period"] for h in headers.values() for x in (h, *h["cols"].values())
+            ):
+                headers[min(headers)]["period"] = "onceki"
+            _period_of_its_own(rows, headers)
             context = " ".join(lines[ln][0] for ln in above)
             if len(above) < 3 and done < min(lines):
                 context = f"{tail} {context}"
@@ -1239,7 +1842,7 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
                         context=context,
                         titled=titled,
                         edges=_edges(spans, n_cols),
-                        about=about,
+                        about=here,
                     )
                 )
             about = _subject_so_far(about, [lines[ln][0] for ln in sorted(inside)])
@@ -1252,6 +1855,7 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
         about = _subject_so_far(about, rest)
         tail = " ".join(rest[-8:])
     con.close()
+    _own_funds_columns(grids)
     _heading_of_the_twin(grids)
     _carry_headers(grids)
     return grids

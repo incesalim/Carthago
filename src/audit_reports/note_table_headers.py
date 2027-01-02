@@ -213,15 +213,48 @@ PAST = re.compile(r"(?<!denetimden )\bgecmis donem\b(?!\W*((donem\W+)?net\b|kar|
 DATE = re.compile(rf"(?<!\d)(\d{{1,2}})(?:[./\s]+(\d{{1,2}})[./\s]+|\W*({'|'.join(MON)})[./\s]*)(20\d\d)(?!\d)")
 
 
-def years_before(lines: dict[int, str]) -> set[int]:
-    """Lines "Cari Dönem Sonu: 31 Aralık 2024" on a page that says the same of 2025: the prior period's table (AKBNK)."""
+def current_years(lines: dict[int, str]) -> dict[int, int]:
+    """Line → year of each short line "Cari Dönem Sonu: 31 Aralık 2024" of a page."""
     ends: dict[int, int] = {}
     for k, text in lines.items():
         text = low(text)
         years = {int(when[3]) for when in DATE.findall(text) if int(when[0]) > 1}
-        if len(text.split()) < 9 and re.match(r"cari donem\b", text) and len(years) == 1:
+        dated = re.match(r"cari donem( sonu)?\W*\d{1,2}[ ./]+\w+[ ./]+20\d\d", text)  # the numbers of the columns may follow (DENIZ)
+        if (dated or len(text.split()) < 9 and re.match(r"cari donem\b", text)) and len(years) == 1:
             ends[k] = min(years)
-    return {k for k, year in ends.items() if any(j < k and other == year + 1 for j, other in ends.items())}
+    return ends
+
+
+def years_before(lines: dict[int, str], page_above: dict[int, str] | None = None) -> set[int]:
+    """Such lines where the same is said of 2025 above, or on the page above: the prior period's table (AKBNK, ODEA, DENIZ)."""
+    ends = current_years(lines)
+    above = {*current_years(page_above or {}).values()}
+    return {k for k, year in ends.items() if any(j < k and other == year + 1 for j, other in ends.items()) or year + 1 in above}
+
+
+def dated_alone(lines: dict[int, str], page_above: dict[int, str], end: tuple[int, int] | None) -> dict[int, str]:
+    """Lines that are nothing but a day → the period that ends on it, for a table whose own heading names none.
+
+    ODEA prints the same table on two pages, "31 Aralık 2021" over one and "31 Aralık 2020" over the other. A page
+    header with the wrong year is the bank's slip: the other page must say the day of the report in the same way.
+    """
+    def alone(page: dict[int, str]) -> dict[int, tuple[int, int]]:
+        out = {}
+        for ln, text in page.items():
+            when = DATE.fullmatch(low(text).strip(" .:"))
+            if when:
+                out[ln] = (int(when[4]), int(when[2] or MON.index(when[3]) + 1))
+        return out
+
+    here, before = alone(lines), set(alone(page_above).values())
+    return {
+        ln: "cari" if when >= end else "onceki"
+        for ln, when in here.items()
+        if end and (when >= end or end in before or any(x == end and j < ln for j, x in here.items()))
+    }
+
+
+_SHORT_DATE = re.compile(rf"\b(\d\d?)[./-]({'|'.join(m[:3] for m in MON)})[./-](?:20)?(\d\d)\b")  # "31.Ara.21" (BURGAN)
 
 
 def periodof(t, end):
@@ -231,6 +264,7 @@ def periodof(t, end):
     t = re.sub(r"\b0?1[./]0?1[./]2014\b|\b0?1([./]0?1[./]| [Oo]cak )20\d\d ve 0?1([./]0?1[./]| [Oo]cak )20\d\d aras", " ", t)
     # "Önceki" above "Dönem", with a neighbour's "Cari Dönem" on the second line
     t = PAST.sub("onceki donem", re.sub(r"onceki cari donem donem", "onceki donem", low(t)))
+    t = _SHORT_DATE.sub(lambda m: f"{m[1]}.{[x[:3] for x in MON].index(m[2]) + 1}.20{m[3]}", t)
     w = re.findall(
         r"cari donem|onceki donem", re.sub(r"cari (ve|ile) onceki donem", "cari donem onceki donem", t)
     )
@@ -374,6 +408,9 @@ def headerlike(toksx):
     num = [x for x in w if re.fullmatch(r"[\d.,/()\-*%]+", x)]
     if any(re.search(r"\d{1,3}([.,]\d{3})+", x) and not re.search(r"[./]20\d\d", x) for x in num):
         return False
+    half = len(w) // 2
+    if len(al) >= 4 and w[:half] == w[half:] and all(re.fullmatch(r"\(\d\)", x) for x in num):
+        return True  # "Gelir tablosu Özkaynak (1) Gelir tablosu Özkaynak (1)": the marks of a footnote are no figures (EXIM, ATBANK)
     if (
         len(w) <= 12
         and re.search(r"cari donem\b.*\bonceki donem", " ".join(w))

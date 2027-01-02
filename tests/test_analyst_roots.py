@@ -181,7 +181,7 @@ def other_income(con, bank="B3"):
         put(con, bank, period, "stmt-income", 37, 3, then)
         for r, (label, x, y) in enumerate((("Karşılık iptalleri", *parts[0]), ("Aktif satışı", *parts[1]), ("Toplam", now, then))):
             for col, v in ((1, x), (2, y)):
-                con.execute("INSERT INTO report_other_figures VALUES (?, ?, ?, 1, ?, ?, 'gelir', 'Diğer faaliyet gelirleri', ?, '', ?, 99)", (bank, period, KIND, r, col, label, v))
+                con.execute("INSERT INTO report_other_figures VALUES (?, ?, ?, 1, ?, ?, 'gelir', 'Diğer faaliyet gelirleri', ?, '', ?, 99, NULL)", (bank, period, KIND, r, col, label, v))
 
 
 def test_a_line_is_followed_into_its_note(con):

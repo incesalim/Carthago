@@ -73,18 +73,22 @@ NOTES = {
         name: (no, c) for name, no in {"opening_balance": 235, "additions": 236, "transfers_in": 237, "transfers_out": 238, "collections": 239, "write_offs": 240,
                                        "sold": 241, "closing_balance": 246, "provision": 247, "net_balance": 248}.items()
     }) for group, c in _GROUPS.items()}),
+    "bank_audit_profile": ("", {"": {c: (("text", c, "value"),) * 2 for c in ("branches_domestic", "branches_foreign", "branches_total", "personnel")}}),
+    "bank_audit_free_provision": ("", {"": {"free_provision": (("text", "free_provision", "value"),) * 2, "free_provision_prior": (("text", "free_provision", "before"),) * 2}}),
 }
 # rows found by their name: site table, its columns -> the form's, the form and its prior twin
 SECTORS = {
     "bank_audit_loans_by_sector": ({"stage2_amount": 1, "stage3_amount": 2, "ecl_amount": 4}, "form-08", "form-08-onceki"),
     "bank_audit_risk_profile": ({"tl_amount": 18, "fc_amount": 19, "total": 20}, "form-05", "form-05-onceki"),
 }
+# the site's names of the sectors, in the order of the form's rows
+_SECTOR_ROWS = ["agri_total", "agri_farming", "agri_forestry", "agri_fishery", "mfg_total", "mfg_mining", "mfg_production", "mfg_utilities", "construction",
+                "svc_total", "svc_trade", "svc_hospitality", "svc_transport", "svc_financial", "svc_realestate", "svc_professional", "svc_education", "svc_health",
+                "other", "total"]
 # tables whose cells stand in no one place of the dataset: are their figures in it at all?
 ELSEWHERE = {
     "bank_audit_credit_quality": ["stage1_amount", "stage2_amount", "stage3_amount", "total_amount"],
     "bank_audit_loans_currency": ["tl_amount", "fc_amount"],
-    "bank_audit_profile": ["branches_domestic", "branches_foreign", "personnel"],
-    "bank_audit_free_provision": ["free_provision", "free_provision_prior"],
 }
 # the site's table: why the dataset cannot take its place
 NO_TABLE = {"bank_audit_opinion": "the auditor's opinion, words", "bank_audit_prose": "the text of the notes"}
@@ -97,25 +101,47 @@ def _form(label: str) -> tuple[str, str]:
 
 
 @functools.lru_cache(maxsize=None)
-def _aligned(form: tuple, rows: tuple) -> tuple:
-    return tuple((i, j) for i, j, _ in M._align([dict(code=c, name=n) for c, n in form], [dict(code=c, names=[n]) for c, n in rows]))
+def _alike(form: tuple, said: tuple, row: tuple) -> float:
+    """How well a row of the site carries the form's name of a row, or the bank's own words for it."""
+    return max(M._score(dict(code=c, name=n), dict(code=row[0], names=[row[1]])) for c, n in {form, said} if n or c) if form[1] else 0.0
 
 
 def _pairs(form: tuple, said: tuple, rows: tuple, same) -> list[tuple[int, int]]:
-    """Rows of the dataset and of the site that are one printed row: by name and order, and between two such
-    pairs by the same code or the same figures (`same(i, j)`), because a name of two lines may be cut on either side."""
-    pairs = list(_aligned(form, rows))
-    ends = [(-1, -1), *pairs, (len(form), len(rows))]
+    """Rows of the dataset and of the site that are one printed row, in the order of both: by name, and by figures
+    (`same(i, j)`), because the site holds some reports in English. What stands between two such pairs is paired by its
+    code where the codes around it agree, and in its order where as many rows stand there on both sides."""
+    n, m = len(form), len(rows)
+    score = [[_alike(form[i], said[i], rows[j]) + (1.0 if same(i, j) else 0.0) for j in range(m)] for i in range(n)]
+    best = [[0.0] * (m + 1) for _ in range(n + 1)]
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            s = score[i - 1][j - 1]
+            best[i][j] = max(best[i - 1][j], best[i][j - 1], best[i - 1][j - 1] + s - 0.3 if s >= 0.55 else 0.0)
+    pairs, i, j = [], n, m
+    while i and j:
+        s = score[i - 1][j - 1]
+        if s >= 0.55 and abs(best[i][j] - (best[i - 1][j - 1] + s - 0.3)) < 1e-9:
+            pairs.append((i - 1, j - 1))
+            i, j = i - 1, j - 1
+        elif best[i][j] == best[i - 1][j]:
+            i -= 1
+        else:
+            j -= 1
+    ends = [(-1, -1), *pairs[::-1], (n, m)]
+    codes = lambda i, j: 0 <= i < n and 0 <= j < m and rows[j][0] and rows[j][0] in (form[i][0], said[i][0])  # noqa: E731
     for (a, b), (c, d) in zip(ends, ends[1:]):
-        left = list(range(b + 1, d))
+        left = [j for j in range(b + 1, d) if not _NO_ROW.match(rows[j][1])]
+        in_order = len(left) == c - a - 1
         for i in range(a + 1, c):
-            j = next((j for j in left if same(i, j)), None)
-            if j is None:
-                j = next((j for j in left if rows[j][0] and rows[j][0] in (form[i][0], said[i][0]) or len(rows[j][1]) > 8 and rows[j][1] == said[i][1]), None)
+            j = left[0] if in_order and left else next((j for j in left if (codes(a, b) or codes(c, d)) and codes(i, j)), None)
             if j is not None:
                 pairs.append((i, j))
                 left = [k for k in left if k > j]
     return sorted(pairs)
+
+
+_MONTH = r"(ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik|january|march|april|june|july|september|october|december)"
+_NO_ROW = re.compile(rf"^[\W\d]*{_MONTH}?[\W\d]*{_MONTH}?[\W\d]*$")  # "1 OCAK - 31 MART": the heading of a column
 
 
 def judge(site: float | None, new: float | None, ratio: bool = False) -> str | None:
@@ -140,11 +166,18 @@ _RENUMBERED = {"form-12": "form-11", "form-17": "form-15", "form-18": "form-16",
 
 def _figures(con: sqlite3.Connection, key: tuple, layout: dict) -> dict:
     at = {(t, no): layout[of][n][0] for t, of in _RENUMBERED.items() for n, (no, _) in enumerate(layout[t])}
-    return {
+    F = {
         (t, at.get((t, no), no), c): (v if amount is None else amount, verdict, evidence, page)
         for t, no, c, v, amount, verdict, evidence, page in con.execute(
             f"SELECT table_id, row_no, column_no, printed_value, amount_tl_thousand, verdict, evidence, source_page FROM report_figures WHERE {KEY}", key)
     }
+    if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'report_sentence_figures'").fetchone():
+        for item, *values, verdict, evidence, page in con.execute(
+            f"SELECT item, value, year_end_before, verdict, evidence, source_page FROM report_sentence_figures WHERE {KEY}", key
+        ):
+            F |= {("text", item, name): (v, verdict, evidence, page) for name, v in zip(("value", "before"), values) if v is not None}
+    # the form prints "Kaldıraç oranı" twice, as the heading of its part and as its row: a bank's figure stands in one of them
+    return {("form-22", 622, c): x for (t, no, c), x in F.items() if (t, no) == ("form-22", 623)} | F
 
 
 def _rows(con: sqlite3.Connection, key: tuple, layout: dict) -> dict:
@@ -163,7 +196,7 @@ def _statement(lane: str, site: sqlite3.Connection, key: tuple, rows: dict, F: d
     table, where, columns, of = STATEMENTS[lane]
     mine = _select(site, table, ["hierarchy", "item_name", *columns], where, key, "item_order")
     if not mine or not any(t == of for t, *_ in F):
-        return None
+        return "in the dataset" if mine else "on the site"
     names = [" ".join(filter(None, (h, n))) for h, n, *_ in mine]
     theirs = [(no, label) for no, label, _ in rows[of]]
 
@@ -181,36 +214,75 @@ def _statement(lane: str, site: sqlite3.Connection, key: tuple, rows: dict, F: d
     for i, (no, label) in enumerate(theirs):
         if i not in found and "isse ba" not in label:  # the site leaves the earnings per share out
             out += [(f"[no such row on the site] {label[:60]} {c}", None, (of, no, n)) for c, n in columns.items()]
-    for j in set(range(len(mine))) - taken:
-        out += [(f"[no such row in the dataset] {names[j][:60]} {c}", v, None) for c, v in zip(columns, mine[j][2:])]
+    for j in sorted(set(range(len(mine))) - taken):
+        what = "a heading kept as a row" if _NO_ROW.match(_form(names[j])[1]) else "no such row in the dataset"
+        out += [(f"[{what}] {names[j][:60]} {c}", v, None) for c, v in zip(columns, mine[j][2:])]
     return out
 
 
 def _note(table: str, site: sqlite3.Connection, key: tuple, F: dict):
     by, cells = NOTES[table]
-    out = []
+    out, kept = [], False
     for name, metrics in cells.items():
         columns = list(metrics)
         for period_type, *values in _select(site, table, ["period_type", *columns], f"{by} = '{name}'" if by else "1", key):
-            side = 0 if period_type == "current" else 1
+            side, kept = 0 if period_type == "current" else 1, True
             out += [(f"{name or ''} {c} {period_type}".strip(), v, metrics[c][side]) for c, v in zip(columns, values) if any(t == metrics[c][side][0] for t, *_ in F)]
-    return out or None
+    return out or ("in the dataset" if kept else "on the site")
 
 
 def _sector(table: str, site: sqlite3.Connection, key: tuple, rows: dict, F: dict):
     columns, now, before = SECTORS[table]
-    out = []
+    out, kept = [], False
     for period_type, of in (("current", now), ("prior", before)):
         mine = _select(site, table, ["raw_label", "sector", *columns], f"period_type = '{period_type}'", key)
+        kept |= bool(mine)
         if not mine or not any(t == of for t, *_ in F):
             continue
         place = {re.sub(r"[^a-z]", "", low(label))[:14]: no for no, label, _ in rows[of]}
+        if len(rows[of]) == len(_SECTOR_ROWS):
+            place = dict(zip(_SECTOR_ROWS, (no for no, *_ in rows[of])))
         for raw, sector, *values in mine:
-            no = place.get(re.sub(r"[^a-z]", "", low(raw or ""))[:14])
+            no = place.get(sector) or place.get(re.sub(r"[^a-z]", "", low(raw or ""))[:14])
             if no is not None:
                 # the provisions stand under TFRS 9 or, in a form of the old regulation, one column further
                 out += [(f"{sector} {c} {period_type}", v, (of, no, 5 if c == "ecl_amount" and (of, no, 4) not in F else n)) for (c, n), v in zip(columns.items(), values)]
-    return out or None
+    return out or ("in the dataset" if kept else "on the site")
+
+
+def _elsewhere(v: float, at: tuple | None, place: dict, name: dict, other: set) -> str:
+    """Where else in the same report the dataset holds the site's figure, the same table first."""
+    found = sorted(place.get(round(abs(v), 4), ()), key=lambda x: (at is None or x[0] != at[0], x))
+    if found:
+        t, no, c = found[0]
+        return f"stands in {t} row {no} column {c}: {(name.get(t, {}).get(no) or '')[:40]}"
+    return "stands outside the forms" if abs(v) in other else ""
+
+
+def _row_sums(F: dict) -> set:
+    """What two to four neighbouring cells of a printed row add up to: the site keeps the close-watch loans as one figure, the form in three columns."""
+    rows = collections.defaultdict(dict)
+    for (t, no, c), (v, *_) in F.items():
+        if v is not None:
+            rows[t, no][c] = v
+    out = set()
+    for cells in rows.values():
+        for c in cells:
+            total = cells[c]
+            for d in range(c + 1, c + 4):
+                if d not in cells:
+                    break
+                total += cells[d]
+                out.add(round(abs(total)))
+    return out
+
+
+def _found(v: float | None, place: dict, other: set, added: set) -> str:
+    if not v:
+        return ""
+    if round(abs(v), 4) in place or abs(v) in other:
+        return "in the dataset"
+    return "a sum the site makes" if round(abs(v)) in added else "not found"
 
 
 def compare(site_db: Path, dataset: Path) -> dict:
@@ -224,7 +296,11 @@ def compare(site_db: Path, dataset: Path) -> dict:
     n, verdicts, list_, reports, elsewhere = collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter), [], collections.defaultdict(set), collections.defaultdict(collections.Counter)
     for key in sorted(mine & theirs):
         F, rows = _figures(new, key, layout), _rows(new, key, layout)
-        sizes = {round(abs(v)) for v, *_ in F.values()} | {abs(v) for v, *_ in F.values()}
+        name = {t: {no: said or label for no, label, said in r} for t, r in rows.items()}
+        place = collections.defaultdict(list)
+        for (t, no, c), (v, *_) in F.items():
+            if v:
+                place[round(abs(v), 4)].append((t, no, c))
         unit = new.execute(f"SELECT printed_unit FROM report_filings WHERE {KEY}", key).fetchone()[0]
         scale = 1000 if "mil" in low(unit or "") else 1
         other = {abs(v) * s for v, in new.execute(f"SELECT printed_value FROM report_other_figures WHERE {KEY}", key) for s in {1, scale}}
@@ -233,8 +309,10 @@ def compare(site_db: Path, dataset: Path) -> dict:
         lanes |= {t: lambda t=t: _sector(t, site, key, rows, F) for t in SECTORS if t in tables}
         for lane, read in lanes.items():
             cells = read()
-            if cells is None:
-                n[lane]["reports with the table on one side only"] += 1
+            if isinstance(cells, str):
+                n[lane][f"without the table {cells}"] += 1
+                if cells == "in the dataset":
+                    list_.append((lane, "no table", *key, "[the whole table]", None, None, "-", "", None, ""))
                 continue
             n[lane]["reports"] += 1
             for what, v, at in cells:
@@ -248,13 +326,21 @@ def compare(site_db: Path, dataset: Path) -> dict:
                 if act != "same":
                     verdicts[lane, act][verdict] += 1
                     reports[lane].add(key)
-                    seen = act == "only on the site" and (abs(v) in sizes or abs(v) in other)
-                    list_.append((lane, act, *key, what, v, w, verdict, evidence, page, "stands elsewhere in the dataset" if seen else ""))
+                    list_.append((lane, act, *key, what, v, w, verdict, evidence, page, _elsewhere(v, at, place, name, other) if v else ""))
+        added = _row_sums(F)
         for table, columns in ELSEWHERE.items():
             if table in tables:
-                for values in _select(site, table, columns, "1", key):
-                    for v in filter(None, values):
-                        elsewhere[table]["in the dataset" if abs(v) in sizes or abs(v) in other else "not found"] += 1
+                more = ["section", "period_type", "source_page"] if table == "bank_audit_credit_quality" else []
+                for *about, last in ((*r[: len(more)], r[len(more):]) for r in _select(site, table, [*more, *columns], "1", key)):
+                    where = [_found(v, place, other, added) for v in last]
+                    # a total the page does not print: the site adds its stages up
+                    if len(last) == 4 and where[3] == "not found" and abs((last[3] or 0) - sum(v or 0 for v in last[:3])) < 0.5 and "not found" not in where[:3]:
+                        where[3] = "a sum the site makes"
+                    for c, v, w in zip(columns, last, where):
+                        if w:
+                            elsewhere[table][w] += 1
+                            if w == "not found" and more:
+                                list_.append((table, w, *key, f"{about[0]} {c} {about[1]}", v, None, "-", "", about[2], ""))
     for con in (site, new):
         con.close()
     return dict(both=len(mine & theirs), only_site=sorted(mine - theirs), only_dataset=sorted(theirs - mine), counts={k: dict(v) for k, v in n.items()},
@@ -268,14 +354,16 @@ def report(x: dict, most: int = 25000) -> list[str]:
     for lane, n in x["counts"].items():
         compared = sum(n.get(a, 0) for a in ACTS)
         lines.append(f"lane {lane}: {n.get('reports', 0)} reports, {compared} figures, " + ", ".join(f"{n.get(a, 0)} {a}" for a in ACTS) + f"; {x['reports'].get(lane, 0)} reports with a difference; "
-                     f"{n.get('reports with the table on one side only', 0)} reports not compared")
+                     f"{n.get('without the table on the site', 0)} reports without the table on the site, {n.get('without the table in the dataset', 0)} in the dataset")
         for act in ACTS[1:]:
             if v := x["verdicts"].get((lane, act)):
                 lines.append(f"   {act}: " + ", ".join(f"{k} {c}" for k, c in sorted(v.items())))
     lines += [f"elsewhere {t}: " + ", ".join(f"{c} {k}" for k, c in sorted(v.items())) for t, v in x["elsewhere"].items()] + [f"no table for {t}: {why}" for t, why in NO_TABLE.items()]
     show = lambda v: "-" if v is None else f"{v:.10g}"  # noqa: E731
-    for lane, act, bank, period, kind, what, v, w, verdict, evidence, page, seen in x["list"][:most]:
+    # what only the dataset holds is listed for the statements alone: a note the site never read would fill the log
+    listed = [d for d in x["list"] if d[1] != "only in the dataset" or d[0] in STATEMENTS]
+    for lane, act, bank, period, kind, what, v, w, verdict, evidence, page, seen in listed[:most]:
         lines.append(f"diff|{lane}|{act}|{bank}_{period}_{kind[0]}|{what}|{show(v)}|{show(w)}|{verdict}|{evidence}|p.{page}|{seen}")
-    if len(x["list"]) > most:
-        lines.append(f"{len(x['list']) - most} more differences are not listed")
+    if len(x["list"]) > len(listed[:most]):
+        lines.append(f"{len(x['list']) - len(listed[:most])} more differences are not listed")
     return lines

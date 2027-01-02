@@ -6,6 +6,38 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2027-01-02 — Statement and footnote dataset: notes nobody had read, figures printed in sentences, a list of tables for every report
+
+The comparison with the site's audit tables showed 173 of 1,211 reports without the capital adequacy table. The reader had never asked whether a note is missing, only whether the notes it read are right.
+
+- **Every table that is not read now has a reason** (`note_table_unread.py`, `note_table_status.py`): its row names stand on a page and the lines belong to no table ("printed"), they stand in a table kept
+  with the bank's own columns ("own columns", "similar"), or the bank does not give the note. A note is expected when the bank prints it in its other reports of the same kind of quarter. The log of a run
+  lists them by note, bank and page; `status.json` holds them per report.
+- **Read for the first time**: the capital adequacy table printed without a grid, each period on pages of its own (`_own_funds`); two-row tables, tables of dashes and one-column tables the page capture takes
+  for text (`_unseen`); two tables in one block (`_two_in_one`); a note of two periods of which the bank prints one (`_one_period`); a title that stands inside a block, over its first row; the securities
+  under "teminata verilen ... bulunmamaktadır"; the balances with banks under their other title.
+- **The currency sensitivity note of every bank** (`_currency_effect`): most banks print the effect on profit beside the effect on equity, the form has the two periods side by side. Read only for a
+  dearer foreign currency, as the words over the table or its columns say; a table for a dearer lira has the other sign and stays as printed (`ATBANK` prints both).
+- **"There is none" is an answer** (`said_none`): a report that prints a note's title and says "Bulunmamaktadır", or that the note is not due at this quarter, lacks nothing. 39 notes that reports leave out
+  without a word were looked up and recorded (`AKTIF`, `DUNYAK`, `ISCTR`, `KUVEYT`, `TAKAS`).
+- **Rows set by law**: in the capital, leverage, liquidity and funding tables a row that the other reports have and this one lacks is listed (`partial`). It brought back rows of `DENIZ`, `SKBNK`, `ALNTF`,
+  `ANADOLU`, `ODEA`, `FIBA`, `KUVEYT` and `GARAN`.
+- **Found by asking what is missing**: the guarantees and acceptances of `AKBNK`, irrevocable commitments of `BURGAN` and `FIBA`, derivative liabilities of `ICBCT`, tables of a single row (`ALNTF`, `BURGAN`,
+  `VAKBN`, `ISCTR`), prior tables headed "Cari Dönem" of the year before (`ODEA`, `FIBA`, `DENIZ`), the risk weights of `VAKIFK`, figures with the minus sign U+2010 (`ISCTR`, with the cash flow of 2023).
+- **Wrong tables found the same way**: `HSBC` and `PASHA` had counterparty risk by weight in the form for remaining maturities; `ODEA` 2021Q4 had the loans by sector of 2020 as the current ones.
+  Credit risk and counterparty risk by weight stood for one another in `KLNMA`, `EXIM`, `ATBANK` and `ICBCT` 2020Q2: the title above now says which it is (`weights_so_far`).
+- **Names and figures at different heights**: rows slid by one or were lost where the figures stand a few points under, over or beside the last line of their name (`KLNMA`, `ALNTF`, `YKBNK`).
+- **Typed from the page**: 29 tables on associates that `FIBA` prints as pictures, and 56 other tables corrected, confirmed or typed by hand, all in `note_table_review.json`.
+- **Figures printed in sentences** (`note_table_sentences.py` → `report_sentence_figures`): branches in Türkiye, abroad and in total, staff, and the free provision, each with its page, its sentence and the
+  year-end figure the bank sets beside it. They are checked against the bank's next report, its other report of the quarter and their own sum. No form of the Banks Association has them.
+- **`/admin/coverage` lists every table of a report** (`TableList.tsx`, `/api/admin/report-tables`, `tables/<BANK>.json` in R2): verified, read without a second check, doubtful, settled by eye, printed but
+  not read, expected and not found, not in the report; with its page, and the figures of the sentences below. One R2 object is read when a cell is opened, none with the page.
+- **Every original R2 lacked is kept there** (`--originals`, `state/report-tables/sources/<BANK>/<PERIOD>_<kind>.pdf`; 851 files, 2027-01-02, approved by Salim): the Turkish reports of 2020 and 2021 and the
+  originals of translations and picture files. They are never listed as acquired reports (`r2_storage.list_audit_pdfs` skips `state/`), so no extraction takes them.
+- **The branch count of `ISCTR`'s interim reports** was read as 1, the one branch of a subsidiary in the Netherlands; `bank_profile.py` now reads "1.201 şubenin 1.179'u yurt içi". The stored rows of 2026Q2 and
+  2026Q3 still hold the 1.
+- Output version `note-tables-15`.
+
 ### 2027-01-02 — /ownership rebuilt
 
 - The force-directed network is replaced by an area chart of who owns the banks (width = share of assets, height = stake), the largest owners and their countries, a register that opens to all shareholders and

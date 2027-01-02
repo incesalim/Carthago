@@ -30,11 +30,11 @@ import math
 import re
 from pathlib import Path
 
-from src.audit_reports.note_table_grid import load_grids, subject_of
+from src.audit_reports.note_table_grid import load_grids, subject_of, weights_so_far
 from src.audit_reports.note_table_headers import MON, attrs, bare, low, sim, toks
 from src.audit_reports.statement_tables import read_statements
 
-READER_VERSION = "note-tables-14"
+READER_VERSION = "note-tables-15"
 CATALOGUE = Path(__file__).with_name("note_table_catalogue.json")
 _BOTH = ("cari", "onceki")
 PARTICIPATION_BANKS = frozenset("ALBRK KUVEYT TFKB ZIRAATK VAKIFK EMLAK HAYATK TOMK DUNYAK ADILK".split())
@@ -63,6 +63,7 @@ def load_catalogue(path: Path = CATALOGUE) -> list[dict]:
             "rows": {r["no"] for r in t["rows"] if r.get("measure") == "ratio"},
         }
         t["size"] = sum(not r.get("added") for r in t["rows"])  # rows only some banks print count for no bank
+        t["added"] = {r["no"] for r in t["rows"] if r.get("added")}
         at = {r["no"]: a for a, r in enumerate(t["rows"])}
         t["under"] = {at[r["no"]]: at[r["under"]] for r in t["rows"] if "under" in r}
         t["parts"] = {at[r["no"]]: at[r["part_of"]] for r in t["rows"] if "part_of" in r}
@@ -185,7 +186,8 @@ def _likeness(TB, rows, known=None, table_id="", way=None):
                 same = [x for x in v[:-1] if is_other_name(table_id, name, x)] if _other_names(table_id, name) else []
                 if same:  # "Diğer Mevduat" is "Diğer Özel Cari Hesap ..." before it is "Toplanan Fonlar"
                     first = low(name).split()[0]
-                    known[v][a] = max(known[v][a], 0.9 if any(low(x).split()[:1] == [first] for x in same) else 0.8)
+                    sure = 1.0 if table_id == "ek-kur" else 0.9 if any(low(x).split()[:1] == [first] for x in same) else 0.8
+                    known[v][a] = max(known[v][a], sure)
         out.append(known[v])
     return list(zip(*out))
 
@@ -230,6 +232,9 @@ def _figures_first(rows: list[dict], like: list) -> list:
     """A line without figures is no row of its own where it only starts the name of the row below it."""
     like = [list(t) for t in like]
     for q, r in enumerate(rows):
+        if q and not r["cells"] and rows[q - 1]["cells"] and rows[q - 1]["label"] == r["label"]:
+            for t in like:  # "… ihraç primleri 1.145.595" / "… ihraç primleri" / "(Geçici Madde 4 kapsamında olanlar) -" (KLNMA)
+                t[q] = 0.0
         if not r["cells"] or not q or rows[q - 1]["cells"]:
             continue
         begun = []
@@ -298,6 +303,8 @@ def conflict(a, b, bper=None):
                 return True
             if k == "bucket":
                 return True
+    if any(x["bucket"] and not x["weight"] and y["weight"] and not y["bucket"] for x, y in ((a, b), (b, a))):
+        return True  # HSBC: five of the nine risk weights were taken for the five remaining maturities
     if (a["weight"] and not b["weight"] and (b["total"] or b["tokens"] == frozenset({"diger"}))) or (
         b["weight"] and not a["weight"] and (a["total"] or a["tokens"] == frozenset({"diger"}))
     ):
@@ -342,6 +349,7 @@ def _one_name_each(P: list[dict]) -> list[dict]:
 def mapcols(B, h, use, tper=None):
     """template column -> printed column for one header; None when the header contradicts every reading.
     returns (map, how) with how = 'başlık' (header confirms), 'sıra' (no header information), or a reason"""
+    use = [k for k in use if (h["cols"].get(k) or {}).get("period") != "2014"]  # own funds: the amount under the rule of before 2014
     A = [dict(B["at"][c], bper=tper or B["period"]) for c in B["cols"]]
     P = _one_name_each([h["cols"].get(k) or attrs("") for k in use])
     hp = h["period"]
@@ -744,6 +752,64 @@ def _moved(row: dict, x: int, y: int) -> dict:
     return dict(row, cells=cells)
 
 
+def _one_period(B: dict, header: dict, use: list[int], period: str | None) -> tuple[dict[int, int], str] | None:
+    """A note of two columns, this period and the one before, of which the bank prints one (ATBANK, BURGAN, ALNTF).
+
+    Its heading may name the period; where none is printed the report's own is meant.
+    """
+    at = {a["period"]: c for c, a in B["at"].items()}
+    if len(use) != 1 or len(B["at"]) != 2 or at.keys() != {*_BOTH}:
+        return None
+    over = header["cols"].get(use[0]) or attrs("")
+    said = over["period"] or header["period"] or period
+    if over["currency"] or said not in (None, *_BOTH):
+        return None
+    return {at[said or "cari"]: use[0]}, "başlık" if said else "sıra"
+
+
+_PROFIT, _EQUITY = re.compile(r"gelir|tablosu|\bkar\w{0,3}\b"), re.compile(r"ozkaynak")
+_CHANGE = re.compile(r"deger (?:(?P<down>kayb)|kaz[ae]n|artis)")
+
+
+def _foreign_currency_rises(above: str) -> bool:
+    """Is the case described last "TL %10 değer kaybederse", or "yabancı paralar TL karşısında %10 değer kazanırsa"?"""
+    text = low(above)
+    last = max(_CHANGE.finditer(text), key=lambda m: m.start(), default=None)
+    if last is None:
+        return False
+    before = text[max(0, last.start() - 200) : last.start()]
+    lira, foreign = re.search(r"\btl\W?n?in\b|lirasi\W?n?in\b", before), re.search(r"\btl\W{0,2}(ye |ya )?kars", before)
+    return bool(lira if last["down"] else foreign and not lira)
+
+
+def _currency_effect(B: dict, header: dict, use: list[int], above: str) -> tuple[dict[int, int], str] | None:
+    """"Kur riskine duyarlılık" as most banks print it: the effect on the profit and on the equity, for each period.
+
+    Read as the effect of a dearer foreign currency, which the words above the table, or its columns ("%10 artış"), must say.
+    The same table for a dearer lira has the other sign and is left to the tables kept as printed (ATBANK prints both).
+    """
+    if B["id"] != "ek-kur" or not _foreign_currency_rises(above[-900:]):
+        return None
+    printed = {j: header["cols"].get(j) or attrs("") for j in use}
+    sides: dict = {}
+    for j, c in printed.items():
+        if "azalis" not in low(c.get("text") or ""):
+            sides.setdefault(c["period"] or header["period"], []).append((j, low(c.get("text") or "")))
+    if not sides.keys() <= {*_BOTH} or any(len(pair) != 2 for pair in sides.values()):
+        return None
+    at, named = {}, set()
+    for period, pair in sides.items():
+        said = [{k for k, words in enumerate((_EQUITY, _PROFIT)) if words.search(text)} for _, text in pair]
+        equity = [0 in s for s in said]
+        if all(equity) or equity[0]:
+            return None
+        named |= {k for s in said for k in s}
+        at.update({(0, period): pair[0][0], (1, period): pair[1][0]})
+    if named != {0, 1}:
+        return None
+    return {c: at[k] for c, k in zip(B["core"], ((0, "cari"), (0, "onceki"), (1, "cari"), (1, "onceki"))) if k in at}, "başlık"
+
+
 def _candidate(
     B: dict, G: list[dict], rows: list[dict], pairs: list, coverage: float, heading: float
 ) -> dict:
@@ -764,7 +830,13 @@ def _candidate(
             rows = [_moved(r, *between) if (r["grid"], r["header"]) == (g, h) else r for r in rows]
             every = use = [j for j in use if j != between[0]]
         period = collections.Counter(B["row_periods"][a] for a, _ in pp).most_common(1)[0][0]
-        columns, why = mapcols(B, header, use, period)
+        if len({p for p in B["row_periods"] if p}) > 1:  # its rows name both periods: the "Cari Dönem" over them is the first row's (BURGAN)
+            period, header = None, dict(header, period=None, cols={j: dict(c, period=None) for j, c in header["cols"].items()})
+        columns, why = (
+            _currency_effect(B, header, every, f"{G[g]['context']} {' '.join(r['label'] for r in rows[: pp[0][1]] if r['cells'] is None)}")
+            or _one_period(B, header, use, period)
+            or mapcols(B, header, use, period)
+        )
         if columns and len(every) > len(B["cols"]) and not any(a["period"] or a["currency"] for a in B["at"].values()):
             # a column too many: which one the form lacks, the headings say better than an empty column does
             whole, said = mapcols(B, header, every, period)
@@ -853,11 +925,38 @@ def _parts(B: dict, rows: list[dict], pairs: list[tuple[int, int]]) -> list[tupl
     return sorted(at.items())
 
 
+def _by_number(form: list, rows: list[dict], pairs: list[tuple[int, int]], anchors: tuple = ()) -> list[tuple[int, int]]:
+    """Rows whose names stand around their figures, by the number the bank prints beside them (the funding ratio of GARAN).
+
+    Five rows whose names are beyond doubt must carry rising numbers; between two of them that are as many numbers
+    apart as form rows, each number is that form row's.
+    """
+    sure = {(rows[b]["number"], a) for a, b in pairs if rows[b].get("number") and rows[b]["cells"] and max(_alike(form[a][1], re.sub(r"^\W*\d+\s+", "", v)) for v in rows[b]["variants"]) >= 0.9}
+    sure = sorted(sure | set(anchors))
+    if len(sure) < 5 or any(n == m or a >= c for (n, a), (m, c) in zip(sure, sure[1:])):
+        return pairs
+    at, place = dict(pairs), dict(pairs)
+    for b, r in enumerate(rows):
+        n = r.get("number")
+        if not n or not r["cells"] or [v for v in r["cells"] if v is not None] == [float(n)]:  # its number alone: the figures stand lower (DUNYAK)
+            continue
+        below = max((x for x in sure if x[0] < n), default=None)
+        above = min((x for x in sure if x[0] > n), default=None)
+        # the prior table below numbers its rows the same way (BURGAN, TEB): only between the two it is counted from
+        if below and above and n not in {m for m, _ in sure} and above[1] - below[1] == above[0] - below[0] and place.get(below[1], -1) < b < place.get(above[1], len(rows)):
+            a = below[1] + n - below[0]
+            if at.get(a) != b:
+                at = {c: d for c, d in at.items() if d != b} | {a: b}
+    return sorted(at.items())
+
+
 _OWNED = re.compile(r"^(diger )?mali (olmayan )?(istirak|bagli ortakl)")
 
 
 # Tables read only where a title says which of the pair they are: without one, most are neither.
 _TOLD = {"ek-577", "ek-kiralama-alacak", "ek-288", "ek-satis-amacli", "ek-yatirim-gayrimenkul"}
+# Read where no title says it is the other one: KLNMA prints one risk weight less in the first, so each was taken for the other.
+_WEIGHTS = {"form-24": 0, "form-24-onceki": 0, "ek-46": 1, "ek-46-onceki": 1}
 
 
 def _another_subject(whose: dict[str, int], rows: list[dict], first: int, last: int, g: dict, a0: int, told: bool) -> bool:
@@ -866,7 +965,7 @@ def _another_subject(whose: dict[str, int], rows: list[dict], first: int, last: 
     above = g.get("about") or {}
     for r in [*g["rows"][:a0], *rows[:first]]:
         if sum(v is not None for v in r["cells"] or ()) <= 1:  # the number of a title may stand in a column
-            above = above | subject_of(r["label"])
+            above = above | weights_so_far({}, [r["label"]], 300) | subject_of(r["label"])
     if said.count(0) != said.count(1):
         above = above | {"owned": int(said.count(1) > said.count(0))}
     return any(above.get(pair, None if told else one) != one for pair, one in whose.items())
@@ -891,14 +990,29 @@ _SUBJECTS = {
 }
 
 
+# What else the title of a note is, in the last words above it: its usual title shares too little with these.
+_ALSO_TITLED = {
+    "form-28": re.compile(r"\bbankalar(a| ve diger mali kurulus\w*| ve yurt ?disi bankalar)\W+(hesab\w+\W+)?iliskin (bilgi|acikla)[^.]{0,60}$"),
+    "form-27": re.compile(r"^(?!.*riskten korunma.{0,200}$).*\bturev finansal varlik[^.]{0,120}pozitif farklar( tablosu)?\W[^.]{0,60}$"),
+    "form-60": re.compile(r"^(?!.*riskten korunma.{0,200}$).*\bturev finansal (borc|yukumluluk)[^.]{0,120}negatif farklar( tablosu)?\W[^.]{0,60}$"),  # its name since 2018 (ICBCT)
+    "form-65": re.compile(r"\bprimlere iliskin bilgi[^.]{0,80}$"),
+    "form-82": re.compile(r"\bbeklenen (kredi )?zarar\w*[^.]{0,60}gider[^.]{0,80}$"),
+    "ek-taahhut": re.compile(r"(gayri ?kabili rucu|cayilamaz)[^.]{0,40} taahhut[^.]{0,20} turu[^.]{0,80}$"),
+}
+
+
+def _no_figures(row: dict) -> bool:
+    """Words only: the "3." of "3. Temettü gelirlerine ilişkin açıklamalar" may stand in a column."""
+    return not row["cells"] or len(row["cells"]) > 1 and bool(re.match(r"\W*\d", row["label"])) and sum(v is not None for v in row["cells"]) <= 1
+
+
 def _is_titled(table_id: str, text: str, rows: list[dict], columns: str = "") -> bool:
     """Does the page name the subject of the table, in its title or, for some, over its columns?"""
     table_id = table_id.removesuffix("-onceki")
     if (subjects := _SUBJECTS.get(table_id)) and not subjects.search(low(columns)):
         return False
     known = _TITLED.get(table_id)
-    # the "3." of "3. Temettü gelirlerine ilişkin açıklamalar" may stand in a column
-    heads = [r["label"] for r in rows if not r["cells"] or re.match(r"\W*\d", r["label"]) and sum(v is not None for v in r["cells"]) <= 1]
+    heads = [r["label"] for r in rows if _no_figures(r)]
     above = f"{text} {' '.join(heads)}"
     return known is None or bool(known.search(low(above[-400:])))
 
@@ -935,7 +1049,7 @@ def _another_balance(B: dict, rows: list[dict], pairs: list) -> bool:
 def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[dict]:
     """Every place in the filing where the row names of catalogue table B are printed."""
     size, found, known = B["size"], [], {}
-    whose = subject_of(B["name"]) if size <= 14 else {}
+    whose = {"weights": _WEIGHTS[B["id"]]} if B["id"] in _WEIGHTS else subject_of(B["name"]) if size <= 14 else {}
     counterparty = "karsi taraf" in low(" ".join(B["heading"]) + B["name"])
     for gi, g in enumerate(G):
         n = len(g["rows"])
@@ -961,16 +1075,22 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                 text = (g["context"] if a0 == 0 else header["text"] if header else "") + " " + above
                 over = " ".join(h["text"] for h in g["headers"].values())
                 heading = hscore(B, text, weights)
-                title = " ".join(r["label"] for r in itertools.takewhile(lambda r: r["cells"] is None, rows))
+                title = " ".join(r["label"] for r in itertools.takewhile(_no_figures, rows))
                 # the title may stand inside the block, over its first row of figures, among other words;
                 # between two tables of one block it is a line of its own
                 heading = max(heading, (_INSIDE if a0 == 0 else 1.0) * hscore(B, f"{text} {title}", weights))
                 if re.search(r"karsi taraf kredi riski(?!ne (?!iliskin))|\bkkr\b", low(text[-260:])) and not counterparty and size > 8:
                     heading -= 0.9
+                least = 0.3 if size >= 8 else 0.45
+                if (also := _ALSO_TITLED.get(B["id"])) and also.search(low(f"{text} {title}").strip()):
+                    heading, least = max(heading, 0.6), min(least, 0.4)  # ICBCT prints two of the five kinds of derivatives
                 like = _likeness(B["rows"], rows, known, B["id"])
-                if sum(map(max, like)) / size < (0.3 if size >= 8 else 0.45):
+                if sum(map(max, like)) / size < least:
                     continue  # no alignment can reach the coverage asked for below
                 like = _figures_first(rows, _one_way(B["rows"], rows, like, known, B["id"]))
+                if B["id"] == "ek-kur":  # "USD %10", "USD -%10": the first is the dearer currency (ODEA)
+                    again = {b for b in range(1, len(rows)) if rows[b]["cells"] and low(rows[b]["label"]) == low(rows[b - 1]["label"])}
+                    like = [[0.0 if b in again else v for b, v in enumerate(row)] for row in like]
                 start = 0
                 closed = False
                 for _ in range(4):  # the same row names may be printed again further down
@@ -981,10 +1101,10 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                     start = pairs[-1][1] + 1
                     aligned = pairs
                     pairs = _down_to_total(B["rows"], rows, rescue(B["rows"], rows, pairs))
-                    pairs = _parts(B, rows, _under_heading(B, pairs))
+                    pairs = _by_number(B["rows"], rows, _parts(B, rows, _under_heading(B, pairs)))
                     apart = _elsewhere(B, rows, pairs, like)
-                    s += 0.9 * (apart + (sum(like[a][b] >= 0.9 for a, b in {*pairs} - {*aligned}) if size <= 20 else 0))
-                    if s / size < (0.3 if size >= 8 else 0.45) or not any(rows[b]["cells"] for _, b in pairs):
+                    s += 0.9 * (apart + (sum(like[a][b] >= 0.9 and a not in dict(aligned) for a, b in pairs) if size <= 20 else 0))
+                    if s / size < least or not any(rows[b]["cells"] for _, b in pairs):
                         continue
                     if whose and _another_subject(whose, rows, pairs[0][1], pairs[-1][1], g, a0, B["id"] in _TOLD):
                         continue
@@ -993,6 +1113,9 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                     if "(%)" in B["name"] and _in_lira(rows, pairs):
                         continue
                     x = _candidate(B, G, rows, pairs, s / size, heading)
+                    # "3. Temerrüde düşmüş alacaklar ... stoğundaki değişimler" stands in one block with the table before it (ALNTF)
+                    near = " ".join(r["label"] for r in rows[max(0, pairs[0][1] - 3) : pairs[0][1]] if _no_figures(r))
+                    x["heading"] = max(heading, hscore(B, near, weights))
                     x["score"] -= 0.02 * join
                     x["apart"] = apart
                     found.append(x)
@@ -1100,6 +1223,8 @@ def _go_on(B: dict, x: dict, G: list[dict], used: set) -> None:
         n = next(n for n, (s, _) in enumerate(reach, 1) if s >= 0.9 * max(s for s, _ in reach))
         rows = [r for r in rows if r["grid"] in near[:n]]
         score, pairs = reach[n - 1]
+        numbered = {(number, a) for a, (k, q) in at.items() if (number := G[k]["rows"][q].get("number")) and _alike(form[a][1], re.sub(r"^\W*\d+\s+", "", G[k]["rows"][q]["label"])) >= 0.9}
+        pairs = [(a - lo, b) for a, b in _by_number(form, rows, [(a + lo, b) for a, b in pairs], tuple(numbered)) if lo <= a < hi]
         filled = [b for _, b in pairs if rows[b]["cells"]]
         if score < 2.4 or len(filled) < 3:
             continue
@@ -1129,12 +1254,14 @@ def _assign(T: list[dict], G: list[dict], found: list[list[dict]], taken: set) -
                 break
             _, i, x = max(picks, key=lambda z: z[:2])
             # "Maddi duran varlıklar özeti" is three of the rows of the whole movement table (AKBNK): the longer reading first
-            longer = [z for z in picks if step == 2 and z[2]["ok"] and x["used"] < z[2]["used"] and len(z[2]["used"]) >= 2 * len(x["used"])]
+            # (and the four rows of "Temettü gelirleri", whose note says only that it is not given, out of the provisions below: ALNTF)
+            longer = [z for z in picks if z[2]["ok"] and x["used"] < z[2]["used"] and len(z[2]["used"]) >= 2 * len(x["used"])]
+            longer = [z for z in longer if step == 2 or z[0] >= x["score"] - 0.3]
             longer = [z for z in longer if _is_strong(z[2], T[-z[1]]["size"])]
             if longer:
                 _, i, x = max(longer, key=lambda z: z[:2])
             chosen[-i] = x
-            if _is_strong(x, T[-i]["size"]) and not _is_claimed(x, [found[j] for j in phase if "twin" in T[j]]):
+            if _is_strong(x, T[-i]["size"]) and not _is_claimed(x, [found[j] for j in range(len(T)) if j not in chosen]):
                 used |= x["used"]  # a lookalike keeps no other table from its rows
             open_.remove(-i)
         for i in (i for i in phase if "twin" in T[i]):  # the prior-period copy stands below the current one
@@ -1143,6 +1270,16 @@ def _assign(T: list[dict], G: list[dict], found: list[list[dict]], taken: set) -
             if same_rows:
                 chosen[i] = same_rows
                 continue
+            alone = None if not current or current["ok"] else next((x for x in found[i] if x["ok"] and x["used"] & current["used"] and _free(x, used)), None)
+            # VAKIFK: the prior sheet of the risk weights was given to a shorter note, a better copy waiting for its turn
+            waiting = [found[j] for j in phase if "twin" in T[j] and j != i and j not in chosen and chosen.get(T[j]["twin"], {}).get("ok")]
+            better = alone and any(z["ok"] and z["score"] > alone["score"] + 0.2 and z["used"] & alone["used"] for copies in waiting for z in copies)
+            if alone and not better and alone["score"] > current["score"] and _is_strong(alone, T[i]["size"]):
+                # AKTIF 2020Q3: this period's ratio was not asked for, the one printed is the prior one
+                del chosen[T[i]["twin"]]
+                chosen[i] = alone
+                used |= alone["used"]
+                continue
             below = [
                 x
                 for x in found[i]
@@ -1150,13 +1287,10 @@ def _assign(T: list[dict], G: list[dict], found: list[list[dict]], taken: set) -
                 and (not current or x["start"] > current["start"] and x["page"] - current["page"] <= 4)
             ]
             alike = [x for x in below if x["ok"] and _repeats(x, current)]  # "Önceki Dönem" may be all its heading
-            if current and (below and below[0]["score"] >= current["score"] - 0.4 or alike):
-                best = below if below[0]["score"] >= current["score"] - 0.4 else alike
-                x = min((x for x in best if x["score"] >= best[0]["score"] - 0.06), key=lambda x: x["start"])
-                chosen[i] = x
-                if _stands(T, i, chosen):
-                    used |= x["used"]
-            elif current:
+            best = below if below and current and below[0]["score"] >= current["score"] - 0.4 else alike
+            x = min((x for x in best if x["score"] >= best[0]["score"] - 0.06), key=lambda x: x["start"]) if best else None
+            if current and not (x and x["ok"]):
+                # nothing below, or a table whose headings contradict it (ODEA: another note by sector, two pages on)
                 whole = current["used"].union(*(z["used"] for z in current.get("more", ())))
                 two = _one_up(T[T[i]["twin"]], current, found[T[i]["twin"]], found[i], used - whole)
                 if two:
@@ -1164,6 +1298,11 @@ def _assign(T: list[dict], G: list[dict], found: list[list[dict]], taken: set) -
                     used = (used - whole) | two[0]["used"] | two[1]["used"]
                     if T[i]["twin"] not in phase:
                         _go_on(T[T[i]["twin"]], two[0], G, used)
+                    continue
+            if current and x:
+                chosen[i] = x
+                if _stands(T, i, chosen) and not _is_claimed(x, [found[j] for j in range(len(T)) if j not in chosen]):
+                    used |= x["used"]
         for i in sorted((i for i in phase if i in chosen), key=lambda i: chosen[i]["start"]):
             _go_on(T[i], chosen[i], G, taking := set(used))
             if _stands(T, i, chosen):
@@ -1182,12 +1321,13 @@ def _beside(x: dict, current: dict) -> bool:
     )
 
 
-def _is_claimed(x: dict, prior: list[list[dict]]) -> bool:
-    """A reading whose columns contradict its form, over rows that a prior-period copy, chosen later, fits better.
+def _is_claimed(x: dict, others: list[list[dict]]) -> bool:
+    """A reading whose columns contradict its form, over rows that another table, chosen later, fits better.
 
-    DENIZ's interest-rate gaps of the prior period were lost to the table of fair values that way.
+    DENIZ's interest-rate gaps of the prior period were lost to the table of fair values that way, and AKBNK's
+    guarantees and acceptances to the sheet of non-cash loans by class.
     """
-    return not x["ok"] and any(z["ok"] and z["score"] > x["score"] and z["used"] & x["used"] for found in prior for z in found)
+    return not x["ok"] and any(z["ok"] and z["score"] > x["score"] and z["used"] & x["used"] for found in others for z in found)
 
 
 def _one_up(B: dict, taken: dict, mine: list[dict], prior: list[dict], used: set) -> tuple[dict, dict] | None:
@@ -1237,6 +1377,8 @@ def _is_strong(x: dict, size: int) -> bool:
         and (
             size >= 6
             and coverage >= 0.8
+            or len(x["pairs"]) >= 6  # AKTIF names two of the eleven rows of its subsidiaries otherwise, and another note's title is nearer
+            and coverage >= 0.7
             or size >= 3
             and (coverage >= 0.8 or coverage >= 0.73 and heading >= 0.18)
             or size < 3
@@ -1245,10 +1387,17 @@ def _is_strong(x: dict, size: int) -> bool:
     )
 
 
+_UNDER = {"form-16": "form-15", "form-18": "form-17"}
+
+
 def _stands(T: list[dict], i: int, chosen: dict[int, dict]) -> bool:
     """The table chosen for layout i is that table: by itself, or as the copy of a current table that is."""
     x, size, current = chosen[i], T[i]["size"], chosen.get(T[i].get("twin"))
-    return _is_strong(x, size) or bool(current) and _repeats(x, current) and _is_strong(current, size)
+    if _is_strong(x, size) or current and _repeats(x, current) and _is_strong(current, size):
+        return True
+    # the last three rows of the liquidity ratio have a layout and no title of their own (FIBA)
+    whole = next((z for j, z in chosen.items() if T[j]["id"] == _UNDER.get(T[i]["id"])), None)
+    return bool(whole) and x["ok"] and whole["ok"] and x["coverage"] >= 0.8 and x["page"] in {z["page"] for z in (whole, *whole.get("more", ()))}
 
 
 _GOES_ON = re.compile(
@@ -1307,6 +1456,13 @@ _FUNDS = r"(ozel cari|katilim fon|katilma hesap|toplanan fon)"
 _EQUITY_METHOD = re.compile(r"ozkaynak yontemine gore deger")
 OTHER_NAMES = [
     ({"form-10", "form-19", "form-23"}, "Bankalar Mevduatı", re.compile(rf"^bankalar.*{_FUNDS}|{_FUNDS}.*\bbankalar")),
+    ({"ek-kur"}, "ABD Doları", re.compile(r"^(abd dolari|usd|amerikan dolari|dolar)\b(?!.*(azalis|-\s?%|%\s?-))")),
+    ({"ek-kur"}, "Avro", re.compile(r"^(avro|euro?)\b(?!.*(azalis|-\s?%|%\s?-))")),
+    ({"ek-kur"}, "Diğer para birimleri", re.compile(r"^diger\b(?!.*(azalis|-\s?%|%\s?-))")),
+    ({"ek-taahhut"}, "Vadeli aktif değerler alım satım taahhütleri", re.compile(r"^vadeli (doviz|aktif)\b")),
+    ({"ek-taahhut"}, "Çekler için ödeme taahhütleri", re.compile(r"^cek\w* (yaprak\w* )?icin odeme")),
+    ({"ek-taahhut"}, "Kullandırma garantili kredi tahsis taahhütleri", re.compile(r"garantili kredi tahsis")),
+    ({"ek-taahhut"}, "Kredi kartları harcama limiti taahhütleri", re.compile(r"^kredi kart\w* harcama")),
     ({"ek-577"}, "Brüt 1 yıldan az", re.compile(r"^1 yila kadar")),
     ({"form-10"}, "Net Nazım Hesap Pozisyonu", re.compile(r"^net bilanco disi pozisyon")),
     ({"form-10"}, "Döviz Tevdiat Hesabı", re.compile(rf"^(diger )?{_FUNDS}")),
@@ -1322,6 +1478,7 @@ OTHER_NAMES = [
     ({"form-02"}, "1.4.YASAL YEDEK AKÇELER (-)", re.compile(r"birinci tertip yasal yedek")),
     ({"form-32", "form-32-onceki"}, "Diğer", re.compile(r"^diger krediler\b")),
     ({"form-32", "form-32-onceki"}, "İhtisas Dışı Krediler", re.compile(r"^krediler$")),
+    ({"form-03"}, "Toplam ilave çekirdek sermaye", re.compile(r"^toplam tampon orani")),
     ({"form-44"}, "Cari Dönem (Net)", re.compile(r"^\d+ \w+ 20\d\d \W*net\W*$")),
     ({"form-44"}, "Önceki Dönem (Net)", re.compile(r"^\d+ \w+ 20\d\d \W*net\W*$")),
     ({"form-52"}, "Alışlar", re.compile(r"^alislar\b")),
@@ -1358,7 +1515,7 @@ OTHER_NAMES = [
         "Nakit",
         re.compile(r"^nakit deger|^(satin alinan )?cekler\W.*merkez b|^(t\.? ?c\.? ?)?merkez (bankasi|bnk)|^tcmb\b"),
     ),
-    ({"form-16", "form-18"}, "TOPLAM YÜKSEK KALİTELİ", re.compile(r"toplam yklv")),
+    ({"form-16", "form-18"}, "TOPLAM YÜKSEK KALİTELİ", re.compile(r"toplam yk(lv|vl)")),
     ({"form-15", "form-17"}, "İstikrarlı mevduat", re.compile(r"^\W*\d* ?istikrarli (toplanan|katilim) fon")),
     ({"form-15", "form-17"}, "Operasyonel mevduat", re.compile(r"^\W*\d* ?operasyonel (toplanan|katilim) fon")),
     ({"form-79", "form-79-onceki"}, "DTH", re.compile(r"^doviz tevdiat")),
@@ -1385,6 +1542,42 @@ def is_other_name(table_id: str, row: str, printed: str) -> bool:
 
 
 _CUT = re.compile(r"[^\W\d_]{4,} (ve|veya|ile)$")  # a name does not end so
+
+
+BY_LAW = ("form-03", "form-15", "form-17", "form-20", "form-21", "form-22")  # notes with the same rows in every bank's report
+
+
+def _left_blank(B: dict, r: dict, G: list[dict]) -> dict[int, str]:
+    """Form rows whose name the bank prints with no figure beside it ("Teminatlı alacaklar", ISCTR): not read is another thing."""
+    have = {no for no, _ in r["cells"]}
+    missing = [(no, name) for no, name in B["rows"] if no not in have]
+    pages = {page for page, _ in r["source"].values()}
+    out: dict[int, str] = {}
+    for g in G if missing else ():
+        rows = g["rows"] if g["page"] in pages else []
+        for q, row in enumerate(rows):
+            name = ""
+            for k in range(q, min(q + 5, len(rows))):  # a name on up to five lines
+                if rows[k]["cells"] and any(v is not None for v in rows[k]["cells"]) and not (rows[k]["label"] and _only_the_number(rows[k])):
+                    break
+                name = f"{name} {re.sub(r'^[^\w(]*(\d{1,2}(?![.,]?\d)[.)]?\s*)?', '', rows[k]['label'])}".strip()
+                below = rows[k + 1] if k + 1 < len(rows) else None
+                if below and below["cells"] and (_letters_of(below["label"]) <= 3 or re.match(r"[a-zçğıöşü]", below["label"])):
+                    continue  # the figures stand under it
+                for no, form in missing:
+                    if no not in out and len(name) > 7 and _alike(form, name) >= 0.94:
+                        out[no] = name
+    return out
+
+
+def _letters_of(text: str) -> int:
+    return sum(ch.isalpha() for ch in text)
+
+
+def _only_the_number(row: dict) -> bool:
+    """Is the one figure of a row the number the bank counts it by?"""
+    held = [v for v in row["cells"] if v is not None]
+    return len(held) == 1 and held[0] == row.get("number")
 
 
 def _settle(B: dict, r: dict) -> None:
@@ -1469,6 +1662,7 @@ def read_tables(T: list[dict], G: list[dict], participation: bool) -> dict[int, 
         )
         out[i] = r
         if not x["ok"]:
+            r["named"] = {x["rows"][b]["at"]: (B["rows"][a][1], x["rows"][b]["variants"]) for a, b in x["pairs"]} if strong else {}
             continue
         parts = [x, *x["more"]]
         r["used"] = x["used"].union(*(z["used"] for z in x["more"]))
@@ -1527,6 +1721,8 @@ def read_tables(T: list[dict], G: list[dict], participation: bool) -> dict[int, 
                 own.append(e)
         r["extra"] = own
         _settle(B, r)
+        if B["id"] in BY_LAW:
+            r["blank"] = _left_blank(B, r, G)
     return out
 
 

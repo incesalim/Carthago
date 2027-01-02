@@ -166,6 +166,13 @@ _BR_EN_DOM = _c(rf"(?P<n>{_D})\s*{_PAREN}\s*(?:domestic|local)\b(?=[^.]*\bbranch
 # The interim activity report bundled at the BACK of the audit PDF carries a
 # "Branches and Personnel" block that the Section-I general info sometimes omits.
 # TR label: "Şube Sayısı 16" (AKTIF KPI table) / "toplam şube sayısı 1" (DUNYAK).
+# İşbank TR: "toplam şube sayısı 1.201 … 1.201 şubenin 1.179’u yurt içi, 22’si ise yurt
+# dışı şubedir". Its next sentences count the branches of its subsidiaries ("Hollanda’da
+# 1 şube ile"), so the bank's own total comes before any bare count.
+_BR_TR_OF_WHICH = _c(
+    rf"(?P<tot>{_D})\s+şubenin\s+(?P<dom>{_D})['’]\w+\s+yurt\s*içi\w*\s*,?\s*(?:ve\s+)?"
+    rf"(?P<for>{_D})['’]\w+\s+(?:ise\s+)?yurt\s*dışı")
+_BR_TR_TOPLAM_SAYISI = _c(rf"toplam\s+şube\s+say[ıi]s[ıi]\s+(?P<n>{_D})")
 _BR_TR_SUBE_SAYISI = _c(rf"(?:toplam\s+)?şube\s+say[ıi]s[ıi]\s+(?P<n>{_D})")
 # EN İşbank: "a total of 1,019 branches" (+ "997 are domestic and 22 are overseas").
 _BR_EN_TOTAL_OF = _c(rf"total\s+of\s+(?P<n>{_D})\s+branches")
@@ -235,6 +242,7 @@ def _extract_branches(text: str, profile: BankProfile) -> None:
         (_BR_EN_TR_OS, "dom", "for"),
         (_BR_EN_COUNTRY_ABROAD, "dom", "for"),
         (_BR_TR_AKBNK, "dom", "for"),
+        (_BR_TR_OF_WHICH, "dom", "for"),
         (_BR_TR_COMBINED, "dom", "for"),
     ):
         for m in pat.finditer(text):
@@ -266,6 +274,8 @@ def _extract_branches(text: str, profile: BankProfile) -> None:
         profile.branches_total = _find(_BR_TR_GENEL, text, _BR_LO, _BR_HI)
     if profile.branches_total is None:
         profile.branches_total = _find(_BR_TR_TOPLAM, text, _BR_LO, _BR_HI)
+    if profile.branches_total is None and profile.branches_domestic is None:
+        profile.branches_total = _find(_BR_TR_TOPLAM_SAYISI, text, _BR_LO, _BR_HI)
     if profile.branches_total is None and profile.branches_domestic is None:
         profile.branches_total = _find(_BR_TR_BARE, text, _BR_LO, _BR_HI)
     if profile.branches_total is None and profile.branches_domestic is None:

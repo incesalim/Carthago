@@ -1042,3 +1042,25 @@ def test_six_columns_headed_loosely_are_named_by_their_order_and_their_sums():
     assert N._tl_fc_total(B, {first: 4, second: 5, total: 6}, [1, 2, 3, 4, 5, 6], rows) is None  # the prior period stands first
     rows[2] = dict(cells=[None, 30.0, 3.0, 99.0, 9.0, 0.0, 9.0])
     assert N._tl_fc_total(B, {first: 1, second: 2, total: 6}, [1, 2, 3, 4, 5, 6], rows) is None  # no sum, no names
+
+
+# ---------------------------------------------------------------- which reading stands
+def reading(**more):
+    return dict(dict(ok=True, score=1.0, coverage=1.0, heading=0.0, how=["sıra"], page=51, pairs=[(0, 0)], used=frozenset({(1, 0)}), start=(1, 0)), **more)
+
+
+def test_the_summary_of_the_liquidity_ratio_stands_with_its_table():
+    """FIBA, ODEA: its three rows have no title of their own; on another page nothing says what they are."""
+    T = [dict(id="form-15", size=22), dict(id="form-16", size=3)]
+    whole = reading(coverage=0.9)
+    assert N._stands(T, 1, {0: whole, 1: reading()})
+    assert not N._stands(T, 1, {0: whole, 1: reading(page=60)}) and not N._stands(T, 1, {1: reading()})
+    assert not N._stands(T, 1, {0: reading(ok=False), 1: reading()}) and not N._stands(T, 1, {0: whole, 1: reading(coverage=0.5)})
+
+
+def test_a_reading_its_headings_contradict_leaves_the_rows_to_a_table_that_fits():
+    """AKBNK: the sheet of non-cash loans by class kept the rows of the guarantees and acceptances."""
+    wrong, right = reading(ok=False, score=0.7), reading(score=0.9)
+    assert N._is_claimed(wrong, [[right]])
+    assert not N._is_claimed(wrong, [[reading(score=0.9, used=frozenset({(7, 7)}))]])  # other rows
+    assert not N._is_claimed(wrong, [[reading(score=0.6)]]) and not N._is_claimed(reading(), [[reading(score=1.5)]])
