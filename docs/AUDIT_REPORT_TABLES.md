@@ -131,7 +131,8 @@ How a row finds its place in a form:
   in which most rows of figures have a name is taken (`_names`, `_one_way`).
 - Figures may stand a few points above the name of their row (`TSKB` 2022Q2, `ICBCT`): they go to the name below when it is clearly the nearer
   one, at least twice on the page (`_names_under_figures`). By their order alone a whole table slides by one row, and its sums still hold.
-- One row printed uneven on two lines is one row: a number with half of the figures over the name with the others (`FIBA`, equity: `_join_number_lines`),
+- One row printed uneven on two lines is one row: a number with half of the figures over the name with the others (`FIBA`, equity: `_join_number_lines`); so are dashes
+  on the line of the name over figures beside its number (`ALNTF`), and a number on the first line of a name over the figures on its second (`YKBNK`: `_join_dashes`),
   or the same columns set apart again and again (`ZIRAATK` 2022Q4: `_join_repeated_halves`). Joined only when together they fill the columns of the rows beside them.
 - A total that does not hold asks for the missing row: a printed line no form row took, between the right neighbours, with exactly the difference in every
   column and a name like the form's or its number (`fill_gaps`). Figures alone, or a name alone, fill nothing.
@@ -162,7 +163,8 @@ How a note printed in another shape is read:
   both periods and a single row. A title the block above took for its own last line is given back.
 - A note printed under another title than the form's is known by it (`_ALSO_TITLED`), and may then hold fewer of the form's rows. The last three rows of the liquidity ratio have a form of their own and no
   title: they stand with the table they close (`_UNDER`).
-- Rows whose name the bank leaves blank or words differently are told by their printed number, where the numbers around them fit (`_by_number`).
+- Rows whose name the bank leaves blank or words differently are told by their printed number, where the numbers around them fit and the row stands between
+  them (`_by_number`: the prior table below numbers its rows the same way).
 - The sign U+2010 before a figure is a minus (`ISCTR`).
 - A table the page shows as a picture (`FIBA`, associates, 29 tables of 2023 to 2026) and a few figures in a table of blanks (`ISCTR`) are typed from the page into `note_table_review.json`, with the rows of the
   bank's own under `own`.

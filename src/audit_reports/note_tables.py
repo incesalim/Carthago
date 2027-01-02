@@ -935,14 +935,15 @@ def _by_number(form: list, rows: list[dict], pairs: list[tuple[int, int]], ancho
     sure = sorted(sure | set(anchors))
     if len(sure) < 5 or any(n == m or a >= c for (n, a), (m, c) in zip(sure, sure[1:])):
         return pairs
-    at = dict(pairs)
+    at, place = dict(pairs), dict(pairs)
     for b, r in enumerate(rows):
         n = r.get("number")
-        if not n or not r["cells"]:
+        if not n or not r["cells"] or [v for v in r["cells"] if v is not None] == [float(n)]:  # its number alone: the figures stand lower (DUNYAK)
             continue
         below = max((x for x in sure if x[0] < n), default=None)
         above = min((x for x in sure if x[0] > n), default=None)
-        if below and above and n not in {m for m, _ in sure} and above[1] - below[1] == above[0] - below[0]:
+        # the prior table below numbers its rows the same way (BURGAN, TEB): only between the two it is counted from
+        if below and above and n not in {m for m, _ in sure} and above[1] - below[1] == above[0] - below[0] and place.get(below[1], -1) < b < place.get(above[1], len(rows)):
             a = below[1] + n - below[0]
             if at.get(a) != b:
                 at = {c: d for c, d in at.items() if d != b} | {a: b}
@@ -1100,7 +1101,7 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                     pairs = _down_to_total(B["rows"], rows, rescue(B["rows"], rows, pairs))
                     pairs = _by_number(B["rows"], rows, _parts(B, rows, _under_heading(B, pairs)))
                     apart = _elsewhere(B, rows, pairs, like)
-                    s += 0.9 * (apart + (sum(like[a][b] >= 0.9 for a, b in {*pairs} - {*aligned}) if size <= 20 else 0))
+                    s += 0.9 * (apart + (sum(like[a][b] >= 0.9 and a not in dict(aligned) for a, b in pairs) if size <= 20 else 0))
                     if s / size < least or not any(rows[b]["cells"] for _, b in pairs):
                         continue
                     if whose and _another_subject(whose, rows, pairs[0][1], pairs[-1][1], g, a0, B["id"] in _TOLD):

@@ -1221,6 +1221,7 @@ def _join_halves(rows: list[dict], n_cols: int) -> None:
     if n_cols < 6:
         return
     _join_repeated_halves(rows, n_cols)
+    _join_dashes(rows, n_cols)
     if sum(len(h) >= n_cols - 1 for h in held) < 0.7 * len(held):
         return
     i = 0
@@ -1239,6 +1240,29 @@ def _join_halves(rows: list[dict], n_cols: int) -> None:
         a["cells"] = [v if v is not None else w for v, w in zip(a["cells"], b["cells"])]
         a["label"] = f"{a['label']} {b['label']}"
         del rows[i]
+
+
+def _join_dashes(rows: list[dict], n_cols: int) -> None:
+    """The dashes of a row on the line of its name, its figures a little lower beside its number (ALNTF 2025Q4, risk weights):
+    "Merkezi yönetimlerden veya merkez  - - - -" over "1  43,198,475  43,198,475". Together they fill every column."""
+    for i in reversed(range(len(rows) - 1)):
+        a, b = rows[i], rows[i + 1]
+        if not a["cells"] or not b["cells"] or a["header"] != b["header"] or a.get("number"):
+            continue
+        A, B = ({c for c, v in enumerate(r["cells"]) if v is not None and (r is a or c or v != float(r.get("number") or -1))} for r in (a, b))
+        if b.get("number") and not A & B and A | B >= set(range(1, n_cols)) and len(A) >= 3 and not any(a["cells"][c] for c in A) and any(b["cells"][c] for c in B):
+            b["cells"] = [w if w is not None else v for v, w in zip(a["cells"], b["cells"])]
+            b["label"] = f"{a['label']} {b['label']}"
+            b["variants"] = (b["label"], *b.get("variants", ()), *a.get("variants", ()))
+            del rows[i]
+        # its number read as a figure, and its figures under the second line of its name (YKBNK 2025Q2, net stable funding)
+        elif (
+            A == {0} and not a.get("number") and a["cells"][0] in range(1, 100) and B == set(range(1, n_cols))
+            and b["label"][:1].islower() and not b.get("number")
+        ):  # fmt: skip
+            b["cells"][0] = a["cells"][0]
+            b["label"] = f"{a['label']} {b['label']}"
+            del rows[i]
 
 
 def _join_number_lines(rows: list[dict]) -> None:

@@ -361,3 +361,46 @@ def test_the_number_of_a_note_beside_half_a_name_is_no_figure(tmp_path):
     printed += [(50, 142, "Satis amacli elde tutulan"), (280, 142, "1.16"), (50, 150, "Duran varliklar (Net)"), (350, 150, "709.869"), (430, 150, "709.869")]
     lines = write(tmp_path / "note.pdf", *printed)(1).lines
     assert [line["data"] for line in lines] == [True, True, True, False, True]
+
+
+def test_the_dashes_of_a_row_join_its_figures_a_little_lower():
+    """ALNTF 2025Q4, risk weights: ten dashes on the line of the name, the two figures beside the row's number."""
+    def rows(dashes=0.0, number=2):
+        return [
+            dict(label="Bölgesel yönetimlerden veya yerel", cells=[None, dashes, 0.0, 0.0, 0.0, None, None], header=1, variants=()),
+            dict(label="yönetimlerden alacaklar", cells=[2.0, None, None, None, None, 3172639.0, 3172639.0], header=1, number=number, variants=()),
+        ]
+
+    R = rows()
+    G._join_dashes(R, 7)
+    assert [(r["label"], r["cells"]) for r in R] == [("Bölgesel yönetimlerden veya yerel yönetimlerden alacaklar", [2.0, 0.0, 0.0, 0.0, 0.0, 3172639.0, 3172639.0])]
+    for R in (rows(dashes=5.0), rows(number=None)):  # a figure of its own, or no number that says the two are one
+        G._join_dashes(R, 7)
+        assert len(R) == 2
+
+
+def test_a_row_number_printed_again_in_the_prior_table_moves_nothing():
+    """BURGAN 2025Q4: both tables number their rows; the third row of the current one went to the third row of the prior one."""
+    names = ["Nitelikli karşı taraf", "Başlangıç teminatı", "Tezgahüstü türevler", "Diğer türevler", "Repo işlemleri", "Netleştirme grupları"]
+    form = [(k, name) for k, name in enumerate(names)]
+    rows = [dict(label=f"{k % 6 + 1} {names[k % 6]}", cells=[1.0, 2.0], number=k % 6 + 1, variants=(names[k % 6],)) for k in range(12)]
+    rows[2]["variants"] = rows[8]["variants"] = ("(i)",)
+    pairs = [(k, k) for k in range(6)]
+    assert N._by_number(form, rows, pairs) == pairs
+    alone = [dict(r) for r in rows[:6]]
+    alone[2]["cells"] = [3.0, None]  # the number of the row and nothing else
+    assert N._by_number(form, alone, [p for p in pairs if p[0] != 2]) == [p for p in pairs if p[0] != 2]
+    assert N._by_number(form, rows[:6], [p for p in pairs if p[0] != 2]) == pairs
+
+
+def test_a_row_number_on_the_first_line_of_a_name_joins_the_figures_under_it():
+    """YKBNK 2025Q2, net stable funding: "18" stands between the two lines of its name and was read as a figure of the first."""
+    first = dict(label="Teminatı birinci kalite likit varlık olan, kredi", cells=[18.0, None, None, None, None, None], header=1, number=None)
+    second = dict(label="kuruluşları veya finansal kuruluşlardan alacaklar", cells=[None, 0.0, 0.0, 5.0, 0.0, 2.0], header=1, number=None)
+    rows = [dict(first, cells=list(first["cells"])), dict(second, cells=list(second["cells"]))]
+    G._join_dashes(rows, 6)
+    assert [(r["label"], r["cells"]) for r in rows] == [(f"{first['label']} {second['label']}", [18.0, 0.0, 0.0, 5.0, 0.0, 2.0])]
+    other = dict(second, label="Canlı alacaklar", cells=list(second["cells"]))  # a row of its own begins with a capital
+    rows = [dict(first, cells=list(first["cells"])), other]
+    G._join_dashes(rows, 6)
+    assert len(rows) == 2
