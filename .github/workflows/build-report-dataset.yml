@@ -106,11 +106,18 @@ jobs:
       # A few filings are Word files in the registry; they are read as the PDF Word would print.
       # Tesseract reads the tables that new filings print as photographs (src/audit_reports/pictured_tables.py).
       - name: Install LibreOffice and Tesseract
-        # a slow mirror held one part for twenty minutes (2027-01-01): give up on it soon and ask again
+        # a slow mirror held one part for twenty minutes (2027-01-01, and again 2027-01-02 with the timeouts of apt alone):
+        # three minutes for a step that takes half of one, then ask again
         run: |
-          fast="-o Acquire::http::Timeout=20 -o Acquire::Retries=3"
-          sudo apt-get $fast update -qq && sudo apt-get $fast install -y -qq --no-install-recommends \
-            libreoffice-writer fonts-liberation tesseract-ocr tesseract-ocr-eng tesseract-ocr-tur > /dev/null
+          fast="-o Acquire::http::Timeout=20 -o Acquire::Retries=3 -o DPkg::Lock::Timeout=60"
+          for try in 1 2 3 4; do
+            sudo dpkg --configure -a
+            sudo timeout -k 10 60 apt-get $fast update -qq || echo "::notice::package lists, try $try: too slow"
+            sudo timeout -k 10 180 apt-get $fast install -y -qq --no-install-recommends \
+              libreoffice-writer fonts-liberation tesseract-ocr tesseract-ocr-eng tesseract-ocr-tur > /dev/null && exit 0
+            echo "::notice::packages, try $try: too slow"
+          done
+          exit 1
 
       - name: Resolved scope
         env:

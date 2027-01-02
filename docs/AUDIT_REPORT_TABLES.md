@@ -56,7 +56,8 @@ In Actions all banks are read in sixteen parts on as many machines (`--shard 2/1
 is never split); named banks get a machine each, so a correction to a dozen of them takes as long as the one with the most reports. Each part goes to R2 `parts/`, then `publish_note_dataset.py merge`
 makes one dataset of them, compares it with the one it replaces
 (`note_table_changes.py`: figures no longer read, read for the first time or
-changed, in the log; also rows that the quarters before and after have and this one lacks) and removes the parts. If a part fails, "Re-run failed
+changed, in the log; also rows (`gap:`) and whole columns (`column gap:`) that the quarters before and after have and this one lacks, and the notes that stand
+only under the bank's own columns although the layout has them, `own columns:`) and removes the parts. If a part fails, "Re-run failed
 jobs" repeats that part only. PyMuPDF keeps some 70 MB a report, so the four reading
 processes are replaced after every 32 reports.
 
@@ -242,7 +243,7 @@ listed too (`partial`, `lost_rows`), unless the bank names it and leaves it empt
 | `report_figures` | a figure: `printed_value`, `amount_tl_thousand` (NULL for percentages and per-share values), `period_type`, `verdict`, `evidence`, `source_page` |
 | `report_row_labels` | the bank's own words for a row |
 | `report_other_figures` | tables, rows and columns the layout has no name for, as printed, without a verdict; `subject` says what they are about |
-| `report_sentence_figures` | a figure the report states in its text and in no table: branches (in Türkiye, abroad, total), staff, free provision; with the sentence, the page, the year-end before and a verdict |
+| `report_sentence_figures` | a figure the report states in its text and in no table: branches (in Türkiye, abroad, total), staff, free provision; with the sentence, the page, the year-end before and a verdict (branches also stand in the year-end note by country: `note` in the evidence) |
 | `report_tables_unread` | a table of the layout that was not read although its rows are printed: `printed`, `own columns` or `similar`, with the page; or that the report says it has nothing to give: `none` |
 | `report_rows_not_printed` | a row of a main statement that the report does not print (`DUNYAK` has no "Beklenen zarar karşılıkları giderleri"): no figure is missing there |
 | `report_figures_named` (view) | figures with their names, for reading |

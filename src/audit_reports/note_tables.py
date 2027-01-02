@@ -941,6 +941,38 @@ def _on_the_line_below(form: list, rows: list[dict], pairs: list[tuple[int, int]
     return out
 
 
+_CODE = re.compile(r"\W*(\d{1,2}(?:\.\d{1,2})+|[IVXL]+(?=\.|\s))\.?(?![\d.])")
+
+
+def _code_of(name: str) -> str | None:
+    """The number a statement gives a row ("1.3.1", "XIV"), or None."""
+    found = _CODE.match(name)
+    return found[1] if found else None
+
+
+def _by_code(form: list, rows: list[dict], pairs: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """A row of a statement under its own number, between two rows that are also under theirs, is the form's row of that number.
+
+    Its name may be too short beside a reference ("1.3 Akreditifler III-a-2,i", ALNTF) or another one
+    ("III. Döneme ilişkin muhasebeleştirilen toplam kâr/zarar", DENIZ).
+    """
+    codes = [_code_of(name) for _, name in form]
+    if len(form) < 14 or sum(c is not None for c in codes) < 0.9 * len(form):
+        return pairs
+    at, held = dict(pairs), {b: a for a, b in pairs}
+    fits = lambda a, b: codes[a] is None or codes[a] == _code_of(rows[b]["label"])  # noqa: E731
+    for b in range(min(held) + 1, len(rows)):
+        code = _code_of(rows[b]["label"])
+        if b in held or not code or not rows[b]["cells"] or rows[b]["grid"] != rows[max(x for x in held if x < b)]["grid"]:
+            continue
+        before, after = max(x for x in held if x < b), min((x for x in held if x > b), default=None)
+        between = range(held[before] + 1, held[after] if after is not None else len(form))
+        own = [a for a in between if codes[a] == code and a not in at]
+        if len(own) == 1 and fits(held[before], before) and (after is None or fits(held[after], after)) and _alike(form[own[0]][1], rows[b]["label"]) >= 0.3:
+            at[own[0]], held[b] = b, own[0]
+    return sorted(at.items())
+
+
 def _parts(B: dict, rows: list[dict], pairs: list[tuple[int, int]]) -> list[tuple[int, int]]:
     """Rows that break down the row above them are the ones right under it: a bank may break down every row alike."""
     at = dict(pairs)
@@ -1150,7 +1182,7 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                     aligned = pairs
                     pairs = _down_to_total(B["rows"], rows, rescue(B["rows"], rows, pairs))
                     pairs = _by_number(B["rows"], rows, _parts(B, rows, _under_heading(B, pairs)), (), B.get("added", ()))
-                    pairs = _on_the_line_below(B["rows"], rows, pairs)
+                    pairs = _by_code(B["rows"], rows, _on_the_line_below(B["rows"], rows, pairs))
                     apart = _elsewhere(B, rows, pairs, like)
                     s += 0.9 * (apart + (sum(like[a][b] >= 0.9 and a not in dict(aligned) for a, b in pairs) if size <= 20 else 0))
                     if s / size < least or not any(rows[b]["cells"] for _, b in pairs):

@@ -519,6 +519,15 @@ def test_a_note_that_lost_its_figures_and_a_row_missing_between_two_quarters_are
     assert C.gaps(new)[1].endswith(f"rows {rows[0]}, {rows[1]}")
 
 
+    def half(c):  # the prior year's column
+        for k in [k for k in c if k[1] == 3]:
+            del c[k]
+
+    assert C.column_gaps(old) == ["columns filled in the two nearest reports and empty here: in 0 tables"]
+    assert C.column_gaps(run("half.db", half, *quarters))[1].endswith("2026Q1 unconsolidated form-99: column 3")
+    assert C.own_columns(old)[0].startswith("tables kept in the bank's own columns: 0")
+
+
 def test_another_name_of_a_statement_row():
     assert M._name("5.1 Kredi Müşterilerinin Fonu") == M._name("5.1.Müstakrizlerin Fonları")  # ICBCT 2026Q3
 

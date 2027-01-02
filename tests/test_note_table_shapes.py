@@ -102,6 +102,16 @@ def test_a_figure_a_little_beside_its_column_belongs_to_it():
     assert len(found) == 1 and cells[1, 6][0][0] == 0 and (1, 7) not in cells or cells[1, 7][0][0] is None
 
 
+def test_the_reconciliation_of_own_funds_keeps_its_own_columns():
+    """ATBANK 2021Q4: balance sheet value, adjustment and value in the own funds form; three columns and no periods."""
+    lines = {n: (f"Katkı sermaye {n} 10 0 10", f"Katkı sermaye {n}", 1, None) for n in range(1, 9)}
+    cells = {(1, n): [(k, right - 30, right, 10.0) for k, right in enumerate((400.0, 460.0, 520.0))] for n in lines}
+    blocks, y = [(1, 1, 8, 3)], {n: 12.0 * n for n in range(9)}
+    assert G._own_funds(dict(lines), 1, dict(cells), blocks, y) != blocks
+    lines |= {-2: ("Düzeltme formundaki", "", None, None), -1: ("Cari Dönem Bilanço değeri etkisi değeri", "Cari Dönem", None, None)}  # as the heading wraps
+    assert G._own_funds(lines, 1, cells, blocks, y) == blocks
+
+
 def test_the_title_of_the_balances_with_banks():
     title = N._ALSO_TITLED["form-28"]
     assert title.search("bankalara iliskin bilgiler") and title.search("bankalar ve yurtdisi bankalar hesabina iliskin bilgiler")

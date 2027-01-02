@@ -95,3 +95,30 @@ def test_the_pages_are_read_from_the_capture(tmp_path):
     (got, total) = S.read_sentences(str(tmp_path / "c.db"), KEY, None)
     assert (got["item"], got["value"], got["page"], got["sentence"]) == ("branches_domestic", 76, 9, "Banka’nın yurt içinde 76 şubesi bulunmaktadır.")
     assert total["item"] == "branches_total"
+
+
+NOTE = (
+    "VIII. Bankanın Yurt İçi, Yurt Dışı Şubelerine İlişkin Açıklamalar Sayı Çalışan Sayısı Yurt içi şube (1) 997 20.246 Bulunduğu Ülke "
+    "Yurt dışı temsilcilikler 1 3 Çin Halk Cumhuriyeti 1 2 Mısır Aktif Toplamı Yasal Sermaye Yurt dışı şube 2 63 İngiltere 139.704.693 5.712 "
+    "15 254 KKTC 113.025.273 80.000 2 50 Irak 19.305.011 3.181.728 2 9 Kosova 2.575.379 501.173 1 3 Bahreyn 70.921 Kıyı Bnk. Blg. Şubeler "
+    "(1) Türkiye’de bulunan Serbest Bölge şubeleri yurt içi şube sayısına dahil edilmiştir. İşbank AG Sayı Çalışan Sayısı Yurt içi şube (1) 8 147"
+)
+
+
+def test_branches_of_a_subsidiary_are_not_the_banks():
+    """ISCTR consolidated: 9, the branches of its bank in Germany, stood for the bank's own 1.019 of the year-end note."""
+    pages = {15: "İşbank AG’nin Almanya’da 8 ve Hollanda’da 1 tane olmak üzere toplam 9 şubesi bulunmaktadır.", 16: "Singapur’da 1 şubesi bulunmaktadır.", 153: NOTE}
+    found = {f["item"]: (f["value"], f["page"]) for f in S.read_counts(pages) if f["item"].startswith("branches")}
+    assert found == {"branches_domestic": (997.0, 153), "branches_foreign": (22.0, 153), "branches_total": (1019.0, 153)}
+
+
+def test_the_year_end_note_is_a_second_check_of_the_branches():
+    """A representative office and a bank abroad are no branches; the offshore one is."""
+    kuveyt = "Yurt içi şube (*) 453 4,235 Bulunduğu Ülke Yurt dışı Banka 4 148 Almanya 44,537,473 31,627,029 Kıyı Bnk. Blg. Şubeler 1 3 Bahreyn 28,301,640 Yurt dışı şube - -"
+    note = S.year_end_note({150: kuveyt})
+    assert (note["domestic"], note["foreign"]) == (453, 1)
+    item = lambda name, value, note: dict(item=name, value=value, before=None, note=note)  # noqa: E731
+    filing = lambda kind, *said: dict(bank="EMLAK", period="2022Q4", kind=kind, said=list(said))  # noqa: E731
+    one = filing("unconsolidated", item("branches_domestic", 80.0, 81), item("branches_total", 454.0, 454))
+    S.judge_sentences([one])
+    assert [f["verdict"] for f in one["said"]] == ["doubtful", "proven"]

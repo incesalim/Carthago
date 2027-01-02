@@ -484,6 +484,7 @@ def headerlines(ls, Lp, W, f, left=0, most=9):
     waiting = sorted(ls, reverse=True)
     for k, l in enumerate(waiting):
         t = Lp[l][0]
+        ended = t.rstrip().endswith((":", ".")) and not t.rstrip().endswith("T.C.")  # "… Satın Alınan Çekler) ve T.C." goes on below (EXIM)
         if re.search(
             "ifade edil|bin turk lirasi|konsolide|konsolide olmayan|finansal rapor|anonim (sirket|ortaklig)|a\\.s\\.$|(devami)$",
             low(t).strip(" )"),
@@ -509,7 +510,7 @@ def headerlines(ls, Lp, W, f, left=0, most=9):
                 and max(x[1] for x in W[l]) < left - 2
                 and not periodof(t, None)
                 and not OUT.match(t)
-                and not t.rstrip().endswith((":", "."))
+                and not ended
             ):
                 continue
             long = max((len(x[2]) for x in phrases(W.get(l, []))), default=len(t))
@@ -523,7 +524,7 @@ def headerlines(ls, Lp, W, f, left=0, most=9):
                     and not re.match(r"^\s*(III|IV|V|II|I)\.? ?[Gg]rup", t)
                     and not re.match(r"^\s*1\. ?[Ss]eviye\b.*\b2\. ?[Ss]eviye", t)
                 )
-                or t.rstrip().endswith((":", "."))
+                or ended
                 or (long > 70 and nper < 2)
                 or len(out) >= most
             ):

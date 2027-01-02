@@ -119,6 +119,20 @@ Some 130 more reports of all banks were read before and after the changes, and e
   The rest was typed from the page, each block checked against its printed totals: funding ratios of `HALKB` 2024Q3 and `ALNTF` 2024Q2,
   maturities of `HSBC` 2021Q4 and `ZIRAATK` 2023Q4 and 2026Q2, off-balance totals of `AKBNK` at three year-ends, the leverage ratio of `DUNYAK`
   2024Q3, and single rows of `EMLAK`, `TFKB`, `ALNTF` and `AKTIF`.
+- **More rows and tables that came back after the comparison with the site's tables**: a statement row whose name was not recognised is paired by
+  the number printed before it (`_by_code`: two non-cash rows of `ALNTF`, total comprehensive income of `DENIZ`, 19 reports each); a name on three
+  lines whose figures stand on the middle one (`_join_coded`); a figure its narrow column cuts in two (`_broken_figures`, totals of `EXIM`);
+  a line ending in "T.C." no longer hides the heading under it (the prior repricing table of `EXIM`); "Diğer YP" over a column of dashes
+  (the average interest rates of `ALNTF`, until now only with the bank's own columns); the prior column of the own funds where a sentence stands over the table
+  (`ISCTR` 2025Q4, `ZIRAAT` 2022Q1) and the last page of the current one (`TEB` 2020Q1); the headings of the remaining maturities of `ZIRAATK`; and a ratio of `SKBNK` that stood under the title of the next part (`_own_funds_run_on`).
+- **Branches**: the consolidated reports of `ISCTR` gave the 9 branches of its bank in Germany as its own, those of `TSKB` the branches of its subsidiaries, and the year-end reports of `ISCTR` and `QNBFB`
+  the domestic branches as the total. The year-end note that lists branches by country (`year_end_note`) now gives them, and the split where a bank only says a total (`VAKBN`, `ZIRAAT`, `HALKB`, `KUVEYT`);
+  elsewhere it is a second check, `note` in the evidence: 408 of 423 counts agree.
+- **Two more lists in the log of a run**: `column gap:` names a table of a report that lacks a whole column its neighbours in time have, `own columns:` the notes kept
+  with the bank's own columns although the layout has them, by bank (`note_table_changes.column_gaps`, `own_columns`).
+- Every page of 297 reports was put into rows and columns by the code before and after: the only figures that went away were reference marks and numbers of sentences.
+- Six more reports have rows typed or moved by eye (`AKBNK` 2026Q3, `ATBANK` and `AKTIF` 2026Q1, `VAKIFK` 2023Q4, `HAYATK` 2023Q3, `EMLAK` 2025Q1).
+- The set-up of each reading machine has a time limit and starts again when the package server stalls: one machine had waited 23 minutes for it.
 - And more needless doubts: balances named by a date ("31 Aralık 2025 249 27 397", `ALNTF`, `ODEA`), a table printed for both signs (`ATBANK`), a ratio alone on its line (`AKTIF`), the prior table headed "Cari Dönem: 31 Aralık 2023" (`DENIZ`
   2024Q4, `ODEA` 2021Q1).
 - **The log of a publish names more losses** (`note_table_changes.py`): notes that lost four or more figures no longer read on their page, until now only main statements, and rows with a figure in the quarters before and
