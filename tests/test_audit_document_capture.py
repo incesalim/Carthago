@@ -117,6 +117,71 @@ def test_a_small_table_may_leave_most_of_its_last_column_blank(tmp_path):
     assert (block.n_cols, block.row_count) == (3, 7)
 
 
+def test_dashes_under_each_other_are_no_sideways_text(tmp_path):
+    """"--" in Fibabanka's smallest print is as narrow and as constant as a rotated word: whole columns were set aside."""
+    from src.audit_reports.document_capture import _sideways_x
+
+    dashes = [(310.0, 180.0 + 9 * n, 312.5, 188.5 + 9 * n, "--") for n in range(6)]
+    assert _sideways_x(dashes) == {310}  # the shared capture is as it was
+    assert not _sideways_x(dashes, small=True)
+    margin = [(30.0, 100.0 + 40 * n, 36.0, 100.0 + 40 * n + high, word) for n, (word, high) in enumerate((("notes", 14), ("integral", 21), ("consolidated", 32)))]
+    assert _sideways_x(margin, small=True) == {30}
+
+
+def test_a_comma_that_is_a_word_of_its_own_goes_back_into_its_figure():
+    """FIBA 2024Q1 consolidated: "5,62" was the words "562" and ",", a rate a hundred times too high."""
+    from src.audit_reports.document_capture import _with_commas
+
+    def figure(x1, y, text, comma=None):
+        x0 = x1 - 4.2 * len(text)
+        at = [] if comma is None else [(x0 + 4.0 * comma, y + 5.7, x0 + 4.0 * comma + 2, y + 9.8, ",")]
+        return [(x0, y, x1, y + 10, text), *at]
+
+    def texts(boxes):
+        return [b[4] for b in _with_commas(boxes)]
+
+    assert texts([*figure(433, 100, "562", 1), *figure(552, 100, "4250", 2)]) == ["5,62", "42,50"]
+    assert texts(figure(668, 100, "%00", 2)) == ["%0,0"]
+    assert texts([(85.0, 100.0, 121.0, 110.0, "Yansıtılan"), (100.0, 105.0, 102.0, 109.0, ",")]) == ["Yansıtılan", ","]
+    rates = [w for n in range(3) for w in (*figure(433, 100 + 10 * n, "562", 1), *figure(493, 100 + 10 * n, "--"), *figure(552, 100 + 10 * n, "4250", 2))]
+    unseen = [(106.0, 130.0, 132.0, 140.0, "Bankalar"), *figure(433, 130, "400"), *figure(493, 130, "--"), *figure(552, 130, "2749")]
+    assert texts([*rates, *unseen])[-4:] == ["Bankalar", "4,00", "--", "27,49"]
+    amounts = [(106.0, 130.0, 132.0, 140.0, "Bankalar"), *figure(433, 130, "400"), *figure(493, 130, "--"), *figure(552, 130, "12.749")]
+    assert texts([*rates, *amounts])[-4:] == ["Bankalar", "400", "--", "12.749"]
+
+
+def test_the_pieces_of_a_dotted_rule_are_no_dashes():
+    """FIBA 2023Q3: "-", two points high, where the rules of two cells meet, over a row whose own figure stands at its foot."""
+    from src.audit_reports.document_capture import _less_rule_pieces
+
+    row = [(330.0, 490.0, 500.0, 500.0, "Toplamı"), (618.9, 488.6, 620.1, 490.8, "-"), (580.0, 496.0, 620.0, 506.0, "1.550.854"), (663.0, 491.5, 669.0, 500.8, "--")]
+    assert [b[4] for b in _less_rule_pieces(row)] == ["Toplamı", "1.550.854", "--"]
+    small = [(100.0, 50.0, 110.0, 52.6, "12.345"), (120.0, 50.0, 121.0, 52.6, "-")]  # a page of very small print (ING, equity)
+    assert _less_rule_pieces(small) == small
+    # FIBA 2021Q2: higher pieces, one under the other between the lines; the dashes of the last row stand in the middle of theirs
+    names = [(208.0, y, 320.0, y + 9.3, "Sermaye") for y in (489.9, 505.2, 520.5)]
+    figures = [(587.0, y, 618.7, y + 9.3, "247.159") for y in (494.5, 509.8)]
+    pieces = [(620.1, y, 622.4, y + 4.4, "-") for y in (485.2, 500.7, 516.4)]
+    dash = (616.0, 523.0, 618.5, 527.3, "-")
+    assert _less_rule_pieces([*names, *figures, *pieces, dash]) == [*names, *figures, dash]
+    assert _less_rule_pieces([*names, *figures, pieces[0]]) == [*names, *figures, pieces[0]]  # one alone may say "none"
+
+
+def test_double_dots_under_one_another_are_empty_cells():
+    """FIBA 2020Q4, the counterparties by risk weight: every "--" of the table is ".." in the text of the page."""
+    from src.audit_reports.document_capture import _dashes_read_as_dots
+
+    def word(x, y, text):
+        return (x - 5.0, y, x, y + 8.0, text)
+
+    table = [word(x, y, "..") for y in (100.0, 110.0, 120.0) for x in (300.0, 360.0, 420.0)] + [word(300.0, 130.0, "763.006"), word(360.0, 130.0, "..")]
+    assert {b[4] for b in _dashes_read_as_dots(table)} == {"--", "763.006"}
+    contents = [word(200.0 + 7 * k, y, "..") for y in (100.0, 110.0, 120.0) for k in range(9)]
+    assert _dashes_read_as_dots(contents) == contents
+    marks = [word(x, y, ".") for y in (100.0, 110.0, 120.0) for x in (300.0, 360.0, 420.0)]  # "2 . 707 . 946"
+    assert _dashes_read_as_dots(marks) == marks
+
+
 def test_an_address_is_no_table_of_small_figures(tmp_path):
     lines = [(60, 100 + 15 * n, f"{name} : (0 212) 385 55 5{n}") for n, name in enumerate(("Telefon", "Faks", "Santral", "Hat"))]
     _write_pdf(tmp_path / "a.pdf", lines)
@@ -792,3 +857,17 @@ def test_a_small_table_may_end_in_dashes():
     assert dc._has_small_figures_in_columns([*rows[:2], line("Diğer", "-", "-", "-")], [0, 1, 2])
     assert not dc._has_small_figures_in_columns([line("Diğer", "-", "-", "-")] * 3, [0, 1, 2])
     assert not dc._has_small_figures_in_columns([*rows[:2], line("Diğer", "-")], [0, 1, 2])
+
+
+def test_a_figure_printed_against_its_name_stands_in_its_column():
+    """FIBA 2022Q4, leverage table: "toplamı)59.813.332" is one word of the text layer."""
+    from src.audit_reports.document_capture import _figures_off_names
+
+    def split(word):
+        return [b[4] for b in _figures_off_names([(100.0, 10.0, 190.0, 18.0, word)])]
+
+    assert split("toplamı)59.813.332") == ["toplamı)", "59.813.332"]
+    assert split("pozisyonları34.343") == ["pozisyonları", "34.343"]
+    assert split("TFRS16") == ["TFRS16"]
+    assert split("oranı+%5,758") == ["oranı+%5,758"]
+    assert split("59.813.332") == ["59.813.332"]

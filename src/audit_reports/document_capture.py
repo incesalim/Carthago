@@ -323,7 +323,7 @@ class DocumentCapture:
         )
 
 
-def _sideways_x(boxes) -> frozenset[int]:
+def _sideways_x(boxes, small: bool = False) -> frozenset[int]:
     """x positions holding a column of SIDEWAYS text, to be ignored.
 
     Garanti prints "The accompanying notes are an integral part of these
@@ -344,6 +344,10 @@ def _sideways_x(boxes) -> frozenset[int]:
     deleted the numbering from every contents page and the deduction markers
     from statement rows. Three words are required, so a coincidence of two
     cannot condemn a column.
+
+    With `small`, a word of dashes only does not vote either: "--" under "--" in
+    Fibabanka's small print is as constant and as narrow as a rotated word, and eight
+    such columns of its counterparty table were set aside (2022Q2 consolidated).
     """
     from collections import defaultdict
     at_x: defaultdict[int, list[tuple[float, float]]] = defaultdict(list)
@@ -353,7 +357,7 @@ def _sideways_x(boxes) -> frozenset[int]:
         # identical widths and a full line-height box, which satisfies every
         # test below. Excluding them cost nothing: a rotated word of one letter
         # carries no label either.
-        if len(text.strip()) >= 2:
+        if len(text.strip()) >= 2 and not (small and not text.strip(" -–—")):
             at_x[round(x0)].append((x1 - x0, y1 - y0))
     out = set()
     for x, dims in at_x.items():
@@ -370,6 +374,51 @@ def _sideways_x(boxes) -> frozenset[int]:
                 and max(heights) >= 3.0 * max(widths)):
             out.add(x)
     return frozenset(out)
+
+
+_Box = tuple[float, float, float, float, str]
+_LONE_COMMA_FIGURE = re.compile(r"%?\d[\d.]*%?")
+_CELL = re.compile(r"[-–—]+|[%(]*\d[\d.,]*[%)]*")
+
+
+def _with_commas(boxes: list[_Box]) -> list[_Box]:
+    """Decimal commas that a page's text holds as words of their own, put back into their figures.
+
+    Some of Fibabanka's pages are scans with a text laid under them, where "5,62" is the word
+    "562" and, at the foot of the same box, the word ",": a rate a hundred times too high.
+    A few of those commas were not seen at all: there the column tells, when the figures
+    above and below got theirs and the whole row is of rates, or the name does ("Kaldıraç oranı").
+    """
+    lone = [b for b in boxes if b[4].strip() == ","]
+    if not lone:
+        return boxes
+    out, used, mended = [], set(), []
+    for x0, y0, x1, y1, text in boxes:
+        inside = [
+            n for n, (a, b, c, d, _) in enumerate(lone)
+            if x0 < (a + c) / 2 < x1 and y0 < (b + d) / 2 and d < y1 + 0.5 * (d - b) and d - b < 0.6 * (y1 - y0)
+        ] if _LONE_COMMA_FIGURE.fullmatch(text) else []
+        if len(inside) == 1:
+            a, _, c, _, _ = lone[inside[0]]
+            at = round((a - x0) * len(text) / max(x1 - x0 - (c - a), 0.1))
+            if 0 < at < len(text) and text[at - 1].isdigit() and text[at].isdigit():
+                text = f"{text[:at]},{text[at:]}"
+                used.add(inside[0])
+                mended.append((x1, text))
+        out.append((x0, y0, x1, y1, text))
+    gone = {lone[n] for n in used}
+    out = [b for b in out if b not in gone]
+    for n, (x0, y0, x1, y1, text) in enumerate(out):
+        above = [t for x, t in mended if abs(x - x1) < 3 and re.fullmatch(r"\d+,\d\d", t)]
+        if not re.fullmatch(r"\d{3,6}", text):
+            continue
+        row = sorted(b for b in out if abs(b[1] - y0) < 3)
+        names = [w for w in row if re.search(r"[^\W\d_]", w[4])]
+        cells = [b[4] for b in row if b[0] > (names[-1][0] if names else 0)]
+        a_ratio = bool(names) and not re.fullmatch(r"20[12]\d", text) and re.match(r"oran[ıiIİ]\b", names[-1][4], re.IGNORECASE)  # "LİKİDİTE KARŞILAMA ORANI(%)", "Kaldıraç oranı"
+        if a_ratio or len(text) < 5 and len(above) >= 3 and len(cells) >= 3 and not any("." in c for c in cells):
+            out[n] = (x0, y0, x1, y1, f"{text[:-2]},{text[-2:]}")
+    return out
 
 
 def _sideways_dir(page, rot_m) -> dict[int, float]:
@@ -404,7 +453,73 @@ def _sideways_dir(page, rot_m) -> dict[int, float]:
     return out
 
 
-def _page_word_lines(page) -> tuple[list[tuple[float, list[tuple[float, float, str]]]], int]:
+def _less_rule_pieces(boxes: list[tuple]) -> list[tuple]:
+    """The words without the pieces of a dotted rule: "-", a fifth as high as the figures beside it, where two rules meet.
+
+    Some filings of FIBA (2021Q2, 2023Q3) have their text from a reading of the page that took those pieces for dashes:
+    the row under the rule had a figure it does not print, and its own, a little lower, went to the next row. Pieces up to
+    half as high are told by standing under one another, each away from the middle of every printed line, where a dash
+    that says "none" stands.
+    """
+    figures = sorted(y1 - y0 for _x0, y0, _x1, y1, text in boxes if re.search(r"\d", text))
+    if not figures:
+        return boxes
+    usual = figures[len(figures) // 2]
+    least = min(3.0, 0.35 * usual)
+    middles = [(b[1] + b[3]) / 2 for b in boxes if re.search(r"\w", b[4])]
+    loose = [
+        b
+        for b in boxes
+        if b[4].strip() in ("-", "–", "—")
+        and b[3] - b[1] < 0.6 * usual
+        and all(abs((b[1] + b[3]) / 2 - m) > 0.3 * usual for m in middles)
+    ]
+
+    def piece(b: tuple) -> bool:
+        if b[4].strip("-–—"):
+            return False
+        return b[3] - b[1] < least or b in loose and sum(abs(b[2] - o[2]) < 1.5 for o in loose) >= 3
+
+    return [b for b in boxes if not piece(b)]
+
+
+def _dashes_read_as_dots(boxes: list[tuple]) -> list[tuple]:
+    """".." for the "--" of an empty cell, where the page's text comes from a reading of its picture (FIBA 2020-2021).
+
+    Only on a page with three such lines, and only where the dots stand under one another: the dots that lead to a page
+    number stand close together. A lone "." is the mark of thousands read apart from its figure.
+    """
+    dots = [b for b in boxes if b[4].strip() in ("..", "...")]
+    if len(dots) < 6:
+        return boxes
+    lines: dict[int, list[tuple]] = {}
+    for b in sorted(dots, key=lambda b: (b[1] + b[3], b[0])):
+        at = round((b[1] + b[3]) / 4)
+        lines.setdefault(at - 1 if at - 1 in lines else at, []).append(b)
+    apart = [ln for ln in lines.values() if len(ln) >= 2 and all(y[0] - x[2] > 10 for x, y in zip(sorted(ln), sorted(ln)[1:]))]
+    if len(apart) < 3:
+        return boxes
+    empty = {b for b in dots if sum(abs(b[2] - o[2]) < 3 for o in dots) >= 2}
+    return [(*b[:4], "--") if b in empty else b for b in boxes]
+
+
+_GLUED = re.compile(r"(.*[^\W\d_]\)?)(\(?\d{1,3}(?:(?:\.\d{3})+|(?:,\d{3})+)\)?)")
+
+
+def _figures_off_names(boxes: list[tuple]) -> list[tuple]:
+    """"toplamı)59.813.332" is a name and a figure: the name reaches up to the column (FIBA 2022Q4, leverage table)."""
+    out = []
+    for b in boxes:
+        m = _GLUED.fullmatch(b[4])
+        if not m or "%" in m[1]:
+            out.append(b)
+            continue
+        at = b[2] - (b[2] - b[0]) * len(m[2]) / len(b[4])
+        out += [(b[0], b[1], at - 1, b[3], m[1]), (at, *b[1:4], m[2])]
+    return out
+
+
+def _page_word_lines(page, small: bool = False) -> tuple[list[tuple[float, list[tuple[float, float, str]]]], int]:
     """Physical lines for one page as (y, [(x0, x1, text), …]), in DISPLAY space.
 
     A /Rotate 90|270 page (GARAN/AKBNK file their landscape statements that way)
@@ -428,7 +543,9 @@ def _page_word_lines(page) -> tuple[list[tuple[float, list[tuple[float, float, s
             r.normalize()
             x0, y0, x1, y1 = r.x0, r.y0, r.x1, r.y1
         boxes.append((x0, y0, x1, y1, text))
-    sideways = _sideways_x(boxes)
+    if small:
+        boxes = _with_commas(_figures_off_names(_dashes_read_as_dots(_less_rule_pieces(boxes))))
+    sideways = _sideways_x(boxes, small)
     # Sideways words are pulled OUT of the y-clustering — one per table row is
     # exactly how they corrupt labels — but not thrown away. Albaraka prints
     # the row-group names of its credit-ratings table vertically ("Long term
@@ -1581,7 +1698,7 @@ def _raster_content(page) -> bool:
 def capture_page(page, page_number: int, furniture: frozenset[str], small: bool = False) -> PageCapture:
     """Capture one page: lines with roles, cells snapped to inferred columns,
     table blocks, and footnotes linked back to the rows they qualify."""
-    raw, rotation = _page_word_lines(page)
+    raw, rotation = _page_word_lines(page, small)
     rect = page.rect
     cap = PageCapture(page=page_number, rotation=rotation,
                       width=float(rect.width), height=float(rect.height))

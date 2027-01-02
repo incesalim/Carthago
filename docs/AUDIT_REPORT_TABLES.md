@@ -38,7 +38,11 @@ Three kinds of files hide their text and are read in their own way:
   the list is put back (`coded_fonts.py`).
 - Tables drawn as outlines or cut into pictures (`FIBA`): each shape is compared with labelled letters, and the words
   are written into the file unseen, so every later check works as on any report (`drawn_tables.py`). A shape that resembles no letter is left out.
-- Blurred photographs of tables (`FIBA`): typed in by eye (`typed_tables.json`).
+- Tables that are one photograph each (`FIBA`, most of its notes on capital, liquidity and credit risk since 2023Q4): cut into words,
+  every figure read seven times by Tesseract with another stretch or contrast, and kept only when six readings say the same
+  (`pictured_tables.py`). The readings so far stand in `pictured_tables.json`, the figures in doubt looked up on the page; each belongs to
+  one picture, so another copy of the report does not get them. A new quarter is read during the run and leaves a doubtful figure empty;
+  `scripts/graduations/read_pictured_tables.py` then adds it to the file. A few older ones were typed in by eye (`typed_tables.json`).
 
 What a person settled by looking at the page stands in `note_table_review.json`: a figure, a
 column order, or "read right although the checks contradict it", each with the page and the
@@ -137,6 +141,8 @@ How a row finds its place in a form:
   in which most rows of figures have a name is taken (`_names`, `_one_way`).
 - Figures may stand a few points above the name of their row (`TSKB` 2022Q2, `ICBCT`): they go to the name below when it is clearly the nearer
   one, at least twice on the page (`_names_under_figures`). By their order alone a whole table slides by one row, and its sums still hold.
+- Where the page draws a rule under every row, the rules decide: all lines between two of them are one row, wherever the name and the figures stand in the cell
+  (`_between_rules`; `FIBA` own funds, `GARAN` maturities). Used only when at least six spaces hold figures, and 80% of them one figure per column.
 - One row printed uneven on two lines is one row: a number with half of the figures over the name with the others (`FIBA`, equity: `_join_number_lines`); so are dashes
   on the line of the name over figures beside its number (`ALNTF`), and a number on the first line of a name over the figures on its second (`YKBNK`: `_join_dashes`),
   and dashes a few points over the figures of the same row (`ALNTF`: `_one_row_of_figures`). Figures a few points above or below the last line of their name

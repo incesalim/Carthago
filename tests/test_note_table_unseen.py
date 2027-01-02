@@ -232,6 +232,11 @@ def test_the_bank_says_that_it_has_nothing_to_give(tmp_path):
     assert none(tmp_path, "f) Borsaya kote edilen iştirakler: Bulunmamaktadır.", results={0: {"cells": {(0, 1): 1.0}}}) == set()  # it was read
 
 
+def test_a_title_without_a_number_that_ends_in_none(tmp_path):
+    """AKBNK prints the title and the word on one line, under a table whose last row has figures."""
+    assert none(tmp_path, "Diğer 1.250 3.860", "Borsaya kote edilen iştiraklere ilişkin bilgiler: Bulunmamaktadır.", "105") == {"form-51"}
+
+
 def test_notes_the_banks_title_otherwise(tmp_path):
     """ING prints "… türev finansal araçlara ilişkin negatif farklar tablosu" and "Sermaye benzeri kredilere ilişkin bilgiler"."""
     for title in ("7.1. Riskten korunma amaçlı türev finansal araçlara ilişkin negatif farklar tablosu", "e. Riskten korunma amaçlı türev finansal borçlara ilişkin bilgiler"):

@@ -7,9 +7,10 @@ ones (`drawn_letters.json`). Nothing is guessed from context except what the fon
 itself cannot tell: 0 from o and 1 from l, settled by height and by the
 neighbours. A word holding a shape that resembles no letter is marked `unsure`.
 
-A few tables are blurred photographs that no comparison of shapes can read; they
-were typed in by eye (`typed_tables.json`: page, frame, right edges of the
-columns, and each row with the height of its foot, in points).
+Tables that are photographs, too blurred for a comparison of shapes, are read by
+`pictured_tables.py`. A few of them were typed in by eye (`typed_tables.json`:
+page, frame, right edges of the columns, and each row with the height of its
+foot, in points).
 
 `write_words` puts the words into the PDF as invisible text, where they stand, so
 the reader and every check after it work on the file as on any other report.
@@ -25,6 +26,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+
+from src.audit_reports.pictured_tables import tables_of
 
 DRAWN_BANKS = {"FIBA"}  # the only bank whose reports came like this; the others' pictures are decoration
 DPI = 500
@@ -87,7 +90,12 @@ def page_bits(page) -> np.ndarray:
     import fitz  # PyMuPDF
 
     pix = page.get_pixmap(dpi=DPI, colorspace=fitz.csGRAY, alpha=False)
-    dark = np.frombuffer(pix.samples, np.uint8).reshape(pix.h, pix.stride)[:, : pix.w] < 140
+    grey = np.frombuffer(pix.samples, np.uint8).reshape(pix.h, pix.stride)[:, : pix.w]
+    dark = grey < 140
+    for top, foot in _ruled(pale := grey < 200):  # a blurred rule is dark in places only, which were read as dashes
+        for row, x0, x1 in _runs(pale[top:foot]):
+            if x1 - x0 >= DPI * 0.3:
+                dark[top + row, x0:x1] = False
     scale = DPI / 72
     for x0, y0, x1, y1, word, *_ in page.get_text("words"):
         if word.strip():
@@ -124,6 +132,14 @@ def shapes(dark: np.ndarray) -> list[tuple[int, int, np.ndarray]]:
         np.add.at(ink, (part[:, 0] - top, part[:, 2] - left), -1)
         out.append((int(left), int(top), (255 * ink.cumsum(1)[:, :w]).astype(np.uint8)))
     return out
+
+
+def _ruled(dark: np.ndarray) -> list[tuple[int, int]]:
+    """First and last pixel row of the page's rules, which stop short of every word and go on after it."""
+    runs = _runs(dark)
+    rows = np.unique(runs[runs[:, 2] - runs[:, 1] >= DPI * 0.3, 0])
+    bands = [(int(part[0]), int(part[-1]) + 1) for part in np.split(rows, np.nonzero(np.diff(rows) > 1)[0] + 1) if len(part)]
+    return [(top, foot) for top, foot in bands if foot - top <= MARK]  # higher: a shaded row
 
 
 def _nearest(grids: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -167,6 +183,8 @@ def letters_of(dark: np.ndarray) -> tuple[list[Letter], list[Letter]]:
     found = shapes(dark)
     tall = [s for s in found if s[2].shape[0] > MARK]
     marks = [Letter(x, y, x + i.shape[1], y + i.shape[0], "", 0.0) for x, y, i in found if i.shape[0] <= MARK]
+    ruled = _ruled(dark) if marks else []
+    marks = [m for m in marks if not any(top <= m.y0 and m.y1 <= foot for top, foot in ruled)]  # a piece of a rule, no dash
     if not tall:
         return [], marks
     best, far = _nearest(np.array([_on_grid(i) for _, _, i in tall], np.float32) / 255.0)
@@ -505,6 +523,18 @@ def _typed_words(table: dict) -> list[SimpleNamespace]:
     return out
 
 
+def _pictured_words(table: dict) -> list[SimpleNamespace]:
+    """The words read from a photographed table, each part of a name on its share of the line."""
+    dot, high, out = DPI / 72, table["high"] * DPI / 72, []
+    for foot, *words in table["lines"]:
+        for x0, x1, text, *_ in words:
+            letter = (x1 - x0) / max(1, len(text or ""))
+            for m in re.finditer(r"\S+", text or ""):
+                at = x0 + m.start() * letter, x0 + m.end() * letter
+                out.append(SimpleNamespace(text=m.group(), x0=at[0] * dot, x1=at[1] * dot, foot=foot * dot, high=high, far=0.0))
+    return out
+
+
 def _in_order(words: list) -> list:
     """Line by line from left to right: what follows each other in the file is read as one block."""
     out, line = [], []
@@ -534,7 +564,8 @@ def write_words(pdf: Path, name: str = "") -> dict[int, list[str]]:
         for page in doc:
             by_eye = typed.get(page.number + 1, [])
             drawn = is_drawn(page)
-            if not drawn and not by_eye:
+            pictured = [] if drawn or by_eye else tables_of(page, name)
+            if not drawn and not by_eye and not pictured:
                 continue
             if page.rotation:
                 page.remove_rotation()
@@ -542,6 +573,7 @@ def write_words(pdf: Path, name: str = "") -> dict[int, list[str]]:
             if len(words) < 10 or np.median([w.far for w in words]) > 12:
                 words = []  # letters of another font: nothing is read rather than guessed
             words = [w for w in words if not _framed(w, by_eye)] + [w for t in by_eye for w in _typed_words(t)]
+            words += [w for t in pictured for w in _pictured_words(t)]
             if not words:
                 continue
             page.wrap_contents()

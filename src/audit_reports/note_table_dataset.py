@@ -123,12 +123,31 @@ OF_A_FILING = (
 
 
 # ---------------------------------------------------------------- one filing
+def _heading_of_the_same_name(T: list[dict], results: dict) -> None:
+    """ "Kaldıraç oranı", a heading, over "15 Kaldıraç oranı (%)": the ratio stood in the heading's row in one report of
+    ten, where nobody looks for it. Figures belong to the second of two rows with one name."""
+    for i, r in results.items():
+        rows = T[i]["rows"]
+        for (head, name), (no, same) in zip(rows, rows[1:]):
+            if name != same:
+                continue
+            for c in sorted(c for n, c in r["cells"] if n == head):
+                for part in ("cells", "source"):
+                    if (head, c) in r.get(part, {}):
+                        value = r[part].pop((head, c))
+                        r[part].setdefault((no, c), value)
+            if head in r.get("labels", {}):
+                label = r["labels"].pop(head)
+                r["labels"].setdefault(no, label)
+
+
 def read_checked(capture_db: str, pdf: str, bank: str, period: str, kind: str, T: list[dict]) -> dict:
     """One filing: its tables, and what the page itself says about every figure."""
     end = (int(period[:4]), int(period[-1]) * 3)
     G = load_grids(capture_db, pdf, bank, period, kind)
     results = read_tables(T, G, bank in PARTICIPATION_BANKS)
     fill_gaps(T, G, results, load_rules())
+    _heading_of_the_same_name(T, results)
     pages = page_reader(pdf)
     status, printed, taken = {}, {}, set()
     for i in [i for i, r in results.items() if r["cells"]]:
@@ -164,7 +183,8 @@ def read_checked(capture_db: str, pdf: str, bank: str, period: str, kind: str, T
     filing, side = (bank, period, kind), "K" if bank in PARTICIPATION_BANKS else "M"
     none = said_none(T, results, capture_db, filing, side)
     unread = printed_unread(T, G, results, taken, capture_db, filing, side)
-    unread = unread | {i: x for i, x in none.items() if i not in unread or unread[i][0] == "similar"}
+    # a note of one row: the number of the page under "…: Bulunmamaktadır." looked like its figure (AKBNK)
+    unread = unread | {i: x for i, x in none.items() if i not in unread or unread[i][0] == "similar" or len(T[i]["rows"]) < 2 and unread[i][1] == x[1]}
     unread |= {block["table"]: ("own columns", block["page"], 1.0) for block in own}
     absent = empty_rows(T, G, results, capture_db, filing)
     layouts, unit = layout_rows(T), units.resolve_unit(period, pdf)
