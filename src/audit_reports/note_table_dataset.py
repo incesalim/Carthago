@@ -363,12 +363,26 @@ def same_in_other_reports(T: list[dict], filings: list[dict]) -> dict[int, dict]
     return out
 
 
-def read_from_the_prior_column(T: list[dict], filings: list[dict]) -> dict[int, set[int]]:
+def _repeats(pairs: list[tuple[float, float]]) -> bool:
+    """Are these figures of one report, pair by pair, those of the other?"""
+    ratios = [p for p in pairs if p[0] % 1]
+    sums = [p for p in pairs if not p[0] % 1 and p[0] >= 100]
+    for some, least in ((sums, 5), (ratios, 3)):
+        same = [v for v, w in some if abs(v - w) < 0.005 or v >= 1000 and abs(v - w / 1000) <= 0.51]
+        if len(set(same)) >= least and len(same) >= 0.8 * len(some) and len(same) >= 0.5 * len(pairs):
+            return True
+    return False
+
+
+def read_from_the_prior_column(T: list[dict], filings: list[dict], pages: dict | None = None) -> dict[int, set[int]]:
     """Filing number -> tables whose current figures are those of the earlier report for the comparative date.
 
     Every total holds in either column, and a page whose heading the checker cannot read says
     nothing: DUNYAK's income statement of 2025Q3 was read from the column of 2024Q3. A table
     that repeats the earlier report figure by figure was read from its prior-period column.
+
+    `pages` takes the single pages of which that is true: the second page of a table has no heading, and the own funds of
+    ISCTR 2021Q3, KUVEYT 2021Q1 and TSKB 2022Q2 had their periods exchanged on one page alone.
     """
     out: dict = collections.defaultdict(set)
     place = {(x["bank"], x["kind"], x["period"]): n for n, x in enumerate(filings)}
@@ -381,17 +395,23 @@ def read_from_the_prior_column(T: list[dict], filings: list[dict]) -> dict[int, 
                 continue
             then = filings[before]["results"].get(i, {}).get("cells") or {}
             block = dict(zip([no for no, _ in B["rows"]], B["row_periods"]))
-            pairs = [
-                (abs(v), abs(then[k]))
-                for k, v in now.items()
-                if v and then.get(k) and (B["at"][k[1]]["period"] or block.get(k[0]) or "cari") == "cari"
-            ]
-            ratios = [p for p in pairs if p[0] % 1]
-            sums = [p for p in pairs if not p[0] % 1 and p[0] >= 100]
-            for some, least in ((sums, 5), (ratios, 3)):
-                same = [v for v, w in some if abs(v - w) < 0.005 or v >= 1000 and abs(v - w / 1000) <= 0.51]
-                if len(set(same)) >= least and len(same) >= 0.8 * len(some) and len(same) >= 0.5 * len(pairs):
-                    out[n].add(i)
+            of_page, source = collections.defaultdict(list), filings[n]["results"][i].get("source", {})
+            for k, v in now.items():
+                if v and then.get(k) and (B["at"][k[1]]["period"] or block.get(k[0]) or "cari") == "cari":
+                    of_page[source.get(k, (None,))[0]].append((abs(v), abs(then[k])))
+            if _repeats([p for some in of_page.values() for p in some]):
+                out[n].add(i)
+            if pages is not None:
+                pages.setdefault(n, set()).update((i, page) for page, some in of_page.items() if _repeats(some))
+        for quarter in ("Q1", "Q2", "Q3", "Q4") if pages is not None else ():  # the other reports of the year print the same year-end
+            other = place.get((bank, kind, f"{period[:4]}{quarter}"))
+            of_page = collections.defaultdict(list)
+            for z in compare_reports(T, filings[n]["results"], filings[other]["results"], False) if other not in (None, n) else ():
+                i, *k = z["here"]
+                v = filings[n]["results"][i]["cells"][tuple(k)]
+                if v:
+                    of_page[i, filings[n]["results"][i]["source"][tuple(k)][0]].append((abs(v), abs(v) if z["same"] else -1))
+            pages.setdefault(n, set()).update(at for at, some in of_page.items() if _repeats(some))
     return out
 
 
@@ -403,7 +423,10 @@ def judged(T: list[dict], filings: list[dict], rules: dict) -> None:
             print(f"{x['bank']} {x['period']} {x['kind']}: look again, {lapsed}")
     judge_sentences(filings)
     reports = same_in_other_reports(T, filings)
-    stale = read_from_the_prior_column(T, filings)
+    stale = read_from_the_prior_column(T, filings, pages := {})
+    for n, x in enumerate(filings):
+        for i, page in sorted(pages.get(n, ())):
+            print(f"{x['bank']} {x['period']} {x['kind']}: look again, {T[i]['id']} p.{page} repeats the earlier report; periods exchanged?")
     for n, x in enumerate(filings):
         for r in x["results"].values() if x.get("drawn") else ():  # a figure read from a picture may be misread: its sums count
             r["full"] = {k: v for k, v in r.get("full", {}).items() if k in r["source"] and r["source"][k][0] not in x["drawn"]}
@@ -567,6 +590,36 @@ def merge(path: Path, parts: list[Path]) -> None:
         con.commit()
         con.execute("DETACH part")
     con.close()
+
+
+def replace_banks(path: Path, part: Path) -> set[str]:
+    """Put the banks of `part` in the place of what the dataset holds of them; returns the banks.
+
+    Every other bank stays as it is, so the layout may have gained tables, columns and rows since, and lost none. A report
+    the dataset holds and the part does not is no reason to lose it: nothing is changed then.
+    """
+    con = sqlite3.connect(path)
+    con.executescript(SCHEMA)
+    con.execute("ATTACH ? AS part", (str(part),))
+    banks = {b for (b,) in con.execute("SELECT bank_ticker FROM part.report_filings UNION SELECT bank_ticker FROM part.report_filings_unread")}
+    of_them = f"bank_ticker IN ({','.join('?' * len(banks))})"
+    key = "bank_ticker, period, kind"
+    lost = con.execute(
+        f"SELECT {key} FROM main.report_filings WHERE {of_them} EXCEPT SELECT {key} FROM part.report_filings", [*banks]
+    ).fetchall()
+    if lost:
+        raise ValueError(f"held before and not read now: {', '.join(' '.join(x) for x in lost)}")
+    for name, key in (("report_tables", "table_id"), ("report_columns", "table_id, column_no"), ("report_rows", "table_id, row_no")):
+        if gone := con.execute(f"SELECT {key} FROM main.{name} EXCEPT SELECT {key} FROM part.{name}").fetchone():
+            raise ValueError(f"the layout no longer has {gone} ({name}): every bank must be read again")
+        con.execute(f"DELETE FROM main.{name}")
+        con.execute(f"INSERT INTO main.{name} SELECT * FROM part.{name}")
+    for name in OF_A_FILING:
+        con.execute(f"DELETE FROM main.{name} WHERE {of_them}", [*banks])
+        con.execute(f"INSERT INTO main.{name} SELECT * FROM part.{name}")
+    con.commit()
+    con.close()
+    return banks
 
 
 def summary(path: Path) -> list[str]:

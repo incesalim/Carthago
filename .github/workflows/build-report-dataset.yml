@@ -10,7 +10,9 @@ run-name: ${{ format('Build report dataset ({0}{1})', inputs.bank, inputs.origin
 # NOTHING reaches D1 and no snapshot is written. publish=true uploads the
 # SQLite file, one zip of workbooks per year and status.json (what
 # /admin/coverage shows about every report) to R2 under
-# state/report-tables/ (bank=all) or state/report-tables/trial/ (named banks).
+# state/report-tables/: with bank=all the dataset is made anew, with named banks
+# only those are read and take their place in the dataset that is there (minutes;
+# for a fault of one bank and for new reports; a changed rule of reading wants all).
 # Every report that R2 does not hold in Turkish is kept as downloaded under
 # state/report-tables/sources/ by any run (some 2 GB in 2027, 0.2 GB a quarter);
 # originals=true does only that, and the copy is read when its source does not answer.
@@ -50,17 +52,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The banks are read in eight parts, each on its own machine: one machine for
+  # The banks are read in sixteen parts, each on its own machine: one machine for
   # 1,200 reports ran out of memory on 2026-12-31 and took everything with
   # it. A part that fails is run again alone ("Re-run failed jobs").
   build:
     name: Report PDFs → checked statements and footnotes
     runs-on: ubuntu-latest
-    timeout-minutes: 90 # some 215 reports of 16 CPU-seconds each: 15 to 30 minutes
+    timeout-minutes: 90 # some 110 reports each
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(inputs.bank == 'all' && '["0/8","1/8","2/8","3/8","4/8","5/8","6/8","7/8"]' || '["0/1"]') }}
+        shard: ${{ fromJSON(inputs.bank == 'all' && '["0/16","1/16","2/16","3/16","4/16","5/16","6/16","7/16","8/16","9/16","10/16","11/16","12/16","13/16","14/16","15/16"]' || '["0/1"]') }}
     env:
       R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
       R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -101,10 +103,8 @@ jobs:
           echo "BANK=$bank" >> "$GITHUB_ENV"
           if [ "$bank" = "ALL" ]; then
             echo "BANK_ARGS=" >> "$GITHUB_ENV"
-            echo "R2_PREFIX=state/report-tables" >> "$GITHUB_ENV"
           else
             echo "BANK_ARGS=--bank $bank" >> "$GITHUB_ENV"
-            echo "R2_PREFIX=state/report-tables/trial" >> "$GITHUB_ENV"
           fi
           period=$(echo "$PERIOD_INPUT" | tr -cd '0-9Q,')
           [ -n "$period" ] && [ "$PUBLISH" = "true" ] && { echo "::error::a dataset of some periods is not published"; exit 1; }
@@ -122,8 +122,8 @@ jobs:
       - name: Upload this part to R2
         if: inputs.publish
         run: |
-          python scripts/graduations/publish_note_dataset.py part --prefix "$R2_PREFIX" \
-            --shard "${{ matrix.shard }}" --out data/report_dataset
+          python scripts/graduations/publish_note_dataset.py part --prefix state/report-tables \
+            --shard "${{ matrix.shard }}" --out data/report_dataset ${{ inputs.bank != 'all' && '--update' || '' }}
 
       - name: Notify on failure
         if: failure()
@@ -159,8 +159,8 @@ jobs:
       - name: Merge the parts and upload the dataset
         run: |
           python scripts/graduations/publish_note_dataset.py merge \
-            --prefix "${{ inputs.bank == 'all' && 'state/report-tables' || 'state/report-tables/trial' }}" \
-            --shard "${{ inputs.bank == 'all' && '0/8' || '0/1' }}" --out data/report_dataset
+            --prefix state/report-tables --out data/report_dataset \
+            ${{ inputs.bank == 'all' && '--shard 0/16' || '--shard 0/1 --update' }}
 
       - name: Notify on failure
         if: failure()

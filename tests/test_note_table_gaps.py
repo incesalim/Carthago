@@ -577,8 +577,9 @@ def test_a_dash_on_the_first_line_of_a_name_goes_with_the_figures_on_its_second(
     few = [row("Birinci satır burada", None, 0), row("ikinci satır", 4, None)]
     G._join_first_lines(few)
     assert len(few) == 2  # a small table
-    assert G._NUMBERS_BESIDE.sub("", "10 11 12 13 14 Tahsili gecikmiş alacaklar") == "Tahsili gecikmiş alacaklar"
-    assert G._NUMBERS_BESIDE.sub("", "31 12 2025 Bakiyesi") == "31 12 2025 Bakiyesi"
+    assert G._without_numbers("10 11 12 13 14 Tahsili gecikmiş alacaklar") == "Tahsili gecikmiş alacaklar"
+    assert G._without_numbers("31 12 2025 Bakiyesi") == "31 12 2025 Bakiyesi"
+    assert G._without_numbers("1 2 3 4 5 6 TP YP Toplam") == "1 2 3 4 5 6 TP YP Toplam"
 
 
 def test_a_note_under_the_table_does_not_end_its_subject():
@@ -815,3 +816,56 @@ def test_the_same_names_under_two_periods_split_in_the_middle():
     assert periods(*printed) == ["cari", "cari", "onceki", "onceki"]
     assert periods("Cari Dönem Kredi değerleme ayarlamaları", *printed) == ["cari", "cari", "cari", "onceki", "onceki"]  # the numbers of the rows
     assert periods("Cari Dönem Alış", "Önceki Dönem Satış", "Önceki Dönem Vade", "Önceki Dönem Satış") == ["cari", "onceki", "onceki", "onceki"]
+
+
+def test_a_guarantee_letter_in_one_currency_is_no_other_letter():
+    """Rows 1649 and 1650 of `ek-508`, which few banks print, had taken the table of letters by kind (ALNTF 2020Q3)."""
+    assert N._alike("TP Teminat Mektupları", "TL teminat mektupları") == 1.0
+    assert N._alike("TP Teminat Mektupları", "YP teminat mektupları") == 0.0
+    assert N._alike("YP Teminat Mektupları", "Avans teminat mektupları") == 0.0
+    assert N._alike("TP Teminat Mektupları", "Teminat mektupları") == 0.0
+
+
+def test_half_of_the_derivatives_is_neither_all_of_them_nor_another_row():
+    """ISCTR prints "Türev Finansal Yükümlülüklerin Gerçeğe Uygun Değer Farkı Kar Zarara Yansıtılan Kısmı" in two notes of year end."""
+    half = "Türev Finansal Yükümlülüklerin Gerçeğe Uygun Değer Farkı Kar Zarara Yansıtılan Kısmı"
+    assert N.more_or_less("Gerçeğe Uygun Değer Farkı Kâr Zarara Yansıtılan Finansal Yükümlülükler", half)
+    assert N.more_or_less("Türev Finansal Yükümlülükler", half)
+    assert not N.more_or_less("Türev Finansal Yükümlülükler", "Türev Finansal Yükümlülükler")
+    assert not N.more_or_less("Gerçeğe Uygun Değer Farkı Kâr Zarara Yansıtılan Finansal Yükümlülükler", "Gerçeğe uygun değer farkı kar zarara yansıtılan finansal yükümlülükler")
+
+
+def test_a_title_may_shorten_counterparty_credit_risk():
+    """TFKB 2025Q4: "Standart Yaklaşım- Risk Sınıfları ve Risk Ağırlıklarına Göre KKR" was too little of a title to be sure of its table."""
+    form = {"heading": ["Standart yaklaşım - Risk sınıfları ve risk ağırlıklarına göre karşı taraf kredi riski"]}
+    weights = N.idf([form, {"heading": ["Kaldıraç oranı"]}])
+    assert N.hscore(form, "4.4. Standart Yaklaşım- Risk Sınıfları ve Risk Ağırlıklarına Göre KKR", weights) == 1.0
+
+
+def test_a_row_joined_by_the_rules_does_not_end_the_table_found_under_it():
+    """ALNTF 2020Q2: "Kanunun 50 ve 51 inci maddeleri … 1.833 1.396" over a name of three lines, whose first two went into the third."""
+    page = [(10.0, "Aykırı olarak kullanılan krediler", {1: 1833.0, 2: 1396.0}, None), (20.0, "Kanunun 57 nci maddesinin birinci", {}, None), (30.0, "fıkrası", {1: "-", 2: "-"}, None)]
+    lines, _, cells, y = _page([*page, (40.0, "Diğer hesaplar", {1: 5.0, 2: "-"}, None)])
+    del lines[2]
+    assert [b[1:] for b in G._unseen(dict(lines), 1, dict(cells), [], y)] == [(1, 4, 2)]
+    del y[2]  # a line nobody knows of stood between them
+    assert [b[1:] for b in G._unseen(dict(lines), 1, dict(cells), [], y)] == [(3, 4, 2)]
+
+
+def test_the_number_beside_the_middle_of_a_name_stands_in_front_of_it():
+    """DUNYAK 2023Q2: "Kiralama işlemlerinden IX. 5-II-5 yükümlülükler" was no row of the balance sheet."""
+    printed = [(103, 143, "KİRALAMA"), (145, 204, "İŞLEMLERİNDEN"), (75, 84, "IX."), (269, 285, "5-II-5"), (103, 170, "YÜKÜMLÜLÜKLER")]
+    assert " ".join(w[2] for w in G._number_in_front(printed)) == "IX. KİRALAMA İŞLEMLERİNDEN YÜKÜMLÜLÜKLER 5-II-5"
+    plain = [(103, 143, "Uzun"), (145, 160, "bir"), (103, 130, "ad"), (135, 150, "2")]
+    assert G._number_in_front(plain) == plain
+
+
+def test_own_funds_pages_without_a_period_keep_the_order_of_their_columns():
+    """KUVEYT 2021Q1: the second page has one figure more in the prior year's column, and that column was taken for the first."""
+    def page(*rows):
+        return {"page": 34, "block": G._UNFOUND, "n_cols": 2, "context": "", "edges": [440.0, 536.0], "headers": {1: {"cols": {}, "period": None}},
+                "rows": [{"label": f"Satır {k}", "cells": list(r)} for k, r in enumerate(rows)]}
+
+    grids = [page((2078038.0, 1851633.0), (0.0, 2592281.0))]
+    G._own_funds_columns(grids)
+    assert grids[0]["rows"][0]["cells"][:2] == [2078038.0, 1851633.0] and grids[0]["edges"][:2] == [440.0, 536.0]

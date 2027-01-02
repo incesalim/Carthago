@@ -10,8 +10,10 @@ stored is thousand TL whatever the report prints; null stays apart from 0.
 
 from __future__ import annotations
 
+import io
 import random
 import sqlite3
+import zipfile
 
 import fitz
 import pytest
@@ -433,6 +435,14 @@ def test_a_bank_is_read_in_one_part_and_the_parts_carry_equal_work():
     assert B.shard(filings, 0, 1) == set(filings) and B.shard(Counter({"TEB": 1}), 1, 2) == set()
 
 
+def books(files: dict[str, bytes]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as z:
+        for name, content in files.items():
+            z.writestr(name, content)
+    return buffer.getvalue()
+
+
 def test_the_parts_of_a_run_become_one_dataset_and_leave_r2(tmp_path, monkeypatch):
     from scripts.graduations import publish_note_dataset as P
 
@@ -451,6 +461,31 @@ def test_the_parts_of_a_run_become_one_dataset_and_leave_r2(tmp_path, monkeypatc
     assert sorted(store) == ["x/bank_report_tables.db.gz", "x/excel-2026.zip", "x/status.json", "x/tables/AKBNK.json", "x/tables/TEB.json"]
     con = sqlite3.connect(tmp_path / "whole" / P.DATABASE)
     assert con.execute("select bank_ticker, count(*) from report_figures_named group by 1").fetchall() == [("AKBNK", 16), ("TEB", 16)]
+    con.close()
+
+    # one bank read again takes its place, with a new report of its own and a table the layout did not have
+    def again(name, *periods, layout=(table(), table(id="u"))):
+        out, x = tmp_path / name, filing(table(), result([[9, *FIGURES[0][1:]], *FIGURES[1:]])) | {"bank": "TEB"}
+        (out / "excel" / "2026Q3").mkdir(parents=True)
+        (out / "excel" / "2026Q3" / "TEB_2026Q3_unconsolidated.xlsx").write_bytes(b"new book")
+        D.write_sqlite(out / P.DATABASE, list(layout), [x | {"period": p} for p in periods])
+        P.put_part(out, "x", 0, update=True)
+        P.merge(out, "x", 1, update=True)
+        return sqlite3.connect(out / P.DATABASE)
+
+    store["x/excel-2026.zip"] = books({"2026Q3/AKBNK_2026Q3_unconsolidated.xlsx": b"book", "2026Q3/TEB_2026Q3_unconsolidated.xlsx": b"book"})
+    con = again("once", "2026Q3", "2026Q2")
+    assert con.execute("select bank_ticker, period, count(*) from report_figures group by 1, 2").fetchall() == [("AKBNK", "2026Q3", 16), ("TEB", "2026Q2", 16), ("TEB", "2026Q3", 16)]
+    assert con.execute("select bank_ticker, printed_value from report_figures where row_no = 0 and column_no = 1 and period = '2026Q3'").fetchall()[1] == ("TEB", 9.0)
+    assert con.execute("select count(*) from report_tables").fetchone() == (2,) and not [k for k in store if "/parts/" in k]
+    with zipfile.ZipFile(io.BytesIO(store["x/excel-2026.zip"])) as z:
+        assert {n: z.read(n) for n in z.namelist()} == {"2026Q3/AKBNK_2026Q3_unconsolidated.xlsx": b"book", "2026Q3/TEB_2026Q3_unconsolidated.xlsx": b"new book"}
+    held = dict(store)
+    with pytest.raises(ValueError, match="held before and not read now: TEB 2026Q2"):
+        again("fewer", "2026Q3")
+    with pytest.raises(ValueError, match="every bank must be read again"):
+        again("narrower", "2026Q3", "2026Q2", layout=[table()])
+    assert {k: v for k, v in store.items() if "/parts/" not in k} == held
 
     other = tmp_path / "other.db"
     D.write_sqlite(other, [table(id="u")], [filing(table(), result()) | {"bank": "ING"}])
