@@ -30,7 +30,7 @@ import math
 import re
 from pathlib import Path
 
-from src.audit_reports.note_table_grid import load_grids, subject_of
+from src.audit_reports.note_table_grid import load_grids, subject_of, weights_so_far
 from src.audit_reports.note_table_headers import MON, attrs, bare, low, sim, toks
 from src.audit_reports.statement_tables import read_statements
 
@@ -955,6 +955,8 @@ _OWNED = re.compile(r"^(diger )?mali (olmayan )?(istirak|bagli ortakl)")
 
 # Tables read only where a title says which of the pair they are: without one, most are neither.
 _TOLD = {"ek-577", "ek-kiralama-alacak", "ek-288", "ek-satis-amacli", "ek-yatirim-gayrimenkul"}
+# Read where no title says it is the other one: KLNMA prints one risk weight less in the first, so each was taken for the other.
+_WEIGHTS = {"form-24": 0, "form-24-onceki": 0, "ek-46": 1, "ek-46-onceki": 1}
 
 
 def _another_subject(whose: dict[str, int], rows: list[dict], first: int, last: int, g: dict, a0: int, told: bool) -> bool:
@@ -963,7 +965,7 @@ def _another_subject(whose: dict[str, int], rows: list[dict], first: int, last: 
     above = g.get("about") or {}
     for r in [*g["rows"][:a0], *rows[:first]]:
         if sum(v is not None for v in r["cells"] or ()) <= 1:  # the number of a title may stand in a column
-            above = above | subject_of(r["label"])
+            above = above | weights_so_far({}, [r["label"]], 300) | subject_of(r["label"])
     if said.count(0) != said.count(1):
         above = above | {"owned": int(said.count(1) > said.count(0))}
     return any(above.get(pair, None if told else one) != one for pair, one in whose.items())
@@ -1047,7 +1049,7 @@ def _another_balance(B: dict, rows: list[dict], pairs: list) -> bool:
 def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[dict]:
     """Every place in the filing where the row names of catalogue table B are printed."""
     size, found, known = B["size"], [], {}
-    whose = subject_of(B["name"]) if size <= 14 else {}
+    whose = {"weights": _WEIGHTS[B["id"]]} if B["id"] in _WEIGHTS else subject_of(B["name"]) if size <= 14 else {}
     counterparty = "karsi taraf" in low(" ".join(B["heading"]) + B["name"])
     for gi, g in enumerate(G):
         n = len(g["rows"])

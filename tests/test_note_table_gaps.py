@@ -404,3 +404,80 @@ def test_a_row_number_on_the_first_line_of_a_name_joins_the_figures_under_it():
     rows = [dict(first, cells=list(first["cells"])), other]
     G._join_dashes(rows, 6)
     assert len(rows) == 2
+
+
+def test_the_title_tells_the_two_risk_weight_tables_apart():
+    """KLNMA, EXIM, ATBANK and ICBCT 2020Q2: one was stored as the other, the names of their rows being nearly the same."""
+    credit, counterparty = "Risk sınıflarına ve risk ağırlıklarına göre alacaklar", "Risk sınıfları ve risk ağırlıklarına göre karşı taraf kredi riski"
+    assert G.weights_so_far({}, [f"6. Standart Yaklaşım: {credit} :"]) == {"weights": 0}
+    assert G.weights_so_far({"weights": 0}, [f"8. {counterparty}", "Cari Dönem"]) == {"weights": 1}
+    assert G.weights_so_far({}, ["KKR3 – Risk sınıfları ve risk ağırlıklarına göre KKR:"]) == {"weights": 1}
+    assert G.weights_so_far({}, ["Risk sınıfları ve risk ağırlıklarına göre", "karşı taraf kredi riski"]) == {"weights": 1}  # on two lines
+    assert G.weights_so_far({"weights": 0}, ["Karşı taraf kredi riski için kullanılan teminatlar"]) == {}  # neither: nothing is ruled out
+    assert G.weights_so_far({"weights": 0}, ["(*) Karşı taraf kredi riski hariç"]) == {"weights": 0}
+    rows = [dict(label="Toplam", cells=[1.0, 2.0])]
+    for about, mine, other in ((1, 0, True), (0, 0, False), (None, 0, False), (0, 1, True)):
+        g = dict(about={} if about is None else {"weights": about}, rows=rows)
+        assert N._another_subject({"weights": mine}, rows, 0, 0, g, 0, False) is other
+
+
+def _page(rows, step=10.0):
+    """Lines of a page: (height, text, figures by column, block)."""
+    lines, words, cells, y = {}, {}, {}, {}
+    for ln, (at, text, figures, block) in enumerate(rows, 1):
+        lines[ln], y[ln] = (f"{text} {' '.join('-' if v == '-' else f'{v:g}' for v in figures.values())}".strip(), text, block, ln), at
+        words[ln] = [(20.0 + 10 * k, 28.0 + 10 * k, w) for k, w in enumerate(text.split())]
+        cells[1, ln] = [(k if block is not None else None, 200.0 + 40 * k, 220.0 + 40 * k, v) for k, v in figures.items()]
+        words[ln] += [(200.0 + 40 * k, 220.0 + 40 * k, "-" if v == "-" else f"{v:g}") for k, v in figures.items()]
+    return lines, words, cells, y
+
+
+def test_figures_a_little_under_their_name_are_of_that_name():
+    """KLNMA 2020Q2: "2 alacaklar", its dashes 4 points lower, the next name 9 points below them: every row slid by one."""
+    rows = [(0.0, "Risk sınıfları", {}, 1)]
+    for k in range(1, 7):
+        rows += [(12.5 * k, f"{k} alacaklar", {}, 1), (12.5 * k + 3.7, "", dict.fromkeys(range(8), float(k) * 7), 1)]
+    lines, words, cells, y = _page(rows)
+    G._figures_under_names(lines, words, cells, 1, y)
+    assert [lines[ln][1] for ln in sorted(lines)] == ["Risk sınıfları", *(f"{k} alacaklar" for k in range(1, 7))]
+    assert all(lines[ln][0].startswith(f"{k} alacaklar {7 * k} ") for k, ln in enumerate(sorted(lines)[1:], 1))
+    lines, words, cells, y = _page(rows[:7])  # three times on a page is no habit
+    G._figures_under_names(lines, words, cells, 1, y)
+    assert len(lines) == 7
+
+
+def test_the_dashes_over_the_figures_of_one_row_are_of_that_row():
+    """ALNTF 2025Q4: "- - - - - - -" and 4 points lower "34  34", then the name "Perakende alacaklar"."""
+    full = dict.fromkeys(range(9), "-")
+    rows = [(20.0 * k, f"Satır {k}", full, 1) for k in range(1, 6)]
+    rows += [(122.0, "", {k: "-" for k in range(9) if k not in (4, 8)}, 1), (126.0, "", {4: 34.0, 8: 34.0}, 1), (130.0, "Perakende alacaklar", {}, 1)]
+    lines, words, cells, y = _page(rows)
+    G._one_row_of_figures(lines, words, cells, 1, y)
+    assert 6 not in lines and [c[3] for c in cells[1, 7]] == ["-", "-", "-", "-", 34.0, "-", "-", "-", 34.0]
+    G._names_under_figures(lines, words, cells, 1, y)  # a single such row may lie otherwise: asked for twice, or clear of its neighbours
+    lines, words, cells, y = _page([*rows[:5], (122.0, "", {0: "-", 1: "-"}, 1), (126.0, "", {4: 34.0, 8: 34.0}, 1)])
+    G._one_row_of_figures(lines, words, cells, 1, y)
+    assert 6 in lines  # the two do not fill the columns
+
+
+def test_rows_with_every_column_filled_go_back_to_their_block():
+    """KLNMA 2021Q4: the first rows stood outside the capture's block, all dashes but three; the names of three lines between them."""
+    full = {k: "-" for k in range(1, 11)}
+    rows = [(10.0, "1 alacaklar", full | {1: 1779770.0, 10: 6348981.0}, None), (20.0, "Bölgesel", {}, None), (30.0, "yönetimlerden", {}, None)]
+    rows += [(40.0, "2 alacaklar", full, None), (50.0, "girişimlerden", {}, 1), *((60.0 + 10 * k, f"{k} alacaklar", full, 1) for k in range(3, 6))]
+    lines, words, cells, y = _page(rows)
+    assert G._rows_beside(lines, 1, cells, [(1, 5, 8, 11)], y) == [(1, 1, 8, 11)]
+    assert lines[1][2] == lines[4][2] == 1 and lines[2][2] is None and [c[0] for c in cells[1, 4]] == list(range(1, 11))
+    lines, words, cells, y = _page([(10.0, "%0 %10 %20", {k: "-" for k in range(1, 5)}, None), *rows[4:]])
+    assert G._rows_beside(lines, 1, cells, [(1, 2, 5, 11)], y) == [(1, 2, 5, 11)]  # fewer columns: another table
+
+
+def test_the_number_of_a_row_beside_the_last_line_of_its_name():
+    rows = [
+        dict(label="Merkezi yönetimlerden", cells=None, header=1),
+        dict(label="veya merkez 1 bankalarından alacaklar", cells=[1.0, 5.0], header=1, number=1),
+        dict(label="Basel 3 kapsamında tutar", cells=[1.0, 5.0], header=1, number=7),
+    ]
+    G._name_variants(rows)
+    assert "Merkezi yönetimlerden veya merkez bankalarından alacaklar" in rows[1]["variants"]
+    assert rows[2]["label"] == "Basel 3 kapsamında tutar"
