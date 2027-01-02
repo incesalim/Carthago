@@ -23,7 +23,7 @@ const { chromium } = require("playwright");
 const DEFAULT_PATHS = [
   "/", "/credit", "/deposits", "/funding", "/liquidity", "/capital",
   "/asset-quality", "/profitability", "/rates", "/digital", "/banks/GARAN",
-  "/economy", "/economy/inflation",
+  "/economy", "/economy/inflation", "/ownership",
 ];
 
 const args = process.argv.slice(2);

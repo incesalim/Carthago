@@ -36,6 +36,13 @@ The comparison with the site's audit tables showed 173 of 1,211 reports without 
   2026Q3 still hold the 1.
 - Output version `note-tables-15`.
 
+### 2027-01-02 — /ownership rebuilt
+
+- The force-directed network is replaced by an area chart of who owns the banks (width = share of assets, height = stake), the largest owners and their countries, a register that opens to all shareholders and
+  companies, a bank by line-of-business matrix, and the institutions banks own together. `OwnershipNetwork`, `OwnershipRadial`, their libs and the `d3-force` dependency are removed.
+- Holder names are attributed to owners in `web/app/lib/ownership-registry.json`. The old exact-match aliases split Kredi Kayıt Bürosu into three entities and missed VakıfBank in JCR Avrasya.
+- KAP is still read every Saturday and the page follows it. `healthcheck.py` now reports a shareholder of 1% or more that the registry does not know.
+
 ### 2027-01-02 — The site's audit tables beside the report dataset
 
 - **`compare-report-dataset.yml`** (manual) puts every figure of the audit tables the site uses beside the same figure of the report dataset: the seven statements row by row, capital, liquidity,

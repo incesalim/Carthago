@@ -18,8 +18,7 @@ database the Python pipeline writes. Repo-wide rules: [../AGENTS.md](../AGENTS.m
   component, and route-local client components live **alongside** it (e.g.
   `app/cross-bank/HeatmapView.tsx`, `app/banks/[ticker]/PlSankeySection.tsx`).
 - `app/components/` — components shared across ≥2 routes only: charts (`TrendChart`,
-  `TimeSeriesChart`, `StackedArea`, `BarByBank`, `BopFlowChart`), `Nav`, the ownership
-  viz family, badges. Page-specific components belong in the route folder, not here.
+  `TimeSeriesChart`, `StackedArea`, `BarByBank`, `BopFlowChart`), `Nav`, badges. Page-specific components belong in the route folder, not here.
 - `app/components/ui/` — the design system (Card, Stat, Section, Table, PageHeader,
   ChartCard, …). Import via the barrel: `import { Card, Section } from "@/app/components/ui"`.
 - `app/lib/` — data access + transforms. `db.ts` is the cached D1 wrapper (`cachedAll`);

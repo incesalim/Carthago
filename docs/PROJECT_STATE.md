@@ -1569,6 +1569,21 @@ share, banks with a single owner, funding filings in the window, the policy rate
 last change. On `/actions` a bank's repeated act (a buyback files every trading day) takes
 one row with its earlier filings behind it (`groupActs`), and the act labels are translated.
 
+**`/ownership` rebuilt (2027-01-02).** The bubble network is gone. The page opens
+with an area chart (column width = the bank's share of assets, block height = an
+owner's stake, colour = state, domestic private, foreign, other), then the largest
+owners and the foreign owners' countries, a register of banks that opens to all
+shareholders and companies, a bank by line-of-business matrix, and the institutions
+banks own together. Every figure, order and headline is computed in
+`web/app/lib/ownership-view.ts` from `kap_ownership` (weekly) and each bank's latest
+unconsolidated assets. Who a filed name belongs to is in
+`web/app/lib/ownership-registry.json`; a name not listed there is shown as filed, in
+the neutral colour, and the daily healthcheck reports it (`ownership_problem`). KAP's
+"Diğer" and index funds are "other shareholders", never free float. TEB Holding's 55%
+is split half and half between BNP Paribas and Çolakoğlu. The old page matched names
+exactly, so it counted Kredi Kayıt Bürosu as three entities. Banks without a KAP form
+are named on the page.
+
 **Bilingual public UI (2026-08-31).**
 English/Turkish display copy, financial labels, deterministic reads, chart labels,
 accessible chart summaries and metadata use a request-scoped locale. The desktop
@@ -3142,25 +3157,9 @@ reader at `/banks/[ticker]/calls/[period]`.
   Formu (cards hidden); `as_of` filing dates can be years old
   (structure-change driven). Possible follow-up: ownership taxonomy
   cross-check vs `bank_types`.
-- **Interactive ownership visualization shipped (2026-06-12)** — two views off
-  the same `kap_ownership` data: an interactive radial map on `/banks/[ticker]`
-  (shareholders fan the top arc, §7 subsidiaries the bottom; hover tooltip,
-  click-to-pin details panel; `OwnershipRadial.tsx`) and a sector-wide
-  `/ownership` network tab. Default "All holdings" view is a force-directed
-  layout (d3-force, precomputed deterministically server+client so hydration
-  agrees; `web/app/lib/ownership-force.ts`): banks anchored loosely to a
-  type-ordered ring and sized by latest total assets (`bankSummaries()`,
-  fail-soft to uniform), each bank's ~212 non-shared holdings settle as
-  organic clusters, shared entities (Treasury/TVF/BKM/Takasbank/KGF/…) pulled
-  between their banks, bank-to-bank stakes as dashed arrows (İş → TSKB/Arap
-  Türk, Ziraat → Ziraat Katılım). Hover highlights the ego-network and fades
-  the rest; labels have halo strokes and holding names appear on hover/zoom;
-  "Shared only" toggle keeps the quiet structural ring; wheel-zoom/drag-pan
-  with animated reset; `?focus=TICKER&view=shared` deep links. Cross-bank identity is exact-match alias
-  normalization in `web/app/lib/ownership-graph.ts` (Turkish-aware case fold;
-  the İş pension fund name contains "İŞ BANKASI" — never substring-match).
-  All custom SVG, no new deps; one new all-banks query `sectorOwnership()` in
-  `web/app/lib/kap.ts`.
+- **Interactive ownership visualization shipped (2026-06-12), retired 2027-01-02**:
+  a radial map and a force-directed network on `/ownership`. Replaced by the
+  page described under "`/ownership` rebuilt".
 - **Audit rework Phases 0–4 + ECL fix complete (2026-06-12).** Full history
   of 975 PDFs extracted and validated across all 12 statement types.
   `bank_audit_validation` has 35,100 rows in D1 (975 partitions × 12 types,

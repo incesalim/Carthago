@@ -95,7 +95,7 @@ ended hand-binding a new quarter bank by bank.
 | **D1 sync** | `scripts/push_to_d1.py` | incremental push via wrangler. Audit lanes pass `--table-set audit` — the table list is derived from `src/audit_reports/registry.py`, never hand-written (a hand-written copy is what silently kept `bank_audit_fx_position`/`_repricing` out of D1) |
 | **Edge database** | Cloudflare D1 (`bddk-data`) | SQLite at the edge, ~1.6M rows |
 | **PDF storage** | Cloudflare R2 (`bddk-audit-reports`) | ~2.2 GB; **~1,100 quarterly PDFs** extracted across the 38-bank universe (1,093 extractions as of 2026-08-13; the 2026Q2 season is filling in) |
-| **Dashboard** | `web/` | Next.js 16 + OpenNext + Recharts (charts) + d3-force (/ownership network layout) on Cloudflare Workers |
+| **Dashboard** | `web/` | Next.js 16 + OpenNext + Recharts (charts) on Cloudflare Workers |
 | **Mobile app** | `mobile/` | Expo SDK 57 + expo-router + React Native 0.86 + react-native-svg. Read-only native client over `/api/app/v1` — see § Mobile app |
 | **Q&A bot (Telegram)** | `web/app/lib/bot.ts` + `web/app/api/telegram/webhook/` | public Q&A over the same D1: agent loop behind a read-only SQL gate + grounding guard — see [TELEGRAM_BOT.md](TELEGRAM_BOT.md) |
 | **Read cache** | Cloudflare KV (`NEXT_INC_CACHE_KV`) | 1h data cache for D1 reads (`cachedAll` → `unstable_cache`) |
@@ -565,13 +565,13 @@ prerender the data pages at build time, which queries D1 against the empty
 build-time DB and fails. Caching the *data* (not the page) avoids that. `/admin`
 is intentionally uncached (auth-gated + shows live pipeline status).
 
-The `/ownership` sector graph is built server-side off two cached queries
-(`sectorOwnership()` in `web/app/lib/kap.ts` for the graph, `bankSummaries()`
-for asset-based node sizing — fail-soft to uniform sizes). The force-directed
-layout (d3-force, `web/app/lib/ownership-force.ts`) runs synchronously in a
-`useMemo` with seeded positions and a seeded random source, so the server
-render and client hydration agree; all interaction (zoom, ego-highlighting,
-focus, tooltips) is client-side on the serialized graph, so clicking around
+`/ownership` is computed server-side from two cached queries: `sectorOwnership()`
+(`web/app/lib/kap.ts`) and `bankSummaries()` for the asset weights (fail-soft:
+without them the page drops the weighted parts and keeps the register).
+`web/app/lib/ownership-view.ts` is the pure builder; it reads
+`ownership-registry.json` (which owner, kind and country a filed KAP name
+belongs to) and `ownership-companies.ts` (shared institutions and lines of
+business). All interaction works on the serialized view, so clicking around
 costs zero extra D1 reads.
 
 For local dev, `web/next.config.ts` calls `initOpenNextCloudflareForDev()` so

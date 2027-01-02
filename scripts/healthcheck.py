@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
+import unicodedata
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -589,6 +591,49 @@ def news_trigger_problem(checked_at: str | None, now: datetime | None = None) ->
             "trigger is not starting refresh-news-feed.yml (GITHUB_DISPATCH_TOKEN expired?)")
 
 
+OWNERSHIP_REGISTRY = WEB / "app" / "lib" / "ownership-registry.json"
+# A fund held for its own investors: /ownership shows it under "other".
+_INDEX_FUND = re.compile(r"PORTFOY .*\bFONU$")
+
+
+def _fold_holder(name: str) -> str:
+    """Capitals without diacritics; mirrors foldName in ownership-companies.ts."""
+    text = unicodedata.normalize("NFKD", name.replace("ı", "i"))
+    return " ".join("".join(c for c in text if not unicodedata.combining(c)).upper().split())
+
+
+def ownership_problem(rows: list[dict] | None = None, registry: dict | None = None) -> str | None:
+    """Name the KAP shareholders /ownership cannot attribute to an owner yet.
+
+    KAP is re-read every Saturday, so a new owner arrives by itself. The page
+    shows it under its filed name in the neutral colour; who it belongs to
+    (state, domestic, foreign, which group) needs one line in the registry.
+    """
+    if registry is None:
+        registry = json.loads(OWNERSHIP_REGISTRY.read_text(encoding="utf-8"))
+    if rows is None:
+        try:
+            rows = query_d1_rows(
+                "SELECT bank_ticker, holder, ratio_pct FROM kap_ownership "
+                "WHERE item = 'shareholder' AND ratio_pct >= 1"
+            )
+        except Exception as e:  # noqa: BLE001 - a failed read is not an unknown owner
+            print(f"ownership check skipped: {e}", file=sys.stderr)
+            return None
+    known = tuple(registry["holders"]) + tuple(registry["splits"])
+    unknown = []
+    for row in rows:
+        fold = _fold_holder(row.get("holder") or "")
+        aggregate = re.match(r"(DIGER|TOPLAM|GENEL TOPLAM|HALKA ACIK|OTHER|TOTAL|PUBLIC|FREE FLOAT)\b", fold)
+        if not fold or aggregate or _INDEX_FUND.search(fold) or f"{fold} ".startswith(known):
+            continue
+        unknown.append(f"{row['bank_ticker']} {row['holder']} ({row['ratio_pct']:g}%)")
+    if not unknown:
+        return None
+    return ("Ownership page: new shareholder not in ownership-registry.json: "
+            + "; ".join(sorted(unknown)[:5]) + (f" and {len(unknown) - 5} more" if len(unknown) > 5 else ""))
+
+
 def main() -> int:
     try:
         row = query_d1()
@@ -631,6 +676,10 @@ def main() -> int:
     gap = filing_gap_problem(gap_rows)
     if gap:
         (critical if filing_gap_red(gap_rows) else problems).append(gap)
+
+    owner = ownership_problem()
+    if owner:
+        problems.append(owner)
 
     spend = d1_spend_problem()
     if spend:
