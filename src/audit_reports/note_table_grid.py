@@ -1948,6 +1948,26 @@ def _name_variants(rows: list[dict]) -> None:
             r.pop("ways", None)
 
 
+_LEVELS = re.compile(r"(?:(\d{1,2}[ ./]\w+[ ./]20\d\d)\W*)?(?:[123]\W{0,3}seviye\W*){3}(toplam)?")
+
+
+def _levels_over_a_subheading(grids: list[dict], end: tuple[int, int]) -> None:
+    """"31 Aralık 2021 / 1. Seviye 2. Seviye 3. Seviye Toplam", and under it a line of text before the first row (ANADOLU).
+
+    The headings were lost there, and the table took those of the one on the page before: the levels of 2021 stood as the
+    prior period's.
+    """
+    for g in grids:
+        h = min(g["headers"], default=None)
+        if h is None or any(c["text"] for c in g["headers"][h]["cols"].values()):
+            continue
+        said = list(_LEVELS.finditer(low(g["context"][-260:])))
+        names = ["1. Seviye", "2. Seviye", "3. Seviye", *(["Toplam"] if said and said[-1][2] else [])]
+        if said and len(names) == g["n_cols"]:
+            when = g["headers"][h]["period"] or attrs(said[-1][1] or "", end)["period"]
+            g["headers"][h] = {**g["headers"][h], "cols": {j: attrs(name, end) for j, name in enumerate(names)}, "period": when, "text": " ".join(names)}
+
+
 def _carry_headers(grids: list[dict]) -> None:
     """A table continued without a heading (next page or next block) keeps the heading above it."""
     prev = None
@@ -2319,5 +2339,6 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
     con.close()
     _own_funds_columns(grids)
     _heading_of_the_twin(grids)
+    _levels_over_a_subheading(grids, end)
     _carry_headers(grids)
     return grids
