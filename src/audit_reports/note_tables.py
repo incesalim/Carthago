@@ -927,6 +927,20 @@ def _under_heading(B: dict, pairs: list[tuple[int, int]]) -> list[tuple[int, int
     return sorted(out)
 
 
+def _on_the_line_below(form: list, rows: list[dict], pairs: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """The figures of "Yurtiçinde Yerleşik" stand on the next line, beside "Kişiler": the form says "Yurtiçinde Yer. K." (ALNTF)."""
+    taken, out = {b for _, b in pairs}, []
+    for a, b in pairs:
+        r, below = rows[b], rows[b + 1] if b + 1 < len(rows) else None
+        if not r["cells"] and below and below["cells"] and b + 1 not in taken and below["grid"] == r["grid"]:
+            rest, short = low(below["label"]).split(), re.search(r"\b([a-z])\W*$", low(form[a][1]))
+            cut_short = short and len(rest) == 1 and len(rest[0]) > 3 and rest[0][0] == short[1]
+            if cut_short or 0 < len(rest) <= 2 and _alike(form[a][1], f"{r['label']} {below['label']}") > _alike(form[a][1], r["label"]) + 0.02:
+                b += 1
+        out.append((a, b))
+    return out
+
+
 def _parts(B: dict, rows: list[dict], pairs: list[tuple[int, int]]) -> list[tuple[int, int]]:
     """Rows that break down the row above them are the ones right under it: a bank may break down every row alike."""
     at = dict(pairs)
@@ -1136,6 +1150,7 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                     aligned = pairs
                     pairs = _down_to_total(B["rows"], rows, rescue(B["rows"], rows, pairs))
                     pairs = _by_number(B["rows"], rows, _parts(B, rows, _under_heading(B, pairs)), (), B.get("added", ()))
+                    pairs = _on_the_line_below(B["rows"], rows, pairs)
                     apart = _elsewhere(B, rows, pairs, like)
                     s += 0.9 * (apart + (sum(like[a][b] >= 0.9 and a not in dict(aligned) for a, b in pairs) if size <= 20 else 0))
                     if s / size < least or not any(rows[b]["cells"] for _, b in pairs):
@@ -1160,7 +1175,17 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                     break
     if B.get("hand"):  # its row names also stand in other tables: only the printed heading can tell
         found = [x for x in found if x["ok"] and set(x["how"]) == {"başlık"} and ("twin" in B or _is_strong(x, size))]
+    _whole_first(found)
     return sorted(found, key=lambda x: -x["score"])
+
+
+def _whole_first(found: list[dict]) -> None:
+    """Of two readings of one place, the one that passes no row over: ANADOLU's guarantees were left out of its non-cash loans."""
+    places = [{(a, x["rows"][b]["at"]) for a, b in x["pairs"]} for x in found]
+    for x, part in sorted(zip(found, places, strict=True), key=lambda z: len(z[1])):
+        for y, whole in zip(found, places, strict=True):
+            if part < whole and y["ok"] >= x["ok"] and x["score"] - 0.1 <= y["score"] <= x["score"]:
+                y["score"] = x["score"] + 0.001
 
 
 def _free(x: dict, used: set) -> bool:
@@ -1257,7 +1282,9 @@ def _go_on(B: dict, x: dict, G: list[dict], used: set) -> None:
         near = grids if after else grids[::-1]
         reach = [align(form[lo:hi], [r for r in rows if r["grid"] in near[:n]]) for n in range(1, len(near) + 1)]
         # the same rows may be printed once more further on, for the other period: the nearer ones go on with this table
-        n = next(n for n, (s, _) in enumerate(reach, 1) if s >= 0.9 * max(s for s, _ in reach))
+        # (one that comes to the form's last row ends there: KLNMA 2022Q2 took its last five rows from the prior table overleaf)
+        best = max(s for s, _ in reach)
+        n = next(n for n, (s, p) in enumerate(reach, 1) if s >= 0.9 * best or s >= 0.7 * best and p and p[-1][0] == hi - lo - 1 and hi == len(form))
         rows = [r for r in rows if r["grid"] in near[:n]]
         score, pairs = reach[n - 1]
         numbered = {(number, a) for a, (k, q) in at.items() if (number := G[k]["rows"][q].get("number")) and _alike(form[a][1], re.sub(r"^\W*\d+\s+", "", G[k]["rows"][q]["label"])) >= 0.9}

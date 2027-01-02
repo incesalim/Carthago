@@ -21,7 +21,7 @@ from functools import partial
 from pathlib import Path
 
 from src.audit_reports import units
-from src.audit_reports.note_table_checks import compare_reports, is_flow, table_status
+from src.audit_reports.note_table_checks import compare_reports, is_flow, is_ratio, table_status
 from src.audit_reports.note_table_gaps import fill_gaps
 from src.audit_reports.note_table_grid import load_grids
 from src.audit_reports.note_table_validator import (
@@ -465,10 +465,6 @@ def _period_of(B: dict, no: int, c: int, block: dict) -> str | None:
     return PERIOD_TYPE.get(B["at"][c]["period"] or block.get(no) or B["period"] or "")
 
 
-def _is_ratio(B: dict, no: int, c: int) -> bool:
-    return c in B["ratios"]["columns"] or no in B["ratios"]["rows"]
-
-
 def evidence(for_: set, against: set) -> str:
     """'across column row !print': what speaks for the figure, and after "!" what against it."""
     return " ".join([*sorted(for_), *(f"!{x}" for x in sorted(against))])
@@ -479,7 +475,7 @@ def amounts(T: list[dict], x: dict):
     scale = units.scale_factor(x["unit"]) if x["unit"] else None
     for i, r in x["results"].items():
         for (no, c), v in sorted(r["cells"].items()):
-            yield i, no, c, v, None if scale is None or _is_ratio(T[i], no, c) else v * scale
+            yield i, no, c, v, None if scale is None or is_ratio(T[i], no, c) else v * scale
 
 
 def _scaled(B: dict, c: int, v: float | None, x: dict) -> float | None:

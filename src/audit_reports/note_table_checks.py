@@ -174,6 +174,10 @@ def prior_columns(T: list[dict], i: int, flows: bool = False) -> tuple[int, dict
     return None
 
 
+def is_ratio(B: dict, no: int, c: int) -> bool:
+    return c in B["ratios"]["columns"] or no in B["ratios"]["rows"]
+
+
 def compare_reports(T: list[dict], year_end: dict[int, dict], later: dict[int, dict], flows: bool = False) -> list[dict]:
     """Figures of a year-end report against the prior-period columns of a later one.
 
@@ -194,13 +198,15 @@ def compare_reports(T: list[dict], year_end: dict[int, dict], later: dict[int, d
             if w is not None and (v or w):
                 pairs.append((i, no, c, abs(v), abs(w), j, *there))
 
-    def same(v, w, scale):
+    def same(v, w, scale, ratio=False):
+        if ratio or v % 1 or w % 1:  # 5.31 is not 5.19: the average interest rates of GARAN
+            return abs(v - w) < 0.011
         return abs(v - w * scale) <= (1.01 if scale == 1 else 5 * scale) or v < 2000 and abs(v - w) < 0.011
 
     scale = max((1, 1000), key=lambda s: sum(same(p[3], p[4], s) for p in pairs if p[3] and p[4]))
     return [
         dict(
-            table=T[i]["id"], row=no, column=c, year_end=v, later=w * scale, same=same(v, w, scale),
+            table=T[i]["id"], row=no, column=c, year_end=v, later=w * scale, same=same(v, w, scale, is_ratio(T[i], no, c)),
             here=(i, no, c), there=there,
         )
         for i, no, c, v, w, *there in pairs

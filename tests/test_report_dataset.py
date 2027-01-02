@@ -76,6 +76,12 @@ def test_a_correction_lapses_when_the_reader_finds_something_else():
     assert lapsed and not x["eye"] and x["results"][0]["cells"][0, 1] == 1
 
 
+def test_a_correction_the_reader_has_caught_up_with_stands():
+    now = result([[4310, *FIGURES[0][1:]], [9, *FIGURES[1][1:]], *FIGURES[2:]])  # ICBCT 2022Q4 form-75, FIBA 2025Q3 form-87
+    x, lapsed = reviewed({"cells": [[0, 1, 4310.0]]}, now)
+    assert not lapsed and x["eye"] == {(0, 0, 1)}
+
+
 def test_every_stored_correction_names_a_table_a_page_and_a_reason():
     known = {B["id"]: B for B in load_catalogue()}
     for name, entries in R.load_review().items():

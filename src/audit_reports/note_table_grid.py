@@ -1511,6 +1511,9 @@ def _complete_periods(cols: dict, order: list[int]) -> None:
             c["period"] = c["period"] if c["period"] == "iki" else named[0]
 
 
+_A_SENTENCE = re.compile(r"\d\W?[dt][iu]r\b|m[ae]kt[ae]dir\b|m[iu]stir\b")  # "… ortalaması %143,39’dir (31 Aralık 2024": under a table (ODEA)
+
+
 def _headers(heading_lines, spans, lines, words, first, end) -> dict[int, dict]:
     """The heading of each group of rows: `{cols: {column: attrs}, period, text}`."""
     out: dict[int, dict] = {}
@@ -1530,6 +1533,8 @@ def _headers(heading_lines, spans, lines, words, first, end) -> dict[int, dict]:
             # a heading of many short lines (EMLAK's funding ratio) has its period further up, on a line of its own
             top = [ln for ln in reversed(lns[:-9]) if re.match(r"\W*(cari|onceki) donem\W*(\d|$)", low(lines[ln][0]))]
             for ln in list(reversed(lns[-9:])) + title + top:
+                if _A_SENTENCE.search(low(lines[ln][0])) and not _PERIOD_NAME.search(lines[ln][0]):
+                    continue
                 period = periodof(lines[ln][0], end)
                 period = None if period == "iki" else period
                 if period:
@@ -1787,6 +1792,11 @@ def _join_coded(rows: list[dict], n_cols: int) -> None:
     others = sum(1 for i, h in enumerate(held) if h and not coded[i] and not (i and coded[i - 1] and len(held[i - 1]) <= 2))
     if sum(coded) < 10 or others > 0.4 * sum(coded):
         return
+    for i in reversed(range(len(rows) - 2)):  # "1.2 Gerçeğe Uygun … Finansal", "V-I-2", "Varlıklar 3,731,966 …" (VAKBN 2023Q1)
+        a, note, b = rows[i : i + 3]
+        if note["cells"] is None and note["label"].strip() and _NOTE_ONLY.fullmatch(note["label"]) and _CODED.match(a["label"]):
+            if sum(v is not None for v in a["cells"] or ()) <= 2 and b["cells"] and not _CODED.match(b["label"]):
+                del rows[i + 1]
     for i in reversed(range(len(rows) - 1)):
         a, b = rows[i], rows[i + 1]
         A, B = ({c for c, v in enumerate(r["cells"] or ()) if v is not None} for r in (a, b))

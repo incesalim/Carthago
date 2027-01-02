@@ -56,6 +56,10 @@ def apply_review(T: list[dict], x: dict, entries: list[dict]) -> list[str]:
             x.setdefault("status", {})[i] = "B"
             x.get("unread", {}).pop(i, None)
         if fingerprint(r["cells"]) != e["seen"]:
+            only_typed = "cells" in e and set(e) <= {"table", "page", "seen", "why", "cells"}
+            if only_typed and all(r["cells"].get((no, c)) == v for no, c, v in e["cells"]):
+                eye |= {(i, no, c) for no, c, _ in e["cells"]}  # the reader has come to read what was typed
+                continue
             stale.append(f"{e['table']}: reviewed with {e['seen']}, now {fingerprint(r['cells'])}")
             continue
         columns, rows = ({int(a): b for a, b in e.get(what, {}).items()} for what in ("columns", "rows"))
