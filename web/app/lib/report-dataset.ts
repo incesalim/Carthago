@@ -34,6 +34,8 @@ export type ReadReport = {
   missing: [string, string][];
   /** Rows of main statements that nearly every report has and this one lacks: [table id, row name]. Not in files before 2027-01-02. */
   lost?: [string, string][];
+  /** The same for notes whose rows are set by law: own funds, liquidity, funding, leverage. */
+  lost_rows?: [string, string][];
   /** Notes the report prints and the reader did not take: [table id, PDF page]. Not in files before 2027-01-02, like the next. */
   unread_tables?: [string, number][];
   /** Notes the bank's other reports or its peers print and nothing of which is found in this one. */
@@ -68,7 +70,7 @@ function parseReport(v: unknown): ReportStatus {
     return { bank: v.bank, period: String(v.period), kind: v.kind, state: "unread", reason: String(v.reason ?? "") };
   }
   if (!REPORT_STATES.includes(v.state as ReportState) || COUNTS.some((k) => !isCount(v[k]))
-      || !Array.isArray(v.missing) || !Array.isArray(v.doubts) || [v.lost, v.unread_tables, v.lost_tables].some((x) => x !== undefined && !Array.isArray(x))) throw new Error("Invalid report status");
+      || !Array.isArray(v.missing) || !Array.isArray(v.doubts) || [v.lost, v.lost_rows, v.unread_tables, v.lost_tables].some((x) => x !== undefined && !Array.isArray(x))) throw new Error("Invalid report status");
   return v as unknown as ReadReport;
 }
 
@@ -114,6 +116,10 @@ export function reportReasons(r: ReportStatus, tables: Record<string, string>): 
   if (r.state === "unread") return [r.reason || "no table could be read"];
   const out = r.missing.map(([t, p]) => `${tables[t] ?? t}: ${p} period not read`);
   for (const [t, name] of r.lost ?? []) out.push(`${tables[t] ?? t}: row "${name}" not read`);
+  for (const t of new Set((r.lost_rows ?? []).map(([id]) => id))) {
+    const names = (r.lost_rows ?? []).filter(([id]) => id === t).map(([, name]) => `"${name}"`);
+    out.push(`${tables[t] ?? t}: ${names.length === 1 ? `row ${names[0]}` : `${names.length} rows, such as ${names[0]},`} not read`);
+  }
   for (const [t, page] of r.unread_tables ?? []) out.push(`${tables[t] ?? t}: printed on PDF page ${page}, not read`);
   for (const [t] of r.lost_tables ?? []) out.push(`${tables[t] ?? t}: expected, not found in the report`);
   if (r.tables < 0.7 * r.usual_tables) out.push(`${r.tables} tables read, usually ${r.usual_tables}`);
@@ -122,10 +128,10 @@ export function reportReasons(r: ReportStatus, tables: Record<string, string>): 
 }
 
 /** How one table of one report was read; docs in src/audit_reports/note_table_status.py. */
-export const TABLE_STATES = ["verified", "read", "hand", "doubtful", "own", "unread", "expected"] as const;
+export const TABLE_STATES = ["verified", "read", "hand", "doubtful", "partial", "own", "unread", "expected"] as const;
 export type TableState = (typeof TABLE_STATES)[number];
-/** [table id, state, first PDF page, figures, proven, doubtful, by eye] */
-export type TableEntry = [string, TableState, number | null, number, number, number, number];
+/** [table id, state, first PDF page, figures, proven, doubtful, by eye, rows not read] */
+export type TableEntry = [string, TableState, number | null, number, number, number, number, number?];
 export type TableLists = {
   bank: string;
   /** Table id to [Turkish name, section, place in the layout]: what the bank's group usually prints and what this bank does. */

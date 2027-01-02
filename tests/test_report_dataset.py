@@ -383,7 +383,7 @@ def test_a_note_in_the_banks_own_columns_is_held(tmp_path):
     assert [(f["lost_tables"], f["unread_tables"], f["state"]) for f in got["filings"]] == [([], [], "clean")] * 3
     con = sqlite3.connect(db)
     assert con.execute("SELECT DISTINCT table_id, source_page FROM report_other_figures").fetchall() == [("form-64", 61)]
-    assert ["form-64", "own", 61, 3, 0, 0, 0] in S.table_lists(db, got)["AKBNK"]["reports"]["2025Q3 unconsolidated"]
+    assert ["form-64", "own", 61, 3, 0, 0, 0, 0] in S.table_lists(db, got)["AKBNK"]["reports"]["2025Q3 unconsolidated"]
     both = tmp_path / "both.db"
     D.merge(both, [db])
     assert sqlite3.connect(both).execute("SELECT table_id, state, source_page FROM report_tables_unread").fetchall() == [("form-64", "own columns", 61)]
@@ -400,12 +400,32 @@ def test_every_table_of_a_report_is_listed_with_its_state(tmp_path):
     reports = lists["AKBNK"]["reports"]
     state = {t[0]: t[1] for t in reports["2025Q4 unconsolidated"]}
     assert [state[t] for t in ("stmt-assets", "stmt-liabilities", "stmt-income", "stmt-cash", "form-64")] == ["doubtful", "hand", "read", "verified", "verified"]
-    assert reports["2025Q4 unconsolidated"][0][3:] == [16, 15, 1, 0]
-    assert ["form-64", "unread", 42, 0, 0, 0, 0] in reports["2025Q2 unconsolidated"]
-    assert ["form-64", "expected", 55, 0, 0, 0, 0] in reports["2025Q3 unconsolidated"]
+    assert reports["2025Q4 unconsolidated"][0][3:] == [16, 15, 1, 0, 0]
+    assert ["form-64", "unread", 42, 0, 0, 0, 0, 0] in reports["2025Q2 unconsolidated"]
+    assert ["form-64", "expected", 55, 0, 0, 0, 0, 0] in reports["2025Q3 unconsolidated"]
     at = [t[0] for t in reports["2025Q4 unconsolidated"]]
     assert at.index("form-64-onceki") == at.index("form-64") + 1
     assert lists["AKBNK"]["tables"]["form-64-onceki"][0] == "Özkaynaklar (önceki dönem)"
+
+
+def test_a_row_of_a_note_set_by_law_that_was_not_read_is_named(tmp_path, monkeypatch):
+    """TAKAS 2026Q3 had 78 of the 103 rows of its own funds, without the total, and every figure it had was proven."""
+    monkeypatch.setattr(S, "USUAL_ROW", 0.6)
+    monkeypatch.setattr(S, "BY_LAW", ("form-64",))
+    short = noted("2025Q3", NOTE)
+    for part in (short["results"][NOTE]["cells"], short["results"][NOTE]["source"]):
+        for k in [k for k in part if k[0] == 1]:
+            del part[k]
+    short["verdicts"] = {k: v for k, v in short["verdicts"].items() if k[:2] != (NOTE, 1)}
+    db = tmp_path / "d.db"
+    D.write_sqlite(db, WITH_NOTE, [noted("2025Q1", NOTE), noted("2025Q2", NOTE), short, noted("2025Q4", NOTE)])
+    got = S.status(db)
+    name = WITH_NOTE[NOTE]["rows"][1][1]
+    assert [(f["state"], f["lost"], f["lost_rows"]) for f in got["filings"]] == [("clean", [], []), ("clean", [], []), ("doubts", [], [["form-64", name]]), ("clean", [], [])]
+    entry = next(t for t in S.table_lists(db, got)["AKBNK"]["reports"]["2025Q3 unconsolidated"] if t[0] == "form-64")
+    assert entry[1] == "partial" and entry[7] == 1
+    lines = S.summary(got)
+    assert "rows of notes set by law not read: 1 in 1 reports" in lines and any(x.startswith("row of a note not read: AKBNK 2025Q3") and name in x for x in lines)
 
 
 def test_the_periods_a_bank_does_not_print_are_statements_the_status_asks_for():

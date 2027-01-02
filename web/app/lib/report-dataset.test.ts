@@ -52,6 +52,8 @@ describe("report dataset status", () => {
     expect(why({})).toEqual([]);
     expect(why({ missing: [["stmt-cash", "prior"]] })).toEqual(["Nakit akış tablosu: prior period not read"]);
     expect(why({ lost: [["stmt-cash", "2.9.Diğer (+/-)"]] })).toEqual(['Nakit akış tablosu: row "2.9.Diğer (+/-)" not read']);
+    expect(why({ lost_rows: [["stmt-cash", "a"]] })).toEqual(['Nakit akış tablosu: row "a" not read']);
+    expect(why({ lost_rows: [["stmt-cash", "a"], ["stmt-cash", "b"]] })).toEqual(['Nakit akış tablosu: 2 rows, such as "a", not read']);
     expect(why({ tables: 60 })).toEqual(["60 tables read, usually 104"]);
     expect(why({ doubtful: 3 })).toEqual(["3 doubtful figures in 1 table"]);
     expect(reportReasons(parseReportDataset(file).reports[1], {})).toEqual(["the pages are pictures"]);

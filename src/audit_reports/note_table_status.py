@@ -12,7 +12,8 @@ The state of a report, the first that fits:
     check    a main statement lacks a period the bank printed, or its TL, currency or total
              column, or a row that nearly every report has (`lost`); far fewer tables than the bank's other reports of that kind (a new
              bank's first four aside); or one figure in fifty or more is doubtful
-    doubts   some figures are doubtful, or the report prints a note that was not read
+    doubts   some figures are doubtful, or the report prints a note that was not read, or a note whose rows are set by law
+             (own funds, liquidity, funding, leverage) lacks some that nearly every report has (`lost_rows`)
     hand     nothing is doubtful, and a person's eye read or settled some of the figures
     clean    nothing is doubtful
 
@@ -22,6 +23,7 @@ The state of one table of a report:
     read      read, and some of its figures have no second witness
     hand      a person's eye read or settled some of its figures
     doubtful  some of its figures are doubtful
+    partial   rows that nearly every report has were not read from it
     own       read under the bank's own column headings, which the layout does not have
     unread    the report prints it and the reader did not take it
     expected  the bank's other reports or its peers print it, and nothing of it is found in this one
@@ -56,6 +58,7 @@ NOT_PRINTED = {
     **{("HAYATK", f"2023Q{q}"): {_INCOME, _CASH, _EQUITY, _OFF_BALANCE} for q in (1, 2)},
     ("TOMK", "2023Q3"): {_EQUITY},
 }
+BY_LAW = ("form-03", "form-15", "form-17", "form-20", "form-21", "form-22")  # notes with the same rows in every bank's report
 ROW_NOT_PRINTED: set[tuple] = set()  # (bank, period, kind, table, row no): looked up on the page, the bank left the row out
 USUAL_TABLE = 0.9  # the share of the group's reports in one quarter that hold a note, for its absence to mean something
 FEW_PEERS = 5  # reports of a group in one quarter, for a share of them to mean something
@@ -64,14 +67,13 @@ NOTE_NOT_PRINTED: set[tuple] = set()  # (bank, table): looked up, the bank never
 FIRST_YEAR = 4  # reports of a new bank that hold fewer tables than its later ones
 
 
-def _rows_lost(con: sqlite3.Connection, groups: dict[tuple, str]) -> tuple[dict, dict]:
-    """Rows of the main statements that nearly every report has and this one lacks.
+def _rows_lost(con: sqlite3.Connection, groups: dict[tuple, str], names: list[str]) -> tuple[dict, dict]:
+    """Rows of the tables `names` that nearly every report has and this one lacks.
 
     No other check sees these: a row that was never read leaves no figure to doubt, and a sum with a part missing is
     not counted against the others (ING 2025Q4 had no "II. İTFA EDİLMİŞ MALİYETİ İLE ÖLÇÜLEN FİNANSAL VARLIKLAR").
     Returns the rows lost by report, and by bank those it never has: its own layout, or a name the reader does not know.
     """
-    names = sorted({t for t, _ in STATEMENTS if t.startswith("stmt-")})
     have, of_group, of_bank = collections.defaultdict(set), collections.Counter(), collections.Counter()
     for *key, table, no in con.execute(
         " UNION ".join(  # a row the bank names and leaves empty has a label and no figures
@@ -139,7 +141,7 @@ def _tables_lost(con: sqlite3.Connection, groups: dict[tuple, str]) -> tuple[dic
 def _state(f: dict) -> str:
     if f["missing"] or f["lost"] or f["tables"] < FEW_TABLES * f["usual_tables"] or f["doubtful"] >= MOST_DOUBTFUL * max(1, f["figures"]):
         return "check"
-    if f["doubtful"] or f["unread_tables"]:
+    if f["doubtful"] or f["unread_tables"] or f["lost_rows"]:
         return "doubts"
     return "hand" if f["by_eye"] else "clean"
 
@@ -151,7 +153,7 @@ def status(database: Path) -> dict:
     for bank, period, kind, group, source, tables, other, drawn, by_eye in con.execute(f"SELECT {columns} FROM report_filings"):
         filings[bank, period, kind] = dict(
             bank=bank, period=period, kind=kind, group=group, source=source.split(":")[0], tables=tables, other_figures=other,
-            drawn_pages=drawn, by_eye=by_eye, figures=0, proven=0, read=0, doubtful=0, missing=[], lost=[], doubts=[], unread_tables=[],
+            drawn_pages=drawn, by_eye=by_eye, figures=0, proven=0, read=0, doubtful=0, missing=[], lost=[], lost_rows=[], doubts=[], unread_tables=[],
         )
     for *key, table, page in con.execute("SELECT bank_ticker, period, kind, table_id, source_page FROM report_tables_unread WHERE state = 'printed' ORDER BY 5, 4"):
         filings[tuple(key)]["unread_tables"].append([table, page])
@@ -183,13 +185,16 @@ def status(database: Path) -> dict:
         for (b, p, k), f in sorted(filings.items()) for t, n, page in f["doubts"] if t in names
     ]  # fmt: skip
     row_names = {(t, no): name for t, no, name in con.execute("SELECT table_id, row_no, label FROM report_rows")}
-    lost, never = _rows_lost(con, {key: f["group"] for key, f in filings.items()})
-    for key, rows in lost.items():
-        filings[key]["lost"] = [[t, row_names[t, no]] for t, no in rows if (*key, t, no) not in ROW_NOT_PRINTED]
-    own_layout = [dict(bank=b, table=t, row=row_names[t, no], reports=n) for (b, t, no), n in sorted(never.items())]
+    groups = {key: f["group"] for key, f in filings.items()}
+    lost, never = _rows_lost(con, groups, sorted({t for t, _ in STATEMENTS if t.startswith("stmt-")}))
+    of_notes, never_in_notes = _rows_lost(con, groups, [*BY_LAW])
+    for field, found in (("lost", lost), ("lost_rows", of_notes)):
+        for key, rows in found.items():
+            filings[key][field] = [[t, row_names[t, no]] for t, no in rows if (*key, t, no) not in ROW_NOT_PRINTED]
+    own_layout = [dict(bank=b, table=t, row=row_names[t, no], reports=n) for (b, t, no), n in sorted({**never, **never_in_notes}.items())]
     # a table of the bank's own with the same row names: the note under another name, or another note
     similar = {tuple(key): page for *key, page in con.execute("SELECT bank_ticker, period, kind, table_id, source_page FROM report_tables_unread WHERE state = 'similar'")}
-    notes_lost, notes_never = _tables_lost(con, {key: f["group"] for key, f in filings.items()})
+    notes_lost, notes_never = _tables_lost(con, groups)
     for key, f in filings.items():
         printed = {t for t, _ in f["unread_tables"]}
         f["lost_tables"] = [[t, similar.get((*key, t))] for t in notes_lost.get(key, ()) if t not in printed and (*key, t) not in TABLE_NOT_PRINTED]
@@ -220,7 +225,7 @@ def status(database: Path) -> dict:
     built, version = con.execute("SELECT max(extracted_at), max(reader_version) FROM report_filings").fetchone()
     con.close()
     every = sorted([*filings.values(), *unread], key=lambda f: (f["bank"], f["period"], f["kind"]))
-    named = {t for f in filings.values() for t, *_ in [*f["doubts"], *f["missing"], *f["lost"], *f["lost_tables"], *f["unread_tables"]]} | {x["table"] for x in never_read}
+    named = {t for f in filings.values() for t, *_ in [*f["doubts"], *f["missing"], *f["lost"], *f["lost_rows"], *f["lost_tables"], *f["unread_tables"]]} | {x["table"] for x in never_read}
     return dict(
         schema=SCHEMA, built_at=f"{built.replace(' ', 'T')}Z" if built else None, reader_version=version,
         tables={t: tables[t] for t in sorted(named) if t in tables}, filings=every, statements=statements,
@@ -231,17 +236,19 @@ def status(database: Path) -> dict:
 def table_lists(database: Path, x: dict) -> dict[str, dict]:
     """Bank → its reports with every table read, printed or expected. `x` is what `status` returned.
 
-    A report is a list of [table, state, first page, figures, figures proven, doubtful, by eye]; a table that is not
-    in the list is not in the report. `said`: the figures its text states, [item, value, year-end before, verdict, page]. `tables` names the layout of the bank's group and whatever else it holds.
+    A report is a list of [table, state, first page, figures, figures proven, doubtful, by eye, rows not read]; a table
+    that is not in the list is not in the report. `said`: the figures its text states, [item, value, year-end before, verdict, page]. `tables` names the layout of the bank's group and whatever else it holds.
     """
     con = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
     reports = collections.defaultdict(list)
+    short = collections.Counter((f["bank"], f["period"], f["kind"], t) for f in x["filings"] for t, _ in [*f.get("lost", ()), *f.get("lost_rows", ())])
     for *key, table, page, figures, proven, doubtful, by_eye in con.execute(
         "SELECT bank_ticker, period, kind, table_id, min(source_page), sum(printed_value <> 0), sum(printed_value <> 0 AND verdict = 'proven'),"
         " sum(printed_value <> 0 AND verdict = 'doubtful'), sum(evidence LIKE '%eye%') FROM report_figures GROUP BY 1, 2, 3, 4"
     ):
-        state = "doubtful" if doubtful else "hand" if by_eye else "verified" if proven == figures else "read"
-        reports[tuple(key)].append([table, state, page, figures, proven, doubtful, by_eye])
+        rows = short[*key, table]
+        state = "partial" if rows else "doubtful" if doubtful else "hand" if by_eye else "verified" if proven == figures else "read"
+        reports[tuple(key)].append([table, state, page, figures, proven, doubtful, by_eye, rows])
     own = collections.Counter()
     for *key, table, n in con.execute(
         "SELECT bank_ticker, period, kind, table_id, sum(printed_value <> 0) FROM report_other_figures WHERE table_id IS NOT NULL GROUP BY 1, 2, 3, 4"
@@ -249,9 +256,9 @@ def table_lists(database: Path, x: dict) -> dict[str, dict]:
         own[*key, table] = n
     for *key, table, state, page in con.execute("SELECT bank_ticker, period, kind, table_id, state, source_page FROM report_tables_unread WHERE state <> 'similar'"):
         mine = state == "own columns"
-        reports[tuple(key)].append([table, "own" if mine else "unread", page, own[*key, table] if mine else 0, 0, 0, 0])
+        reports[tuple(key)].append([table, "own" if mine else "unread", page, own[*key, table] if mine else 0, 0, 0, 0, 0])
     for f in x["filings"]:
-        reports[f["bank"], f["period"], f["kind"]] += [[t, "expected", page, 0, 0, 0, 0] for t, page in f.get("lost_tables", ())]
+        reports[f["bank"], f["period"], f["kind"]] += [[t, "expected", page, 0, 0, 0, 0, 0] for t, page in f.get("lost_tables", ())]
     said = collections.defaultdict(list)
     for *key, item, value, before, verdict, page in con.execute(
         "SELECT bank_ticker, period, kind, item, value, year_end_before, verdict, source_page FROM report_sentence_figures"
@@ -294,6 +301,14 @@ def summary(x: dict) -> list[str]:
             )
             if f["lost"]:
                 lines.append(f"row not read: {f['bank']} {f['period']} {f['kind']}: {'; '.join(f'{t} {name}' for t, name in f['lost'])}")
+    short = [(f, rows) for f in x["filings"] if (rows := f.get("lost_rows"))]
+    if short:
+        lines.append(f"rows of notes set by law not read: {sum(len(rows) for _, rows in short)} in {len(short)} reports")
+    for f, rows in short:
+        by_table = collections.defaultdict(list)
+        for t, name in rows:
+            by_table[t].append(name[:50])
+        lines += [f"row of a note not read: {f['bank']} {f['period']} {f['kind']} {t} {len(n)}: {'; '.join(n[:6])}" for t, n in by_table.items()]
     lines += [f"row never read: {x['bank']} {x['table']} {x['row']}, {x['reports']} reports" for x in x.get("own_layout", ())]
     for field, says in (("unread_tables", "printed and not read"), ("lost_tables", "expected and not found")):
         gone = collections.defaultdict(list)

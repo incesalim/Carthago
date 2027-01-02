@@ -16,11 +16,12 @@ const STATE: Record<TableState, { mark: string; cls: string; word: string }> = {
   read: { mark: "○", cls: "text-muted-foreground", word: "read, part of it without a second check" },
   hand: { mark: "✎", cls: "text-info", word: "completed or corrected by hand" },
   doubtful: { mark: "?", cls: "text-warning", word: "holds doubtful figures" },
+  partial: { mark: "◐", cls: "text-warning", word: "some of its rows were not read" },
   own: { mark: "◫", cls: "text-muted-foreground", word: "read under the bank's own column headings" },
   unread: { mark: "×", cls: "text-negative", word: "printed, not read" },
   expected: { mark: "!", cls: "text-negative", word: "expected, not found in the report" },
 };
-const ORDER = ["unread", "expected", "doubtful", "hand", "own", "read", "verified"] as const;
+const ORDER = ["unread", "expected", "partial", "doubtful", "hand", "own", "read", "verified"] as const;
 const MAIN = "Main statements";
 const SECTIONS: [string, string[]][] = [
   [MAIN, ["Mali tablolar", "Nazım hesaplar", "Kapsamlı gelir", "Kâr dağıtımı"]],
@@ -71,8 +72,9 @@ function Said({ entries }: { entries: SaidEntry[] }) {
   );
 }
 
-function detail([, state, page, figures, proven, doubtful]: TableEntry): string {
+function detail([, state, page, figures, proven, doubtful, , rows = 0]: TableEntry): string {
   if (state === "expected" && page !== null) return "expected; a table like it is kept as printed";
+  if (state === "partial") return `${rows} ${rows === 1 ? "row" : "rows"} not read${doubtful ? `, ${doubtful} figures doubtful` : ""}`;
   if (state === "doubtful") return `${doubtful} of ${nf(figures, 0)} figures doubtful`;
   if (state === "read") return `${nf(figures - proven, 0)} of ${nf(figures, 0)} without a second check`;
   if (state === "unread" || state === "expected") return STATE[state].word;
