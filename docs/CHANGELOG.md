@@ -12,6 +12,13 @@ BDDK gives no release hour. The weekly load ran on Friday evening (23:00 to 00:3
 run looked. `watch-bddk.yml` now asks every 15 minutes on weekdays and starts the load once the new period stands in several tables, twice, five minutes apart. Started by the web Worker's cron trigger; the
 old schedule stays as the fallback and says on Telegram when it found a release first.
 
+### 2027-01-02 — The bulletin load asks BDDK four questions at a time
+
+Nearly all of a load's time went into asking BDDK one request after another with a half-second wait: 170 requests and about 4 minutes for a month, some 3,080 and 41 to 45 minutes for a week, against 40
+seconds for the D1 push. Four connections at once (`_http.in_parallel`), each with a quarter-second pause, left BDDK's answer times unchanged. Measured from a cloud container: a month in 24 seconds,
+360 weekly requests in 44. The rows written to D1 are the same. The chart list is asked for only when a week is new. A request that still fails now stops the run before the month or week reaches D1; before,
+the table was left out and the period counted as loaded.
+
 ### 2027-01-02 — The page cache moves from Workers KV to R2, and old builds' entries expire
 
 Cache keys carry the build id and nothing removed the entries of earlier deploys: KV held 11.4 GB in 204k keys, $0.50 per GB a month, and grew with every release. The cache is now in the R2 bucket

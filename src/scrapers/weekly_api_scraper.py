@@ -31,9 +31,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Iterable, Optional
 
-import requests
 
-from src.scrapers._http import bddk_verify
+from src.scrapers._http import bddk_verify, in_parallel, worker_session
 
 
 # ---------------------------------------------------------------------------
@@ -176,10 +175,6 @@ class BDDKWeeklyAPIScraper:
     def __init__(self, db_path: Path):
         self.db_path = Path(db_path)
         self.conn: Optional[sqlite3.Connection] = None
-        self.session = requests.Session()
-        self.session.headers.update(HEADERS)
-        # BDDK serves an incomplete cert chain — trust vendored intermediate.
-        self.session.verify = bddk_verify()
         # Quick counters for summary
         self.stats = {
             "calls": 0, "empty": 0, "errors": 0,
@@ -232,7 +227,8 @@ class BDDKWeeklyAPIScraper:
     # -------------------------------------------------------------------
     # Low-level API call
     # -------------------------------------------------------------------
-    def _fetch(self, chart_id: str, tarih: str, sutun: int, taraf_weekly: str) -> dict:
+    @staticmethod
+    def fetch(chart_id: str, tarih: str, sutun: int, taraf_weekly: str) -> dict:
         """POST to BDDK with transient-error retry (exponential backoff)."""
         payload = {
             "dil": "tr",
@@ -247,7 +243,8 @@ class BDDKWeeklyAPIScraper:
         delay = 2.0
         for attempt in range(5):
             try:
-                r = self.session.post(URL, data=payload, timeout=20)
+                r = worker_session().post(URL, data=payload, headers=HEADERS,
+                                          verify=bddk_verify(), timeout=20)
                 r.raise_for_status()
                 return r.json()
             except Exception as e:
@@ -278,12 +275,48 @@ class BDDKWeeklyAPIScraper:
         """Returns number of rows written."""
         self.stats["calls"] += 1
         try:
-            data = self._fetch(chart_id, tarih, sutun, taraf_weekly)
+            data = self.fetch(chart_id, tarih, sutun, taraf_weekly)
         except Exception as e:
             self.stats["errors"] += 1
             print(f"  ERR {chart_id} sutun={sutun} taraf={taraf_weekly} @ {tarih}: {e}")
             return 0
+        return self.store(data, chart_id, category_slug, tarih, sutun, taraf_weekly)
 
+    def fetch_all(self, units: list[tuple], report_every: int = 500) -> None:
+        """Fetch and store many units, each (chart, slug, tarih, sutun, taraf).
+
+        A unit that still fails after `fetch`'s own retries is asked once more at
+        the end. What fails then too raises: a week counts as done as soon as any
+        of it is stored, so a series left out would stay out for good.
+        """
+        def fetch(chart_id, _slug, tarih, sutun, taraf):
+            try:
+                return self.fetch(chart_id, tarih, sutun, taraf)
+            except Exception as e:
+                return e
+
+        t0 = time.time()
+        for attempt in (1, 2):
+            failed = []
+            for n, (unit, data) in enumerate(zip(units, in_parallel(fetch, units)), 1):
+                self.stats["calls"] += 1
+                if isinstance(data, Exception):
+                    print(f"  ERR {unit}: {data}", flush=True)
+                    failed.append(unit)
+                else:
+                    self.store(data, *unit)
+                if n % report_every == 0:
+                    print(f"[{n:>5}/{len(units)}] {(time.time() - t0) / 60:.1f}m  "
+                          f"rows={self.stats['rows_inserted']:,}", flush=True)
+            if not failed:
+                return
+            units = failed
+        self.stats["errors"] += len(units)
+        raise RuntimeError(f"{len(units)} series could not be fetched, first: {units[0]}")
+
+    def store(self, data: dict, chart_id: str, category_slug: str, tarih: str,
+              sutun: int, taraf_weekly: str) -> int:
+        """Store one reply. Returns number of rows written."""
         # Cache raw response
         try:
             self.conn.execute(

@@ -17,6 +17,10 @@ Or for ad-hoc calls:
 from __future__ import annotations
 
 import tempfile
+import threading
+import time
+from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from pathlib import Path
 
@@ -48,3 +52,35 @@ def bddk_session() -> requests.Session:
     s = requests.Session()
     s.verify = bddk_verify()
     return s
+
+
+# A bulletin load is thousands of small requests. One at a time, each waiting
+# half a second, the weekly one took 45 minutes; four at a time BDDK answers as
+# quickly as one (0.2 s, measured 2027-01-02). The pause keeps the total under
+# about ten requests a second.
+WORKERS = 4
+PAUSE = 0.25
+_local = threading.local()
+
+
+def worker_session() -> requests.Session:
+    """This thread's own session, so a connection to BDDK is reused."""
+    if not hasattr(_local, "session"):
+        _local.session = bddk_session()
+    return _local.session
+
+
+def in_parallel(fetch: Callable, units: Iterable[tuple]) -> Iterator:
+    """`fetch(*unit)` for every unit, a few at a time; results in the units' order.
+
+    Only the fetching runs in threads. The caller stores the results in its own
+    thread, which is what SQLite wants.
+    """
+    def one(unit: tuple):
+        try:
+            return fetch(*unit)
+        finally:
+            time.sleep(PAUSE)
+
+    with ThreadPoolExecutor(WORKERS) as pool:
+        yield from pool.map(one, units)

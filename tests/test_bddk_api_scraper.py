@@ -35,7 +35,9 @@ from __future__ import annotations
 import sqlite3
 
 import pytest
+import requests
 
+from src.scrapers import _http, bddk_api_scraper
 from src.scrapers.bddk_api_scraper import BDDKAPIScraper
 
 LOANS_DDL = """
@@ -148,3 +150,21 @@ def test_sqlite_null_and_zero_are_distinguishable(scraper):
     scraper.cursor.execute("SELECT COUNT(*) FROM loans WHERE total_tl = 0")
     assert scraper.cursor.fetchone()[0] == 1
     assert sqlite3.sqlite_version_info  # the driver is real, not a stub
+
+
+def test_a_month_is_stored_whole_or_not_at_all(scraper, monkeypatch):
+    """A month that lacks a table counts as loaded, so no run would fill it."""
+    monkeypatch.setattr(_http, "PAUSE", 0)
+    monkeypatch.setattr(bddk_api_scraper.time, "sleep", lambda s: None)
+    asked = []
+
+    class Down:
+        def post(self, url, data=None, **_):
+            asked.append(data["tabloNo"])
+            raise requests.exceptions.ConnectionError("down")
+
+    monkeypatch.setattr(bddk_api_scraper, "worker_session", Down)
+    with pytest.raises(requests.exceptions.ConnectionError):
+        scraper.download_month(2026, 11, tables=[1], currencies=["TL"],
+                               bank_types=[{"code": "10001", "name": "Sektör"}])
+    assert asked == ["1"] * 3
