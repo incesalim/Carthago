@@ -232,6 +232,9 @@ def _figures_first(rows: list[dict], like: list) -> list:
     """A line without figures is no row of its own where it only starts the name of the row below it."""
     like = [list(t) for t in like]
     for q, r in enumerate(rows):
+        if q and not r["cells"] and rows[q - 1]["cells"] and rows[q - 1]["label"] == r["label"]:
+            for t in like:  # "… ihraç primleri 1.145.595" / "… ihraç primleri" / "(Geçici Madde 4 kapsamında olanlar) -" (KLNMA)
+                t[q] = 0.0
         if not r["cells"] or not q or rows[q - 1]["cells"]:
             continue
         begun = []
@@ -1417,6 +1420,7 @@ OTHER_NAMES = [
     ({"form-02"}, "1.4.YASAL YEDEK AKÇELER (-)", re.compile(r"birinci tertip yasal yedek")),
     ({"form-32", "form-32-onceki"}, "Diğer", re.compile(r"^diger krediler\b")),
     ({"form-32", "form-32-onceki"}, "İhtisas Dışı Krediler", re.compile(r"^krediler$")),
+    ({"form-03"}, "Toplam ilave çekirdek sermaye", re.compile(r"^toplam tampon orani")),
     ({"form-44"}, "Cari Dönem (Net)", re.compile(r"^\d+ \w+ 20\d\d \W*net\W*$")),
     ({"form-44"}, "Önceki Dönem (Net)", re.compile(r"^\d+ \w+ 20\d\d \W*net\W*$")),
     ({"form-52"}, "Alışlar", re.compile(r"^alislar\b")),

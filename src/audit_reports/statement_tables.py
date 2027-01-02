@@ -272,6 +272,12 @@ def _pair_rows(form: list[dict], rows: list[dict]) -> list[tuple[int, int, float
     for (a, b, _), (c, d, _) in zip(pairs, pairs[1:]):
         if c - a == d - b > 1 and all(not any(len(n) > 2 for n in rows[k]["names"]) for k in range(b + 1, d)):
             out += [(a + k, b + k, 0.5) for k in range(1, c - a)]
+    for a, f in enumerate(form):  # "25.1 Grubun Karı", "25.2 Azınlık Payları Karı" and only then "XXV. DÖNEM NET KARI" (TAKAS 2025)
+        if f["code"] and a not in {x for x, *_ in out}:
+            near = [c for x, c, _ in out if abs(x - a) <= 3]
+            free = [k for k in range(min(near) - 3, max(near) + 4) if 0 <= k < len(rows) and rows[k]["code"] == f["code"]] if near else []
+            if len(free) == 1 and free[0] not in {c for _, c, _ in out} and (s := _score(f, rows[free[0]])) >= 1.1:
+                out.append((a, free[0], s))
     closes = _CLOSES.search(form[-1]["name"])
     left = sum(not f.get("added") for f in form[pairs[-1][0] + 1 :]) if pairs else 0  # the minorities' rows stand in consolidated reports
     if closes and 1 <= left <= (3 if "hisse" in closes[0] else 1):

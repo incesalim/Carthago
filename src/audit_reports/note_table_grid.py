@@ -396,8 +396,11 @@ def _own_funds(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict
     last: dict[int, list] = {}  # the figures a line ends with
     for ln, (text, label, *_) in lines.items():
         found = [c for c in cells.get((page, ln), ()) if c[2] is not None and (_is_number(c[3]) or c[3] in DASH)]
+        if found and _letters(label or "") <= 3:  # the capture kept "a)" of "a) Sermaye koruma tamponu oranı (%) 2,50 2,50" (DUNYAK)
+            label = _TRAILING_FIGURES.sub("", text)
         rest = text[text.find(label) + len(label) :] if label and label in text else text
-        if found and _letters(rest) == 0 and not re.search(r"\b20\d\d\b", text):  # no date, no head of the page
+        dated = re.search(r"\b20\d\d\b", re.sub(r"1 Ocak 20(18|22)\b", "", text))  # "(1 Ocak 2018 ve 1 Ocak 2022 arasında uygulanmak üzere) - -"
+        if found and _letters(rest) == 0 and not dated:  # no date, no head of the page
             last[ln] = found
     ends = collections.Counter(round(c[2]) for found in last.values() for c in found)
     edges: list[float] = []
@@ -434,7 +437,30 @@ def _own_funds(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict
             k = min(near)[1]
             cells[page, k] = sorted([*cells.get((page, k), ()), *cells.pop((page, ln))], key=lambda c: (c[1] is None, c[1] or 0))
             del lines[ln]
+            above, below = (next((z for z in near if (z[1] > ln) == side), None) for side in (False, True))
+            if above and below and abs(above[0] - below[0]) <= 2 and not (cells.get((page, below[1])) if k == above[1] else cells.get((page, above[1]))):
+                # halfway between two lines: a name of two lines, its figures in the middle (KUVEYT 2026Q1)
+                (text, label, *rest), (more, name, *_) = lines[above[1]], lines.pop(below[1])
+                lines[above[1]] = (f"{text} {more}", f"{label} {name}", *rest)
+                cells[page, above[1]] = cells.pop((page, k))
     return sorted([*(b for b in blocks if b not in inside), (_UNFOUND, first, end, len(edges))], key=lambda b: b[1])
+
+
+def _own_funds_names(rows: list[dict]) -> None:
+    """One dash on the first line of a long name, both figures or the other dash on its last: one row (COLENDI, ODEA)."""
+    for i, r in enumerate(rows):
+        held = [v for v in r["cells"] or () if v is not None]
+        if len(held) != 1 or held != [0.0] or len(r["label"]) < 60:
+            continue
+        below = list(itertools.takewhile(lambda x: x["cells"] is None, rows[i + 1 : i + 3]))
+        last = rows[i + 1 + len(below)] if i + 1 + len(below) < len(rows) else None
+        if not last or not last["cells"] or not re.match(r"[a-zçğıöşü]", last["label"]):
+            continue
+        if all(a is None or b is None for a, b in zip(r["cells"], last["cells"])):
+            last["cells"] = [b if a is None else a for a, b in zip(r["cells"], last["cells"])]
+        elif sum(v is not None for v in last["cells"]) < 2:
+            continue
+        r["cells"] = None
 
 
 _NUMBERED_TITLE = re.compile(r"\s*(?:\(?[a-zçğıöşü0-9]{1,3}(?:[.\-][a-z0-9]{1,3})*\s?[.)]|\d+(?:\.\d+)+\.?)\s*\D*\w{3}", re.I)
@@ -660,8 +686,10 @@ def _label(kind: str, lns: list[int], page: int, lines: dict, words: dict, cells
 _NOTE_REFERENCE = re.compile(r"\s+[IVX]{1,5}-\(\d{1,2}\)\s*$")
 
 
-def _block_rows(page, n_cols, above, logical, lead, lines, words, cells, end):
-    """Rows of a block, the lines waiting above each group of rows, and where each column is printed."""
+def _block_rows(page, n_cols, above, logical, lead, lines, words, cells, end, longest=90):
+    """Rows of a block, the lines waiting above each group of rows, and where each column is printed.
+
+    A line above the block of `longest` letters or more is a sentence, not the beginning of the first row's name."""
     rows: list[dict] = []
     spans = collections.defaultdict(lambda: collections.defaultdict(list))
     waiting: list[tuple[int, bool]] = []
@@ -672,7 +700,7 @@ def _block_rows(page, n_cols, above, logical, lead, lines, words, cells, end):
         text = lines[ln][0].strip()
         if re.fullmatch(r"\d{1,2}(\.\d{1,2})+\.?", text):
             continue  # the code of the row, halfway between the two lines of its name (EMLAK 2022Q1)
-        if _letters(text) <= 3 or re.search(r"\d|[:.]$", text) or len(text) >= 90:
+        if _letters(text) <= 3 or re.search(r"\d|[:.]$", text) or len(text) >= longest:
             break
         if headerlike(words.get(ln, [])) and not _HALF.search(low(text)):  # "Kısa Vadeli Krediler ve" goes on below (ALNTF)
             break
@@ -1492,9 +1520,11 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
             logical = _logical_rows(lines, words, block, first, last, y)
             lead = _numbered_heading_lines(logical, lines, words)
             rows, spans, heading_lines = _block_rows(
-                page, n_cols, above, logical, lead, lines, words, cells, end
+                page, n_cols, above, logical, lead, lines, words, cells, end, 160 if page in own_funds else 90
             )
             _join_split_columns(rows, spans)
+            if block == _UNFOUND and page in own_funds:
+                _own_funds_names(rows)
             headers = _headers(heading_lines, spans, lines, words, first, end)
             if keys:
                 _apply_key(headers, keys, end)
