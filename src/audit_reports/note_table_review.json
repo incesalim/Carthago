@@ -236,6 +236,12 @@
  "KUVEYT_2026Q1_c": [
   {"table": "form-21", "page": 46, "seen": [66, 10473751861.09], "why": "read right; the bank typed \"Cari Dönem\" over the table of 31 December 2025: its ratio is the %135,09 listed above it", "as_printed": true}
  ],
+ "QNBFB_2020Q1_c": [
+  {"table": "form-33-onceki", "page": 58, "seen": [0, 0], "why": "the prior period's figures are printed one line too high: 907.293 beside \"Önceki Dönem\", 1.524.953 beside the first stage", "cells": [[102, 1, 907293], [102, 2, 0], [103, 1, 0], [103, 2, 1524953]]}
+ ],
+ "QNBFB_2020Q1_u": [
+  {"table": "form-33-onceki", "page": 58, "seen": [0, 0], "why": "the prior period's figures are printed one line too high: 907.293 beside \"Önceki Dönem\", 1.524.953 beside the first stage", "cells": [[102, 1, 907293], [102, 2, 0], [103, 1, 0], [103, 2, 1524953]]}
+ ],
  "TAKAS_2021Q3_u": [
   {"table": "stmt-equity", "page": 17, "seen": [32, 19725938.0], "why": "these rows have a dash under the total and nothing in the other columns", "cells": [[36, 17, 0], [37, 17, 0], [40, 17, 0], [41, 17, 0], [42, 17, 0], [43, 17, 0], [44, 17, 0]]},
   {"table": "stmt-cash", "page": 19, "seen": [60, 161459461.0], "why": "the bank still prints \"Alım Satım Amaçlı\" as row 1.2.1, so the numbers of the next six rows are one higher than in the form", "rows": {"21": null, "22": 21, "23": 22, "24": 23, "25": 24, "26": 25, "27": 26}, "as_printed": true}

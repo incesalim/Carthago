@@ -561,6 +561,7 @@ _ONLY_A_PERIOD = re.compile(r"\W*(?:(?:cari|onceki) donem(?: sonu)?|\d\d? [a-z]+
 
 _FIRST_STAGE, _SECOND_STAGE = re.compile(r"^\W*12 aylik beklenen zarar"), re.compile(r"^\W*kredi riskinde onemli artis")
 _STAGE_GOES_ON = re.compile(r"^\W*(karsilik|karsilig|\(?\s*(birinci|1)\W*asama)")
+_PERIODS_ALONE = re.compile(r"\W*(?:\d\W+)?(?:(?:cari|onceki) donem\W*)+")
 _OVER_STAGES = re.compile(r"standart|yakin|nitelikli|izlemedeki|^\W*krediler|beklenen zarar|cari donem|onceki donem|^\W*\d\d? \w+ 20\d\d")
 
 
@@ -647,7 +648,7 @@ def _by_stage(lines: dict, words: dict, page: int, cells: dict, blocks: list[tup
         for row, x, name in zip(rows, at, names):
             ln = row[0]
             cells[page, ln] = [(k, *c[1:]) for k, c in sorted(x.items())]
-            lines[ln] = (" ".join([name, *(w[2] for r in row for w in words.get(r, ()) if _FIGURE_OR_DASH.fullmatch(w[2]))]), name, number, None)
+            lines[ln] = (" ".join([name, *(w[2] for r in row for w in words.get(r, ()) if _FIGURE_OR_DASH.fullmatch(w[2]) and w[0] >= columns[0][0] - 1)]), name, number, None)
             words[ln] = [w for r in row for w in words.get(r, ())]
             for other in row[1:]:
                 lines[other] = ("", "", None, None)
@@ -655,6 +656,10 @@ def _by_stage(lines: dict, words: dict, page: int, cells: dict, blocks: list[tup
                 gone.append(other)
         blocks.append((number, first, last, n_cols))
         staged[number] = periodof(" ".join(lines[ln][0] for ln in over), filed)
+        if n_cols == 2 and staged[number] not in ("cari", "onceki"):  # the last rows of the loans under "Önceki Dönem:" (ENPARA)
+            before = (low(lines[ln][0]) for ln in reversed(order) if ln < first)
+            said = next((text for text in before if _PERIODS_ALONE.fullmatch(text) or _OF_A_NOTE.search(text)), "")
+            staged[number] = "onceki" if "onceki" in said and "cari" not in said else None
     for ln in gone:
         del lines[ln]
         words.pop(ln, None)
@@ -669,6 +674,8 @@ def _stage_columns(headers: dict, n_cols: int, period: str | None) -> None:
         names = [f"{p} {c}" for p in periods for c in classes] if n_cols == 4 else classes
         head["cols"] = {k: attrs(name) | {"class": name} for k, name in enumerate(names)}  # a column of dashes stays a column (TAKAS)
         head["period"] = None if n_cols == 4 else period if period in ("cari", "onceki") else "cari"
+        if "nitelikli" not in low(head["text"]):  # named once over both periods (QNBFB)
+            head["text"] = f"{' '.join(classes)} {head['text']}"
 
 
 def _row_before_title(lines: dict, page: int, cells: dict, blocks: list[tuple]) -> list[tuple]:
@@ -2052,6 +2059,8 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
             context = " ".join(lines[ln][0] for ln in above)
             if len(above) < 3 and done < min(lines):
                 context = f"{tail} {context}"
+            if block in staged and "nitelikli" not in low(context):
+                context = f"{headers[min(headers)]['text']} {context}"
             if any(r["cells"] for r in rows):
                 titled = any(OUT.match(lines[ln][0]) or headerlike(words.get(ln, [])) for ln in above)
                 grids.append(

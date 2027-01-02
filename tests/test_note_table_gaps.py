@@ -642,7 +642,7 @@ def test_the_period_and_the_sum_printed_over_the_first_two_stages():
         lines, words, cells, _ = _page([(1.0, over, {}, None), *OVER_THE_STAGES[1:], *rows[1:]])
         said = list(G._by_stage(lines, words, 1, cells, [], (2025, 12))[1].values())
         assert said == [period]
-    heads = {1: dict(cols={}, period=None)}
+    heads = {1: dict(cols={}, period=None, text="")}
     G._stage_columns(heads, 2, "onceki")
     assert heads[1]["period"] == "onceki" and [c["class"] for c in heads[1]["cols"].values()] == ["Standart Nitelikli Krediler", "Yakın İzlemedeki Krediler"]
     G._stage_columns(heads, 2, None)
@@ -674,3 +674,23 @@ def test_participation_banks_receive_profit_shares_from_their_associates():
     assert titled("İştirak ve bağlı ortaklıklardan alınan kâr paylarına ilişkin bilgiler:")
     assert titled("d) İştirak ve Bağlı Ortaklıklardan Alınan Kar Payları")
     assert not titled("3. Temettü gelirlerine ilişkin açıklamalar") and not titled("Bankalardan alınan kâr payları")
+
+
+def test_the_period_of_two_columns_is_the_last_one_named_above():
+    """ENPARA: the rows end the loans of "Önceki Dönem:"; ATBANK: a title stands between the two; ALNTF: "3. Önceki dönem(*)"; QNBFB: the classes once."""
+    rows, classes = [(10.0, STAGES[0], {0: 11.0, 1: "-"}, None), (20.0, STAGES[1], {0: "-", 1: 21.0}, None)], (5.0, "Standart Nitelikli Krediler Yakın İzlemedeki Krediler", {}, None)
+    loans = [(1.0, "Önceki Dönem:", {}, None), (2.0, "Diğer", {0: 5.0, 1: 6.0}, None), (3.0, "Toplam", {0: 5.0, 1: 6.0}, None)]
+
+    def periods(*page):
+        lines, words, cells, _ = _page(list(page))
+        return [*G._by_stage(lines, words, 1, cells, [], END)[1].values()]
+
+    assert periods(*loans, classes, *rows) == ["onceki"]
+    assert periods((0.5, "Cari Dönem Önceki Dönem", {}, None), *loans[1:], classes, *rows) == [None]
+    assert periods(*loans, (4.0, "yeniden yapılandırılan kredilere ilişkin bilgiler", {}, None), classes, *rows) == [None]
+    assert periods((4.0, "3. Önceki dönem(*)", {}, None), classes, *rows) == ["onceki"]
+    again = [(at + 30, *row) for at, *row in rows]
+    assert periods(classes, (6.0, "Cari Dönem", {}, None), *rows, (25.0, "Önceki Dönem", {}, None), *again) == ["cari", "onceki"]
+    heads = {1: dict(cols={}, period=None, text="Önceki Dönem")}
+    G._stage_columns(heads, 2, "onceki")
+    assert N._is_titled("form-33-onceki", "", [], heads[1]["text"])
