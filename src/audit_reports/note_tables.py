@@ -34,7 +34,7 @@ from src.audit_reports.note_table_grid import load_grids, subject_of, weights_so
 from src.audit_reports.note_table_headers import MON, attrs, bare, low, sim, toks
 from src.audit_reports.statement_tables import read_statements
 
-READER_VERSION = "note-tables-17"
+READER_VERSION = "note-tables-18"
 CATALOGUE = Path(__file__).with_name("note_table_catalogue.json")
 _BOTH = ("cari", "onceki")
 PARTICIPATION_BANKS = frozenset("ALBRK KUVEYT TFKB ZIRAATK VAKIFK EMLAK HAYATK TOMK DUNYAK ADILK".split())
@@ -87,6 +87,7 @@ _NOT_IT = (
     (re.compile(r"\bmerkez (bankasi|bnk)$|\btcmb$"), re.compile(r"(merkez (bankasi|bnk)|tcmb)\b.*\bbankalar$")),
     (re.compile(r"^gayrimenkul ipotegi"), re.compile(r"\b(ikamet|ticari) amacli\b")),
     (re.compile(r"\b(ikamet|ticari) amacli gayrimenkul"), re.compile(r"^(?!.*\b(ikamet|ticari) amacli\b).*gayrimenkul ipotegi")),
+    (re.compile(r"^gercege uygun deger farki|^turev finansal (varlik|yukumluluk)l[ae]r$"), re.compile(r"^turev finansal (varlik|yukumluluk)l[ae]r[iı]n gercege uygun")),
     (re.compile(r"guvence hizmet|denetim disi diger"), re.compile(r"guvence hizmet.*\bve\b.*denetim disi")),
 )
 
@@ -119,8 +120,14 @@ def _sides(name: str) -> tuple[tuple[bool, bool], ...]:
     return tuple((bool(one.search(text)), bool(other.search(text))) for one, other, _ in _SIDES)
 
 
+_LETTERS_IN = re.compile(r"\W*(?:(tp|tl|turk lirasi)|(yp|yabanci para)) teminat mektup")
+
+
 def _alike(name: str, printed: str) -> float:
     """How alike the name of a form row and a printed name are, 0 to 1."""
+    if letters := _LETTERS_IN.match(low(name)):  # "Avans teminat mektupları" are in neither currency (ALNTF)
+        same = _LETTERS_IN.match(low(printed))
+        return 1.0 if same and bool(same[1]) == bool(letters[1]) else 0.0
     s = sim(name, printed)
     if s < 0.94:
         own, short = bare(name), bare(printed)
@@ -284,6 +291,7 @@ def idf(T):
 def hscore(B, text, W):
     """Share of the catalogue heading found in the text printed above a table."""
     H = toks(" ".join(B["heading"]))
+    text = re.sub(r"\bKKR\b", "KKR karşı taraf kredi riski", text)  # "… Risk Ağırlıklarına Göre KKR" (TFKB)
     X = toks(re.sub(r"\b([Gg]ayr[iı]) ([Nn]akd)", r"\1\2", text))  # one word in the form, two in many reports (ANADOLU)
     z = sum(W[t] for t in H)
     return sum(W[t] for t in H if t in X) / z if z else 0
@@ -939,14 +947,17 @@ def _by_number(form: list, rows: list[dict], pairs: list[tuple[int, int]], ancho
 
     Five rows whose names are beyond doubt must carry rising numbers; between two of them that are as many numbers
     apart as form rows, each number is that form row's. Rows only some banks print (`added`) count
-    where they are found, or where the numbers only then fit.
+    where they are found, or where the numbers only then fit and the name is not another's.
     """
     if added:
         found = {a for a, _ in pairs} | {a for _, a in anchors}
         kept = [a for a, (no, _) in enumerate(form) if a in found or no not in added]
         place = {a: k for k, a in enumerate(kept)}
         short = _by_number([form[a] for a in kept], rows, [(place[a], b) for a, b in pairs], tuple((n, place[a]) for n, a in anchors))
-        return max(_by_number(form, rows, pairs, anchors), [(kept[k], b) for k, b in short], key=len)
+        whole = _by_number(form, rows, pairs, anchors)
+        fit = lambda a, b: max(_alike(form[a][1], re.sub(r"^\W*\d+\s+", "", v)) for v in rows[b]["variants"])  # noqa: E731
+        own = all(fit(a, b) >= max(fit(k, b) for k in range(len(form))) for a, b in whole if form[a][0] in added and a not in found)
+        return max(whole if own else [], [(kept[k], b) for k, b in short], key=len)
     sure = {(rows[b]["number"], a) for a, b in pairs if rows[b].get("number") and rows[b]["cells"] and max(_alike(form[a][1], re.sub(r"^\W*\d+\s+", "", v)) for v in rows[b]["variants"]) >= 0.9}
     sure = sorted(sure | set(anchors))
     if len(sure) < 5 or any(n == m or a >= c for (n, a), (m, c) in zip(sure, sure[1:])):

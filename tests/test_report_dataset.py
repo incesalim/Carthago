@@ -183,6 +183,16 @@ def test_figures_that_repeat_the_report_of_the_year_before_were_read_from_its_co
     sound = filing(B, result())
     assert D.read_from_the_prior_column([B], [before, now]) == {1: {0}}
     assert not D.read_from_the_prior_column([B], [before, sound])
+    # one page of the two (ISCTR 2021Q3): the table as a whole does not repeat the earlier report, that page does
+    rows = [*FIGURES, *([n * 100 + 7, n * 90 + 3, n * 80 + 1, n * 70 + 9] for n in range(4, 12))]
+    long = table() | {"rows": [(n, f"Satır {n}") for n in range(12)], "row_periods": [None] * 12}
+    before = filing(long, result([[row[2], row[3], 7, 7] for row in rows])) | {"period": "2025Q4"}
+    now = filing(long, result([row if n > 3 else [row[2], row[3], row[0], row[1]] for n, row in enumerate(rows)]))
+    now["results"][0]["source"] = {k: (1 if k[0] < 4 else 2, k[0]) for k in now["results"][0]["cells"]}
+    sound = filing(long, result(rows)) | {"period": "2026Q2"}
+    assert not D.read_from_the_prior_column([long], [before, now], pages := {}) and pages[1] == {(0, 1)}
+    assert not D.read_from_the_prior_column([long], [now, sound], pages := {})  # no year-end at hand: the next quarter prints it too
+    assert pages == {0: {(0, 1)}, 1: set()}
     r = result()
     printed = {(0, *k): v for k, v in V.print_check(V.page_reader(pdf_of), B, r, END).items()}
     judged = V.judge([B], {0: r}, {"links": []}, printed, {0: "A"}, {}, {0})

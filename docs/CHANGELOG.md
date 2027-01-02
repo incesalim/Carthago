@@ -81,6 +81,20 @@ The check for missing notes asks a bank's other reports, so a note that was read
 - Also: the equity table of `VAKBN` 2021Q2, which the second publish had lost; notes that end in "Bulunmamaktadır" on the line of their title (23); 17 one-row notes and 6 liquidity and funding tables typed from the page.
 - Output version `note-tables-17` (`note-tables-16` without this and the photographs).
 
+### 2027-01-02 — Statement and footnote dataset: periods exchanged on one page, and one bank at a time
+
+Some 130 more reports of all banks were read before and after the changes, and every figure that went away or changed was looked up on its page.
+
+- **Own funds with their two periods exchanged** on the pages that name no period (`_own_funds_columns`): `KUVEYT` 2021Q1, `ISCTR` 2021Q3 and `TSKB` 2022Q2 among the reports tried. The order of the columns was guessed from
+  which one had more figures; now the page's own order stays.
+- **A check for it in every report**: a page whose current figures are those of the last year-end, or what the bank's other reports of the year print as the year before, is named in the log of a run
+  ("periods exchanged?"; `read_from_the_prior_column`, until now only for a table as a whole).
+- **One bank can be read again alone**: `build-report-dataset.yml` with `bank` and `publish` puts the named banks in their place in the dataset (`note_table_dataset.replace_banks`) and leaves the others as they
+  are, in minutes. It refuses when a report held before was not read this time, or when the layout lost a row. The `trial/` copies are gone. All banks are read in sixteen parts instead of eight.
+- Also: rows lost beside a name of several lines (`ALNTF` 2020Q2), a total printed under "1 2 3 … 16" (`DUNYAK` 2021Q4), a row number beside the middle of its name (`_number_in_front`, `DUNYAK` 2023Q2), guarantee letters of one
+  currency taken for all of them (`ALNTF`), half of the derivatives in the row of all (`ISCTR`, `ING`), "KKR" spelled out in a title (`TFKB` 2025Q4), and rows added later that took figures of another (`ICBCT` 2023Q4).
+- Output version `note-tables-18`.
+
 ### 2027-01-02 — /ownership rebuilt
 
 - The force-directed network is replaced by an area chart of who owns the banks (width = share of assets, height = stake), the largest owners and their countries, a register that opens to all shareholders and

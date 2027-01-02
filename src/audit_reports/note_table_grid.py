@@ -475,6 +475,7 @@ def _between_rules(lines: dict, words: dict, cells: dict, page: int, y: dict[int
             figures = [w for w in figures if w[1] > head]
         if not name or not figures or max(w[1] for w in name) > figures[0][0]:  # words over the figures: a head of the table
             continue
+        name = _number_in_front(name)
         joined[k] = last, figures
         if len(inside) == 1:
             continue
@@ -489,6 +490,16 @@ def _between_rules(lines: dict, words: dict, cells: dict, page: int, y: dict[int
             del lines[ln], words[ln]
             cells.pop((page, ln), None)
     return [_with_its_rows(lines, cells, page, joined, b) for b in blocks]
+
+
+def _number_in_front(name: list[tuple]) -> list[tuple]:
+    """"IX." beside the middle of a name of two lines goes before it, and the number of its note ("5-II-5") after it (DUNYAK)."""
+    first, last = min(name, key=lambda w: w[0]), max(name, key=lambda w: w[1])
+    if all(first[1] <= w[0] for w in name if w is not first):
+        name = [first, *(w for w in name if w is not first)]
+    if re.fullmatch(r"[\dIVX][\dIVX.()-]*", last[2]) and all(w[1] + 10 < last[0] for w in name if w is not last):
+        name = [*(w for w in name if w is not last), last]
+    return name
 
 
 def _one_cell(inside: list[int], held: list[int], y: dict[int, float], top: float, foot: float) -> list[int]:
@@ -941,7 +952,9 @@ def _unseen(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict[in
 
     def under(ln: int, above: int) -> bool:
         a, b = tails[above], tails[ln]
-        if len(a) != len(b) or y[ln] - y[above] > 45 or any(k not in lines or lines[k][2] is not None or NUMBERED_TITLE.match(lines[k][0]) for k in range(above + 1, ln)):
+        # a line that stands in `y` alone went into its row (`_between_rules`)
+        apart = (lines[k][2] is not None or NUMBERED_TITLE.match(lines[k][0]) if k in lines else k not in y for k in range(above + 1, ln))
+        if len(a) != len(b) or y[ln] - y[above] > 45 or any(apart):
             return False
         return all(
             abs(p[2] - q[2]) <= 4 or abs(p[1] + p[2] - q[1] - q[2]) <= 8 or (p[3] in DASH or q[3] in DASH) and p[2] >= q[1] - 3 and p[1] <= q[2] + 3
@@ -1653,6 +1666,12 @@ def _join_repeated_halves(rows: list[dict], n_cols: int) -> None:
 _NUMBERS_BESIDE = re.compile(r"(?:\d{1,2}\s+){4,}(?=[^\W\d_]{2})")
 
 
+def _without_numbers(label: str) -> str:
+    """The name alone; "1 2 3 … 16 TP YP Toplam" stays whole, the heads of numbered columns (DUNYAK 2021Q4, risks by region)."""
+    name = _NUMBERS_BESIDE.sub("", label)
+    return label if name != label and re.fullmatch(r"(?:\W|\b(?:tp|yp|toplam)\b)+", low(name)) else name
+
+
 def _join_first_lines(rows: list[dict]) -> None:
     """One column stands a few points higher than the others, and its dash on the first line of a name of two lines (FIBA
     2025Q2, risk weights): "9 İkamet amaçlı gayrimenkul ipoteği ile --" over "teminatlandırılan alacaklar -- … 39.058 … 48.427".
@@ -1988,9 +2007,10 @@ def _own_funds_columns(grids: list[dict]) -> None:
         for g, mine in zip(run, said):
             count = collections.Counter(j for r in g["rows"] if r["cells"] for j, v in enumerate(r["cells"]) if v is not None)
             filled = collections.Counter(j for r in g["rows"] if r["cells"] for j, v in enumerate(r["cells"]) if v)  # the other one is all dashes
-            first = sorted(sorted(count, key=lambda j: (-filled[j], -count[j], j))[:width])
-            placed.append([*first, *(j for j in sorted(count) if j not in first)])
             again = any("bankanin tasfiyesi halinde" in low(r["label"]) for r in g["rows"][:6])
+            # no period said yet: the page goes on with the columns of the one before, in their order (KUVEYT 2021Q1)
+            first = sorted(sorted(count, key=lambda j: (-filled[j], -count[j], j))[:width]) if both or mine or now or again else sorted(count)
+            placed.append([*first, *(j for j in sorted(count) if j not in first)])
             if both:
                 now = both
             elif mine:
@@ -2245,7 +2265,7 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
             if block in staged:
                 _stage_columns(headers, n_cols, staged[block])
             for r in rows:  # "10 11 12 … 19 Tahsili gecikmiş alacaklar": the numbers of ten rows on the line of one (FIBA 2024Q2)
-                r["label"] = _NUMBERS_BESIDE.sub("", r["label"])
+                r["label"] = _without_numbers(r["label"])
             _join_number_lines(rows)
             _join_first_lines(rows)
             _join_coded(rows, n_cols)

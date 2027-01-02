@@ -52,7 +52,7 @@ sum of what the reader had found; if that changes, it lapses and the log of the 
 Give a bank's year-end and its later reports in one run, they confirm each
 other. A filing takes about 16 CPU-seconds. `--keep` lets a stopped run continue.
 
-In Actions the banks are read in eight parts on eight machines (`--shard 2/8`; a bank
+In Actions the banks are read in sixteen parts on as many machines (`--shard 2/16`; a bank
 is never split). Each part goes to R2 `parts/`, then `publish_note_dataset.py merge`
 makes one dataset of them, compares it with the one it replaces
 (`note_table_changes.py`: figures no longer read, read for the first time or
@@ -195,7 +195,9 @@ are learned from the solo year-end reports of at least four banks and kept only
 if they hold in the other reports; `--learn` repeats this.
 
 A table whose current figures repeat the bank's earlier report for the comparative date was read
-from the prior-period column and is `doubtful` (`stale`), although every total holds in either column.
+from the prior-period column and is `doubtful` (`stale`), although every total holds in either column. The same is asked of
+every page alone, and against the bank's other reports of the year, which print the same year-end: the log of a run names
+those pages ("periods exchanged?"). On a second page without a heading this is the only sign.
 
 ## The state of a report
 
