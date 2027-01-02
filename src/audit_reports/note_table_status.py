@@ -63,7 +63,19 @@ NOT_PRINTED = {
 ROW_NOT_PRINTED: set[tuple] = set()  # (bank, period, kind, table, row no): looked up on the page, the bank left the row out
 USUAL_TABLE = 0.9  # the share of the group's reports in one quarter that hold a note, for its absence to mean something
 FEW_PEERS = 5  # reports of a group in one quarter, for a share of them to mean something
-TABLE_NOT_PRINTED: set[tuple] = set()  # (bank, period, kind, table): looked up in the report, this one leaves the note out
+_LEFT_OUT = {  # bank, tables: reports that were looked through and do not print them
+    ("AKTIF", "form-17 form-18"): "2021Q1c 2021Q1u 2021Q2c 2021Q2u 2021Q3c 2021Q3u 2021Q4c 2021Q4u",  # the liquidity ratio of this period only
+    ("DUNYAK", "form-86"): "2024Q2u 2024Q3u 2024Q4u",  # the risk group's loans of this period only
+    ("ISCTR", "form-42-onceki"): "2021Q1u 2021Q3u 2022Q3c 2022Q3u 2023Q3c 2023Q3u 2024Q3c 2024Q3u 2025Q1c 2025Q1u 2025Q3c 2025Q3u",
+    ("KUVEYT", "form-24-onceki"): "2022Q2c 2023Q2u 2024Q2c 2024Q2u",
+    ("TAKAS", "form-80"): "2023Q1u 2024Q3u 2025Q1u 2025Q3u",
+}
+TABLE_NOT_PRINTED = {
+    (bank, x[:6], {"c": "consolidated", "u": "unconsolidated"}[x[6]], table)
+    for (bank, tables), reports in _LEFT_OUT.items()
+    for table in tables.split()
+    for x in reports.split()
+}
 NOTE_NOT_PRINTED: set[tuple] = set()  # (bank, table): looked up, the bank never prints the note
 FIRST_YEAR = 4  # reports of a new bank that hold fewer tables than its later ones
 

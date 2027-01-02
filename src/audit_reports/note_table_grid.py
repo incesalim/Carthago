@@ -1503,6 +1503,25 @@ def _own_funds_columns(grids: list[dict]) -> None:
             g["n_cols"] = n_cols
 
 
+_ONE_PERIOD = re.compile(r"(cari|onceki) donem( sonu)?\W*(\d{1,2}[ ./]+\w+[ ./]+20\d\d)?\W*")
+
+
+def _period_of_its_own(rows: list[dict], headers: dict[int, dict]) -> None:
+    """ "Cari Dönem (31.12.2023)" heads the first row: dates in the lines above it belong to another table.
+
+    KLNMA prints the days of its highest and lowest liquidity ratio right over the table of that ratio.
+    """
+    h = min(headers, default=None)
+    first = next((k for k, r in enumerate(rows) if r["cells"]), 0)
+    named = [m[1] for r in rows[:first] if (m := _ONE_PERIOD.fullmatch(low(r["label"]).strip()))]
+    if h is None or len(named) != 1 or headers[h]["period"]:
+        return
+    said = {c["period"] for c in headers[h]["cols"].values()}
+    if len(said) == 1 and said <= {"cari", "onceki"} - {named[0]}:
+        cols = {j: dict(c, period=None) for j, c in headers[h]["cols"].items()}
+        headers[h] = {**headers[h], "cols": cols, "period": named[0]}
+
+
 def _heading_of_the_twin(grids: list[dict]) -> None:
     """A table whose heading was lost takes that of its prior-period copy, printed right after it with the same columns
     and rows.
@@ -1693,6 +1712,7 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
                 x["period"] for h in headers.values() for x in (h, *h["cols"].values())
             ):
                 headers[min(headers)]["period"] = "onceki"
+            _period_of_its_own(rows, headers)
             context = " ".join(lines[ln][0] for ln in above)
             if len(above) < 3 and done < min(lines):
                 context = f"{tail} {context}"

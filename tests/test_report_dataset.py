@@ -61,6 +61,15 @@ def test_rows_moved_by_hand_take_their_names_and_a_named_row_is_no_longer_the_ba
     assert (1, 3) not in got["cells"] and [e["label"] for e in got["extra"]] == ["Baska"]
 
 
+def test_a_table_printed_as_a_picture_is_typed_whole_with_the_rows_the_form_lacks():
+    x = dict(results={}, printed={}, unread={0: ("printed", 66, 1.0)})
+    entry = {"table": "t", "page": 66, "seen": [0, 0], "cells": [[0, 1, 844496], [0, 2, 0]], "own": [[0, "Diğer", {"1": -1322, "2": -388}]]}
+    assert R.apply_review([table()], x, [entry]) == []
+    got = x["results"][0]
+    assert got["cells"] == {(0, 1): 844496, (0, 2): 0} and got["source"][0, 1][0] == 66 and not x["unread"]
+    assert [(e["label"], e["values"], e["after"]) for e in got["extra"]] == [("Diğer", {1: -1322, 2: -388}, 0)]
+
+
 def test_a_correction_lapses_when_the_reader_finds_something_else():
     other = result([[1, *FIGURES[0][1:]], *FIGURES[1:]])
     x, lapsed = reviewed({"as_printed": True}, other)

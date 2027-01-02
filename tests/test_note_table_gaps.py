@@ -16,7 +16,7 @@ from src.audit_reports import note_table_grid as G
 from src.audit_reports import note_table_validator as V
 from src.audit_reports import note_tables as N
 from src.audit_reports.note_table_gaps import fill_gaps
-from src.audit_reports.note_table_headers import mended, unglued, years_before
+from src.audit_reports.note_table_headers import dated_alone, mended, periodof, unglued, years_before
 
 
 NAMES = ["Yurt içi", "Avrupa Birliği", "1 yıldan az", "Toplam"]
@@ -286,6 +286,71 @@ def test_the_same_table_of_the_year_before_is_the_prior_one():
     lines = {1: "Cari Dönem Sonu: 31 Aralık 2023", 9: "Cari Dönem Sonu: 31 Aralık 2022"}
     assert years_before(lines) == {9}
     assert years_before({9: lines[9]}) == set()  # alone, the year may be the bank's slip
+
+
+def test_the_current_table_may_stand_on_the_page_above():
+    """ODEA 2021Q1: both sheets of the liquidity ratio are headed "Cari Dönem"; DENIZ 2024Q4 prints the numbers of its columns behind it."""
+    above, prior = {5: "Cari Dönem- 31 Mart 2021"}, {5: "Cari Dönem- 31 Aralık 2020"}
+    assert years_before(prior, above) == {5} and years_before(prior, {}) == set() and years_before(above, prior) == set()
+    numbers = " ".join(map(str, range(1, 18)))
+    assert years_before({6: f"Cari Dönem: 31 Aralık 2023 {numbers} TL YP Toplam"}, {6: f"Cari Dönem: 31 Aralık 2024 {numbers} TL YP Toplam"}) == {6}
+    assert years_before({6: "Cari dönemde 31 Aralık 2023 tarihli genel kurul kararı ile sermaye artırılmıştır"}, {6: "Cari Dönem: 31 Aralık 2024"}) == set()
+
+
+def test_a_day_alone_over_a_table_is_its_period():
+    """ODEA 2021Q4, credit risk by sector: "31 Aralık 2021" over one page and "31 Aralık 2020" over the next."""
+    now, before = {5: "31 Aralık 2021", 6: "Risk Profili"}, {5: "31 Aralık 2020", 6: "Risk Profili"}
+    assert dated_alone(before, now, END_2021) == {5: "onceki"} and dated_alone(now, {}, END_2021) == {5: "cari"}
+    assert dated_alone(before, {}, END_2021) == {}  # a page header with the wrong year is the bank's slip
+    assert dated_alone({1: "31 Aralık 2020 tarihinde sona eren yıl"}, now, END_2021) == {}
+
+
+END_2021 = (2021, 12)
+
+
+def test_the_line_over_the_first_row_says_the_period_not_the_dates_of_the_table_above():
+    """KLNMA 2023Q4: the days of the highest and lowest ratio of 2022 stand right over "Cari Dönem (31.12.2023)"."""
+    def heads(period=None):
+        return {1: dict(period=period, text="", cols={j: dict(period="onceki", text="18.11.2022") for j in range(4)})}
+
+    def rows(name):
+        return [dict(label=name, cells=None), dict(label="Nakit çıkışları", cells=None), dict(label="Mevduat", cells=[1.0, 2.0, 3.0, 4.0])]
+
+    H = heads()
+    G._period_of_its_own(rows("Cari Dönem (31.12.2023)"), H)
+    assert H[1]["period"] == "cari" and {c["period"] for c in H[1]["cols"].values()} == {None}
+    for name, headers in (("Cari Dönem ve Önceki Dönem", heads()), ("Cari Dönem (31.12.2023)", heads("onceki"))):
+        before = {**headers[1]}
+        G._period_of_its_own(rows(name), headers)
+        assert headers[1] == before
+
+
+def test_a_date_with_the_month_in_three_letters():
+    assert periodof("31.Ara.24", (2025, 3)) == "onceki" and periodof("31.Mar.25", (2025, 3)) == "cari"
+
+
+def test_a_risk_weight_is_no_remaining_maturity():
+    """HSBC 2021Q2: five of the nine risk weights of one table were taken for the five maturities of another."""
+    names = ["Merkezi yönetimler", "Bankalar", "Kurumsal", "Perakende", "Toplam"]
+    maturities = table(["1 ay", "1-3 ay", "3-6 ay", "6-12 ay", "1 yıl üzeri"], names, "Kalan vadelerine göre dağılım")
+    rows = [(n, [0.0, 0.0, 25766.0 + k, 91766.0, 72098.0]) for k, n in enumerate(names)]
+    assert not read_one(maturities, grid(["%0", "%10", "%20", "%50", "%100"], rows, "Cari Dönem", period="cari")).get("cells")
+    assert read_one(maturities, grid(["1 ay", "1-3 ay", "3-6 ay", "6-12 ay", "1 yıl üzeri"], rows, "Cari Dönem", period="cari"))["cells"]
+
+
+@pytest.mark.parametrize(
+    "table_id, title, yes",
+    [
+        ("form-60", "2. Türev finansal yükümlülüklere ilişkin negatif farklar tablosu: 30 Eylül 2023 TP YP", True),
+        ("form-60", "Riskten korunma amaçlı türev finansal yükümlülüklere ilişkin negatif farklar tablosu: TP YP", False),
+        ("form-65", "Primlere ilişkin bilgiler: Cari Dönem Önceki Dönem", True),
+        ("form-82", "5. Beklenen zarar karşılık giderleri: Cari Dönem Önceki Dönem", True),
+        ("ek-taahhut", "Gayri kabili rücu nitelikteki taahhütlerin türü ve miktarı: Cari Dönem", True),
+        ("ek-taahhut", "Gayri kabili rücu taahhütlerin türü değişmiştir. Bakiyesi aşağıdadır", False),
+    ],
+)
+def test_titles_that_name_a_note_in_other_words(table_id, title, yes):
+    assert bool(N._ALSO_TITLED[table_id].search(G.low(title))) is yes
 
 
 def test_the_number_of_a_note_beside_half_a_name_is_no_figure(tmp_path):

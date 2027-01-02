@@ -194,6 +194,20 @@ def test_a_title_both_periods_and_one_row_are_a_table():
     assert G._unseen(lines, 1, cells, [], y) == []  # no title over it
 
 
+def test_the_table_above_gives_the_title_of_the_next_one_back():
+    """ALNTF: the block of one note ran on over the numbered title of the next, whose table has a single row."""
+    lines, cells, y = page_of(
+        ("c) Alınan faizler 1.000 2.000", (300, 400)), ("Toplam 1.000 2.000", (300, 400)),
+        ("ç) İştirak ve bağlı ortaklıklardan alınan faiz gelirleri:", ()), ("Cari Dönem Önceki Dönem", ()), ("Alınan Faizler 6.333 6.065", (300, 400)),
+    )
+    for ln in range(4):
+        lines[ln] = (*lines[ln][:2], 1, None)
+    assert [b[1:] for b in G._unseen(lines, 1, cells, [(1, 0, 3, 2)], y)] == [(0, 1, 2), (4, 4, 2)]
+    lines, cells, y = page_of(("Alınan faizler 1.000 2.000", (300, 400)), ("Cari Dönem Önceki Dönem", ()), ("Alınan Faizler 6.333 6.065", (300, 400)))
+    lines[0], lines[1] = (*lines[0][:2], 1, None), (*lines[1][:2], 1, None)
+    assert [b[1:] for b in G._unseen(lines, 1, cells, [(1, 0, 1, 2)], y)] == [(0, 1, 2)]  # no title between the two
+
+
 def test_the_mark_of_a_note_before_the_figures_is_no_figure():
     """HALKB: "Yurtiçi Borsalara Kote Edilenler (1) 1.710.255 2.240.689" over a row of two dashes."""
     lines, cells, y = page_of(("e) Borsaya kote edilen bağlı ortaklıklar:", ()), ("Cari Dönem Önceki Dönem", ()), ("Yurtiçi Borsalara Kote Edilenler (1) 1.710.255 2.240.689", (300, 400)), ("Yurtdışı Borsalara Kote Edilenler - -", (300, 400)))

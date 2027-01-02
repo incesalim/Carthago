@@ -303,6 +303,8 @@ def conflict(a, b, bper=None):
                 return True
             if k == "bucket":
                 return True
+    if any(x["bucket"] and not x["weight"] and y["weight"] and not y["bucket"] for x, y in ((a, b), (b, a))):
+        return True  # HSBC: five of the nine risk weights were taken for the five remaining maturities
     if (a["weight"] and not b["weight"] and (b["total"] or b["tokens"] == frozenset({"diger"}))) or (
         b["weight"] and not a["weight"] and (a["total"] or a["tokens"] == frozenset({"diger"}))
     ):
