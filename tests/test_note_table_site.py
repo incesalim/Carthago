@@ -22,13 +22,15 @@ def test_a_dash_is_no_difference_and_a_ratio_is_compared_in_its_decimals(site, n
     assert S.judge(site, new, ratio) == what
 
 
-def databases(tmp_path, site_rows, figures, capital=(), said=()):
+def databases(tmp_path, site_rows, figures, capital=(), said=(), staff=None):
     site = sqlite3.connect(tmp_path / "site.db")
     init_schema(site)
     site.execute("INSERT INTO bank_audit_extractions (bank_ticker, period, kind, pdf_path, success) VALUES (?,?,?,'x',1)", KEY)
     site.executemany("INSERT INTO bank_audit_cash_flow (bank_ticker, period, kind, item_order, hierarchy, item_name, amount) VALUES (?,?,?,?,?,?,?)",
                      [(*KEY, n, *r) for n, r in enumerate(site_rows)])
     site.executemany("INSERT INTO bank_audit_capital (bank_ticker, period, kind, period_type, cet1_capital, cet1_ratio) VALUES (?,?,?,?,?,?)", [(*KEY, *c) for c in capital])
+    if staff:
+        site.execute("INSERT INTO bank_audit_profile (bank_ticker, period, kind, personnel) VALUES (?,?,?,?)", (*KEY, staff[0]))
     site.commit()
     new = sqlite3.connect(tmp_path / "new.db")
     new.executescript(D.SCHEMA)
@@ -37,6 +39,9 @@ def databases(tmp_path, site_rows, figures, capital=(), said=()):
     new.executemany("INSERT INTO report_rows VALUES ('stmt-cash',?,?,?,NULL)", [(no, n, label) for n, (no, label) in enumerate(ROWS)])
     new.executemany("INSERT INTO report_row_labels VALUES (?,?,?,'stmt-cash',?,?)", [(*KEY, *x) for x in said])
     new.executemany("INSERT INTO report_figures VALUES (?,?,?,?,?,?,NULL,?,?,'proven','row',9)", [(*KEY, t, no, c, v, v) for t, no, c, v in figures])
+    if staff:
+        new.execute("INSERT INTO report_sentence_figures (bank_ticker, period, kind, item, item_name, value, verdict, evidence, source_page, sentence)"
+                    " VALUES (?,?,?,'personnel','x',?,'read','',9,'x')", (*KEY, staff[1]))
     new.commit()
     return S.compare(tmp_path / "site.db", tmp_path / "new.db")
 
@@ -60,3 +65,9 @@ def test_a_note_is_looked_up_in_the_cell_of_its_form_and_period(tmp_path):
     assert x["counts"]["bank_audit_capital"] == {"reports": 1, "same": 2, "different": 1}
     assert x["list"][0][5:8] == ("cet1_capital prior", 810.0, 800.0)
     assert "cash flow" in x["counts"] and "same" not in x["counts"]["cash flow"]
+
+
+def test_a_figure_out_of_a_sentence_is_compared_too(tmp_path):
+    """It has no row and no column, so nothing stands beside it to be added up (2027-01-02: the run stopped there)."""
+    x = databases(tmp_path, [], [("form-03", 42, 1, 900.0)], staff=(12000, 12100))
+    assert x["counts"]["bank_audit_profile"] == {"reports": 1, "different": 1}

@@ -263,7 +263,7 @@ def _row_sums(F: dict) -> set:
     """What two to four neighbouring cells of a printed row add up to: the site keeps the close-watch loans as one figure, the form in three columns."""
     rows = collections.defaultdict(dict)
     for (t, no, c), (v, *_) in F.items():
-        if v is not None:
+        if v is not None and t != "text":  # a figure out of a sentence has no neighbours
             rows[t, no][c] = v
     out = set()
     for cells in rows.values():

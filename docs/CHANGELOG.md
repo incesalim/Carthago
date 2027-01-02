@@ -109,6 +109,7 @@ Some 130 more reports of all banks were read before and after the changes, and e
 - **A rate is compared with the other reports digit by digit** (`compare_reports`): 5.31 and 5.19 counted as the same figure, rounding of a lira. In the 17 solo reports of `ISCTR` 16 of 65,534 verdicts change, no figure does.
 - **A typed figure the reader has come to read itself stands** instead of being reported for a second look (`ICBCT` `form-75`, `FIBA` `form-87`).
 - **Named banks of `build-report-dataset.yml` are read on a machine each** (up to sixteen) instead of one after the other on one; the other banks stay as the dataset has them.
+- **The comparison with the site's tables runs again**: it stopped at the figures out of sentences, which have no row to add up (`note_table_site._row_sums`).
 - **Lost rows of the report dataset, found by the list of gaps** (a row the reports before and after have): a part that comes to the
   form's last row ends the table there (`KLNMA`: in at least six reports the last risk weights were the other period's, from the page
   overleaf); a note number between the two lines of a statement row is passed over (`VAKBN`, `ANADOLU`: rows 1.2 and 1.3 of the balance
