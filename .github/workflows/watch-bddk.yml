@@ -1,0 +1,83 @@
+name: Watch BDDK releases
+
+# Asks BDDK whether a new weekly or monthly bulletin is out and, if so, starts
+# refresh-bddk-bulletins.yml (scripts/watch_bddk.py). Reads two rows from D1 and
+# writes nothing.
+#
+# When it runs: weekdays every 15 minutes, 09:00-19:45 Turkey time, dispatched by
+# the web Worker's cron trigger (web/custom-worker.ts). No GitHub schedule: those
+# start hours late here, and the scheduled bulletin loads are the fallback.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only print what it would start"
+        type: boolean
+        default: false
+      have_week:
+        description: "Dry run: pretend our newest week is this (YYYY-MM-DD)"
+        type: string
+        default: ""
+      have_month:
+        description: "Dry run: pretend our newest month is this (YYYY-MM)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  actions: write # to start the load
+
+# A check waits for the one before it, so one release is never started twice.
+concurrency:
+  group: bddk-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install the packages this job uses
+        run: pip install requests lxml python-dotenv
+
+      - name: Ask BDDK
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          HAVE_WEEK: ${{ inputs.have_week }}
+          HAVE_MONTH: ${{ inputs.have_month }}
+        run: |
+          args=()
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          if [ -n "$HAVE_WEEK" ]; then args+=("--have-week=$HAVE_WEEK"); fi
+          if [ -n "$HAVE_MONTH" ]; then args+=("--have-month=$HAVE_MONTH"); fi
+          python scripts/watch_bddk.py "${args[@]}"
+
+      # Once per outage: a check that fails right after a failed one stays quiet.
+      - name: Alert on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: |
+          before=$(gh api "repos/${{ github.repository }}/actions/workflows/watch-bddk.yml/runs?status=completed&per_page=1" --jq '.workflow_runs[0].conclusion')
+          if [ "$before" = "failure" ]; then exit 0; fi
+          python scripts/notify.py "❌ ${{ github.workflow }} failed — ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

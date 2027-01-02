@@ -190,12 +190,14 @@ refreshes `news_items`; the /news headlines are their own light lane
 (`refresh-news-feed.yml`, hourly on weekdays, straight to D1 with no snapshot).
 
 ### BDDK bulletins — `.github/workflows/refresh-bddk-bulletins.yml`
-Isolated BDDK-only refresh (`--skip-evds`, no audit), split by schedule via
-`github.event.schedule`:
+Isolated BDDK-only refresh (`--skip-evds`, no audit). BDDK announces no release
+hour, so `watch-bddk.yml` asks every 15 minutes on weekdays (started by the web
+Worker's cron trigger) and dispatches this workflow for the one bulletin that is
+out. The schedule is the fallback, split via `github.event.schedule`:
 - **13:00 UTC on the first and last five days** — monthly check around BDDK's
   normal month-end publication window. `update_monthly.py` still probe-then-fetches.
-- **Friday 13:30 + 15:30 UTC** (16:30 & 18:30 Turkey) — weekly. BDDK publishes the
-  weekly bulletin Friday afternoon; two runs bracket the window (~30 min).
+- **Friday 13:30 + 15:30 UTC** (16:30 & 18:30 Turkey) — weekly. The
+  bulletin is usually out by Thursday, so these normally find nothing new.
 
 The former Saturday 02:00 backstop is removed: the full Saturday workflow runs
 at 03:00. Quiet runs stop before D1 and R2.

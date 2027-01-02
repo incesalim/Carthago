@@ -56,7 +56,7 @@ export const SCHEDULED_JOBS: ScheduledJob[] = [
       "30 13 * * 5",
       "30 15 * * 5",
     ],
-    scheduleText: "Fridays 16:30 and 18:30, and daily 16:00 around month end",
+    scheduleText: "When BDDK publishes; fallback Fridays 16:30 and 18:30, and daily 16:00 around month end",
   },
   {
     file: "refresh-evds-daily.yml",

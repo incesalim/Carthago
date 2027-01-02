@@ -1,4 +1,7 @@
 name: Refresh BDDK bulletins
+# The release goes last in the title: watch_bddk.py reads it there, so that one
+# release is not started twice.
+run-name: Refresh BDDK bulletins${{ inputs.release && format(' · {0}', inputs.release) || '' }}
 
 # Isolated BDDK-only refresh: monthly + weekly bulletins.
 # Excludes EVDS (see refresh-evds-daily.yml) and audit-report PDFs
@@ -9,9 +12,11 @@ name: Refresh BDDK bulletins
 #   - 13:00 UTC (16:00 Turkey) on the first and last five days of each month:
 #     MONTHLY check. BDDK normally publishes around month-end; February includes
 #     one extra safety day in leap years because cron has no "last day" syntax.
-#   - Friday 13:30 + 15:30 UTC (16:30 & 18:30 Turkey): WEEKLY. BDDK publishes the
-#     weekly bulletin Friday AFTERNOON (~16:00–18:00 Turkey), so we grab it the
-#     same evening; two runs bracket the window (~30 min). Monthly-skipped.
+#   - Friday 13:30 + 15:30 UTC (16:30 & 18:30 Turkey): WEEKLY. Monthly-skipped.
+#   - As soon as BDDK publishes: watch-bddk.yml asks every 15 minutes on weekdays
+#     and dispatches this workflow for the one bulletin that is out. The weekly is
+#     usually out by Thursday, so the crons above are the fallback; when one of
+#     them finds a release the watcher did not load, the Telegram message says so.
 #   - Manually from the Actions tab (does both).
 on:
   schedule:
@@ -31,6 +36,10 @@ on:
         description: "Skip weekly bulletin update"
         type: boolean
         default: false
+      release:
+        description: "Set by watch-bddk.yml: the release it found, e.g. weekly 2026-12-25"
+        type: string
+        default: ""
       weekly_fill:
         description: "Close a hole in the weekly bulletin instead: two dates, e.g. 2023-02-17 2023-07-28"
         type: string
@@ -167,7 +176,8 @@ jobs:
         run: |
           python scripts/notify_new_bddk.py \
             --before-weekly "${{ steps.before.outputs.weekly }}" \
-            --before-monthly "${{ steps.before.outputs.monthly }}"
+            --before-monthly "${{ steps.before.outputs.monthly }}" \
+            ${{ github.event_name == 'schedule' && '--fallback' || '' }}
 
       - name: Upload new SQLite snapshot back to R2
         if: steps.refresh.outputs.changed == 'true'
