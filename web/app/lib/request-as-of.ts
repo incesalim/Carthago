@@ -4,7 +4,7 @@
  * A chapter sets it once (`setRequestAsOf(parseAsOf(searchParams.asof))`)
  * before it fetches anything, and `cachedAll` then drops every row dated after
  * the end of that month. One choke point instead of seven chapters each
- * cutting dozens of series by hand, and the KV cache is untouched: rows are
+ * cutting dozens of series by hand, and the data cache is untouched: rows are
  * cut AFTER the cached read, so the cache key and the cached rows never change.
  *
  * Request scope comes from React's `cache()`: one store per server render.

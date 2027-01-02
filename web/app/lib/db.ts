@@ -14,18 +14,13 @@ export async function getDB() {
 }
 
 /** Default cache window for D1 reads. Each cache miss / revalidation costs one
- *  KV write, so this is bounded by the KV write allowance, not by how fast the
- *  data moves.
- *
- *  This was 12h to stay under the Workers FREE tier's 1,000 KV writes/day —
- *  exceeding it silently disables the cache and sends every read back to D1. On
- *  the paid plan the allowance is 1,000,000 writes/month (~33k/day), so the
- *  binding constraint is gone: ~400–800 distinct cache keys at a 1h window is
- *  ~14k writes/day ≈ 430k/month, comfortably inside the included quota. */
+ *  R2 write, so this is bounded by the R2 write allowance (1,000,000 Class A
+ *  operations a month, then $4.50 per million), not by how fast the data moves.
+ *  Measured 2027-01-01/02: ~18k cache writes a day ≈ 540k a month. */
 const DATA_REVALIDATE_SECONDS = 3600; // 1h
 
 /**
- * Run a `SELECT … .all()` through Next's data cache (KV-backed via OpenNext),
+ * Run a `SELECT … .all()` through Next's data cache (kept in R2 via OpenNext),
  * keyed by the SQL text + bound params. Identical queries then hit D1 at most
  * once per revalidate window instead of on every page render.
  *
@@ -57,17 +52,17 @@ export async function cachedAll<T>(
 }
 
 /**
- * Run a `SELECT … .all()` straight against D1, with NO KV caching.
+ * Run a `SELECT … .all()` straight against D1, with NO caching.
  *
  * For query shapes whose parameter space is unbounded — chiefly the public API,
  * where any of ~19,800 series can be combined with any date range, page size or
- * search term. `cachedAll` would mint one KV entry per distinct request, and KV
+ * search term. `cachedAll` would mint one cache entry per distinct request, and cache
  * writes are the scarce resource here (1M/month included) while D1 rows are not
  * (25B/month). Caching those would optimise the wrong side of the ledger and
- * hand an unauthenticated caller a way to exhaust the KV quota.
+ * hand an unauthenticated caller a way to exhaust that quota.
  *
  * Dashboard pages should keep using `cachedAll`: their query set is small,
- * fixed, and repeated on every page view, which is exactly what KV is for.
+ * fixed, and repeated on every page view, which is exactly what the cache is for.
  */
 export async function allDirect<T>(
   sql: string,

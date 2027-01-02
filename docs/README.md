@@ -10,7 +10,7 @@ Metric definitions live in [METRICS.md](METRICS.md).
 
 | Doc | What it covers |
 |---|---|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | End-to-end cloud stack: data flow, the two-lane workflow model, R2 snapshots, KV caching, the spine-table guard. |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | End-to-end cloud stack: data flow, the two-lane workflow model, R2 snapshots, page caching, the spine-table guard. |
 | [PROJECT_STATE.md](PROJECT_STATE.md) | Snapshot of what's in the system **right now** — data coverage in D1, bank taxonomy, storage map, known issues. |
 | [CHANGELOG.md](CHANGELOG.md) | Dated history of pipeline / dashboard changes, newest first, from 2026-09. Older entries: [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md). |
 | [OPERATIONS.md](OPERATIONS.md) | How to run & maintain: the workflow schedule, manual recipes per lane, troubleshooting, disaster recovery. |

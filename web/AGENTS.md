@@ -10,7 +10,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 # web/ — Next.js dashboard
 
 Next 16 (App Router) + React 19 + Tailwind 4 + Recharts, deployed to Cloudflare
-(Workers / D1 / R2 / KV) via OpenNext. A read-only analytics UI over the same D1
+(Workers / D1 / R2) via OpenNext. A read-only analytics UI over the same D1
 database the Python pipeline writes. Repo-wide rules: [../AGENTS.md](../AGENTS.md).
 
 ## Layout

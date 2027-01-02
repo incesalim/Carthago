@@ -1095,6 +1095,32 @@ Workers/D1/R2 and cannot read or change it. Do **not** disable BIC zone-wide
 instead — that would drop bot protection on the whole dashboard. Note also that
 a WAF *skip* rule does not bypass BIC; it must be a Configuration Rule.
 
+### Page cache bucket (R2, since 2027-01-02)
+
+Next's data cache (`cachedAll`) is kept in the R2 bucket **`carthago-page-cache`**
+(binding `NEXT_INC_CACHE_R2_BUCKET`, Eastern Europe like D1). OpenNext recommends R2
+and advises against Workers KV, where the cache was before. Keys start with
+`incremental-cache/<build id>/`, so every deploy starts a new set and OpenNext never
+removes the old ones: in KV they had grown to 11.4 GB and 204k keys, at $0.50 per GB
+a month.
+
+Old sets are removed by a **lifecycle rule on the bucket** (a dashboard setting, not
+in the code): objects under `incremental-cache/` are deleted 7 days after they were
+written. An entry of the live build that is still read is rewritten hourly, so the
+rule reaches only what nobody uses. To see or restore it:
+
+```bash
+npx wrangler r2 bucket lifecycle list carthago-page-cache
+npx wrangler r2 bucket lifecycle add  carthago-page-cache expire-old-builds incremental-cache/ --expire-days 7
+```
+
+Keep nothing else in this bucket. Allowances: 1M writes (Class A) and 10M reads
+(Class B) a month, shared with `bddk-audit-reports`; on 2027-01-02 the cache made about
+18k writes and 180k reads a day. The KV namespace
+`NEXT_INC_CACHE_KV` was deleted once the move was live, so the release workflow's
+*rollback* cannot deploy a commit from before this change: its `wrangler.jsonc` binds
+that namespace. Revert the commit and put the id of a new namespace in instead.
+
 ### Read-side cost: crawlers and the month views (2026-12)
 
 Writes are not the only bill. In the Dec 11 → Jan 10 cycle the account passed
@@ -1581,8 +1607,7 @@ gh workflow disable refresh-bddk-bulletins.yml
 
 Then three things the crons would normally have done, in this order:
 
-1. **Purge the KV cache** — `/admin` → *Purge cache*, or the REST recipe (`wrangler
-   kv bulk delete` crashes on Windows). Public pages cache D1 reads 12h, so the
+1. **Purge the page cache** — `/admin` → *Purge cache*. Public pages cache D1 reads 1h, so the
    new month does not appear until this runs. Page prose needs nothing else: the
    takeaways are computed from D1 at render (`insights.ts`), so they re-derive.
 2. **`python scripts/healthcheck.py`** — repoints `source_freshness` (frozen

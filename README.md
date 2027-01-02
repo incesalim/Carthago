@@ -23,7 +23,7 @@ Cloudflare for storage and display.
   weekly bulletins, EVDS macro series, per-bank quarterly statements).
 - **Dashboard** — Next.js 16 + OpenNext, deployed to Cloudflare Workers.
   Live at <https://carthago.app>.
-  D1 reads are cached ~1h via a KV-backed data cache. A password-gated
+  D1 reads are cached ~1h via a data cache in R2. A password-gated
   `/admin` control center (data health, refresh triggers, traffic) lives at
   `/admin` — see [`docs/ADMIN.md`](docs/ADMIN.md).
 

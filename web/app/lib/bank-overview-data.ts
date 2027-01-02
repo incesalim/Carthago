@@ -4,7 +4,7 @@
  * The Overview compares one bank with its licence-class peers on the profit
  * structure (per ₺100 of average assets), the balance-sheet mix and the loan
  * stages. Those need the same few lines for every bank, so each is ONE cached
- * select shared by all bank pages on the same quarter (cachedAll → KV), never a
+ * select shared by all bank pages on the same quarter (cachedAll), never a
  * per-bank fan-out. Pure maths lives in bank-overview.ts.
  */
 import { cachedAll } from "./db";

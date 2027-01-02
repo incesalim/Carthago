@@ -7,7 +7,7 @@
  * wrapped so a missing table (these live Python-side, not in web/migrations)
  * degrades to "no data" instead of breaking the page. All reads go through
  * `cachedAll`'s 12h window — freshness changes at most daily, and the long
- * window keeps KV writes well under the free-tier cap.
+ * window keeps cache writes low.
  *
  * Returned map is keyed by `PipelineNode.statusKey`.
  */

@@ -98,7 +98,7 @@ ended hand-binding a new quarter bank by bank.
 | **Dashboard** | `web/` | Next.js 16 + OpenNext + Recharts (charts) on Cloudflare Workers |
 | **Mobile app** | `mobile/` | Expo SDK 57 + expo-router + React Native 0.86 + react-native-svg. Read-only native client over `/api/app/v1` — see § Mobile app |
 | **Q&A bot (Telegram)** | `web/app/lib/bot.ts` + `web/app/api/telegram/webhook/` | public Q&A over the same D1: agent loop behind a read-only SQL gate + grounding guard — see [TELEGRAM_BOT.md](TELEGRAM_BOT.md) |
-| **Read cache** | Cloudflare KV (`NEXT_INC_CACHE_KV`) | 1h data cache for D1 reads (`cachedAll` → `unstable_cache`) |
+| **Read cache** | Cloudflare R2 (`carthago-page-cache`, binding `NEXT_INC_CACHE_R2_BUCKET`) | 1h data cache for D1 reads (`cachedAll` → `unstable_cache`) |
 | **Admin panel** | `web/app/admin/`, `web/app/api/admin/` | password-gated control center: data health, refresh triggers, traffic |
 | **Quality gates** | `.github/workflows/ci.yml`, `pyproject.toml`, `tests/` | ruff + pytest + eslint + tsc + vitest on every PR |
 | **Schema migrations** | `web/migrations/` | hand-authored, version-controlled; applied via `wrangler d1 migrations apply` on deploy |
@@ -128,7 +128,7 @@ failure in one can't stall the other:
 | BDDK bulletins + EVDS | `data/bddk_data.db` | `state/bddk_data.db.gz` | `bddk-pipeline` |
 | Bank audit reports | `data/bank_audit.db` | `state/bank_audit.db.gz` | `bddk-audit` |
 
-> The whole topology — sources → these workflows → D1/R2/KV → dashboard pages,
+> The whole topology — sources → these workflows → D1/R2 → dashboard pages,
 > with the two lanes banded apart — is visualized interactively on the **`/pipeline`**
 > tab (React Flow; storage nodes show live D1 row counts + freshness, workflow nodes
 > their last GitHub Actions run). Source of truth: `web/app/lib/pipeline-graph.ts`.
@@ -552,10 +552,8 @@ objects remain historical recovery inputs. See OPERATIONS → Disaster recovery.
 
 Dashboard pages are dynamic (server-rendered per request), but the D1 queries
 behind them are cached: `web/app/lib/db.ts` `cachedAll()` wraps reads in
-`unstable_cache` (1h TTL — it was 12h to stay under the free tier's 1,000 KV
-writes/day; the paid plan's 1M/month allowance removed that constraint, so the
-window was cut 12× for fresher pages), keyed by SQL + params and backed by the
-`NEXT_INC_CACHE_KV` namespace via OpenNext's incremental cache
+`unstable_cache` (1h TTL), keyed by SQL + params and kept in the R2 bucket
+`carthago-page-cache` via OpenNext's incremental cache
 (`open-next.config.ts`). The hot `metrics.ts` query helpers route through it, so
 identical queries hit D1 at most once per hour instead of on every page view —
 cutting D1 rows-read sharply.
@@ -575,7 +573,7 @@ business). All interaction works on the serialized view, so clicking around
 costs zero extra D1 reads.
 
 For local dev, `web/next.config.ts` calls `initOpenNextCloudflareForDev()` so
-`next dev` resolves the D1/KV bindings against the local wrangler/miniflare
+`next dev` resolves the D1/R2 bindings against the local wrangler/miniflare
 state — seed tables with `npx wrangler d1 execute bddk-data --local --file …`
 to work on data pages offline.
 

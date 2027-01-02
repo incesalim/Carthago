@@ -13,7 +13,7 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       // The month views (?asof=YYYY-MM, ?cmp=) are copies of the same pages at
       // an earlier month. From 2026-12-11 crawlers walked every month of every
-      // page through the ‹ › links — ~200k requests a day, each a KV/D1 cache
+      // page through the ‹ › links — ~200k requests a day, each a cache/D1
       // miss — so they are closed to crawlers; every page itself stays open.
       // The front frame's view links (?m= which measure leads, ?range=, ?src=
       // the source drawer) are the same page rearranged, about a hundred

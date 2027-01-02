@@ -6,6 +6,12 @@ For the current state of the system see [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Entries before 2026-09 are in [changelog/2026-06-to-08.md](changelog/2026-06-to-08.md).
 
+### 2027-01-02 — The page cache moves from Workers KV to R2, and old builds' entries expire
+
+Cache keys carry the build id and nothing removed the entries of earlier deploys: KV held 11.4 GB in 204k keys, $0.50 per GB a month, and grew with every release. The cache is now in the R2 bucket
+`carthago-page-cache` (OpenNext's recommended store, $0.015 per GB) with a one-minute regional cache in front, and a lifecycle rule deletes entries 7 days after they were written. `/admin`'s *Purge cache*
+empties the bucket. Details: OPERATIONS, "Page cache bucket".
+
 ### 2027-01-02 — Statement and footnote dataset: notes nobody had read, figures printed in sentences, a list of tables for every report
 
 The comparison with the site's audit tables showed 173 of 1,211 reports without the capital adequacy table. The reader had never asked whether a note is missing, only whether the notes it read are right.

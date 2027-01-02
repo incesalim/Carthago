@@ -2,7 +2,7 @@
  * Cross-bank performance heatmap — data layer (SERVER ONLY).
  *
  * Sits beside audit.ts and reuses the same bank_audit_* tables + the cachedAll
- * KV cache. Builds ONE panel (one row per bank×period) from four GROUP BY
+ * data cache. Builds ONE panel (one row per bank×period) from four GROUP BY
  * queries, then derives ROE/ROA/NIM/Cost-Income. Both the snapshot and the
  * over-time views derive from this single panel.
  *
@@ -230,7 +230,7 @@ interface RowBalance { bank_ticker: string; period: string; amount: number | nul
 
 /**
  * Full panel: one row per (bank, period) across every available quarter, with
- * the nine performance metrics. Cached at the query level (12h KV via
+ * the nine performance metrics. Cached at the query level (1h via
  * cachedAll); the merge + derivation is cheap CPU.
  */
 export async function heatmapPanel(

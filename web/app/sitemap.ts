@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { bankSummaries } from "@/app/lib/audit";
 
 // Read D1 at request time (never at build — no Cloudflare context then), same
-// as the pages. The per-bank query is itself KV-cached via `cachedAll`, so this
+// as the pages. The per-bank query is itself cached via `cachedAll`, so this
 // doesn't hammer D1 on every crawl.
 export const dynamic = "force-dynamic";
 
