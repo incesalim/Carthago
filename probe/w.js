@@ -1,0 +1,4 @@
+const W="https://www.bddk.org.tr/BultenHaftalik/tr/Home/KiyaslamaJsonGetir", M="https://www.bddk.org.tr/BultenAylik/tr/Home/BasitRaporGetir";
+const H={"User-Agent":"Mozilla/5.0","Content-Type":"application/x-www-form-urlencoded","X-Requested-With":"XMLHttpRequest","Referer":"https://www.bddk.org.tr/BultenHaftalik"};
+async function ask(u,b){const t=Date.now();try{const r=await fetch(u,{method:"POST",headers:H,body:b});return{status:r.status,ms:Date.now()-t,body:(await r.text()).slice(0,300)}}catch(e){return{error:String(e),ms:Date.now()-t}}}
+export default{async fetch(q){return Response.json({colo:q.cf?.colo,weekly:await ask(W,"dil=tr&tarih=02.01.2027&id=1.0.1&parabirimi=TRY&sutun=3&tarafKodu=10001&gun=90"),monthly:await ask(M,"tabloNo=1&yil=2026&ay=12&paraBirimi=TL&taraf%5B0%5D=10001")})}};
