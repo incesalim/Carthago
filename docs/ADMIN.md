@@ -414,6 +414,7 @@ misleading and has been corrected in code (2026-09-06).
 | Coverage matrix + drawer | `web/app/admin/coverage/{CoverageMatrix,CoverageDrawer,status}.{tsx,ts}` |
 | Coverage queries | `web/app/lib/coverage.ts` |
 | Report tables (statement and footnote dataset) | `web/app/admin/coverage/ReportTables.tsx`, `web/app/lib/report-dataset.ts` (one R2 object, `state/report-tables/status.json`; no D1) |
+| Every table of one report, with its state and page | `web/app/admin/coverage/TableList.tsx`, `web/app/api/admin/report-tables/route.ts` (`state/report-tables/tables/<BANK>.json`, read when a cell is opened; no D1) |
 | Dispatch / coverage / purge-cache endpoints | `web/app/api/admin/{dispatch,coverage,purge-cache}/route.ts` |
 | Presentation deck (route + data + HTML builder) | `web/app/api/presentation/route.ts`, `web/app/lib/presentation-data.ts`, `web/app/lib/presentation-deck.ts`, `web/public/fonts/` |
 | Telegram webhook self-register | `web/app/api/admin/telegram-register/route.ts` |

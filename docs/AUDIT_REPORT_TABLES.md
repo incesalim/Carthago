@@ -25,10 +25,12 @@ Where R2 holds an English translation, a file whose tables are pictures, or noth
 (all of 2020 and 2021, all of `TSKB`, some of `AKBNK` and `FIBA`, `DENIZ` 2025Q4), it takes
 the Turkish original from the regulator's public registry (`turkish_filing.py`); the reader
 knows Turkish names only. Seven filings the registry lists but does not deliver as a PDF come
-from the bank's own page (`BANK_PAGES`; a copy is kept in R2 `state/report-tables/sources/` for the day the site does not answer), and 45 whose registry copy is a scan, an error page or
+from the bank's own page (`BANK_PAGES`), and 45 whose registry copy is a scan, an error page or
 another report from the Banks Association's archive of the banks' reports
 (`bank_report_copies.json`): the bank's own document, never the association's tables. Some of
-them are Word files, which LibreOffice turns into a PDF.
+them are Word files, which LibreOffice turns into a PDF. A copy of every original taken from outside is kept in
+R2 at `state/report-tables/sources/<BANK>/<PERIOD>_<kind>.pdf` (`--originals` stores the ones still missing and reads nothing)
+and is used when its source does not answer. The name is never that of an acquired report, so no extraction takes it for one.
 
 Three kinds of files hide their text and are read in their own way:
 
@@ -66,7 +68,9 @@ processes are replaced after every 32 reports.
 | the subject of a table that has no layout | `note_table_topics.py` |
 | SQLite and Excel | `note_table_dataset.py` |
 | corrections made by hand | `note_table_review.py` → `note_table_review.json` |
-| one line for each report: there, read right, in doubt | `note_table_status.py` → `status.json`, shown in `/admin/coverage` |
+| figures a report states in a sentence: branches, staff, free provision | `note_table_sentences.py` |
+| why a table of the layout was not read | `note_table_unread.py` |
+| one line for each report: there, read right, in doubt; the tables of each | `note_table_status.py` → `status.json`, `tables/<BANK>.json`, shown in `/admin/coverage` |
 
 ## The verdict
 
@@ -145,6 +149,13 @@ How a broken table gets its headings:
   derivatives centred between columns (`_between_columns`).
 - A heading that was lost is taken from the prior-period copy of the same table printed right below (`_heading_of_the_twin`).
 
+How a note printed in another shape is read:
+
+- One column where the form has two periods: the period over it, or the report's own (`_one_period`).
+- The currency sensitivity (`ek-kur`) has the effect on profit and on equity for each period, in any order. Only the case of a
+  dearer foreign currency is read, and the page must say so (`_currency_effect`); its first column is filled only where the bank prints the percentage.
+- The capital adequacy table without a grid, and tables the page capture takes for text, are found by where their figures end (`_own_funds`, `_unseen`).
+
 How the main statements are read (`statement_tables.py`): a third date beside the two (opening balances after a restatement, `KUVEYT` 2020Q4) is left out; each period may stand on its own page; nine months and the last three
 may be the only two columns; an equity part the bank prints without a figure keeps its place. The other comprehensive income
 statement has no layout of its own and is kept as printed.
@@ -171,6 +182,22 @@ from the prior-period column and is `doubtful` (`stale`), although every total h
 | `hand` | nothing is doubtful, and a person's eye read or settled some of the figures |
 | `clean` | nothing is doubtful |
 
+### Which tables a report lacks, and why
+
+A note that was never read leaves nothing to doubt, so its absence is looked for (173 of 1,211 reports lacked the capital
+adequacy table until 2027-01-02 and no check said so). `tables/<BANK>.json` lists every table of each report:
+
+| In the list | Meaning |
+|---|---|
+| read, with its figures proven, read, doubtful or settled by eye | the table is in the dataset |
+| `own` | the bank prints the note with columns of its own; kept as printed in `report_other_figures` under the note's `table_id` |
+| `unread` | the names of its rows stand on that page, over figures that belong to no table: printed and not read |
+| `expected` | the bank prints the note in its other reports of that kind of quarter and this one seems to lack it; with a page where a table with the same row names is kept as printed |
+| (not listed) | nothing speaks for it being in the report |
+
+`PRINTED` (60% of the row names, weighted by how rare they are, on two pages in a row) was set on 290 reports. A note a bank
+gave up is recorded in `TABLE_NOT_PRINTED` after a look at the report.
+
 ## Tables of `bank_report_tables.db`
 
 | Table | One row for |
@@ -181,6 +208,8 @@ from the prior-period column and is `doubtful` (`stale`), although every total h
 | `report_figures` | a figure: `printed_value`, `amount_tl_thousand` (NULL for percentages and per-share values), `period_type`, `verdict`, `evidence`, `source_page` |
 | `report_row_labels` | the bank's own words for a row |
 | `report_other_figures` | tables, rows and columns the layout has no name for, as printed, without a verdict; `subject` says what they are about |
+| `report_sentence_figures` | a figure the report states in its text and in no table: branches (in Türkiye, abroad, total), staff, free provision; with the sentence, the page, the year-end before and a verdict |
+| `report_tables_unread` | a table of the layout that was not read although its rows are printed: `printed`, `own columns` or `similar`, with the page |
 | `report_figures_named` (view) | figures with their names, for reading |
 
 A cell the bank left empty has no row; a printed dash is 0.
