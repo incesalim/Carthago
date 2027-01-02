@@ -105,6 +105,7 @@ Some 130 more reports of all banks were read before and after the changes, and e
 - The same search, table by table through the longest lists of doubts, found **wrong figures** too: the last page of `TEB`'s own funds with its periods exchanged (seven reports of 2020 and early 2021: the column of the rule of 2014 had been
   given a period, `_own_funds_columns`), the non-cash loans by sector of `HAYATK` a second time as the prior risk profile (15 reports), and the prior effect on equity of `BURGAN`'s currency sensitivity taken from the current one
   (12 reports: the repair step moved a column that had been right; it may no longer put one printed column in two places, `_same_columns`).
+- The fair value levels of `ANADOLU` 2020Q4 and 2021Q4 stood as the prior period's, with other columns, and the current ones were missing: a line of text stands between the headings and the first row (`_levels_over_a_subheading`).
 - And more needless doubts: balances named by a date ("31 Aralık 2025 249 27 397", `ALNTF`, `ODEA`), a table printed for both signs (`ATBANK`), a ratio alone on its line (`AKTIF`), the prior table headed "Cari Dönem: 31 Aralık 2023" (`DENIZ`
   2024Q4, `ODEA` 2021Q1).
 - **The log of a publish names more losses** (`note_table_changes.py`): notes that lost four or more figures no longer read on their page, until now only main statements, and rows with a figure in the quarters before and

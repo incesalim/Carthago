@@ -821,3 +821,13 @@ def test_non_cash_loans_by_sector_are_not_the_risk_profile():
     pages = [grid(("TP", "%", "YP", "%"), rows, title, page=n, period=p) for n, p in ((68, "cari"), (69, "onceki"))]
     read = {T[i]["id"] for i, r in read_tables(T, pages, True).items() if r["cells"]}
     assert not read & {"form-05", "form-05-onceki"}
+
+
+def test_the_levels_stand_over_a_line_of_text():
+    """ANADOLU 2021Q4: the levels of 2021 had taken the headings of the page before, and stood as the prior period's."""
+    bare = {j: dict(attrs(""), text="") for j in range(4)}
+    over = "{} 1. Seviye 2. Seviye 3. Seviye Toplam Gerçeğe Uygun Değer Farkı Kar Zarara Yansıtılan Finansal Varlıklar:"
+    now, then = (dict(n_cols=4, context=over.format(day), headers={1: dict(period=None, cols=dict(bare), text="")}) for day in ("31 Aralık 2021", "31 Aralık 2020"))
+    G._levels_over_a_subheading([now, then], (2021, 12))
+    assert [g["headers"][1]["period"] for g in (now, then)] == ["cari", "onceki"]
+    assert [c["text"] for c in then["headers"][1]["cols"].values()] == ["1. Seviye", "2. Seviye", "3. Seviye", "Toplam"]
