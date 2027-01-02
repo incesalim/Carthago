@@ -104,6 +104,7 @@ export function trAbl(n: number | string): string {
 export function trPoss(k: number): string {
   const d = k % 10, t = Math.floor(k / 10) % 10;
   if (d) return ({ 1: "i", 2: "si", 3: "ü", 4: "ü", 5: "i", 6: "sı", 7: "si", 8: "i", 9: "u" } as Record<number, string>)[d];
+  if (k > 0 && k % 1000 !== 0 && t === 0) return "ü"; // yüz
   return ({ 0: "ı", 1: "u", 2: "si", 3: "u", 4: "ı", 5: "si", 6: "ı", 7: "i", 8: "i", 9: "ı" } as Record<number, string>)[t];
 }
 /** Dative after a numeral: 37'ye, 30'a, 35'e. */

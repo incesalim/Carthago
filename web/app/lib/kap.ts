@@ -53,7 +53,7 @@ const SMALL_WORDS = new Set(["ve", "ile", "veya", "and", "of", "the", "for", "de
 /** Initialisms KAP prints in capitals that must stay in capitals
  *  ("ZİRAAT PORTFÖY BIST LİKİT…" is not "Bıst"). Compared on the filed word. */
 const KEEP_CAPS = new Set([
-  "BIST", "KAP", "BES", "TMSF", "TVF", "KOBİ", "ETF", "HSBC", "ING", "BNP", "BNPP", "TEB", "QNB",
+  "BIST", "KAP", "BES", "TMSF", "TVF", "KOBİ", "ETF", "HSBC", "ING", "BBVA", "BNP", "BNPP", "TEB", "QNB",
   "ICBC", "ADQ", "NBD", "UK", "USA", "LLC", "LLP", "PJSC", "OJSC", "PLC", "RSC", "NV", "BV", "AG", "CO",
 ]);
 
