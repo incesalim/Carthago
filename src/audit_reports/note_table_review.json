@@ -20,7 +20,11 @@
  ],
  "AKBNK_2026Q3_c": [
   {"table": "stmt-income", "page": 10, "seen": [189, 8615382.0], "why": "earnings per share are printed on the line of the minorities' share; each period's figure is its profit by the same number of shares", "cells": [[69, 2, 0.08837], [69, 3, 0.07485], [69, 4, 0.02231], [69, 5, 0.02705]]},
-  {"table": "stmt-liabilities", "page": 8, "seen": [169, 35251907.0], "why": "\"10.1 Yeniden Yapılanma Karşılığı\" stands on the line of \"X. (II-h)\" with a dash in every column", "cells": [[25, 2, 0], [25, 3, 0], [25, 4, 0], [25, 5, 0], [25, 6, 0], [25, 7, 0]]}
+  {"table": "stmt-liabilities", "page": 8, "seen": [169, 35251907.0], "why": "\"10.1 Yeniden Yapılanma Karşılığı\" stands on the line of \"X. (II-h)\" with a dash in every column", "cells": [[25, 2, 0], [25, 3, 0], [25, 4, 0], [25, 5, 0], [25, 6, 0], [25, 7, 0]]},
+  {"table": "form-00", "page": 9, "seen": [318, 113369809.0], "why": "the figures of the totals run into each other over the page's edge", "cells": [[5, 2, 4366637], [5, 3, 3775669], [5, 4, 8142306], [5, 5, 2665979], [5, 6, 2475794], [5, 7, 5141773], [6, 2, 431549], [6, 3, 269462], [6, 4, 701011], [6, 5, 344293], [6, 6, 202082], [6, 7, 546375], [89, 2, 4983205], [89, 3, 1845659], [89, 4, 6828864], [89, 5, 3825816], [89, 6, 1530287], [89, 7, 5356103], [91, 2, 11653163], [91, 3, 6951754], [91, 4, 18604917], [91, 5, 8435461], [91, 6, 5182743], [91, 7, 13618204]]}
+ ],
+ "AKTIF_2026Q1_u": [
+  {"table": "form-10", "page": 39, "seen": [98, 1390013746.0], "why": "the row stands at the page's foot, its figures a line lower than its name", "cells": [[274, 1, 8333033], [274, 2, 428350], [274, 3, -12360178], [274, 4, -3598795]]}
  ],
  "AKTIF_2026Q2_c": [
   {"table": "stmt-cash", "page": 16, "seen": [69, 1427758.0], "why": "the name runs over three lines and its figures stand beside the middle one", "cells": [[43, 2, 37787], [43, 3, 32855]]}
@@ -66,6 +70,9 @@
  "ATBANK_2023Q1_u": [
   {"table": "form-00", "page": 11, "seen": [113, 182607905.41], "why": "the bank typed \"570,41\"; the rest of the row and its total say 570,441", "cells": [[23, 6, 570441]]}
  ],
+ "ATBANK_2026Q1_c": [
+  {"table": "stmt-cash", "page": 17, "seen": [60, 54776289.0], "why": "the figure is printed with a bracket too many: \"(478,483))\"", "cells": [[19, 2, -478483]]}
+ ],
  "BURGAN_2021Q2_u": [
   {"table": "form-77", "page": 91, "seen": [1, 221], "why": "both columns are headed 30 Haziran 2021; the second is the year before", "cells": [[52, 2, 354]]}
  ],
@@ -109,6 +116,9 @@
  ],
  "EMLAK_2024Q3_u": [
   {"table": "stmt-liabilities", "page": 11, "seen": [108, 1785350348.0], "why": "the name runs over three lines, its figures stand beside the last", "cells": [[45, 2, -395094], [45, 3, 116974], [45, 4, -278120], [45, 5, 671615], [45, 6, 108884], [45, 7, 780499]]}
+ ],
+ "EMLAK_2025Q1_c": [
+  {"table": "form-03", "page": 34, "seen": [68, 640685244.69], "why": "the bank printed total own funds and risk weighted amounts one line too high; the ratios under them say so; the whole table was read against its pages", "rows": {"83": 84, "84": 85}}
  ],
  "EMLAK_2025Q2_c": [
   {"table": "stmt-cash", "page": 17, "seen": [69, 778703079.0], "why": "the figures of 1.1 stand halfway between the heading \"A.\" and the name; its parts add up to them", "cells": [[7, 2, 21843561], [7, 3, 7359773]], "as_printed": true}
@@ -194,7 +204,8 @@
   {"table": "form-20", "page": 61, "seen": [78, 16354811707.0], "why": "the lower part is a block of its own, its merged cells in other places than the upper part's", "cells": [[537, 3, 892], [537, 5, 758], [538, 3, 1372282], [538, 5, 1372282], [539, 3, 79937], [539, 5, 79937], [540, 1, 153093170], [540, 2, 0], [540, 3, 0], [540, 4, 0], [540, 5, 153093170], [541, 2, 1004561252], [541, 3, 0], [541, 4, 0], [541, 5, 50228063], [542, 5, 1213885960], [543, 5, 143.54]]}
  ],
  "HAYATK_2023Q3_u": [
-  {"table": "stmt-equity-onceki", "page": 15, "seen": [14, 13723290.0], "why": "read right; the bank has the profit of the period in \"Yeni Bakiye\" already, so its rows do not add up", "as_printed": true}
+  {"table": "stmt-equity-onceki", "page": 15, "seen": [14, 13723290.0], "why": "read right; the bank has the profit of the period in \"Yeni Bakiye\" already, so its rows do not add up", "as_printed": true},
+  {"table": "form-10", "page": 31, "seen": [38, 729738.0], "why": "the prior year's total assets were read beside the heading \"Önceki Dönem\"; the whole table was read against its page", "rows": {"280": 281}}
  ],
  "HSBC_2021Q4_u": [
   {"table": "form-19", "page": 70, "seen": [102, 963843632.0], "why": "the prior year's totals stand in a block of their own under the current ones; \"9.056.242.\" is printed with a dot too many", "cells": [[487, 3, 9056242], [492, 1, 989038], [492, 2, 12535335], [492, 3, 4448700], [492, 4, 10751430], [492, 5, 11662908], [492, 6, 2054710], [492, 7, 1039647], [492, 8, 43481768], [493, 1, 14560874], [493, 2, 14963794], [493, 3, 3677521], [493, 4, 2928475], [493, 5, 2375923], [493, 6, 802477], [493, 7, 4172704], [493, 8, 43481768], [495, 1, -13571836], [495, 2, -2428459], [495, 3, 771179], [495, 4, 7822955], [495, 5, 9286985], [495, 6, 1252233], [495, 7, -3133057], [495, 8, 0], [497, 1, 0], [497, 2, -605147], [497, 3, -36195], [497, 4, 170872], [497, 5, 2815], [497, 6, 0], [497, 7, 0], [497, 8, -467655], [498, 1, 0], [498, 2, 35757031], [498, 3, 7566225], [498, 4, 8267709], [498, 5, 11014865], [498, 6, 6906647], [498, 7, 0], [498, 8, 69512477], [499, 1, 0], [499, 2, 36362178], [499, 3, 7602420], [499, 4, 8096837], [499, 5, 11012050], [499, 6, 6906647], [499, 7, 0], [499, 8, 69980132], [500, 1, 5041878], [500, 2, 103215], [500, 3, 282423], [500, 4, 810991], [500, 5, 40768], [500, 6, 615], [500, 7, 0], [500, 8, 6279890]]}
@@ -326,6 +337,9 @@
  ],
  "VAKBN_2023Q3_u": [
   {"table": "form-78", "page": 94, "seen": [0, 0], "why": "given in a sentence", "cells": [[58, 1, 1918955], [58, 2, 4622155], [58, 3, 1734982], [58, 4, 4017699]]}
+ ],
+ "VAKIFK_2023Q4_c": [
+  {"table": "stmt-cash", "page": 19, "seen": [71, 676422309.0], "why": "the figures stand between the two lines of the name, apart from both", "cells": [[59, 2, 3922781], [59, 3, 1460735]]}
  ],
  "ZIRAATK_2023Q4_c": [
   {"table": "form-19", "page": 64, "seen": [98, 3612204258.0], "why": "the prior year's table stands on the next page in other columns, and the current derivative and non-cash rows were taken for its last ones", "rows": {"498": 487, "499": 488, "500": 489}, "cells": [[492, 1, 21133268], [492, 2, 28968371], [492, 3, 22437236], [492, 4, 51256200], [492, 5, 64972824], [492, 6, 20243452], [492, 7, 3345572], [492, 8, 212356923], [493, 1, 38511449], [493, 2, 87516160], [493, 3, 49034933], [493, 4, 12932062], [493, 5, 1618703], [493, 6, 1341748], [493, 7, 21401868], [493, 8, 212356923], [495, 1, -17378181], [495, 2, -58547789], [495, 3, -26597697], [495, 4, 38324138], [495, 5, 63354121], [495, 6, 18901704], [495, 7, -18056296], [495, 8, 0], [497, 1, 0], [497, 2, -40199], [497, 3, 0], [497, 4, 0], [497, 5, 0], [497, 6, 0], [497, 7, 0], [497, 8, -40199], [498, 1, 0], [498, 2, 7852449], [498, 3, 0], [498, 4, 0], [498, 5, 0], [498, 6, 0], [498, 7, 0], [498, 8, 7852449], [499, 1, 0], [499, 2, 7892648], [499, 3, 0], [499, 4, 0], [499, 5, 0], [499, 6, 0], [499, 7, 0], [499, 8, 7892648], [500, 1, 7551694], [500, 2, 3602090], [500, 3, 4642768], [500, 4, 18453750], [500, 5, 9017797], [500, 6, 1923383], [500, 7, 0], [500, 8, 45191482]]}

@@ -889,3 +889,134 @@ def test_own_funds_pages_without_a_period_keep_the_order_of_their_columns():
     grids = [page((2078038.0, 1851633.0), (0.0, 2592281.0))]
     G._own_funds_columns(grids)
     assert grids[0]["rows"][0]["cells"][:2] == [2078038.0, 1851633.0] and grids[0]["edges"][:2] == [440.0, 536.0]
+
+
+def test_figures_of_one_numbered_name_a_little_under_it():
+    """TSKB 2026Q3: "2.9 Diğer", four points lower "-18 -35", then "C. …": once on the page is enough where the name is numbered."""
+    def page(name):
+        rows = [(0.0, "2.8 Satılan Finansal", {1: 7.0, 2: 9.0}, 1), (12.0, name, {}, 1), (16.0, "", {1: -18.0, 2: -35.0}, 1), (28.0, "C. Finansman Faaliyetleri", {1: 1.0, 2: 2.0}, 1)]
+        lines, words, cells, y = _page(rows)
+        G._figures_under_names(lines, words, cells, 1, y)
+        return lines
+
+    assert sorted(page("2.9 Diğer")) == [1, 3, 4] and page("2.9 Diğer")[3][1] == "2.9 Diğer"
+    assert sorted(page("Diğer kalemler")) == [1, 2, 3, 4]
+
+
+def test_one_figure_halfway_between_the_two_lines_of_its_name():
+    """AKTIF 2026Q2, cash flow: "2.6 Elden Çıkarılan … Finansal", "37.787" between the lines, "Varlıklar 32.855"."""
+    def page(first, second="Varlıklar", middle=None):
+        rows = [(0.0, "2.5 Satın Alınan Finansal", {1: 7.0, 2: 9.0}, 1), (12.0, first, {}, 1), (16.0, "", middle or {1: 37787.0}, 1), (20.0, second, {2: 32855.0}, 1), (32.0, "2.7 Başka", {1: 1.0, 2: 2.0}, 1)]
+        lines, words, cells, y = _page(rows)
+        G._figure_between_halves(lines, words, cells, 1, y)
+        return lines, [c[3] for c in cells[1, 2]]
+
+    lines, figures = page("2.6 Elden Çıkarılan Finansal")
+    assert sorted(lines) == [1, 2, 5] and lines[2][1] == "2.6 Elden Çıkarılan Finansal Varlıklar" and figures == [37787.0, 32855.0]
+    lines, _ = page("Gerçeğe Uygun Değer Farkı", "2.2.2 Gelirleri")  # the number beside the second line of the name
+    assert lines[2][1] == "2.2.2 Gerçeğe Uygun Değer Farkı Gelirleri"
+    assert len(page("Elden Çıkarılan Finansal")[0]) == 5  # without a number nothing says that the lines are one row
+    assert len(page("2.6 Elden Çıkarılan Finansal", middle={2: 37787.0})[0]) == 5  # the column is taken
+
+
+def test_a_figure_cut_in_two_by_its_narrow_column():
+    """EXIM 2025Q2: "1.101.608.37" over "Toplam Varlıklar … 2" was read as 2, "(341.925.685" over ")" as no figure at all."""
+    def page(top, rest):
+        lines, words, cells, y = _page([(0.0, "Diğer", {1: 5.0, 2: 6.0}, 1), (10.0, "", {}, None), (19.0, "Toplam Varlıklar", {1: 7.0, 2: 2.0}, 1)])
+        words[2], words[3][-1], cells[1, 3][-1] = [(260.0, 300.0, top)], (296.0, 300.0, rest), (2, 296.0, 300.0, 2.0)
+        if rest == ")":
+            del cells[1, 3][-1]
+        lines[2], lines[3] = (top, "", None, None), (f"Toplam Varlıklar 7 {rest}", "Toplam Varlıklar", 1, None)
+        G._broken_figures(lines, words, cells, 1, y)
+        return lines, [c[3] for c in cells[1, 3]]
+
+    lines, figures = page("1.101.608.37", "2")
+    assert 2 not in lines and figures == [7.0, 1101608372.0] and lines[3][0] == "Toplam Varlıklar 7 1.101.608.372"
+    assert page("(341.925.685", ")")[1] == [7.0, -341925685.0]
+    assert 2 in page("1.101.608.372", "2")[0]  # a whole figure
+    assert 2 in page("1.101.608.37", "24")[0]  # four digits after the dot
+
+
+def test_a_row_under_its_own_number_is_the_row_of_that_number():
+    """ALNTF: "1.3 Akreditifler III-a-2,i" between 1.2 and 1.4 was left out, its name too short beside the reference."""
+    names = [f"1.{k} Gayrinakdi kalem {'abcdefghijklmnopq'[k] * 6}" for k in range(1, 17)]
+    form = list(enumerate(names, 1))
+    rows = [dict(label=n, cells=[1.0], grid=0) for n in names]
+    rows[2]["label"] = "1.3 Gayrinakdi III-a-2,i"
+    pairs = [(a, a) for a in range(16) if a != 2]
+    assert N._by_code(form, rows, pairs) == [(a, a) for a in range(16)]
+    rows[2]["label"] = "1.3 Taahhütler ve cayılabilir krediler bütünü"  # another name altogether
+    assert N._by_code(form, rows, pairs) == pairs
+    rows[2]["label"] = "1.3.1 Gayrinakdi III-a-2,i"  # a part of it
+    assert N._by_code(form, rows, pairs) == pairs
+    bare = [(n, name.split(" ", 1)[1]) for n, name in form]
+    rows[2]["label"] = "1.3 Gayrinakdi III-a-2,i"
+    assert N._by_code(bare, rows, pairs) == pairs
+    assert [N._code_of(t) for t in ("1.3.Akreditifler", "XIV. Net", "III Dönem", "2025.12", "5.1 Diğer", "Diğer")] == ["1.3", "XIV", "III", None, "5.1", None]
+
+
+def test_a_sentence_over_the_heading_is_no_row_of_the_own_funds():
+    """ISCTR 2025Q4: "… standart oranı ise %16,04 seviyesindedir." hid the heading under it, and the prior year's column was lost."""
+    lines = {0: ("standart oranı ise %16,04 seviyesindedir.",) * 2 + (None, None), 1: ("Cari Dönem Önceki Dönem", "Cari Dönem", None, None)}
+    cells = {(1, 0): [(None, 438.0, 471.0, 16.04)]}
+    for n in range(2, 9):
+        lines[n] = (f"Katkı sermaye {n} 10 20", f"Katkı sermaye {n}", None, None)
+        cells[1, n] = [(None, 450.0, 471.0, 10.0), (None, 514.0, 535.0, 20.0)]
+    assert G._own_funds(lines, 1, cells, [], {n: 12.0 * n for n in lines}) == [(G._UNFOUND, 2, 8, 2)]
+    lines[9], cells[1, 9] = ("Hisse senedi ihraç primleri - -", "Hisse senedi ihraç primleri", None, None), [(None, 466.0, 471.0, "-"), (None, 530.0, 535.0, "-")]
+    assert G._own_funds(lines, 1, cells, [], {n: 12.0 * n for n in lines}) == [(G._UNFOUND, 2, 9, 2)]  # a row of dashes ends in no word
+
+
+def test_the_period_of_an_own_funds_page_is_the_one_over_most_rows():
+    """ZIRAAT 2022Q1: numbers in the sentences above the table had headings of their own, and the prior year's dashes came in its place."""
+    row = lambda label, h, *cells: {"label": label, "cells": list(cells), "header": h}  # noqa: E731
+    col = lambda text, period: {**G.attrs(text), "text": text, "period": period}  # noqa: E731
+    names = [row(f"Katkı sermaye kurulca belirlenecek {k}", 2, 10.0 + k, 0.0) for k in range(8)]
+    names[0]["label"] = "Bankanın tasfiyesi halinde alacak hakkı"
+    now = {"page": 41, "block": 1, "n_cols": 2, "context": "", "edges": [470.0, 535.0], "rows": [row("tarihinden itibaren", 1, None, 252.0), *names],
+           "headers": {1: {"cols": {0: col("Cari Dönem", "cari"), 1: col("Önceki Dönem", "onceki")}, "period": None},
+                       2: {"cols": {0: col("Cari Dönem", "cari"), 1: col("1/1/2014 Öncesi", "cari")}, "period": None}}}
+    then = {**now, "page": 42, "block": G._UNFOUND, "rows": [dict(r) for r in names],
+            "headers": {2: {"cols": {0: col("Önceki Dönem", "onceki"), 1: col("1/1/2014 Öncesi", "onceki")}, "period": None}}}
+    G._own_funds_columns([now, then])
+    shown = [[(c["period"], r["cells"][j]) for j, c in sorted(g["headers"][r["header"]]["cols"].items()) if r["cells"][j]] for g in (now, then) for r in g["rows"][-1:]]
+    assert shown == [[("cari", 17.0)], [("onceki", 17.0)]]
+
+
+def test_a_page_without_the_amount_of_before_2014_has_no_column_of_the_other_period():
+    """TEB 2020Q1: the second page of the current period has one column; the empty one beside it was read as the prior period's, whose pages then stayed out."""
+    row = lambda k, *cells: {"label": f"Katkı sermaye kurulca belirlenecek {k}", "cells": list(cells), "header": 1}  # noqa: E731
+    head = lambda *texts: {1: {"cols": {j: {**G.attrs(t), "text": t, "period": "cari"} for j, t in enumerate(texts)}, "period": None}}  # noqa: E731
+    page = dict(block=G._UNFOUND, context="")
+    one = {**page, "page": 33, "n_cols": 2, "edges": [470.0, 535.0], "headers": head("Cari Dönem", "1/1/2014 Öncesi"), "rows": [row(k, 10.0 + k, 0.0 if k else 5.0) for k in range(8)]}
+    two = {**page, "page": 34, "n_cols": 1, "edges": [470.0], "headers": head("Cari Dönem"), "rows": [row(k, 20.0 + k) for k in range(8)]}
+    G._own_funds_columns([one, two])
+    assert [[c["period"] for _, c in sorted(g["headers"][1]["cols"].items())] for g in (one, two)] == [["cari", "2014"]] * 2
+
+
+def test_the_end_of_a_name_and_the_next_title_on_one_line():
+    """SKBNK 2023Q1: the available buffer, 7.04, was read as the figure of the title under it."""
+    rows = [
+        {"label": "Sermaye Koruma ve Döngüsel Sermaye Tamponlarına İlişkin Yönetmeliğin 4 üncü maddesinin birinci fıkrası", "cells": [None, 0.0]},
+        {"label": "uyarınca hesaplanacak ilave çekirdek sermaye tutarının risk ağırlıklı varlıklar tutarına oranı (%) Uygulanacak İndirim Esaslarında Aşım", "cells": [7.04, 0.0]},
+    ]
+    G._own_funds_run_on(rows)
+    assert [r["cells"] for r in rows] == [[7.04, 0.0], [None, 0.0]]
+    assert rows[0]["label"].endswith("oranı (%)") and rows[1]["label"] == "Uygulanacak İndirim Esaslarında Aşım"
+
+
+def test_other_currencies_over_a_column_of_dashes():
+    """ALNTF: "Diğer YP" over narrow dashes, its "YP" went to "TL", and the interest rates by currency were kept apart in every report."""
+    words = {1: [(304, 324, "Avro"), (349, 368, "ABD"), (370, 395, "Doları"), (413, 434, "Diğer"), (436.7, 448.7, "YP"), (490, 502, "TL")]}
+    ext = {0: (317, 320), 1: (367, 384), 2: (433.6, 436.6), 3: (490, 511)}
+    text = G._heading_text([1], words, ext, [0, 1, 2, 3])
+    assert [" ".join(text[k]) for k in range(4)] == ["Avro", "ABD Doları", "Diğer YP", "TL"]
+
+
+def test_undistributed_is_a_column_of_its_own():
+    """ZIRAATK 2021Q4: "5 Yıl ve" over "Üzeri", two points before "Dağıtılamayan": both columns took the words of both."""
+    words = {1: [(262, 265, "1"), (267, 278, "Aya"), (423, 426, "5"), (428, 437, "Yıl"), (438, 444, "ve"), (446, 487, "Dağıtılamayan")],
+             2: [(260, 278, "Kadar"), (386, 394, "1-5"), (396, 404, "Yıl"), (429, 444, "Üzeri"), (482, 491, "(**)")]}
+    ext = {0: (251, 277), 1: (377, 403), 2: (414, 444), 3: (464, 490)}
+    text = G._heading_text([1, 2], words, ext, [0, 1, 2, 3])
+    assert [" ".join(text[k]) for k in range(4)] == ["1 Aya Kadar", "1-5 Yıl", "5 Yıl ve Üzeri", "Dağıtılamayan (**)"]

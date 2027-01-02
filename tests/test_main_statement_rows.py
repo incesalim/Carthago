@@ -137,6 +137,25 @@ def test_a_dash_beside_the_name_and_the_rest_of_the_row_under_it():
     assert rows[-1]["label"] == "V. Nakden Gerçekleştirilen Sermaye Artırımı" and rows[-1]["cells"] == [1405622.0, 5579361.0, 0.0, 6984983.0]
 
 
+def test_a_numbered_name_on_three_lines():
+    """EMLAK 2024Q3: "14.4 Kâr veya Zararda …" / "Diğer" / "Kapsamlı Gelirler …  395.094": the row was nobody's."""
+    rows = rows_of(*CODED, ("3.5 Kâr veya Zararda Sınıflandırılacak", (0.0, None, None, None)), ("Diğer", None), ("Kapsamlı Gelirler veya Giderler", (None, 395094.0, 2.0, 3.0)))
+    G._join_coded(rows, 4)
+    assert rows[-1]["label"].split() == "3.5 Kâr veya Zararda Sınıflandırılacak Diğer Kapsamlı Gelirler veya Giderler".split()
+    assert rows[-1]["cells"] == [0.0, 395094.0, 2.0, 3.0] and len(rows) == len(CODED) + 1
+
+
+def test_a_stray_dash_beside_the_first_line_gives_way_to_the_figure_under_it():
+    """TSKB 2023Q3: "16.4 Diğer -" over "Kâr Yedekleri 5 - 7 8"."""
+    rows = rows_of(*CODED, ("3.5 Diğer Sermaye", (0.0, None, None, None)), ("Yedekleri", (5.0, 0.0, 7.0, 8.0)))
+    G._join_coded(rows, 4)
+    assert rows[-1]["label"] == "3.5 Diğer Sermaye Yedekleri" and rows[-1]["cells"] == [5.0, 0.0, 7.0, 8.0]
+    two = [(f"1.{n}. Satırın adı", (float(n), 10.0)) for n in range(1, 12)]  # the profit distribution: a row of dashes is a row
+    rows = rows_of(*two, ("1.12 Zorunlu yasal fonlar (-)", (0.0, 0.0)), ("B. Dağıtılabilir net dönem kârı", (100882.0, 90621.0)))
+    G._join_coded(rows, 2)
+    assert len(rows) == 13
+
+
 def test_a_line_with_nothing_but_a_note_number_is_the_rest_of_the_name():
     """VAKIFK 2021Q4: "Değer Farkı Kar Zarara Yansıtılan Kısmı (2)" stood under the figures of 6.1 and passed for a row."""
     rows = rows_of(*[(f"{n}. Satırın adı", (-float(n), 1000.0, 2000.0)) for n in (1, 2, 3)], ("6.1 Türev", (None, 256292.0, 220497.0)), ("Değer Farkı Kısmı", (-2.0, None, None)))

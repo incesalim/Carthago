@@ -6,7 +6,7 @@ figure of the year-end before that the same sentence prints. What the reader fou
 (`bank_profile`, `free_provision`), from the lines of the page capture, so that a page that was read from its picture counts.
 
 The second check is another report of the bank: the year-end figure that later reports repeat, and the sum of the
-domestic and the foreign branches. A figure that a later report contradicts, or that leaps between two neighbours
+domestic and the foreign branches. A year-end report also lists its branches by country in a note (`year_end_note`). A figure that a later report contradicts, or that leaps between two neighbours
 that agree, is doubtful.
 """
 
@@ -29,6 +29,15 @@ ITEMS = {
 FRONT = 25  # pages: the bank's own introduction
 SUBJECT = {"personnel": re.compile(r"personel|çalışan", re.I), "free_provision": re.compile(r"serbest\s+kar", re.I)}
 _BRANCH = re.compile(r"şube", re.I)
+# "İşbank AG’nin Almanya’da 8 … toplam 9 şubesi", the branch of Millî Reasürans, "bağlı ortaklıkların toplam şube sayısı 8" (TSKB)
+_OF_A_SUBSIDIARY = re.compile(
+    r"\b[\w.]+ (?:AG|N\.V\.)['’]\w+ [^.]{0,160}şubesi bulunmaktadır\.|\bSingapur['’]da \d+ şubesi bulunmaktadır\.|bağlı ortaklıkların toplam şube sayısı \d+"
+)
+# The note of the year-end report: "Yurt içi şube 997 20.246 … Yurt dışı şube 2 63 İngiltere … 15 254 KKTC … Kıyı Bnk. Blg. Şubeler 1 13 Malta".
+_AT_HOME = re.compile(r"Yurt\s*i[çc]i\s+[şs]ube\w*\s*(?:\([*\d]+\))?\s*(\d{1,2}[.,]\d{3}|\d{1,4})\s+(?:\d\s+)?(?:\d{1,3}(?:[.,]\d{3})+|\d{1,5})(?![\d.,])", re.I)
+_PART = re.compile(r"(Yurt\s*d[ıi][şs][ıi]\s+[şs]ube\w*|K[ıi]y[ıi]\s+b(?:nk|ank)[\w.,]*(?:\s+(?:blg\.?|bölge\w*)(?:\s*[şs]ube\w*)?)?)|Yurt\s*d[ıi][şs][ıi]\s+banka\b", re.I)
+_IN_A_COUNTRY = re.compile(r"(?<![\d.,])(\d{1,2})\s+(?:\d{1,3}(?:[.,]\d{3})?|-)\s+(?:\d{1,2}\s?-\s*)?(?=[A-ZÇĞİÖŞÜ][\w.]+)")
+_NOTE_ENDS = re.compile(r"\((?:\*+|\d)\)\s+(?=[^\W\d])|\s(?:2|b|[\dIVX]+\.2)[.)]\s+(?=[AGBO])|Önceki|Yurt\s*i[çc]i\s+[şs]ube|\bIX\.|\bSayı\b", re.I)
 _ENDS = re.compile(r"(?<=[^\W\d_]{3}\.)\s+(?=[A-ZÇĞİÖŞÜ“\"(])|(?<=\)\.)\s+(?=[A-ZÇĞİÖŞÜ])")
 _BEFORE = re.compile(rf"^\W{{0,3}}(?:\w+\W{{1,2}}){{0,3}}?\(\s*(?:31\s+Aral[ıi]k\s+\d{{4}}|31[./]12[./]\d{{4}}|[Öö]nceki [Dd]önem)[^()\d]{{0,25}}?({_D})[^\d()]{{0,25}}\)")
 
@@ -92,6 +101,7 @@ def _cut(sentence: str, at: int, most: int = 420) -> str:
 
 def read_counts(pages: dict[int, str]) -> list[dict]:
     """Branches and staff, each with its sentence; nothing for a bank that does not say."""
+    pages = {p: _OF_A_SUBSIDIARY.sub(" ", text) for p, text in pages.items()}
     front = [p for p in sorted(pages) if p <= FRONT]
     found = BankProfile()
     text = "\n".join(pages[p] for p in front)
@@ -106,10 +116,25 @@ def read_counts(pages: dict[int, str]) -> list[dict]:
         if found.branches_total is None:
             found.branches_domestic, found.branches_foreign, found.branches_total = late.branches_domestic, late.branches_foreign, late.branches_total
         found.personnel = found.personnel if found.personnel is not None else late.personnel
+    note = year_end_note(pages)
+    from_note = set()
+    if note:
+        listed = {"branches_domestic": note["domestic"], "branches_foreign": note["foreign"], "branches_total": note["domestic"] + note["foreign"]}
+        said = {item: getattr(found, item) for item in listed}
+        if note["foreign"] and said["branches_foreign"] is None and said["branches_total"] in (None, note["domestic"]):
+            # no count in the introduction; the branches abroad stand in the same note (ISCTR, QNBFB)
+            from_note = set(listed)
+        elif note["foreign"] and said["branches_total"] == listed["branches_total"]:  # the split of a total: VAKBN, ZIRAAT, HALKB
+            from_note = {item for item in listed if said[item] is None}
+        for item in from_note:
+            setattr(found, item, listed[item])
     out = []
     for item in ("branches_domestic", "branches_foreign", "branches_total", "personnel"):
         value = getattr(found, item)
         if value is None:
+            continue
+        if item in from_note:
+            out.append(dict(item=item, value=float(value), before=None, page=note["page"], sentence=_cut(note["sentence"], 0), note=None))
             continue
         said = _said(pages, [*front, *back], SUBJECT.get(item, _BRANCH), value)
         if not said and item == "branches_total":  # a sum the bank does not print
@@ -118,8 +143,23 @@ def read_counts(pages: dict[int, str]) -> list[dict]:
             said = _said(pages, [*front, *back], _BRANCH, found.branches_total or -1)
         page, sentence, at = said or (None, "", 0)
         before = _BEFORE.match(sentence[at:]) if said else None
-        out.append(dict(item=item, value=float(value), before=_number(before), page=page, sentence=_cut(sentence, at)))
+        out.append(dict(item=item, value=float(value), before=_number(before), page=page, sentence=_cut(sentence, at), note=listed.get(item) if note and page != note["page"] else None))
     return out
+
+
+def year_end_note(pages: dict[int, str]) -> dict | None:
+    """Branches at home and abroad as the note on them lists them, by country; only a year-end report has it."""
+    for p in sorted(pages):
+        home = _AT_HOME.search(pages[p]) if p > FRONT else None
+        if not home or not _PART.search(pages[p], home.end()):
+            continue
+        rest = pages[p][home.end() : home.end() + 900]
+        ends = _NOTE_ENDS.search(rest)
+        rest = rest[: ends.start()] if ends else rest
+        parts = _PART.split(rest)  # text, the part's name or None for a bank abroad, text, …
+        abroad = sum(int(n) for name, text in zip(parts[1::2], parts[2::2]) if name for n in _IN_A_COUNTRY.findall(text))
+        return dict(page=p, sentence=f"{home.group(0)}{rest}".strip(), domestic=_parse_int(home.group(1)), foreign=abroad)
+    return None
 
 
 def _number(hit: re.Match | None) -> float | None:
@@ -206,6 +246,11 @@ def judge_sentences(filings: list[dict]) -> None:
         parts = [at.get((bank, kind, period, f"branches_{x}")) for x in ("domestic", "foreign", "total")]
         if item.startswith("branches") and all(z and z["value"] is not None for z in parts) and parts[1]["value"]:
             (for_ if parts[0]["value"] + parts[1]["value"] == parts[2]["value"] else against).add("sum")
+        if f.get("note") is not None:  # the year-end note on branches, by country; a group counts more than the bank's own
+            if f["note"] == f["value"]:
+                for_.add("note")
+            elif item == "branches_domestic":
+                against.add("note")
         if item != "free_provision":
             near = [at.get((bank, kind, _quarter(period, n), item)) for n in (-1, 1)]
             if all(z and z["value"] for z in near):
@@ -214,7 +259,7 @@ def judge_sentences(filings: list[dict]) -> None:
                     against.add("neighbours")
         if f.get("by_eye"):
             for_.add("eye")
-        f["verdict"] = "doubtful" if against and not for_ & {"report", "eye"} else "proven" if for_ & {"report", "sum"} else "read"
+        f["verdict"] = "doubtful" if against and not for_ & {"report", "eye", "note"} else "proven" if for_ & {"report", "sum", "note"} else "read"
         f["evidence"] = " ".join([*sorted(for_), *(f"!{x}" for x in sorted(against))])
 
 

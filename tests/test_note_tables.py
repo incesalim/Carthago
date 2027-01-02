@@ -1064,6 +1064,13 @@ def heading_of(*printed, left=250):
     return [text[n][0] for n in headerlines(list(text), text, words, END, left)[0]]
 
 
+def test_a_long_first_row_ending_in_an_abbreviation_hides_no_heading():
+    """EXIM 2025Q2: "… Satın Alınan Çekler) ve T.C." went on on the next line, and the page took the heading of the one before."""
+    over = ("1 Aya Kadar", "1-3 Ay", "Toplam")
+    assert heading_of(("Önceki Dönem", over), ("Varlıklar", ()), ("Çekler) ve T.C.", ()), ("Merkez Bankası", ()))[:1] == ["Önceki Dönem 1 Aya Kadar 1-3 Ay Toplam"]
+    assert heading_of(("Önceki Dönem", over), ("Bir cümle biter.", ())) == []
+
+
 def test_the_name_of_a_group_does_not_hide_the_heading_above_it():
     """ANADOLU: "Finansal Varlıklar:" stands between the levels and the first row, in the column of the names."""
     levels = ("", ["1. Seviye", "2. Seviye", "3. Seviye", "Toplam"])

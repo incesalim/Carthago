@@ -138,3 +138,41 @@ def gaps(path: Path, most: int = 200) -> list[str]:
     con.close()
     lines = [f"rows with a figure in the reports before and after and none here: {sum(out.values())} in {len(out)} tables"]
     return lines + [f"gap: {' '.join(k)}: rows {', '.join(map(str, example[k][:12]))}{' ...' if n > 12 else ''}" for k, n in out.most_common(most)]
+
+
+def column_gaps(path: Path, most: int = 120) -> list[str]:
+    """Columns that the two nearest reports of the same bank fill and that are empty in this one: a whole period or currency
+    was lost (the prior year of ISCTR's own funds 2025Q4, whose heading stood under a sentence with a figure)."""
+    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    out = []
+    for (bank,) in con.execute("SELECT DISTINCT bank_ticker FROM report_filings ORDER BY 1").fetchall():
+        filled: dict = collections.defaultdict(lambda: collections.defaultdict(dict))  # (kind, table) -> quarter -> column -> figures
+        for kind, table, period, column, n in con.execute(
+            "SELECT kind, table_id, period, column_no, SUM(printed_value <> 0) FROM report_figures WHERE bank_ticker = ? GROUP BY 1, 2, 3, 4", (bank,)
+        ):
+            filled[kind, table][_quarter(period)][column] = n
+        for (kind, table), at in filled.items():
+            for q, here in at.items():
+                near = [at[k] for k in (q - 1, q + 1) if k in at]
+                if len(near) < 2:
+                    near += [at[k] for k in (q - 2, q + 2) if k in at][: 2 - len(near)]
+                if len(near) < 2 or max(here.values()) < 4:
+                    continue
+                usual = {c for c in near[0] if all(x.get(c, 0) >= max(3, 0.5 * max(x.values())) for x in near)}
+                if lost := sorted(c for c in usual if not here.get(c)):
+                    out.append((max(here.values()), f"column gap: {bank} {(q - 1) // 4}Q{(q - 1) % 4 + 1} {kind} {table}: column {', '.join(map(str, lost))}"))
+    con.close()
+    lines = [f"columns filled in the two nearest reports and empty here: in {len(out)} tables"]
+    return lines + [line for _, line in sorted(out, key=lambda x: (-x[0], x[1]))[:most]]
+
+
+def own_columns(path: Path, most: int = 60) -> list[str]:
+    """Tables kept in the bank's own columns, and for which banks: a heading read wrong shows as one bank with every quarter."""
+    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    held: dict = collections.defaultdict(collections.Counter)
+    for table, bank, n in con.execute("SELECT table_id, bank_ticker, COUNT(*) FROM report_tables_unread WHERE state = 'own columns' GROUP BY 1, 2"):
+        held[table][bank] = n
+    con.close()
+    tables = sorted(held.items(), key=lambda x: (-x[1].total(), x[0]))
+    lines = [f"tables kept in the bank's own columns: {sum(c.total() for c in held.values())} of {len(held)} kinds"]
+    return lines + [f"own columns: {t}: {c.total()}, " + ", ".join(f"{b} {n}" for b, n in c.most_common(14)) for t, c in tables[:most]]
