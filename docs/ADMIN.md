@@ -651,6 +651,9 @@ put ADMIN_PASSWORD`.)
 Then visit `/admin`, enter the password, and you're in. The session lasts ~12h;
 "Sign out" clears it.
 
+A Cloudflare rule blocks an address that tries passwords too fast: see "Password tries
+on /admin" in [OPERATIONS.md](OPERATIONS.md).
+
 ### 2. GitHub token (enables run status + trigger buttons)
 
 Fine-grained PAT scoped to `incesalim/turkish-banking-sector`, **Actions: Read
