@@ -72,7 +72,7 @@
   {"table": "stmt-assets", "page": 7, "seen": [136, 16760044054.0], "why": "read right; the beginning of the name \"İtfa Edilmiş Maliyeti ile Ölçülen Diğer\" stands on the line above the number 2.4", "as_printed": true}
  ],
  "FIBA_2020Q1_c": [
-  {"table": "stmt-income", "page": 13, "seen": [85, 7617354.0], "why": "\"X. DİĞER KARŞILIK GİDERLERİ\" has its letters apart and was taken for the row of the participation banks; \"4.401\" is not in the text of the page", "rows": {"41": 40}, "cells": [[27, 2, 4401]], "as_printed": true}
+  {"table": "stmt-income", "page": 13, "seen": [89, 7743393.0], "why": "\"X. DİĞER KARŞILIK GİDERLERİ\" has its letters apart and was taken for the row of the participation banks; \"4.401\" is not in the text of the page", "rows": {"41": 40}, "cells": [[27, 2, 4401]], "as_printed": true}
  ],
  "FIBA_2020Q1_u": [
   {"table": "stmt-income", "page": 13, "seen": [85, 7593038.0], "why": "\"X. DİĞER KARŞILIK GİDERLERİ\" has its letters apart and was taken for the row of the participation banks", "rows": {"41": 40}, "as_printed": true}
@@ -155,7 +155,7 @@
   {"table": "form-15", "page": 42, "seen": [60, 119479028.0], "why": "the headings of the four columns are broken over lines and were matched in the wrong order", "columns": {"2": 1, "4": 2, "3": 3, "1": 4}}
  ],
  "ICBCT_2022Q4_c": [
-  {"table": "form-10", "page": 50, "seen": [83, 627929089.0], "why": "the euro column is printed lower than the others, and the signs stand apart; every total adds up", "cells": [[249, 1, 303098], [249, 2, 11229187], [249, 3, 7027], [249, 4, 11539312], [250, 1, 493454], [250, 2, 1145904], [250, 3, 31610], [250, 4, 1670968], [251, 1, 34160], [251, 2, 0], [251, 3, 0], [251, 4, 34160], [253, 1, 6152919], [253, 2, 547964], [253, 3, 1002476], [253, 4, 7703359], [254, 1, 10922238], [254, 2, 13063691], [254, 3, 698], [254, 4, 23986627], [260, 1, 761], [260, 2, 5494], [260, 3, 128], [260, 4, 6383], [274, 1, 7081705], [274, 2, -3736134], [274, 3, -1401544], [274, 4, 1944027], [275, 1, -6743612], [275, 2, 4998781], [275, 3, 1413414], [275, 4, -331417], [276, 1, 2559643], [276, 2, 9452478], [276, 3, 1976631], [276, 4, 13988752], [277, 1, 9303255], [277, 2, 4453697], [277, 3, 563217], [277, 4, 14320169], [278, 1, 3014748], [278, 2, 9313304], [278, 3, 25793], [278, 4, 12353845]]}
+  {"table": "form-10", "page": 50, "seen": [92, 673742130.0], "why": "the euro column is printed lower than the others, and the signs stand apart; every total adds up", "cells": [[249, 1, 303098], [249, 2, 11229187], [249, 3, 7027], [249, 4, 11539312], [250, 1, 493454], [250, 2, 1145904], [250, 3, 31610], [250, 4, 1670968], [251, 1, 34160], [251, 2, 0], [251, 3, 0], [251, 4, 34160], [253, 1, 6152919], [253, 2, 547964], [253, 3, 1002476], [253, 4, 7703359], [254, 1, 10922238], [254, 2, 13063691], [254, 3, 698], [254, 4, 23986627], [260, 1, 761], [260, 2, 5494], [260, 3, 128], [260, 4, 6383], [274, 1, 7081705], [274, 2, -3736134], [274, 3, -1401544], [274, 4, 1944027], [275, 1, -6743612], [275, 2, 4998781], [275, 3, 1413414], [275, 4, -331417], [276, 1, 2559643], [276, 2, 9452478], [276, 3, 1976631], [276, 4, 13988752], [277, 1, 9303255], [277, 2, 4453697], [277, 3, 563217], [277, 4, 14320169], [278, 1, 3014748], [278, 2, 9313304], [278, 3, 25793], [278, 4, 12353845]]}
  ],
  "ICBCT_2023Q2_c": [
   {"table": "form-00", "page": 11, "seen": [202, 6803906922.0], "why": "read right; the bank typed 30/06/2022 over its current period", "as_printed": true}
@@ -206,7 +206,7 @@
   {"table": "stmt-liabilities", "page": 10, "seen": [151, 4482315842.0], "why": "names over two and three lines: six rows stood one or two places too high", "rows": {"14": 17, "17": 18, "18": 19, "19": 20, "20": 22, "21": 23}, "as_printed": true}
  ],
  "KUVEYT_2026Q1_c": [
-  {"table": "form-21", "page": 46, "seen": [64, 10292337784.09], "why": "read right; the bank typed \"Cari Dönem\" over the table of 31 December 2025: its ratio is the %135,09 listed above it", "as_printed": true}
+  {"table": "form-21", "page": 46, "seen": [66, 10473751861.09], "why": "read right; the bank typed \"Cari Dönem\" over the table of 31 December 2025: its ratio is the %135,09 listed above it", "as_printed": true}
  ],
  "TAKAS_2021Q3_u": [
   {"table": "stmt-cash", "page": 19, "seen": [60, 161459461.0], "why": "the bank still prints \"Alım Satım Amaçlı\" as row 1.2.1, so the numbers of the next six rows are one higher than in the form", "rows": {"21": null, "22": 21, "23": 22, "24": 23, "25": 24, "26": 25, "27": 26}, "as_printed": true}
