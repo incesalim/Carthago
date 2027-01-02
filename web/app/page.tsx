@@ -26,7 +26,7 @@ export const dynamic = "force-dynamic";
  * 38 — the text Google indexes, wrong for months, because nothing computed it.
  *
  * `bankSummaries()` is the same source /banks counts its rows from, so the two
- * can't disagree. It's KV-cached (`cachedAll`), and if D1 is unreachable we fall
+ * can't disagree. It's cached (`cachedAll`), and if D1 is unreachable we fall
  * back to the compile-time universe rather than shipping a stale integer.
  */
 async function auditedBankCount(): Promise<number> {

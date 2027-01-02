@@ -1336,7 +1336,7 @@ The **weekly** bulletin numbers the same groups differently — see METRICS.md �
 | `state/bddk_data.db.gz` | Cloudflare R2 (same bucket) | bulletin/EVDS cron (bulletin lane snapshot) |
 | `state/bank_audit.db.gz` | Cloudflare R2 (same bucket) | `refresh-audit.yml` after a changed automatic/manual run — the audit-lane snapshot writer |
 | `state/history/<lane>-YYYYMMDD.db.gz` | Cloudflare R2 (same bucket) | every cron — dated backup, last 7 kept |
-| Next.js page-data cache | Cloudflare KV (`NEXT_INC_CACHE_KV`) | dashboard render (1h TTL on D1 reads) |
+| Next.js page-data cache | Cloudflare R2 (`carthago-page-cache`; old builds expire after 7 days) | dashboard render (1h TTL on D1 reads) |
 | `data/banks/audit_report_urls.json` | git | hand-edited via PR |
 | `data/banks/bddk_bank_list.json` | git | hand-edited via PR |
 | `src/`, `scripts/`, `web/` | git | hand-edited via PR |
@@ -1606,10 +1606,9 @@ pages; explicit English preferences and the Turkish default both rendered correc
 
 Next.js 16 (React 19, TypeScript 6) + OpenNext on Cloudflare Workers — live at
 <https://carthago.app>. D1 reads are cached
-~1h via KV (`cachedAll` → `unstable_cache`), so repeat page views don't re-query
-D1. *(Was 12h — that window existed only to stay under the Workers **free** tier's
-1,000 KV writes/day. On the paid plan the allowance is 1M/month, so the window
-was cut 12× for fresher pages at no marginal cost.)* A password-gated `/admin` control center (data health, refresh triggers,
+~1h in R2 (`cachedAll` → `unstable_cache`), so repeat page views don't re-query
+D1. *(The cache was in Workers KV until 2027-01-02; see OPERATIONS, "Page cache
+bucket".)* A password-gated `/admin` control center (data health, refresh triggers,
 traffic, Cloudflare usage; rebuilt around operator questions 2026-12-19) is unlocked by the `ADMIN_PASSWORD` Worker secret; optional
 `GITHUB_DISPATCH_TOKEN` enables the trigger buttons and Web-Analytics creds the
 Readers and Cost panels. The audit-reports job row supports a **per-bank,
@@ -1652,11 +1651,11 @@ rendered text, so the pages restate themselves as coverage grows.
 `/banks/[ticker]`, the heaviest page on the site — called `getDB()` directly in 12 of
 its 15 query functions, so a single view re-queried D1 for the balance sheet, P&L,
 multi-period pivots, cash flow, profile and stages *per visitor* while every other
-page read from KV. All fifteen now use `cachedAll`. Bounded key space (ticker × kind ×
+page read from the cache. All fifteen now use `cachedAll`. Bounded key space (ticker × kind ×
 the periods a reader opens) is what makes that correct and not merely faster — the
 unbounded twin is the public API, which is why `allDirect` exists. Freshness follows
 the site-wide 1h window; after a re-extraction `/banks/…` lags up to an hour unless
-the KV purge in OPERATIONS is run. **Measured, and correcting two inherited
+the cache purge in OPERATIONS is run. **Measured, and correcting two inherited
 assumptions:** the 40KB polyfills chunk ships `noModule` so modern browsers skip it
 (not waste), and the ~2.6s main-thread cost on a bank page is **JS, not server time** —
 338KB compressed across 19 chunks, of which one 101KB chunk is Recharts. That, not
@@ -2476,7 +2475,7 @@ explicit CPI deflator. The page is gone (404) since the BIST lane went; only
 
 A **Pipeline** tab (`/pipeline`) visualizes the whole data lineage as an
 interactive node graph (React Flow / `@xyflow/react`): external sources →
-ingestion workflows → Cloudflare D1/R2/KV → dashboard pages, with the two
+ingestion workflows → Cloudflare D1/R2 → dashboard pages, with the two
 ingestion lanes (`bddk-pipeline` vs `bddk-audit`) banded apart and shared infra
 (snapshots, cache, CI/CD, monitoring) below. Storage/source nodes carry **live**
 D1 row counts + freshness (server-rendered via `getPipelineStatus()`, reusing

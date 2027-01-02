@@ -620,22 +620,21 @@ admin-gated — it returns the same public figures as the home page.
 ## Purge cache (making a refresh show up immediately)
 
 The **Purge cache** button in the Data-health section header clears the dashboard's
-KV cache so a just-refreshed source appears in the graphs right away.
+data cache so a just-refreshed source appears in the graphs within a minute.
 
-Why it's needed: D1 reads are cached ~1h in KV (`cachedAll` → `unstable_cache`,
+Why it's needed: D1 reads are cached ~1h in R2 (`cachedAll` → `unstable_cache`,
 `DATA_REVALIDATE_SECONDS` in `web/app/lib/db.ts`) to keep repeat page views off D1.
 So when a manual refresh lands a new bulletin / EVDS / weekly row in D1, the charts
 keep serving the pre-refresh render until that window rolls over. The data isn't
 missing — only the cached page is stale.
 
 The button drops the cached entries (`POST /api/admin/purge-cache`); pages then
-re-read D1 lazily on the next view. The endpoint deletes the `NEXT_INC_CACHE_KV`
-namespace in batched, cursor-paginated rounds (the client loops until done) — that
-namespace also accumulates orphaned entries from past deploys (OpenNext keys by
-build id and never GCs old builds), so a purge can clear thousands of keys and
-also cleans that cruft. No tag cache is configured, so `revalidateTag` is a no-op
-here; deleting the KV entries directly is the lever. Safe — it only clears a cache,
-and the Workers Paid plan has no KV write-cap concern on repopulation. A `web/**`
+re-read D1 lazily on the next view. The endpoint empties the
+`carthago-page-cache` R2 bucket in batched, cursor-paginated rounds (the client loops
+until done). A data centre may hold an entry for up to a minute more (the regional
+cache in `web/open-next.config.ts`). No tag cache is configured, so `revalidateTag` is
+a no-op here; deleting the objects directly is the lever. Safe — it only clears a cache.
+Entries of past deploys are removed by the bucket's own 7-day rule, not by this button. A `web/**`
 deploy also busts the cache (new build id → new keys) but needs a code push.
 
 ## Setup

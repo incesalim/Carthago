@@ -1,7 +1,7 @@
 /**
  * /pipeline — interactive node graph of the whole data pipeline.
  *
- * External sources → ingestion workflows → Cloudflare D1/R2/KV → dashboard pages,
+ * External sources → ingestion workflows → Cloudflare D1/R2 → dashboard pages,
  * with the two isolated ingestion lanes (bulletin/`bddk-pipeline` vs
  * audit/`bddk-audit`) banded apart. Storage/source nodes carry live D1 freshness
  * + row counts (server-rendered here); workflow nodes get their last GitHub
@@ -39,7 +39,7 @@ export default async function PipelinePage() {
     <ListPage
       crumbs={[{ label: tx("Pipeline") }]}
       headline={tx("Pipeline")}
-      lede={tx("How data moves end-to-end: external sources → ingestion workflows → Cloudflare D1/R2/KV → dashboard pages. Storage nodes show live row counts & freshness; workflow nodes show their last GitHub Actions run. Drag to rearrange, scroll to zoom, hover a node to trace its connections.")}
+      lede={tx("How data moves end-to-end: external sources → ingestion workflows → Cloudflare D1/R2 → dashboard pages. Storage nodes show live row counts & freshness; workflow nodes show their last GitHub Actions run. Drag to rearrange, scroll to zoom, hover a node to trace its connections.")}
       front={<PipelineFlow status={status} />}
     />
   );

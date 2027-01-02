@@ -34,14 +34,13 @@
     {
       "binding": "AUDIT_DOCUMENTS",
       "bucket_name": "bddk-audit-reports"
-    }
-  ],
-  // ISR / Next incremental cache store. Lets pages be cached and revalidated
-  // hourly instead of re-querying D1 on every request (cuts D1 rows-read).
-  "kv_namespaces": [
+    },
+    // Next's data cache: D1 reads are kept for an hour instead of re-querying
+    // on every request. Old builds' entries expire by a lifecycle rule on the
+    // bucket; keep nothing else in it. See open-next.config.ts.
     {
-      "binding": "NEXT_INC_CACHE_KV",
-      "id": "7604e6fd05344c9aabbecbee1a73b7e3"
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "carthago-page-cache"
     }
   ],
   // Admin panel config (non-secret vars). The CF_ACCESS_* pair is only for a

@@ -13,7 +13,7 @@ export interface Queryable {
   all<T = Record<string, unknown>>(sql: string, binds?: unknown[]): Promise<T[]>;
 }
 
-/** Worker-side adapter. KV-cached like every dashboard read. */
+/** Worker-side adapter. Cached like every dashboard read. */
 export function d1Queryable(revalidate?: number): Queryable {
   return {
     all: <T>(sql: string, binds: unknown[] = []) => cachedAll<T>(sql, binds, revalidate),

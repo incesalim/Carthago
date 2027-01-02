@@ -3,7 +3,7 @@
  *
  * A pure, dependency-free description of how data flows through the system:
  * external SOURCES → INGESTION (GitHub workflows / scripts) → STORAGE
- * (Cloudflare D1 / R2 / KV) → CONSUMPTION (dashboard pages). Two isolated
+ * (Cloudflare D1 / R2) → CONSUMPTION (dashboard pages). Two isolated
  * ingestion lanes are tagged so the visualization can band them apart:
  *   - `bulletin`  — the `bddk-pipeline` concurrency group (BDDK/EVDS/macro/market)
  *   - `audit`     — the `bddk-audit` concurrency group (BRSA quarterly reports)
@@ -151,7 +151,7 @@ export const PIPELINE_NODES: PipelineNode[] = [
   { id: "wf-deploy", kind: "workflow", layer: "ingestion", lane: "shared", label: "deploy-cloudflare", sublabel: "push web/** · D1 migrate + build + deploy", workflowFile: "deploy-cloudflare.yml" },
   { id: "wf-telegram-webhook", kind: "workflow", layer: "ingestion", lane: "shared", label: "telegram-webhook", sublabel: "manual · set/info/check the bot webhook", workflowFile: "telegram-webhook.yml" },
   { id: "store-r2-snap", kind: "store", layer: "storage", lane: "shared", label: "R2 · DB snapshots", sublabel: "state/*.db.gz + dated history (7 kept)" },
-  { id: "store-kv", kind: "store", layer: "storage", lane: "shared", label: "KV · page cache", sublabel: "NEXT_INC_CACHE_KV · 1h TTL on D1 reads" },
+  { id: "store-page-cache", kind: "store", layer: "storage", lane: "shared", label: "R2 · page cache", sublabel: "carthago-page-cache · 1h TTL on D1 reads" },
   { id: "wf-healthcheck", kind: "workflow", layer: "page", lane: "shared", label: "healthcheck", sublabel: "daily 06:00 · freshness + chart-spec alert", workflowFile: "healthcheck.yml" },
   { id: "wf-generate-reads", kind: "workflow", layer: "page", lane: "shared", label: "generate-reads", sublabel: "weekly · LLM rewrites 'The Read' headlines → read_headlines", workflowFile: "generate-reads.yml" },
 
@@ -391,12 +391,12 @@ export const PIPELINE_EDGES: PipelineEdge[] = [
   { source: "store-document-corpus", target: "page-admin" },
 
   // cache layer
-  { source: "store-d1-bulletin", target: "store-kv", kind: "snapshot" },
-  { source: "store-kv", target: "page-overview" },
+  { source: "store-d1-bulletin", target: "store-page-cache", kind: "snapshot" },
+  { source: "store-page-cache", target: "page-overview" },
 
   // ops & monitoring
   { source: "wf-ci", target: "wf-deploy", kind: "guard" },
-  { source: "wf-deploy", target: "store-kv", kind: "snapshot" },
+  { source: "wf-deploy", target: "store-page-cache", kind: "snapshot" },
   { source: "store-d1-bulletin", target: "wf-healthcheck" },
   { source: "store-d1-audit-fin", target: "wf-healthcheck" },
 ];

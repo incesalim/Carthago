@@ -14,7 +14,7 @@
  * silently falls back to the sentence the engine would have written anyway.
  *
  * The read is intentionally UNCACHED (a single indexed lookup on an ~8-row
- * table) so a freshly generated headline appears without a KV-cache purge.
+ * table) so a freshly generated headline appears without a cache purge.
  */
 import { getDB } from "./db";
 import type { TabTakeaway } from "./insights";

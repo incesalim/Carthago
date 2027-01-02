@@ -8,7 +8,7 @@
  * used to call `getDB()` directly, so a `/banks/[ticker]` view re-queried D1 for
  * the balance sheet, the P&L, the multi-period pivots, the cash flow, the
  * profile and the stages on EVERY request — the heaviest page on the site
- * paying full D1 cost per visitor while every other page read from KV. `db.ts`
+ * paying full D1 cost per visitor while every other page read from the cache. `db.ts`
  * already stated the rule ("Dashboard pages should keep using `cachedAll`: their
  * query set is small, fixed, and repeated on every page view"); this module was
  * the exception nobody had noticed.
@@ -17,7 +17,7 @@
  * merely faster: ticker (38) × kind (2) × the periods a reader actually opens.
  * That is the opposite of the public API, whose unbounded parameter space is
  * exactly why `allDirect` exists. Freshness follows the site-wide 1h window —
- * after a re-extraction, `/banks/…` lags by up to an hour unless the KV purge in
+ * after a re-extraction, `/banks/…` lags by up to an hour unless the cache purge in
  * OPERATIONS is run, the same as every other page.
  */
 import { cachedAll } from "./db";
@@ -63,7 +63,7 @@ export interface PlRow {
 }
 
 /** Listing of all banks with audit-data coverage, each carrying its latest
- *  total assets so the index can size-rank within type groups. Cached via KV
+ *  total assets so the index can size-rank within type groups. Cached via R2
  *  (`cachedAll`) — the balance-sheet sum scans many rows, so we don't want it
  *  re-running on every page render.
  *
