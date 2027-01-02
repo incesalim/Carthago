@@ -1116,8 +1116,10 @@ npx wrangler r2 bucket lifecycle add  carthago-page-cache expire-old-builds incr
 
 Keep nothing else in this bucket. Allowances: 1M writes (Class A) and 10M reads
 (Class B) a month, shared with `bddk-audit-reports`; on 2027-01-02 the cache made about
-18k writes and 180k reads a day. The empty KV namespace `NEXT_INC_CACHE_KV` is kept so
-that a rollback to a release from before this change can still be deployed.
+18k writes and 180k reads a day. The KV namespace
+`NEXT_INC_CACHE_KV` was deleted once the move was live, so the release workflow's
+*rollback* cannot deploy a commit from before this change: its `wrangler.jsonc` binds
+that namespace. Revert the commit and put the id of a new namespace in instead.
 
 ### Read-side cost: crawlers and the month views (2026-12)
 
