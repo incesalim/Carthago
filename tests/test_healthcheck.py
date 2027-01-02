@@ -419,3 +419,36 @@ def test_news_trigger_alerts_only_inside_the_weekday_window():
     assert healthcheck.news_trigger_problem(yesterday, at(24, 6)) is None        # before the window
     assert healthcheck.news_trigger_problem(yesterday, at(26, 12)) is None       # Saturday
     assert healthcheck.news_trigger_problem(None, at(24, 12)) is None            # "no data" says it
+
+
+# --- /ownership: a shareholder the registry does not know ------------------
+
+def test_ownership_problem_names_only_unknown_holders():
+    rows = [
+        {"bank_ticker": "ZIRAAT", "holder": "TÜRKİYE VARLIK FONU", "ratio_pct": 100},
+        {"bank_ticker": "TEB", "holder": "TEB HOLDİNG A.Ş.", "ratio_pct": 55},
+        {"bank_ticker": "AKBNK", "holder": "Diğer (Other)", "ratio_pct": 56},
+        {"bank_ticker": "AKBNK", "holder": "TOPLAM", "ratio_pct": 100},
+        {"bank_ticker": "AKBNK", "holder": "ZİRAAT PORTFÖY BIST LİKİT BANKA ENDEKSİ HİSSE SENEDİ YOĞUN BORSA YATIRIM FONU", "ratio_pct": 3.2},
+    ]
+    assert healthcheck.ownership_problem(rows) is None
+    rows.append({"bank_ticker": "ODEA", "holder": "YENİ ORTAK HOLDİNG A.Ş.", "ratio_pct": 76.5})
+    assert "ODEA YENİ ORTAK HOLDİNG A.Ş. (76.5%)" in healthcheck.ownership_problem(rows)
+
+
+def test_ownership_registry_is_consistent():
+    import json
+    reg = json.loads(healthcheck.OWNERSHIP_REGISTRY.read_text(encoding="utf-8"))
+    owners = reg["owners"]
+    assert set(reg["holders"].values()) <= set(owners)
+    assert set(reg["short"]) <= set(owners)
+    for prefix in [*reg["holders"], *reg["splits"]]:
+        assert healthcheck._fold_holder(prefix) == prefix.strip()
+    for split in reg["splits"].values():
+        assert set(split["parts"]) <= set(owners)
+        assert abs(sum(split["parts"].values()) - 1) < 1e-9
+    for owner in owners.values():
+        assert owner["kind"] in {"state", "private", "foreign"}
+        assert (owner["kind"] == "foreign") == ("country" in owner)
+        assert owner.get("country", "ES") in reg["countries"]
+    assert set(reg["gulf"]) <= set(reg["countries"])
