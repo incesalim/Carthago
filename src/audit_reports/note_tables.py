@@ -34,7 +34,7 @@ from src.audit_reports.note_table_grid import load_grids, subject_of, weights_so
 from src.audit_reports.note_table_headers import MON, attrs, bare, low, sim, toks
 from src.audit_reports.statement_tables import read_statements
 
-READER_VERSION = "note-tables-15"
+READER_VERSION = "note-tables-16"
 CATALOGUE = Path(__file__).with_name("note_table_catalogue.json")
 _BOTH = ("cari", "onceki")
 PARTICIPATION_BANKS = frozenset("ALBRK KUVEYT TFKB ZIRAATK VAKIFK EMLAK HAYATK TOMK DUNYAK ADILK".split())
@@ -284,7 +284,7 @@ def idf(T):
 def hscore(B, text, W):
     """Share of the catalogue heading found in the text printed above a table."""
     H = toks(" ".join(B["heading"]))
-    X = toks(text)
+    X = toks(re.sub(r"\b([Gg]ayr[iı]) ([Nn]akd)", r"\1\2", text))  # one word in the form, two in many reports (ANADOLU)
     z = sum(W[t] for t in H)
     return sum(W[t] for t in H if t in X) / z if z else 0
 
@@ -596,7 +596,7 @@ def trim(use, M, k, h, labels=None):
             use = use[1:]
     hc = h["cols"]
     sig = lambda j: tuple(
-        (hc.get(j) or {}).get(x) for x in ("period", "currency", "bucket", "group", "weight", "total")
+        (hc.get(j) or {}).get(x) for x in ("period", "currency", "bucket", "group", "weight", "total", "class")
     )
     cnt = collections.Counter(map(sig, use))
     named = lambda j: any(sig(j)) and not (len(use) > k and (cnt[sig(j)] > 1 or j == use[0]))
@@ -878,6 +878,15 @@ def _candidate(
     )
 
 
+def _in_percent(rows: list[dict], pairs: list) -> bool:
+    """Average rates of interest have the row names of the balance sheet: "5.08 - 9.25" is no fair value (ALNTF 2023Q1).
+    The codes beside a sheet of nothing but dashes ("1.1.", "2.1.") are no rates (HAYATK 2023Q2)."""
+    cells = [v for _, b in pairs for v in rows[b]["cells"] or () if v is not None]
+    printed = [abs(v) for v in cells if v]
+    rates = sum(v < 100 and v != int(v) and abs(v - round(v, 2)) < 1e-9 for v in printed)
+    return len(printed) >= max(2, 0.2 * len(cells)) and rates >= 0.8 * len(printed)
+
+
 def _in_lira(rows: list[dict], pairs: list[tuple[int, int]]) -> bool:
     """Amounts cannot fill a form of interest rates: the same balance sheet names stand in both (`EMLAK`)."""
     figures = sorted(abs(v) for _, b in pairs for v in rows[b]["cells"] or () if v)
@@ -956,7 +965,8 @@ _OWNED = re.compile(r"^(diger )?mali (olmayan )?(istirak|bagli ortakl)")
 # Tables read only where a title says which of the pair they are: without one, most are neither.
 _TOLD = {"ek-577", "ek-kiralama-alacak", "ek-288", "ek-satis-amacli", "ek-yatirim-gayrimenkul"}
 # Read where no title says it is the other one: KLNMA prints one risk weight less in the first, so each was taken for the other.
-_WEIGHTS = {"form-24": 0, "form-24-onceki": 0, "ek-46": 1, "ek-46-onceki": 1}
+_WEIGHTS = {"form-24": 0, "ek-38": 0, "ek-49": 0, "form-06": 0, "ek-46": 1}  # the others by risk class never stand under the second title
+_WEIGHTS |= {f"{x}-onceki": n for x, n in _WEIGHTS.items()}
 
 
 def _another_subject(whose: dict[str, int], rows: list[dict], first: int, last: int, g: dict, a0: int, told: bool) -> bool:
@@ -986,6 +996,7 @@ _TITLED = {
 _SUBJECTS = {
     "ek-kredi-asama": re.compile(r"kurumsal|ticari|tuketici|kart"),  # TAKAS prints form-33 instead, both periods side by side
     "form-11": re.compile(r"faiz|\bkar (pay|oran)"),  # the same rows by remaining maturity are form-19 (VAKIFK)
+    "form-33": re.compile(r"nitelikli|izleme"),  # the same two rows stand among the expenses of the year
     "ek-kur": re.compile(r"degis|etki|artis|azalis|ozkaynak|\bkar\b"),  # ICBCT prints the rates of the last five days
 }
 
@@ -996,6 +1007,7 @@ _ALSO_TITLED = {
     "form-27": re.compile(r"^(?!.*riskten korunma.{0,200}$).*\bturev finansal varlik[^.]{0,120}pozitif farklar( tablosu)?\W[^.]{0,60}$"),
     "form-60": re.compile(r"^(?!.*riskten korunma.{0,200}$).*\bturev finansal (borc|yukumluluk)[^.]{0,120}negatif farklar( tablosu)?\W[^.]{0,60}$"),  # its name since 2018 (ICBCT)
     "form-65": re.compile(r"\bprimlere iliskin bilgi[^.]{0,80}$"),
+    "form-75": re.compile(r"\bistirak\w*[^.]{0,20} ortaklik\w* alinan kar pay[^.]{0,80}$"),
     "form-82": re.compile(r"\bbeklenen (kredi )?zarar\w*[^.]{0,60}gider[^.]{0,80}$"),
     "ek-taahhut": re.compile(r"(gayri ?kabili rucu|cayilamaz)[^.]{0,40} taahhut[^.]{0,20} turu[^.]{0,80}$"),
 }
@@ -1070,7 +1082,7 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                 first = next((r for r in rows if r["cells"]), None)
                 if not first:
                     break
-                above = " ".join(r["label"] for r in g["rows"][max(0, a0 - 4) : a0] if r["cells"] is None)
+                above = " ".join(r["label"] for r in g["rows"][max(0, a0 - 4) : a0] if _no_figures(r))
                 header = g["headers"].get(first["header"])
                 text = (g["context"] if a0 == 0 else header["text"] if header else "") + " " + above
                 over = " ".join(h["text"] for h in g["headers"].values())
@@ -1084,6 +1096,8 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                 least = 0.3 if size >= 8 else 0.45
                 if (also := _ALSO_TITLED.get(B["id"])) and also.search(low(f"{text} {title}").strip()):
                     heading, least = max(heading, 0.6), min(least, 0.4)  # ICBCT prints two of the five kinds of derivatives
+                by_title = size < 8 and heading >= 0.8 and least > 0.4  # "Devlet Tahvili", "Toplam": two of four rows are printed (ICBCT)
+                least = 0.4 if by_title else least
                 like = _likeness(B["rows"], rows, known, B["id"])
                 if sum(map(max, like)) / size < least:
                     continue  # no alignment can reach the coverage asked for below
@@ -1106,16 +1120,19 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                     s += 0.9 * (apart + (sum(like[a][b] >= 0.9 and a not in dict(aligned) for a, b in pairs) if size <= 20 else 0))
                     if s / size < least or not any(rows[b]["cells"] for _, b in pairs):
                         continue
+                    if by_title and s / size < 0.45 and not (pairs[0][0] == 0 and pairs[-1][0] == len(B["rows"]) - 1 and low(B["rows"][-1][1]).startswith("toplam")):
+                        continue
                     if whose and _another_subject(whose, rows, pairs[0][1], pairs[-1][1], g, a0, B["id"] in _TOLD):
                         continue
                     if _another_balance(B, rows, pairs) or not _is_titled(B["id"], text, rows[: pairs[0][1]], f"{text} {over}"):
                         continue
-                    if "(%)" in B["name"] and _in_lira(rows, pairs):
+                    rates = "(%)" in B["name"]
+                    if rates and _in_lira(rows, pairs) or not rates and not any(B.get("ratios", {}).values()) and _in_percent(rows, pairs):
                         continue
                     x = _candidate(B, G, rows, pairs, s / size, heading)
                     # "3. Temerrüde düşmüş alacaklar ... stoğundaki değişimler" stands in one block with the table before it (ALNTF)
                     near = " ".join(r["label"] for r in rows[max(0, pairs[0][1] - 3) : pairs[0][1]] if _no_figures(r))
-                    x["heading"] = max(heading, hscore(B, near, weights))
+                    x["heading"] = max(heading, hscore(B, near, weights), 0.6 if also and also.search(low(near).strip()) else 0)
                     x["score"] -= 0.02 * join
                     x["apart"] = apart
                     found.append(x)

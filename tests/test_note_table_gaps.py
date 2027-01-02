@@ -495,3 +495,202 @@ def test_the_words_tell_two_periods_apart_when_the_bank_prints_one_date_twice():
 
     assert periods(("Cari Dönem", "31 Aralık 2019"), ("Önceki Dönem", "31 Aralık 2019")) == ["cari", "onceki"]
     assert periods(("Cari Dönem", "31 Aralık 2020"), ("Önceki Dönem", "31 Aralık 2019")) == ["cari", "onceki"]
+
+
+def test_a_note_under_the_table_does_not_end_its_subject():
+    """ISCTR 2022Q4: "(*) Diğer alacaklar: … karşı tarafa olan riskler tablosunda …" stood between the two periods of the
+    counterparty table, and the prior one was stored as the risk weights of all loans. FIBA 2021Q2 names the subject first."""
+    assert G.weights_so_far({"weights": 1}, ["(*) Diğer alacaklar: d.7. Merkezi karşı tarafa olan riskler tablosunda raporlanan tutarları içerir."]) == {"weights": 1}
+    assert G.weights_so_far({"weights": 0}, ["3. Karşı taraf kredi riski (KKR) standart yaklaşım - Risk sınıfları ve risk ağırlıklarına göre"]) == {"weights": 1}
+    assert {N._WEIGHTS[x] for x in ("ek-38", "ek-38-onceki", "form-06", "ek-49", "form-24-onceki")} == {0}  # the same risk classes, never counterparty risk
+    assert N._WEIGHTS["ek-46"] == N._WEIGHTS["ek-46-onceki"] == 1
+
+
+def test_one_row_before_the_next_title_is_a_table_of_its_own():
+    """ING 2024Q1, QNBFB 2023Q4: interest on securities issued, one row, began the block of the deposits below it."""
+    both, money, row = (20.0, "Cari dönem Önceki dönem", {}, None), (30.0, "TP YP TP YP", {}, None), {1: "-", 2: "-", 3: 22830.0, 4: "-"}
+    below = [(60.0 + 10 * k, f"Satır {k}", {1: 5.0, 2: 6.0, 3: 7.0}, 1) for k in range(3)]
+    page = [(10.0, "2.3. Menkul kıymetlere verilen faizlere ilişkin bilgiler", {}, None), both, money, (40.0, "Verilen faizler", row, 1), (50.0, "2.4. Mevduata ödenen faiz", {}, 1)]
+    lines, _, cells, y = _page([*page, *below])
+    blocks = G._row_before_title(lines, 1, cells, [(1, 4, 8, 9)])
+    assert blocks == [(1, 5, 8, 9)] and lines[4][2] is None and lines[6][2] == 1
+    assert [b[1:] for b in G._unseen(lines, 1, cells, blocks, y)] == [(4, 4, 4), (5, 8, 9)]
+    lines, _, cells, y = _page([page[0], both, (40.0, "Verilen faizler", {1: 128317.0, 2: 32752.0}, 1), (50.0, "c) İhraç edilenlere ilişkin bilgiler", {}, 1), (60.0, "verilen faiz 2.888 TL’dir", {}, 1)])
+    blocks = G._row_before_title(lines, 1, cells, [(1, 3, 5, 2)])
+    assert blocks == [] and [b[1:] for b in G._unseen(lines, 1, cells, blocks, y)] == [(3, 3, 2)]  # a sentence follows, no table
+    lines, _, cells, _ = _page([*page[:3], (40.0, "Verilen faizler", row, 1), (45.0, "Diğer", row, 1), page[4], *below])
+    assert G._row_before_title(lines, 1, cells, [(1, 4, 9, 9)]) == [(1, 4, 9, 9)]  # two rows: the capture sees such a table itself
+    lines, _, cells, _ = _page([*page[:3], (40.0, "Bankalara", row, 1), (50.0, "T.C. Merkez Bankasına", {}, 1), *below])
+    assert G._row_before_title(lines, 1, cells, [(1, 4, 8, 9)]) == [(1, 4, 8, 9)]  # the first row of a longer table (ISCTR)
+
+
+def test_two_notes_of_one_row_in_one_block_are_parted():
+    """AKTIF 2020Q4: one block of three columns held both; of the second only the foreign currency was left. AKBNK: dates under the periods."""
+    both, two = "Cari dönem Önceki dönem", {1: 50183.0, 2: 71589.0}
+    first = [(10.0, "2.2. Ortaklıklara verilen faizlere ilişkin bilgiler", {}, 1), (20.0, both, {}, None), (30.0, "Ortaklıklara verilen", two, 1), (40.0, "Toplam", two, 1)]
+    second = [(50.0, "2.3. Menkul kıymetlere verilen faizlere ilişkin bilgiler", {}, 1), (60.0, both, {}, None), (70.0, "TP YP TP YP", {}, 1)]
+    lines, _, cells, y = _page([*first, *second, (80.0, "Kıymetlere verilen", {0: 820.0, 1: 22.0, 2: 952.0, 3: 24.0}, 1)])
+    blocks = G._row_before_title(lines, 1, cells, [(1, 1, 8, 3)])
+    assert blocks == [] and [b[1:] for b in G._unseen(lines, 1, cells, blocks, y)] == [(3, 4, 2), (8, 8, 4)]
+    longer = [(80.0 + 10 * k, f"Satır {k}", {0: 5.0, 1: 6.0, 2: 7.0}, 1) for k in range(3)]
+    lines, _, cells, _ = _page([*first, *second, *longer])
+    assert [b[1:] for b in G._row_before_title(lines, 1, cells, [(1, 1, 10, 3)])] == [(5, 10, 3)]  # the long one stays as it was
+    lines, _, cells, y = _page([first[0][:3] + (None,), (20.0, both, {}, None), (30.0, "30 Haziran 2026 30 Haziran 2025", {}, None), (40.0, "Verilen faizler", two, None)])
+    assert [b[1:] for b in G._unseen(lines, 1, cells, [], y)] == [(4, 4, 2)]
+
+
+def test_one_row_note_ends_at_any_title():
+    """GARAN: "5.4.2.2" has one row and the next note is a sentence; ANADOLU, ATBANK: the next title has no number. EMLAK: a Toplam under the row."""
+    both, deposits = "Cari dönem Önceki dönem", [(60.0 + 10 * k, f"Satır {k}", {1: 5.0, 2: 6.0, 3: 7.0}, 1) for k in range(3)]
+    note = [(10.0, "5.4.2.2 Ortaklıklara verilen faizlere ilişkin bilgiler", {}, 1), (20.0, both, {}, 1), (30.0, "Verilen faizler", {2: 3084.0, 4: 7975.0}, 1)]
+    for title in ("5.4.2.3 Menkul kıymetlere verilen faiz giderlerine ilişkin bilgiler", "Mevduata ödenen faizin vade yapısına göre gösterimi"):
+        lines, _, cells, y = _page([*note, (40.0, title, {}, 1), *deposits])
+        blocks = G._row_before_title(lines, 1, cells, [(1, 1, 7, 10)])
+        assert [b[1:] for b in blocks] == [(4, 7, 10)] and [b[1:] for b in G._unseen(lines, 1, cells, blocks, y)] == [(3, 3, 2), (4, 7, 10)]
+    row = {0: 108019.0, 1: "-", 2: "-", 3: "-"}
+    page = [(10.0, both, {}, None), (20.0, "TP YP TP YP", {}, None), (30.0, "Verilen kâr payları", row, 1), (40.0, "Toplam", row, 1), (50.0, "3. Net ücret gelirleri", {}, 1)]
+    lines, _, cells, _ = _page([*page, *((60.0 + 10 * k, f"Satır {k}", {0: 5.0, 1: 6.0}, 1) for k in range(3))])
+    assert G._row_before_title(lines, 1, cells, [(1, 3, 8, 2)]) == [(1, 5, 8, 2)]
+
+
+STAGES = ("12 Aylık Beklenen Zarar Karşılığı", "Kredi Riskinde Önemli Artış")
+OVER_THE_STAGES = [(1.0, "Cari Dönem Önceki Dönem", {}, None), (2.0, "Standart Nitelikli Yakın İzlemedeki Standart Nitelikli Yakın İzlemedeki", {}, None), (3.0, "Krediler Krediler Krediler Krediler", {}, None)]
+
+
+def _staged(rows, blocks=()):
+    lines, words, cells, _ = _page([*OVER_THE_STAGES, *rows])
+    blocks, staged = G._by_stage(lines, words, 1, cells, list(blocks), END)
+    return blocks, staged, {lines[ln][1]: {c[0]: c[3] for c in cells[1, ln]} for ln in lines if lines[ln][2] in staged}
+
+
+def test_the_first_two_stages_with_a_blank_for_the_other():
+    """ISCTR: each stage has its figure in a column of its own, for both periods, and nothing in the other's."""
+    a, b = (10.0, STAGES[0], {0: 2866422.0, 2: 2566751.0}, None), (20.0, STAGES[1], {1: 8765631.0, 3: 7809169.0}, None)
+    blocks, staged, rows = _staged([a, b])
+    assert [x[1:] for x in blocks] == [(4, 5, 4)] and staged == {blocks[0][0]: "iki"}
+    assert rows == {STAGES[0]: {0: 2866422.0, 2: 2566751.0}, STAGES[1]: {1: 8765631.0, 3: 7809169.0}}
+    assert _staged([a, (20.0, STAGES[1], {0: 1.0, 2: 2.0}, None)])[:2] == ([], {})  # one under the other: the expenses of the year
+    lines, words, cells, _ = _page([a, b])
+    assert G._by_stage(lines, words, 1, cells, [], END) == ([], {})  # no class of loans over them
+
+
+def test_the_first_two_stages_out_of_the_table_above_them():
+    """YKBNK, ICBCT: the last rows of the loans by class, in a block whose columns are not theirs."""
+    loans = [(4.0 + k, f"Kredi {k}", {0: 5.0 + k, 1: 6.0, 2: 7.0}, 1) for k in range(3)]
+    heading = [(10.0 + ln[0], *ln[1:3], 1) for ln in OVER_THE_STAGES]
+    both = {0: 430713.0, 1: "-", 2: 394194.0, 3: "-"}, {0: "-", 1: 962767.0, 2: "-", 3: 894153.0}
+    page = [*loans, *heading, *((20.0 + k, name, row, 1) for k, (name, row) in enumerate(zip(STAGES, both)))]
+    blocks, staged, rows = _staged([*page, (30.0, "Toplam", {0: 430713.0, 1: 962767.0, 2: 394194.0, 3: 894153.0}, 1)], [(1, 4, 12, 3)])
+    assert blocks[0] == (1, 4, 6, 3) and blocks[1][1:] == (10, 12, 4) and list(rows) == [*STAGES, "Toplam"]  # the loans keep their block
+    between = (20.5, "Diğer varlıklar için ayrılan", {0: 3.0, 1: "-", 2: 4.0, 3: "-"}, 1)  # a row of the bank's own (KUVEYT)
+    blocks, _, rows = _staged([*page[:7], between, page[7]], [(1, 4, 12, 3)])
+    assert blocks[1][1:] == (10, 12, 4) and rows["Diğer varlıklar için ayrılan"] == {0: 3.0, 1: "-", 2: 4.0, 3: "-"}
+
+
+def test_the_first_two_stages_printed_over_two_lines():
+    """ODEA, AKBNK: the figures of the second period on a line of their own. KLNMA: the number of the page is no figure of the last row."""
+    a, b = [(10.0, STAGES[0], {0: 11.0, 1: "-"}, None), (14.0, "", {2: 12.0, 3: "-"}, None)], [(20.0, STAGES[1], {0: "-", 1: 21.0}, None), (24.0, "", {2: "-", 3: 22.0}, None)]
+    blocks, _, rows = _staged([*a, *b])
+    assert blocks[0][3] == 4 and rows == {STAGES[0]: {0: 11.0, 1: "-", 2: 12.0, 3: "-"}, STAGES[1]: {0: "-", 1: 21.0, 2: "-", 3: 22.0}}
+    whole = [(10.0, STAGES[0], {0: 11.0, 1: "-"}, None), (20.0, STAGES[1], {0: "-", 1: 21.0}, None)]
+    blocks, _, rows = _staged([*whole, (30.0, "", {2: 106.0}, None)])
+    assert blocks[0][3] == 2 and rows == {STAGES[0]: {0: 11.0, 1: "-"}, STAGES[1]: {0: "-", 1: 21.0}}
+
+
+def test_the_first_two_stages_with_their_dashes_out_of_line():
+    """KLNMA 2021Q2: a dash stands where no figure of its column does; with as many entries in each row the order tells."""
+    lines, words, cells, _ = _page([*OVER_THE_STAGES, (10.0, STAGES[0], {0: 151034.0, 2: "-", 3: 132139.0, 4: "-"}, None), (20.0, STAGES[1], {1: "-", 2: 189914.0, 3: "-", 4: 61508.0}, None)])
+    blocks, _ = G._by_stage(lines, words, 1, cells, [], END)
+    assert blocks[0][3] == 4 and [[c[0] for c in cells[1, ln]] for ln in (4, 5)] == [[0, 1, 2, 3]] * 2
+
+
+def test_a_column_of_dashes_printed_higher_than_its_rows():
+    """TSKB 2024Q4: the dash of "Yeniden yapılandırma kapsamında yer almayanlar" 4 points over each row; the column was lost."""
+    rows = []
+    for k in range(6):
+        rows += [(15.0 * k, "", {1: "-"}, None), (15.0 * k + 4, f"Satır {k}", {0: 10.0 + k, 2: 3.0, 3: "-"}, 1)]
+    lines, words, cells, y = _page(rows)
+    assert G._lifted_dashes(lines, words, cells, 1, y) == [2, 4, 6, 8, 10, 12]
+    assert lines[2][0] == "Satır 0 10 - 3 -" and lines[1] == ("", "", None, None) and [c[3] for c in cells[1, 2]] == [10.0, "-", 3.0, "-"]
+    lines, words, cells, y = _page(rows[:8])
+    assert G._lifted_dashes(lines, words, cells, 1, y) == []  # four rows are no way of printing
+
+
+def test_rates_of_interest_are_no_amounts():
+    """ALNTF 2023Q1: the prior rates of interest were stored as the fair values of the same balance sheet names."""
+    pairs = [(0, 0), (1, 1), (2, 2)]
+    assert N._in_percent([dict(cells=[None, 5.08, 0.0]), dict(cells=[6.81, 9.0, 17.33]), dict(cells=[0.56, 2.05, 17.57])], pairs)
+    assert not N._in_percent([dict(cells=[2467.0, 31.0]), dict(cells=[12.0, 9.0]), dict(cells=[0.0, None])], pairs)  # small amounts of a small bank
+    assert not N._in_percent([dict(cells=None), dict(cells=[0.0, 0.0]), dict(cells=[None, 1.5])], pairs)
+    codes = [dict(cells=[1.1 + k if k < 2 else None, 0.0, 0.0, 0.0]) for k in range(6)]
+    assert not N._in_percent(codes, [(k, k) for k in range(6)])  # "1.1." and "2.1." beside dashes (HAYATK)
+
+
+def test_gayri_nakdi_is_one_word_of_the_title():
+    table_71 = next(t for t in N.load_catalogue() if t["id"] == "form-71")
+    weights = N.idf(N.load_catalogue())
+    title = "I ve II’nci grupta sınıflandırılan {} kredilere ilişkin bilgiler"
+    assert N.hscore(table_71, title.format("gayri nakdi"), weights) == N.hscore(table_71, title.format("gayrinakdi"), weights) > 0.6
+
+
+def test_the_period_and_the_sum_printed_over_the_first_two_stages():
+    """BURGAN, KLNMA: "Genel Karşılıklar" stands over the two and is their sum; with two columns only a date may tell the period."""
+    rows = [(9.0, "Genel Karşılıklar", {0: 11.0, 1: 21.0}, None), (10.0, STAGES[0], {0: 11.0, 1: "-"}, None), (20.0, STAGES[1], {0: "-", 1: 21.0}, None)]
+    blocks, staged, found = _staged(rows)
+    assert list(found) == ["Genel Karşılıklar", *STAGES] and blocks[0][1:] == (4, 6, 2)
+    for over, period in (("31.12.2024 Standart Nitelikli Yakın İzlemedeki", "onceki"), ("Krediler", None)):
+        lines, words, cells, _ = _page([(1.0, over, {}, None), *OVER_THE_STAGES[1:], *rows[1:]])
+        said = list(G._by_stage(lines, words, 1, cells, [], (2025, 12))[1].values())
+        assert said == [period]
+    heads = {1: dict(cols={}, period=None, text="")}
+    G._stage_columns(heads, 2, "onceki")
+    assert heads[1]["period"] == "onceki" and [c["class"] for c in heads[1]["cols"].values()] == ["Standart Nitelikli Krediler", "Yakın İzlemedeki Krediler"]
+    G._stage_columns(heads, 2, None)
+    assert heads[1]["period"] == "cari"
+    G._stage_columns(heads, 4, "onceki")
+    assert heads[1]["period"] is None and [c["period"] for c in heads[1]["cols"].values()] == ["cari", "cari", "onceki", "onceki"]
+    assert N.trim([0, 1], [[5.0, 0.0], [0.0, 0.0]], 2, heads[1]) == [0, 1]  # a column of dashes is a column here (TAKAS)
+
+
+def test_an_empty_row_is_no_part_of_the_next_main_row():
+    """ZIRAATK 2020: "23.3 Ertelenmiş Vergi Gelir Etkisi (-)" without a figure hid the name of "XXIV. …" under it."""
+    empty, main = "23.3 Ertelenmiş Vergi Gelir Etkisi (-)", "XXIV. DURDURULAN FAALİYETLER DÖNEM NET K/Z"
+    lines, words, _, y = _page([(0.0, empty, {}, 1), (10.0, main, {0: "-", 1: "-"}, 1)])
+    lines[2] = (*lines[2][:3], lines[1][3])  # the capture holds them for one row
+    assert sorted(G._logical_rows(lines, words, 1, 1, 2, y).values()) == [[1], [2]]
+    lines[1] = ("DURDURULAN FAALİYETLER VERGİ KARŞILIĞI", "DURDURULAN FAALİYETLER VERGİ KARŞILIĞI", *lines[1][2:])
+    assert [*G._logical_rows(lines, words, 1, 1, 2, y).values()] == [[1, 2]]  # a name of two lines
+
+
+def test_the_total_printed_as_one_word():
+    rows = [dict(label=x, cells=[1.0], page=1, line=k) for k, x in enumerate(("PASİFTOPLAMI", "PASİF TOPLAMI", "Diğer"))]
+    G._name_variants(rows)
+    assert [r["label"] for r in rows] == ["PASİF TOPLAMI", "PASİF TOPLAMI", "Diğer"]
+
+
+def test_participation_banks_receive_profit_shares_from_their_associates():
+    """TFKB, EMLAK, VAKIFK: "alınan kar payları" is their name of the interest received; dividends are another note."""
+    titled = lambda text: bool(N._ALSO_TITLED["form-75"].search(N.low(text)))  # noqa: E731
+    assert titled("İştirak ve bağlı ortaklıklardan alınan kâr paylarına ilişkin bilgiler:")
+    assert titled("d) İştirak ve Bağlı Ortaklıklardan Alınan Kar Payları")
+    assert not titled("3. Temettü gelirlerine ilişkin açıklamalar") and not titled("Bankalardan alınan kâr payları")
+
+
+def test_the_period_of_two_columns_is_the_last_one_named_above():
+    """ENPARA: the rows end the loans of "Önceki Dönem:"; ATBANK: a title stands between the two; ALNTF: "3. Önceki dönem(*)"; QNBFB: the classes once."""
+    rows, classes = [(10.0, STAGES[0], {0: 11.0, 1: "-"}, None), (20.0, STAGES[1], {0: "-", 1: 21.0}, None)], (5.0, "Standart Nitelikli Krediler Yakın İzlemedeki Krediler", {}, None)
+    loans = [(1.0, "Önceki Dönem:", {}, None), (2.0, "Diğer", {0: 5.0, 1: 6.0}, None), (3.0, "Toplam", {0: 5.0, 1: 6.0}, None)]
+
+    def periods(*page):
+        lines, words, cells, _ = _page(list(page))
+        return [*G._by_stage(lines, words, 1, cells, [], END)[1].values()]
+
+    assert periods(*loans, classes, *rows) == ["onceki"]
+    assert periods((0.5, "Cari Dönem Önceki Dönem", {}, None), *loans[1:], classes, *rows) == [None]
+    assert periods(*loans, (4.0, "yeniden yapılandırılan kredilere ilişkin bilgiler", {}, None), classes, *rows) == [None]
+    assert periods((4.0, "3. Önceki dönem(*)", {}, None), classes, *rows) == ["onceki"]
+    again = [(at + 30, *row) for at, *row in rows]
+    assert periods(classes, (6.0, "Cari Dönem", {}, None), *rows, (25.0, "Önceki Dönem", {}, None), *again) == ["cari", "onceki"]
+    heads = {1: dict(cols={}, period=None, text="Önceki Dönem")}
+    G._stage_columns(heads, 2, "onceki")
+    assert N._is_titled("form-33-onceki", "", [], heads[1]["text"])
