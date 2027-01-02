@@ -141,12 +141,14 @@ def test_a_dash_beside_the_first_line_of_a_long_name():
     rows = made((first, [0.0, None]), ("hesaplanacak ilave tutarın oranı", [3.52, 6.81]))
     G._own_funds_names(rows)
     assert rows[0]["cells"] is None and rows[1]["cells"] == [3.52, 6.81]
-    rows = made((first, [None, 0.0]), ("Özkaynaklarına İlişkin", None), ("kısmı (-)", [0.0, None]))
+    second = "Şerefiye veya diğer maddi olmayan duran varlıklar ve bunlara ilişkin yükümlülüklerin Bankaların"
+    rows = made((second, [None, 0.0]), ("Özkaynaklarına İlişkin Yönetmelik uyarınca indirilmeyen", None), ("kısmı (-)", [0.0, None]))
     G._own_funds_names(rows)
     assert rows[0]["cells"] is None and rows[2]["cells"] == [0.0, 0.0]
-    rows = made((first, [None, 0.0]), ("Toplam", [1.0, 2.0]))
-    G._own_funds_names(rows)
-    assert rows[0]["cells"] == [None, 0.0]
+    for below in ([("Toplam", [1.0, 2.0])], [("Ortaklık paylarının %10 veya daha azına", None), ("kaynaklanan tutar", [0.0, 0.0])]):
+        rows = made((first, [None, 0.0]), *below)  # the dash of a heading
+        G._own_funds_names(rows)
+        assert rows[0]["cells"] == [None, 0.0]
 
 
 def test_a_name_printed_again_without_figures_begins_the_next_row():

@@ -454,7 +454,10 @@ def _own_funds_names(rows: list[dict]) -> None:
             continue
         below = list(itertools.takewhile(lambda x: x["cells"] is None, rows[i + 1 : i + 3]))
         last = rows[i + 1 + len(below)] if i + 1 + len(below) < len(rows) else None
-        if not last or not last["cells"] or not re.match(r"[a-zçğıöşü]", last["label"]):
+        if not last or not last["cells"]:
+            continue
+        name = [r["label"], *(x["label"] for x in (*below, last))]  # a line in capitals goes on only from "… Bankaların"
+        if not all(re.match(r"[a-zçğıöşü]", b) or re.search(r"[ıiuü]n$", a) for a, b in zip(name, name[1:])):
             continue
         if all(a is None or b is None for a, b in zip(r["cells"], last["cells"])):
             last["cells"] = [b if a is None else a for a, b in zip(r["cells"], last["cells"])]
