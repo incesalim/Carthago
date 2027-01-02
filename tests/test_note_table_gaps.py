@@ -509,6 +509,26 @@ def test_the_words_tell_two_periods_apart_when_the_bank_prints_one_date_twice():
     assert periods(("Cari Dönem", "31 Aralık 2020"), ("Önceki Dönem", "31 Aralık 2019")) == ["cari", "onceki"]
 
 
+def test_a_sentence_under_a_table_gives_the_next_one_no_period():
+    """ODEA 2025Q2: "… ortalaması %143,39’dir (31 Aralık 2024: …)" made the lower half of the current table the prior one's."""
+    def period(line):
+        lines, words = {1: (line, line, 1, None)}, {1: [(20.0 + 40 * k, 55.0 + 40 * k, w) for k, w in enumerate(line.split())]}
+        return G._headers({1: [1]}, {1: {0: [(600.0, 640.0)], 1: [(700.0, 740.0)]}}, lines, words, 1, (2025, 6))[1]["period"]
+
+    assert period("Üç aylık ortalaması %143,39’dir (31 Aralık 2024") is None
+    assert period("31 Aralık 2024 itibarıyla bakiye") == "onceki"
+
+
+def test_a_note_number_between_the_two_lines_of_a_statement_row():
+    """VAKBN 2023Q1: "1.2 Gerçeğe … Finansal", "V-I-2", "Varlıklar 3.731.966 …": rows 1.2 and 1.3 of the balance sheet were lost."""
+    row = lambda label, *v: {"label": label, "cells": list(v) if v else None, "line": 0, "page": 1}  # noqa: E731
+    rows = [row(f"1.1.{k} Kalem", 1.0, 2.0, 3.0) for k in range(1, 12)]
+    rows += [row("1.2 Gerçeğe Uygun Değer Farkı Kar Zarara Yansıtılan Finansal"), row("V-I-2"), row("Varlıklar", 5.0, 6.0, 11.0)]
+    rows += [row("1.2.1 Devlet Borçlanma Senetleri", 5.0, 6.0, 11.0)]
+    G._join_coded(rows, 3)
+    assert [r["label"] for r in rows[12:]] == ["Varlıklar", "1.2.1 Devlet Borçlanma Senetleri"]  # the halves are joined next
+
+
 def test_the_rules_of_a_page_tell_which_lines_are_one_row():
     """FIBA 2023Q4: the figures stand at the foot of their cell, as near to the next name as to their own, and the own
     funds slid by a row. GARAN 2025Q4: in the middle of a name of two lines, whose second line went to the next row."""

@@ -106,6 +106,17 @@ Some 130 more reports of all banks were read before and after the changes, and e
   given a period, `_own_funds_columns`), the non-cash loans by sector of `HAYATK` a second time as the prior risk profile (15 reports), and the prior effect on equity of `BURGAN`'s currency sensitivity taken from the current one
   (12 reports: the repair step moved a column that had been right; it may no longer put one printed column in two places, `_same_columns`).
 - The fair value levels of `ANADOLU` 2020Q4 and 2021Q4 stood as the prior period's, with other columns, and the current ones were missing: a line of text stands between the headings and the first row (`_levels_over_a_subheading`).
+- **A rate is compared with the other reports digit by digit** (`compare_reports`): 5.31 and 5.19 counted as the same figure, rounding of a lira. In the 17 solo reports of `ISCTR` 16 of 65,534 verdicts change, no figure does.
+- **A typed figure the reader has come to read itself stands** instead of being reported for a second look (`ICBCT` `form-75`, `FIBA` `form-87`).
+- **Lost rows of the report dataset, found by the list of gaps** (a row the reports before and after have): a part that comes to the
+  form's last row ends the table there (`KLNMA`: in at least six reports the last risk weights were the other period's, from the page
+  overleaf); a note number between the two lines of a statement row is passed over (`VAKBN`, `ANADOLU`: rows 1.2 and 1.3 of the balance
+  sheet were missing in seven reports); a sentence under a table gives the next one no period (`ODEA` 2025Q2: the lower half of the
+  funding ratio); of two readings of one place the one that skips no row is taken (`ANADOLU`: guarantees in the non-cash loans); a name that ends on
+  the line of its figures takes them (`ALNTF`: residents and non-residents of the foreign currency deposits).
+  The rest was typed from the page, each block checked against its printed totals: funding ratios of `HALKB` 2024Q3 and `ALNTF` 2024Q2,
+  maturities of `HSBC` 2021Q4 and `ZIRAATK` 2023Q4 and 2026Q2, off-balance totals of `AKBNK` at three year-ends, the leverage ratio of `DUNYAK`
+  2024Q3, and single rows of `EMLAK`, `TFKB`, `ALNTF` and `AKTIF`.
 - And more needless doubts: balances named by a date ("31 Aralık 2025 249 27 397", `ALNTF`, `ODEA`), a table printed for both signs (`ATBANK`), a ratio alone on its line (`AKTIF`), the prior table headed "Cari Dönem: 31 Aralık 2023" (`DENIZ`
   2024Q4, `ODEA` 2021Q1).
 - **The log of a publish names more losses** (`note_table_changes.py`): notes that lost four or more figures no longer read on their page, until now only main statements, and rows with a figure in the quarters before and

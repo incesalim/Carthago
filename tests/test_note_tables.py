@@ -68,6 +68,7 @@ def table(columns, rows, heading, **more):
         "size": len(rows),
         "row_periods": [None if len(named) == 2 else "cari"] * len(rows),
         "sums": {"rows": True, "columns": True},
+        "ratios": {"rows": [], "columns": []},
         **more,
     }
 
@@ -294,6 +295,13 @@ def test_next_report_in_millions_matches_with_rounding():
     before = {0: result({(0, 1): 1_234_567.0, (1, 1): 9_876_543.0, (2, 1): 5_000_000.0})}
     after = {0: result({(0, 2): 1235.0, (1, 2): 9877.0, (2, 2): 6000.0})}
     assert [x["same"] for x in K.compare_reports([B], before, after)] == [True, True, False]
+
+
+def test_a_rate_near_another_is_not_the_same_rate():
+    B = table(["Cari Dönem", "Önceki Dönem"], ["Krediler", "Mevduat"], "x", ratios={"columns": [], "rows": [0]})
+    for rate, later, same in ((5.31, 5.19, False), (5.31, 5.31, True), (15, 14, False), (0, 0.17, False)):  # GARAN 2020Q4
+        got = K.compare_reports([B], {0: result({(0, 1): rate})}, {0: result({(0, 2): later})})
+        assert [x["same"] for x in got] == [same]
 
 
 def test_flows_are_not_compared_across_reports():
@@ -809,6 +817,38 @@ def test_a_long_table_goes_on_with_the_nearer_rows():
     x = max(N._candidates(B, [first], [N._segments(first)], N.idf([B])), key=lambda x: x["score"])
     N._go_on(B, x, [first, near, far], set(x["used"]))
     assert [z["page"] for z in x["more"]] == [2]
+
+
+def test_a_part_that_comes_to_the_last_row_ends_the_table():
+    """KLNMA 2022Q2: one of six risk weights is not printed; the prior table overleaf has it and gave its figures to all six."""
+    names = [f"{w} fonlama kalemi" for w in "Birinci İkinci Üçüncü Dördüncü Beşinci Altıncı Yedinci Sekizinci Dokuzuncu Onuncu Tek Çift".split()]
+    heads, B = ["Cari Dönem", "Önceki Dönem"], table(["Cari Dönem", "Önceki Dönem"], names, TITLE)
+    rows = lambda v, part: [(n, [v, v]) for n in part]  # noqa: E731
+    near_rows = [n for n in names[6:] if n != names[8]]
+    first, near, far = (grid(heads, rows(v, part), TITLE, page) for v, part, page in ((1.0, names[:6], 1), (2.0, near_rows, 2), (3.0, names[6:], 3)))
+    x = max(N._candidates(B, [first], [N._segments(first)], N.idf([B])), key=lambda x: x["score"])
+    N._go_on(B, x, [first, near, far], set(x["used"]))
+    assert [z["page"] for z in x["more"]] == [2]
+
+
+def test_of_two_readings_the_one_that_passes_no_row_over():
+    """ANADOLU: guarantees and letters of credit were printed between the rows read and the heading, and nobody took them."""
+    def reading(score, *pairs, ok=True):
+        return {"score": score, "ok": ok, "pairs": list(pairs), "rows": [{"at": (0, q)} for q in range(8)]}
+
+    short, whole, other = reading(0.93, (0, 7), (6, 5)), reading(0.9, (0, 7), (1, 1), (2, 2), (6, 5)), reading(0.9, (0, 0), (6, 5))
+    N._whole_first(found := [short, whole, other])
+    assert max(found, key=lambda x: x["score"]) is whole and other["score"] == 0.9
+    N._whole_first(found := [reading(0.93, (0, 7)), reading(0.5, (0, 7), (1, 1)), reading(0.9, (0, 7), (1, 1), ok=False)])
+    assert [x["score"] for x in found] == [0.93, 0.5, 0.9]  # much weaker, or contradicted by its heading
+
+
+def test_the_figures_stand_beside_the_last_word_of_the_name():
+    """ALNTF 2022Q2: "Yurtiçinde Yerleşik" over "Kişiler 3.362.305 …"; the form's "Yurtiçinde Yer. K." took the line above the figures."""
+    form = [(7, "Döviz Tevdiat Hesabı"), (8, "Yurtiçinde Yer. K."), (9, "Yurtdışında Yer.K"), (10, "Teminat")]
+    printed = [("Döviz Tevdiat Hesabı", 1.0), ("Yurtiçinde Yerleşik", None), ("Kişiler", 2.0), ("Yurtdışında Yerleşik", None), ("Kişiler", 3.0), ("Teminat", None), ("Nakit", 4.0)]
+    rows = [{"label": name, "cells": None if v is None else [v], "grid": 0} for name, v in printed]
+    assert N._on_the_line_below(form, rows, [(0, 0), (1, 1), (2, 3), (3, 5)]) == [(0, 0), (1, 2), (2, 4), (3, 5)]
 
 
 def test_a_table_that_goes_on_is_not_dated_by_the_one_below_it():
