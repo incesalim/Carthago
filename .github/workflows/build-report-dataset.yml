@@ -52,17 +52,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The banks are read in sixteen parts, each on its own machine: one machine for
+  plan:
+    name: How many machines
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - id: plan
+        env:
+          BANK_INPUT: ${{ inputs.bank }}
+        run: |
+          banks=$(echo "$BANK_INPUT" | tr '[:lower:]' '[:upper:]' | tr -cd 'A-Z,' | tr ',' '\n' | sed '/^$/d' | sort -u)
+          [ -z "$banks" ] && { echo "::error::bank input is empty"; exit 1; }
+          parts=16; [ "$banks" != "ALL" ] && parts=$(echo "$banks" | wc -l) && [ "$parts" -gt 16 ] && parts=16
+          echo "parts=$parts" >> "$GITHUB_OUTPUT"
+          echo "shards=[$(seq 0 $((parts - 1)) | sed "s|.*|\"&/$parts\"|" | paste -sd,)]" | tee -a "$GITHUB_OUTPUT"
+
+  # All banks are read in sixteen parts, each on its own machine: one machine for
   # 1,200 reports ran out of memory on 2026-12-31 and took everything with
-  # it. A part that fails is run again alone ("Re-run failed jobs").
+  # it. Named banks get a machine each. A part that fails is run again alone ("Re-run failed jobs").
   build:
     name: Report PDFs → checked statements and footnotes
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 90 # some 110 reports each
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(inputs.bank == 'all' && '["0/16","1/16","2/16","3/16","4/16","5/16","6/16","7/16","8/16","9/16","10/16","11/16","12/16","13/16","14/16","15/16"]' || '["0/1"]') }}
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:
       R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
       R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -134,7 +153,7 @@ jobs:
 
   merge:
     name: Parts → one dataset in R2
-    needs: build
+    needs: [plan, build]
     if: inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -160,7 +179,7 @@ jobs:
         run: |
           python scripts/graduations/publish_note_dataset.py merge \
             --prefix state/report-tables --out data/report_dataset \
-            ${{ inputs.bank == 'all' && '--shard 0/16' || '--shard 0/1 --update' }}
+            --shard "0/${{ needs.plan.outputs.parts }}" ${{ inputs.bank != 'all' && '--update' || '' }}
 
       - name: Notify on failure
         if: failure()

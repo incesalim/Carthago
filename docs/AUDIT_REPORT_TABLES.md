@@ -52,8 +52,8 @@ sum of what the reader had found; if that changes, it lapses and the log of the 
 Give a bank's year-end and its later reports in one run, they confirm each
 other. A filing takes about 16 CPU-seconds. `--keep` lets a stopped run continue.
 
-In Actions the banks are read in sixteen parts on as many machines (`--shard 2/16`; a bank
-is never split). Each part goes to R2 `parts/`, then `publish_note_dataset.py merge`
+In Actions all banks are read in sixteen parts on as many machines (`--shard 2/16`; a bank
+is never split); named banks get a machine each, so a correction to a dozen of them takes as long as the one with the most reports. Each part goes to R2 `parts/`, then `publish_note_dataset.py merge`
 makes one dataset of them, compares it with the one it replaces
 (`note_table_changes.py`: figures no longer read, read for the first time or
 changed, in the log; also rows that the quarters before and after have and this one lacks) and removes the parts. If a part fails, "Re-run failed
