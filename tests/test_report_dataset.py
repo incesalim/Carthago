@@ -491,6 +491,28 @@ def test_a_new_run_says_what_it_reads_otherwise(tmp_path):
     assert same["filings"] == same["pages"] == 0 and len(C.report(same)) == 3
 
 
+def test_a_note_that_lost_its_figures_and_a_row_missing_between_two_quarters_are_named(tmp_path):
+    note = [{**MAIN[0], "id": "form-99"}, *MAIN[1:]]
+    rows = sorted({no for (no, _), v in result()["cells"].items() if v})
+
+    def run(name, change, *periods):
+        filings = [whole(p) for p in periods]
+        change(filings[1]["results"][0]["cells"])
+        D.write_sqlite(tmp_path / name, note, filings, [])
+        return tmp_path / name
+
+    def without(c):
+        for k in [k for k in c if k[0] in rows[:2]]:
+            del c[k]
+
+    quarters = "2025Q4", "2026Q1", "2026Q2"
+    old, new = run("old.db", lambda c: None, *quarters), run("new.db", without, *quarters)
+    lost = [line for line in C.report(C.compare(old, new)) if line.startswith("lost from a note")]
+    assert len(lost) == 1 and "2026Q1" in lost[0] and "form-99" in lost[0]
+    assert C.gaps(old)[0].endswith(": 0 in 0 tables")
+    assert C.gaps(new)[1].endswith(f"rows {rows[0]}, {rows[1]}")
+
+
 def test_another_name_of_a_statement_row():
     assert M._name("5.1 Kredi Müşterilerinin Fonu") == M._name("5.1.Müstakrizlerin Fonları")  # ICBCT 2026Q3
 

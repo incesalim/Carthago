@@ -1962,7 +1962,9 @@ def _carry_headers(grids: list[dict]) -> None:
                 silent = silent and not g["titled"] or _goes_on_below(g, prev, mine) or _only_a_row_over_it(g, prev, mine, above)
             if silent:
                 moved = [abs(a - b) > 20 for a, b in zip(g["edges"], prev["edges"]) if a is not None and b is not None]  # other columns (GARAN 2026Q3)
-                placed = _by_edges(g, prev, above) if same_page or any(moved) else {}
+                # another statement has far fewer columns: the cash flow took the headings of the changes in equity (EMLAK, VAKIFK)
+                goes_on = same_page or any(moved) and g["n_cols"] >= 0.6 * prev["n_cols"]
+                placed = _by_edges(g, prev, above) if goes_on else {}
                 if placed:
                     g["headers"][h] = {**above, "cols": mine["cols"] | placed, "inherited": True}
                 elif prev["n_cols"] == g["n_cols"]:
@@ -1997,7 +1999,9 @@ def _own_funds_columns(grids: list[dict]) -> None:
         said = []  # the periods each page names, in the order of its columns
         for g in run:
             h = g["headers"][min(g["headers"])]
-            named = [c["period"] for _, c in sorted(h["cols"].items()) if c["period"] in ("cari", "onceki")]
+            named = [c for _, c in sorted(h["cols"].items()) if c["period"] in ("cari", "onceki")]
+            # the column of the rule of 2014 has no period; one without a word over it was given the usual one (TEB, 2020 and 2021)
+            named = [c["period"] for c in ([c for c in named if c["text"]] or named)]
             about = h["period"] if h["period"] in ("cari", "onceki") else next(
                 (p for p, other in (("cari", "onceki"), ("onceki", "cari")) if f"{p} donem" in low(g["context"]) and f"{other} donem" not in low(g["context"])), None)
             said.append(list(dict.fromkeys(named)) or [about] * (about is not None))

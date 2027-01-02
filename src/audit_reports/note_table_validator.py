@@ -35,6 +35,7 @@ import itertools
 import math
 import re
 
+from src.audit_reports.document_capture import _with_commas
 from src.audit_reports.note_table_headers import DATE, MON, ONE_NAME, PAST, attrs, low, mended, odd_marks, parted, sim, unglued, years_before
 from src.audit_reports.note_tables import is_other_name
 
@@ -99,7 +100,7 @@ class Page:
 
     def __init__(self, page) -> None:
         words = []
-        for x0, y0, x1, y1, text, *_ in _page_words(page):
+        for x0, y0, x1, y1, text, *_ in _with_commas([w[:5] for w in _page_words(page)], by_column=False):
             if page.rotation:
                 a, b = _turn(page, x0, y0), _turn(page, x1, y1)
                 x0, x1, y0, y1 = min(a[0], b[0]), max(a[0], b[0]), min(a[1], b[1]), max(a[1], b[1])
@@ -118,6 +119,7 @@ class Page:
             line["words"] = mended(line["words"])
         self._join_line_above()
         self.where = collections.defaultdict(list)  # figure -> [(line, right edge)]
+        start = min((w[0] for line in self.lines for w in line["words"]), default=0)
         for k, line in enumerate(self.lines):
             line["words"].sort()
             line["figures"] = figures = []  # (left, right, readings, printed as negative)
@@ -141,6 +143,8 @@ class Page:
             line["tokens"] = _words(unglued(" ".join(own)))
             first = line["words"][0]
             outline = re.fullmatch(r"\(?\d{1,2}([.)]\d{0,2}){0,4}\)?", first[2]) is not None
+            if outline and len(line["words"]) == 1 and first[0] > start + 200 and re.fullmatch(r"\d{1,2}\.\d\d", first[2]):
+                outline = False  # "7.82" on a line of its own under the figures of the other rows (AKTIF)
             line["data"] = len(figures) - (outline and bool(figures) and figures[0][0] == first[0]) > 0
             if len(figures) == 1 and len(line["words"]) > 1 and re.fullmatch(r"\(\d{1,2}\)", line["words"][-1][2]):
                 line["data"] = line["words"][-1][0] - line["words"][-2][1] > 8  # "... ve T.C. Merkez Bnk. (1)": a note mark
@@ -150,6 +154,7 @@ class Page:
                 line["data"] = False  # "... altındaki tutarlar (%250", "(Geçici Madde 4": the bracket closes on the next line
             if len(figures) == 1 and len(line["words"]) > 1 and _DAY.fullmatch(line["words"][-1][2]):
                 line["data"] = False  # "Dönem Sonu Bakiyesi 31.12.2025" over the line with the figures
+        self._marks_of_notes()
         self._note_numbers()
         self._apart_signs()
         self._from_middles()
@@ -202,6 +207,16 @@ class Page:
             line = self.lines[k]
             line["words"] = [(a, b, "Önceki" if low(t) == "cari" else t) for a, b, t in line["words"]]
 
+    def _marks_of_notes(self) -> None:
+        """"VII. Kiralama İşlemlerinden Yükümlülükler (5)", and the figures beside "(Net)" on the next line: the mark of a note in
+        the column where the other rows have theirs is no figure (TFKB)."""
+        mark = re.compile(r"\(\d{1,2}\)").fullmatch
+        said = [(line, {round(x1): t for _, x1, t in line["words"]}.get(round(line["figures"][0][1]), "")) for line in self.lines if line["figures"]]
+        column = [line["figures"][0][1] for line, text in said if mark(text) and len(line["figures"]) >= 3]
+        for line, text in said:
+            if len(line["figures"]) == 1 and mark(text) and sum(abs(line["figures"][0][1] - x) < 6 for x in column) >= 3:
+                line["data"] = False
+
     def _from_middles(self) -> None:
         """EMLAK prints figures in the middle of their columns: such a column gets one right edge for all its lines.
 
@@ -235,6 +250,8 @@ class Page:
         """
 
         def edges(words: list[tuple]) -> list[float]:
+            if len(words) == 1 and re.fullmatch(r"\d{1,3},\d{1,2}", words[0][2]):
+                return [words[0][1]]  # a ratio on a line of its own
             name = max((x1 for _, x1, text in words if re.search(r"[^\W\d_]{3}", text)), default=0)
             return [x1 for _, x1, text in words if text in DASHES or re.search(r"\d[.,]\d{3}", text) or x1 > name and re.fullmatch(r"\(?\d{1,3}\)?", text)]
 
@@ -271,6 +288,9 @@ class Page:
                 joined = len(there) + len(mine) in full and any(re.search(r"[^\W\d_]{3}", text) for *_, text in here)
             elif len(mine) == len(here):  # "V. Nakden Gerçekleştirilen  -" over the other fifteen figures of the row (VAKBN 2021Q2)
                 joined = len(there) + len(mine) in full and numbered(above)
+                gaps = [b["y"] - a["y"] for a, b in zip(self.lines[k : k + 2], self.lines[k + 1 : k + 3])]
+                if len(there) + len(mine) in usual and gaps[0] < 6.5 and all(g > gaps[0] + 3 for g in gaps[1:]):
+                    joined = True  # "Toplam Özkaynak  --" and half a line lower "3.812.162", far from the next row (FIBA)
             else:
                 joined = len(there) + len(mine) in usual and goes_on(here)
             if coded and numbered(here) and not numbered(above) and k and numbered(self.lines[k - 1]["words"]) and fits(k - 1):
@@ -325,11 +345,18 @@ def _turn(page, x, y):
     return p.x, p.y
 
 
+_BALANCE = re.compile(r"\bdonem (sonu|basi)\w*( bakiye\w*)?\s*$")
+_DATED_ROW = re.compile(rf"\d{{1,2}}([./]\d{{1,2}}[./]| ({'|'.join(MON)}) )20\d\d\b(?! tarih)")
+
+
 def _name_share(page: Page, k: int, label: str) -> float:
     """Share of the row's name printed on line k, or on the lines it runs over to."""
     want = _words(label)
     if not any(len(w) > 2 for w in want):
         return 0.5  # the reader got an outline code only
+
+    if _BALANCE.search(low(label)) and _DATED_ROW.match(low(" ".join(w[2] for w in page.lines[k]["words"]))):
+        return 0.8  # "31 Aralık 2025  249  27  397" is the opening balance (ALNTF, ODEA); the order of the rows tells which it is
 
     def beside(way: int) -> list[int]:
         """The next two lines up or down. A row number alone on its line, between two lines of the name, is none (VAKIFK)."""
@@ -1013,8 +1040,11 @@ def _currency_marks(words: list[tuple]) -> list[str]:
     return ["yp" if t == "yp" else "tp" for t in found if t in ("tp", "tl", "yp")]
 
 
-# the title over every page; "30 Haziran 2024 hesap dönemine ait konsolide finansal rapor" (SKBNK)
-_WHOLE_REPORT = re.compile(r"sona eren|tarihi(nde|yle| itib)|itibariyla|itibariyle|hesap donemine ait (konsolide|finansal)")
+# the title over every page; "30 Haziran 2024 hesap dönemine ait konsolide finansal rapor" (SKBNK), "31 Aralık 2020 tarihli konsolide
+# olmayan finansal rapor" (ISCTR: the prior period's table over three pages has its heading on the first)
+_WHOLE_REPORT = re.compile(
+    r"sona eren|tarihi(nde|yle| itib)|itibariyla|itibariyle|hesap donemine ait (konsolide|finansal)|tarihli (konsolide )?(olmayan )?finansal rapor"
+)
 
 
 def _period_marks(words: list[tuple], end: tuple[int, int]) -> list[str]:
@@ -1023,7 +1053,7 @@ def _period_marks(words: list[tuple], end: tuple[int, int]) -> list[str]:
     text = " ".join(line)
     marks = [t for t, after in zip(line, [*line[1:], ""]) if t in _KNOWN and not after.startswith(("hesap", "hesab"))]
     years = {int(when[3]) for when in DATE.findall(text) if int(when[0]) > 1}
-    if marks == ["cari"] and years == {end[0] - 1} and len(line) < 9:
+    if marks == ["cari"] and years == {end[0] - 1} and (len(line) < 9 or re.search(r"cari donem\W*\d{1,2}\W\w+\W20\d\d", text)):
         return []  # ODEA 2025Q4 over the prior period's table: "Cari Dönem - 31 Aralık 2024". The name or the year is a slip
     if marks and not (marks == ["cari"] and len({when[1:] for when in DATE.findall(text) if int(when[0]) > 1}) > 1):
         return marks  # ICBCT: "Cari Dönem" over the row names, "31 Mart 2024" and "31 Aralık 2023" over the columns
@@ -1157,6 +1187,12 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
             if chosen[n] is None and whole:
                 chosen[n] = next((k for score, k in options[n] if score >= whole and k not in chosen), None)
                 voted |= {(page, no)} if chosen[n] is not None else set()
+        for n, k in enumerate(chosen):  # the same figures with the other signs in the table above, where the bank has its rows in
+            others = [j for m, j in enumerate(chosen) if m != n and j is not None]  # another order than the form (ATBANK, a dearer lira)
+            score, best = options[n][0] if options[n] else (0, None)
+            if k is not None and others and best not in chosen and min(others) - 2 <= best <= max(others) + 2:
+                if not min(others) <= k <= max(others) and score > max(x for x, j in options[n] if j == k) + 0.25:
+                    chosen[n] = best
         lines |= {(page, no): k for no, k in zip(order, chosen) if k is not None}
     # 2. where each column stands: the right edge of its figures. A page that prints the prior period under
     # the current one may set its columns a little aside (DENIZ 2023Q4): each block `q` has its own places
@@ -1168,6 +1204,8 @@ def _check_block(pages, table: dict, result: dict, end, better: dict | None, els
         P, q = pages(page), (page, block[no])
         for c, v in rows[page, no].items():
             right = [x for j, x in P.where.get(round(abs(v), 6), ()) if j == k] if v else []
+            if len(right) > 1:  # "(198.905)  198.905", a rise and a fall side by side: the sign tells which (BURGAN)
+                right = [x for x in right if P.at(k, x)[3] == (v < 0)] or right
             if right and list(rows[page, no].values()).count(v) > len(right):
                 twice.add((no, c))
             if len(right) == 1:
@@ -1530,6 +1568,12 @@ def right_twin(pages, T: list[dict], i: int, results: dict[int, dict], end: tupl
     return {**results[i], **new} if fine else None
 
 
+def _same_columns(table: dict, cells: dict) -> set[tuple[int, int]]:
+    """Pairs of columns that hold the same figures in every row, two different ones at least."""
+    column = {c: {no: v for (no, d), v in cells.items() if d == c and v} for c in table["cols"]}
+    return {(c, d) for c, d in itertools.combinations(table["cols"], 2) if column[c] == column[d] and len(set(column[c].values())) > 1}
+
+
 def right_columns(pages, table: dict, result: dict, end: tuple[int, int], unsure: bool = False) -> dict | None:
     """The table with its columns put under the headings the page prints, if that settles every doubt about them.
 
@@ -1572,6 +1616,8 @@ def right_columns(pages, table: dict, result: dict, end: tuple[int, int], unsure
         had = [(no, v) for (no, d), v in result["cells"].items() if d == c and v and before[no, d][1] is not False]
         if had and not any(v for (_, d), v in cells.items() if d == c) and not all(left[no][v] for no, v in had):
             return None  # figures under a heading nobody doubts would give way to dashes
+    if _same_columns(table, cells) - _same_columns(table, result["cells"]):
+        return None  # one printed column cannot be two of the form (BURGAN: equity of both periods, four columns to a period)
     after = print_check(pages, table, new, end)
     # a column of nothing but dashes has no place of its own to check
     wrong = sum(1 for k, (yes, named, *_) in after.items() if cells[k] and (named is False or not yes))

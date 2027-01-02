@@ -381,13 +381,14 @@ _LONE_COMMA_FIGURE = re.compile(r"%?\d[\d.]*%?")
 _CELL = re.compile(r"[-–—]+|[%(]*\d[\d.,]*[%)]*")
 
 
-def _with_commas(boxes: list[_Box]) -> list[_Box]:
+def _with_commas(boxes: list[_Box], by_column: bool = True) -> list[_Box]:
     """Decimal commas that a page's text holds as words of their own, put back into their figures.
 
     Some of Fibabanka's pages are scans with a text laid under them, where "5,62" is the word
     "562" and, at the foot of the same box, the word ",": a rate a hundred times too high.
     A few of those commas were not seen at all: there the column tells, when the figures
     above and below got theirs and the whole row is of rates, or the name does ("Kaldıraç oranı").
+    Who checks a reading against the page takes only the commas that stand there (`by_column=False`).
     """
     lone = [b for b in boxes if b[4].strip() == ","]
     if not lone:
@@ -408,6 +409,8 @@ def _with_commas(boxes: list[_Box]) -> list[_Box]:
         out.append((x0, y0, x1, y1, text))
     gone = {lone[n] for n in used}
     out = [b for b in out if b not in gone]
+    if not by_column:
+        return out
     for n, (x0, y0, x1, y1, text) in enumerate(out):
         above = [t for x, t in mended if abs(x - x1) < 3 and re.fullmatch(r"\d+,\d\d", t)]
         if not re.fullmatch(r"\d{3,6}", text):

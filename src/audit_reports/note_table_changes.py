@@ -15,6 +15,7 @@ from pathlib import Path
 
 FEWER = 0.02  # of a report's figures gone and not replaced: named in the log
 MOST_LINES = 400  # changed figures of main statements that are written out
+LOST, MOST_TABLES = 4, 200  # so many figures of one note no longer on their page: the note is named; and how many notes are
 SIDES = ("old", "new")
 
 
@@ -43,7 +44,7 @@ def compare(old: Path, new: Path) -> dict:
     """Counts over the reports that both hold; the changed figures of main statements are listed one by one."""
     a, b = (sqlite3.connect(f"file:{p}?mode=ro", uri=True) for p in (old, new))
     A, B = ({tuple(k) for k in con.execute("SELECT bank_ticker, period, kind FROM report_filings")} for con in (a, b))
-    x = {"both": len(A & B), "gone": sorted(A - B), "added": sorted(B - A), "statements": [], "fewer": []}
+    x = {"both": len(A & B), "gone": sorted(A - B), "added": sorted(B - A), "statements": [], "fewer": [], "notes": []}
     n, pages, filings = collections.Counter(), set(), set()
     for key in sorted(A & B):
         (ca, pa), (cb, pb) = _filing(a, key), _filing(b, key)
@@ -57,6 +58,13 @@ def compare(old: Path, new: Path) -> dict:
                 filings.add(key)
                 if at[0].startswith("stmt-"):
                     x["statements"].append((*key, *at, v, w, (cb if at in cb else ca)[at][1]))
+        left: dict = collections.defaultdict(collections.Counter)
+        for at, (v, page) in ca.items():
+            if v and not (at in cb and cb[at][0]) and not at[0].startswith("stmt-"):
+                left[at[0], page][v] += 1
+        for (table, page), some in left.items():
+            if (k := sum((some & (pa[page] - pb[page])).values())) >= LOST:
+                x["notes"].append((*key, table, page, k))
         lost = found = 0
         for page in pa.keys() | pb.keys():
             gone, came = pa[page] - pb[page], pb[page] - pa[page]
@@ -92,8 +100,41 @@ def report(x: dict) -> list[str]:
     ]
     lines += [f"gone: {' '.join(k)}" for k in x["gone"]]
     lines += [f"fewer figures: {' '.join(k)}: {lost} of {printed} no longer read, {found} new" for *k, printed, lost, found in x["fewer"]]
+    for *k, table, page, lost in sorted(x["notes"], key=lambda q: -q[-1])[:MOST_TABLES]:
+        lines.append(f"lost from a note: {' '.join(k)} {table} p.{page}: {lost} figures")
     show = lambda v: "-" if v is None else f"{v:,.10g}"  # noqa: E731
     lines += [f"changed: {b} {p} {k[0]} {t} row {r} column {c} p.{page}: {show(v)} -> {show(w)}" for b, p, k, t, r, c, v, w, page in x["statements"][:MOST_LINES]]
     if len(x["statements"]) > MOST_LINES:
         lines.append(f"changed: {len(x['statements']) - MOST_LINES} more figures of main statements")
     return lines
+
+
+def _quarter(period: str) -> int:
+    return int(period[:4]) * 4 + int(period[5])
+
+
+def gaps(path: Path, most: int = 200) -> list[str]:
+    """Rows with a figure in the report before and in the one after, and with nothing at all in the one between.
+
+    A bank that has nothing to say in a row prints a dash there, which is read as 0. A row that is not there although
+    the quarters on both sides have it may have been missed by the reader: each is worth a look at the page.
+    """
+    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    out: collections.Counter = collections.Counter()
+    example: dict = {}
+    for (bank,) in con.execute("SELECT DISTINCT bank_ticker FROM report_filings").fetchall():
+        rows: dict = collections.defaultdict(lambda: collections.defaultdict(dict))  # (kind, table) -> quarter -> row -> has a figure
+        for kind, table, period, no, some in con.execute(
+            "SELECT kind, table_id, period, row_no, MAX(printed_value <> 0) FROM report_figures WHERE bank_ticker = ? GROUP BY 1, 2, 3, 4", (bank,)
+        ):
+            rows[kind, table][_quarter(period)][no] = bool(some)
+        for (kind, table), at in rows.items():
+            for q in at:
+                before, after = at.get(q - 1, {}), at.get(q + 1, {})
+                missed = [no for no in before if before[no] and after.get(no) and no not in at[q]]
+                if missed:
+                    key = bank, f"{(q - 1) // 4}Q{(q - 1) % 4 + 1}", kind, table
+                    out[key], example[key] = len(missed), missed
+    con.close()
+    lines = [f"rows with a figure in the reports before and after and none here: {sum(out.values())} in {len(out)} tables"]
+    return lines + [f"gap: {' '.join(k)}: rows {', '.join(map(str, example[k][:12]))}{' ...' if n > 12 else ''}" for k, n in out.most_common(most)]
