@@ -374,6 +374,9 @@ def headerlike(toksx):
     num = [x for x in w if re.fullmatch(r"[\d.,/()\-*%]+", x)]
     if any(re.search(r"\d{1,3}([.,]\d{3})+", x) and not re.search(r"[./]20\d\d", x) for x in num):
         return False
+    half = len(w) // 2
+    if len(al) >= 4 and w[:half] == w[half:] and all(re.fullmatch(r"\(\d\)", x) for x in num):
+        return True  # "Gelir tablosu Özkaynak (1) Gelir tablosu Özkaynak (1)": the marks of a footnote are no figures (EXIM, ATBANK)
     if (
         len(w) <= 12
         and re.search(r"cari donem\b.*\bonceki donem", " ".join(w))

@@ -11,6 +11,7 @@ label-only line. A printed dash is 0.0; a cell the bank left empty is None.
 from __future__ import annotations
 
 import collections
+import itertools
 import re
 import sqlite3
 import statistics
@@ -404,10 +405,15 @@ def _own_funds(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict
         if all(abs(x - e) > 12 for e in edges) and sum(n for e, n in ends.items() if abs(e - x) <= 3) >= (5 if not edges else 3):
             edges.append(x)
     edges.sort()
-    at = lambda c: next((k for k, e in enumerate(edges) if abs(c[2] - e) <= 4), None)  # noqa: E731
-    mine = sorted(ln for ln, found in last.items() if any(at(c) is not None for c in found))
     if len(edges) not in (1, 2, 3):
         return blocks
+
+    def at(c: tuple) -> int | None:
+        """The nearest column: they stand twelve points apart or more, and a figure may end a little beside (EMLAK 2020Q4)."""
+        away, k = min((abs(c[2] - e), k) for k, e in enumerate(edges))
+        return k if away <= 6 else None
+
+    mine = sorted(ln for ln, found in last.items() if any(at(c) is not None for c in found))
     first, end = mine[0], mine[-1]
     inside = [b for b in blocks if b[1] <= end and b[2] >= first]
     if any(b[3] > 4 for b in inside):  # another table on the page
@@ -433,6 +439,7 @@ def _own_funds(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict
 
 _NUMBERED_TITLE = re.compile(r"\s*(?:\(?[a-zçğıöşü0-9]{1,3}(?:[.\-][a-z0-9]{1,3})*\s?[.)]|\d+(?:\.\d+)+\.?)\s*\D*\w{3}", re.I)
 _FIGURE_OR_DASH = re.compile(r"\(?-?\d[\d.,]*\)?%?|[-–—]{1,2}")
+_ONLY_A_PERIOD = re.compile(r"\W*(?:(?:cari|onceki) donem(?: sonu)?|\d\d? [a-z]+ 20\d\d)\W*")
 
 
 def _unseen(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict[int, float]) -> list[tuple]:
@@ -450,7 +457,8 @@ def _unseen(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict[in
     out, group = list(blocks), []
 
     def one_column() -> bool:
-        """Four rows under their period, or the end of a block of one column (its rows of dashes)."""
+        """Four rows under their period (two are enough where nothing else stands on its line), or the end of a block of one
+        column (its rows of dashes)."""
         before = [ln for ln in sorted(lines) if ln < group[0]][-2:]
         over = next((n for n, b in enumerate(out) if before and b[2] in before), None)
         if over is not None and not any(_NUMBERED_TITLE.match(lines[ln][0]) for ln in before if ln > out[over][2]):
@@ -463,6 +471,8 @@ def _unseen(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict[in
                     lines[ln] = (*lines[ln][:2], number, None)
                     cells[page, ln] = [(min(one) if c in tails.get(ln, ()) else None, *c[1:]) for c in cells.get((page, ln), ())]
                 return False
+        if before and _ONLY_A_PERIOD.fullmatch(low(lines[before[-1]][0])):
+            return True
         return len(group) >= 4 and any(re.search(r"\b20\d\d\b|cari donem|onceki donem", low(lines[ln][0])) for ln in before)
 
     def close():
@@ -1231,6 +1241,11 @@ def _name_variants(rows: list[dict]) -> None:
                 own = (r["label"],)
                 over = (*own, *(f"{before} {r['label']}" for before in starts))
                 r["ways"] = (over, (*own, f"{r['label']} {after}"), (*own, f"{starts[0]} {r['label']} {after}"))
+        elif nxt and len(r["label"]) >= 60:  # a long name with its figures on the first of its lines (KUVEYT's own funds)
+            below = [x["label"] for x in itertools.takewhile(lambda x: x["cells"] is None and re.match(r"[a-zçğıöşü]", x["label"]), rows[i + 1 : i + 5])]
+            if below:
+                r["variants"] += (" ".join([r["label"], *below]),)
+                r["lines"] += ((0, len(below)),)
         cut = re.match(r"(\W*\d+(?:\.\d+)+\.?)\s+(\S+(?:\s\S+)?)$", r["label"])
         if starts and cut and not re.match(r"\W*\d", starts[0]):
             # "Kredi Kartları ve Bankacılık Hizmetlerine İlişkin Promosyon Uyg." over "2.1.10. Taah." (SKBNK)
@@ -1392,6 +1407,7 @@ _EITHER = {
     ),
 }
 _TITLE = re.compile(r"iliskin|hareket|kote|sektor|bilgi|tablo|islemlerine konu|teminata verilen")
+_NONE_PLEDGED = re.compile(r"(repo|teminat|bloke|yapisal pozisyon).*bulunmamaktadir")  # the note then goes on to the securities themselves
 
 
 def subject_of(text: str) -> dict[str, int]:
@@ -1404,12 +1420,12 @@ def subject_of(text: str) -> dict[str, int]:
         a, b = bool(one.search(t)), bool(other.search(t))
         if a != b:
             out[pair] = int(b)
-    return out
+    return out | ({"pledged": 0} if _NONE_PLEDGED.search(t) else {})
 
 
 def _subject_so_far(about: dict[str, int], texts: list[str]) -> dict[str, int]:
     for text in texts:
-        if len(text) <= 130 and _TITLE.search(low(text)):
+        if len(text) <= 130 and (_TITLE.search(t := low(text)) or _NONE_PLEDGED.search(t)):
             about = about | subject_of(text)
     return about
 

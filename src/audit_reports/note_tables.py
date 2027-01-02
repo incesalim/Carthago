@@ -186,7 +186,8 @@ def _likeness(TB, rows, known=None, table_id="", way=None):
                 same = [x for x in v[:-1] if is_other_name(table_id, name, x)] if _other_names(table_id, name) else []
                 if same:  # "Diğer Mevduat" is "Diğer Özel Cari Hesap ..." before it is "Toplanan Fonlar"
                     first = low(name).split()[0]
-                    known[v][a] = max(known[v][a], 0.9 if any(low(x).split()[:1] == [first] for x in same) else 0.8)
+                    sure = 1.0 if table_id == "ek-kur" else 0.9 if any(low(x).split()[:1] == [first] for x in same) else 0.8
+                    known[v][a] = max(known[v][a], sure)
         out.append(known[v])
     return list(zip(*out))
 
@@ -761,6 +762,49 @@ def _one_period(B: dict, header: dict, use: list[int], period: str | None) -> tu
     return {at[said or "cari"]: use[0]}, "başlık" if said else "sıra"
 
 
+_PROFIT, _EQUITY = re.compile(r"gelir|tablosu|\bkar\w{0,3}\b"), re.compile(r"ozkaynak")
+_CHANGE = re.compile(r"deger (?:(?P<down>kayb)|kaz[ae]n|artis)")
+
+
+def _foreign_currency_rises(above: str) -> bool:
+    """Is the case described last "TL %10 değer kaybederse", or "yabancı paralar TL karşısında %10 değer kazanırsa"?"""
+    text = low(above)
+    last = max(_CHANGE.finditer(text), key=lambda m: m.start(), default=None)
+    if last is None:
+        return False
+    before = text[max(0, last.start() - 200) : last.start()]
+    lira, foreign = re.search(r"\btl\W?n?in\b|lirasi\W?n?in\b", before), re.search(r"\btl\W{0,2}(ye |ya )?kars", before)
+    return bool(lira if last["down"] else foreign and not lira)
+
+
+def _currency_effect(B: dict, header: dict, use: list[int], above: str) -> tuple[dict[int, int], str] | None:
+    """"Kur riskine duyarlılık" as most banks print it: the effect on the profit and on the equity, for each period.
+
+    Read as the effect of a dearer foreign currency, which the words above the table, or its columns ("%10 artış"), must say.
+    The same table for a dearer lira has the other sign and is left to the tables kept as printed (ATBANK prints both).
+    """
+    if B["id"] != "ek-kur" or not _foreign_currency_rises(above[-900:]):
+        return None
+    printed = {j: header["cols"].get(j) or attrs("") for j in use}
+    sides: dict = {}
+    for j, c in printed.items():
+        if "azalis" not in low(c.get("text") or ""):
+            sides.setdefault(c["period"] or header["period"], []).append((j, low(c.get("text") or "")))
+    if not sides.keys() <= {*_BOTH} or any(len(pair) != 2 for pair in sides.values()):
+        return None
+    at, named = {}, set()
+    for period, pair in sides.items():
+        said = [{k for k, words in enumerate((_EQUITY, _PROFIT)) if words.search(text)} for _, text in pair]
+        equity = [0 in s for s in said]
+        if all(equity) or equity[0]:
+            return None
+        named |= {k for s in said for k in s}
+        at.update({(0, period): pair[0][0], (1, period): pair[1][0]})
+    if named != {0, 1}:
+        return None
+    return {c: at[k] for c, k in zip(B["core"], ((0, "cari"), (0, "onceki"), (1, "cari"), (1, "onceki"))) if k in at}, "başlık"
+
+
 def _candidate(
     B: dict, G: list[dict], rows: list[dict], pairs: list, coverage: float, heading: float
 ) -> dict:
@@ -783,7 +827,11 @@ def _candidate(
         period = collections.Counter(B["row_periods"][a] for a, _ in pp).most_common(1)[0][0]
         if len({p for p in B["row_periods"] if p}) > 1:  # its rows name both periods: the "Cari Dönem" over them is the first row's (BURGAN)
             period, header = None, dict(header, period=None, cols={j: dict(c, period=None) for j, c in header["cols"].items()})
-        columns, why = _one_period(B, header, use, period) or mapcols(B, header, use, period)
+        columns, why = (
+            _currency_effect(B, header, every, f"{G[g]['context']} {' '.join(r['label'] for r in rows[: pp[0][1]] if r['cells'] is None)}")
+            or _one_period(B, header, use, period)
+            or mapcols(B, header, use, period)
+        )
         if columns and len(every) > len(B["cols"]) and not any(a["period"] or a["currency"] for a in B["at"].values()):
             # a column too many: which one the form lacks, the headings say better than an empty column does
             whole, said = mapcols(B, header, every, period)
@@ -998,6 +1046,9 @@ def _candidates(B: dict, G: list[dict], segments: list, weights: dict) -> list[d
                 if sum(map(max, like)) / size < (0.3 if size >= 8 else 0.45):
                     continue  # no alignment can reach the coverage asked for below
                 like = _figures_first(rows, _one_way(B["rows"], rows, like, known, B["id"]))
+                if B["id"] == "ek-kur":  # "USD %10", "USD -%10": the first is the dearer currency (ODEA)
+                    again = {b for b in range(1, len(rows)) if rows[b]["cells"] and low(rows[b]["label"]) == low(rows[b - 1]["label"])}
+                    like = [[0.0 if b in again else v for b, v in enumerate(row)] for row in like]
                 start = 0
                 closed = False
                 for _ in range(4):  # the same row names may be printed again further down
@@ -1348,6 +1399,9 @@ _FUNDS = r"(ozel cari|katilim fon|katilma hesap|toplanan fon)"
 _EQUITY_METHOD = re.compile(r"ozkaynak yontemine gore deger")
 OTHER_NAMES = [
     ({"form-10", "form-19", "form-23"}, "Bankalar Mevduatı", re.compile(rf"^bankalar.*{_FUNDS}|{_FUNDS}.*\bbankalar")),
+    ({"ek-kur"}, "ABD Doları", re.compile(r"^(abd dolari|usd|amerikan dolari|dolar)\b(?!.*(azalis|-\s?%|%\s?-))")),
+    ({"ek-kur"}, "Avro", re.compile(r"^(avro|euro?)\b(?!.*(azalis|-\s?%|%\s?-))")),
+    ({"ek-kur"}, "Diğer para birimleri", re.compile(r"^diger\b(?!.*(azalis|-\s?%|%\s?-))")),
     ({"ek-577"}, "Brüt 1 yıldan az", re.compile(r"^1 yila kadar")),
     ({"form-10"}, "Net Nazım Hesap Pozisyonu", re.compile(r"^net bilanco disi pozisyon")),
     ({"form-10"}, "Döviz Tevdiat Hesabı", re.compile(rf"^(diger )?{_FUNDS}")),

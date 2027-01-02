@@ -19,6 +19,7 @@ import sqlite3
 from src.audit_reports.note_table_headers import low
 
 PRINTED = 0.6  # share of a table's row names, weighted by how rare they are; looked up in 290 reports on 2027-01-02
+_HAS_ITS_OWN = {"form-85-onceki"}  # the prior period of form-85 is form-86
 _FIGURE_LAST = re.compile(r"(?:\(?\d[\d.,]*\)?%?|[-–—]+)\s*$")
 
 
@@ -63,7 +64,7 @@ def printed_unread(
     whole_page = {page: "|".join(name for name, _ in names) for page, names in beside.items()}
     out = {}
     for i, B in enumerate(T):
-        if results.get(i, {}).get("cells") or B.get("only", side) != side or len(rows[i]) < 2:
+        if results.get(i, {}).get("cells") or B.get("only", side) != side or len(rows[i]) < 2 or B.get("id") in _HAS_ITS_OWN:
             continue
         whole = sum(weight[x] for x in rows[i])
         found = {page: sum(weight[x] for x in rows[i] if x in text) for page, text in whole_page.items()}
