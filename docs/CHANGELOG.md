@@ -18,6 +18,14 @@ The comparison with the site's audit tables showed 173 of 1,211 reports without 
   under "teminata verilen ... bulunmamaktadır"; the balances with banks under their other title.
 - **The currency sensitivity note of every bank** (`_currency_effect`): most banks print the effect on profit beside the effect on equity, the form has the two periods side by side. Read only for a
   dearer foreign currency, as the words over the table or its columns say; a table for a dearer lira has the other sign and stays as printed (`ATBANK` prints both).
+- **"There is none" is an answer** (`said_none`): a report that prints a note's title and says "Bulunmamaktadır", or that the note is not due at this quarter, lacks nothing. 39 notes that reports leave out
+  without a word were looked up and recorded (`AKTIF`, `DUNYAK`, `ISCTR`, `KUVEYT`, `TAKAS`).
+- **Rows set by law**: in the capital, leverage, liquidity and funding tables a row that the other reports have and this one lacks is listed (`partial`). It brought back rows of `DENIZ`, `SKBNK`, `ALNTF`,
+  `ANADOLU`, `ODEA`, `FIBA`, `KUVEYT` and `GARAN`.
+- **Found by asking what is missing**: the guarantees and acceptances of `AKBNK`, irrevocable commitments of `BURGAN` and `FIBA`, derivative liabilities of `ICBCT`, tables of a single row (`ALNTF`, `BURGAN`,
+  `VAKBN`, `ISCTR`), prior tables headed "Cari Dönem" of the year before (`ODEA`, `FIBA`, `DENIZ`), the risk weights of `VAKIFK`, figures with the minus sign U+2010 (`ISCTR`, with the cash flow of 2023).
+- **Wrong tables found the same way**: `HSBC` and `PASHA` had counterparty risk by weight in the form for remaining maturities; `ODEA` 2021Q4 had the loans by sector of 2020 as the current ones.
+- **Typed from the page**: 29 tables on associates that `FIBA` prints as pictures, and 56 other tables corrected, confirmed or typed by hand, all in `note_table_review.json`.
 - **Figures printed in sentences** (`note_table_sentences.py` → `report_sentence_figures`): branches in Türkiye, abroad and in total, staff, and the free provision, each with its page, its sentence and the
   year-end figure the bank sets beside it. They are checked against the bank's next report, its other report of the quarter and their own sum. No form of the Banks Association has them.
 - **`/admin/coverage` lists every table of a report** (`TableList.tsx`, `/api/admin/report-tables`, `tables/<BANK>.json` in R2): verified, read without a second check, doubtful, settled by eye, printed but

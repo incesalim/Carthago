@@ -110,6 +110,10 @@ How a heading confirms a column, when its words do not stand over the figures:
 - Two periods over the columns are never two subjects of a form, nor two currencies: such a table is another one with
   the same row names, and is left to the form it fits (`_by_period`, `_by_currency`).
 - The prior period may stand beside the current one in the same rows; its copy of the form is filled from there (`_beside`).
+- "Cari Dönem … 31 Aralık 2020" over a table is the prior period if the same words stand over a table of 2021 on this page or the page above (`years_before`: `AKBNK`, `ODEA`, `DENIZ`).
+  So is a day alone, "31 Aralık 2020", over a table whose heading names no period (`dated_alone`). Without the other table the year may be the bank's slip, and nothing is moved.
+- A line "Cari Dönem (31.12.2023)" right over the first row wins over the dates of another table above it (`_period_of_its_own`, `KLNMA`).
+- A risk weight is never a remaining maturity, though both tables print the same risk classes (`conflict`, `HSBC`).
 - A column only this bank prints may close a sum across the row (`ISCTR` accruals), if it
   closes at least four rows in five of those that failed.
 
@@ -154,7 +158,14 @@ How a note printed in another shape is read:
 - One column where the form has two periods: the period over it, or the report's own (`_one_period`).
 - The currency sensitivity (`ek-kur`) has the effect on profit and on equity for each period, in any order. Only the case of a
   dearer foreign currency is read, and the page must say so (`_currency_effect`); its first column is filled only where the bank prints the percentage.
-- The capital adequacy table without a grid, and tables the page capture takes for text, are found by where their figures end (`_own_funds`, `_unseen`).
+- The capital adequacy table without a grid, and tables the page capture takes for text, are found by where their figures end (`_own_funds`, `_unseen`): two rows, one column, dashes only, or a title,
+  both periods and a single row. A title the block above took for its own last line is given back.
+- A note printed under another title than the form's is known by it (`_ALSO_TITLED`), and may then hold fewer of the form's rows. The last three rows of the liquidity ratio have a form of their own and no
+  title: they stand with the table they close (`_UNDER`).
+- Rows whose name the bank leaves blank or words differently are told by their printed number, where the numbers around them fit (`_by_number`).
+- The sign U+2010 before a figure is a minus (`ISCTR`).
+- A table the page shows as a picture (`FIBA`, associates, 29 tables of 2023 to 2026) and a few figures in a table of blanks (`ISCTR`) are typed from the page into `note_table_review.json`, with the rows of the
+  bank's own under `own`.
 
 How the main statements are read (`statement_tables.py`): a third date beside the two (opening balances after a restatement, `KUVEYT` 2020Q4) is left out; each period may stand on its own page; nine months and the last three
 may be the only two columns; an equity part the bank prints without a figure keeps its place. The other comprehensive income
@@ -196,8 +207,12 @@ adequacy table until 2027-01-02 and no check said so). `tables/<BANK>.json` list
 | `none` | the report prints the note's title and says there is nothing to give ("Bulunmamaktadır", or not due at this quarter); the page is that sentence's |
 | (not listed) | nothing speaks for it being in the report |
 
-`PRINTED` (60% of the row names, weighted by how rare they are, on two pages in a row) was set on 290 reports. A note a bank
-gave up is recorded in `TABLE_NOT_PRINTED` after a look at the report.
+`PRINTED` (60% of the row names, weighted by how rare they are, on two pages in a row) was set on 290 reports. Rows that many notes
+share must stand near the note's title. `none` needs the title in both directions (every word of it printed, no other subject in it), a sentence of
+refusal before the next title and no amount between; 115 cases were looked up on their pages. A note a report leaves out is recorded in `_LEFT_OUT` after a look at it.
+
+The capital, leverage, liquidity and funding tables have rows set by law: one that this report lacks and the others of its group have is
+listed too (`partial`, `lost_rows`), unless the bank names it and leaves it empty.
 
 ## Tables of `bank_report_tables.db`
 
