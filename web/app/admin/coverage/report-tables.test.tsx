@@ -54,11 +54,12 @@ describe("the tables of one report", () => {
     tables: {
       "stmt-assets": ["Aktif kalemler", "Mali tablolar", 1], "form-64": ["Özkaynaklar", "Mali bünye", 2], "form-15": ["Kur riski", "Mali bünye", 3],
       "ek-1": ["Bankanın kendi tablosu", "Yeni bölüm", 4], "form-70": ["Ücretler", "Gelir tablosu dipnotları", 5], "form-71": ["Temettü", "Gelir tablosu dipnotları", 6],
+      "form-72": ["Borsaya kote iştirakler", "Aktif dipnotları", 7],
     },
     reports: {
       "2020Q4 unconsolidated": [
         ["stmt-assets", "verified", 7, 90, 90, 0, 0], ["form-64", "unread", 42, 0, 0, 0, 0], ["form-15", "doubtful", 50, 80, 70, 3, 0],
-        ["ek-1", "own", 61, 12, 0, 0, 0], ["form-70", "expected", null, 0, 0, 0, 0],
+        ["ek-1", "own", 61, 12, 0, 0, 0], ["form-70", "expected", null, 0, 0, 0, 0], ["form-72", "none", 77, 0, 0, 0, 0],
       ],
     },
     said: { "2020Q4 unconsolidated": [["personnel", 3046, 2960, "proven", 8], ["free_provision", 0, null, "read", 131]] },
@@ -70,6 +71,7 @@ describe("the tables of one report", () => {
     expect(html).toContain("3 of 80 figures doubtful");
     expect(html).toContain("printed, not read");
     expect(html).toContain("expected, not found in the report");
+    expect(html).toMatch(/Borsaya kote iştirakler<.*?>the report says there is nothing to give<.*?>77</);
     expect(html).toContain("Other notes the banks print");
   });
   it("shows the figures the text states, and a provision of none as 0, not as unknown", () => {

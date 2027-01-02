@@ -24,6 +24,7 @@ from src.audit_reports.note_table_headers import (
     amounts_follow,
     attrs,
     bucket,
+    dated_alone,
     figure,
     headerlike,
     headerlines,
@@ -476,7 +477,7 @@ def _own_funds_names(rows: list[dict]) -> None:
         r["cells"] = None
 
 
-_NUMBERED_TITLE = re.compile(r"\s*(?:\(?[a-zçğıöşü0-9]{1,3}(?:[.\-][a-z0-9]{1,3})*\s?[.)]|\d+(?:\.\d+)+\.?)\s*\D*\w{3}", re.I)
+NUMBERED_TITLE = re.compile(r"\s*(?:\(?[a-zçğıöşü0-9]{1,3}(?:[.\-][a-z0-9]{1,3})*\s?[.)]|\d+(?:\.\d+)+\.?)\s*\D*\w{3}", re.I)
 _FIGURE_OR_DASH = re.compile(r"\(?-?\d[\d.,]*\)?%?|[-–—]{1,2}")
 _BOTH_PERIODS = re.compile(  # "Cari Dönem Önceki Dönem", "31 Mart 2021 31 Mart 2020", "Cari Dönem – 31 Mart 2025 Önceki Dönem - 31 Mart 2024"
     r"\W*(?:cari donem(?: sonu)?\W*(?:{0})?|{0})\W+(?:onceki donem(?: sonu)?\W*(?:{0})?|{0})\W*".format(r"\d\d?(?: [a-z]+ |[./]\d\d?[./])20\d\d")
@@ -505,7 +506,7 @@ def _unseen(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict[in
         column (its rows of dashes)."""
         before = [ln for ln in sorted(lines) if ln < group[0]][-2:]
         over = next((n for n, b in enumerate(out) if before and b[2] in before), None)
-        if over is not None and not any(_NUMBERED_TITLE.match(lines[ln][0]) for ln in before if ln > out[over][2]):
+        if over is not None and not any(NUMBERED_TITLE.match(lines[ln][0]) for ln in before if ln > out[over][2]):
             number, first, last, n_cols = out[over]
             held = [cells[page, ln] for ln in range(last, first - 1, -1) if cells.get((page, ln))][:3]
             one = {c[0] for row in held for c in row}
@@ -524,8 +525,16 @@ def _unseen(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict[in
         title, periods = ([None, None, *(ln for ln in sorted(lines) if ln < group[0])])[-2:]
         if title is None or not _BOTH_PERIODS.fullmatch(low(lines[periods][0])):
             return False
-        said = lines[title][0]
-        return bool(len(tails[group[0]]) == 2 and lines[title][2] is None and (_NUMBERED_TITLE.match(said) or re.search(r"iliskin (bilgi|aciklama)\w*\W*$", low(said))))
+        said, above = lines[title][0], lines[title][2]
+        ended = NUMBERED_TITLE.match(said) and not any(k > periods and lines[k][2] == above for k in lines)
+        if len(tails[group[0]]) != 2 or above is not None and not ended or not (ended or NUMBERED_TITLE.match(said) or re.search(r"iliskin (bilgi|aciklama)\w*\W*$", low(said))):
+            return False
+        for ln in (title, periods):  # the block above took this title for its own last lines (ALNTF)
+            lines[ln] = (*lines[ln][:2], None, None)
+        for n, (number, first, last, n_cols) in enumerate(out):
+            if number == above and first < title <= last:
+                out[n] = (number, first, max(k for k in lines if k < title), n_cols)
+        return True
 
     def close():
         if len(group) >= 2 and (len(tails[group[0]]) >= 2 or one_column()) or len(group) == 1 and one_row():
@@ -543,7 +552,7 @@ def _unseen(lines: dict, page: int, cells: dict, blocks: list[tuple], y: dict[in
 
     def under(ln: int, above: int) -> bool:
         a, b = tails[above], tails[ln]
-        if len(a) != len(b) or y[ln] - y[above] > 45 or any(k not in lines or lines[k][2] is not None or _NUMBERED_TITLE.match(lines[k][0]) for k in range(above + 1, ln)):
+        if len(a) != len(b) or y[ln] - y[above] > 45 or any(k not in lines or lines[k][2] is not None or NUMBERED_TITLE.match(lines[k][0]) for k in range(above + 1, ln)):
             return False
         return all(
             abs(p[2] - q[2]) <= 4 or abs(p[1] + p[2] - q[1] - q[2]) <= 8 or (p[3] in DASH or q[3] in DASH) and p[2] >= q[1] - 3 and p[1] <= q[2] + 3
@@ -570,7 +579,7 @@ def _odd_signs(lines: dict, page: int, cells: dict, blocks: list[tuple], odd: li
         for away, n in near[:2]:
             number, first, last, n_cols = out[n]
             between = range(min(last, ln) + 1, max(first, ln)) if away else ()
-            if away > 5 or any(k in lines and _NUMBERED_TITLE.match(lines[k][0]) for k in between):
+            if away > 5 or any(k in lines and NUMBERED_TITLE.match(lines[k][0]) for k in between):
                 continue
             edges = collections.defaultdict(list)
             for k in range(first, last + 1):
@@ -1500,7 +1509,6 @@ def _heading_of_the_twin(grids: list[dict]) -> None:
 
     EMLAK prints five lines of the first row's name between the risk weights and the first figure.
     """
-    kinds = ("weight", "bucket", "currency")
     for g, below in ((g, x) for k, g in enumerate(grids) for x in grids[k + 1 : k + 3]):
         h, h2 = min(g["headers"], default=None), min(below["headers"], default=None)
         if h is None or h2 is None or below["page"] - g["page"] not in (0, 1) or g["n_cols"] != below["n_cols"]:
@@ -1508,6 +1516,7 @@ def _heading_of_the_twin(grids: list[dict]) -> None:
         mine, theirs = g["headers"][h], below["headers"][h2]
         if mine["period"] or any(c["text"] for c in mine["cols"].values()):
             continue
+        kinds = ("weight", "bucket", "currency", *(("tokens",) if g["n_cols"] >= 10 else ()))  # ODEA's risk classes
         named = [c for c in theirs["cols"].values() if any(c[a] for a in kinds)]
         dated = {theirs["period"], *(c["period"] for c in theirs["cols"].values())} - {None}
         rows = {low(r["label"]) for r in g["rows"] if r["cells"]} & {low(r["label"]) for r in below["rows"] if r["cells"]}
@@ -1620,7 +1629,7 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
         blocks[page].append((block, first, last, n_cols))
     own_funds = _own_funds_pages(pages)
     grids: list[dict] = []
-    tail = ""  # the text after the last table of the previous page
+    tail, said = "", {}  # the text after the last table of the previous page, and all its lines
     about: dict[str, int] = {}  # what the last titles were about, where two tables look the same
     for page in sorted(pages):
         lines = pages[page]
@@ -1631,10 +1640,12 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
                 if 0 <= q < len(printed) and " ".join(w[2] for w in printed[q][1]).split() == text.split():
                     words[ln], y[ln] = printed[q][1], printed[q][0]
                     break
-        for ln in years_before({ln: text for ln, (text, *_) in lines.items()}):
+        said, page_above = {ln: text for ln, (text, *_) in lines.items()}, said
+        for ln in years_before(said, page_above):
             text, label, *rest = lines[ln]
             lines[ln] = (_PRIOR.sub("Önceki", text), _PRIOR.sub("Önceki", label), *rest)
             words[ln] = [(*w[:2], _PRIOR.sub("Önceki", w[2]), *w[3:]) for w in words.get(ln, [])]
+        days = dated_alone(said, page_above, end)
         odd = [ln for ln, (text, *_) in lines.items() if _MINUS.search(text)]
         for ln in odd:
             lines[ln] = (_MINUS.sub("-", lines[ln][0]), _MINUS.sub("-", lines[ln][1]), *lines[ln][2:])
@@ -1678,6 +1689,10 @@ def load_grids(capture_db: str, pdf: str, bank: str, period: str, kind: str) -> 
             _only_a_note(rows)
             _name_variants(rows)
             _dated_balances(rows, headers, end)
+            if headers and {days[ln] for ln in above if ln in days} == {"onceki"} and not any(
+                x["period"] for h in headers.values() for x in (h, *h["cols"].values())
+            ):
+                headers[min(headers)]["period"] = "onceki"
             context = " ".join(lines[ln][0] for ln in above)
             if len(above) < 3 and done < min(lines):
                 context = f"{tail} {context}"

@@ -16,6 +16,7 @@ import math
 import re
 import sqlite3
 
+from src.audit_reports.note_table_grid import NUMBERED_TITLE
 from src.audit_reports.note_table_headers import low
 
 PRINTED = 0.6  # share of a table's row names, weighted by how rare they are; looked up in 290 reports on 2027-01-02
@@ -39,6 +40,88 @@ def _titled(title: str, lines: list[str]) -> bool:
     """Do two lines in a row hold most of the words of a note's title?"""
     words = [w[:8] for w in map(_name, title.split()) if len(w) >= 5]
     return any(sum(w in a + b for w in words) >= 0.6 * len(words) for a, b in zip(lines, [*lines[1:], ""]))
+
+
+_NONE = re.compile(r"bulunmamakta|bulunmamis|yoktur|mevcut degil|hazirlanmami|verilmemis")
+_AMOUNT = re.compile(r"\d{1,3}(?:[.,]\d{3})+(?!\d)|\d\s+[\d-]|[-–—]\s+[-–—\d]")
+_ANY_TITLE = re.compile(r"iliskin|bilgi|aciklama|tablo|dipnot|hesab|banka(?!l)|grup")  # words that tell no note from another
+_BY_RULE = re.compile(r"bankalarca kamuya.*?uyarinca")  # "… Tebliğ'in 25'inci maddesi uyarınca ara dönemde hazırlanmamıştır": notes due once a year
+_ANY_SENTENCE = re.compile(r"bilanco|tarih|itibar|katilim|ortakl|donem|herhangi|aralik|eylul|haziran|ocak")
+
+_PRINTED_AS = {  # where the banks' title is not the layout's: the words it must have, and others it may have
+    "form-88": ("grubu vadeli işlemler opsiyon", "ana ortaklık katılım dahil olduğu risk yaptığı sözleşmeleri benzeri diğer sözleşmelere"),
+    "ek-satis-amacli": ("satış amaçlı tutulan duran varlıklar", "elde ve durdurulan faaliyetlere ilişkin borçlar hakkında"),
+}
+
+
+def _in_brackets(text: str) -> tuple[str, list[str]]:
+    """The text without what stands in brackets, and that: "(31 Aralık 2019: … (“TL”) … bulunmaktadır)" is one of them."""
+    out, held, depth = [], [], 0
+    for ch in text:
+        if ch == "(":
+            depth += 1
+            held.append("") if depth == 1 else None
+        elif ch == ")":
+            depth = max(0, depth - 1)
+        elif depth:
+            held[-1] += ch
+        else:
+            out.append(ch)
+    return "".join(out), held
+
+
+def _sections(lines: list[tuple[int, str]]) -> list[tuple[int, list[str]]]:
+    """(page, lines) from each title to the next. A line with "Bulunmamaktadır." alone under it is a title without a number too, and nothing follows that word."""
+    bare = [len(_NONE.sub("", x := low(re.sub(r"\([^()]*\)?", " ", text or "")))) < 12 and bool(_NONE.search(x)) for _, text in lines]
+    out: list[tuple[int, list[str]]] = []
+    for k, (page, text) in enumerate(lines):
+        text = text or ""
+        new = not out or out[-1][0] != page
+        if not new and not bare[k]:
+            goes_on = len(out[-1][1]) == 1 and NUMBERED_TITLE.match(out[-1][1][0])  # the second line of a long title
+            closed = k > 0 and bare[k - 1] and not re.match(r"\s*\(|[^()]*\)", text)
+            new = bool(NUMBERED_TITLE.match(text)) or closed or (k + 1 < len(lines) and bare[k + 1] and not goes_on)
+        if new:
+            out.append((page, []))
+        out[-1][1].append(text)
+    return out
+
+
+def said_none(T: list[dict], results: dict[int, dict], capture_db: str, filing: tuple[str, str, str], side: str) -> dict[int, tuple[str, int, float]]:
+    """Notes of which the report says that there is nothing to give: "Repo işlemlerine konu olan …: Bulunmamaktadır."
+
+    The title and the note's name must be the same in both directions, and no figure may stand before the next title: a bank
+    that has no deposits with seven days' notice says so above its table of deposits. What stands in brackets is the prior period's.
+    """
+    con = sqlite3.connect(f"file:{capture_db}?mode=ro", uri=True)
+    lines = con.execute("select page, text from bank_audit_document_lines where bank_ticker=? and period=? and kind=? order by page, line_order", filing).fetchall()
+    con.close()
+    words = lambda text: {w[:8] for w in map(_name, text.split()) if len(w) >= 5 and not _ANY_TITLE.search(w)}  # noqa: E731
+    names = {
+        i: _PRINTED_AS.get(B.get("prior_of") or B["id"], (B["name"], "")) for i, B in enumerate(T)
+        if not B["id"].startswith("stmt-") and not results.get(i, {}).get("cells") and B.get("only", side) == side
+    }  # fmt: skip
+    names = {i: (words(must), _name(must + may)) for i, (must, may) in names.items()}
+    out = {}
+    for page, text in _sections(lines):
+        whole = " ".join(text[:8])
+        said, held = _in_brackets(whole)
+        if not (none := _NONE.search(low(said))) or _AMOUNT.search(re.sub(r"\d\d?[./ ]\d\d?[./ ]\d{4}", " ", said)):
+            continue
+        before = [b for b in held if re.search(r"20\d\d", b)]
+        also_before = all(_NONE.search(low(b)) for b in before)
+        first, second = (re.sub(r"\([^()]*\)?", " ", " ".join(x)) for x in (text[:1], text[1:2]))
+        for title in (said[: none.start()].split(":")[0], first, f"{first} {second}", second):
+            there, letters = words(title), _name(title)
+            sentence = {w for w in words(_BY_RULE.sub(" ", low(said[said.find(title) + len(title) : none.start()]))) if not _ANY_SENTENCE.search(w)}
+            for i, (mine, name) in names.items():
+                if i in out or not mine or not there or (T[i].get("prior_of") and not also_before):
+                    continue
+                if any(w not in letters for w in mine) or sum(w[:6] in name for w in there) < 0.75 * len(there):
+                    continue
+                if sum(w[:6] not in name for w in sentence) <= 3:  # the sentence speaks of the note, not of one thing in it
+                    out[i] = ("none", page, 1.0)
+    return out
 
 
 def printed_unread(

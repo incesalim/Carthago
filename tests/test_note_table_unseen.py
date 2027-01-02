@@ -7,7 +7,7 @@ import sqlite3
 
 from src.audit_reports import note_table_dataset as D
 from src.audit_reports import note_table_grid as G
-from src.audit_reports.note_table_unread import printed_unread
+from src.audit_reports.note_table_unread import printed_unread, said_none
 
 WIDTH = 4.0  # of one character, for the places of made-up figures
 
@@ -117,7 +117,7 @@ def test_a_block_number_is_never_used_twice():
 # ---------------------------------------------------------------- printed, and not read
 ROWS = ["Sermaye Tahsisli Krediler", "Tazmin Edilen Teminatlar", "Birikmis Temettu Tutari", "Iskonto Edilen Senetler"]
 OTHERS = ["Nakit Karsiliklar", "Yolda Bekleyenler", "Kasa Fazlasi", "Muhtelif Alacaklar"]
-LAYOUT = [dict(rows=list(enumerate(names))) for names in (ROWS, OTHERS)]
+LAYOUT = [dict(name=name, rows=list(enumerate(names))) for name, names in (("Serbest karşılıklar", ROWS), ("Diğer aktifler", OTHERS))]
 
 
 def capture(path, *pages):
@@ -138,9 +138,11 @@ def unread(db, results=None, G=(), used=(), layout=LAYOUT):
 
 
 def test_a_note_whose_rows_stand_beside_figures_is_printed(tmp_path):
-    db = capture(tmp_path / "a.db", ["1 Ocak 2025"], ["a) Özel tablo", *(f"{n} 1.250 -" for n in ROWS[:3]), ROWS[3]])
+    db = capture(tmp_path / "a.db", ["1 Ocak 2025"], ["a) Serbest karşılıklar", *(f"{n} 1.250 -" for n in ROWS[:3]), ROWS[3]])
     assert unread(db) == {0: ("printed", 2, 1.0)}
     assert unread(db, {0: {"cells": {(0, 1): 1.0}}}) == {}  # it was read
+    few = capture(tmp_path / "b.db", ["a) Muhtelif borçlar", *(f"{n} 1.250 -" for n in ROWS)])
+    assert unread(few) == {}  # four names any note may hold, and not under this one's title
 
 
 def test_names_without_figures_or_far_apart_are_no_table(tmp_path):
@@ -152,14 +154,14 @@ def test_names_without_figures_or_far_apart_are_no_table(tmp_path):
 
 
 def test_a_line_another_table_was_read_from_is_no_sign_of_this_one(tmp_path):
-    db = capture(tmp_path / "a.db", [f"{n} 1.250 -" for n in ROWS])
-    G = [dict(page=1, rows=[dict(line=ln, cells=[1.0]) for ln in (1, 2, 3, 4)])]
+    db = capture(tmp_path / "a.db", ["Serbest karşılıklar", *(f"{n} 1.250 -" for n in ROWS)])
+    G = [dict(page=1, rows=[dict(line=ln, cells=[1.0]) for ln in (2, 3, 4, 5)])]
     assert unread(db, G=G, used={(0, 0), (0, 1), (0, 2), (0, 3)}) == {}
     assert unread(db, G=G) == {0: ("similar", 1, 1.0)}  # kept as the bank printed it
 
 
 def test_a_note_for_consolidated_reports_is_not_sought_in_the_others(tmp_path):
-    db = capture(tmp_path / "a.db", [f"{n} 1.250 -" for n in ROWS])
+    db = capture(tmp_path / "a.db", ["Serbest karşılıklar", *(f"{n} 1.250 -" for n in ROWS)])
     assert unread(db, layout=[LAYOUT[0] | {"only": "c"}, LAYOUT[1]]) == {}
 
 
@@ -183,3 +185,34 @@ def test_a_known_note_in_other_columns_is_kept_under_the_banks_headings():
 def test_rows_of_another_table_or_under_another_heading_are_not_kept_twice():
     assert own(taken={(0, 1)})[0] == [] and own(cells={(0, 1): 7.0})[0] == []
     assert own(why="başlık çelişiyor", heading=0.1)[0] == []
+
+
+NOTES = [
+    dict(id="form-51", name="Borsaya kote edilen iştirakler"), dict(id="form-49", name="İştiraklere ilişkin bilgiler"),
+    dict(id="form-56", name="Mevduatın vade yapısına ilişkin bilgiler"), dict(id="form-60", name="Alım satım amaçlı türev finansal borçlara ilişkin negatif farklar tablosu"),
+    dict(id="form-63", name="Riskten korunma amaçlı türev finansal borçlara ilişkin negatif farklar tablosu"), dict(id="form-88", name="Risk grubu ile yapılan vadeli işlemler ve opsiyonlar"),
+    dict(id="form-80", name="Temettü gelirlerine ilişkin açıklamalar"), dict(id="form-80-onceki", name="Temettü gelirlerine ilişkin açıklamalar", prior_of="form-80"),
+]
+
+
+def none(tmp_path, *lines, results=None):
+    db = capture(tmp_path / f"{len(list(tmp_path.iterdir()))}.db", list(lines))
+    return {NOTES[i]["id"] for i in said_none(NOTES, results or {}, db, ("AKBNK", "2025Q4", "unconsolidated"), "M")}
+
+
+def test_the_bank_says_that_it_has_nothing_to_give(tmp_path):
+    assert none(tmp_path, "f) Borsaya kote edilen iştirakler: Bulunmamaktadır (31 Aralık 2024: Bulunmamaktadır).", "g) Diğer") == {"form-51"}
+    assert none(tmp_path, "Toplam 75.998 75.998", "Borsaya kote edilen iştirakler", "Yoktur.", "Yurt içi krediler", "Krediler 3.860 3.339") == {"form-51"}
+    title = ("1.3. Ana Ortaklık Banka’nın dahil olduğu risk grubu ile yaptığı vadeli işlemler ile opsiyon", "sözleşmeleri ile benzeri diğer sözleşmelere ilişkin bilgiler")
+    assert none(tmp_path, *title, "Bulunmamaktadır.") == {"form-88"}
+    assert none(tmp_path, "3. Temettü gelirlerine ilişkin açıklamalar", "Bankalarca Kamuya Açıklanacak Finansal Tablolar Hakkında", "Tebliğ’in 25’inci maddesi uyarınca hazırlanmamıştır.") == {"form-80", "form-80-onceki"}
+    assert none(tmp_path, "f) Borsaya kote edilen iştirakler: Bulunmamaktadır.", results={0: {"cells": {(0, 1): 1.0}}}) == set()  # it was read
+
+
+def test_something_else_it_has_not_is_no_missing_note(tmp_path):
+    assert none(tmp_path, "a) Mevduatın vade yapısına ilişkin bilgiler:", "Banka’nın 7 gün ihbarlı mevduatı bulunmamaktadır.", "Tasarruf mevduatı 1.250.000 98.000") == set()
+    assert none(tmp_path, "6. Riskten korunma amaçlı türev finansal borçlara ilişkin negatif farklar tablosu", "Bulunmamaktadır.") == {"form-63"}  # not form-60
+    far = "Banka’nın konsolide sermaye yeterliliği standart oranına dahil edilen iştiraklerinden kaynaklanan gereksinimi yoktur."
+    assert none(tmp_path, "9. İştiraklere ilişkin bilgiler", far) == set()
+    before = "3. Temettü gelirlerine ilişkin açıklamalar: Bulunmamaktadır (31 Aralık 2024: 125 TL)."
+    assert none(tmp_path, before) == {"form-80"}  # the year before had some

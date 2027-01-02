@@ -20,8 +20,9 @@ const STATE: Record<TableState, { mark: string; cls: string; word: string }> = {
   own: { mark: "◫", cls: "text-muted-foreground", word: "read under the bank's own column headings" },
   unread: { mark: "×", cls: "text-negative", word: "printed, not read" },
   expected: { mark: "!", cls: "text-negative", word: "expected, not found in the report" },
+  none: { mark: "–", cls: "text-faint", word: "the report says there is nothing to give" },
 };
-const ORDER = ["unread", "expected", "partial", "doubtful", "hand", "own", "read", "verified"] as const;
+const ORDER = ["unread", "expected", "partial", "doubtful", "hand", "own", "read", "verified", "none"] as const;
 const MAIN = "Main statements";
 const SECTIONS: [string, string[]][] = [
   [MAIN, ["Mali tablolar", "Nazım hesaplar", "Kapsamlı gelir", "Kâr dağıtımı"]],
@@ -77,7 +78,7 @@ function detail([, state, page, figures, proven, doubtful, , rows = 0]: TableEnt
   if (state === "partial") return `${rows} ${rows === 1 ? "row" : "rows"} not read${doubtful ? `, ${doubtful} figures doubtful` : ""}`;
   if (state === "doubtful") return `${doubtful} of ${nf(figures, 0)} figures doubtful`;
   if (state === "read") return `${nf(figures - proven, 0)} of ${nf(figures, 0)} without a second check`;
-  if (state === "unread" || state === "expected") return STATE[state].word;
+  if (state === "unread" || state === "expected" || state === "none") return STATE[state].word;
   if (figures === 0) return "printed without figures";
   return `${nf(figures, 0)} ${figures === 1 ? "figure" : "figures"}`;
 }

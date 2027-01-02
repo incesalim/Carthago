@@ -195,13 +195,14 @@ def status(database: Path) -> dict:
     own_layout = [dict(bank=b, table=t, row=row_names[t, no], reports=n) for (b, t, no), n in sorted({**never, **never_in_notes}.items())]
     # a table of the bank's own with the same row names: the note under another name, or another note
     similar = {tuple(key): page for *key, page in con.execute("SELECT bank_ticker, period, kind, table_id, source_page FROM report_tables_unread WHERE state = 'similar'")}
+    none = {tuple(key) for key in con.execute("SELECT bank_ticker, period, kind, table_id FROM report_tables_unread WHERE state = 'none'")}
     notes_lost, notes_never = _tables_lost(con, groups)
     for key, f in filings.items():
         printed = {t for t, _ in f["unread_tables"]}
-        f["lost_tables"] = [[t, similar.get((*key, t))] for t in notes_lost.get(key, ()) if t not in printed and (*key, t) not in TABLE_NOT_PRINTED]
+        f["lost_tables"] = [[t, similar.get((*key, t))] for t in notes_lost.get(key, ()) if t not in printed and (*key, t) not in none | TABLE_NOT_PRINTED]
     never_read = [
         dict(bank=b, table=t, reports=len(keys), first=min(p for _, p, _ in keys), last=max(p for _, p, _ in keys))
-        for (b, t), keys in sorted(notes_never.items()) if (b, t) not in NOTE_NOT_PRINTED
+        for (b, t), all_keys in sorted(notes_never.items()) if (b, t) not in NOTE_NOT_PRINTED and (keys := [k for k in all_keys if (*k, t) not in none])
     ]  # fmt: skip
     sizes = collections.defaultdict(list)  # a year-end report holds more tables than an interim one
     for (bank, period, kind), f in filings.items():
@@ -257,7 +258,7 @@ def table_lists(database: Path, x: dict) -> dict[str, dict]:
         own[*key, table] = n
     for *key, table, state, page in con.execute("SELECT bank_ticker, period, kind, table_id, state, source_page FROM report_tables_unread WHERE state <> 'similar'"):
         mine = state == "own columns"
-        reports[tuple(key)].append([table, "own" if mine else "unread", page, own[*key, table] if mine else 0, 0, 0, 0, 0])
+        reports[tuple(key)].append([table, {"own columns": "own", "none": "none"}.get(state, "unread"), page, own[*key, table] if mine else 0, 0, 0, 0, 0])
     for f in x["filings"]:
         reports[f["bank"], f["period"], f["kind"]] += [[t, "expected", page, 0, 0, 0, 0, 0] for t, page in f.get("lost_tables", ())]
     said = collections.defaultdict(list)

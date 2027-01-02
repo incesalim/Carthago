@@ -193,6 +193,7 @@ adequacy table until 2027-01-02 and no check said so). `tables/<BANK>.json` list
 | `own` | the bank prints the note with columns of its own; kept as printed in `report_other_figures` under the note's `table_id` |
 | `unread` | the names of its rows stand on that page, over figures that belong to no table: printed and not read |
 | `expected` | the bank prints the note in its other reports of that kind of quarter and this one seems to lack it; with a page where a table with the same row names is kept as printed |
+| `none` | the report prints the note's title and says there is nothing to give ("Bulunmamaktadır", or not due at this quarter); the page is that sentence's |
 | (not listed) | nothing speaks for it being in the report |
 
 `PRINTED` (60% of the row names, weighted by how rare they are, on two pages in a row) was set on 290 reports. A note a bank
@@ -209,7 +210,7 @@ gave up is recorded in `TABLE_NOT_PRINTED` after a look at the report.
 | `report_row_labels` | the bank's own words for a row |
 | `report_other_figures` | tables, rows and columns the layout has no name for, as printed, without a verdict; `subject` says what they are about |
 | `report_sentence_figures` | a figure the report states in its text and in no table: branches (in Türkiye, abroad, total), staff, free provision; with the sentence, the page, the year-end before and a verdict |
-| `report_tables_unread` | a table of the layout that was not read although its rows are printed: `printed`, `own columns` or `similar`, with the page |
+| `report_tables_unread` | a table of the layout that was not read although its rows are printed: `printed`, `own columns` or `similar`, with the page; or that the report says it has nothing to give: `none` |
 | `report_figures_named` (view) | figures with their names, for reading |
 
 A cell the bank left empty has no row; a printed dash is 0.

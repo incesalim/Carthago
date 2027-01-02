@@ -128,7 +128,7 @@ export function reportReasons(r: ReportStatus, tables: Record<string, string>): 
 }
 
 /** How one table of one report was read; docs in src/audit_reports/note_table_status.py. */
-export const TABLE_STATES = ["verified", "read", "hand", "doubtful", "partial", "own", "unread", "expected"] as const;
+export const TABLE_STATES = ["verified", "read", "hand", "doubtful", "partial", "own", "unread", "expected", "none"] as const;
 export type TableState = (typeof TABLE_STATES)[number];
 /** [table id, state, first PDF page, figures, proven, doubtful, by eye, rows not read] */
 export type TableEntry = [string, TableState, number | null, number, number, number, number, number?];

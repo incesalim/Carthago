@@ -43,7 +43,7 @@ from src.audit_reports.note_table_review import apply_review, load_review, settl
 from src.audit_reports.note_table_rules import load_rules
 from src.audit_reports.note_table_topics import layout_rows, topic
 from src.audit_reports.note_table_sentences import ITEMS, judge_sentences, read_sentences
-from src.audit_reports.note_table_unread import printed_unread
+from src.audit_reports.note_table_unread import printed_unread, said_none
 from src.audit_reports.note_tables import PARTICIPATION_BANKS, READER_VERSION, _as_printed, _plain, read_tables, sim
 
 KIND_LETTER = {"unconsolidated": "u", "consolidated": "c"}
@@ -70,6 +70,7 @@ CREATE TABLE IF NOT EXISTS report_tables_unread (
   PRIMARY KEY (bank_ticker, period, kind, table_id));
 -- state "own columns": the bank prints the table in columns the layout does not have, kept whole in report_other_figures
 -- state "printed": that share of the table's row names stands beside figures on the page, and the reader did not take them
+-- state "none": the report gives the note's title and says there is nothing to report under it (names_found is 1)
 -- state "similar": they stand in a table that report_other_figures keeps as the bank printed it, under no known name
 CREATE TABLE IF NOT EXISTS report_sentence_figures (
   bank_ticker TEXT NOT NULL, period TEXT NOT NULL, kind TEXT NOT NULL, item TEXT NOT NULL, item_name TEXT NOT NULL,
@@ -151,7 +152,10 @@ def read_checked(capture_db: str, pdf: str, bank: str, period: str, kind: str, T
     _ratios_in_full(T, results)
     own = _own_columns(T, G, results, taken)
     other = [*_added_rows(T, results), *_unnamed_columns(T, G, results), *own, *_as_printed(G, taken)]
-    unread = printed_unread(T, G, results, taken, capture_db, (bank, period, kind), "K" if bank in PARTICIPATION_BANKS else "M")
+    filing, side = (bank, period, kind), "K" if bank in PARTICIPATION_BANKS else "M"
+    none = said_none(T, results, capture_db, filing, side)
+    unread = printed_unread(T, G, results, taken, capture_db, filing, side)
+    unread = unread | {i: x for i, x in none.items() if i not in unread or unread[i][0] == "similar"}
     unread |= {block["table"]: ("own columns", block["page"], 1.0) for block in own}
     layouts, unit = layout_rows(T), units.resolve_unit(period, pdf)
     for block in other:
